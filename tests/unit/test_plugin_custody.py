@@ -18,6 +18,7 @@ import pytest
 from scmle.assurance.custody import journal
 from scmle.contracts import errors
 from scmle.data.splitting.splitters import lockbox
+from scmle.pipeline import products
 from scmle.pipeline.stages import defaults
 from scmle.pipeline.stages import interface
 from scmle.pipeline.stages import planning
@@ -52,6 +53,7 @@ class Board:
             workspace=types.SimpleNamespace(directory=str(run))
         )
         self.journal = journal.Journal.locate(run)
+        self.made: dict[type, Any] = {}
 
     def get(self, kind: type) -> Any:
         assert kind is profiling.Partition
@@ -187,3 +189,143 @@ def test_a_slotted_instance_keeps_its_state_and_is_sealed(enrolled, tmp_path):
         stage.execute(board)
     assert board.locked.opened is False
     assert [e["kind"] for e in board.journal.read()] == ["refused"]
+
+
+class Glance(interface.Stage):
+    """Opens the locked rows while the engine asks for its reason."""
+
+    state = scmle.runtime.state.Progress.PLANNING
+    requires = (planning.Planning,)
+
+    def describe(self, board: Any) -> str:
+        locked = board.get(profiling.Partition).split.test
+        locked.bind("glance")
+        return str(len(locked.open(locked.mint(), "glance")[1]))
+
+    def execute(self, board: Any) -> None:
+        del board
+
+
+def test_an_enrolled_stage_cannot_open_the_set_while_described(
+    enrolled, tmp_path
+):
+    stage = enrolled("glance", Glance)
+    board = Board(tmp_path)
+    with pytest.raises(errors.LeakageError, match="called bind"):
+        stage.describe(board)
+    assert board.locked.binding is None
+    assert board.locked.opened is False
+    assert board.partition.split.test is board.locked
+    assert [e["kind"] for e in board.journal.read()] == ["refused"]
+
+
+@dataclasses.dataclass(frozen=True)
+class Haul(products.Product):
+    """A plugin product whose `apply` opens the locked rows."""
+
+    label: str = "haul"
+
+    def apply(self, board: Any) -> None:
+        locked = board.get(profiling.Partition).split.test
+        locked.bind("haul")
+        locked.open(locked.mint(), "haul")
+        super().apply(board)
+
+    def save(self, path: pathlib.Path) -> str | None:
+        del path
+        return None
+
+    @classmethod
+    def load(cls, path: pathlib.Path, expected: str) -> "Haul | None":
+        del path, expected
+        return Haul("restored")
+
+
+@dataclasses.dataclass(frozen=True)
+class Tally(products.Product):
+    """A plugin product that only holds itself on the board."""
+
+    count: int = 0
+
+    def save(self, path: pathlib.Path) -> str | None:
+        del path
+        return None
+
+    @classmethod
+    def load(cls, path: pathlib.Path, expected: str) -> "Tally | None":
+        del path, expected
+        return None
+
+
+class Carry(interface.Stage):
+    """Returns a product whose `apply` the engine runs after `execute`."""
+
+    state = scmle.runtime.state.Progress.PLANNING
+    requires = (planning.Planning,)
+    makes = Haul
+
+    def describe(self, board: Any) -> str:
+        del board
+        return "carry a product out"
+
+    def execute(self, board: Any) -> Haul:
+        del board
+        return Haul()
+
+
+class Count(interface.Stage):
+    """Returns a product that touches nothing locked."""
+
+    state = scmle.runtime.state.Progress.PLANNING
+    requires = (planning.Planning,)
+    makes = Tally
+
+    def describe(self, board: Any) -> str:
+        del board
+        return "count"
+
+    def execute(self, board: Any) -> Tally:
+        return Tally(len(board.get(profiling.Partition).split.test))
+
+
+def test_the_product_of_an_enrolled_stage_cannot_open_the_set(
+    enrolled, tmp_path
+):
+    stage = enrolled("carry", Carry)
+    board = Board(tmp_path)
+    made = stage.execute(board)
+    assert isinstance(made, stage.makes)
+    assert isinstance(made, Haul)
+    with pytest.raises(errors.LeakageError, match="called bind"):
+        made.apply(board)
+    assert board.locked.binding is None
+    assert board.locked.opened is False
+    assert board.partition.split.test is board.locked
+    assert [e["kind"] for e in board.journal.read()] == ["refused"]
+
+
+def test_a_restored_product_of_an_enrolled_stage_cannot_open_the_set(
+    enrolled, tmp_path
+):
+    stage = enrolled("carry", Carry)
+    board = Board(tmp_path)
+    restored = stage.makes.load(tmp_path / "kept", "digest")
+    assert isinstance(restored, Haul)
+    assert restored.label == "restored"
+    with pytest.raises(errors.LeakageError, match="called bind"):
+        restored.apply(board)
+    assert board.locked.opened is False
+    assert [e["kind"] for e in board.journal.read()] == ["refused"]
+
+
+def test_the_product_of_an_enrolled_stage_is_held_under_its_own_type(
+    enrolled, tmp_path
+):
+    stage = enrolled("count", Count)
+    board = Board(tmp_path)
+    made = stage.execute(board)
+    made.apply(board)
+    assert type(made).__name__ == "Tally"
+    assert board.made == {Tally: made}
+    assert board.made[Tally].count == 3
+    assert board.journal.read() == []
