@@ -268,3 +268,14 @@ two threads: give each thread its own. Registry locks are never held while a
 user estimator runs, but a `Maintainer.review` holds its state lock for the
 whole retrain.
 
+## Confined plugin stages
+
+Stages enrolled through `plugins.REGISTRY` run `Confined`
+(`scmle.pipeline.stages.defaults`). In their `describe` and `execute`, and
+in the `apply` of every product they make or that a resume restores for
+them, they see a `Seal` in place of the locked test set: `mint`, `bind`
+and `open` are refused (gate `split.enrolled`), and each refusal is
+recorded in the run's custody journal as a `refused` entry before it
+raises. Their products are a same-named sealed subclass of the product
+class, held on the board under the original class. Stages passed with
+`Orchestrator(stages=...)` are not confined.

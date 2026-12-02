@@ -12,7 +12,7 @@ from scmle.pipeline import engine
 from scmle.pipeline.stages import profiling
 
 # A fold fit of the selected model in the main process, estimated from its
-# trial, whose `fit_seconds` covers fitting and scoring every fold in a
+# trial, whose `seconds` covers fitting and scoring every fold in a
 # worker. Measured on the seven overrun tasks at a 60 s budget (2026-11-17,
 # two runs at a time): where the refit dominates the final evaluation
 # (stacking, 9,184 rows) it took 3.47 s against 3.30 s predicted unmargined,
@@ -31,13 +31,13 @@ def foldcost(trial: experiments.Trial) -> float:
     """Estimates one fold fit (and its scoring) of a trial's pipeline.
 
     Args:
-        trial: The trial, whose `fit_seconds` covered its folds.
+        trial: The trial, whose `seconds` covered its folds.
 
     Returns:
         The trial's seconds per fold times `FIT_MARGIN`.
     """
     folds = max(len(trial.folds), 1)
-    return FIT_MARGIN * trial.fit / folds
+    return FIT_MARGIN * trial.seconds / folds
 
 
 def refitcost(board: engine.Board, trial: experiments.Trial) -> float:

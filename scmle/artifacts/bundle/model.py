@@ -51,6 +51,40 @@ def brier(
     return float(numpy.mean(numpy.sum((probabilities - truth) ** 2, axis=1)))
 
 
+def levels(
+    frame: pandas.DataFrame, categorical: tuple[str, ...]
+) -> tuple[dict[str, list[str]], str]:
+    """The training categories a schema may store, rare ones as tokens.
+
+    Args:
+        frame: Training features.
+        categorical: The categorical columns.
+
+    Returns:
+        Per column, at most `MAX_KNOWN_CATEGORIES` sorted levels, each level
+        seen fewer than `artifacts.FLOOR` times replaced by its keyed token
+        (`artifacts.conceal`); and the token key, empty when no level was
+        replaced.
+    """
+    counts = {
+        column: frame[column].dropna().astype(str).value_counts().to_dict()
+        for column in categorical
+    }
+    key = artifacts.derive(counts)
+    known = {
+        column: sorted(artifacts.conceal(counts[column], key).values())[
+            :MAX_KNOWN_CATEGORIES
+        ]
+        for column in categorical
+    }
+    tokened = any(
+        value.startswith(artifacts.MARK)
+        for stored in known.values()
+        for value in stored
+    )
+    return known, key if tokened else ""
+
+
 def describe(
     pipeline: Any,
     plan: scmle.contracts.data.Blueprint,
@@ -78,7 +112,10 @@ def describe(
 
     Returns:
         The schema. A categorical column keeps at most
-        `MAX_KNOWN_CATEGORIES` of its sorted training categories.
+        `MAX_KNOWN_CATEGORIES` of its sorted training categories; a level
+        seen fewer than `artifacts.FLOOR` times is kept as its keyed token
+        (`artifacts.conceal`), and the schema's `salt` is the key when any
+        token is kept.
     """
     computed = plan.engineered
     series_names = {n.name for n in plan.series}
@@ -92,12 +129,7 @@ def describe(
     series_columns = tuple(
         c for c in (*plan.features, *plan.extras) if c in series_names
     )
-    known = {
-        column: sorted(map(str, dev_features[column].dropna().unique()))[
-            :MAX_KNOWN_CATEGORIES
-        ]
-        for column in categorical
-    }
+    known, salt = levels(dev_features, categorical)
     classes = getattr(pipeline, "classes_", None)
     return artifacts.Interface(
         target=target,
@@ -125,6 +157,7 @@ def describe(
             if isinstance(pipeline, thresholds.Segmenter)
             else ()
         ),
+        salt=salt,
     )
 
 

@@ -489,3 +489,35 @@ command again after an interruption finishes the move; it prints each key
 it moved, and nothing once the store is adopted. It exits 1 when a
 different object already sits at a destination or the tenant name is
 invalid.
+
+## Spent confirmation sets
+
+A charter run opens its confirmation set once. Before it opens, the run
+writes the use (charter hash, exploration data, confirmation row ids) to a
+register outside the run, so a new run of the same signed charter on the
+same data is refused (`confirm.single_use`), whatever output folder it
+writes to.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SCMLE_CONFIRMATIONS` | `confirmations` under the state directory | The register folder; set it per project to keep one project's register apart. |
+| `SCMLE_STATE` | `$XDG_STATE_HOME/scmle`, else `~/.local/state/scmle` | The scmle state directory. |
+
+The default register is per user, so `~/.local/state/scmle/confirmations`
+holds every project's uses unless `SCMLE_CONFIRMATIONS` says otherwise. A run
+owns an entry only when the entry's random token is also held by the output
+folder's mirror (`.confirmations` there) and by the run directory's own copy
+(`<run>/.confirmations`); the run name alone is not enough, so a same-named
+run in another output folder, or a run directory deleted and recreated
+under the old name, is refused.
+
+A missing or altered register fails closed (the set counts as spent and
+stays sealed): with `SCMLE_SIGNING_KEY` every entry is signed and an
+unsigned, mismatched or other-key entry is refused; an unreadable entry, a
+missing entry that its mirror or the register's journal still records, a
+mirror that disagrees with its entry, an unwritable register, and a run
+whose mirror or run-directory copy is missing are refused. A signed entry
+read with no key set cannot be verified: a warning is raised and its owner
+is still honoured. Removing the entry, its journal line and every copy
+together, or pointing `SCMLE_CONFIRMATIONS` at a new folder, forgets the
+use; nothing outside the machine anchors the register.

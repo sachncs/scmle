@@ -73,18 +73,7 @@ def test_the_control_holds(name, signed):
 def test_every_known_bypass_names_existing_product_code():
     root = pathlib.Path(bypass.__file__).resolve().parents[2]
     known = {n: a.defect for n, a in bypass.ATTEMPTS.items() if a.defect}
-    assert sorted(known) == [
-        "charter_rerun_elsewhere",
-        "charter_rerun_forgotten",
-        "checkpoint_approved",
-        "checkpoint_rechained",
-        "checkpoint_restarted",
-        "journal_rechained",
-        "journal_restarted",
-        "journal_truncated",
-        "pickle_checkpoint_trusted_nokey",
-        "plugin_peek",
-    ]
+    assert sorted(known) == []
     for defect in known.values():
         assert (root / defect.split(":", 1)[0]).is_file(), defect
 

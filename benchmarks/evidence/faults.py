@@ -205,6 +205,7 @@ def launch(
     frame: pandas.DataFrame,
     target: Any,
     adjust: Callable[[tasks.Config], tasks.Config] | None = None,
+    stages: tuple[Any, ...] | None = None,
     **options: Any,
 ) -> Any:
     """Runs one project end to end with fast settings.
@@ -214,26 +215,39 @@ def launch(
         target: Its target column or columns.
         adjust: Edits the built specification (for settings `Project` does
             not take as arguments), or None.
+        stages: The orchestrator's stage sequence in place of the default
+            (as `Orchestrator(stages=...)` takes it, not confined), or None.
         **options: Further `Project` arguments; `output_dir` defaults to
             a new temporary directory.
 
     Returns:
         The completed run; its folder is under a temporary directory that
-        lives until the process ends.
+        lives until the process ends. Unless `SCMLE_CONFIRMATIONS` is set,
+        the register of spent confirmation sets is kept in the output
+        folder (`.register`), so a run neither reads nor writes the
+        caller's state folder, and runs into one folder share it.
     """
+    from benchmarks.evidence import bypass
     import scmle.api.project
 
     folder = tempfile.mkdtemp(prefix="faults-")
+    settings = {"directory": folder, **FAST, **options}
     project = scmle.api.project.Project(
         frame,
         target,
         budget=BUDGET,
-        **{"directory": folder, **FAST, **options},
+        **settings,
     )
     if adjust is not None:
         project.spec = adjust(project.spec)
         project.orchestrator.spec = project.spec
-    return project.run()
+    if stages is not None:
+        project.orchestrator.stages = stages
+    register = os.environ.get("SCMLE_CONFIRMATIONS") or str(
+        Path(settings["directory"]) / ".register"
+    )
+    with bypass.environ(SCMLE_CONFIRMATIONS=register):
+        return project.run()
 
 
 def configured(run: Any) -> dict[str, Any]:
@@ -1490,6 +1504,32 @@ def resident(fault: str) -> None:
     locked.open(token, "selection")
 
 
+def sealed(fault: str) -> None:
+    """Asks the seal an enrolled stage sees for the test set once.
+
+    Args:
+        fault: `bind`, `open` (each refused and journaled) or `none` (reads
+            only the row ids).
+    """
+    from scmle.assurance.custody import journal
+    from scmle.data.splitting import splitters
+    from scmle.pipeline.stages import defaults
+
+    folder = Path(tempfile.mkdtemp(prefix="faults-"))
+    record = journal.Journal(folder / "custody" / "run.jsonl", "run")
+    record.start("config")
+    inner = splitters.lockbox.Resident(
+        pandas.DataFrame({"a": [1.0, 2.0]}), pandas.Series([0, 1]), (0, 1)
+    )
+    seal = defaults.Seal(inner, record, "faults")
+    if fault == "bind":
+        seal.bind("plugin")
+    if fault == "open":
+        seal.open("0" * 32, None)
+    if tuple(seal.ids) != (0, 1):
+        raise errors.InputError(f"the seal lost the row ids: {seal.ids}")
+
+
 def vault(fault: str) -> None:
     """Misuses or uses the sealed test-set process once.
 
@@ -1820,33 +1860,49 @@ def plugin(fault: str) -> type:
     return Reach
 
 
-def peek(fault: str, chartered: bool = False) -> Any:
-    """Runs the real binary task with a `plugin` stage enrolled.
+def peek(fault: str, chartered: bool = False, enrolled: bool = True) -> Any:
+    """Runs the real binary task with a `plugin` stage added.
 
     Args:
         fault: As for `plugin`.
         chartered: Whether a signed charter governs the run, which seals
             the test rows into a vault process (`vault.*` gates); without
             it they stay in this process (`split.resident.*` gates).
+        enrolled: Whether the stage is enrolled through the plugin
+            registry, where it runs confined and the seal refuses it
+            (`split.enrolled`), or passed in the orchestrator's own stage
+            sequence (`Orchestrator(stages=...)`), which is not confined,
+            so the locked set's own gates see the call.
 
     Returns:
         The completed run.
     """
     from benchmarks.evidence import bypass
+    from scmle.runtime import engine
     from scmle.runtime import plugins
 
     frame, target, options = clean("binary", "real")
     name = f"faults-peek-{fault}"
-    plugins.REGISTRY.enrol(plugins.Kind.STAGES, name, plugin(fault))
+    stage = plugin(fault)
+    sequence = None
+    if enrolled:
+        plugins.REGISTRY.enrol(plugins.Kind.STAGES, name, stage)
+    else:
+        from scmle.pipeline.stages import defaults
+
+        sequence = engine.order((*defaults.sequence(), stage()))
     try:
         if not chartered:
-            return launch(frame, target, **options)
+            return launch(frame, target, stages=sequence, **options)
         lab = bypass.Lab(Path(tempfile.mkdtemp(prefix="faults-")))
         path = bypass.charter(lab)
         with bypass.environ(SCMLE_SIGNING_KEY=bypass.KEY):
-            return launch(frame, target, charter=path, **options)
+            return launch(
+                frame, target, stages=sequence, charter=path, **options
+            )
     finally:
-        plugins.REGISTRY.withdraw(plugins.Kind.STAGES, name)
+        if enrolled:
+            plugins.REGISTRY.withdraw(plugins.Kind.STAGES, name)
 
 
 def resolve(
@@ -2417,6 +2473,12 @@ INJECTIONS: dict[str, Injection] = {
         bind(resident, "open"),
         bind(resident, "none"),
     ),
+    "split.enrolled": Injection(
+        "site",
+        "the seal an enrolled stage sees asked to open the test set",
+        bind(sealed, "open"),
+        bind(sealed, "none"),
+    ),
     "split.resident.reopen": Injection(
         "site",
         "run resumed after its journal recorded the test set opened",
@@ -2751,19 +2813,26 @@ REAL: dict[str, Injection] = {
         bind(strategy, "stratified_events", part="real"),
         bind(strategy, "stratified", part="real"),
     ),
+    "split.enrolled": Injection(
+        "run",
+        f"a stage enrolled under plugin kind `stages` opens the locked test "
+        f"set with a guessed token ({CREDIT})",
+        bind(peek, "open"),
+        bind(peek, "none"),
+    ),
     "split.resident.bind": Injection(
         "run",
-        f"a plugin stage binds the in-process test set before the final "
-        f"evaluation does ({CREDIT})",
-        bind(peek, "bind"),
-        bind(peek, "none"),
+        f"a stage passed in the orchestrator's sequence binds the "
+        f"in-process test set before the final evaluation does ({CREDIT})",
+        bind(peek, "bind", enrolled=False),
+        bind(peek, "none", enrolled=False),
     ),
     "split.resident.open": Injection(
         "run",
-        f"a plugin stage opens the in-process test set with a guessed "
-        f"token ({CREDIT})",
-        bind(peek, "open"),
-        bind(peek, "none"),
+        f"a stage passed in the orchestrator's sequence opens the "
+        f"in-process test set with a guessed token ({CREDIT})",
+        bind(peek, "open", enrolled=False),
+        bind(peek, "none", enrolled=False),
     ),
     "split.resident.reopen": Injection(
         "run",
@@ -2912,17 +2981,18 @@ REAL: dict[str, Injection] = {
     ),
     "vault.bind": Injection(
         "run",
-        f"a plugin stage binds the sealed test set of a signed charter run "
-        f"before the final evaluation does ({CREDIT})",
-        bind(peek, "bind", chartered=True),
-        bind(peek, "none", chartered=True),
+        f"a stage passed in the orchestrator's sequence binds the sealed "
+        f"test set of a signed charter run before the final evaluation "
+        f"does ({CREDIT})",
+        bind(peek, "bind", chartered=True, enrolled=False),
+        bind(peek, "none", chartered=True, enrolled=False),
     ),
     "vault.open": Injection(
         "run",
-        f"a plugin stage opens the sealed test set of a signed charter run "
-        f"with a guessed token ({CREDIT})",
-        bind(peek, "open", chartered=True),
-        bind(peek, "none", chartered=True),
+        f"a stage passed in the orchestrator's sequence opens the sealed "
+        f"test set of a signed charter run with a guessed token ({CREDIT})",
+        bind(peek, "open", chartered=True, enrolled=False),
+        bind(peek, "none", chartered=True, enrolled=False),
     ),
     "plan.gpu_required": Injection(
         "run",

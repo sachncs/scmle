@@ -60,6 +60,27 @@ class Choice(products.Kept):
             board.journal.skipped = self.skipped
         super().apply(board)
 
+    def summary(self) -> object:
+        """Every field in its JSON form, the refits by trial id only.
+
+        A refit is a fitted model with no JSON form; naming it by its
+        trial keeps the choice from being digested by its pickled bytes.
+
+        Returns:
+            The fields; the digest leaves out durations and readings.
+
+        Raises:
+            KindError: If another field has no JSON form.
+        """
+        return {
+            "selected": products.describe(self.selected),
+            "refits": sorted(self.refits),
+            "front": products.describe(self.front),
+            "ledger": products.describe(self.ledger),
+            "outcomes": [d.to_dict() for d in self.outcomes],
+            "skipped": products.describe(self.skipped),
+        }
+
 
 @dataclasses.dataclass(frozen=True)
 class Pick:

@@ -259,7 +259,7 @@ def evaluate(payload: Payload) -> experiments.Trial:
         failure = errors.Failure.of(error)
         result.error = failure.text
         result.failure = failure.dump()
-    result.fit = time.monotonic() - started
+    result.seconds = time.monotonic() - started
     return result
 
 
@@ -500,7 +500,7 @@ class Runner:
             float(numpy.mean(scores)),
             float(numpy.std(scores)),
             list(scores),
-            checkpoint.fit,
+            checkpoint.seconds,
             params=dict(checkpoint.params),
             strategy=checkpoint.strategy,
             access=list(checkpoint.access[:wanted]),

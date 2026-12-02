@@ -56,6 +56,45 @@ class Search(products.Kept):
             board.journal.skipped = self.skipped
         super().apply(board)
 
+    def record(self) -> object:
+        """The JSON form `rebuild` makes the search again from.
+
+        Returns:
+            The trials and decisions as their records write them, the
+            counter and the skipped work; no fitted model is held here, so
+            a keyless resume restores training without reading a pickle.
+        """
+        return {
+            "trials": [t.to_dict() for t in self.trials],
+            "outcomes": [d.to_dict() for d in self.outcomes],
+            "counter": self.counter,
+            "skipped": self.skipped,
+        }
+
+    @classmethod
+    def rebuild(cls, record: object) -> Self | None:
+        """Makes the search again from its `record`, unpickling nothing.
+
+        Args:
+            record: What `record` returned, parsed from JSON.
+
+        Returns:
+            The search, or None when `record` is not one.
+        """
+        if not isinstance(record, dict):
+            return None
+        return cls(
+            [experiments.Trial.load(t) for t in record["trials"]],
+            [
+                experiments.Decision(
+                    d["technique"], experiments.Edict(d["action"]), d["reason"]
+                )
+                for d in record["outcomes"]
+            ],
+            int(record["counter"]),
+            [dict(s) for s in record["skipped"]],
+        )
+
     @classmethod
     def copy(cls, journal: scmle.pipeline.journal.Journal) -> Self:
         """Copies the search out of the run's journal, under its lock.

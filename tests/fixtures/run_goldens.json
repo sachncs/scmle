@@ -2699,6 +2699,7 @@
     "strategy": "str",
     "threads": "installed",
     "threshold": "NoneType",
+    "tree": "str",
     "version": "str"
    },
    "model/reference.json": {
@@ -3131,7 +3132,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -3144,6 +3144,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -3172,7 +3173,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -3185,6 +3185,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -3213,7 +3214,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -3226,6 +3226,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -3254,7 +3255,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -3267,6 +3267,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -3295,7 +3296,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -3308,6 +3308,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -3336,7 +3337,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -3349,6 +3349,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -3377,7 +3378,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -3390,6 +3390,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -3418,7 +3419,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -3431,6 +3431,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -3459,7 +3460,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -3472,6 +3472,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -6222,6 +6223,7 @@
     "strategy": "str",
     "threads": "installed",
     "threshold": "NoneType",
+    "tree": "str",
     "version": "str"
    },
    "model/reference.json": {
@@ -6271,12 +6273,13 @@
      "frequencies": {
       "__other__": "float",
       "high": "float",
-      "low": "float",
-      "mid": "float"
+      "mid": "float",
+      "~4b9f52466a7b7204": "float"
      },
      "kind": "str",
      "missing": "float",
-     "rows": "int"
+     "rows": "int",
+     "salt": "str"
     },
     "schema_version": "int"
    },
@@ -6650,7 +6653,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -6663,6 +6665,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -6691,7 +6694,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -6704,6 +6706,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -6732,7 +6735,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -6745,6 +6747,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -6773,7 +6776,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -6786,6 +6788,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -6814,7 +6817,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -6827,6 +6829,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -6855,7 +6858,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -6868,6 +6870,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -6896,7 +6899,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -6909,6 +6911,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -6937,7 +6940,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -6950,6 +6952,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -6978,7 +6981,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -6991,6 +6993,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -9409,6 +9412,7 @@
     "strategy": "str",
     "threads": "installed",
     "threshold": "NoneType",
+    "tree": "str",
     "version": "str"
    },
    "model/reference.json": {
@@ -9833,7 +9837,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -9846,6 +9849,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -9874,7 +9878,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -9887,6 +9890,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -9915,7 +9919,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -9928,6 +9931,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -9956,7 +9960,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -9969,6 +9972,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -9997,7 +10001,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -10010,6 +10013,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -10038,7 +10042,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -10051,6 +10054,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -10079,7 +10083,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -10092,6 +10095,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -10120,7 +10124,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -10133,6 +10136,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -10161,7 +10165,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -10174,6 +10177,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [
@@ -10202,7 +10206,6 @@
      "weighted": "bool"
     },
     "failure": "str",
-    "fit": "float",
     "folds": [
      "float"
     ],
@@ -10215,6 +10218,7 @@
      "python": "str"
     },
     "score": "float",
+    "seconds": "float",
     "status": "str",
     "strategy": "str",
     "training": [

@@ -10,8 +10,9 @@ can be verified against something other than the manifest itself:
   file read whole, the parsed frame rehashes to the bundle's data hash;
 * configuration: the run's ``config.json`` rehashes to the bundle's
   configuration hash (and to the run provenance's);
-* commit: a full commit id that exists in the repository and whose
-  ``pyproject.toml`` names the scmle version the bundle records;
+* commit: a full commit id that exists in the repository, whose
+  ``pyproject.toml`` names the scmle version the bundle records, built from
+  a source tree recorded clean (`provenance.obstacles`);
 * environment: the pins name scmle, scikit-learn, pandas and the tracked
   libraries at the versions the manifest records separately, and equal the
   lock the run's provenance kept.
@@ -349,8 +350,9 @@ class Commit(Link):
 
         Returns:
             Messages for a value that is not a full commit id, a commit the
-            repository does not hold, or one whose ``pyproject.toml``
-            declares another scmle version than the bundle records.
+            repository does not hold, one whose ``pyproject.toml`` declares
+            another scmle version than the bundle records, or a source tree
+            not recorded clean (dirty, unknown or absent).
         """
         commit = str(records.manifest.get(self.key, ""))
         if not COMMIT.fullmatch(commit):
@@ -370,7 +372,7 @@ class Commit(Link):
         built = records.manifest.get("scmle", "")
         if declared != built:
             return [f"commit {commit} declares {declared}, the bundle {built}"]
-        return []
+        return provenance.obstacles(records.manifest)
 
 
 class Environment(Link):

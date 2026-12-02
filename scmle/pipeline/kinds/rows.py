@@ -68,7 +68,7 @@ family that trains on numeric rows without an optional extra."""
 LIFECYCLE = (
     "experimental, not supported: supported means the whole lifecycle is "
     "proven, and deployment, monitoring and recovery are not proven for "
-    "this kind; a run needs the opt-in `models.experimental_models`"
+    "this kind; a run needs the opt-in `models.experimental`"
 )
 """Why a kind other than tabular is declared experimental: the breadth
 guard (`tests/unit/test_breadth.py`) keeps `supported` to tabular library

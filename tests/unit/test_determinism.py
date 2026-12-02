@@ -165,14 +165,14 @@ class Tally(products.Kept):
         )
 
 
-def tally(fit=0.5, score=0.75):
+def tally(seconds=0.5, score=0.75):
     trial = experiments.Trial(
         identifier="trial_001",
         model="logistic_regression",
         status=experiments.Termination.OK,
         metric="roc_auc",
         score=score,
-        fit=fit,
+        seconds=seconds,
     )
     return Tally([trial], 1)
 
@@ -186,7 +186,7 @@ def test_with_no_key_a_kept_product_with_a_json_form_resumes(keyless, tmp_path):
     assert loaded is not None
     # a trial's unset deviation is NaN, which never equals itself
     assert loaded.text() == made.text()
-    assert loaded.trials[0].fit == pytest.approx(0.5)
+    assert loaded.trials[0].seconds == pytest.approx(0.5)
 
 
 def test_a_kept_json_product_that_was_edited_is_not_rebuilt(keyless, tmp_path):
@@ -235,14 +235,9 @@ def test_describe_refuses_what_has_no_json_form():
         products.describe(object())
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="open: a trial stores its fit duration under `fit`, not a "
-    "`seconds` name (Trial lives in scmle/contracts/experiments.py)",
-)
 def test_a_trial_fit_duration_is_left_out_of_a_kept_digest(keyless, tmp_path):
     path = tmp_path / "04-trainstage.product"
-    assert tally(fit=0.5).save(path) == tally(fit=0.7).save(path)
+    assert tally(seconds=0.5).save(path) == tally(seconds=0.7).save(path)
 
 
 def test_a_trial_score_stays_in_a_kept_digest(keyless, tmp_path):

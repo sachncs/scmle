@@ -293,6 +293,6 @@ def test_the_cost_helpers_size_this_run(run):
         if t.identifier == read(result, "evaluation.json")["selected"]["trial"]
     )
     assert cost.foldcost(chosen) == pytest.approx(
-        cost.FIT_MARGIN * chosen.fit / max(len(chosen.folds), 1)
+        cost.FIT_MARGIN * chosen.seconds / max(len(chosen.folds), 1)
     )
     assert len(scoring.pin(chosen, None)) == 64

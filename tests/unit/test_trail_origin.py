@@ -16,6 +16,7 @@ import pandas
 import pytest
 
 from scmle.artifacts.bundle import layout
+from scmle.artifacts.bundle import provenance
 from scmle.artifacts.bundle import seal
 from scmle.contracts import errors
 from scmle.trail import origin
@@ -71,8 +72,18 @@ def trained(tmp_path_factory):
 
 @pytest.fixture
 def folder(trained, tmp_path):
+    """A copy of the trained run whose manifest records a clean tree.
+
+    The suite runs in whatever tree the developer has, often dirty; the
+    tests that expect a bundle to trace state the clean tree a rebuildable
+    build needs, and `test_a_dirty_or_unknown_tree_fails_only_the_commit`
+    checks the other values.
+    """
     copy = tmp_path / "copy"
     shutil.copytree(trained, copy)
+    manifest = origin.load(bundle(copy))
+    manifest["tree"] = "clean"
+    resign(bundle(copy), manifest)
     return copy
 
 
@@ -171,6 +182,21 @@ def test_an_unknown_commit_fails_only_the_commit(folder):
     report = check(folder)
     assert failed(report) == ["commit"]
     assert report.checks[2].problems == (f"commit {'0' * 40} is not in {ROOT}",)
+
+
+@pytest.mark.parametrize("tree", ["dirty", "unknown", None])
+def test_a_dirty_or_unknown_tree_fails_only_the_commit(folder, tree):
+    manifest = origin.load(bundle(folder))
+    if tree is None:
+        del manifest["tree"]
+    else:
+        manifest["tree"] = tree
+    resign(bundle(folder), manifest)
+    report = check(folder)
+    assert failed(report) == ["commit"]
+    assert not report.traced
+    assert report.checks[2].problems == tuple(provenance.obstacles(manifest))
+    assert "source tree" in report.checks[2].problems[0]
 
 
 def test_a_short_commit_is_not_a_commit(folder):

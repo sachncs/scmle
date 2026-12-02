@@ -219,7 +219,7 @@ class Mlflow(stores.Store):
                 child_id, trial.metric or "score", trial.score
             )
             self.client.log_metric(child_id, "score_std", trial.deviation)
-        self.client.log_metric(child_id, "fit_seconds", trial.fit)
+        self.client.log_metric(child_id, "fit_seconds", trial.seconds)
         self.client.set_terminated(
             child_id,
             "FINISHED" if str(trial.status) in ("ok", "pruned") else "FAILED",

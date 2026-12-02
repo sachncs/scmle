@@ -231,8 +231,17 @@ def test_a_real_bundle_rebuilds_byte_identical(trained, tmp_path):
     assert "signature.json" in result.members
 
 
-def test_the_command_line_traces_a_bundle(trained, capsys, monkeypatch):
-    bundle = next((trained / "runs").glob("run_*")) / "model"
+def test_the_command_line_traces_a_bundle(
+    trained, tmp_path, capsys, monkeypatch
+):
+    # The suite may run in a dirty tree; a bundle traces only when its
+    # manifest records a clean one, so the copy states it.
+    copy = tmp_path / "copy"
+    shutil.copytree(trained, copy)
+    bundle = next((copy / "runs").glob("run_*")) / "model"
+    manifest = origin.load(bundle)
+    manifest["tree"] = "clean"
+    test_trail_origin.resign(bundle, manifest)
     monkeypatch.setenv("SCMLE_SIGNING_KEY", test_trail_origin.KEY)
     code = __main__.main(
         ["trace", str(bundle), "--repository", str(test_trail_origin.ROOT)]

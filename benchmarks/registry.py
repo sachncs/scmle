@@ -23,6 +23,7 @@ import sys
 import tomllib
 import warnings
 
+from scmle.contracts import errors
 from scmle.contracts import tasks
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -73,7 +74,7 @@ def parse(name: str, table: dict[str, object]) -> Gate:
         The gate.
 
     Raises:
-        ValueError: For an unknown or missing field, empty text, an error
+        InputError: For an unknown or missing field, empty text, an error
             other than the blocking ones, an unknown claim or a site that
             is not `module:qualname`.
     """
@@ -81,24 +82,26 @@ def parse(name: str, table: dict[str, object]) -> Gate:
     unknown = set(table) - known
     missing = set(TEXTS) - set(table)
     if unknown or missing:
-        raise ValueError(
+        raise errors.InputError(
             f"{name}: unknown fields {sorted(unknown)}, "
             f"missing fields {sorted(missing)}"
         )
     for key in TEXTS:
         text = table[key]
         if not isinstance(text, str) or not text.strip():
-            raise ValueError(f"{name}: {key} must be non-empty text")
+            raise errors.InputError(f"{name}: {key} must be non-empty text")
     if table["error"] not in ERRORS:
-        raise ValueError(f"{name}: error must be one of {sorted(ERRORS)}")
+        raise errors.InputError(
+            f"{name}: error must be one of {sorted(ERRORS)}"
+        )
     claims = tuple(c.strip() for c in str(table["claim"]).split(","))
     if not set(claims) <= CLAIMS:
-        raise ValueError(f"{name}: unknown claim in {claims}")
+        raise errors.InputError(f"{name}: unknown claim in {claims}")
     if str(table["site"]).count(":") != 1:
-        raise ValueError(f"{name}: site must be module:qualname")
+        raise errors.InputError(f"{name}: site must be module:qualname")
     variables = table.get("variables", [])
     if not isinstance(variables, list):
-        raise ValueError(f"{name}: variables must be a list")
+        raise errors.InputError(f"{name}: variables must be a list")
     for old in [str(v) for v in variables if v in RENAMED]:
         warnings.warn(
             f"{name}: variable {old} is deprecated and will be removed in "
@@ -131,7 +134,7 @@ def load(path: pathlib.Path = PATH) -> dict[str, Gate]:
         Gate name to gate.
 
     Raises:
-        ValueError: If a gate is malformed or two gates share a site.
+        InputError: If a gate is malformed or two gates share a site.
     """
     found: dict[str, Gate] = {}
 
@@ -141,14 +144,14 @@ def load(path: pathlib.Path = PATH) -> dict[str, Gate]:
             return
         for key, value in table.items():
             if not isinstance(value, dict):
-                raise ValueError(f"{prefix}.{key}: expected a table")
+                raise errors.InputError(f"{prefix}.{key}: expected a table")
             visit(f"{prefix}.{key}" if prefix else key, value)
 
     visit("", tomllib.loads(path.read_text(encoding="utf-8")))
     sites = [g.site for g in found.values()]
     doubled = sorted({s for s in sites if sites.count(s) > 1})
     if doubled:
-        raise ValueError(f"sites registered twice: {doubled}")
+        raise errors.InputError(f"sites registered twice: {doubled}")
     return found
 
 

@@ -222,13 +222,17 @@ def test_a_real_fault_runs_on_a_cached_table() -> None:
         "split.group.partition",
         "ingest.cli.unit_verdict",
         "split.resident.open",
+        "split.enrolled",
     ],
 )
 def test_a_formerly_uninjected_real_fault_is_blocked_by_its_gate(
     name: str,
 ) -> None:
     # The churn table (survival, uplift), the house sales by zip code
-    # (ranking, the ingest source) and a plugin stage reach these gates.
+    # (ranking, the ingest source) and a stage reaching for the test set
+    # reach these gates: enrolled as a plugin it is stopped by the seal
+    # (split.enrolled); passed in the orchestrator's sequence it is not
+    # confined, so the locked set's own gate (split.resident.open) sees it.
     record = faults.attempt(name, "fault", "real")
     assert (record["outcome"], record.get("by"), record["level"]) == (
         "blocked",

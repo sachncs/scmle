@@ -53,7 +53,7 @@ def devise(
     policy. The capability registry is the separate release boundary: every
     candidate in the resulting plan must have a supported capability
     declaration (an experimental one only if the candidate is listed in
-    `models.experimental_models`) before the execution plan can reach
+    `models.experimental`) before the execution plan can reach
     ``Training``. Candidates of the `custom` and `test` families without one
     are registered as extension-only instead.
 

@@ -326,17 +326,21 @@ def test_observed_keeps_the_refusals_of_the_watched_files(tmp_path):
     assert envelope.read(other, trusted=True)[1] == b"bytes"
 
 
-def test_the_journal_chain_is_recomputed_without_a_key(tmp_path):
+def test_a_journal_chain_recomputed_without_a_key_is_refused(tmp_path):
+    # The chain is recomputed without a key, but the sealed head
+    # (`<run>.head`) still names the longer chain, so the reader refuses
+    # the removal; an appended restart is refused the same way.
     run = tmp_path / "runs" / "run_1"
     run.mkdir(parents=True)
     record = journal.Journal.locate(run)
     record.start("cafe")
     record.witness()
     bypass.chain(run, lambda e: e["kind"] != "opened")
-    assert [e["kind"] for e in record.read()] == ["started"]
+    with pytest.raises(errors.BlockedError, match="below its head"):
+        record.read()
     bypass.chain(run, extra=bypass.restart(run))
-    assert [e["kind"] for e in record.read()] == ["started", "started"]
-    assert record.read()[1]["config"] == "cafe"
+    with pytest.raises(errors.BlockedError, match="below its head"):
+        record.read()
 
 
 def test_a_token_from_another_set_is_refused():

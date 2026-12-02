@@ -146,6 +146,27 @@ def measured(
     return Clause(criterion, text, evidence, verdict)
 
 
+def ruled(criterion: str, name: str) -> Clause:
+    """A C1 clause decided by the fault measurement's policy checks.
+
+    Args:
+        criterion: What the clause requires.
+        name: The clause `faults.clause` decides: `registration` or
+            `certificates`.
+
+    Returns:
+        The clause, citing the stored fault measurement; `not measured`
+        when it cannot be read.
+    """
+    evidence = "benchmarks/evidence/faults.json"
+    try:
+        text, verdict = faults.clause(name)
+    except (errors.InputError, KeyError, TypeError, ValueError) as error:
+        text = f"faults.json cannot be read ({error})"
+        return Clause(criterion, text, evidence, UNMEASURED)
+    return Clause(criterion, text, evidence, verdict)
+
+
 def pending(criterion: str) -> Clause:
     """A clause with no evidence yet."""
     return Clause(criterion, UNMEASURED, "", UNMEASURED)
@@ -197,8 +218,11 @@ def rows() -> list[Row]:
                     f"override (share {value('gate_fault_block_min')})",
                     faults,
                 ),
-                pending("an unregistered gate fails CI"),
-                pending("every certificate read by the code it justifies"),
+                ruled("an unregistered gate fails CI", "registration"),
+                ruled(
+                    "every certificate read by the code it justifies",
+                    "certificates",
+                ),
             ],
         ),
         (
@@ -384,7 +408,11 @@ def rows() -> list[Row]:
                     "every snippet and command runs in a fresh process",
                     snippets,
                 ),
-                pending("a planted false statement fails CI"),
+                measured(
+                    "a planted false statement fails CI",
+                    guarantees,
+                    clause="planted",
+                ),
             ],
         ),
         (

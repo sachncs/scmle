@@ -7,6 +7,16 @@ import pandas
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def register(tmp_path, monkeypatch):
+    """Every test gets its own register of spent confirmation sets.
+
+    Without it a test reads the entries earlier runs left in the caller's
+    state directory (`~/.local/state/scmle/confirmations`).
+    """
+    monkeypatch.setenv("SCMLE_CONFIRMATIONS", str(tmp_path / "confirmations"))
+
+
 @pytest.fixture
 def binary_frame():
     rng = numpy.random.default_rng(0)

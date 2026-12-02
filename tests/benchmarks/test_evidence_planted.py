@@ -85,9 +85,10 @@ def test_a_false_statement_in_every_doc_with_a_guarantee_is_flagged(tree):
         before["counts"]["unlinked"] + len(planted)
     )
     assert guarantees.summary(after)[1] != "pass"
-    # Once re-measured, the stored result is current: `--check`, the CI
-    # step, does not fail on an unlinked guarantee.
+    # Once re-measured, the stored result is current (no staleness), yet
+    # `--check`, the CI step, still fails on the unlinked guarantees.
     assert guarantees.problems(after, root) == []
+    assert guarantees.audit(after, root)
 
 
 def test_a_stored_result_goes_stale_when_a_linked_statement_changes(

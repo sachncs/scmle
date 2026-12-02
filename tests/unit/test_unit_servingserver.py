@@ -8,6 +8,7 @@ import pandas
 import pytest
 
 import scmle.artifacts.bundle
+from scmle.contracts import artifacts
 from scmle.contracts import errors
 from scmle.contracts import serving
 from scmle.deploy import parity
@@ -124,8 +125,13 @@ def test_digests_name_the_manifest_and_the_schema(scorer, bundle):
     assert scorer.layout.startswith("sha256:")
 
 
-def test_synthesise_uses_zero_and_the_first_known_category(scorer):
-    assert scorer.synthesise() == {"age": 0.0, "balance": 0.0, "plan": "basic"}
+def test_synthesise_uses_zero_and_the_first_known_category(scorer, bundle):
+    # The golden bundle saw each plan fewer than `artifacts.FLOOR` times, so
+    # its schema keeps them only as tokens; the warm-up never sends a token
+    # and falls back to the empty string.
+    levels = bundle.schema.categories["plan"]
+    assert levels and all(v.startswith(artifacts.MARK) for v in levels)
+    assert scorer.synthesise() == {"age": 0.0, "balance": 0.0, "plan": ""}
 
 
 def test_warm_up_with_a_synthetic_record_makes_the_server_ready(scorer):

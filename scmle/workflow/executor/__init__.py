@@ -34,7 +34,10 @@ leaves a consistent record and a new one continues from it.
   and token, and every run record is written only after that check
   (`EvictionError` otherwise), so a slow first executor stops instead of
   overwriting the new holder's state (CON-1). The check and the write are
-  two store calls, so handlers must still be idempotent.
+  two store calls, so handlers must still be idempotent. Each grant writes
+  a unique token into the lease, checked alongside owner and fencing token;
+  release stores the lease expired with its fence kept (it is not deleted),
+  so fencing tokens rise across release.
 
 * **One machine, one archive.** A run's state moves on the shared state
   machine (`scmle.runtime.state.Machine`) along `status.TABLE`, and its

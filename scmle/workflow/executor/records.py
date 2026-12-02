@@ -202,6 +202,7 @@ class Records:
         owner: Name written into the lease.
         guard: Serializes writes of step records.
         fences: The fencing token of each run this executor leases.
+        granted: The unique token of each run this executor leases.
     """
 
     workflow: definition.Workflow
@@ -215,6 +216,7 @@ class Records:
     owner: str
     guard: threading.Lock
     fences: dict[str, int]
+    granted: dict[str, str]
 
     def base(self, run_id: str) -> str:
         """Builds the key prefix of a run.

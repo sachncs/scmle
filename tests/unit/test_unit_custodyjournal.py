@@ -88,8 +88,9 @@ def test_current_starts_at_the_latest_start(tmp_path):
     book.start("b")
     book.decide("g", approved=True, reviewer="r", reason="ok")
     current = book.current()
-    assert [e["kind"] for e in current] == ["started", "decided"]
-    assert current[0]["config"] == "b"
+    # The opening before the later start is kept: a start never hides it.
+    assert [e["kind"] for e in current] == ["opened", "started", "decided"]
+    assert current[1]["config"] == "b"
 
 
 def test_current_is_empty_without_a_start(tmp_path):
@@ -105,7 +106,8 @@ def test_rejected_keeps_the_latest_verdict_per_gate(tmp_path):
     book.decide("data", approved=False, reviewer="bob", reason="y")
     book.decide("plan", approved=True, reviewer="cat", reason="z")
     book.witness()
-    assert book.rejected() == {"data": "bob"}
+    # A later approval does not lift a rejection.
+    assert book.rejected() == {"plan": "ann", "data": "bob"}
 
 
 def test_admit_refuses_a_run_without_a_record(tmp_path):
@@ -123,7 +125,8 @@ def test_admit_refuses_an_opened_test_set_and_allows_a_shut_one(tmp_path):
     with pytest.raises(errors.BlockedError, match="was already opened"):
         book.admit()
     book.start("b")
-    book.admit()
+    with pytest.raises(errors.BlockedError, match="already opened"):
+        book.admit()
 
 
 class Box:

@@ -114,7 +114,7 @@ def trial(identifier="t1", status="ok", score=0.5, **kwargs):
         metric="auc",
         score=score,
         deviation=0.1,
-        fit=2.0,
+        seconds=2.0,
         **kwargs,
     )
 

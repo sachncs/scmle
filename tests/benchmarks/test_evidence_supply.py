@@ -505,20 +505,43 @@ def test_a_real_run_on_a_planted_table_is_scanned(tmp_path):
     grouped = supply.tally(report)
     assert all(not g["path"].startswith("run_") for g in grouped)
     assert "SCMLE_SIGNING_KEY" not in json.dumps(report.to_dict())
-    # The scanner finds the leaks real runs are known to hold. Open, and
-    # owned outside C9's files: the rare `region` level kept in the schema
-    # (contracts Interface), and raw names in the profile's `top` values
-    # (scmle/pipeline/profiler.py). When both are fixed these assertions
-    # fail; then plant a known leak here instead.
     found = report.leaks()
-    assert report.counts()["category"] >= 1
-    assert any(
-        f.kind == "category" and f.path.endswith("model/schema.json")
+    # A rare training level is kept only as its keyed token: no artifact
+    # that once held one by name (the model schema, the drift reference,
+    # the fitted pipeline and novelty detector) holds it now.
+    held = ("model/schema.json", "reference.json", "pipeline.joblib")
+    held += ("novelty.joblib",)
+    assert not [
+        f.path for f in found if f.kind == "category" and f.path.endswith(held)
+    ]
+    # The profile withholds `top` levels rarer than `leaks.FLOOR`
+    # (`profiler.withhold`), so it no longer holds raw names.
+    assert not any(
+        f.kind == "row" and f.path.endswith("dataset_profile.json")
         for f in found
+    )
+    # The scanner still finds a planted leak of each kind: a rare `region`
+    # level and a raw name, written where the run's artifacts are.
+    counts = made["frame"]["region"].astype(str).value_counts()
+    rare = str(counts[counts < leaks.FLOOR].index[0])
+    (store / "planted.json").write_text(
+        json.dumps({"planted": rare}), encoding="utf-8"
+    )
+    [profile] = store.rglob("dataset_profile.json")
+    profile.write_text(
+        json.dumps({"planted": str(made["frame"]["name"].iloc[0])}),
+        encoding="utf-8",
+    )
+    planted = leaks.scan(
+        store, leaks.probes(made["frame"], levels, made["secrets"])
+    ).leaks()
+    assert any(
+        f.kind == "category" and f.path.endswith("planted.json")
+        for f in planted
     )
     assert any(
         f.kind == "row" and f.path.endswith("dataset_profile.json")
-        for f in found
+        for f in planted
     )
 
 

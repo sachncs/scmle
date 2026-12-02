@@ -10,10 +10,10 @@ from scmle.assurance.custody import journal
 from scmle.contracts import errors
 
 SMALL = {"horizon": 2, "beats": 0, "crashes": 0}
-# The shortest path to a valid holder refused: a stalled `a` stores an
+# The path that once refused a valid holder: a stalled `a` stores an
 # already-lapsed lease, `b` takes it over (fence 2), writes and releases
-# it (the lock is deleted), then takes it afresh at fence 1 and is refused
-# by its own record.
+# it. Release stores the lease expired with its fence kept, so `b`'s next
+# create fails and it takes the lease over at fence 3 and writes.
 REFUSED = (
     "tick",
     "tick",
@@ -27,8 +27,14 @@ REFUSED = (
     "b release",
     "b drop",
     "b create",
+    "b read",
+    "b takeover",
     "b fetch",
+    "b hold",
+    "b put",
 )
+# The path that once reused fence one: a released lease is kept, so a
+# second drive takes it over at fence 2 instead of creating it afresh.
 REUSED = (
     "a create",
     "a fetch",
@@ -37,7 +43,19 @@ REUSED = (
     "a release",
     "a drop",
     "a create",
+    "a read",
+    "a takeover",
 )
+
+
+def walk(model, labels):
+    """The states a model passes through along the labelled moves."""
+    [state] = list(model.start())
+    states = [state]
+    for label in labels:
+        state = dict(model.moves(state))[label]
+        states.append(state)
+    return states
 
 
 class Counter(protocols.Model):
@@ -97,35 +115,42 @@ def test_tokens_read_as_lines_with_cut_and_lone_lines_unreadable():
 
 def test_the_full_lease_scopes_are_explored_whole():
     distinct, shared = protocols.models()[:2]
-    assert protocols.explore(distinct).states == 474902
-    assert protocols.explore(shared).states == 515120
+    assert protocols.explore(distinct).states == 323806
+    assert protocols.explore(shared).states == 322426
 
 
-def test_the_lease_reuses_fence_one_and_refuses_a_valid_holder():
-    verdict = protocols.explore(protocols.Lease(("a", "b"), **SMALL))
-    assert verdict.states == 11405
-    assert list(verdict.broken) == ["unique", "admitted"]
-    assert verdict.broken["unique"].labels == REUSED
-    assert verdict.broken["admitted"].labels == REFUSED
-    final = verdict.broken["admitted"].states[-1]
-    assert final.record == protocols.Record(fence=2, writer=1, number=0)
-    assert final.lock == protocols.Lock("b", 1, 4, 1)
+def test_the_lease_never_reuses_a_fence_nor_refuses_a_valid_holder():
+    model = protocols.Lease(("a", "b"), **SMALL)
+    verdict = protocols.explore(model)
+    assert verdict.states == 9025
+    assert list(verdict.broken) == []
+    reused = walk(model, REUSED)
+    assert reused[6].lock == protocols.Lock("a", 1, 0, 0, None)
+    assert reused[7].workers[0].pc == "read"
+    assert reused[-1].grants == (1, 2)
+    refused = walk(model, REFUSED)
+    final = refused[-1]
+    assert final.grants == (1, 2, 3)
+    assert final.refused is False
+    assert final.record == protocols.Record(fence=3, writer=1, number=0)
+    assert final.lock == protocols.Lock("b", 3, 4, 1, 2)
     assert final.workers[1].pc == "release"
 
 
-def test_the_real_executors_follow_the_lease_counterexamples(tmp_path):
+def test_the_real_executors_follow_the_formerly_broken_lease_paths(tmp_path):
     model = protocols.Lease(("a", "b"), **SMALL)
-    verdict = protocols.explore(model)
-    for name, path in verdict.broken.items():
+    for name, labels in (("reused", REUSED), ("refused", REFUSED)):
+        states = walk(model, labels)
+        path = protocols.Path(tuple(labels), tuple(states))
         assert model.replay(path, tmp_path / name) == [], name
 
 
-def test_shared_owner_names_let_two_holders_write_interleaved(tmp_path):
+def test_shared_owner_names_never_let_two_holders_write_interleaved(tmp_path):
     model = protocols.Lease(("executor", "executor"), **SMALL)
     verdict = protocols.explore(model)
-    assert list(verdict.broken) == ["unique", "exclusive", "admitted"]
-    path = verdict.broken["exclusive"]
-    assert path.labels == (
+    assert verdict.states == 8905
+    assert list(verdict.broken) == []
+    labels = (
         "tick",
         "tick",
         "a create",
@@ -142,20 +167,15 @@ def test_shared_owner_names_let_two_holders_write_interleaved(tmp_path):
         "b drop",
         "b create",
         "a release",
-        "a drop",
-        "a create",
-        "a fetch",
-        "a hold",
-        "a put",
-        "b fetch",
-        "b hold",
-        "b put",
     )
-    # `a drop` deletes the lease `b` just took: same owner, fence and
-    # expiry, so the same content and the same store version.
-    assert path.labels[16] == "a drop"
-    assert path.states[16].lock == protocols.Lock("executor", 1, 4, 1)
-    assert path.states[17].lock is None
+    states = walk(model, labels)
+    # `a release` no longer matches the lease `b` released: same owner name,
+    # but `b`'s grant token, so `a` leaves it alone and ends its drive.
+    assert states[-2].lock == protocols.Lock("executor", 2, 0, 1, None)
+    assert states[-1].lock == states[-2].lock
+    assert states[-1].workers[0].pc == "create"
+    assert states[-1].stale is False
+    path = protocols.Path(labels, tuple(states))
     assert model.replay(path, tmp_path) == []
 
 
@@ -167,7 +187,7 @@ def test_a_removed_guard_is_caught_and_the_real_code_refuses_its_trace(
     )
     assert mutant.name == "lease, distinct owners, without version"
     verdict = protocols.explore(mutant)
-    assert list(verdict.broken) == ["unique", "fenced", "exclusive", "admitted"]
+    assert list(verdict.broken) == ["fenced", "exclusive"]
     path = verdict.broken["fenced"]
     assert path.labels == (
         "tick",
@@ -191,7 +211,7 @@ def test_a_removed_guard_is_caught_and_the_real_code_refuses_its_trace(
 def test_a_crash_and_a_renewal_replay_against_the_real_code(tmp_path):
     model = protocols.Lease(("a", "b"), horizon=2, rounds=1)
     verdict = protocols.explore(model)
-    assert verdict.states == 7487
+    assert verdict.states == 6451
     labels = [label for path in verdict.samples for label in path.labels]
     assert {"a crash", "a beat", "a renew", "tick"} <= set(labels)
     for number, path in enumerate(verdict.samples):
@@ -212,15 +232,19 @@ def test_a_cut_custody_line_loses_every_record(tmp_path):
     )
     assert model.replay(path, tmp_path / "replay") == []
     # The same trace by hand: a synced entry, a second one cut by the
-    # crash; the reader then refuses the whole journal, untyped.
+    # crash; the reader then refuses the whole journal with a typed
+    # BlockedError naming the cut line.
     real = journal.Journal(tmp_path / "custody" / "run.jsonl", "run")
     real.start("config")
     real.decide("g0", True, "reviewer", "kept")
     text = real.path.read_bytes()
     first = text.index(b"\n") + 1
     real.path.write_bytes(text[: first + (len(text) - first) // 2])
-    with pytest.raises(json.JSONDecodeError):
+    with pytest.raises(
+        errors.BlockedError, match="line 2 ends in a cut line"
+    ) as caught:
         real.read()
+    assert caught.value.details["line"] == 2
 
 
 def test_custody_survives_kills_and_erasure_survives_both_crashes():
@@ -437,6 +461,16 @@ def test_a_complete_measurement_decides_and_is_written(
     monkeypatch.setattr(protocols, "models", cheap)
     document = protocols.measure()
     assert document["complete"] is True
+    # The lease holds every invariant; the verdict fails on the custody
+    # journal's power crash (a cut line loses every record).
+    held = {
+        record["model"]: all(
+            outcome["holds"] for outcome in record["invariants"].values()
+        )
+        for record in document["models"]
+    }
+    assert held["lease, distinct owners"] is True
+    assert held["custody journal, power crashes"] is False
     assert document["verdict"] == "fail"
     assert [record["model"] for record in document["models"]] == [
         model.name for model in cheap()

@@ -10,6 +10,11 @@ from typing import Self
 
 from scmle import durability
 
+# The folder beside the run directories that holds their custody journals
+# (`scmle.assurance.custody.journal.FOLDER`, not imported: artifacts sits
+# below assurance).
+CUSTODY = "custody"
+
 
 class Workspace:
     """A run directory with helpers that write files inside it.
@@ -36,6 +41,10 @@ class Workspace:
     def create(cls, root: str | pathlib.Path) -> Self:
         """Allocates `run_YYYYMMDD_NNN` under `root` without collisions.
 
+        A run id whose custody journal or head remains is skipped even when
+        its directory is gone, so a new run never inherits the custody
+        record (an opened test set, a rejection) of a deleted one.
+
         Args:
             root: Parent directory (created if needed).
 
@@ -48,6 +57,12 @@ class Workspace:
         number = 1
         while True:
             run_id = f"run_{stamp}_{number:03d}"
+            custody = parent / CUSTODY
+            if (custody / f"{run_id}.jsonl").exists() or (
+                custody / f"{run_id}.head"
+            ).exists():
+                number += 1
+                continue
             try:
                 (parent / run_id).mkdir()
                 return cls(run_id, parent / run_id)

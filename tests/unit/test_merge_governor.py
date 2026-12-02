@@ -1,0 +1,42 @@
+"""A preparation overrun shrinks the reserve before the first trial."""
+
+import time
+
+from scmle.contracts import tasks
+from scmle.pipeline import profiler
+from scmle.runtime import budget
+from scmle.runtime import limits
+
+# A wide validation table (gina: rows, feature columns, classes) at 30 s.
+SHAPE = (3468, 970, 2)
+BUDGET = 30
+
+
+def governor(overrun: float) -> limits.Governor:
+    """A governor whose preparation took `overrun` seconds past its estimate."""
+    estimated = profiler.estimate(*SHAPE, BUDGET)
+    started = time.monotonic() - (estimated + overrun)
+    made = limits.Governor(tasks.Resources(budget=BUDGET), started)
+    made.reserve.provision(*SHAPE, profiler.estimate)
+    return made
+
+
+def test_the_first_trial_starts_after_a_preparation_overrun():
+    made = governor(4.0)
+    planned = made.reserve.total
+    assert made.skip(first=True) is None
+    assert made.reserve.total < planned
+    least = sum(budget.floor(*SHAPE, BUDGET).values())
+    assert made.reserve.total >= least
+
+
+def test_a_later_trial_does_not_settle_the_reserve_again():
+    made = governor(4.0)
+    planned = made.reserve.total
+    assert made.skip(first=False) is not None
+    assert made.reserve.total == planned
+
+
+def test_an_overrun_past_the_floor_still_closes_the_window():
+    made = governor(8.0)
+    assert "trial window closed" in made.skip(first=True)

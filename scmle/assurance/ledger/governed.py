@@ -517,7 +517,10 @@ def spend(
     Returns:
         A register in `registry`, keyed by the charter hash, the exploration
         data and the confirmation row ids, naming the run by its directory;
-        None without a registry, a run directory or `C`.
+        the run directory holds a copy of the entry
+        (`<run>/.confirmations/<key>.json`), so a run directory deleted and
+        recreated under the same name does not own the entry. None without
+        a registry, a run directory or `C`.
     """
     if (
         registry is None
@@ -533,6 +536,7 @@ def spend(
         usage.key(charter, explored.data, getattr(source, "ids", ())),
         folder.name,
         {"charter_hash": charter, "data": explored.data},
+        directory=folder,
     )
 
 

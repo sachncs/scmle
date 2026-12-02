@@ -213,6 +213,15 @@ blocks = "The run has no custody journal (copied, predates the journal, or delet
 override = "none"
 variables = []
 
+[split.enrolled]
+site = "scmle.pipeline.stages.defaults:Seal.refuse"
+error = "LeakageError"
+claim = "C2, C8"
+passes = "The caller is not a stage enrolled under plugin kind `stages` (nor the describe of one, nor the apply of a product one made or restored); the final evaluation (Assessment) is the only stage that mints, binds and opens the locked test set."
+blocks = "An enrolled plugin stage, in its describe or execute or in the apply of its product, calls mint, bind or open on the locked test set. The refusal is appended to the run's custody journal as a `refused` entry before it raises."
+override = "none"
+variables = []
+
 [split.resident.journal]
 site = "scmle.assurance.custody.journal:Journal.read"
 error = "BlockedError"

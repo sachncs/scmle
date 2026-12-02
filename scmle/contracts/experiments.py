@@ -162,7 +162,8 @@ class Trial:
         score: Mean cross-validation score (natural units).
         deviation: Standard deviation across folds.
         folds: Per-fold scores.
-        fit: Wall-clock cost.
+        seconds: Wall-clock cost of fitting and scoring every fold; it ends
+            in `products.TIMING`, so a kept product's digest leaves it out.
         error: Failure or skip reason, empty on success.
         failure: The failure's type, message, traceback and causes
             (`errors.Failure.dump`), empty unless the trial raised.
@@ -181,9 +182,9 @@ class Trial:
             for the fit-health check (a bounded sample of those rows).
         migrations: Version steps of the stored trial. Version 2 writes
             single-word keys (`identifier`, `model`, `score`, `deviation`,
-            `folds`, `fit` in seconds, `access`, `evaluation`, `training`),
-            the names of the fields. A trial carries no version key, so
-            `load` reads either layout.
+            `folds`, `fit` in seconds, `access`, `evaluation`, `training`);
+            version 3 renames `fit` to `seconds`, the names of the fields. A
+            trial carries no version key, so `load` reads every layout.
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
@@ -200,6 +201,7 @@ class Trial:
                 "train_scores": "training",
             }
         ),
+        records.Migration(renames={"fit": "seconds"}),
     )
 
     identifier: str
@@ -209,7 +211,7 @@ class Trial:
     score: float = float("nan")
     deviation: float = float("nan")
     folds: list[float] = dataclasses.field(default_factory=list)
-    fit: float = 0.0
+    seconds: float = 0.0
     error: str = ""
     failure: Mapping[str, object] = dataclasses.field(default_factory=dict)
     params: dict[str, Any] = dataclasses.field(default_factory=dict)
@@ -236,12 +238,13 @@ class Trial:
 
     @classmethod
     def load(cls, record: Mapping[str, Any]) -> Self:
-        """Rebuilds a trial from `to_dict` output of either version.
+        """Rebuilds a trial from `to_dict` output of any version.
 
         Args:
             record: A stored trial, with the version-1 keys (`trial_id`,
-                `model_name`, ...) or the version-2 keys (`identifier`,
-                `model`, ...).
+                `model_name`, ...), the version-2 keys (`identifier`,
+                `model`, ..., `fit`) or the version-3 keys (`seconds` in
+                place of `fit`).
 
         Returns:
             The trial; `failure` is parsed back from its JSON text.

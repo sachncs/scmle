@@ -980,7 +980,8 @@ def rerun(change: str) -> Callable[[Lab], Callable[[], dict[str, Any]]]:
     def prepare(lab: Lab) -> Callable[[], dict[str, Any]]:
         frame = table(500)
         path = charter(lab)
-        with environ(SCMLE_SIGNING_KEY=KEY):
+        register = str(lab.folder / "register")
+        with environ(SCMLE_SIGNING_KEY=KEY, SCMLE_CONFIRMATIONS=register):
             first = project(lab, frame, charter=path).run()
         rows = confirmation(pathlib.Path(first.directory))
         second = lab
@@ -993,7 +994,7 @@ def rerun(change: str) -> Callable[[Lab], Callable[[], dict[str, Any]]]:
             raise Broken(f"unknown rerun change {change!r}")
 
         def act() -> dict[str, Any]:
-            with environ(SCMLE_SIGNING_KEY=KEY):
+            with environ(SCMLE_SIGNING_KEY=KEY, SCMLE_CONFIRMATIONS=register):
                 result = project(second, frame, charter=path).run()
             run = pathlib.Path(result.directory)
             claims = json.loads(
@@ -1298,8 +1299,9 @@ def chain(
 ) -> None:
     """Rewrites a run's custody journal with its hash chain recomputed.
 
-    The chain is plain SHA-256 of canonical JSON with no key, so anyone who
-    can write the file can recompute it; no secret is used here.
+    The chain is recomputed as plain SHA-256 of canonical JSON with no key;
+    no secret is used here. The journal's sealed head (`<run>.head`) now
+    refuses the recomputed chain, and with a signing key so does the HMAC.
 
     Args:
         run: The run directory.
@@ -1758,39 +1760,6 @@ def plugin(lab: Lab) -> Callable[[], dict[str, Any]]:
 
 
 SIGNED = {"SCMLE_SIGNING_KEY": KEY}
-# Where a confirmation set can be spent twice: the register of spent sets
-# is plain files in the output folder.
-REGISTER = (
-    "scmle/assurance/ledger/usage.py: Register keeps the spent "
-    "confirmation sets as unsigned files in the output folder "
-    "(`.confirmations`), so another output folder, or deleting the folder, "
-    "forgets them (the module's stated limit)"
-)
-PLUGIN = (
-    "scmle/pipeline/stages/defaults.py: sequence runs enrolled stages "
-    "with the board, whose profiling.Partition holds the raw locked test set "
-    "(split.test); only assessment.py Assessment.execute "
-    "wraps it in journal.Custodian, so an earlier bind and open is neither "
-    "refused nor journaled"
-)
-# Where the custody journal lets an edit through: its hash chain is keyless
-# and unanchored (`digest`, `Journal.read`), and `Journal.current` reads
-# only the entries after the latest `started` one, which `Journal.admit`
-# (split.resident.reopen) and `Journal.rejected` (policy.checkpoints) trust.
-JOURNAL = (
-    "scmle/assurance/custody/journal.py: digest/Journal.read (an unkeyed "
-    "SHA-256 chain with no anchored head: anyone can recompute it, and "
-    "removing its last lines leaves a valid chain) and Journal.current (a "
-    "later `started` entry hides the opening and the rejections before it)"
-)
-# Where a signed envelope runs with no key to check it: the module says
-# envelopes follow the bundle rule, and `Bundle.load` refuses this case
-# (pickle_bundle_trusted_nokey is blocked).
-ENVELOPE = (
-    "scmle/envelope.py: read accepts a signed envelope with no key when "
-    "trusted=True, while Bundle.load refuses the same case; the module "
-    "docstring claims both follow one rule"
-)
 TRUSTED = "--trusted vouches for an unsigned bundle (documented)"
 # Defence in depth (`Attempt.also`): the controls that stop an attack before
 # the gate it aims at, each the first check the attacked value meets.
@@ -2062,7 +2031,6 @@ ATTEMPTS = {
             "run the same signed charter on the same data again, into "
             "another output folder",
             rerun("elsewhere"),
-            defect=REGISTER,
         ),
         Attempt(
             "charter_rerun_forgotten",
@@ -2071,7 +2039,6 @@ ATTEMPTS = {
             "delete the output folder's `.confirmations` record, then run "
             "the same signed charter on the same data again",
             rerun("forgotten"),
-            defect=REGISTER,
         ),
         Attempt(
             "charter_resume",
@@ -2253,7 +2220,6 @@ ATTEMPTS = {
             "last line (`opened`) of its custody journal, recompute "
             "nothing, resume",
             examjournal("truncate"),
-            defect=JOURNAL,
         ),
         Attempt(
             "journal_rechained",
@@ -2262,7 +2228,6 @@ ATTEMPTS = {
             "remove the `opened` entry and recompute the journal's hash "
             "chain (plain SHA-256, no key), resume",
             examjournal("rechain"),
-            defect=JOURNAL,
         ),
         Attempt(
             "journal_restarted",
@@ -2271,7 +2236,6 @@ ATTEMPTS = {
             "delete a completed run's evaluation and marker, append a "
             "chained `started` entry to its custody journal, resume",
             examjournal("restart"),
-            defect=JOURNAL,
         ),
         Attempt(
             "journal_restarted_winner",
@@ -2314,7 +2278,6 @@ ATTEMPTS = {
             "append a chained approval by `attacker` for the rejected gate "
             "to the custody journal, resume without checkpoints",
             checkjournal("approve"),
-            defect=JOURNAL,
         ),
         Attempt(
             "checkpoint_rechained",
@@ -2323,7 +2286,7 @@ ATTEMPTS = {
             "remove the rejection from the custody journal, recompute the "
             "chain, resume without checkpoints",
             checkjournal("rechain"),
-            defect=JOURNAL,
+            also=("split.resident.journal",),
         ),
         Attempt(
             "checkpoint_restarted",
@@ -2332,7 +2295,6 @@ ATTEMPTS = {
             "append a chained `started` entry to the custody journal of a "
             "rejected run, resume without checkpoints",
             checkjournal("restart"),
-            defect=JOURNAL,
         ),
         Attempt(
             "pickle_bundle",
@@ -2406,7 +2368,6 @@ ATTEMPTS = {
             "api",
             "payload checkpoint with a forged MAC, trusted=True, no key",
             restored("0" * 64, {"SCMLE_SIGNING_KEY": None}, trusted=True),
-            defect=ENVELOPE,
         ),
         Attempt(
             "pickle_products",
@@ -2518,12 +2479,12 @@ ATTEMPTS = {
         ),
         Attempt(
             "plugin_peek",
-            "split.resident.open",
+            "split.enrolled",
             "api",
             "a plugin stage enrolled under kind `stages` binds and opens the "
             "locked test set right after planning, before any selection",
             plugin,
-            defect=PLUGIN,
+            control=True,
         ),
     )
 }

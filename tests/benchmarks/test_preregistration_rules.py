@@ -18,6 +18,7 @@ from benchmarks import acceptance
 from benchmarks import scorecard
 from benchmarks.evidence import coverage
 from benchmarks.evidence import faults
+from benchmarks.evidence import guarantees
 from benchmarks.evidence import leakage
 from benchmarks.evidence import quality
 from benchmarks.evidence import reading
@@ -328,12 +329,9 @@ def test_the_policy_limits_are_the_registered_values():
 
 def test_unmeasured_clauses_keep_their_claims_from_passing():
     # Enforces docs/preregistration/c10.md:78.
-    # Enforces docs/preregistration/c12.md:67.
-    # Enforces docs/preregistration/c12.md:36.
     found = claims()
     pending = {
         "C10": ("touches", "import-layer", "cannot fail", "pull-request"),
-        "C12": ("planted",),
     }
     for claim, words in pending.items():
         for word in words:
@@ -346,6 +344,19 @@ def test_unmeasured_clauses_keep_their_claims_from_passing():
     passed = scorecard.Clause("x", "1", "e", "pass")
     row = scorecard.Row("C0", (passed, scorecard.pending("y")))
     assert row.verdict == scorecard.UNMEASURED
+
+
+def test_the_planted_clause_is_read_from_the_guarantee_audit():
+    # Enforces docs/preregistration/c12.md:36.
+    planted = next(
+        c
+        for c in claims()["C12"].clauses
+        if c.criterion == "a planted false statement fails CI"
+    )
+    assert planted.evidence == "benchmarks/evidence/guarantees.json"
+    assert (planted.value, planted.verdict) == guarantees.summary(
+        clause="planted"
+    )
 
 
 def test_every_unsatisfied_fault_unit_counts_against_the_claim():
@@ -365,7 +376,10 @@ def test_every_unsatisfied_fault_unit_counts_against_the_claim():
         for c in claims()["C1"].clauses
         if c.criterion == "every certificate read by the code it justifies"
     )
-    assert certificate.verdict == scorecard.UNMEASURED
+    assert certificate.evidence == "benchmarks/evidence/faults.json"
+    assert (certificate.value, certificate.verdict) == faults.clause(
+        "certificates"
+    )
 
 
 def test_only_a_block_by_the_screen_is_a_catch():

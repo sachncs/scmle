@@ -415,7 +415,7 @@ class Sqlite(Store):
                     trial.metric,
                     trial.score,
                     trial.deviation,
-                    trial.fit,
+                    trial.seconds,
                     json.dumps(trial.params, default=str),
                     json.dumps(trial.folds),
                     trial.error,

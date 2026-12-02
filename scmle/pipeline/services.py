@@ -22,11 +22,11 @@ import numpy
 import pandas
 
 import scmle.artifacts.store
-from scmle.contracts import capabilities
 from scmle.contracts import errors
 from scmle.contracts import events
 from scmle.contracts import experiments
 from scmle.contracts import tasks
+import scmle.contracts.capabilities
 from scmle.evaluation import metrics
 from scmle.evaluation import selection
 import scmle.models.registry
@@ -111,7 +111,9 @@ class Services:
     catalog: metrics.Repertoire
     policy: selection.Selector
     governor: limits.Governor
-    capabilities: capabilities.Registry = dataclasses.field(
+    # The module is named in full: this field's name would shadow it while
+    # Python 3.11 to 3.13 evaluate the annotation in the class body.
+    capabilities: scmle.contracts.capabilities.Registry = dataclasses.field(
         default_factory=roster.enrol
     )
     observation: resource_observation.Observation | None = None
@@ -176,7 +178,7 @@ def start(
     policy: selection.Selector,
     *,
     store: scmle.artifacts.store.Workspace | None = None,
-    capability_registry: capabilities.Registry | None = None,
+    capability_registry: scmle.contracts.capabilities.Registry | None = None,
     started: float | None = None,
     **fields: Any,
 ) -> Services:

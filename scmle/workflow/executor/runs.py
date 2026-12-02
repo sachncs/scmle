@@ -35,6 +35,8 @@ class Executor(loop.Loop):
         lease_seconds: Validity of a run lease.
         owner: Name written into the lease.
         guard: Serializes writes of step records.
+        fences: The fencing token of each run lease this executor holds.
+        granted: The unique token of each run lease this executor holds.
     """
 
     def __init__(
@@ -85,6 +87,7 @@ class Executor(loop.Loop):
         self.owner = owner
         self.guard = threading.Lock()
         self.fences = {}
+        self.granted = {}
 
     def start(
         self, trigger_key: str, requested_by: str = "scheduler"

@@ -1,10 +1,7 @@
-* **Planning, final-evaluation and package products digest the same in two clean runs.**
-  Not yet fixed: the training and selection digests still differ between
-  two clean runs, because each trial stores its measured fit duration
-  under `fit` (`tests/integration/test_determinism.py` is a strict xfail
-  until that field is renamed), and a run that hits its time budget
-  stores skip messages quoting the seconds left, so its digest still
-  depends on host load. The kill -9 evidence found the planning,
+* **Planning, training, selection, final-evaluation and package products digest the same in two clean runs.**
+  A run that hits its time budget still stores skip messages quoting the
+  seconds left, so its digest still depends on host load. The kill -9
+  evidence found the planning,
   final-evaluation and package product digests differing between clean
   runs. `products.untimed` now
   also leaves out the wall-clock stamps and host readings the phase-6
@@ -23,4 +20,10 @@
   `Kept.rebuild`) is written as that JSON, never pickled, and a keyless
   resume rebuilds it when it digests to the recorded value; a keyed
   resume still reads only signed envelopes, and an unsigned pickle is
-  still never loaded.
+  still never loaded. The training search has such a JSON form, and the
+  selection is digested with its refits named by trial id, not by their
+  pickled bytes. Breaking: `Trial.fit` is renamed `Trial.seconds` (stored
+  trials migrate: `fit_seconds` and `fit` both read as `seconds`), so the
+  measured duration ends in `products.TIMING` and is left out of digests;
+  the leaderboard column is now `seconds`, and the SQL and MLflow stores
+  keep their `fit_seconds` column and metric, filled from it.

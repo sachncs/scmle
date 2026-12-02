@@ -321,23 +321,28 @@ class Lock:
     Attributes:
         owner: The owner name written into it.
         fence: Its fencing token.
-        expires: The tick it lapses at.
+        expires: The tick it lapses at; 0 once released.
         holder: Which executor wrote it (a ghost: the code cannot see it).
+        token: The unique token of the grant it carries (its position among
+            every grant; the code's is a random UUID), or None once
+            released.
     """
 
     owner: str
     fence: int
     expires: int
     holder: int
+    token: int | None
 
     @property
     def version(self) -> tuple[Any, ...]:
         """The store's version: the content.
 
         `LocalObjectStore` versions an object by its SHA-256, so equal
-        content is the same version.
+        content is the same version; the grant token makes two executors
+        with the same owner name differ.
         """
-        return (self.owner, self.fence, self.expires)
+        return (self.owner, self.fence, self.expires, self.token)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -368,8 +373,8 @@ class Worker:
         pc: The next store call of its main thread (`Lease.ACTIONS`), or
             `done` or `crashed`.
         fence: Its `fences` entry for the run, or None.
-        grant: The position of its lease among every grant (a ghost), or
-            -1 without one.
+        grant: The position of its lease among every grant, or -1 without
+            one; it stands for the grant's unique token.
         seen: What its last read kept: the lock's fence and version, or the
             record's version (None when absent).
         stamp: The clock its main thread read last (the lease body is
@@ -466,7 +471,7 @@ class Lease(Model):
         "hold": ("get", "lock"),
         "put": ("put", "record"),
         "release": ("get", "lock"),
-        "drop": ("delete", "lock"),
+        "drop": ("put", "lock"),
         "beat": ("get", "lock"),
         "renew": ("put", "lock"),
     }
@@ -482,7 +487,7 @@ class Lease(Model):
         Link("hold", f"{LEASES}.hold", 'or held.get("fence") != fence'),
         Link("put", f"{LEASES}.write", "self.store.put(key, body, if_version="),
         Link("release", f"{LEASES}.relinquish", "meta = self.hold(run_id)[1]"),
-        Link("drop", f"{LEASES}.relinquish", "self.store.delete("),
+        Link("drop", f"{LEASES}.relinquish", "json.dumps(released).encode(),"),
         Link("beat", f"{LEASES}.renew", "held, meta = self.hold(run_id)"),
         Link("renew", f"{LEASES}.renew", "if_version=meta.version"),
         Link(
@@ -633,13 +638,15 @@ class Lease(Model):
         return dataclasses.replace(changed, crashes=state.crashes - 1)
 
     def ours(self, state: Field, index: int) -> bool:
-        """`Leases.hold`: the stored lease has our owner name and fence."""
+        """`Leases.hold`: the stored lease has our owner, fence and token."""
         lock = state.lock
         worker = state.workers[index]
         return (
             lock is not None
             and lock.owner == self.owners[index]
             and lock.fence == worker.fence
+            and worker.grant >= 0
+            and lock.token == worker.grant
         )
 
     def end(self, state: Field, index: int) -> Field:
@@ -661,7 +668,13 @@ class Lease(Model):
     def grant(self, state: Field, index: int, fence: int) -> Field:
         """Stores our lease under a fence and enters the write loop."""
         worker = state.workers[index]
-        lock = Lock(self.owners[index], fence, worker.stamp + self.ticks, index)
+        lock = Lock(
+            self.owners[index],
+            fence,
+            worker.stamp + self.ticks,
+            index,
+            len(state.grants),
+        )
         changed = dataclasses.replace(
             state, lock=lock, grants=(*state.grants, fence)
         )
@@ -772,10 +785,16 @@ class Lease(Model):
         return self.update(state, index, pc="drop", seen=lock.version)
 
     def drop(self, state: Field, index: int) -> Field:
-        """`Leases.relinquish`: delete the lease if it is the version read."""
+        """`Leases.relinquish`: store the lease expired, if the version read.
+
+        The lease is not deleted: it keeps its owner and fence, with expiry
+        0 and no token, so a later `create` fails and the next holder takes
+        it over at a higher fence.
+        """
         lock = state.lock
         if lock is not None and lock.version == state.workers[index].seen:
-            state = dataclasses.replace(state, lock=None)
+            released = Lock(self.owners[index], lock.fence, 0, index, None)
+            state = dataclasses.replace(state, lock=released)
         return self.end(state, index)
 
     def check(self, state: Field, index: int) -> Field:
@@ -799,6 +818,7 @@ class Lease(Model):
             held.fence,
             max(stamp + self.ticks, held.expires),
             index,
+            held.token,
         )
         changed = dataclasses.replace(state, lock=renewed)
         return self.update(changed, index, beats=worker.beats - 1, beat=None)
@@ -918,9 +938,20 @@ class Lease(Model):
         lock = stored(real, base + "lock")
         pairs: dict[str, tuple[Any, Any]] = {
             "lock": (
-                lock and [lock["owner"], lock["fence"], lock["expires"]],
+                lock
+                and [
+                    lock["owner"],
+                    lock["fence"],
+                    lock["expires"],
+                    lock.get("token") is None,
+                ],
                 state.lock
-                and [state.lock.owner, state.lock.fence, state.lock.expires],
+                and [
+                    state.lock.owner,
+                    state.lock.fence,
+                    state.lock.expires,
+                    state.lock.token is None,
+                ],
             ),
         }
         record = stored(real, base + "steps/work.json")
@@ -1490,8 +1521,8 @@ class Custody(Journal):
     links = (
         Link(
             "recover",
-            "scmle.assurance.custody.journal:Journal.read",
-            "entry: Entry = json.loads(line)",
+            "scmle.assurance.custody.journal:Journal.parse",
+            "entry = json.loads(line)",
         ),
         Link("recover", ENGINE, "review(stage.state, board)"),
         Link("recover", ORCHESTRATOR, "record.decide("),
@@ -1520,7 +1551,10 @@ class Custody(Journal):
         return frozenset()
 
     def scan(self, tokens: tuple[tuple[str, int], ...]) -> list[int] | None:
-        """`Journal.read`: every line must parse, or reading fails."""
+        """`Journal.read`: every line must parse, or reading fails.
+
+        A cut line is refused with a typed `BlockedError` naming it.
+        """
         found = lines(tokens)
         if None in found:
             return None

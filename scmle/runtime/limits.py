@@ -563,6 +563,11 @@ class Governor:
     def skip(self, first: bool) -> str | None:
         """Why the next trial must not start, or None.
 
+        Before the first trial the reserve is refitted to the seconds
+        preparation actually took (`budget.Reserve.settle`), so an overrun
+        shrinks its elastic parts, never below `budget.floor`, instead of
+        closing the trial window.
+
         Args:
             first: True for the first trial, which runs above the memory
                 limit so that a result exists. Time applies to it too: the
@@ -573,6 +578,8 @@ class Governor:
             window is too short to start one, or the memory limit is
             reached), or None if it may start.
         """
+        if first and self.reserve.shape is not None:
+            self.reserve.settle(time.monotonic() - self.started)
         left = self.left("trials")
         if left < budget.START_SECONDS:
             return (

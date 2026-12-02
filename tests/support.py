@@ -24,7 +24,7 @@ def optin(task, rows=1_000, **models):
     """Opts a task's automatic candidates in, as an experimental kind needs.
 
     Every kind but tabular is declared experimental, so a run of one lists
-    the models it accepts in `models.experimental_models`; a listed model
+    the models it accepts in `models.experimental`; a listed model
     must serve the task.
 
     Args:

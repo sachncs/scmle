@@ -9,7 +9,6 @@ compared here; none is left out.
 
 import json
 
-import pytest
 import support
 
 from scmle.contracts import signing
@@ -29,12 +28,6 @@ def digests(directory):
     return found
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="open: TrainStage and SelectStage differ only by each trial's "
-    "measured `fit` duration, which Trial (scmle/contracts/experiments.py) "
-    "stores under a name `products.untimed` cannot tell from fold indices",
-)
 def test_two_clean_runs_give_equal_product_digests(
     binary_frame, monkeypatch, tmp_path
 ):

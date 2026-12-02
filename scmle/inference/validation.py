@@ -38,8 +38,11 @@ class Validator:
         unseen = {}
         for column in self.schema.categorical:
             if column in frame.columns:
-                known = set(self.schema.categories[column])
-                new = sorted(set(frame[column].dropna().astype(str)) - known)
+                new = sorted(
+                    value
+                    for value in set(frame[column].dropna().astype(str))
+                    if not self.schema.admits(column, value)
+                )
                 if new:
                     unseen[column] = new[:MAX_REPORTED_UNSEEN]
         return artifacts.Conformance(
@@ -74,11 +77,15 @@ class Validator:
         unseen_values: dict[str, pandas.Series] = {}
         for column in self.schema.categorical:
             if column in frame.columns:
-                known = set(self.schema.categories[column])
                 values = frame[column]
-                unseen_values[column] = values.notna() & ~values.astype(
-                    str
-                ).isin(known)
+                unseen_values[column] = pandas.Series(
+                    [
+                        bool(pandas.notna(value))
+                        and not self.schema.admits(column, str(value))
+                        for value in values
+                    ],
+                    index=values.index,
+                )
         return [
             {
                 "missing": [

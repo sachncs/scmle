@@ -6,6 +6,7 @@ import types
 import pytest
 
 from scmle.contracts import errors
+from scmle.contracts import experiments
 from scmle.contracts import signing
 from scmle.pipeline import products
 from scmle.pipeline.stages import ingestion
@@ -44,9 +45,30 @@ def test_an_unsigned_product_is_never_unpickled(monkeypatch, tmp_path):
     monkeypatch.delenv(signing.SIGNING_KEY_ENV, raising=False)
     monkeypatch.delenv(signing.SIGNING_KEY_FILE_ENV, raising=False)
     path = tmp_path / "04-trainstage.product"
-    digest = search().save(path)
+
+    @dataclasses.dataclass(frozen=True)
+    class Opaque(products.Kept):
+        """A kept product with no JSON form (`record` is None)."""
+
+        value: list
+
+    digest = Opaque([1]).save(path)
     assert isinstance(digest, str)
-    assert training.Search.load(path, digest) is None
+    assert Opaque.load(path, digest) is None
+    # A search has a JSON form: unsigned, it is written as JSON and rebuilt
+    # from it, never unpickled.
+    made = training.Search(
+        trials=[
+            experiments.Trial("trial_001", "m", experiments.Termination.OK)
+        ],
+        outcomes=[],
+        counter=1,
+        skipped=[],
+    )
+    digest = made.save(path)
+    assert path.read_bytes().startswith(products.JSON)
+    # an unset score is NaN, which never equals itself: compare the text
+    assert training.Search.load(path, digest).text() == made.text()
 
 
 def test_a_product_whose_digest_or_kind_differs_is_not_loaded(keyed, tmp_path):

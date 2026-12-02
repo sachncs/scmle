@@ -1,0 +1,72 @@
+"""Training and selection products have a JSON form free of fitted models."""
+
+import json
+
+from scmle.contracts import experiments
+from scmle.pipeline import products
+from scmle.pipeline.stages import selecting
+from scmle.pipeline.stages import training
+
+
+def trial(seconds=0.5):
+    return experiments.Trial(
+        "trial_001",
+        "logistic",
+        experiments.Termination.OK,
+        "roc_auc",
+        0.75,
+        0.01,
+        [0.74, 0.76],
+        seconds=seconds,
+    )
+
+
+def search():
+    return training.Search(
+        [trial()],
+        [
+            experiments.Decision(
+                "logistic", experiments.Edict.INCLUDE, "fits the budget"
+            )
+        ],
+        1,
+        [{"stage": "training", "reason": "budget"}],
+    )
+
+
+def test_a_search_is_rebuilt_from_its_json_record():
+    made = search()
+    record = json.loads(json.dumps(made.record()))
+    rebuilt = training.Search.rebuild(record)
+    assert rebuilt is not None
+    assert rebuilt.record() == made.record()
+    assert rebuilt.outcomes[0].action is experiments.Edict.INCLUDE
+    assert rebuilt.trials[0].seconds == 0.5
+    assert made.text() is not None
+
+
+def test_a_search_rebuild_refuses_what_is_not_a_record():
+    assert training.Search.rebuild(["not", "a", "record"]) is None
+
+
+class Fitted:
+    """Stands in for a fitted model: it has no JSON form."""
+
+
+def choice(refit):
+    return selecting.Choice(
+        trial(),
+        {"trial_001": refit},
+        None,
+        None,
+        [],
+        [],
+    )
+
+
+def test_a_choice_is_digested_by_its_refit_ids_not_their_bytes():
+    summary = choice(Fitted()).summary()
+    assert summary["refits"] == ["trial_001"]
+    first = products.canonize(choice(Fitted()).summary())
+    second = products.canonize(choice(Fitted()).summary())
+    assert first == second

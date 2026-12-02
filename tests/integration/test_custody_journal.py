@@ -137,12 +137,13 @@ def test_an_edited_journal_is_refused(tmp_path):
         record.admit()
 
 
-def test_a_fresh_start_resets_a_reused_run_id(tmp_path):
+def test_a_later_start_does_not_reset_an_opened_run(tmp_path):
     record = journal.Journal(tmp_path / "custody" / "run_x.jsonl", "run_x")
     record.start("one")
     record.witness()
     with pytest.raises(errors.BlockedError, match="already opened"):
         record.admit()
     record.start("two")
-    record.admit()
+    with pytest.raises(errors.BlockedError, match="already opened"):
+        record.admit()
     assert record.rejected() == {}

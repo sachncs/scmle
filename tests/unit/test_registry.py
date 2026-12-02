@@ -3,6 +3,7 @@
 import pytest
 
 from benchmarks import registry
+from scmle.contracts import errors
 
 GATES = registry.load()
 
@@ -83,7 +84,7 @@ def table(**fields):
     ],
 )
 def test_a_malformed_gate_is_refused(fields, message):
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(errors.InputError, match=message):
         registry.parse("x", fields)
 
 
@@ -94,5 +95,5 @@ def test_a_site_registered_twice_is_refused(tmp_path):
     )
     path = tmp_path / "gates.toml"
     path.write_text(f"[one]\n{entry}\n[two]\n{entry}", encoding="utf-8")
-    with pytest.raises(ValueError, match="twice"):
+    with pytest.raises(errors.InputError, match="twice"):
         registry.load(path)

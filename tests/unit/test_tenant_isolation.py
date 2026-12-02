@@ -254,7 +254,7 @@ def trial():
         metric="r2",
         score=0.5,
         deviation=0.1,
-        fit=1.0,
+        seconds=1.0,
         params={},
         folds=[0.5],
     )

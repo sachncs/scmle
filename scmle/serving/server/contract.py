@@ -10,6 +10,7 @@ from typing import Any
 import pandas
 
 import scmle.artifacts.bundle
+from scmle.contracts import artifacts
 from scmle.contracts import errors
 from scmle.contracts import serving
 from scmle.deploy import provenance
@@ -131,17 +132,21 @@ class Server(abc.ABC):
 
         Returns:
             A record with 0.0 for every numeric feature and the first known
-            category (an empty string if none is known) for every
-            categorical one; None when the schema has series, extra or
-            optional inputs.
+            category stored by name, never a rare level's token (an empty
+            string if none is), for every categorical one; None when the
+            schema has series, extra or optional inputs.
         """
         schema = (self.bundle if bundle is None else bundle).schema
         if schema.series or schema.extras or schema.optional:
             return None
         record: dict[str, Any] = dict.fromkeys(schema.numeric, 0.0)
         for name in schema.categorical:
-            known = schema.categories.get(name) or [""]
-            record[name] = known[0]
+            named = [
+                level
+                for level in schema.categories.get(name, [])
+                if not level.startswith(artifacts.MARK)
+            ]
+            record[name] = named[0] if named else ""
         return record
 
     def rehearse(self, bundle: scmle.artifacts.bundle.Bundle) -> str:
