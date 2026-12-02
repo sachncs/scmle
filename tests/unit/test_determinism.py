@@ -5,7 +5,7 @@ clean runs (the blueprint's free-disk reading, the evaluation's stamps and
 readings, the package's stamped files) and kept products that, with no
 signing key, could never be resumed. These tests pin each fix; the
 end-to-end comparison of two runs is in
-`tests/integration/test_determinism.py`.
+`tests/integration/test_reruns.py`.
 """
 
 import dataclasses
