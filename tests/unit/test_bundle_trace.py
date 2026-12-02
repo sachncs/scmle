@@ -1,0 +1,127 @@
+"""The bundle manifest records whether its source tree was clean (C6)."""
+
+import shutil
+import subprocess  # nosec B404
+
+import pytest
+
+from scmle.artifacts.bundle import environment
+from scmle.artifacts.bundle import provenance
+
+GIT = shutil.which("git")
+
+
+def run(root, *arguments):
+    """Runs git in `root` with a fixed identity."""
+    subprocess.run(  # nosec B603
+        [GIT, "-C", str(root), *arguments],
+        check=True,
+        capture_output=True,
+    )
+
+
+@pytest.fixture
+def repository(tmp_path):
+    """A one-commit git repository."""
+    if GIT is None:
+        pytest.skip("git is not installed")
+    run(tmp_path, "init", "-q")
+    run(tmp_path, "config", "user.email", "test@example.com")
+    run(tmp_path, "config", "user.name", "test")
+    (tmp_path / "a.py").write_text("x = 1\n", encoding="utf-8")
+    run(tmp_path, "add", "a.py")
+    run(tmp_path, "commit", "-q", "-m", "one")
+    return tmp_path
+
+
+def test_a_committed_tree_is_clean(repository):
+    assert environment.state(repository) == environment.CLEAN
+
+
+def test_an_edited_tree_is_dirty(repository):
+    (repository / "a.py").write_text("x = 2\n", encoding="utf-8")
+    assert environment.state(repository) == environment.DIRTY
+
+
+def test_an_untracked_file_makes_the_tree_dirty(repository):
+    (repository / "b.py").write_text("y = 1\n", encoding="utf-8")
+    assert environment.state(repository) == environment.DIRTY
+
+
+def test_a_tree_outside_git_is_unknown(tmp_path):
+    assert environment.state(tmp_path) == environment.UNKNOWN
+
+
+def test_absent_git_is_unknown_not_guessed(repository, monkeypatch):
+    monkeypatch.setattr(environment.shutil, "which", lambda name: None)
+    assert environment.state(repository) == environment.UNKNOWN
+
+
+def test_a_failing_git_is_unknown(repository, monkeypatch):
+    def hang(*arguments, **options):
+        raise subprocess.TimeoutExpired("git", environment.GIT_SECONDS)
+
+    monkeypatch.setattr(environment.subprocess, "run", hang)
+    assert environment.state(repository) == environment.UNKNOWN
+
+
+def test_the_running_source_state_is_one_of_three():
+    assert environment.state() in {
+        environment.CLEAN,
+        environment.DIRTY,
+        environment.UNKNOWN,
+    }
+
+
+def test_a_new_manifest_records_the_source_state():
+    manifest = provenance.Manifest("m", "v1", "f1")
+    assert manifest.tree == environment.state()
+    assert manifest.to_dict()["tree"] == manifest.tree
+
+
+def test_an_old_manifest_reads_as_unknown_never_the_running_state():
+    stored = provenance.Manifest("m", "v1", "f1").to_dict()
+    del stored["tree"]
+    assert provenance.Manifest.read(stored).tree == environment.UNKNOWN
+
+
+def test_a_manifest_round_trips_its_state():
+    manifest = provenance.Manifest("m", "v1", "f1", tree=environment.DIRTY)
+    assert provenance.Manifest.read(manifest.to_dict()) == manifest
+
+
+@pytest.mark.parametrize(
+    ("tree", "fragment"),
+    [
+        (environment.DIRTY, "dirty"),
+        (environment.UNKNOWN, "unknown"),
+        ("", "unknown"),
+        ("bogus", "unknown"),
+    ],
+)
+def test_a_dirty_or_unknown_build_is_not_rebuildable(tree, fragment):
+    record = {"commit": "a" * environment.COMMIT_LENGTH, "tree": tree}
+    problems = provenance.obstacles(record)
+    assert problems
+    assert fragment in problems[0]
+
+
+def test_a_manifest_without_a_tree_is_not_rebuildable():
+    assert provenance.obstacles({"commit": "a" * 40})
+
+
+def test_a_missing_commit_is_not_rebuildable():
+    problems = provenance.obstacles({"commit": "", "tree": environment.CLEAN})
+    assert problems == ["the commit that built the bundle is unknown"]
+
+
+def test_a_clean_build_with_a_commit_is_rebuildable():
+    record = {"commit": "a" * 40, "tree": environment.CLEAN}
+    assert provenance.obstacles(record) == []
+
+
+def test_the_manifest_states_its_own_obstacles():
+    manifest = provenance.Manifest(
+        "m", "v1", "f1", commit="a" * 40, tree=environment.CLEAN
+    )
+    assert provenance.obstacles(manifest.to_dict()) == []
