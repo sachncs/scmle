@@ -24,6 +24,7 @@ from scmle.contracts import models
 from scmle.contracts import tasks
 from scmle.data import feature_graph
 from scmle.data.validation import columns
+from scmle.preparation import anonymity
 from scmle.preparation import forecasters
 from scmle.preparation import selection
 from scmle.preparation import weighting
@@ -149,7 +150,7 @@ def build(
     parts: list[tuple[str, Any, Any]] = []
     special = isolate(plan, options)
     if special:
-        encoder = encode(options.cardinality)
+        encoder = mask(encode(options.cardinality))
         parts.append(("high_cardinality", encoder, list(special)))
     for kind in columns.KINDS:
         selected = [c for c in plan.pick(kind.name) if c not in special]
@@ -164,6 +165,8 @@ def build(
                 )
             kind_options = dataclasses.replace(options, missing="median")
         transformer = kind.transformer(kind_options)
+        if kind.name == "categorical":
+            transformer = mask(transformer)
         if selected and transformer is not None:
             parts.append((kind.name, transformer, selected))
     if options.construct:
@@ -175,13 +178,30 @@ def build(
             )
         )
     if special and options.cardinality == "ordinal":
-        parts.append(overflow(special))
+        name, encoder, chooser = overflow(special)
+        parts.append((name, mask(encoder), chooser))
     return compose.ColumnTransformer(
         parts,
         remainder="drop",
         verbose_feature_names_out=False,
         sparse_threshold=SPARSE_THRESHOLD if options.sparse else 0.0,
     )
+
+
+def mask(encoder: pipeline.Pipeline | None) -> pipeline.Pipeline | None:
+    """Puts `anonymity.Mask` in front of a categorical encoder.
+
+    Args:
+        encoder: An unfitted encoder pipeline, or None for plain one-hot.
+
+    Returns:
+        The pipeline with a leading `mask` step, so no level seen in fewer
+        than `artifacts.FLOOR` fitted rows is stored by name; None stays
+        None.
+    """
+    if encoder is None:
+        return None
+    return pipeline.Pipeline([("mask", anonymity.Mask()), *encoder.steps])
 
 
 def encode(encoding: str) -> pipeline.Pipeline | None:

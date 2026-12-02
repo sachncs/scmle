@@ -1,11 +1,98 @@
-"""Artifact contracts: the input schema and validation report of a bundle."""
+"""Artifact contracts: the input schema and validation report of a bundle.
 
+No category seen in fewer than `FLOOR` training rows is stored by its name
+in any artifact. `conceal` replaces each such level by its `token`, a keyed
+digest under a key derived from the fitted levels (`derive`); whoever holds
+the fitted artifact recomputes the token of an incoming value and so still
+recognises the level, but cannot read it back without guessing candidates.
+"""
+
+from collections.abc import Mapping
 import dataclasses
+import hashlib
+import hmac
 from typing import Any
 from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import records
+
+# k-anonymity: a level shared by at least k rows identifies any one of them
+# with probability at most 1/k; k = 5 (1/k = 20%) is the usual floor for
+# released microdata (El Emam and Dankar 2008). A level seen fewer times is
+# stored only as its token.
+FLOOR = 5
+# Bytes of the token key: 128 bits, so no table of digests of candidate
+# values computed before the key was known applies to a stored token.
+KEY = 16
+# Hex characters a token keeps (64 bits): n distinct levels of one column
+# share a token with probability about n^2 / 2^65, under 1e-9 for n = 10^5.
+DIGEST = 16
+# Domain separation of the token key, so it never equals another digest of
+# the same text.
+DOMAIN = b"scmle.contracts.artifacts.derive\n"
+# Leading mark that tells a reader a stored level is a token, not a name.
+MARK = "~"
+
+
+def derive(levels: Mapping[str, Mapping[str, int]]) -> str:
+    """The token key of a fit, from what was fitted.
+
+    A key drawn at random would make two fits of the same rows store
+    different tokens (and order encoded columns differently); a key
+    derived from the fitted levels keeps fits reproducible while still
+    differing between data sets. The key is a digest, so storing it reveals
+    no level.
+
+    Args:
+        levels: Column to level to its row count.
+
+    Returns:
+        `KEY` bytes of SHA-256 over `DOMAIN` and the sorted levels, as hex.
+    """
+    digest = hashlib.sha256(DOMAIN)
+    for column in sorted(levels):
+        digest.update(f"{column}\n".encode())
+        for level, count in sorted(levels[column].items()):
+            digest.update(f"{level}\x00{count}\n".encode())
+    return digest.hexdigest()[: 2 * KEY]
+
+
+def token(value: str, key: str) -> str:
+    """The stored form of a rare level.
+
+    Args:
+        value: The level as text.
+        key: Hex key from `derive`.
+
+    Returns:
+        `MARK` and the first `DIGEST` hex characters of the HMAC-SHA256 of
+        `value` under `key`.
+    """
+    digest = hmac.new(
+        bytes.fromhex(key), value.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+    return MARK + digest[:DIGEST]
+
+
+def conceal(
+    counts: Mapping[str, int], key: str, floor: int = FLOOR
+) -> dict[str, str]:
+    """Maps each level to the form an artifact may store.
+
+    Args:
+        counts: Training rows per level.
+        key: Hex key from `derive`.
+        floor: Fewest rows a level needs to be stored by name.
+
+    Returns:
+        Level to itself when seen at least `floor` times, else to its
+        `token`.
+    """
+    return {
+        str(level): str(level) if count >= floor else token(str(level), key)
+        for level, count in counts.items()
+    }
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -19,7 +106,8 @@ class Interface:
         categorical: Categorical feature columns.
         dtypes: Training dtype name per numeric and categorical feature.
         categories: Sorted categories seen in training per categorical
-            column (when built from training data, capped in number).
+            column (when built from training data, capped in number); a
+            level seen in fewer than `FLOOR` rows is stored as its `token`.
         classes: Class labels for classification, else None.
         extras: Raw columns the caller must supply because the feature
             graph reads them, although the model does not use them directly.
@@ -33,6 +121,8 @@ class Interface:
         targets: Output columns of a multi-target model, in order.
         optional: Columns used when supplied but not required (the
             sensitive column behind group-specific thresholds).
+        salt: Hex key of the tokens in `categories`; empty when every
+            level is stored by name.
         migrations: Version steps of the stored schema.
     """
 
@@ -65,6 +155,22 @@ class Interface:
     time: str | None = None
     optional: tuple[str, ...] = ()
     targets: tuple[str, ...] = ()
+    salt: str = ""
+
+    def admits(self, column: str, value: str) -> bool:
+        """Whether a value is a level seen in training.
+
+        Args:
+            column: A categorical column.
+            value: The incoming value as text.
+
+        Returns:
+            True when `value` is stored by name or by its token.
+        """
+        known = self.categories.get(column, [])
+        if value in known:
+            return True
+        return bool(self.salt) and token(value, self.salt) in known
 
     @property
     def features(self) -> list[str]:
@@ -79,7 +185,7 @@ class Interface:
         return list(dict.fromkeys([*self.features, *self.derived]))
 
     def to_dict(self) -> dict[str, Any]:
-        """Returns a JSON-serializable mapping."""
+        """Returns a JSON-serializable mapping; `salt` only when set."""
         record = dataclasses.asdict(self)
         record["numeric"] = list(self.numeric)
         record["categorical"] = list(self.categorical)
@@ -87,6 +193,9 @@ class Interface:
         record["extras"] = list(self.extras)
         record["series"] = list(self.series)
         record["derived"] = list(self.derived)
+        if not self.salt:
+            # A schema without tokens keeps the layout it always had.
+            del record["salt"]
         record[records.KEY] = records.ORIGIN + len(self.migrations)
         return record
 
@@ -140,6 +249,7 @@ class Interface:
             time=record.get("time"),
             optional=tuple(record.get("optional", ())),
             targets=tuple(record.get("targets", ())),
+            salt=str(record.get("salt", "")),
         )
 
 

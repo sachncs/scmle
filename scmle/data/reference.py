@@ -17,6 +17,7 @@ from typing import Self
 import numpy
 import pandas
 
+from scmle.contracts import artifacts
 from scmle.contracts import data
 from scmle.contracts import records
 from scmle.data.validation import columns
@@ -266,11 +267,18 @@ class Deciles(Reference):
 class Frequencies(Reference):
     """Category frequency distribution.
 
+    A category seen in fewer than `artifacts.FLOOR` reference rows is kept
+    under its `artifacts.token`, never by name, and new values are matched
+    to it through the same token.
+
     Attributes:
         frequencies: Reference proportion per category (plus `__other__`).
+        salt: Hex key of the tokens in `frequencies`; empty when every
+            category is kept by name.
     """
 
     frequencies: dict[str, float] = dataclasses.field(default_factory=dict)
+    salt: str = ""
     kind: ClassVar[str] = "categorical"
 
     @classmethod
@@ -285,10 +293,39 @@ class Frequencies(Reference):
             and pooling the rest under `__other__`.
         """
         present = values.dropna().astype(str)
-        top = present.value_counts(normalize=True).head(MAX_CATEGORIES)
-        frequencies = {str(k): float(v) for k, v in top.items()}
+        counts = present.value_counts().head(MAX_CATEGORIES)
+        key = artifacts.derive({"": counts.to_dict()})
+        stored = artifacts.conceal(counts.to_dict(), key)
+        rows = max(len(present), 1)
+        frequencies = {
+            stored[str(k)]: float(v) / rows for k, v in counts.items()
+        }
         frequencies[OTHER] = max(0.0, 1.0 - sum(frequencies.values()))
-        return cls(float(values.isna().mean()), len(present), frequencies)
+        hidden = any(k != v for k, v in stored.items())
+        return cls(
+            float(values.isna().mean()),
+            len(present),
+            frequencies,
+            key if hidden else "",
+        )
+
+    def store(self, value: str) -> str:
+        """The key under which a value is counted.
+
+        Args:
+            value: A new observation as text.
+
+        Returns:
+            `value` when kept by name, its token when kept as one, else
+            `__other__`.
+        """
+        if value in self.frequencies and value != OTHER:
+            return value
+        if self.salt:
+            hidden = artifacts.token(value, self.salt)
+            if hidden in self.frequencies:
+                return hidden
+        return OTHER
 
     def levels(self) -> list[str]:
         """Lists the category names in a stable order.
@@ -307,13 +344,7 @@ class Frequencies(Reference):
         Returns:
             The share of values in each category, in `levels()` order.
         """
-        known = set(self.frequencies)
-        mapped = (
-            values.dropna()
-            .astype(str)
-            .map(lambda v: v if v in known else OTHER)
-        )
-        counts = mapped.value_counts()
+        counts = values.dropna().astype(str).map(self.store).value_counts()
         vector = numpy.array(
             [float(counts.get(level, 0.0)) for level in self.levels()]
         )
@@ -341,23 +372,24 @@ class Frequencies(Reference):
         present = values.dropna().astype(str)
         if present.empty:
             return 0.0
-        return float((~present.isin(set(self.frequencies) - {OTHER})).mean())
+        return float((present.map(self.store) == OTHER).mean())
 
     def to_dict(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping.
 
         Returns:
-            A dict with the kind, missing rate (as `missing`), row count and
-            frequencies.
+            A dict with the kind, missing rate (as `missing`), row count,
+            frequencies and, when any category is a token, the token key.
         """
-        return REFERENCE.upgrade(
-            {
-                "kind": self.kind,
-                "missing_rate": self.missing,
-                "rows": self.rows,
-                "frequencies": self.frequencies,
-            }
-        )
+        record = {
+            "kind": self.kind,
+            "missing_rate": self.missing,
+            "rows": self.rows,
+            "frequencies": self.frequencies,
+        }
+        if self.salt:
+            record["salt"] = self.salt
+        return REFERENCE.upgrade(record)
 
 
 REFERENCE_KINDS: dict[str, type[Reference]] = {
@@ -386,7 +418,12 @@ def rebuild(record: dict[str, Any]) -> Reference:
             tuple(record["edges"]),
             tuple(record["fractions"]),
         )
-    return Frequencies(record["missing"], record["rows"], record["frequencies"])
+    return Frequencies(
+        record["missing"],
+        record["rows"],
+        record["frequencies"],
+        str(record.get("salt", "")),
+    )
 
 
 @dataclasses.dataclass(frozen=True)
