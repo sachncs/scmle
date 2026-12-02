@@ -4,17 +4,30 @@ A run records its start, every checkpoint verdict and the opening of its
 locked test set in `<runs>/custody/<run id>.jsonl`, outside the run
 directory. Deleting `evaluation.json` or editing `config.json` (with its
 hashes recomputed) therefore cannot make a resumed run open the same test
-rows again, and deleting `events.jsonl` cannot forget a rejection. The lines
-are hash-chained, so an edited journal is refused; a missing one is refused
-too, because a run without a record cannot show its test set is still shut.
-This is tamper-evident custody on one machine, not adversary-proof: a
-process with the same privileges can delete the journal and the run together,
-which leaves nothing to resume.
+rows again, and deleting `events.jsonl` cannot forget a rejection.
+
+The lines are chained: each states the digest of the one before and its own.
+With a signing key set (`SCMLE_SIGNING_KEY`, `scmle.contracts.signing`) a
+digest is an HMAC-SHA256, so nobody without the key can recompute the chain
+after an edit. The head of the chain (the line count and the last digest,
+sealed the same way) is kept beside it in `<run id>.head`, so removing the
+last lines, or the whole chain recomputed without its head, is refused too.
+A later `started` entry, or a later approval, never hides an opening or a
+rejection recorded before it.
+
+This is tamper-evident custody on one machine. Without a key the chain and
+its head are plain SHA-256, which a process that can write the files can
+recompute together; only the key makes that detectable. Even with one, a
+process with the same privileges can delete the journal and the run
+together (which leaves nothing to resume) or put back an older copy of both
+files from before the opening (a rollback).
 """
 
 import hashlib
+import hmac
 import json
 import pathlib
+from typing import Any
 from typing import Self
 from typing import TypedDict
 
@@ -23,17 +36,23 @@ import pandas
 from scmle import durability
 from scmle.contracts import errors
 from scmle.contracts import events
+from scmle.contracts import signing
 from scmle.data.splitting import splitters
 
 FOLDER = "custody"
 GENESIS = hashlib.sha256(b"scmle.custody.journal").hexdigest()
+# The kind of the sealed head record; no journal line has it, so a line's
+# digest can never stand in for a head's seal.
+HEAD = "head"
 
 
 class Entry(TypedDict, total=False):
     """One journal line.
 
     Attributes:
-        kind: `started`, `decided` or `opened`.
+        kind: `started`, `decided`, `opened` or `refused`, where
+            `refused` records an enrolled stage's attempt to mint, bind
+            or open the locked test set, with its `reason`.
         run: The run id.
         time: When, as ISO 8601 UTC.
         previous: The digest of the line before, or `GENESIS`.
@@ -57,36 +76,62 @@ class Entry(TypedDict, total=False):
     reason: str
 
 
-def digest(entry: Entry) -> str:
-    """Hashes one entry as canonical JSON.
+def digest(entry: dict[str, Any], key: bytes | None = None) -> str:
+    """Hashes one entry, or a head record, as canonical JSON.
 
     Args:
         entry: The entry without its `digest`.
+        key: The signing key; with one the digest is an HMAC-SHA256, which
+            cannot be recomputed without it.
 
     Returns:
-        The 64-character SHA-256 hex digest.
+        The 64-character hex digest.
     """
     text = json.dumps(entry, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if key is None:
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return hmac.new(key, text.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def lasting(entry: Entry) -> bool:
+    """Whether an entry outlives a later start: an opening or a rejection.
+
+    Args:
+        entry: A journal entry.
+
+    Returns:
+        True for an `opened` entry or a `decided` one that rejected.
+    """
+    if entry["kind"] == "opened":
+        return True
+    return entry["kind"] == "decided" and not entry.get("approved", False)
 
 
 class Journal:
-    """The hash-chained custody record of one run.
+    """The keyed, anchored, hash-chained custody record of one run.
 
     Attributes:
         path: The journal file.
         run: The run id the entries belong to.
+        key: The signing key the chain is keyed with, or None for none.
     """
 
-    def __init__(self, path: pathlib.Path, run: str) -> None:
+    def __init__(
+        self,
+        path: pathlib.Path,
+        run: str,
+        key: str | bytes | None = None,
+    ) -> None:
         """Initializes the journal over a file that may not exist yet.
 
         Args:
             path: The journal file.
             run: The run id.
+            key: The signing key; the configured one when None.
         """
         self.path = path
         self.run = run
+        self.key = signing.keying(key)
 
     @classmethod
     def locate(cls, directory: str | pathlib.Path) -> Self:
@@ -96,65 +141,187 @@ class Journal:
             directory: The run directory.
 
         Returns:
-            Its journal.
+            Its journal, keyed with the configured signing key.
         """
         run = pathlib.Path(directory)
         return cls(run.parent / FOLDER / f"{run.name}.jsonl", run.name)
 
-    def read(self) -> list[Entry]:
-        """Reads every entry and checks the chain.
+    @property
+    def head(self) -> pathlib.Path:
+        """The file holding the sealed head of the chain."""
+        return self.path.with_suffix(".head")
+
+    def refuse(
+        self, why: str, line: int | None = None, note: str = ""
+    ) -> errors.BlockedError:
+        """The error for a journal that cannot be trusted.
+
+        Args:
+            why: What is wrong with it.
+            line: The 1-based line at fault, if one is.
+            note: Text added after the verdict.
 
         Returns:
-            The entries, oldest first; empty when there is no journal.
+            The error, naming the journal, the run and the line.
+        """
+        details: dict[str, Any] = {"journal": str(self.path)}
+        where = ""
+        if line is not None:
+            details["line"] = line
+            where = f" line {line}"
+        return errors.BlockedError(
+            f"custody journal {self.path}{where} {why}; run {self.run} "
+            f"cannot be resumed{note}",
+            details,
+        )
+
+    def seal(self, count: int, last: str) -> dict[str, Any]:
+        """The sealed head record of a chain.
+
+        Args:
+            count: How many lines the chain has.
+            last: The digest of its last line.
+
+        Returns:
+            The record, with its `seal`.
+        """
+        body = {"kind": HEAD, "run": self.run, "count": count, "digest": last}
+        return body | {"seal": digest(body, self.key)}
+
+    def anchor(self, digests: list[str]) -> None:
+        """Checks the chain against its sealed head.
+
+        Lines past the head are allowed: a crash between appending a line
+        and moving the head leaves one, and it is chained like the rest.
+
+        Args:
+            digests: The digest of every line, oldest first.
 
         Raises:
-            BlockedError: If an entry was edited, removed or reordered.
+            BlockedError: If the head is missing, unreadable or forged, or
+                the chain is shorter than it or does not reach its digest.
+        """
+        if not self.head.exists():
+            raise self.refuse(f"has no head at {self.head}")
+        try:
+            record = json.loads(self.head.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise self.refuse(f"has an unreadable head ({error})") from error
+        count = record.get("count") if isinstance(record, dict) else None
+        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+            raise self.refuse("has a malformed head")
+        if record != self.seal(count, str(record.get("digest"))):
+            raise self.refuse(
+                "has a forged head, or one sealed under another signing key"
+            )
+        if count > len(digests) or digests[count - 1] != record["digest"]:
+            raise self.refuse("was truncated or recomputed below its head")
+
+    def parse(self, number: int, line: str, whole: bool) -> Entry:
+        """Parses one line of the journal.
+
+        Args:
+            number: Its 1-based line number.
+            line: Its text.
+            whole: Whether a newline ended it.
+
+        Returns:
+            The entry, with its `digest`.
+
+        Raises:
+            BlockedError: If the line was cut or is not a JSON object.
+        """
+        if not whole:
+            raise self.refuse("ends in a cut line", number)
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise self.refuse(
+                "holds a line that is not JSON", number
+            ) from error
+        if not isinstance(entry, dict) or not isinstance(
+            entry.get("kind"), str
+        ):
+            raise self.refuse("holds a line that is not an entry", number)
+        return entry
+
+    def read(self) -> list[Entry]:
+        """Reads every entry and checks the chain and its head.
+
+        Returns:
+            The entries, oldest first; empty when there is no journal, which
+            `admit` refuses (whether or not its head remains).
+
+        Raises:
+            BlockedError: If an entry was edited, removed or reordered, a
+                line was cut, the chain was truncated or recomputed below its
+                head, the head is missing or forged, or the journal was
+                written under another signing key.
         """
         if not self.path.exists():
             return []
+        text = self.path.read_text(encoding="utf-8")
+        rows = text.splitlines()
         entries: list[Entry] = []
+        digests: list[str] = []
         previous = GENESIS
-        for line in self.path.read_text(encoding="utf-8").splitlines():
-            entry: Entry = json.loads(line)
+        for number, line in enumerate(rows, start=1):
+            whole = number < len(rows) or text.endswith("\n")
+            entry = self.parse(number, line, whole)
             stated = entry.pop("digest", "")
-            if entry.get("previous") != previous or digest(entry) != stated:
-                raise errors.BlockedError(
-                    f"custody journal {self.path} was edited; run "
-                    f"{self.run} cannot be resumed",
-                    {"journal": str(self.path)},
+            if (
+                entry.get("previous") != previous
+                or digest(entry, self.key) != stated
+            ):
+                raise self.refuse(
+                    "was edited",
+                    number,
+                    " (a journal written under another signing key reads as "
+                    "edited)",
                 )
             entries.append(entry)
+            digests.append(stated)
             previous = stated
+        self.anchor(digests)
         return entries
 
     def append(self, entry: Entry) -> None:
-        """Adds one chained entry and flushes it to disk.
+        """Adds one chained entry, flushes it, then moves the head to it.
 
         Args:
             entry: Its kind and data; the run, time and chain are added.
         """
         with durability.latch(self.path):
             entries = self.read()
-            previous = digest(entries[-1]) if entries else GENESIS
+            previous = digest(entries[-1], self.key) if entries else GENESIS
             entry = entry | Entry(
                 run=self.run, time=events.stamp(), previous=previous
             )
-            line = json.dumps(entry | Entry(digest=digest(entry)))
+            stated = digest(entry, self.key)
+            line = json.dumps(entry | Entry(digest=stated))
             durability.append(self.path, line + "\n")
             durability.sync(self.path)
+            head = json.dumps(self.seal(len(entries) + 1, stated))
+            durability.write(self.head, head.encode("utf-8"))
 
     def current(self) -> list[Entry]:
-        """The entries since the run's latest start.
+        """The entries that bind the run now.
 
-        A run id reused after its directory was deleted starts afresh.
+        These are the latest `started` entry and every entry after it,
+        preceded by every opening and rejection before it: a later start
+        never forgets them, so a run id reused, or a start appended to the
+        journal, cannot reopen the test set or lift a rejection.
 
         Returns:
-            The latest `started` entry and every entry after it, or an empty
-            list when the run never started.
+            Those entries, oldest first, or an empty list when the run never
+            started.
         """
         entries = self.read()
         starts = [i for i, e in enumerate(entries) if e["kind"] == "started"]
-        return entries[starts[-1] :] if starts else []
+        if not starts:
+            return []
+        latest = starts[-1]
+        return [e for e in entries[:latest] if lasting(e)] + entries[latest:]
 
     def start(self, config: str) -> None:
         """Records that the run was created.
@@ -190,18 +357,19 @@ class Journal:
         self.append(Entry(kind="opened"))
 
     def rejected(self) -> dict[str, str]:
-        """The gates whose latest verdict is a rejection.
+        """The gates the run's checkpoints ever rejected.
+
+        A later approval does not lift a rejection here: without a key an
+        approval line can be forged, so a rejected gate needs a checkpoint
+        that reviews it on every resume.
 
         Returns:
-            Each rejected gate mapped to its reviewer.
+            Each rejected gate mapped to the reviewer of its latest
+            rejection.
         """
         verdicts: dict[str, str] = {}
         for entry in self.current():
-            if entry["kind"] != "decided":
-                continue
-            if entry["approved"]:
-                verdicts.pop(entry["gate"], None)
-            else:
+            if entry["kind"] == "decided" and not entry["approved"]:
                 verdicts[entry["gate"]] = str(entry["reviewer"])
         return verdicts
 
@@ -211,13 +379,18 @@ class Journal:
         Raises:
             BlockedError: If the run has no custody record (it was copied,
                 predates the journal, or the journal was deleted), the
-                journal was edited, or the test set was already opened.
+                journal was edited or truncated, or the test set was ever
+                opened under this run id.
         """
         entries = self.current()
         if not entries:
+            left = (
+                f" (its head {self.head} remains)" if self.head.exists() else ""
+            )
             raise errors.BlockedError(
-                f"run {self.run} has no custody record at {self.path}; it "
-                "cannot show its test set is still locked, so start a new run",
+                f"run {self.run} has no custody record at {self.path}{left}; "
+                "it cannot show its test set is still locked, so start a new "
+                "run",
                 {"journal": str(self.path)},
             )
         if any(entry["kind"] == "opened" for entry in entries):
