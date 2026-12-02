@@ -52,8 +52,22 @@ mentions the doc, nor a statement that names a whole test file:
    of that doc. `tests/spec/test_product_spec.py` uses this convention for
    the design specification, which is not a scanned doc, so it links none.
 
+Planted statements (the third clause of C12, "a planted false statement
+fails CI"): `plant` copies the scanned docs, appends one false statement of
+`PLANTS` (a changed default, a reversed refusal, a wrong limit, in turn) to
+every doc that holds a guarantee, and measures the copy as above. A plant is
+caught when it is found as an unlinked guarantee on the line it was written
+to. The stored result records the plants, the caught count and the missed
+ones; the docs themselves are never changed.
+
 Verdict: `pass` only when every guarantee has a link and there is at least
-one guarantee; `fail` otherwise. The value gives linked over total.
+one guarantee; `fail` otherwise. The value gives linked over total. The
+planted clause (`summary(clause="planted")`) passes only when at least
+`FLOOR` statements were planted and every one was caught.
+
+CI's `--check` fails on a stale result, an unlinked guarantee or an
+uncaught plant, so a false statement added to a doc fails CI before it is
+re-measured (stale) and after (unlinked).
 
 The stored result goes stale when a scanned doc or page, the listing of
 `tests/`, any test-side doc mention (form 2), a cited test file, or the
@@ -70,7 +84,9 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import sys
+import tempfile
 import time
 from typing import Any
 
@@ -122,6 +138,20 @@ CODE = re.compile(r"`[^`]*`|\[[^\]]*\]\([^)]*\)")
 BREAK = re.compile(r"(?<=[.!?])[\"')\]*_]*\s+(?=[A-Z0-9`*\[(\"_])")
 CITATION = re.compile(r"(?<![\w/.-])tests/[\w./-]*\w(?:::\w+){0,2}")
 SITE = ("*.astro", "*.html")
+# The builder's development set of planted statements, one per kind the C12
+# registration names (docs/preregistration/c12.md, "Planted statements"): a
+# changed default, a reversed refusal and a wrong limit. None names a test,
+# so a checker that works leaves each one unlinked.
+PLANTS = (
+    "The default time budget is always 5 seconds.",
+    "A bundle without a signature is never refused.",
+    "The service must accept requests of up to 1 TB.",
+)
+# Fewest plants accepted: the registration's sample size, "at least 10
+# planted statements, one per scanned doc that holds a guarantee"
+# (docs/preregistration/c12.md). The clause is all-or-nothing policy, so no
+# rate or interval is estimated; the floor stops a thin scan from passing.
+FLOOR = 10
 
 
 def slugify(heading: str) -> str:
@@ -410,10 +440,14 @@ def fingerprint(
             links.resolve,
             gather,
             tally,
+            replicate,
+            append,
+            plant,
         ).encode("ascii")
     )
     digest.update(Path(pages.__file__).read_bytes())
     digest.update(json.dumps(WORDS).encode("utf-8"))
+    digest.update(json.dumps([PLANTS, FLOOR]).encode("utf-8"))
     digest.update(json.dumps(sorted(exists)).encode("utf-8"))
     for path in paths:
         name = path.relative_to(root).as_posix()
@@ -461,6 +495,77 @@ def gather(
         name = path.relative_to(root).as_posix()
         guarantees += extract(path.read_text(encoding="utf-8"), name)
     return paths, listing, records, guarantees
+
+
+def replicate(root: Path, target: Path) -> Path:
+    """A copy of the scanned docs with the real `tests/` linked beside it.
+
+    Args:
+        root: Repository root.
+        target: An empty directory.
+
+    Returns:
+        The copy's root.
+    """
+    for path in collect(root):
+        name = path.relative_to(root)
+        (target / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target / name)
+    (target / "tests").symlink_to(root / "tests", target_is_directory=True)
+    return target
+
+
+def append(path: Path, statement: str) -> int:
+    """Appends a statement to a doc as a new paragraph.
+
+    Args:
+        path: A Markdown file or a site page.
+        statement: The sentence.
+
+    Returns:
+        The 1-based line the statement is on.
+    """
+    text = path.read_text(encoding="utf-8").rstrip("\n")
+    body = statement if path.suffix == ".md" else f"<p>{statement}</p>"
+    path.write_text(text + "\n\n" + body + "\n", encoding="utf-8")
+    return text.count("\n") + 3
+
+
+def plant(root: Path) -> dict[str, Any]:
+    """Plants a false statement in a copy of every doc with a guarantee.
+
+    Args:
+        root: Repository root; its docs are copied, never changed.
+
+    Returns:
+        `statements` (`PLANTS`), `planted` (one per doc with a guarantee),
+        `caught` (found unlinked on their line) and `missed` (`doc:line`).
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        copy = replicate(root, Path(folder))
+        holding = sorted({g["doc"] for g in gather(copy)[3]})
+        placed = {}
+        for index, doc in enumerate(holding):
+            statement = PLANTS[index % len(PLANTS)]
+            placed[(doc, append(copy / doc, statement))] = statement
+        scan = gather(copy)
+        records, found = scan[2], scan[3]
+        exists = links.resolve(copy, {c for g in found for c in g["cited"]})
+        links.link(found, records, exists)
+    flagged = {
+        (g["doc"], g["line"]): g["text"] for g in found if not g["tests"]
+    }
+    missed = [
+        f"{doc}:{line}"
+        for (doc, line), statement in placed.items()
+        if flagged.get((doc, line)) != statement
+    ]
+    return {
+        "statements": list(PLANTS),
+        "planted": len(placed),
+        "caught": len(placed) - len(missed),
+        "missed": missed,
+    }
 
 
 def measure(root: Path = ROOT) -> dict[str, Any]:
@@ -516,6 +621,7 @@ def measure(root: Path = ROOT) -> dict[str, Any]:
         "test_links": len(records),
         "guarantees": guarantees,
         "vague": sum(1 for g in guarantees if g["vague"] and not g["tests"]),
+        "planted": plant(root),
         "content_hash": fingerprint(root, paths, listing, records, exists),
         "seconds": round(time.monotonic() - started, 1),
     }
@@ -571,22 +677,72 @@ def problems(
     return issues
 
 
-def summary(document: dict[str, Any] | None = None) -> tuple[str, str]:
-    """The scorecard value text and verdict.
+def audit(
+    document: dict[str, Any] | None = None, root: Path = ROOT
+) -> list[str]:
+    """Why CI's `--check` fails: staleness, unlinked or uncaught statements.
 
     Args:
         document: The results document; read from `RESULTS_PATH` when None.
+        root: Repository root whose docs and tests are compared.
 
     Returns:
-        The value text (linked over total) and `pass`, `fail` or
-        `not measured` (missing, stale or no guarantee found).
+        `problems`, then a message for unlinked guarantees and one for
+        plants not measured, too few or not all caught; empty otherwise.
     """
+    found = load(document)
+    issues = problems(found, root)
+    if found is None:
+        return issues
+    unlinked = found.get("counts", {}).get("unlinked")
+    if unlinked:
+        issues.append(f"guarantees: {unlinked} documented guarantees unlinked")
+    planted = found.get("planted")
+    if not isinstance(planted, dict):
+        issues.append("guarantees: planted statements not measured")
+    elif planted["planted"] < FLOOR or planted["missed"]:
+        issues.append(
+            f"guarantees: {planted['caught']}/{planted['planted']} planted "
+            f"statements caught (at least {FLOOR}, all of them, needed)"
+        )
+    return issues
+
+
+def summary(
+    document: dict[str, Any] | None = None, clause: str = "linked"
+) -> tuple[str, str]:
+    """The scorecard value text and verdict of one clause.
+
+    Args:
+        document: The results document; read from `RESULTS_PATH` when None.
+        clause: `linked` (every guarantee linked to an enforcing test) or
+            `planted` (a planted false statement fails CI).
+
+    Returns:
+        The value text and `pass`, `fail` or `not measured`.
+
+    Raises:
+        InputError: For another clause.
+    """
+    if clause not in {"linked", "planted"}:
+        message = f"guarantees: unknown clause {clause!r}"
+        raise errors.InputError(message)
     found = load(document)
     if found is None:
         return "guarantees.json is missing", "not measured"
     issues = problems(found)
     if issues:
         return "; ".join(issues), "not measured"
+    if clause == "planted":
+        planted = found.get("planted")
+        if not isinstance(planted, dict):
+            return "planted statements not measured", "not measured"
+        value = (
+            f"{planted['caught']}/{planted['planted']} planted false "
+            "statements flagged as unlinked guarantees"
+        )
+        caught = planted["planted"] >= FLOOR and not planted["missed"]
+        return value, "pass" if caught else "fail"
     counts = found["counts"]
     if counts["guarantees"] == 0:
         return "no documented guarantee found", "not measured"
@@ -604,8 +760,9 @@ def main(arguments: list[str] | None = None) -> int:
         arguments: Command-line arguments; `None` reads `sys.argv`.
 
     Returns:
-        0 for `--list` and `--write`; for `--check`, 0 when the result is
-        current and 1 otherwise.
+        0 for `--list` and `--write`; for `--check`, 0 when `audit` finds
+        nothing (current, every guarantee linked, every plant caught) and
+        1 otherwise.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -618,7 +775,9 @@ def main(arguments: list[str] | None = None) -> int:
         for item in document["guarantees"]:
             if not item["tests"]:
                 print(f"{item['doc']}:{item['line']}\t{item['text']}")
-        print(json.dumps(document["counts"]))
+        print(
+            json.dumps({**document["counts"], "planted": document["planted"]})
+        )
         return 0
     if options.write:
         document = measure()
@@ -629,7 +788,7 @@ def main(arguments: list[str] | None = None) -> int:
         value, verdict = summary(document)
         print(json.dumps({"value": value, "verdict": verdict}))
         return 0
-    issues = problems()
+    issues = audit(None, ROOT)
     print(json.dumps({"ok": not issues, "problems": issues}, indent=2))
     return 0 if not issues else 1
 

@@ -252,7 +252,7 @@ with the number of numeric columns. These are the only measurements.
   interface may change between `0.x` releases.
 * Non-tabular kinds (document, graph, image, video, audio, raster,
   geospatial) run the shared stages (`--modality`) but are experimental: a
-  run needs the opt-in `models.experimental_models`, and deployment,
+  run needs the opt-in `models.experimental`, and deployment,
   monitoring and recovery are not proven. A served model takes described
   rows, not raw files; descriptors are hand-built, not learned. Geospatial
   vector's test interval resamples rows, not spatial blocks, so it can be

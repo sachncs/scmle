@@ -82,7 +82,7 @@ def test_every_cited_line_holds_a_statement():
     assert stray == []
 
 
-def test_ci_fails_on_stale_evidence_not_on_an_unlinked_guarantee(tmp_path):
+def test_ci_fails_on_stale_evidence_and_on_an_unlinked_guarantee(tmp_path):
     """Enforces docs/preregistration/c12.md:89-90."""
     (tmp_path / "docs").mkdir()
     (tmp_path / "tests").mkdir()
@@ -91,6 +91,9 @@ def test_ci_fails_on_stale_evidence_not_on_an_unlinked_guarantee(tmp_path):
 
     assert document["counts"]["unlinked"] == 1
     assert guarantees.problems(document, tmp_path) == []
+    issues = guarantees.audit(document, tmp_path)
+    assert "guarantees: 1 documented guarantees unlinked" in issues
+    assert any("planted statements caught" in issue for issue in issues)
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text("utf-8")
     assert "guarantees" in workflow
     assert 'benchmarks.evidence.${module}" --check' in workflow

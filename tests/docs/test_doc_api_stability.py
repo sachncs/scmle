@@ -2,13 +2,21 @@
 
 import json
 import pathlib
+import shutil
+import sys
+import types
 
 import numpy
 import pandas
 import pytest
 
+import scmle.artifacts.bundle
 from scmle.assurance.admissibility import screen
 from scmle.contracts import data
+from scmle.contracts import errors
+from scmle.contracts import tasks
+import scmle.models.registry
+from scmle.preparation import preprocessing
 from scripts import check_api_compatibility
 
 SNAPSHOT = (
@@ -129,3 +137,66 @@ def test_a_multiclass_copy_of_the_target_blocks_in_a_run_screen():
     assert set(found.gates.values()) == {screen.certificates.Authority.GATING}
     assert [f.feature for f in found.blocking] == ["leak"]
     assert found.to_dict()["blocking"] == ["leak"]
+
+
+@pytest.fixture(scope="module")
+def saved(tmp_path_factory):
+    """A small trained bundle saved by this build.
+
+    Returns:
+        The bundle and the directory it was saved to.
+    """
+    rng = numpy.random.default_rng(0)
+    features = pandas.DataFrame(
+        {"num": rng.normal(size=120), "cat": rng.choice(["a", "b"], 120)}
+    )
+    target = pandas.Series((features.num > 0).astype(int))
+    plan = data.Blueprint(("num",), ("cat",))
+    registry = scmle.models.registry.Catalog.stock()
+    pipe = preprocessing.instantiate(
+        plan, registry.get("logistic_regression"), tasks.Task.BINARY, 0
+    ).fit(features, target)
+    bundle = scmle.artifacts.bundle.Bundle.create(
+        pipe, plan, features, "y", "binary_classification", "roc_auc", "lr"
+    )
+    return bundle, bundle.save(tmp_path_factory.mktemp("bundle") / "m")
+
+
+@pytest.mark.parametrize("earlier", [1, 2, 3, 4, 5, 6])
+def test_a_bundle_of_every_earlier_format_is_refused_with_retrain(
+    saved, tmp_path, earlier
+):
+    """Enforces docs/API_STABILITY.md:395-400."""
+    assert scmle.artifacts.bundle.BUNDLE_FORMAT == 7
+    directory = tmp_path / "earlier"
+    shutil.copytree(saved[1], directory)
+    path = directory / scmle.artifacts.bundle.MANIFEST_FILE
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    manifest["format"] = earlier
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(errors.ArtifactError) as raised:
+        scmle.artifacts.bundle.Bundle.load(directory, trusted=True)
+    message = str(raised.value)
+    assert f"unsupported bundle format {earlier}" in message
+    assert "retrain and save it again" in message
+
+
+def test_a_member_naming_a_missing_class_is_refused_as_an_artifact_error(
+    saved, tmp_path, monkeypatch
+):
+    """Enforces docs/API_STABILITY.md:400-402."""
+    bundle = saved[0]
+    home = types.ModuleType("scmlehome")
+    home.Thing = type("Thing", (), {"__module__": "scmlehome"})
+    monkeypatch.setitem(sys.modules, "scmlehome", home)
+    kept = bundle.calibrator
+    try:
+        bundle.calibrator = home.Thing()
+        directory = bundle.save(tmp_path / "moved")
+    finally:
+        bundle.calibrator = kept
+    # The module stays, but the class it named is gone.
+    del home.Thing
+    with pytest.raises(errors.ArtifactError, match="retrain") as raised:
+        scmle.artifacts.bundle.Bundle.load(directory, trusted=True)
+    assert isinstance(raised.value.__cause__, AttributeError)

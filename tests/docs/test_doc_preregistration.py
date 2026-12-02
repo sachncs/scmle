@@ -9,7 +9,10 @@ import pytest
 
 from benchmarks import acceptance
 from benchmarks.evidence import leakage
+from benchmarks.evidence import nulls
+import scmle.api.project
 from scmle.assurance.admissibility import screen
+from scmle.contracts import errors
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SYLVINE = "clean/openml_41146"
@@ -115,3 +118,29 @@ def test_the_last_recorded_result_fails_both_rows(stored):
     assert round(blocks["bound"], 3) == 0.088
     assert blocks["threshold"] == 0.05
     assert not recall["passed"] and not blocks["passed"]
+
+
+def test_a_crash_is_a_claim_a_refusal_is_not_and_a_bad_direction_refused(
+    monkeypatch,
+):
+    """Enforces docs/preregistration/c3.md:29-30."""
+    task = nulls.Simulated("s", "simulated", "gaussian", "binary", 1, 300)
+    found = {}
+    for name, failure in (
+        ("crash", errors.InputError("boom")),
+        ("refusal", errors.BlockedError("no")),
+    ):
+
+        def fail(self, failure=failure):
+            raise failure
+
+        monkeypatch.setattr(scmle.api.project.Project, "run", fail)
+        found[name] = nulls.run(task)
+    assert found["crash"]["status"] == "failed"
+    assert found["refusal"]["status"] == "refused"
+    counted = nulls.tally("s", list(found.values()))
+    assert counted["hits"] == 1
+    assert counted["failed"] == 1
+    assert counted["refused"] == 1
+    with pytest.raises(errors.InputError, match="unknown direction"):
+        nulls.judge({"direction": "upward"}, {"ci_95": [0.6, 0.7]}, 0.5)

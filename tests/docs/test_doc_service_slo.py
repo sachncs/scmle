@@ -1,7 +1,9 @@
 """Guarantees of docs/SERVICE_SLO.md that no other test enforced."""
 
+import inspect
 import json
 import pathlib
+import socket
 import threading
 import time
 import urllib.error
@@ -127,3 +129,33 @@ def test_production_refuses_the_published_demo_key_unless_allowed(tmp_path):
     verify.refuse(demo, production=False)
     verify.refuse(demo, production=True, allowed=True)
     assert verify.ALLOW_PUBLISHED_KEY == "SCMLE_ALLOW_PUBLISHED_KEY"
+
+
+def test_a_body_not_received_in_time_gets_408_and_never_a_scoring_slot(
+    bundle,
+):
+    """Enforces docs/SERVICE_SLO.md:72.
+
+    Also enforces website/src/pages/docs/service.astro:27.
+    """
+    defaults = inspect.signature(server.Service).parameters
+    assert defaults["timeout"].default == 10.0
+    adapter = server.Service(bundle, max_concurrent=1, timeout=0.5)
+    adapter.start()
+    host, port = adapter.httpd.server_address
+    slow = socket.create_connection((host, port), timeout=10)
+    try:
+        slow.sendall(
+            b"POST /predict HTTP/1.0\r\n"
+            b"Content-Type: application/json\r\n"
+            b"Content-Length: 100\r\n\r\n{"
+        )
+        time.sleep(0.2)
+        # While the body is awaited, the only scoring slot is free.
+        assert adapter.admission.state()["busy"] == 0
+        answer = slow.makefile("rb").read()
+        assert answer.startswith(b"HTTP/1.0 408 ")
+        assert adapter.admission.state()["busy"] == 0
+    finally:
+        slow.close()
+        adapter.stop()
