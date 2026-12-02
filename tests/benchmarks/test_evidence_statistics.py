@@ -129,12 +129,13 @@ def test_simulated_metrics_agree_with_their_reference(
     assert [c.key for c in found if not c.within] == []
 
 
-def test_qwk_disagreement_on_an_absent_level_is_detected() -> None:
+def test_qwk_agrees_on_an_absent_level() -> None:
     case = statistics.simulate(tasks.Task.ORDINAL, statistics.TIED)
     found = statistics.compare(
         one("metrics.ordinal"), case, 1e-8, deciding=False
     )
-    assert [c.key for c in found if not c.within] == ["qwk"]
+    assert "qwk" in {c.key for c in found}
+    assert [c.key for c in found if not c.within] == []
 
 
 def test_latency_quantile_is_deciding_for_both_serving_gates() -> None:
