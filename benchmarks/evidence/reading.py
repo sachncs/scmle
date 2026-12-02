@@ -776,7 +776,7 @@ def hygiene(
         "refused": "",
         "error": "",
         "entities": spec.validation.entities,
-        "grouped": bool(data.group_column),
+        "grouped": bool(data.group),
     }
     try:
         task = scmle.data.validation.target.Resolver(spec).resolve(
@@ -793,12 +793,12 @@ def hygiene(
     copies = groups.astype(object)
     copies[groups == duplicates.NOT_DUPLICATED] = None
     columns = {
-        "entity": data.group_column,
-        "time": data.time_column,
+        "entity": data.group,
+        "time": data.time,
     }
     entity = (
-        rows[data.group_column].to_numpy()
-        if data.group_column
+        rows[data.group].to_numpy()
+        if data.group
         else numpy.full(len(rows), None)
     )
     owned = numpy.array(

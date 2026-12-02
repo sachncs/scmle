@@ -32,8 +32,8 @@ def main() -> None:
         "price",
         metric="rmse",
         budget=120,
-        search=tasks.Search(top_models=0),
-        strategies=tasks.Strategies(top_models=0),
+        search=tasks.Search(leaders=0),
+        strategies=tasks.Strategies(leaders=0),
     ).run()
     LOGGER.info(result.summary())
 

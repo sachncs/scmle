@@ -132,11 +132,11 @@ INTERPRETER = "3.13"
 # path's own `BUDGET`: 42 s measured cold on 2026-11-19, about three times.
 SETUP = 120
 FAST = {
-    "search": tasks.Search(top_models=0),
-    "strategies": tasks.Strategies(top_models=0),
+    "search": tasks.Search(leaders=0),
+    "strategies": tasks.Strategies(leaders=0),
     "ensemble": tasks.Stacking(size=0),
     "models": tasks.Candidates(
-        exclude_families=["bagging", "deep_learning", "foundation"]
+        families=["bagging", "deep_learning", "foundation"]
     ),
     "enforcement": "cooperative",
 }
@@ -904,9 +904,7 @@ def serving(
         The decision-log entry that records the choice under the limit.
     """
     frame, target, options = clean("binary", part)
-    limit = tasks.Selection(
-        max_model_mb=megabytes, max_candidates_checked=3, pareto=pareto
-    )
+    limit = tasks.Selection(size=megabytes, depth=3, pareto=pareto)
     run = launch(frame, target, selection=limit, **options)
     log = text(run, "diagnostics/decision_log.json")
     for phrase in ("within serving limits", "fastest within"):
@@ -1254,9 +1252,7 @@ def starved(seconds: float, part: str = "simulated") -> Any:
     frame, target, options = clean("binary", part)
 
     def adjust(config: tasks.Config) -> tasks.Config:
-        resources = config.resources.model_copy(
-            update={"time_budget_seconds": seconds}
-        )
+        resources = config.resources.model_copy(update={"budget": seconds})
         return config.model_copy(update={"resources": resources})
 
     return launch(frame, target, adjust=adjust, **options)

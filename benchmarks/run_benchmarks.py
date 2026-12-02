@@ -128,7 +128,7 @@ def run_one(
                 # The benchmark measures model quality on public tables whose
                 # strong legitimate predictors the leakage screen flags.
                 leakage="warn",
-                time_as_feature=dataset.time_as_feature,
+                temporal=dataset.time_as_feature,
                 seed=seed,
                 directory=root / f"{dataset.name}-{seed}",
             )

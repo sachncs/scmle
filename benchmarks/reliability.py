@@ -156,14 +156,12 @@ def fast_project(
     Returns:
         The configured, not yet run, project.
     """
-    kwargs.setdefault("search", tasks.Search(top_models=0))
-    kwargs.setdefault("strategies", tasks.Strategies(top_models=0))
+    kwargs.setdefault("search", tasks.Search(leaders=0))
+    kwargs.setdefault("strategies", tasks.Strategies(leaders=0))
     kwargs.setdefault("ensemble", tasks.Stacking(size=0))
     kwargs.setdefault(
         "models",
-        tasks.Candidates(
-            exclude_families=["bagging", "deep_learning", "foundation"]
-        ),
+        tasks.Candidates(families=["bagging", "deep_learning", "foundation"]),
     )
     kwargs.setdefault("enforcement", "cooperative")
     kwargs.setdefault("budget", 120)

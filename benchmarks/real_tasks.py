@@ -573,7 +573,7 @@ def streaming_case(root: pathlib.Path) -> Row:
         workers=2,
         leakage="warn",
         directory=root,
-        memory_budget_gb=0.05,
+        memory=0.05,
     ).run()
     streamed = result.evaluation["streamed"]
     # Baseline: boosting trained on every development row, scored on the

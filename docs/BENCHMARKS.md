@@ -94,7 +94,7 @@ Ahead of the reference on **13 of 21**.
 ## Reading the results
 
 * Ties at the third significant digit (ailerons, elevators, spambase, cpu_act, pol) are labelled by the unrounded numbers; treat them as ties.
-* Chronological electricity data trailed the reference by about 0.05 ROC-AUC while the time column was only used to order rows; the reference, like most practitioners, used it as a feature. With `time_as_feature=True` the gap is 0.001. Models that key on absolute time must extrapolate, so it stays opt-in.
+* Chronological electricity data trailed the reference by about 0.05 ROC-AUC while the time column was only used to order rows; the reference, like most practitioners, used it as a feature. With `temporal=True` the gap is 0.001. Models that key on absolute time must extrapolate, so it stays opt-in.
 * The clearest weaknesses are covertype and letter (large multiclass sets where the 240 s budget leaves little room to tune), and house_sales, where the long-tail target transform won cross-validation but lost on the locked rows.
 * Wide tables (bioresponse, 419 features) exposed that the post-selection diagnostics were not bounded by the time budget; they now share a fraction of it.
 * Scores come from one split and one seed per dataset, so differences in the fourth digit are within noise.

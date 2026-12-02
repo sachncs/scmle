@@ -81,11 +81,11 @@ def measure(rows: int) -> dict[str, object]:
             frame,
             "y",
             directory=folder,
-            search=tasks.Search(top_models=0),
-            strategies=tasks.Strategies(top_models=0),
+            search=tasks.Search(leaders=0),
+            strategies=tasks.Strategies(leaders=0),
             ensemble=tasks.Stacking(size=0),
             models=tasks.Candidates(
-                exclude_families=["bagging", "deep_learning", "foundation"]
+                families=["bagging", "deep_learning", "foundation"]
             ),
             enforcement="cooperative",
         )

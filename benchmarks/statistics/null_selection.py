@@ -175,13 +175,13 @@ def one_run(
         budget=300,
         enforcement="cooperative",
         search=tasks.Search(
-            top_models=len(CANDIDATES) if configs_per_model else 0,
-            configs_per_model=max(configs_per_model, 1),
-            prune_fraction=0.0,
+            leaders=len(CANDIDATES) if configs_per_model else 0,
+            configurations=max(configs_per_model, 1),
+            discard=0.0,
         ),
-        strategies=tasks.Strategies(top_models=0),
+        strategies=tasks.Strategies(leaders=0),
         ensemble=tasks.Stacking(size=0),
-        models=tasks.Candidates(exclude_models=excluded_models()),
+        models=tasks.Candidates(models=excluded_models()),
     ).run()
     evaluation = run.evaluation
     test_low, test_high = run.diagnostics["metric_uncertainty"]["ci_95"]
