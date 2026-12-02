@@ -446,13 +446,17 @@ def test_a_lease_is_renewed_and_released_only_by_its_holder(store):
         "owner": "second",
         "expires": clock.now + 300.0,
         "fence": 2,
+        "token": second.tokens()[run_id],
     }
     with pytest.raises(scmle.workflow.executor.EvictionError):
         first.renew(run_id)
     first.relinquish(run_id)
     assert json.loads(store.get(lock)[0])["owner"] == "second"
     second.relinquish(run_id)
-    assert not store.exists(lock)
+    # Released, not deleted: the fence is kept so the next grant is 3.
+    assert json.loads(store.get(lock)[0])["fence"] == 2
+    first.acquire(run_id)
+    assert first.fences[run_id] == 3
 
 
 def test_of_two_executors_racing_for_an_expired_lease_one_wins(store):

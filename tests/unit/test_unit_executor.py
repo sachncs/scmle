@@ -220,7 +220,12 @@ def test_the_lease_constants_are_the_documented_policy():
 def test_a_lease_body_expires_after_its_validity_or_at_the_floor(store, clock):
     executor = build(store, clock, flow(task("a")), lease_seconds=60.0)
     body = json.loads(executor.lease("r1", 4))
-    assert body == {"owner": "executor", "expires": 1060.0, "fence": 4}
+    assert body == {
+        "owner": "executor",
+        "expires": 1060.0,
+        "fence": 4,
+        "token": None,
+    }
     floored = json.loads(executor.lease("r1", 4, floor=5000.0))
     assert floored["expires"] == 5000.0
 
@@ -229,7 +234,12 @@ def test_acquiring_a_free_run_takes_fence_one(store, clock):
     executor = build(store, clock, flow(task("a")), lease_seconds=60.0)
     executor.acquire("r1")
     assert executor.fences == {"r1": 1}
-    assert lock(store) == {"owner": "executor", "expires": 1060.0, "fence": 1}
+    assert lock(store) == {
+        "owner": "executor",
+        "expires": 1060.0,
+        "fence": 1,
+        "token": executor.tokens()["r1"],
+    }
 
 
 def test_a_valid_lease_held_by_another_refuses(store, clock):
@@ -278,13 +288,20 @@ def test_renewing_a_lease_moves_its_expiry_and_never_back(store, clock):
     assert lock(store)["expires"] == 1090.0
 
 
-def test_relinquish_deletes_our_lease_and_forgets_the_fence(store, clock):
+def test_relinquish_expires_our_lease_keeps_its_fence_and_forgets_it(
+    store, clock
+):
     executor = build(store, clock, flow(task("a")))
     executor.acquire("r1")
     executor.relinquish("r1")
     assert executor.fences == {}
-    with pytest.raises(objectstore.AbsentError):
-        store.get("workflows/flow/runs/r1/lock")
+    assert executor.tokens() == {}
+    assert lock(store) == {
+        "owner": "executor",
+        "expires": leases.RELEASED,
+        "fence": 1,
+        "token": None,
+    }
 
 
 def test_relinquish_leaves_a_lease_another_now_holds(store, clock, caplog):

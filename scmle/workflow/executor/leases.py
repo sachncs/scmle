@@ -7,6 +7,7 @@ import json
 import logging
 import threading
 from typing import Any
+import uuid
 
 from scmle.storage import objectstore
 from scmle.workflow.executor import failures
@@ -19,10 +20,27 @@ LEASE_ATTEMPTS = 3
 LOGGER = logging.getLogger(__name__)
 # A conditional write on a lease that changed or vanished under us.
 CHANGED = (objectstore.ConflictError, objectstore.AbsentError)
+# The expiry a relinquished lease is stored with: the epoch, before any
+# clock reading, so the lease is free at once while its fence is kept.
+RELEASED = 0.0
 
 
 class Leases(records.Records):
-    """Takes, holds, renews and gives up run leases; fences every write."""
+    """Takes, holds, renews and gives up run leases; fences every write.
+
+    A lease carries the owner name, for people; a fencing token that rises
+    with every grant of the run, and is kept when the lease is given up, so
+    no fence is granted twice; and a token unique to the grant, so two
+    executors sharing an owner name are never mistaken for one another.
+    """
+
+    def tokens(self) -> dict[str, str]:
+        """The unique token of each lease this executor holds, by run.
+
+        Returns:
+            The executor's own mapping, made on first use.
+        """
+        return vars(self).setdefault("granted", {})
 
     def write(self, key: str, record: Mapping[str, Any]) -> None:
         """Stores a JSON record atomically, fenced by the run's lease.
@@ -90,12 +108,12 @@ class Leases(records.Records):
         Returns:
             The JSON bytes to store.
         """
-        del run_id
         return json.dumps(
             {
                 "owner": self.owner,
                 "expires": max(self.clock() + self.tenure, floor),
                 "fence": fence,
+                "token": self.tokens().get(run_id),
             }
         ).encode()
 
@@ -105,7 +123,9 @@ class Leases(records.Records):
         A free run is taken with a conditional create. An expired lease is
         taken over with one compare-and-swap from the version just read, so
         of two executors racing for it exactly one wins (CON-1); the winner's
-        fencing token is one more than the expired lease's.
+        fencing token is one more than the expired lease's. A relinquished
+        lease is stored expired with its fence kept, so fences rise across
+        release too. Each grant carries a fresh unique token.
 
         Args:
             run_id: The run.
@@ -115,6 +135,8 @@ class Leases(records.Records):
                 the race for an expired one.
         """
         key = self.base(run_id) + "lock"
+        if run_id not in self.fences:
+            self.tokens()[run_id] = uuid.uuid4().hex
         for ignored in range(LEASE_ATTEMPTS):
             try:
                 self.store.put(key, self.lease(run_id, 1), if_absent=True)
@@ -133,9 +155,7 @@ class Leases(records.Records):
                 continue
             held = records.parse(key, data)
             if held["expires"] > self.clock():
-                raise failures.BusyError(
-                    f"run {run_id} is held by {held['owner']}"
-                )
+                raise self.refuse(run_id, f"is held by {held['owner']}")
             fence = int(held.get("fence", 0)) + 1
             try:
                 self.store.put(
@@ -145,12 +165,24 @@ class Leases(records.Records):
                 objectstore.ConflictError,
                 objectstore.AbsentError,
             ) as error:
-                raise failures.BusyError(
-                    f"run {run_id} was just taken"
-                ) from error
+                raise self.refuse(run_id, "was just taken") from error
             self.fences[run_id] = fence
             return
-        raise failures.BusyError(f"run {run_id} is changing hands; retry")
+        raise self.refuse(run_id, "is changing hands; retry")
+
+    def refuse(self, run_id: str, reason: str) -> failures.BusyError:
+        """Forgets the token of a lease not won (not one held), says why.
+
+        Args:
+            run_id: The run.
+            reason: Why the lease was not won.
+
+        Returns:
+            The error to raise.
+        """
+        if run_id not in self.fences:
+            self.tokens().pop(run_id, None)
+        return failures.BusyError(f"run {run_id} {reason}")
 
     def hold(
         self, run_id: str
@@ -176,14 +208,18 @@ class Leases(records.Records):
                 f"the lease on run {run_id} is gone"
             ) from None
         held = records.parse(self.base(run_id) + "lock", data)
+        token = self.tokens().get(run_id)
         if (
             fence is None
             or held.get("owner") != self.owner
             or held.get("fence") != fence
+            or token is None
+            or held.get("token") != token
         ):
             raise failures.EvictionError(
                 f"run {run_id} is now held by {held.get('owner')} "
-                f"(fence {held.get('fence')}, ours {fence})"
+                f"(fence {held.get('fence')}, ours {fence}; token "
+                f"{held.get('token')}, ours {token})"
             )
         return held, meta
 
@@ -212,21 +248,34 @@ class Leases(records.Records):
     def relinquish(self, run_id: str) -> None:
         """Gives the lease up, never one another executor now holds.
 
+        The lease is not deleted: it is stored expired, with no token and
+        its fence kept, by compare-and-swap from the version `hold` read,
+        so the next holder's fence is higher than every one granted before.
+
         Args:
             run_id: The run.
         """
         try:
             meta = self.hold(run_id)[1]
-            self.store.delete(
-                self.base(run_id) + "lock", if_version=meta.version
+            released = {
+                "owner": self.owner,
+                "expires": RELEASED,
+                "fence": self.fences[run_id],
+                "token": None,
+            }
+            self.store.put(
+                self.base(run_id) + "lock",
+                json.dumps(released).encode(),
+                if_version=meta.version,
             )
-        except (failures.EvictionError, objectstore.ConflictError):
+        except (failures.EvictionError, *CHANGED):
             LOGGER.warning(
                 "WARNING run %s: the lease was no longer ours at release",
                 run_id,
             )
         finally:
             self.fences.pop(run_id, None)
+            self.tokens().pop(run_id, None)
 
     @contextlib.contextmanager
     def pulse(self, run_id: str) -> Generator[None, None, None]:
