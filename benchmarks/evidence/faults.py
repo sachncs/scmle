@@ -65,6 +65,7 @@ uplift data and sources published as relational (none is cached).
 """
 
 import argparse
+import ast
 from collections.abc import Callable
 from concurrent import futures
 import contextlib
@@ -78,6 +79,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -88,6 +90,7 @@ from typing import Any
 
 import numpy
 import pandas
+import yaml
 
 from benchmarks import acceptance
 from benchmarks import registry
@@ -120,7 +123,30 @@ NOT_MEASURED = (
         "a source published as relational (the ingest gates read the real "
         "house sales split into zip codes and sales)"
     ),
+    (
+        "that a module naming a certificate store reads it on its gate's "
+        "path at run time (the reader check is static: a string literal "
+        "outside docstrings)"
+    ),
+    "whether GitHub runs the CI workflow on every pull request",
 )
+# The workflow whose registry step makes an unregistered gate fail CI, and
+# the command that step must run (`benchmarks.registry.main`).
+WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+CHECK = "-m benchmarks.registry"
+# Module planted into a copy of the package with a gate and no registry
+# entry; the registry check must flag it.
+PLANT = "planted"
+PLANTED = (
+    '"""A gate no registry entry names."""\n\n'
+    "from scmle.contracts import errors\n\n\n"
+    "def refuse() -> None:\n"
+    '    """Blocks unconditionally."""\n'
+    '    raise errors.BlockedError("planted")\n'
+)
+# The certificate stores the package ships; each must be named by product
+# code outside this folder (`readers`).
+STORES = ROOT / "scmle" / "certificates"
 # Optional extras a gate's paths need, by extra: the modules that must
 # import for a path to reach its gate rather than fail on the import.
 EXTRAS = {"onnx": ("skl2onnx", "onnxruntime")}
@@ -244,13 +270,13 @@ def spec(task: tasks.TaskRequest = "auto", **fields: Any) -> tasks.Config:
 
     Args:
         task: The task request.
-        **fields: `Dataset` fields; `strategy`, `folds`, `horizon_rows`,
-            `embargo_rows` and `entities` go to `Validation` instead.
+        **fields: `Dataset` fields; `strategy`, `folds`, `embargo` and
+            `entities` go to `Validation` instead.
 
     Returns:
         The specification, with target `y` unless `target` is given.
     """
-    keys = ("strategy", "folds", "horizon_rows", "embargo_rows", "entities")
+    keys = ("strategy", "folds", "embargo", "entities")
     validation = {k: fields.pop(k) for k in keys if k in fields}
     fields.setdefault("target", "y")
     return tasks.Config(
@@ -839,9 +865,9 @@ def admissibility(attest: bool) -> str | None:
                 encoding="utf-8",
             )
         spec = types.SimpleNamespace(
-            leakage_attestations=None if path is None else str(path),
+            attestations=None if path is None else str(path),
             data=types.SimpleNamespace(
-                group_column=None, time_column=None, cutoff=None, known={}
+                group=None, time=None, cutoff=None, known={}
             ),
         )
         made: dict[type, Any] = {
@@ -1286,7 +1312,7 @@ def overrun(spent: bool, part: str = "simulated") -> Any:
                 What the training stage returns.
             """
             if spent:
-                board.regulator.started_at -= BUDGET
+                board.regulator.started -= BUDGET
             return super().execute(board)
 
     frame, target, options = clean("binary", part)
@@ -1344,7 +1370,7 @@ def folds(kind: str, rare: int) -> Any:
         frame["y"] = numpy.arange(rows, dtype=float) + 1
         frame["event"] = labels
         split = splitters.splits.Events(
-            spec("survival", event_column="event"), tasks.Task.SURVIVAL
+            spec("survival", event="event"), tasks.Task.SURVIVAL
         )
     else:
         frame["y"] = numpy.tile([0, 1], rows // 2)
@@ -1353,7 +1379,7 @@ def folds(kind: str, rare: int) -> Any:
         frame.loc[frame.index[-1], "y"] = 0
         frame.loc[frame.index[-2], "y"] = 1
         split = splitters.splits.Treatment(
-            spec("uplift", treatment_column="treated"), tasks.Task.UPLIFT
+            spec("uplift", treatment="treated"), tasks.Task.UPLIFT
         )
     if kind == "treatment" and rare == 1:
         cells = split.cells(frame)
@@ -1642,9 +1668,9 @@ def chronology(fault: str, entities: str = "known") -> Any:
         frame.loc[3, "t"] = pandas.NaT
     if fault == "tied":
         frame["t"] = pandas.Timestamp("2024-01-01")
-    fields: dict[str, Any] = {"timestamp": "t", "entities": entities}
+    fields: dict[str, Any] = {"time": "t", "entities": entities}
     if fault == "few":
-        fields["group_column"] = "g"
+        fields["group"] = "g"
     split = splitters.Chronology(spec(**fields), tasks.Task.BINARY)
     partition = split.partition(frame)
     if fault == "few" and entities == "known":
@@ -3302,6 +3328,186 @@ def digest() -> str:
     return hashlib.sha256(f"{own}{gates}{table}".encode()).hexdigest()
 
 
+def unscanned(directory: str, names: list[str]) -> list[str]:
+    """The files `registry.scan` does not read, for `shutil.copytree`.
+
+    Args:
+        directory: The folder being copied.
+        names: Its entries.
+
+    Returns:
+        Every entry that is neither a folder nor a Python module.
+    """
+    return [
+        n
+        for n in names
+        if not n.endswith(".py") and not Path(directory, n).is_dir()
+    ]
+
+
+def steps(workflow: Path = WORKFLOW) -> list[dict[str, Any]]:
+    """The CI steps that run the registry check.
+
+    Args:
+        workflow: The GitHub Actions workflow file.
+
+    Returns:
+        Per step running `CHECK`: its job, name and whether a failure of
+        the check fails the job (no `continue-on-error`, no `|| true`).
+    """
+    loaded = yaml.safe_load(workflow.read_text(encoding="utf-8")) or {}
+    found = []
+    for job, body in (loaded.get("jobs") or {}).items():
+        for step in body.get("steps") or []:
+            command = str(step.get("run", ""))
+            if CHECK not in command:
+                continue
+            loose = bool(step.get("continue-on-error")) or "|| true" in command
+            found.append(
+                {
+                    "job": job,
+                    "name": step.get("name", command),
+                    "enforced": not loose,
+                }
+            )
+    return found
+
+
+def registration(package: Path = registry.PACKAGE) -> dict[str, Any]:
+    """Plants a gate that registers nothing and runs the registry check.
+
+    The package's modules are copied, `PLANTED` is added as `PLANT`, and
+    the copy is scanned against `gates.toml` as `benchmarks.registry.main`
+    scans the package; CI runs that check (`steps`).
+
+    Args:
+        package: The package to copy.
+
+    Returns:
+        The planted site, the problems the plant added (`flagged`), the
+        problems of the unplanted copy (`baseline`) and the CI steps.
+    """
+    gates = registry.load()
+    with tempfile.TemporaryDirectory() as folder:
+        copy = Path(folder) / package.name
+        shutil.copytree(package, copy, ignore=unscanned)
+        baseline = registry.compare(gates, registry.scan(copy))
+        (copy / f"{PLANT}.py").write_text(PLANTED, encoding="utf-8")
+        planted = registry.compare(gates, registry.scan(copy))
+    return {
+        "site": f"{package.name}.{PLANT}:refuse",
+        "flagged": [p for p in planted if p not in baseline],
+        "baseline": baseline,
+        "steps": steps(),
+    }
+
+
+def literals(tree: ast.AST) -> set[str]:
+    """The string constants of a module, docstrings excluded.
+
+    Args:
+        tree: The parsed module.
+
+    Returns:
+        Every string constant that is not a module, class or function
+        docstring.
+    """
+    documented = set()
+    kinds = ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
+    for node in ast.walk(tree):
+        if isinstance(node, kinds) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(
+                first.value, ast.Constant
+            ):
+                documented.add(id(first.value))
+    return {
+        n.value
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant)
+        and isinstance(n.value, str)
+        and id(n) not in documented
+    }
+
+
+def readers(
+    stores: Path = STORES, package: Path = registry.PACKAGE
+) -> dict[str, list[str]]:
+    """Each certificate store and the product modules that name it.
+
+    Args:
+        stores: The folder of certificate stores.
+        package: The product package.
+
+    Returns:
+        Store file name to the modules (outside `stores`) with a string
+        literal naming it; an empty list is a store no product code reads.
+    """
+    sources = {}
+    for path in sorted(package.rglob("*.py")):
+        if path.parent == stores:
+            continue
+        parts = path.relative_to(package.parent).with_suffix("").parts
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        sources[".".join(parts)] = literals(tree)
+    return {
+        store.name: sorted(
+            m
+            for m, found in sources.items()
+            if any(store.name in t for t in found)
+        )
+        for store in sorted(stores.glob("*.json"))
+    }
+
+
+def clause(
+    name: str, document: dict[str, Any] | None = None
+) -> tuple[str, str]:
+    """The value text and verdict of C1's registration or certificate clause.
+
+    Registration passes when the planted gate is flagged, every CI step
+    running the check is enforced, and the unplanted code has no problem
+    (an unregistered gate in the code is itself the failure the clause
+    forbids). Certificates pass when every store has a reader. Both are
+    policy rules with no sampling: one counterexample fails the clause.
+
+    Args:
+        name: `registration` or `certificates`.
+        document: The document; read from `PATH` when None.
+
+    Returns:
+        The value text and `pass`, `fail` or `not measured` (not stored).
+
+    Raises:
+        InputError: For another name.
+    """
+    if name not in ("registration", "certificates"):
+        raise errors.InputError(f"unknown clause {name!r}")
+    found = (read(document) or {}).get(name)
+    if found is None:
+        return "no measurement", "not measured"
+    if name == "certificates":
+        unread = sorted(s for s, modules in found.items() if not modules)
+        text = (
+            f"{len(unread)} of {len(found)} certificate stores read by no "
+            f"product code{': ' + ', '.join(unread) if unread else ''}"
+        )
+        return text, "fail" if unread else "pass"
+    baseline = found["baseline"]
+    enforced = bool(found["steps"]) and all(
+        s["enforced"] for s in found["steps"]
+    )
+    text = (
+        f"{len(baseline)} registry problems in the code"
+        f"{': ' + '; '.join(baseline) if baseline else ''}; a planted gate "
+        f"with no entry {'is' if found['flagged'] else 'is not'} flagged; "
+        f"{len(found['steps'])} CI steps run the check, "
+        f"{'all' if enforced else 'not all'} enforced"
+    )
+    good = bool(found["flagged"]) and enforced and not baseline
+    return text, "pass" if good else "fail"
+
+
 def measure(workers: int = WORKERS) -> dict[str, Any]:
     """Runs every path of every registered gate in both parts.
 
@@ -3332,6 +3538,8 @@ def measure(workers: int = WORKERS) -> dict[str, Any]:
             "simulated": "simulated tables and synthetic inputs, through "
             "runs and direct gate calls",
         },
+        "registration": registration(),
+        "certificates": readers(),
         "code": digest(),
         "seconds": round(time.monotonic() - started, 1),
     }
@@ -3386,7 +3594,10 @@ def problems(document: dict[str, Any] | None = None) -> list[str]:
                 issues.append(f"faults: {name} fault not attempted ({part})")
             if overridable(gate) and (name, "override") not in done:
                 issues.append(f"faults: {name} override not attempted ({part})")
-    return issues
+    missing = {"registration", "certificates"} - set(found)
+    return issues + [
+        f"faults: {n} clause not measured" for n in sorted(missing)
+    ]
 
 
 def describe(part: str, counted: dict[str, Any]) -> str:

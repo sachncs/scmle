@@ -30,6 +30,8 @@ def document(rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         "floor": acceptance.load()[faults.VARIABLE].value,
         "code": faults.digest(),
         "records": records() if rows is None else rows,
+        "registration": {"flagged": [], "baseline": [], "steps": []},
+        "certificates": {},
     }
 
 
