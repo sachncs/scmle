@@ -28,6 +28,39 @@ def truncate(version: str) -> list[str]:
     return version.split(".")[:2]
 
 
+def obstacles(record: Mapping[str, Any]) -> list[str]:
+    """Lists why a bundle cannot be claimed rebuildable from its commit.
+
+    A rebuild checks out the recorded commit, so it reproduces the bundle
+    only when the tree that built it was clean at that commit. A dirty tree
+    held code the commit lacks; an unknown one may have.
+
+    Args:
+        record: A stored manifest, as written by `Manifest.to_dict`.
+
+    Returns:
+        One message for a commit that is not a full commit id and one for a
+        tree that is not recorded `clean`; empty when the build is clean at
+        a known commit.
+    """
+    problems = []
+    commit = str(record.get("commit", ""))
+    if len(commit) != environment.COMMIT_LENGTH:
+        problems.append("the commit that built the bundle is unknown")
+    tree = record.get("tree", environment.UNKNOWN)
+    if tree == environment.DIRTY:
+        problems.append(
+            "the source tree that built the bundle was dirty, so its commit "
+            "does not hold the code that ran"
+        )
+    elif tree != environment.CLEAN:
+        problems.append(
+            "whether the source tree that built the bundle was clean is "
+            "unknown, so its commit may not hold the code that ran"
+        )
+    return problems
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class Manifest:
     """Provenance and compatibility metadata of a bundle.
@@ -49,6 +82,9 @@ class Manifest:
             (numpy, scipy, joblib, lightgbm, xgboost, catboost, imblearn).
         calibration: Description of the probability calibration applied at
             inference, empty if none.
+        tree: Whether the scmle source tree that built it matched `commit`:
+            `clean`, `dirty` or `unknown` (see `environment.state`); a
+            manifest written before the field existed reads as `unknown`.
         environment: Every distribution installed when the bundle was built
             (filled by `Bundle.create`, empty otherwise), by name, so the
             environment can be rebuilt.
@@ -91,6 +127,8 @@ class Manifest:
         default_factory=environment.detect
     )
     calibration: str = ""
+    # declared before the `environment` field, which shadows the module here
+    tree: str = dataclasses.field(default_factory=environment.state)
     environment: dict[str, str] = dataclasses.field(default_factory=dict)
     platform: str = ""
     seed: int | None = None
@@ -145,6 +183,7 @@ class Manifest:
         layout = dict(stored)
         if set(layout) - fields:
             layout = cls.KEYS.upgrade(layout)
+        layout.setdefault("tree", environment.UNKNOWN)
         return cls(**layout)
 
     def incompatibilities(self) -> list[str]:

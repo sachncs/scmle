@@ -15,6 +15,13 @@ import scmle
 GIT_SECONDS = 5.0
 # A full SHA-1 commit id; anything else is not a commit.
 COMMIT_LENGTH = 40
+# The state of the source tree that built a bundle. Only a clean tree at a
+# known commit can be rebuilt from that commit; a dirty tree holds code the
+# commit lacks, and an unknown one (no git, an installed wheel, a git that
+# failed) is recorded as such and never guessed.
+CLEAN = "clean"
+DIRTY = "dirty"
+UNKNOWN = "unknown"
 TRACKED_LIBRARIES = (
     "numpy",
     "scipy",
@@ -49,7 +56,7 @@ def revision() -> str:
         package, or an empty string when scmle runs from an installed wheel
         (its version then names the code) or git is unavailable.
     """
-    root = pathlib.Path(scmle.__file__).resolve().parent.parent
+    root = source()
     executable = shutil.which("git")
     if executable is None or not (root / ".git").exists():
         return ""
@@ -68,6 +75,50 @@ def revision() -> str:
     return (
         commit if done.returncode == 0 and len(commit) == COMMIT_LENGTH else ""
     )
+
+
+def source() -> pathlib.Path:
+    """The directory that holds the running scmle package.
+
+    Returns:
+        The parent of the `scmle` package directory.
+    """
+    return pathlib.Path(scmle.__file__).resolve().parent.parent
+
+
+def state(root: pathlib.Path | None = None) -> str:
+    """Whether a source tree matches its commit, as git reports it.
+
+    Untracked files that git does not ignore count as changes: a new module
+    the commit lacks changes what runs as much as an edited one does.
+
+    Args:
+        root: The tree to inspect; the one holding the running scmle source
+            when None.
+
+    Returns:
+        `CLEAN` when git reports no change, `DIRTY` when it reports any, and
+        `UNKNOWN` when the tree is not a git checkout, git is not installed,
+        or git fails or times out (see `GIT_SECONDS`).
+    """
+    tree = source() if root is None else root
+    executable = shutil.which("git")
+    if executable is None or not (tree / ".git").exists():
+        return UNKNOWN
+    try:
+        done = subprocess.run(  # noqa: S603 -- fixed arguments  # nosec B603
+            [executable, "-C", str(tree), "status", "--porcelain"],
+            capture_output=True,
+            text=True,
+            timeout=GIT_SECONDS,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        # handled: the state is recorded as unknown, never guessed
+        return UNKNOWN
+    if done.returncode != 0:
+        return UNKNOWN
+    return DIRTY if done.stdout.strip() else CLEAN
 
 
 def pools() -> tuple[dict[str, int], str]:
