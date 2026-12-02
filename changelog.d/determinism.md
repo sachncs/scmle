@@ -1,6 +1,12 @@
-* **Stage products digest the same in two clean runs on the same input.**
-  The kill -9 evidence found the planning, final-evaluation and package
-  product digests differing between clean runs. `products.untimed` now
+* **Planning, final-evaluation and package products digest the same in two clean runs.**
+  Not yet fixed: the training and selection digests still differ between
+  two clean runs, because each trial stores its measured fit duration
+  under `fit` (`tests/integration/test_determinism.py` is a strict xfail
+  until that field is renamed), and a run that hits its time budget
+  stores skip messages quoting the seconds left, so its digest still
+  depends on host load. The kill -9 evidence found the planning,
+  final-evaluation and package product digests differing between clean
+  runs. `products.untimed` now
   also leaves out the wall-clock stamps and host readings the phase-6
   renames moved off the `*_seconds` and `*_at` names (`products.READINGS`:
   `elapsed`, `generated`, `timestamp`, `latency`, `observed_peak_gb` and

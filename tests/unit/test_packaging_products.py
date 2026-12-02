@@ -185,15 +185,18 @@ def test_a_package_is_held_by_type():
     board = types.SimpleNamespace(made={})
     made.apply(board)
     assert board.made == {packaging.Package: made}
-    assert made.summary() == made.graph.digest()
+    assert made.summary() == {
+        "graph": made.graph.to_dict(),
+        "evaluation": {"run_id": "r"},
+    }
     with pytest.raises(dataclasses.FrozenInstanceError):
         made.bundle = None  # type: ignore[misc]
 
 
-def test_the_package_digest_ignores_everything_but_the_graph():
+def test_the_package_digest_covers_the_evaluation_record():
     first = packaging.Package(None, None, graph(), {"a": 1})
     second = packaging.Package(None, None, graph(), {"b": 2})
-    assert first.save(None) == second.save(None)  # type: ignore[arg-type]
+    assert first.save(None) != second.save(None)  # type: ignore[arg-type]
 
 
 def test_each_part_names_its_product():
