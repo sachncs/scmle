@@ -88,7 +88,7 @@ def test_an_unsigned_envelope_needs_trust(tmp_path, tripwire):
     assert meta == {"kind": "test"}
 
 
-def test_a_signed_envelope_without_a_key_needs_trust(tmp_path, tripwire):
+def test_a_signed_envelope_without_a_key_is_refused(tmp_path, tripwire):
     path = envelope.seal(tmp_path / "e.bin", {"kind": "test"}, payload(), KEY)
     with pytest.raises(errors.ArtifactError, match="no key is set"):
         envelope.read(path)
@@ -152,3 +152,17 @@ def test_a_document_package_is_checked_before_its_payload_is_loaded(
     with pytest.raises(errors.ArtifactError):
         documents.Classifier.load(package, signing_key="another-key")
     assert calls == ["check"]
+
+
+def test_a_signed_envelope_without_a_key_is_refused_even_when_trusted(
+    tmp_path, tripwire
+):
+    path = envelope.seal(tmp_path / "e.bin", {"kind": "test"}, payload(), KEY)
+    with pytest.raises(errors.ArtifactError, match="no key is set"):
+        envelope.read(path, trusted=True)
+
+
+def test_a_signed_manifest_without_a_key_is_refused_even_when_trusted():
+    signed = envelope.sign({"artifact_digest": "a" * 64}, KEY)
+    with pytest.raises(errors.ArtifactError, match="no key is set"):
+        envelope.check(signed, "pkg", trusted=True)

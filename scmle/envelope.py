@@ -8,7 +8,10 @@ and an HMAC over both, made with the signing key (`signing.keying`).
 the HMAC, and returns the payload bytes for the caller to unpickle. An
 envelope without an HMAC, or one read with no key, is refused unless the
 caller vouches for its source with `trusted=True`, the same rule bundles
-follow. Vouching is refused outright in production (`vouch`), and every
+follow. Vouching covers a missing signature only: a signature that cannot be
+checked, because no key is set, may be an invalid one, so it is refused like
+one, trusted or not (`admit`). Vouching is refused outright in production
+(`vouch`), and every
 envelope and package read goes through `read` or `check`, so that rule lives
 here once. A package payload is read once (`fetch`): the bytes whose digest
 is checked are the bytes the caller unpickles, so a file swapped between the
@@ -51,6 +54,38 @@ def vouch(trusted: bool) -> None:
         raise errors.ArtifactError(
             f"trusted loading is refused when {ENVIRONMENT}={PRODUCTION}: "
             "sign the file and verify it with the signing key"
+        )
+
+
+def admit(where: str | pathlib.Path, signed: bool, trusted: bool) -> None:
+    """Decides on a file whose signature was not checked (SEC-1).
+
+    `trusted` vouches for a missing signature only. A signature that cannot
+    be checked, because no key is set, may be an invalid one, so it is
+    refused like one, trusted or not, as `Bundle.load` refuses it.
+
+    Args:
+        where: The file or package, for messages.
+        signed: Whether it carries a signature.
+        trusted: Whether the caller vouches for an unsigned file.
+
+    Raises:
+        ArtifactError: If it is signed (no key is set to check it), or
+            unsigned and `trusted` is false.
+    """
+    if signed:
+        raise errors.ArtifactError(
+            f"refusing to load {where}: it is signed but no key is set to "
+            "verify it, and trusted=True vouches for a missing signature, "
+            f"never for one that may be invalid. Set ${signing.SIGNING_KEY_ENV}"
+            " or pass signing_key."
+        )
+    if not trusted:
+        raise errors.ArtifactError(
+            f"refusing to load {where}: it is pickle-based and loading "
+            f"executes code, and it is not signed. Set "
+            f"${signing.SIGNING_KEY_ENV}, or pass trusted=True if you trust "
+            "its source."
         )
 
 
@@ -134,9 +169,9 @@ def read(
     Raises:
         InputError: If the file is not an envelope, its header is malformed
             or the payload does not match its digest.
-        ArtifactError: If the envelope is unsigned, or no key is available,
-            and `trusted` is false, or its HMAC does not verify, or
-            `trusted` is true in production.
+        ArtifactError: If the envelope is unsigned and `trusted` is false,
+            or it is signed and no key is available (trusted or not), or its
+            HMAC does not verify, or `trusted` is true in production.
     """
     vouch(trusted)
     data = pathlib.Path(path).read_bytes()
@@ -164,14 +199,8 @@ def read(
             raise errors.ArtifactError(
                 f"{path} is not authentic: its signature does not verify"
             )
-    elif not trusted:
-        raise errors.ArtifactError(
-            f"refusing to load {path}: it is pickle-based and loading executes "
-            "code, and it is "
-            + ("signed but no key is set" if signed else "not signed")
-            + f". Set ${signing.SIGNING_KEY_ENV}, or pass trusted=True if you "
-            "trust its source."
-        )
+    else:
+        admit(path, signed, trusted)
     return dict(header["meta"]), payload
 
 
@@ -213,8 +242,8 @@ def check(
 
     Raises:
         ArtifactError: If the manifest's signature does not verify, or it is
-            unsigned (or no key is set) and `trusted` is false, or `trusted`
-            is true in production.
+            signed and no key is set (trusted or not), or it is unsigned and
+            `trusted` is false, or `trusted` is true in production.
     """
     vouch(trusted)
     key = signing.keying(signing_key)
@@ -227,11 +256,4 @@ def check(
                 f"{where} is not authentic: its signature does not verify"
             )
         return
-    if not trusted:
-        raise errors.ArtifactError(
-            f"refusing to load {where}: it is pickle-based and loading "
-            "executes code, and it is "
-            + ("signed but no key is set" if signed else "not signed")
-            + f". Set ${signing.SIGNING_KEY_ENV}, or pass trusted=True if you "
-            "trust its source."
-        )
+    admit(where, signed, trusted)
