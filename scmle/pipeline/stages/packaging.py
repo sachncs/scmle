@@ -28,6 +28,22 @@ from scmle.pipeline.stages import tracing
 import scmle.runtime.state
 
 PARITY_ROWS = 200
+STAMPED = frozenset(
+    {
+        lineage.Kind.CURATION.value,
+        lineage.Kind.EVALUATION.value,
+        lineage.Kind.EXPLANATION.value,
+    }
+)
+"""Evidence-graph kinds whose file digest covers a wall-clock stamp.
+
+Not a threshold but a census: the nodes whose file digests differed
+between two clean runs of the same project on the same input (the curation
+report, `evaluation.json` and the explanation pages each carry the time
+they were written). Their digests are left out of the package's summary;
+the evaluation's content is digested from the record itself, stamps left
+out (`products.untimed`), and the curation and explanations are made from
+the split and the model, whose nodes keep their digests."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -47,12 +63,35 @@ class Package(products.Derived):
     evaluation: records.Layout | None
 
     def summary(self) -> object:
-        """The digest of the evidence graph, which names every artifact.
+        """The evidence graph and the evaluation record, stamps left out.
+
+        Each graph node keeps its digest unless its file carries a
+        wall-clock stamp (`STAMPED`). The evaluation keeps everything but
+        its stamps and readings (`products.untimed`) and the release
+        attestation's digests, which hash documents the record already
+        holds (the SBOM with its build time among them).
 
         Returns:
-            The graph digest.
+            The graph and the evaluation.
         """
-        return self.graph.digest()
+        graph = self.graph.to_dict()
+        graph["nodes"] = [
+            {
+                key: value
+                for key, value in node.items()
+                if key != "digest" or node.get("kind") not in STAMPED
+            }
+            for node in graph["nodes"]
+        ]
+        evaluation = dict(self.evaluation or {})
+        release = dict(evaluation.get("release") or {})
+        attestation = dict(release.get("attestation") or {})
+        attestation.pop("digests", None)
+        if attestation:
+            release["attestation"] = attestation
+        if release:
+            evaluation["release"] = release
+        return {"graph": graph, "evaluation": evaluation}
 
 
 class Packaging(tracing.Tracing):

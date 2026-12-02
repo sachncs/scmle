@@ -11,12 +11,24 @@ There are two kinds, and every product is one of them:
   (`envelope.seal`) of its pickled fields. Unpickling executes code, so a
   kept product loads only when its envelope verifies with the signing key
   and its digest is the one the stage record names; anything else, an
-  unsigned file included, is not loaded and its stage runs again (SEC-1).
+  unsigned envelope included, is not loaded and its stage runs again
+  (SEC-1). A run with no signing key cannot sign, so a kept product that
+  has a JSON form (`Kept.record`) is written as that JSON instead, never
+  pickled, and a resume with no key either rebuilds it from the JSON
+  (`Kept.rebuild`): data is parsed, no code runs, and the rebuilt product
+  must digest to what the stage record names, the same integrity rule the
+  unsigned stage records themselves follow. A resume that has a key reads
+  only signed envelopes.
 - `Derived`: never written. It holds data that must not be copied into the
   run directory (the source rows, the locked test set, a held time
   reserve), so its stage runs again on resume. Its digest is that of a
   JSON summary of what it was derived from, the same in every process, so
   the stages after it can tell whether their inputs changed.
+
+Both kinds are digested by the canonical JSON of what they hold, measured
+durations and host readings left out (`untimed`), so two clean runs on the
+same input name the same digests. A kept product with a field that has no
+JSON form (a fitted model) is digested by its pickled bytes instead.
 """
 
 import abc
@@ -31,33 +43,117 @@ from typing import TypeVar
 
 import joblib
 
+from scmle import durability
 from scmle import envelope
 from scmle.contracts import errors
+from scmle.contracts import signing
 
 T = TypeVar("T")
 TIMING = "seconds"
 """The key suffix of a measured duration (`seconds`, `read_seconds`): it
 differs between two runs of the same inputs, so it is no part of a digest."""
+READINGS = frozenset(
+    {
+        "captured",
+        "elapsed",
+        "generated",
+        "latency",
+        "observed",
+        "observed_peak_gb",
+        "recorded",
+        "time",
+        "timestamp",
+    }
+)
+"""Keys of a wall-clock stamp or a host reading, left out of every digest.
+
+Not a tuned threshold but a census: the keys whose values differed between
+two clean runs of the same project on the same input in the kill -9
+reproducibility evidence (`elapsed`, `latency`, `observed_peak_gb`), and
+the single-word names the phase-6 renames gave the record stamps (`*_at`
+became `captured`, `generated`, `observed`, `recorded`, `time`,
+`timestamp`). Each is a measurement of the clock or of the host, so its
+variance between runs is not evidence that the inputs changed. A
+configured limit that shares a name (the specification's `latency`) loses
+nothing: every stage record carries the configuration hash, and a record
+of another configuration is refused before any digest is compared
+(`archive.Archive.read`)."""
+JSON = b"{"
+"""The first byte of a kept product written as JSON (`Kept.record`); an
+envelope starts with `envelope.MAGIC` instead."""
 
 
 def untimed(value: object) -> object:
-    """Drops every mapping entry whose key ends in `TIMING`, at any depth.
+    """Drops measured durations and host readings, at any depth.
+
+    A mapping entry goes when its key ends in `TIMING` or is one of
+    `READINGS`.
 
     Args:
         value: JSON-ready data.
 
     Returns:
-        The data without measured durations.
+        The data without measured durations or readings.
     """
     if isinstance(value, dict):
         return {
             key: untimed(item)
             for key, item in value.items()
-            if not str(key).endswith(TIMING)
+            if not str(key).endswith(TIMING) and str(key) not in READINGS
         }
     if isinstance(value, list | tuple):
         return [untimed(item) for item in value]
     return value
+
+
+def describe(value: object) -> object:
+    """The JSON form of a product field, as its own records write it.
+
+    Args:
+        value: A field value.
+
+    Returns:
+        JSON-ready data: `to_dict()` for a record type, the fields of a
+        dataclass, containers element by element, plain values as they
+        are.
+
+    Raises:
+        KindError: If some part has no JSON form (a fitted model, a
+            function).
+    """
+    if value is None or isinstance(value, bool | int | float | str):
+        return value
+    if isinstance(value, dict):
+        return {str(key): describe(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [describe(item) for item in value]
+    convert = getattr(value, "to_dict", None)
+    if callable(convert):
+        return describe(convert())
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return {
+            field.name: describe(getattr(value, field.name))
+            for field in dataclasses.fields(value)
+        }
+    raise errors.KindError(f"{type(value).__name__} has no JSON form")
+
+
+def canonize(value: object) -> str:
+    """The digest of JSON-ready data, durations and readings left out.
+
+    Args:
+        value: JSON-ready data.
+
+    Returns:
+        The hex SHA-256 digest of its canonical JSON.
+    """
+    text = json.dumps(
+        untimed(value),
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    return digest(text.encode("utf-8"))
 
 
 def require(value: T | None, name: str) -> T:
@@ -150,18 +246,108 @@ class Product(abc.ABC):
 
 @dataclasses.dataclass(frozen=True)
 class Kept(Product):
-    """A product saved as an authenticated envelope of its pickled fields."""
+    """A product saved as an authenticated envelope of its pickled fields.
 
-    def save(self, path: pathlib.Path) -> str | None:
-        """Seals the pickled fields next to the stage record.
+    With no signing key, a product with a JSON form (`record`) is written
+    as that JSON instead (the module docstring).
+    """
 
-        Args:
-            path: The envelope to write.
+    def summary(self) -> object:
+        """Every field in its JSON form (`describe`), by name.
 
         Returns:
-            The digest of the pickled fields, or None (and no file) when a
-            field cannot be pickled.
+            The fields; the digest leaves out durations and readings.
+
+        Raises:
+            KindError: If a field has no JSON form; the product is then
+                digested by its pickled bytes.
         """
+        return {
+            field.name: describe(getattr(self, field.name))
+            for field in dataclasses.fields(self)
+        }
+
+    def record(self) -> object | None:
+        """The JSON form `rebuild` makes the product again from.
+
+        Returns:
+            JSON-ready data, or None (the default) when the product has no
+            JSON form: it is then only ever pickled, and with no signing
+            key its stage runs again on resume.
+        """
+        return None
+
+    @classmethod
+    def rebuild(
+        cls,
+        record: object,  # noqa: ARG003 -- overridden with `record`
+    ) -> Self | None:
+        """Makes the product again from its `record`, unpickling nothing.
+
+        Args:
+            record: What `record` returned, parsed from JSON.
+
+        Returns:
+            The product, or None (the default) when it has no JSON form.
+        """
+        return None
+
+    def text(self) -> bytes | None:
+        """The JSON file of the product, when it has a JSON form.
+
+        Returns:
+            The canonical JSON of the product name and its `record`, or
+            None when `record` is None or is not JSON.
+        """
+        found = self.record()
+        if found is None:
+            return None
+        try:
+            text = json.dumps(
+                {"product": type(self).__name__, "record": found},
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+        except (TypeError, ValueError):
+            # handled: no JSON form, so the product is pickled instead
+            return None
+        return text.encode("utf-8")
+
+    def identify(self, fallback: bytes) -> str:
+        """The digest the stage record names.
+
+        Args:
+            fallback: The bytes written, digested when a field has no JSON
+                form.
+
+        Returns:
+            The digest of the summary (durations and readings left out),
+            else of `fallback`.
+        """
+        try:
+            return canonize(self.summary())
+        except errors.KindError:
+            # handled: a fitted model has no JSON form; its bytes name it
+            return digest(fallback)
+
+    def save(self, path: pathlib.Path) -> str | None:
+        """Writes the product next to the stage record.
+
+        With a signing key, or without a JSON form, the pickled fields are
+        sealed in an envelope; with no key and a JSON form, the JSON is
+        written and nothing is pickled.
+
+        Args:
+            path: The file to write.
+
+        Returns:
+            The product's digest (`identify`), or None (and no file) when
+            it must be pickled and a field cannot be.
+        """
+        found = self.text() if signing.keying(None) is None else None
+        if found is not None:
+            durability.write(path, found)
+            return self.identify(found)
         values = {
             field.name: getattr(self, field.name)
             for field in dataclasses.fields(self)
@@ -174,15 +360,23 @@ class Kept(Product):
             path.unlink(missing_ok=True)
             return None
         payload = buffer.getvalue()
-        envelope.seal(path, {"product": type(self).__name__}, payload)
-        return digest(payload)
+        name = self.identify(payload)
+        envelope.seal(
+            path, {"product": type(self).__name__, "digest": name}, payload
+        )
+        return name
 
     @classmethod
     def load(cls, path: pathlib.Path, expected: str) -> Self | None:
-        """Unpickles the fields once the envelope authenticates.
+        """Reads the product once its file is trusted as the run wrote it.
+
+        An envelope is unpickled only once it authenticates and its
+        authenticated digest is the recorded one. A JSON file is read only
+        when no signing key is set, the rule the run wrote it under, and is
+        parsed, never unpickled (`revive`).
 
         Args:
-            path: The envelope.
+            path: The file.
             expected: The digest the stage record names.
 
         Returns:
@@ -191,17 +385,61 @@ class Kept(Product):
             with other field names (a product written before a rename).
         """
         try:
+            with path.open("rb") as handle:
+                start = handle.read(len(JSON))
+        except OSError:
+            # handled: returns None, so the stage runs again on resume
+            return None
+        if start == JSON:
+            return cls.revive(path, expected)
+        try:
             meta, payload = envelope.read(path)
         except (OSError, errors.InputError, errors.ArtifactError):
             # handled: returns None, so the stage runs again on resume
             return None
-        if meta.get("product") != cls.__name__ or digest(payload) != expected:
+        if meta.get("product") != cls.__name__ or meta.get("digest") != (
+            expected
+        ):
             return None
         values = joblib.load(io.BytesIO(payload))
         if set(values) != {field.name for field in dataclasses.fields(cls)}:
             # handled: a product kept before a field was renamed runs again
             return None
         return cls(**values)
+
+    @classmethod
+    def revive(cls, path: pathlib.Path, expected: str) -> Self | None:
+        """Rebuilds a product written as JSON; nothing is unpickled.
+
+        Args:
+            path: The JSON file.
+            expected: The digest the stage record names.
+
+        Returns:
+            The product, or None when a signing key is set (a keyed resume
+            reads only signed envelopes), the file is not this product's
+            JSON or the rebuilt product does not digest to `expected`.
+        """
+        stored = None
+        if signing.keying(None) is None:
+            try:
+                stored = json.loads(path.read_bytes())
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                # handled: returns None, so the stage runs again on resume
+                stored = None
+        if not isinstance(stored, dict) or stored.get("product") != (
+            cls.__name__
+        ):
+            return None
+        try:
+            made = cls.rebuild(stored.get("record"))
+        except (KeyError, TypeError, ValueError, errors.ScmleError):
+            # handled: a malformed record runs its stage again
+            return None
+        written = None if made is None else made.text()
+        if made is None or written is None:
+            return None
+        return made if made.identify(written) == expected else None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -212,7 +450,8 @@ class Derived(Product):
     def summary(self) -> object:
         """What the product was derived from, as JSON-ready data.
 
-        Entries whose key ends in `TIMING` are left out of the digest.
+        Entries whose key ends in `TIMING` or is one of `READINGS` are
+        left out of the digest.
 
         Returns:
             Data that is equal in every process exactly when the product's
@@ -226,15 +465,10 @@ class Derived(Product):
             path: Unused: a derived product is never written.
 
         Returns:
-            The digest of the canonical JSON of `summary`, timings left out.
+            The digest of the canonical JSON of `summary`, durations and
+            readings left out.
         """
-        text = json.dumps(
-            untimed(self.summary()),
-            sort_keys=True,
-            separators=(",", ":"),
-            default=str,
-        )
-        return digest(text.encode("utf-8"))
+        return canonize(self.summary())
 
     @classmethod
     def load(
