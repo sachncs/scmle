@@ -468,3 +468,71 @@ def test_the_conformal_rank_grid_fills_whole_bins() -> None:
     assert (calibration.CALIBRATION + 1) % calibration.BINS == 0
     assert (leakage.CERTIFIED.permutations + 1) % calibration.BINS == 0
     assert conformal.MIN_CALIBRATION_ROWS <= calibration.CALIBRATION
+
+
+# Surfaces once listed in NOT_MEASURED, each now run by a scenario.
+CALIBRATED = (
+    "evaluation/bootstrap.py:Uncertainty.compute (mae)",
+    "evaluation/bootstrap.py:Uncertainty.compute (r2)",
+    "evaluation/bootstrap.py:Uncertainty.compute (log_loss)",
+    "evaluation/bootstrap.py:Uncertainty.compute (accuracy)",
+    "causal/identification/did.py:study",
+    "causal/identification/did.py:Estimate.sensitivity",
+    "causal/identification/rd.py:falsify",
+    "parameter_estimation/hierarchical.py:nest",
+    "parameter_estimation/continuous.py:reweight",
+    "evaluation/sequential/estimator.py:Estimator",
+    "online_fdr/rules.py:Lond",
+    "online_fdr/rules.py:Lord",
+    "online_fdr/rules.py:Saffron",
+    "monitoring/sequential_tests.py:Betting",
+    "monitoring/sequential_tests.py:Mixture",
+    "monitoring/sequential_tests.py:Confidence",
+    "monitoring/sequential_tests.py:Comparison",
+    "decision/anytime.py:bound",
+    "admissibility/leakage/__init__.py:condition",
+    "admissibility/screen/fitting.py:temper",
+    "admissibility/screen/association.py:dominance",
+)
+
+
+def test_each_formerly_unmeasured_surface_has_a_scenario() -> None:
+    locations = [s.location for s in calibration.SCENARIOS] + [
+        c.location for s in calibration.SCENARIOS for c in s.checks
+    ]
+    unmeasured = [location for location, _ in calibration.NOT_MEASURED]
+    for part in CALIBRATED:
+        assert any(part in location for location in locations), part
+        if "bootstrap.py" in part:
+            # Other metrics and block resampling stay listed.
+            continue
+        assert not any(location.endswith(part) for location in unmeasured), part
+
+
+def test_a_bound_promise_accepts_a_conservative_rate_only() -> None:
+    bound = calibration.Rate("rejected", 0.05, 1, exact=False)
+    exact = calibration.Rate("rejected", 0.05, 1)
+    quiet = [0.0] * 1000
+    found = bound.judge(quiet, 0.05)
+    assert (found["state"], found["promise"]) == ("conservative", "bound")
+    assert calibration.accepted(found)
+    assert not calibration.accepted(exact.judge(quiet, 0.05))
+    loud = bound.judge([1.0] * 20 + [0.0] * 80, 0.05)
+    assert loud["state"] == "liberal"
+    assert not calibration.accepted(loud)
+
+
+def test_a_conservative_bound_passes_and_is_counted_apart(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(calibration, "NOT_MEASURED", ())
+    found = document()
+    first = found["scenarios"][0]
+    first["checks"][0].update(state="conservative", promise="bound")
+    text, verdict = calibration.summary(found)
+    assert verdict == "pass"
+    total = calibration.family()
+    assert text == (
+        f"{total - 1}/{total} checks nominal, 1 conservative within its "
+        "promised bound"
+    )

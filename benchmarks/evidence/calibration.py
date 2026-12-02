@@ -25,6 +25,14 @@ procedures reports a miscalibration with chance at most `alpha`. A check is
 (the reverse) or `nonuniform`. A trial the product refuses counts against
 it: a miss for coverage, a rejection for size, and `errored` for a rank.
 
+Promises. Most rates are promised exactly, so either side is a failure. A
+`Rate` with `exact=False` judges a procedure whose guarantee is one-sided by
+construction: a test valid by Ville's inequality (betting, mixtures,
+e-processes), an FDR rule (`FDR <= alpha`), a worst-case sensitivity set,
+a time-uniform sequence or bound, or a Clopper-Pearson bound. Its record
+says `promise: bound`; it is still `conservative` when it is, and
+`accepted` passes that state while `liberal` still fails it.
+
 Sample. `DELTA` is the miscalibration every check must detect with chance
 `power` (acceptance.toml): a coverage that far below nominal, a size that
 far above it, or a rank bin that much heavier than its share. `planned`
@@ -68,6 +76,7 @@ from sklearn import linear_model
 from benchmarks import acceptance
 from benchmarks import evidence
 from benchmarks.evidence import coverage
+from benchmarks.evidence import worlds
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import screen
 from scmle.assurance.charter import causal
@@ -95,8 +104,10 @@ PRODUCT = (
     "assurance",
     "causal",
     "contracts",
+    "decision",
     "evaluation",
     "models",
+    "monitoring",
     "preparation",
     "runtime",
 )
@@ -171,68 +182,10 @@ NOT_MEASURED: tuple[tuple[str, str], ...] = (
     (
         "scmle/evaluation/bootstrap.py:Uncertainty.compute",
         (
-            "metrics other than each task's default, multiclass log loss and "
+            "metrics other than each task's default and the mae, r2, "
+            "log_loss and accuracy of `BOOTSTRAPS`; multiclass log loss; "
             "temporal block resampling"
         ),
-    ),
-    (
-        "scmle/causal/identification/did.py:study",
-        "the event-study coefficients and their covariance",
-    ),
-    (
-        "scmle/causal/identification/did.py:Estimate.sensitivity",
-        "the relative-magnitudes set",
-    ),
-    (
-        "scmle/causal/identification/rd.py:falsify",
-        "the effect at bandwidth multiples",
-    ),
-    (
-        "scmle/evaluation/parameter_estimation/hierarchical.py:nest",
-        "hierarchical coefficient intervals",
-    ),
-    (
-        "scmle/evaluation/parameter_estimation/continuous.py:reweight",
-        "continuous-treatment effect intervals",
-    ),
-    (
-        "scmle/evaluation/sequential/estimator.py:Estimator",
-        "the sustained-treatment contrast interval",
-    ),
-    ("scmle/assurance/ledger/online_fdr/rules.py:Lond", "online FDR"),
-    ("scmle/assurance/ledger/online_fdr/rules.py:Lord", "online FDR"),
-    ("scmle/assurance/ledger/online_fdr/rules.py:Saffron", "online FDR"),
-    (
-        "scmle/monitoring/sequential_tests.py:Betting",
-        "the anytime-valid betting test",
-    ),
-    (
-        "scmle/monitoring/sequential_tests.py:Mixture",
-        "the restarted betting mixture",
-    ),
-    (
-        "scmle/monitoring/sequential_tests.py:Confidence",
-        "the time-uniform confidence sequence",
-    ),
-    (
-        "scmle/monitoring/sequential_tests.py:Comparison",
-        "the promotion and rollback e-process",
-    ),
-    (
-        "scmle/decision/anytime.py:bound",
-        "the anytime-valid confidence bound",
-    ),
-    (
-        "scmle/assurance/admissibility/leakage/__init__.py:condition",
-        "the conditional permutation test",
-    ),
-    (
-        "scmle/assurance/admissibility/screen/fitting.py:temper",
-        "the screen's skill lower bound",
-    ),
-    (
-        "scmle/assurance/admissibility/screen/association.py:dominance",
-        "the record-purity lower bound",
     ),
 )
 # Not a product surface, so it never makes the row partial.
@@ -303,12 +256,15 @@ class Rate(Check):
             a high rate is (size).
         location: The product code that produced the record, when narrower
             than the scenario's.
+        exact: False when the product promises only that the rate is no
+            worse than `nominal` (see the module's Promises).
     """
 
     field: str
     nominal: float
     liberal: int
     location: str = ""
+    exact: bool = True
 
     @property
     def kind(self) -> str:
@@ -326,8 +282,8 @@ class Rate(Check):
             level: Two-sided error rate of the Clopper-Pearson interval.
 
         Returns:
-            The kind, nominal rate, count, trials, rate, bounds, errors and
-            state.
+            The kind, promise (`exact` or `bound`), nominal rate, count,
+            trials, rate, bounds, errors and state.
         """
         against = 1.0 if self.liberal > 0 else 0.0
         flags = [against if v is None else v for v in values]
@@ -343,6 +299,7 @@ class Rate(Check):
         return {
             "field": self.field,
             "kind": self.kind,
+            "promise": "exact" if self.exact else "bound",
             "nominal": self.nominal,
             "count": count,
             "trials": trials,
@@ -488,6 +445,22 @@ class Scenario:
     location: str
     draw: Callable[[numpy.random.Generator], dict[str, float]]
     checks: tuple[Check, ...]
+
+
+def accepted(record: dict[str, Any]) -> bool:
+    """Whether a judged check keeps its promise.
+
+    Args:
+        record: A check's judgement, as `Check.judge` returns it.
+
+    Returns:
+        True when it is `nominal`, or `conservative` under a one-sided
+        promise (`promise: bound`).
+    """
+    state = record.get("state")
+    return state == "nominal" or (
+        state == "conservative" and record.get("promise") == "bound"
+    )
 
 
 def chance(null: float, truth: float, trials: int, level: float) -> float:
@@ -1177,6 +1150,25 @@ OVERID = IDENTIFICATION + "overid.py:"
 LEAKAGE = "scmle/assurance/admissibility/leakage/"
 FLOOR = conformal.DEFAULT_COVERAGE - scmle.evaluation.coverage.SLICE_MARGIN
 HOLM = 1 - (1 - (1 - LEVEL) / len(GROUPS)) ** len(GROUPS)
+BOOTSTRAP = EVALUATION + "bootstrap.py:Uncertainty.compute"
+DID = IDENTIFICATION + "did.py:"
+ESTIMATION_ROOT = EVALUATION + "parameter_estimation/"
+FDR = "scmle/assurance/ledger/online_fdr/rules.py:"
+MONITORS = "scmle/monitoring/sequential_tests.py:"
+SCREEN = "scmle/assurance/admissibility/screen/"
+# Non-default metrics of the bootstrap interval: (family, metric name).
+BOOTSTRAPS = (
+    ("regression_rows", "mae"),
+    ("regression_rows", "r2"),
+    ("binary_rows", "log_loss"),
+    ("binary_rows", "accuracy"),
+)
+RULES = (
+    ("lond", "e-lond", "Lond"),
+    ("lord", "lord++", "Lord"),
+    ("saffron", "saffron", "Saffron"),
+)
+ANYTIME = 1 - worlds.ALPHA
 PROPENSITY: tuple[parameter_estimation.EstimatorKind, ...] = (
     "ipw_ate",
     "aipw_ate",
@@ -1420,6 +1412,121 @@ SCENARIOS: tuple[Scenario, ...] = (
         )
         for name in ("boundary", "conformal")
     ),
+    *(
+        Scenario(
+            f"bootstrap.{name}",
+            f"{BOOTSTRAP} ({name})",
+            functools.partial(worlds.measure, family=family, name=name),
+            (Rate("covered", LEVEL, -1),),
+        )
+        for family, name in BOOTSTRAPS
+    ),
+    Scenario(
+        "did.study",
+        DID + "study",
+        worlds.effects,
+        (
+            Rate("event.covered", LEVEL, -1),
+            *judged("joint", 1 - LEVEL),
+        ),
+    ),
+    Scenario(
+        "did.magnitudes",
+        DID + "Estimate.sensitivity",
+        worlds.drift,
+        (Rate("covered", LEVEL, -1, exact=False),),
+    ),
+    Scenario(
+        "rd.bandwidths",
+        IDENTIFICATION + "rd.py:falsify",
+        worlds.bandwidths,
+        tuple(
+            Rate(f"{multiple}.covered", LEVEL, -1)
+            for multiple in rd.SENSITIVITY_MULTIPLES
+        ),
+    ),
+    Scenario(
+        "hierarchical.slopes",
+        ESTIMATION_ROOT + "hierarchical.py:nest",
+        worlds.nest,
+        (Rate("covered", LEVEL, -1), *null(1 - LEVEL)),
+    ),
+    Scenario(
+        "continuous.dose",
+        ESTIMATION_ROOT + "continuous.py:reweight",
+        worlds.dose,
+        (Rate("covered", LEVEL, -1),),
+    ),
+    Scenario(
+        "sequential.contrast",
+        EVALUATION + "sequential/estimator.py:Estimator",
+        worlds.sustain,
+        (Rate("covered", LEVEL, -1),),
+    ),
+    *(
+        Scenario(
+            f"fdr.{name}",
+            FDR + kind,
+            functools.partial(worlds.discover, rule=rule),
+            (
+                Rate(
+                    "false",
+                    float(worlds.RATE),
+                    1,
+                    exact=False,
+                ),
+            ),
+        )
+        for name, rule, kind in RULES
+    ),
+    Scenario(
+        "monitor.betting",
+        MONITORS + "Betting",
+        worlds.bet,
+        (Rate("rejected", worlds.ALPHA, 1, exact=False),),
+    ),
+    Scenario(
+        "monitor.mixture",
+        MONITORS + "Mixture",
+        worlds.mix,
+        (Rate("rejected", worlds.ALPHA, 1, exact=False),),
+    ),
+    Scenario(
+        "monitor.sequence",
+        MONITORS + "Confidence",
+        worlds.sequence,
+        (Rate("covered", ANYTIME, -1, exact=False),),
+    ),
+    Scenario(
+        "monitor.comparison",
+        MONITORS + "Comparison",
+        worlds.compare,
+        (Rate("rejected", worlds.ALPHA, 1, exact=False),),
+    ),
+    Scenario(
+        "anytime.bound",
+        "scmle/decision/anytime.py:bound",
+        worlds.bound,
+        (Rate("covered", ANYTIME, -1, exact=False),),
+    ),
+    Scenario(
+        "leakage.conditional",
+        LEAKAGE + "__init__.py:condition",
+        worlds.condition,
+        null(leakage.CERTIFIED.alpha),
+    ),
+    Scenario(
+        "screen.skill",
+        SCREEN + "fitting.py:temper",
+        worlds.temper,
+        (Rate("covered", leakage.CERTIFIED.confidence, -1),),
+    ),
+    Scenario(
+        "screen.purity",
+        SCREEN + "association.py:dominance",
+        worlds.purity,
+        (Rate("covered", leakage.CERTIFIED.confidence, -1, exact=False),),
+    ),
 )
 
 
@@ -1537,8 +1644,13 @@ def tally(scenario: Scenario, outcomes: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def digest() -> str:
-    """Hash of this module, the bootstrap trial and the product packages."""
-    own = hashing.fingerprint(sys.modules[__name__], coverage.run)
+    """Hash of this module, its draws, the bootstrap trial and the product."""
+    own = hashing.fingerprint(
+        sys.modules[__name__],
+        worlds,
+        coverage.run,
+        coverage.simulate,
+    )
     product = evidence.source(PRODUCT, PACKAGE)
     return hashlib.sha256(f"{own}{product}".encode()).hexdigest()
 
@@ -1597,7 +1709,7 @@ def measure(
             }
             for s in scenarios
             for c in s["checks"]
-            if c["state"] != "nominal"
+            if not accepted(c)
         ],
         "not_measured": [
             {"location": location, "what": what}
@@ -1666,23 +1778,30 @@ def summary(document: dict[str, Any] | None = None) -> tuple[str, str]:
         document: The document; read from `PATH` when None.
 
     Returns:
-        The count of nominal checks, the miscalibrated ones by name and
+        The count of nominal checks, of conservative ones within a
+        one-sided promise (`accepted`), the miscalibrated ones by name and
         state, and the count of product intervals and tests not measured;
-        `fail` when any check is not nominal, `partial` when every check is
-        but `NOT_MEASURED` names any product interval or test, `pass` only
-        when neither; `not measured` when nothing is stored or `problems`
-        finds any.
+        `fail` when any check is not `accepted`, `partial` when every check
+        is but `NOT_MEASURED` names any product interval or test, `pass`
+        only when neither; `not measured` when nothing is stored or
+        `problems` finds any.
     """
     found = read(document)
     if found is None or not found.get("scenarios"):
         return "no measurement", "not measured"
-    states = [
-        (f"{s['name']}.{c['field']}", c["state"])
+    checks = [
+        (f"{s['name']}.{c['field']}", c)
         for s in found["scenarios"]
         for c in s["checks"]
     ]
-    bad = [f"{name} ({state})" for name, state in states if state != "nominal"]
-    text = f"{len(states) - len(bad)}/{len(states)} checks nominal"
+    bad = [f"{name} ({c['state']})" for name, c in checks if not accepted(c)]
+    kept = sum(c["state"] == "nominal" for _, c in checks)
+    text = f"{kept}/{len(checks)} checks nominal"
+    if kept + len(bad) < len(checks):
+        text += (
+            f", {len(checks) - kept - len(bad)} conservative within its "
+            "promised bound"
+        )
     if bad:
         text += "; miscalibrated: " + ", ".join(bad)
     if NOT_MEASURED:
