@@ -4,8 +4,16 @@ Before training, the post-training work (final refit, diagnostics,
 packaging) is estimated from measured cost models and held back as a
 `Reserve`, so trials run in a window that closes that many seconds before
 the run's end (`limits.Governor.until`). A run whose minimum (preparation,
-the first honest trial and the reserve) cannot fit is refused before any
-work (`Reserve.admit`).
+the first honest trial and the reserve's `floor`) cannot fit is refused
+before any work (`Reserve.admit`).
+
+Elastic and fixed parts. The bootstrap above its `RESAMPLES_MIN` draws and
+the explanations stop at their deadline, so the seconds held for them are
+an allotment, not a cost: a run without them still completes, with the
+cut recorded. The `floor` is the rest (the refit, the least bootstrap, the
+other diagnostics and packaging). When the budget is tight the elastic
+parts shrink first, in proportion, to what preparation and the first trial
+leave (`shrink`); the minimum run needs only the floor.
 """
 
 from collections.abc import Callable
@@ -186,6 +194,57 @@ def reservation(
     }
 
 
+def floor(
+    rows: int, columns: int, classes: int, budget: float
+) -> dict[str, float]:
+    """Estimates the post-training work that cannot stop at a deadline.
+
+    Args:
+        rows: Training rows.
+        columns: Feature columns.
+        classes: Target classes (0 for regression).
+        budget: The time budget in seconds.
+
+    Returns:
+        Seconds by part, as `reservation` names them: the refit share, the
+        `RESAMPLES_MIN` bootstrap and the other diagnostics, the package
+        share; the explanation share and the bootstrap's draws above its
+        least are left out.
+    """
+    tested = round(TEST_SHARE * rows)
+    return {
+        "refit": REFIT_SHARE * budget,
+        "diagnostics": bootstrap(tested, columns, classes, RESAMPLES_MIN)
+        + OTHER_DIAGNOSTIC_SECONDS,
+        "package": PACKAGE_SHARE * budget,
+    }
+
+
+def shrink(
+    full: dict[str, float], least: dict[str, float], room: float
+) -> dict[str, float]:
+    """Fits the reserve into the seconds left, cutting elastic parts first.
+
+    Args:
+        full: The reserve by part (`reservation`).
+        least: Its floor by part (`floor`).
+        room: Seconds the budget leaves after preparation and the first
+            honest trial.
+
+    Returns:
+        Each part at its floor plus the same fraction of its elastic
+        seconds: all of them when the full reserve fits in `room`, none
+        when not even the floor does.
+    """
+    elastic = sum(full.values()) - sum(least.values())
+    spare = room - sum(least.values())
+    kept = 1.0 if elastic <= 0 else min(max(spare / elastic, 0.0), 1.0)
+    return {
+        part: least[part] + kept * max(full[part] - least[part], 0.0)
+        for part in full
+    }
+
+
 def refuse(rows: int, columns: int, classes: int, budget: float) -> float:
     """The preparation estimate of a reserve not yet provisioned.
 
@@ -203,7 +262,8 @@ class Reserve:
     Attributes:
         budget: The time budget in seconds.
         parts: Seconds held back by part (`refit`, `diagnostics`,
-            `package`); empty until `provision`.
+            `package`), the elastic ones shrunk to what the estimated
+            preparation leaves (`shrink`); empty until `provision`.
         shape: Rows, feature columns and classes the reserve was estimated
             for, or None before `provision`.
         estimate: The preparation cost model, seconds from rows, columns,
@@ -238,11 +298,34 @@ class Reserve:
                 used by `minimum` and `smallest`.
 
         Returns:
-            The reserve by part (see `reservation`).
+            The reserve by part (see `reservation`), its elastic parts
+            shrunk to what the estimated preparation and the first honest
+            trial leave of the budget (`shrink`).
         """
         self.shape = (rows, columns, classes)
         self.estimate = estimate
-        self.parts = reservation(rows, columns, classes, self.budget)
+        self.settle(estimate(rows, columns, classes, self.budget))
+        return dict(self.parts)
+
+    def settle(self, prepared: float) -> dict[str, float]:
+        """Refits the reserve to the seconds preparation took or will take.
+
+        Args:
+            prepared: Seconds of preparation, estimated or measured.
+
+        Returns:
+            The reserve by part, as `provision` returns it.
+
+        Raises:
+            InputError: If `provision` has not run.
+        """
+        rows, columns, classes = self.measured()
+        room = self.budget - prepared - cheapest(rows, columns)
+        self.parts = shrink(
+            reservation(rows, columns, classes, self.budget),
+            floor(rows, columns, classes, self.budget),
+            room,
+        )
         return dict(self.parts)
 
     def minimum(self, prepared: float | None = None) -> float:
@@ -253,7 +336,8 @@ class Reserve:
                 estimate.
 
         Returns:
-            Preparation plus the first honest trial plus the reserve.
+            Preparation plus the first honest trial plus the reserve's
+            `floor`.
 
         Raises:
             InputError: If `provision` has not run.
@@ -261,7 +345,8 @@ class Reserve:
         rows, columns, classes = self.measured()
         if prepared is None:
             prepared = self.estimate(rows, columns, classes, self.budget)
-        return prepared + cheapest(rows, columns) + self.total
+        least = floor(rows, columns, classes, self.budget)
+        return prepared + cheapest(rows, columns) + sum(least.values())
 
     def smallest(self, prepared: float | None = None) -> int:
         """Estimates the smallest budget the minimum run fits in.
@@ -285,7 +370,7 @@ class Reserve:
                 if prepared is None
                 else prepared
             )
-            reserve = sum(reservation(rows, columns, classes, budget).values())
+            reserve = sum(floor(rows, columns, classes, budget).values())
             return done + cheapest(rows, columns) + reserve <= budget
 
         high = 1
@@ -322,16 +407,17 @@ class Reserve:
 
         Raises:
             BlockedError: If preparation, the first honest trial and the
-                reserve exceed the budget; the message and details name the
-                estimate and the smallest budget that would fit.
+                reserve's floor exceed the budget; the message and details
+                name the estimate and the smallest budget that would fit.
         """
         estimate = self.minimum(prepared)
         if estimate <= self.budget:
             return
         smallest = self.smallest(prepared)
+        least = sum(floor(*self.measured(), self.budget).values())
         raise errors.BlockedError(
             f"the {self.budget} s time budget cannot fit the minimum run "
-            f"(preparation, the first honest trial and {self.total:.1f} s "
+            f"(preparation, the first honest trial and {least:.1f} s "
             f"reserved for the final refit, diagnostics and packaging), "
             f"estimated at {estimate:.1f} s; the smallest budget that fits "
             f"is about {smallest} s",

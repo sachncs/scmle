@@ -3,9 +3,11 @@
 Three measurements, each run in child processes started from this module:
 
 * Budget compliance on real tables (the deciding family). Every table of
-  `tables()`: the 15 OpenML tasks cached for C4 (`quality.load`, training
-  rows only, C4's metric) and the 31 OpenML tables of C14's `EXTRA` list
-  (`refusal.table`, at most 4,000 rows), run through `Project(...).run()`
+  `tables()`: the OpenML tasks of `quality.TASKS` cached for C4
+  (`quality.load`, training rows only, C4's metric) and the OpenML tables
+  of C14's `EXTRA` list (`refusal.table`, at most 4,000 rows), 35 and 31,
+  66 in all, as `tables()` returns them (a test holds these counts to the
+  code), run through `Project(...).run()`
   with hard enforcement, each in its own process with `OMP_NUM_THREADS=1`,
   `WORKERS` at a time. The tables are run in passes, as many as start
   inside `REAL_SECONDS`; pass `k` gives a table the seed
@@ -153,8 +155,9 @@ BASE_CELLS = 10_000
 REAL_SECONDS = 3600.0
 WORKERS = 2
 # Passes queued over the real tables; the window, not this, ends the
-# measurement. 46 tables per pass; the floor needs 299 runs, so 7 full
-# passes with distinct seeds would be needed to decide it.
+# measurement. `len(tables())` tables per pass, 66 (35 + 31); the floor
+# needs 299 runs, so ceil(299 / 66) = 5 full passes with distinct seeds
+# would be needed to decide it.
 PASSES = 8
 # Rule of the practice runs stored before the grace was removed, and of
 # runs measured now.

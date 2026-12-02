@@ -90,6 +90,10 @@ its task was planted and its gate is one the task names); the plan asks for
 a validator's review against a written rubric on the acceptance split, so it
 is reported as automated.
 
+Seal. A task custody places in the `acceptance` split is not run before
+stage D: `measure` withholds it (`withhold`) and lists it as `sealed`, and a
+single `--task` run of it is refused, unless `--acceptance` opens the split.
+
 Time. The tasks run in order, `PARALLEL` at a time, until `SECONDS` of wall
 clock have passed; tasks not started are listed as not run, and a run past
 `TIMEOUT` is killed and listed as unfinished. When fewer trials than the
@@ -148,6 +152,9 @@ GROUPS = ("real", "simulated", "planted")
 CUSTODY = PATH.with_name("custody.json")
 # The split whose items decide a row before the sealed acceptance run.
 DECIDING = "validation"
+# The split custody seals for stage D: its items are not run (`withhold`)
+# unless the run opens it (`--acceptance`, stage D only).
+ACCEPTANCE = "acceptance"
 DEAD = "http://127.0.0.1:9"
 # Rows kept of a large real table, so a run fits the short budget.
 ROWS = 4000
@@ -1650,13 +1657,17 @@ def attempt(task: Task, budget: int = BUDGET) -> dict[str, Any]:
     return record
 
 
-def launch(name: str, folder: pathlib.Path, budget: int) -> dict[str, Any]:
+def launch(
+    name: str, folder: pathlib.Path, budget: int, opened: bool = False
+) -> dict[str, Any]:
     """Runs one task in a fresh process with the network cut.
 
     Args:
         name: The task's name.
         folder: Where the process writes its record.
         budget: Training budget in seconds.
+        opened: Whether the acceptance split is open (stage D); passed on
+            so the child admits an acceptance task.
 
     Returns:
         The record; `unfinished` when the process outlives `TIMEOUT` or
@@ -1677,6 +1688,7 @@ def launch(name: str, folder: pathlib.Path, budget: int) -> dict[str, Any]:
         str(output),
         "--budget",
         str(budget),
+        *(["--acceptance"] if opened else []),
     ]
     started = time.monotonic()
     with contextlib.suppress(subprocess.TimeoutExpired):
@@ -1765,6 +1777,24 @@ def splits() -> dict[str, str]:
     return {}
 
 
+def withhold(
+    names: list[str], opened: bool = False
+) -> tuple[list[str], list[str]]:
+    """Separates the tasks that may run from those sealed for stage D.
+
+    Args:
+        names: Task names, in run order.
+        opened: Whether the acceptance split is open (stage D).
+
+    Returns:
+        The names that may run, in order, and those withheld because
+        custody places them in `ACCEPTANCE` (none when `opened`).
+    """
+    placed = splits()
+    sealed = [] if opened else [n for n in names if placed.get(n) == ACCEPTANCE]
+    return [n for n in names if n not in sealed], sealed
+
+
 def fingerprint() -> str:
     """Hash of the code that decides what is measured.
 
@@ -1787,23 +1817,32 @@ def fingerprint() -> str:
         attempt,
         tally,
         splits,
+        withhold,
     )
 
 
 def measure(
-    seconds: float = SECONDS, parallel: int = PARALLEL, budget: int = BUDGET
+    seconds: float = SECONDS,
+    parallel: int = PARALLEL,
+    budget: int = BUDGET,
+    opened: bool = False,
 ) -> dict[str, Any]:
     """Runs the tasks in order until the wall clock runs out.
+
+    Tasks custody places in the sealed acceptance split are not run unless
+    `opened` (stage D); they are listed as `sealed`.
 
     Args:
         seconds: Wall clock after which no new task starts.
         parallel: Tasks run at once.
         budget: Training budget of each run.
+        opened: Whether the acceptance split is open (stage D only).
 
     Returns:
         The document written to `refusal.json`: the settings, every task
         with its group and, for planted ones, the gates it names; the run
-        records; the counts; the tasks not run; the code hash and duration.
+        records; the counts; the tasks not run; the sealed tasks withheld;
+        the code hash and duration.
 
     Raises:
         InputError: If `seconds`, `parallel` or `budget` is not positive.
@@ -1813,13 +1852,14 @@ def measure(
     started = time.monotonic()
     tasks = catalog()
     names = list(tasks)
+    allowed, sealed = withhold(names, opened)
     records: list[dict[str, Any]] = []
     with (
         tempfile.TemporaryDirectory() as folder,
         concurrent.futures.ThreadPoolExecutor(parallel) as pool,
     ):
         running: set[concurrent.futures.Future[dict[str, Any]]] = set()
-        queue = list(names)
+        queue = list(allowed)
         while queue or running:
             while (
                 queue
@@ -1828,7 +1868,9 @@ def measure(
             ):
                 name = queue.pop(0)
                 running.add(
-                    pool.submit(launch, name, pathlib.Path(folder), budget)
+                    pool.submit(
+                        launch, name, pathlib.Path(folder), budget, opened
+                    )
                 )
                 print(f"refusal: started {name}", file=sys.stderr)
             if not running:
@@ -1854,6 +1896,7 @@ def measure(
             "seconds": seconds,
             "parallel": parallel,
             "timeout": TIMEOUT,
+            "acceptance": "opened (stage D)" if opened else "sealed",
             "api": "scmle.api.project.Project(...).run(), defaults",
             "network": "cut in each run (dead proxy); local caches only",
         },
@@ -1872,7 +1915,8 @@ def measure(
         },
         "records": records,
         "counts": tally(records, tasks),
-        "not_run": [n for n in names if n not in ran],
+        "not_run": [n for n in allowed if n not in ran],
+        "sealed": sealed,
         "not_measured": [
             (
                 "real survival, ranking, forecast and uplift tables (none "
@@ -2061,6 +2105,11 @@ def main(arguments: list[str] | None = None) -> int:
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--task")
+    parser.add_argument(
+        "--acceptance",
+        action="store_true",
+        help="open the sealed acceptance split (stage D only)",
+    )
     parser.add_argument("--out", type=pathlib.Path)
     parser.add_argument("--seconds", type=float, default=SECONDS)
     parser.add_argument("--parallel", type=int, default=PARALLEL)
@@ -2071,11 +2120,22 @@ def main(arguments: list[str] | None = None) -> int:
             raise errors.InputError("--task needs --out")
         logging.disable(logging.WARNING)
         warnings.filterwarnings("ignore")
+        _, sealed = withhold([options.task], options.acceptance)
+        if sealed:
+            raise errors.InputError(
+                f"{options.task} is in the sealed {ACCEPTANCE} split; it "
+                "runs only in stage D (--acceptance)"
+            )
         record = attempt(catalog()[options.task], options.budget)
         options.out.write_text(json.dumps(record), encoding="utf-8")
         return 0
     if options.write:
-        document = measure(options.seconds, options.parallel, options.budget)
+        document = measure(
+            options.seconds,
+            options.parallel,
+            options.budget,
+            options.acceptance,
+        )
         PATH.write_text(
             json.dumps(document, indent=2, sort_keys=True, default=float)
             + "\n",

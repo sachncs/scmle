@@ -23,6 +23,7 @@ from scmle.data.profiling import missingness
 from scmle.data.validation import columns
 from scmle.pipeline import fingerprint
 from scmle.pipeline import inspection
+from scmle.security import leaks
 
 SEVERE_IMBALANCE = 10.0
 
@@ -63,20 +64,32 @@ def summarize(
 
 # Preparation outside the leakage screen, the baselines and the label-noise
 # check (split, ingest, statistics, the per-column target association of
-# `describe`, missingness, custody), measured 2026-11-19 as the seconds to
-# the first trial less those three parts, on 30 runs of 24 OpenML tables
-# (800-3,200 rows, 5-970 columns, budgets 30 and 60 s, OMP_NUM_THREADS=1,
-# two runs at a time; `scratchpad/c14/prep.py`): seconds = REST_BASE +
-# REST_ROW x rows + REST_CELL x rows x columns. On wide tables the cell term
-# dominates: `describe` fits one small tree per numeric column (3.0 s of
-# gina's 4.7 s). Least squares gives 0.85, 2.3e-5 and 1.6e-6; the stated
-# coefficients round them to 1.0, 3e-5 and 1.5e-6, under which the largest
-# measured to predicted ratio is 1.13 (philippine, 3,200 x 308), so
-# REST_MARGIN = 1.5 keeps a third more headroom than any measured table.
-REST_BASE = 1.0
-REST_ROW = 3e-5
-REST_CELL = 1.5e-6
-REST_MARGIN = 1.5
+# `describe`, missingness, custody): seconds = REST_BASE + REST_ROW x rows +
+# REST_COLUMN x columns + REST_CELL x rows x columns. The column term is
+# `describe`'s small tree per column, which a short, very wide table pays
+# whatever its rows (arcene, 100 x 10,000: 40 s). Admission gates a
+# wall-clock budget (`limits.Governor` reads time.monotonic), so the model
+# is fitted to wall seconds, not CPU seconds. Fitted 2026-12-02 on the 30
+# development-split real tables of C14 (custody's `development`, which
+# decides nothing; 100-4,000 rows, 6-10,000 columns), as wall seconds from
+# `Project(...)` to the training stage less those three parts, at a 120 s
+# budget, OMP_NUM_THREADS=1, four runs at a time as C14 runs them
+# (`refusal.PARALLEL`), on a laptop at load average 21-25
+# (`tests/unit/test_refusal.py` holds the measurements): least squares on
+# the relative error gives 1.20, 3.98e-5, 2.62e-3 and 1.77e-7, stated to
+# two figures.
+REST_BASE = 1.2
+REST_ROW = 4.0e-5
+REST_COLUMN = 2.6e-3
+REST_CELL = 1.8e-7
+# The margin is the one-sided 1 - REST_ALPHA upper prediction bound of a
+# new table's measured-to-fitted ratio: exp(m + t(1 - REST_ALPHA, n - 1) x
+# s x sqrt(1 + 1/n)) over the n = 30 log ratios (m = 0.058, s = 0.21),
+# 1.52. One development table (har, 1.89) lies above it. It is not a bound
+# on wide tall tables: the wide validation tables, never fitted on, exceed
+# it for gina, fabert, isolet and Internet-Advertisements (5-41 %).
+REST_ALPHA = 0.05
+REST_MARGIN = 1.52
 
 
 def rest(rows: int, columns: int = 0) -> float:
@@ -87,11 +100,14 @@ def rest(rows: int, columns: int = 0) -> float:
         columns: Feature columns.
 
     Returns:
-        `REST_MARGIN x (REST_BASE + REST_ROW x rows + REST_CELL x rows x
-        columns)`.
+        `REST_MARGIN x (REST_BASE + REST_ROW x rows + REST_COLUMN x columns
+        + REST_CELL x rows x columns)`.
     """
     return REST_MARGIN * (
-        REST_BASE + REST_ROW * rows + REST_CELL * rows * columns
+        REST_BASE
+        + REST_ROW * rows
+        + REST_COLUMN * columns
+        + REST_CELL * rows * columns
     )
 
 
@@ -160,6 +176,27 @@ def estimate(rows: int, columns: int, classes: int, budget: float) -> float:
     if classes >= inspection.MIN_BALANCE_CLASSES:
         total += noise(rows, columns, classes, budget)
     return total
+
+
+def withhold(statistics: Mapping[str, dict[str, Any]]) -> None:
+    """Drops from each column's `top` the levels too rare to publish.
+
+    The statistics are written to `dataset_profile.json`. A level shared by
+    fewer than `leaks.FLOOR` rows (k-anonymity at k = 5) can single out the
+    rows that hold it, such as a name or an identifier, so it is withheld;
+    the column then records how many of its listed levels were withheld.
+
+    Args:
+        statistics: Per-column statistics; updated in place.
+    """
+    for described in statistics.values():
+        top = described.get("top")
+        if top is None:
+            continue
+        kept = {k: n for k, n in top.items() if n >= leaks.FLOOR}
+        described["top"] = kept
+        if len(kept) < len(top):
+            described["withheld"] = len(top) - len(kept)
 
 
 class Profiler(inspection.Inspection):
@@ -394,6 +431,7 @@ class Profiler(inspection.Inspection):
         # is, so the screen's `cutoff` reading sees it.
         frame = columns.temporal(frame)
         statistics, dropped, features, quality = self.inspect(frame, roles)
+        withhold(statistics)
         usable = features["numeric"] + features["categorical"]
         if not (usable or features["datetime"] or features["text"]):
             raise errors.BlockedError(
