@@ -87,9 +87,9 @@ def test_ray_run_matches_sequential(binary_frame, tmp_path):
         return tasks.Config(
             data=tasks.Dataset(uri="<in-memory>", target="y"),
             resources=tasks.Resources(
-                time_budget_seconds=300, workers=workers, executor=executor
+                budget=300, workers=workers, executor=executor
             ),
-            search=tasks.Search(top_models=0),
+            search=tasks.Search(leaders=0),
             strategies=support.NO_STRATEGIES,
             ensemble=support.NO_ENSEMBLE,
             models=support.FAST_MODELS,

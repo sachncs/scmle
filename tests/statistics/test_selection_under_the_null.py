@@ -90,7 +90,7 @@ def test_the_bayesian_selector_rarely_names_a_credible_winner_among_equals():
     registry = scmle.models.registry.Catalog.stock()
     metric = metrics.CATALOG.metrics["rmse"]
     policy = selection.Averager(
-        tasks.Selection(uncertainty="bayesian", bayesian_confidence=CONFIDENCE)
+        tasks.Selection(uncertainty="bayesian", credibility=CONFIDENCE)
     )
     rows, folds, features, runs = 100, 5, 5, 1000
     sign = -1
@@ -136,10 +136,10 @@ def test_a_run_on_pure_noise_does_not_claim_skill_over_the_baseline(tmp_path):
             seed=seed,
             budget=300,
             enforcement="cooperative",
-            search=tasks.Search(top_models=0),
-            strategies=tasks.Strategies(top_models=0),
+            search=tasks.Search(leaders=0),
+            strategies=tasks.Strategies(leaders=0),
             ensemble=tasks.Stacking(size=0),
-            models=tasks.Candidates(exclude_models=excluded),
+            models=tasks.Candidates(models=excluded),
         ).run()
         low = result.diagnostics["metric_uncertainty"]["ci_95"][0]
         claims += low > 0.5

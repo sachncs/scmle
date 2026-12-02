@@ -54,9 +54,7 @@ class Remedy(examination.Examination):
         task = partition.task
         if fairness.mitigation != "group_thresholds":
             return pipeline, examination.Remedy()
-        column = (
-            fairness.column or board.services.spec.data.sensitive_columns[0]
-        )
+        column = fairness.column or board.services.spec.data.sensitive[0]
         label = f"fairness:{column}"
         if task is not tasks.Task.BINARY:
             board.journal.enter(
@@ -82,9 +80,9 @@ class Remedy(examination.Examination):
             column,
             fairness.criterion,
             base_cut,
-            fairness.trigger_gap,
-            fairness.min_reduction,
-            fairness.max_accuracy_cost,
+            fairness.trigger,
+            fairness.reduction,
+            fairness.cost,
         )
         board.journal.enter(
             label,
@@ -162,7 +160,7 @@ class Remedy(examination.Examination):
             board.services.spec.data,
             board.services.spec.validation.seed,
         )
-        fraction = board.services.spec.validation.test_fraction
+        fraction = board.services.spec.validation.test
         preprocess, model = pipeline[:-1], pipeline.steps[-1][1]
         classes = getattr(pipeline, "classes_", None)
         offset, rows_seen = 0, 0

@@ -69,9 +69,7 @@ class Impounding(exploration.Exploration):
         fairness = board.services.spec.fairness
         if fairness.mitigation != "reweighing":
             return
-        column = (
-            fairness.column or board.services.spec.data.sensitive_columns[0]
-        )
+        column = fairness.column or board.services.spec.data.sensitive[0]
         label = f"fairness:{column}"
         if task not in (
             tasks.Task.BINARY,
@@ -96,7 +94,7 @@ class Impounding(exploration.Exploration):
             board.services.spec.model_copy(
                 update={
                     "data": board.services.spec.data.model_copy(
-                        update={"weight_column": tasks.FAIRNESS_WEIGHT}
+                        update={"weight": tasks.FAIRNESS_WEIGHT}
                     )
                 }
             )
@@ -143,12 +141,12 @@ class Impounding(exploration.Exploration):
             ConfigError: If the charter's unit of prediction is `new_entity`
                 and the data spec has no group column.
         """
-        path = str(board.services.spec.charter_path)
+        path = str(board.services.spec.charter)
         verified = sealing.read(path)
         charter = verified.charter
         if (
             charter.purpose == contracts.NEW_ENTITY
-            and not board.services.spec.data.group_column
+            and not board.services.spec.data.group
         ):
             raise errors.ConfigError(
                 "the charter's unit_of_prediction is new_entity, which needs "
@@ -263,8 +261,8 @@ class Impounding(exploration.Exploration):
             return None
         data = board.services.spec.data
         for role, column in (
-            ("group_column", data.group_column),
-            ("time_column", data.time_column),
+            ("group", data.group),
+            ("time", data.time),
         ):
             if not column:
                 raise errors.ConfigError(
@@ -286,6 +284,6 @@ class Impounding(exploration.Exploration):
             "entities are not split units: their rows sit on both sides, "
             "the confirmation rows are time blocks with an embargo and the "
             "final test rows are the latest period",
-            data={"entity_column": data.group_column},
+            data={"entity_column": data.group},
         )
-        return data.group_column
+        return data.group

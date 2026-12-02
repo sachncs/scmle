@@ -62,9 +62,7 @@ def test_an_exception_in_the_trial_is_reported_not_lost():
 def test_no_trial_gets_more_than_the_trial_window():
     # The first-trial whole-budget rule let a run take twice its budget;
     # every trial now ends when the trial window closes, with no grace.
-    late = limits.Governor(
-        tasks.Resources(time_budget_seconds=10), time.monotonic() - 100
-    )
+    late = limits.Governor(tasks.Resources(budget=10), time.monotonic() - 100)
     assert late.deadline() == 0.0
     assert late.skip(first=True) is not None
 
@@ -86,7 +84,7 @@ def test_the_cpu_limit_caps_math_threads_in_the_main_process():
     before = {
         p["filepath"]: p["num_threads"] for p in threadpoolctl.threadpool_info()
     }
-    with limits.Governor(tasks.Resources(cpu_limit=1)).cap():
+    with limits.Governor(tasks.Resources(cpu=1)).cap():
         pools = threadpoolctl.threadpool_info()
         assert pools and all(pool["num_threads"] == 1 for pool in pools)
     with limits.Governor(tasks.Resources()).cap():
@@ -99,7 +97,7 @@ def test_the_cpu_limit_caps_math_threads_in_the_main_process():
 
 def test_governor_modes_describe_their_enforcement():
     # Enforces docs/ARCHITECTURE.md:90.
-    hard = limits.Governor(tasks.Resources(time_budget_seconds=100))
+    hard = limits.Governor(tasks.Resources(budget=100))
     assert 99 <= hard.deadline() <= 100 and hard.hard
     assert "killed" in hard.report()["time_budget"]["enforcement"]
     assert "killed" in hard.report()["memory"]["enforcement"]

@@ -316,7 +316,7 @@ def test_no_block_duplicate_or_group_straddles_a_split(seed, count, duplicates):
             uri="x.geojson",
             target="y",
             modality="geospatial",
-            group_column="team",
+            group="team",
         )
     )
     splitter = geospatial.GEOSPATIAL.constrain(spec, tasks.Task.REGRESSION)

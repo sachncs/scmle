@@ -565,7 +565,7 @@ def locate(
             not list it as a feature, or the policy's treatment position does
             not match its place among the features.
     """
-    treatment_column = orchestrator.spec.data.treatment_column
+    treatment_column = orchestrator.spec.data.treatment
     if treatment_column is None:
         raise errors.ConfigError(
             f"{policy.estimator} parameter estimation requires treatment_column"

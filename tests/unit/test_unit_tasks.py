@@ -65,11 +65,11 @@ def test_featurize_uses_the_defaults_without_a_clock():
 
 def test_featurize_adds_the_season_and_calendar_parts():
     record = {
-        "forecast_lags": [1],
-        "forecast_windows": [5],
-        "seasonal_period": 12,
-        "time_column": "t",
-        "forecast_calendar": ["month", "dow"],
+        "lags": [1],
+        "windows": [5],
+        "period": 12,
+        "time": "t",
+        "calendar": ["month", "dow"],
     }
     names = [n["name"] for n in graph.featurize(record, "v")]
     assert names == [
@@ -80,7 +80,7 @@ def test_featurize_adds_the_season_and_calendar_parts():
         "t__month",
         "t__dow",
     ]
-    again = graph.featurize({**record, "forecast_lags": [12]}, "v")
+    again = graph.featurize({**record, "lags": [12]}, "v")
     assert [n["name"] for n in again][:1] == ["v__lag12"]
     assert len(again) == 5
 
@@ -146,25 +146,25 @@ def test_a_section_reads_either_spelling():
     stored = sections.Validation.model_validate(
         {"test": 0.3, "rolling": {"horizon": 4}}
     )
-    named = sections.Validation(test_fraction=0.3, horizon_rows=4)
+    named = sections.Validation(test=0.3, horizon=4)
     assert stored == named
-    assert stored.window_rows is None
+    assert stored.window is None
 
 
 def test_a_field_name_wins_over_its_stored_key():
     made = sections.Resources.model_validate(
         {"budget": 10, "time_budget_seconds": 99}
     )
-    assert made.time_budget_seconds == 99
+    assert made.budget == 99
     nested = sections.Resources.model_validate(
         {"limits": {"memory": 2.0, "cpu": 3}, "memory_limit_gb": 4.0}
     )
-    assert nested.memory_limit_gb == 4.0
-    assert nested.cpu_limit == 3
+    assert nested.memory == 4.0
+    assert nested.cpu == 3
     only = sections.Resources.model_validate(
         {"limits": {"memory": 2.0}, "memory_limit_gb": 4.0}
     )
-    assert only.memory_limit_gb == 4.0
+    assert only.memory == 4.0
 
 
 def test_a_section_passes_a_non_mapping_through():
@@ -175,7 +175,7 @@ def test_section_defaults_are_the_documented_values():
     validation = sections.Validation()
     assert (
         validation.strategy,
-        validation.test_fraction,
+        validation.test,
         validation.folds,
     ) == (
         "auto",
@@ -184,19 +184,19 @@ def test_section_defaults_are_the_documented_values():
     )
     assert validation.seed == 42
     resources = sections.Resources()
-    assert resources.time_budget_seconds == 1800
-    assert resources.memory_limit_gb == 8.0
+    assert resources.budget == 1800
+    assert resources.memory == 8.0
     search = sections.Search()
-    assert (search.top_models, search.configs_per_model, search.eta) == (
+    assert (search.leaders, search.configurations, search.eta) == (
         2,
         6,
         3,
     )
     assert sections.Stacking().size == 3
-    assert sections.Threshold().false_negative_cost == 1.0
+    assert sections.Threshold().miss == 1.0
     parity = sections.Parity()
-    assert (parity.trigger_gap, parity.min_reduction) == (0.05, 0.5)
-    assert sections.Problem().success_criteria == {}
+    assert (parity.trigger, parity.reduction) == (0.05, 0.5)
+    assert sections.Problem().criteria == {}
     assert "smote" in sections.Strategies().names
     assert sections.Dataset(uri="u", target="y").modality == "tabular"
 
@@ -223,16 +223,14 @@ def test_sections_refuse_values_outside_their_bounds(kind, values):
 
 def test_sections_accept_values_on_their_bounds():
     assert sections.Validation(folds=2).folds == 2
-    assert sections.Search(eta=2, prune_fraction=0.0).eta == 2
-    assert sections.Selection(latency_safety_factor=1.0)
-    assert sections.Parity(min_reduction=1.0).min_reduction == 1.0
-    assert sections.Dataset(uri="u", target="y", seasonal_period=2)
+    assert sections.Search(eta=2, discard=0.0).eta == 2
+    assert sections.Selection(headroom=1.0)
+    assert sections.Parity(reduction=1.0).reduction == 1.0
+    assert sections.Dataset(uri="u", target="y", period=2)
 
 
 def test_a_dataset_dumps_single_words():
-    made = sections.Dataset(
-        uri="u", target="y", group_column="g", forecast_lags=[1]
-    )
+    made = sections.Dataset(uri="u", target="y", group="g", lags=[1])
     stored = made.model_dump(mode="json")
     assert stored["group"] == "g"
     assert stored["forecast"]["lags"] == [1]
@@ -307,18 +305,24 @@ def test_the_config_hash_is_taken_on_the_field_name_layout():
     text = json.dumps(layout, sort_keys=True, separators=(",", ":"))
     assert made.config_hash() == hashlib.sha256(text.encode()).hexdigest()[:16]
     stored = config.Config.model_validate(made.model_dump(mode="json"))
-    assert stored.config_hash() == made.config_hash()
+    assert stored.digest() == made.config_hash()
     assert make().config_hash() != made.config_hash()
 
 
-def test_named_reads_either_spelling_by_field_name():
-    assert config.named(sections.Validation, {"test": 0.1}) == {
-        "test_fraction": 0.1
+def test_normalize_reads_every_spelling_by_field_name():
+    assert sections.normalize(sections.Validation, {"test": 0.1}) == {
+        "test": 0.1
     }
-    assert config.named(sections.Validation, {"folds": 3}) == {"folds": 3}
-    assert config.named(sections.Validation, None) == {}
+    with pytest.warns(DeprecationWarning, match="test_fraction -> test"):
+        old = sections.normalize(sections.Validation, {"test_fraction": 0.1})
+    assert old == {"test": 0.1}
+    assert sections.normalize(
+        sections.Validation, {"rolling": {"horizon": 2}}
+    ) == {"horizon": 2}
+    assert sections.normalize(sections.Validation, {"folds": 3}) == {"folds": 3}
+    assert sections.normalize(sections.Validation, None) == {}
     made = sections.Validation(folds=3)
-    assert config.named(sections.Validation, made)["folds"] == 3
+    assert sections.normalize(sections.Validation, made)["folds"] == 3
 
 
 def test_parts_and_renamed_list_the_spelled_sections():
@@ -344,14 +348,14 @@ def test_feature_delays_become_lagged_nodes_and_exclusions():
     )
     assert made.data.excluded_columns == ["x"]
     again = config.Config.model_validate(made.model_dump(mode="json"))
-    assert len(again.feature_graph.nodes) == 1
-    assert again.data.excluded_columns == ["x"]
+    assert len(again.derivation.nodes) == 1
+    assert again.data.excluded == ["x"]
 
 
 def test_a_forecast_expands_into_targets_and_features():
     made = make(
         "forecast",
-        data={"time_column": "t", "horizon": 2, "forecast_lags": [1]},
+        data={"time_column": "t", "horizon": 2, "lags": [1]},
     )
     assert made.data.value_column == "y"
     assert made.data.target == "y__h1"
@@ -359,7 +363,7 @@ def test_a_forecast_expands_into_targets_and_features():
     assert [n.name for n in made.feature_graph.nodes][:1] == ["y__lag1"]
     again = config.Config.model_validate(made.model_dump(mode="json"))
     assert again.data.targets == made.data.targets
-    assert len(again.feature_graph.nodes) == len(made.feature_graph.nodes)
+    assert len(again.derivation.nodes) == len(made.feature_graph.nodes)
 
 
 @pytest.mark.parametrize(
@@ -368,7 +372,7 @@ def test_a_forecast_expands_into_targets_and_features():
         (
             "auto",
             {"validation": {"strategy": "group"}},
-            "requires data.group_column",
+            "requires data.group",
         ),
         (
             "auto",
@@ -384,7 +388,7 @@ def test_a_forecast_expands_into_targets_and_features():
         (
             "auto",
             {"data": {"feature_delays": {"x": 1}}},
-            "requires data.time_column",
+            "requires data.time",
         ),
         (
             "auto",
@@ -396,9 +400,9 @@ def test_a_forecast_expands_into_targets_and_features():
             {"validation": {"strategy": "stratified"}},
             "stratified validation is undefined for regression",
         ),
-        ("survival", {}, "survival tasks need data.event_column"),
+        ("survival", {}, "survival tasks need data.event"),
         ("auto", {"data": {"event_column": "e"}}, "survival tasks need"),
-        ("ordinal", {}, "ordinal tasks need data.ordinal_order"),
+        ("ordinal", {}, "ordinal tasks need data.order"),
         (
             "ordinal",
             {"data": {"ordinal_order": ["a", "a", "b"]}},
@@ -417,7 +421,7 @@ def test_a_forecast_expands_into_targets_and_features():
         (
             "auto",
             {"data": {"training": "stream"}},
-            "needs data.memory_budget_gb",
+            "needs data.memory",
         ),
         (
             "auto",
@@ -425,12 +429,12 @@ def test_a_forecast_expands_into_targets_and_features():
                 "data": {"weight_column": "w", "sensitive_columns": ["s"]},
                 "fairness": {"mitigation": "reweighing"},
             },
-            "cannot be combined with data.weight_column",
+            "cannot be combined with data.weight",
         ),
         (
             "auto",
             {"fairness": {"mitigation": "group_thresholds"}},
-            "needs a column listed in data.sensitive_columns",
+            "needs a column listed in data.sensitive",
         ),
         (
             "auto",
@@ -443,7 +447,7 @@ def test_a_forecast_expands_into_targets_and_features():
         (
             "forecast",
             {"data": {"horizon": 2}},
-            "need data.horizon and data.time_column",
+            "need data.horizon and data.time",
         ),
         ("auto", {"data": {"horizon": 2}}, "applies to forecast tasks only"),
         ("multilabel", {}, "need data.targets"),
@@ -458,10 +462,10 @@ def test_a_forecast_expands_into_targets_and_features():
             {"data": {"targets": ["z", "y"]}},
             "must start with data.target",
         ),
-        ("uplift", {}, "uplift tasks need data.treatment_column"),
-        ("ranking", {}, "ranking tasks need data.query_column"),
-        ("auto", {"data": {"group_column": "y"}}, "group_column must differ"),
-        ("auto", {"data": {"time_column": "y"}}, "time_column must differ"),
+        ("uplift", {}, "uplift tasks need data.treatment"),
+        ("ranking", {}, "ranking tasks need data.query"),
+        ("auto", {"data": {"group_column": "y"}}, "group must differ"),
+        ("auto", {"data": {"time_column": "y"}}, "time must differ"),
         ("auto", {"data": {"id_columns": ["y"]}}, "cannot be an id column"),
         ("auto", {"data": {"excluded_columns": ["y"]}}, "cannot be excluded"),
         (
@@ -484,7 +488,7 @@ def test_a_forecast_expands_into_targets_and_features():
             {"data": {"unavailable_at_prediction": ["y"]}},
             "cannot be unavailable at prediction",
         ),
-        ("auto", {"validation": {"embargo_rows": 3}}, "embargo_rows requires"),
+        ("auto", {"validation": {"embargo_rows": 3}}, "embargo requires"),
     ],
 )
 def test_inconsistent_configs_are_refused(task, changes, message):
@@ -492,7 +496,7 @@ def test_inconsistent_configs_are_refused(task, changes, message):
 
 
 def test_a_survival_event_equal_to_the_target_is_refused():
-    refused("event_column must differ", "survival", data={"event_column": "y"})
+    refused("event must differ", "survival", data={"event_column": "y"})
 
 
 def test_a_node_reading_a_delayed_column_directly_is_refused():

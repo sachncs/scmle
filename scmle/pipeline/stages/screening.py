@@ -63,7 +63,7 @@ class Screening(surveying.Surveying):
                 checked.
         """
         if profile.untested:
-            if spec.leakage_policy == "block":
+            if spec.leakage == "block":
                 raise errors.BlockedError(
                     f"WARNING {profile.admonition}; leakage_policy="
                     "'block' does not train on unchecked suspicion (use "
@@ -82,7 +82,7 @@ class Screening(surveying.Surveying):
                 "planted %s: a leak of that kind may remain undetected",
                 ", ".join(missed),
             )
-        if spec.leakage_policy == "block":
+        if spec.leakage == "block":
             leaks = profile.blockers
             if leaks:
                 raise errors.BlockedError(
@@ -125,9 +125,9 @@ class Screening(surveying.Surveying):
                 is set, or a synthesized name collides with a column.
         """
         data = board.services.spec.data
-        path = board.services.spec.charter_path
+        path = board.services.spec.charter
         block = sealing.read(str(path)).charter.ingest if path else None
-        if not data.ingest_plan:
+        if not data.ingest:
             if block is not None:
                 raise errors.ConfigError(
                     "the charter has an ingest block but data.ingest_plan is "
@@ -139,7 +139,7 @@ class Screening(surveying.Surveying):
                 "data.ingest_plan needs a charter with an ingest block"
             )
         result = ingest_stage.run(
-            ingest_stage.recipe(data.ingest_plan),
+            ingest_stage.recipe(data.ingest),
             block,
             frame,
             board.services.store.directory
@@ -187,9 +187,9 @@ class Screening(surveying.Surveying):
                 resolved column collides with a column of the table.
         """
         data = board.services.spec.data
-        if data.group_column:
+        if data.group:
             raise errors.ConfigError(
-                f"data.group_column {data.group_column!r} conflicts with the "
+                f"data.group_column {data.group!r} conflicts with the "
                 "charter's entity block, which supplies the group column "
                 f"{entity.column!r}"
             )
@@ -203,9 +203,7 @@ class Screening(surveying.Surveying):
         board.amend(
             board.services.spec.model_copy(
                 update={
-                    "data": data.model_copy(
-                        update={"group_column": entity.column}
-                    )
+                    "data": data.model_copy(update={"group": entity.column})
                 }
             )
         )

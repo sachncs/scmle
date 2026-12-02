@@ -12,11 +12,11 @@ from scmle.contracts import models
 from scmle.contracts import tasks
 import scmle.models.registry
 
-NO_TUNING = tasks.Search(top_models=0)
-NO_STRATEGIES = tasks.Strategies(top_models=0)
+NO_TUNING = tasks.Search(leaders=0)
+NO_STRATEGIES = tasks.Strategies(leaders=0)
 NO_ENSEMBLE = tasks.Stacking(size=0)
 FAST_MODELS = tasks.Candidates(
-    exclude_families=["bagging", "deep_learning", "foundation"]
+    families=["bagging", "deep_learning", "foundation"]
 )
 
 
@@ -37,7 +37,7 @@ def optin(task, rows=1_000, **models):
     """
     adapters = scmle.models.registry.Catalog.stock().adapters
     return tasks.Candidates(
-        experimental_models=sorted(
+        experimental=sorted(
             name
             for name, adapter in adapters.items()
             if adapter.candidate

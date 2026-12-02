@@ -123,8 +123,8 @@ def produce(task, folder):
     """Runs one task's characterization table on the built-in catalog."""
     options = {"task": "regression"} if task == "regression" else {}
     models = tasks.Candidates(
-        exclude_families=support.FAST_MODELS.exclude_families,
-        exclude_models=OPTIONAL,
+        families=support.FAST_MODELS.exclude_families,
+        models=OPTIONAL,
     )
     project = support.make_project(
         table(task), "y", directory=folder, models=models, **options

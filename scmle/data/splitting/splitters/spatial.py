@@ -54,8 +54,8 @@ class Tiling(Partitioner):
         """
         roles = {
             self.data.target,
-            self.data.group_column,
-            self.data.time_column,
+            self.data.group,
+            self.data.time,
         }
         lookup = {
             str(c).lower(): str(c) for c in frame.columns if c not in roles
@@ -148,7 +148,7 @@ class Tiling(Partitioner):
         rng = numpy.random.default_rng(self.validation.seed)
         order = [names[i] for i in rng.permutation(len(names))]
         sizes = pandas.Series(places).value_counts()
-        goal = len(frame) * self.validation.test_fraction
+        goal = len(frame) * self.validation.test
         held: list[str] = []
         taken = 0
         for name in order:

@@ -28,11 +28,11 @@ MINIMUM_ROC_AUC = 0.8  # a trained demo model must beat this on the test set
 PROBABILITY_TOLERANCE = 1e-9  # online and batch probabilities must agree
 PROMOTED_VERSION = 2  # the bad release is registered second and promoted
 FAST_OPTIONS: dict[str, Any] = {
-    "search": tasks.Search(top_models=0),
-    "strategies": tasks.Strategies(top_models=0),
+    "search": tasks.Search(leaders=0),
+    "strategies": tasks.Strategies(leaders=0),
     "ensemble": tasks.Stacking(size=0),
     "models": tasks.Candidates(
-        exclude_families=["bagging", "deep_learning", "foundation"]
+        families=["bagging", "deep_learning", "foundation"]
     ),
     "enforcement": "cooperative",
     "budget": 300,

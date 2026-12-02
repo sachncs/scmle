@@ -31,18 +31,14 @@ def run_with(frame, tmp_path, **resources):
 
 def test_every_run_reports_how_limits_were_applied(binary_frame, tmp_path):
     # Enforces README.md:157.
-    report = run_with(
-        binary_frame, tmp_path, time_budget_seconds=600
-    ).evaluation["limits"]
+    report = run_with(binary_frame, tmp_path, budget=600).evaluation["limits"]
     assert report["time_budget"]["within_limit"] is True
     assert report["memory"]["observed_peak_gb"] > 0
     assert set(report) == {"time_budget", "cpu", "memory", "gpu"}
 
 
 def test_cpu_limit_caps_the_worker_pool(binary_frame, tmp_path):
-    result = run_with(
-        binary_frame, tmp_path, time_budget_seconds=600, workers=4, cpu_limit=2
-    )
+    result = run_with(binary_frame, tmp_path, budget=600, workers=4, cpu=2)
     cpu = result.evaluation["limits"]["cpu"]
     assert cpu["workers"] == 2 and cpu["threads_per_worker"] == 1
 
@@ -51,9 +47,7 @@ def test_memory_limit_stops_new_trials_but_keeps_the_first(
     binary_frame, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(limits, "watermark", lambda: 50.0)
-    result = run_with(
-        binary_frame, tmp_path, time_budget_seconds=600, memory_limit_gb=1.0
-    )
+    result = run_with(binary_frame, tmp_path, budget=600, memory=1.0)
     assert result.trials[0].status == "ok"
     skipped = [t for t in result.trials[1:] if t.status == "skipped"]
     assert skipped and all("memory limit" in t.error for t in skipped)
@@ -64,23 +58,17 @@ def test_required_gpu_blocks_with_an_explanation(binary_frame, tmp_path):
     # Enforces README.md:293.
     # Enforces website/src/pages/docs/architecture.astro:103.
     with pytest.raises(errors.BlockedError, match="gpu"):
-        run_with(
-            binary_frame, tmp_path, time_budget_seconds=600, gpu="required"
-        )
+        run_with(binary_frame, tmp_path, budget=600, gpu="required")
 
 
 def test_disabled_gpu_is_accepted(binary_frame, tmp_path):
-    result = run_with(
-        binary_frame, tmp_path, time_budget_seconds=600, gpu="disabled"
-    )
+    result = run_with(binary_frame, tmp_path, budget=600, gpu="disabled")
     assert result.evaluation["limits"]["gpu"]["mode"] == "disabled"
 
 
 def test_hard_enforcement_supervises_trials_end_to_end(binary_frame, tmp_path):
     # Enforces website/src/pages/docs/troubleshooting.astro:20.
-    result = run_with(
-        binary_frame, tmp_path, time_budget_seconds=600, workers=2
-    )
+    result = run_with(binary_frame, tmp_path, budget=600, workers=2)
     assert result.state == "COMPLETED"
     assert all(t.status == "ok" for t in result.trials)
     report = result.evaluation["limits"]

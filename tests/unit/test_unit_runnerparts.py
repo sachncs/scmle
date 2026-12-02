@@ -344,15 +344,15 @@ def test_locate_finds_the_first_run_configuration(tmp_path):
 def test_configure_builds_the_sections_and_renames_derivation():
     built = project.configure(
         {
-            "time_budget": 60,
-            "search": {"configs_per_model": 2},
+            "budget": 60,
+            "search": {"configurations": 2},
             "derivation": {},
         }
     )
-    assert built["time_budget"] == 60
+    assert built["budget"] == 60
     assert isinstance(built["search"], tasks.Search)
-    assert built["search"].configs_per_model == 2
-    assert isinstance(built["feature_graph"], tasks.Derivation)
+    assert built["search"].configurations == 2
+    assert isinstance(built["graph"], tasks.Derivation)
     assert "derivation" not in built
     kept = project.configure({"models": tasks.Candidates()})
     assert isinstance(kept["models"], tasks.Candidates)

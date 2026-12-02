@@ -92,8 +92,8 @@ def test_the_split_keeps_every_column_but_the_target():
         data=tasks.Dataset(
             uri="m",
             target="y",
-            id_columns=["key"],
-            excluded_columns=["text"],
+            identifiers=["key"],
+            excluded=["text"],
         ),
     )
     result = splitter.Splitter(spec, tasks.Task.BINARY).split(frame)

@@ -292,7 +292,7 @@ def test_graph_is_versioned_and_fingerprinted():
     same = tasks.Derivation(nodes=[node("a", "log1p", ["x"])])
     other = tasks.Derivation(nodes=[node("a", "sqrt", ["x"])])
     assert one.fingerprint() == same.fingerprint() != other.fingerprint()
-    spec = tasks.Config(data=data_spec(), feature_graph=one)
+    spec = tasks.Config(data=data_spec(), derivation=one)
     plain = tasks.Config(data=data_spec())
-    assert spec.config_hash() != plain.config_hash()
+    assert spec.digest() != plain.digest()
     assert one.version == tasks.GRAPH_VERSION

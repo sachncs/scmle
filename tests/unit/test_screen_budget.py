@@ -166,7 +166,7 @@ def test_a_table_declined_for_too_many_permutations_is_loud(monkeypatch):
 def profile_of(frame, budget):
     spec = tasks.Config(
         data=tasks.Dataset(uri="m", target="y"),
-        resources=tasks.Resources(time_budget_seconds=budget),
+        resources=tasks.Resources(budget=budget),
     )
     resolved = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
     manifest = tabular.manifested(frame, "y")

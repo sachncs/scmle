@@ -121,7 +121,7 @@ def validate(
                 f"node '{node.name}' uses unknown columns {missing}"
             )
         if op.ordered:
-            if not data.time_column:
+            if not data.time:
                 raise errors.ConfigError(
                     f"node '{node.name}': {node.op} needs data.time_column"
                 )

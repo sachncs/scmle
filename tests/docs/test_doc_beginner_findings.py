@@ -14,7 +14,7 @@ def test_a_warn_run_logs_its_unsettled_suspects_while_profiling(caplog):
     """
     spec = tasks.Config(
         data=tasks.Dataset(uri="m", target="survived"),
-        leakage_policy="warn",
+        leakage="warn",
     )
     profile = types.SimpleNamespace(
         untested=False,

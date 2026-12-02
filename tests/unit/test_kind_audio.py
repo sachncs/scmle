@@ -269,9 +269,7 @@ def test_a_declared_group_joins_its_clips(tmp_path):
     listed.to_csv(manifest, index=False)
     spec = specification(manifest)
     spec = spec.model_copy(
-        update={
-            "data": spec.data.model_copy(update={"group_column": "speaker"})
-        }
+        update={"data": spec.data.model_copy(update={"group": "speaker"})}
     )
 
     frame = audio.AUDIO.read(spec)[0]

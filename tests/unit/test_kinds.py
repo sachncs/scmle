@@ -96,7 +96,7 @@ def test_the_reader_reads_a_whole_file_without_a_stream(tmp_path):
 def test_the_reader_streams_a_file_over_the_memory_budget(tmp_path):
     path = tmp_path / "data.csv"
     rows(400).to_csv(path, index=False)
-    spec = config(str(path), memory_budget_gb=1e-9)
+    spec = config(str(path), memory=1e-9)
     assert kinds.Tabular().overflows(spec.data)
     frame, stream = kinds.Tabular().read(spec)
     assert stream is not None

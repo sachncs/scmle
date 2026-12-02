@@ -184,7 +184,7 @@ def test_a_partly_timed_graph_asks_for_a_declared_node_time(tmp_path):
         graph.GRAPH.read(config(root))
     spec = tasks.Config(
         data=tasks.Dataset(
-            uri=str(root), target="label", modality="graph", time_column="seen"
+            uri=str(root), target="label", modality="graph", time="seen"
         )
     )
     frame = graph.GRAPH.read(spec)[0]

@@ -108,15 +108,11 @@ class Chronology(Partitioner):
             larger of that and the horizon times the number of series (the
             groups, or one).
         """
-        configured = self.validation.embargo_rows
+        configured = self.validation.embargo
         horizon = self.data.horizon
         if horizon is None:
             return configured
-        series = (
-            frame[self.data.group_column].nunique()
-            if self.data.group_column
-            else 1
-        )
+        series = frame[self.data.group].nunique() if self.data.group else 1
         return max(configured, horizon * series)
 
     def times(self, frame: pandas.DataFrame) -> numpy.ndarray:
@@ -131,7 +127,7 @@ class Chronology(Partitioner):
         Raises:
             BlockedError: If a value cannot be parsed or is missing.
         """
-        column = self.data.time_column
+        column = self.data.time
         parsed = pandas.to_datetime(frame[column], errors="coerce")
         if parsed.isna().any():
             raise errors.BlockedError(
@@ -156,7 +152,7 @@ class Chronology(Partitioner):
                 than `folds + 2` entities (one team per fold, the held-out
                 entities and at least one to train on).
         """
-        column = self.data.group_column
+        column = self.data.group
         if self.validation.entities != "unseen" or not column:
             return None
         values = frame[column].to_numpy()
@@ -179,7 +175,7 @@ class Chronology(Partitioner):
         Returns:
             A note when an entity column is declared; empty otherwise.
         """
-        column = self.data.group_column
+        column = self.data.group
         if not column:
             return []
         if self.validation.entities == "unseen":
@@ -227,13 +223,13 @@ class Chronology(Partitioner):
         order = numpy.argsort(times, kind="stable")
         ordered = times[order]
         rows = len(frame)
-        test_rows = max(1, round(rows * self.validation.test_fraction))
+        test_rows = max(1, round(rows * self.validation.test))
         start = int(
             numpy.searchsorted(ordered, ordered[rows - test_rows], "left")
         )
         if start == 0:
             raise errors.BlockedError(
-                f"time column '{self.data.time_column}' has no timestamp "
+                f"time column '{self.data.time}' has no timestamp "
                 "before the test window: every development row would tie "
                 "with a test row"
             )
@@ -243,7 +239,7 @@ class Chronology(Partitioner):
         if entities is None:
             return dev_ids, test_ids
         names = sorted(set(entities.tolist()), key=str)
-        count = max(1, round(len(names) * self.validation.test_fraction))
+        count = max(1, round(len(names) * self.validation.test))
         rng = numpy.random.default_rng(self.validation.seed)
         held = [names[i] for i in rng.choice(len(names), count, replace=False)]
         dev_ids = dev_ids[~numpy.isin(entities[dev_ids], held)]
@@ -335,18 +331,16 @@ class Rolling(Chronology):
         dev_ids, test_ids = self.withhold(frame)
         validation = self.validation
         rows = len(dev_ids)
-        horizon = validation.horizon_rows or max(
-            1, rows // (validation.folds + 1)
-        )
+        horizon = validation.horizon or max(1, rows // (validation.folds + 1))
         windows = []
         for fold in range(validation.folds):
             held_end = rows - fold * horizon
             held_start = held_end - horizon
-            train_end = held_start - validation.embargo_rows
+            train_end = held_start - validation.embargo
             train_start = (
                 0
-                if validation.window_rows is None
-                else max(0, train_end - validation.window_rows)
+                if validation.window is None
+                else max(0, train_end - validation.window)
             )
             if train_end - train_start < MIN_ROLLING_TRAIN or held_start < 0:
                 break
@@ -373,8 +367,8 @@ class Rolling(Chronology):
         notes = [
             f"rolling origin: {len(windows)} windows, horizon {horizon} rows, "
             + (
-                f"training window {validation.window_rows} rows"
-                if validation.window_rows
+                f"training window {validation.window} rows"
+                if validation.window
                 else "expanding training window"
             ),
             "folds are listed latest window first",
@@ -412,8 +406,8 @@ class Succession(Chronology):
             BlockedError: If the group or time column is not declared, or
                 the group column has missing values.
         """
-        column = self.data.group_column
-        if not column or not self.data.time_column:
+        column = self.data.group
+        if not column or not self.data.time:
             raise errors.BlockedError(
                 "grouped_temporal validation needs data.group_column and "
                 "data.time_column"
@@ -501,7 +495,7 @@ class Succession(Chronology):
             BlockedError: If the group or time column is missing or
                 unusable.
         """
-        configured = self.validation.embargo_rows
+        configured = self.validation.embargo
         horizon = self.data.horizon
         if horizon is None:
             return configured
@@ -548,13 +542,13 @@ class Succession(Chronology):
         times = self.times(frame)
         names = self.sequence(times, labels)
         folds = self.validation.folds
-        count = max(1, round(len(names) * self.validation.test_fraction))
+        count = max(1, round(len(names) * self.validation.test))
         least = count + folds + 1
         if len(names) < least:
             raise errors.BlockedError(
                 f"grouped_temporal validation needs at least {least} groups "
                 f"({count} to test, one run per fold and one to train first); "
-                f"'{self.data.group_column}' has {len(names)}"
+                f"'{self.data.group}' has {len(names)}"
             )
         kept = names[:-count]
         tested = pandas.Series(labels).isin(names[-count:]).to_numpy()
@@ -587,7 +581,7 @@ class Succession(Chronology):
             )
         summary = (
             f"grouped temporal: {len(names)} groups of "
-            f"'{self.data.group_column}' in order of first timestamp; the "
+            f"'{self.data.group}' in order of first timestamp; the "
             f"latest {count} are the test set and {len(windows)} folds "
             "validate later runs of groups than they train on"
         )

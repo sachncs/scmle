@@ -73,7 +73,7 @@ def run(frame, tmp_path_factory):
         metric="roc_auc",
         budget=600,
         directory=tmp_path_factory.mktemp("spec"),
-        decision=tasks.Threshold(threshold_objective="f1"),
+        decision=tasks.Threshold(objective="f1"),
     )
     return project, project.run()
 
@@ -323,7 +323,7 @@ def test_l186_l194_explicit_versioned_serializable_hashable_saved_spec(run):
     saved = tasks.Config.model_validate_json(
         (result.directory / "config.json").read_text()
     )
-    assert saved.config_hash() == spec.config_hash()
+    assert saved.digest() == spec.config_hash()
 
 
 def test_l192_cross_field_validation():
@@ -345,9 +345,7 @@ def test_l192_cross_field_validation():
     from scmle.data.splitting import splitters
 
     frame = make_frame(100).assign(t="not a date")
-    spec = tasks.Config(
-        data=tasks.Dataset(uri="x", target="y", time_column="t")
-    )
+    spec = tasks.Config(data=tasks.Dataset(uri="x", target="y", time="t"))
     with pytest.raises(errors.BlockedError, match="ambiguous"):
         splitters.Splitter(spec, tasks.Task.BINARY).split(frame)
 
@@ -812,7 +810,7 @@ def test_l411_l417_selection_constraints_measured_on_this_machine(
         frame,
         "y",
         directory=tmp_path,
-        selection=tasks.Selection(max_model_mb=50, max_p95_latency_ms=1000),
+        selection=tasks.Selection(size=50, latency=1000),
     ).run()
     usage = result.evaluation["resources"]
     assert usage["size"] <= 50 and usage["latency"] <= 1000 and usage["machine"]
@@ -1219,12 +1217,10 @@ def test_l765_l778_future_expansion_commitments(frame, tmp_path):
         data=tasks.Dataset(
             uri="x",
             target="y",
-            time_column="t",
-            unavailable_at_prediction=["a"],
+            time="t",
+            unavailable=["a"],
         ),
-        validation=tasks.Validation(
-            strategy="temporal", folds=3, embargo_rows=5
-        ),
+        validation=tasks.Validation(strategy="temporal", folds=3, embargo=5),
     )
     split = splitters.Splitter(spec, tasks.Task.BINARY).split(series)
     gaps = [min(held) - max(fit) for fit, held in split.manifest.folds]

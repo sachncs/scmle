@@ -82,7 +82,7 @@ def test_documents_keep_groups_and_near_duplicates_on_one_side(
             uri=str(path),
             target="label",
             modality="document",
-            group_column="team" if groups else None,
+            group="team" if groups else None,
         ),
         validation=tasks.Validation(seed=seed),
     )

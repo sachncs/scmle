@@ -141,7 +141,7 @@ def test_catboost_handles_string_labels_natively(multiclass_frame, tmp_path):
 
     from scmle.contracts import tasks
 
-    only = tasks.Strategies(top_models=0)
+    only = tasks.Strategies(leaders=0)
     project = support.make_project(
         multiclass_frame,
         "y",

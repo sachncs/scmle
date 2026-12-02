@@ -31,7 +31,7 @@ def run(tmp_path, criteria):
         problem=tasks.Problem(
             decision="approve or decline",
             population="applicants",
-            success_criteria=criteria,
+            criteria=criteria,
         ),
     ).run()
 

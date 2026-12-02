@@ -34,7 +34,7 @@ def run(tmp_path, path, **kwargs):
         "y",
         budget=300,
         directory=tmp_path,
-        memory_budget_gb=0.002,
+        memory=0.002,
         **kwargs,
     ).run()
 
@@ -94,11 +94,11 @@ def test_out_of_core_refuses_options_that_need_the_whole_table(
         support.make_project(
             str(big_file),
             "y",
-            memory_budget_gb=0.002,
+            memory=0.002,
             timestamp="x0",
             directory=tmp_path,
         )
-    with pytest.raises(ValueError, match="memory_budget_gb"):
+    with pytest.raises(ValueError, match=r"data\.memory"):
         support.make_project(
             str(big_file), "y", training="stream", directory=tmp_path
         )
@@ -116,7 +116,7 @@ def test_a_small_file_is_read_normally_even_with_a_budget(tmp_path):
         "y",
         budget=300,
         directory=tmp_path / "runs",
-        memory_budget_gb=5.0,
+        memory=5.0,
     ).run()
 
     assert result.evaluation["streamed"] is None

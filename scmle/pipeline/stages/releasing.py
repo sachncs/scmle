@@ -83,7 +83,7 @@ class Releasing(interface.Stage):
         manifest = board.get(ingestion.Intake).manifest
         raw_inputs = {
             "snapshot_id": manifest.snapshot or manifest.digests["data"],
-            "config_hash": board.services.spec.config_hash(),
+            "config_hash": board.services.spec.digest(),
         }
         records: list[scmle.contracts.evidence.Record] = []
         for reference in release.citations(policy):
@@ -169,7 +169,7 @@ class Releasing(interface.Stage):
             task,
             metric.name,
             metric.maximize,
-            board.services.spec.problem.success_criteria,
+            board.services.spec.problem.criteria,
         )
         if policy is None:
             return self.abstain(store)

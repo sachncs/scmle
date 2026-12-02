@@ -48,12 +48,8 @@ def timed(budget, folds=5):
     context = SimpleNamespace(
         get={profiling.Partition: partition}.__getitem__,
         services=SimpleNamespace(
-            governor=limits.Governor(
-                tasks.Resources(time_budget_seconds=budget)
-            ),
-            spec=SimpleNamespace(
-                resources=tasks.Resources(time_budget_seconds=budget)
-            ),
+            governor=limits.Governor(tasks.Resources(budget=budget)),
+            spec=SimpleNamespace(resources=tasks.Resources(budget=budget)),
         ),
         journal=SimpleNamespace(
             forgo=lambda work, reason: recorded.append((work, reason))

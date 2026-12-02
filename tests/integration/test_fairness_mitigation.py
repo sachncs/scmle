@@ -33,7 +33,7 @@ def run(tmp_path, data, **kwargs):
         budget=300,
         directory=tmp_path,
         sensitive=["group"],
-        models=tasks.Candidates(exclude_families=["deep_learning"]),
+        models=tasks.Candidates(families=["deep_learning"]),
         **kwargs,
     ).run()
 
@@ -41,8 +41,8 @@ def run(tmp_path, data, **kwargs):
 SPEC = tasks.Parity(
     mitigation="group_thresholds",
     criterion="demographic_parity",
-    trigger_gap=0.05,
-    max_accuracy_cost=0.2,
+    trigger=0.05,
+    cost=0.2,
 )
 
 

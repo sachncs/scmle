@@ -79,8 +79,8 @@ def make_spec() -> tasks.Config:
     """Return a planning-only project specification."""
     return tasks.Config(
         data=tasks.Dataset(uri="<in-memory>", target="y"),
-        search=tasks.Search(top_models=0),
-        strategies=tasks.Strategies(top_models=0),
+        search=tasks.Search(leaders=0),
+        strategies=tasks.Strategies(leaders=0),
         ensemble=tasks.Stacking(size=0),
     )
 

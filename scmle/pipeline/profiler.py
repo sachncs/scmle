@@ -194,7 +194,7 @@ class Profiler(inspection.Inspection):
         Raises:
             BlockedError: If a constrained column is not a numeric feature.
         """
-        wanted = self.spec.data.monotonic_constraints
+        wanted = self.spec.data.monotonic
         unusable = sorted(set(wanted) - set(numeric))
         if unusable:
             raise errors.BlockedError(
@@ -263,9 +263,7 @@ class Profiler(inspection.Inspection):
                 feature remains, or a monotonic constraint names a column
                 that is not a numeric feature.
         """
-        with threadpoolctl.threadpool_limits(
-            limits=self.spec.resources.cpu_limit
-        ):
+        with threadpoolctl.threadpool_limits(limits=self.spec.resources.cpu):
             return self.portray(frame, manifest, task, read_seconds, total_rows)
 
     def draft(
@@ -298,18 +296,18 @@ class Profiler(inspection.Inspection):
             text=tuple(features["text"]),
             monotonic=self.constrain(features["numeric"]),
             dropped=dropped,
-            group_column=data.group_column,
-            time_column=data.time_column,
-            weight_column=data.weight_column,
-            event_column=data.event_column,
-            query_column=data.query_column,
+            group_column=data.group,
+            time_column=data.time,
+            weight_column=data.weight,
+            event_column=data.event,
+            query_column=data.query,
             target_columns=tuple(data.targets),
-            value_column=data.value_column,
-            treatment_column=data.treatment_column,
+            value_column=data.value,
+            treatment_column=data.treatment,
             binary_outcome=bool(set(pandas.unique(target.dropna())) <= {0, 1}),
-            text_encoding=data.text_encoding,
-            embedding_model=data.embedding_model,
-            ordinal_levels=len(data.ordinal_order) or None,
+            text_encoding=data.encoding,
+            embedding_model=data.embedder,
+            ordinal_levels=len(data.order) or None,
             cardinal=tuple(
                 c
                 for c in features["categorical"]
@@ -424,7 +422,7 @@ class Profiler(inspection.Inspection):
             read_seconds,
             len(risks),
             total_rows,
-            self.spec.resources.time_budget_seconds * fingerprint.SHARE,
+            self.spec.resources.budget * fingerprint.SHARE,
         )
         difficulty = dataset_statistics["ml_difficulty"]
         if difficulty.get("skipped"):

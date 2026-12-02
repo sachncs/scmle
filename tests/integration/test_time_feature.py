@@ -32,7 +32,7 @@ def test_the_time_column_is_split_only_by_default(tmp_path):
 
 
 def test_the_time_column_becomes_a_feature_on_request(tmp_path):
-    result = run(tmp_path, time_as_feature=True)
+    result = run(tmp_path, temporal=True)
 
     assert "t" in result.bundle.features
     assert result.evaluation["validation"] == "temporal"

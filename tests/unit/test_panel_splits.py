@@ -15,7 +15,7 @@ from scmle.data.splitting.splitters import temporal
 def spec(folds=3, embargo=0, **data):
     return tasks.Config(
         data=tasks.Dataset(uri="m", target="y", **data),
-        validation=tasks.Validation(folds=folds, seed=7, embargo_rows=embargo),
+        validation=tasks.Validation(folds=folds, seed=7, embargo=embargo),
     )
 
 
@@ -36,10 +36,8 @@ def ahead(embargo=0):
     """A three-step forecast over the groups of `weeks`."""
     settings = tasks.Config(
         task="forecast",
-        data=tasks.Dataset(
-            uri="m", target="y", group_column="g", time_column="t", horizon=3
-        ),
-        validation=tasks.Validation(folds=3, seed=7, embargo_rows=embargo),
+        data=tasks.Dataset(uri="m", target="y", group="g", time="t", horizon=3),
+        validation=tasks.Validation(folds=3, seed=7, embargo=embargo),
     )
     return temporal.Succession(settings, tasks.Task.FORECAST)
 

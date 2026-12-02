@@ -90,12 +90,12 @@ def test_the_boosted_cost_counts_folds_rounds_and_classes():
 
 def situation(rows, columns, seconds):
     """Planning facts for a binary table under a tight budget."""
-    search = types.SimpleNamespace(top_models=1, configs_per_model=3)
+    search = types.SimpleNamespace(leaders=1, configurations=3)
     spec = types.SimpleNamespace(
         brief=True,
         budgeted=lambda: search,
         effective=lambda: search,
-        resources=types.SimpleNamespace(time_budget_seconds=seconds),
+        resources=types.SimpleNamespace(budget=seconds),
     )
     profile = types.SimpleNamespace(
         manifest=types.SimpleNamespace(rows=rows),

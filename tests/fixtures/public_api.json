@@ -81,7 +81,7 @@
       },
       "Project": {
         "kind": "class",
-        "signature_sha256": "390bc625ded48dde97d82214978e570e0f3192f42217687933cda2730b759518"
+        "signature_sha256": "fccd3f3b7bdc6510e4d145367cecb569353828dfeaff2121a46701381c30f15d"
       }
     },
     "scmle.api.sequential": {

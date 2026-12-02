@@ -25,7 +25,7 @@ from scmle.pipeline.stages import planning
 def config(budget=1800, **data):
     return tasks.Config(
         data=tasks.Dataset(uri="x.csv", target="y", **data),
-        resources=tasks.Resources(time_budget_seconds=budget),
+        resources=tasks.Resources(budget=budget),
     )
 
 
@@ -292,7 +292,7 @@ def test_streaming_rules_depend_on_the_training_mode():
     ) == [batch, online, dummy]
     assert [d.technique for d in decisions] == ["only"]
     assert decisions[0].reason.startswith("built for data larger than memory")
-    streamed = situation(config(training="stream", memory_budget_gb=1.0))
+    streamed = situation(config(training="stream", memory=1.0))
     decisions = []
     assert rules.Streaming().apply(
         streamed, [batch, online, only, dummy], decisions
@@ -372,11 +372,7 @@ def test_cardinality_defers_without_a_native_model():
 
 def test_exclusion_drops_named_models_and_families():
     spec = config().model_copy(
-        update={
-            "models": tasks.Candidates(
-                exclude_models=["gone"], exclude_families=["tree"]
-            )
-        }
+        update={"models": tasks.Candidates(models=["gone"], families=["tree"])}
     )
     named = adapter("gone", family="tree")
     tree = adapter("forest", family="tree")
@@ -438,7 +434,7 @@ class Runner:
 class Tuner(hyperband.Hyperband):
     def __init__(self, folds=9, eta=3, configs=6, failing=(), skip=None):
         self.runner = Runner(folds, failing)
-        self.search = types.SimpleNamespace(eta=eta, configs_per_model=configs)
+        self.search = types.SimpleNamespace(eta=eta, configurations=configs)
         self.metric = types.SimpleNamespace(maximize=True)
         self.recorded = []
         self.board = types.SimpleNamespace(

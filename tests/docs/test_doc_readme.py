@@ -69,7 +69,7 @@ def test_the_plan_gives_a_reason_for_every_technique():
     )
     spec = tasks.Config(
         data=tasks.Dataset(uri="m", target="y"),
-        resources=tasks.Resources(time_budget_seconds=60),
+        resources=tasks.Resources(budget=60),
     )
     profile = profiler.Profiler(spec).profile(
         frame, tabular.manifested(frame, "y"), tasks.Task.BINARY

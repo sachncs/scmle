@@ -329,6 +329,17 @@ such as `output_dir`, now `directory`), `Modality`, `Curator`, `Modeler`,
 changed with them, as did `Bundle.export_onnx` (now `Bundle.export`);
 [RENAMES](RENAMES.md) lists every renamed member.
 
+Lane 3.5 then moved the configuration's attributes to their stored
+single-word names (`Config.data.time_column` is `Config.data.time`,
+`Config.config_hash()` is `Config.digest()`, ...) and the last compound
+`Project` keywords: `memory_limit_gb` is `limit`, `memory_budget_gb` is
+`memory` and `time_as_feature` is `temporal`.
+`tests/fixtures/public_api.json` was regenerated for the `Project` entry
+alone. Unlike the other renames, these keep their old names for one
+release: an old `Project` keyword or attribute (also those lane `rest`
+renamed, `scmle.api.keywords.FORMER`) and an old configuration field,
+keyword or attribute still work with a `DeprecationWarning`.
+
 ## Training runners
 
 `scmle.runners` (`base`, `local`, `roles`, `checkpoint`,

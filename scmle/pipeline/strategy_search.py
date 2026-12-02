@@ -102,7 +102,7 @@ class Strategist:
             screened: Default-configuration trials from the screening step.
         """
         spec = self.board.services.spec.effective()
-        if not spec.names or spec.top_models == 0:
+        if not spec.names or spec.leaders == 0:
             return
         registry = self.board.services.registry
         baselines = frozenset(
@@ -120,7 +120,7 @@ class Strategist:
             and t.model not in baselines
         ]
         leaders = sorted(default_trials, key=lambda t: -sign * t.score)[
-            : spec.top_models
+            : spec.leaders
         ]
         for leader in leaders:
             reason = self.board.services.governor.skip(first=False)

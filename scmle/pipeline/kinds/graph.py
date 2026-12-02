@@ -296,7 +296,7 @@ class Graph(rows.Rows):
                 is partly timed or has a node without an edge
                 (`graph.chronicle`).
         """
-        column = spec.data.time_column
+        column = spec.data.time
         if column:
             parsed = pandas.to_datetime(
                 listing[column], errors="coerce", utc=True
@@ -376,7 +376,7 @@ class Graph(rows.Rows):
         listing, edges = self.load(spec)
         times = self.times(spec, listing, edges)
         frame = self.rows(listing, edges, times)
-        if spec.data.time_column or all(at is None for at in times):
+        if spec.data.time or all(at is None for at in times):
             return frame, None
         stamps = pandas.to_datetime(
             [at.isoformat() for at in times if at], utc=True

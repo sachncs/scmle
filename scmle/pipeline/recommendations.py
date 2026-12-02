@@ -89,7 +89,7 @@ class Imbalance(Advisor):
                 "metric",
             )
         ]
-        if spec.decision.threshold_objective == "none":
+        if spec.decision.objective == "none":
             advice.append(
                 Recommendation(
                     "imbalance",
@@ -166,13 +166,13 @@ class Leakage(Advisor):
                 "data.unavailable_at_prediction",
             )
         ]
-        if spec.leakage_policy != "block":
+        if spec.leakage != "block":
             advice.append(
                 Recommendation(
                     "leakage",
-                    "set leakage_policy='block' to refuse to train while a "
+                    "set leakage='block' to refuse to train while a "
                     "certified suspicion is unresolved",
-                    "leakage_policy",
+                    "leakage",
                 )
             )
         return advice
@@ -197,7 +197,7 @@ class Duplication(Advisor):
         share = float(
             profile.overview.get("quality", {}).get("duplicate_share", 0.0)
         )
-        if share < DUPLICATE_SHARE or spec.data.group_column:
+        if share < DUPLICATE_SHARE or spec.data.group:
             return []
         return [
             Recommendation(

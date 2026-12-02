@@ -148,13 +148,13 @@ class Tracing(bracketing.Bracketing):
         )
         graph.connect(lineage.Edge("snapshot", "curation", "curated"))
 
-        if board.services.spec.feature_graph.nodes:
+        if board.services.spec.derivation.nodes:
             graph.add(
                 lineage.Node(
                     "feature-graph",
                     lineage.Kind.FEATURE_GRAPH,
-                    board.services.spec.feature_graph.fingerprint(),
-                    {"version": str(board.services.spec.feature_graph.version)},
+                    board.services.spec.derivation.fingerprint(),
+                    {"version": str(board.services.spec.derivation.version)},
                 )
             )
             graph.connect(

@@ -17,8 +17,8 @@ SECTIONS = {
     "selection": tasks.Selection,
     "decision": tasks.Threshold,
 }
-KEYWORDS = {"derivation": "feature_graph"}
-"""Stored section names whose `Project` keyword is still the field name."""
+KEYWORDS = {"derivation": "graph", "feature_graph": "graph"}
+"""Section names whose `Project` keyword is another word."""
 
 
 def overlay(path: str | pathlib.Path | None) -> dict[str, Any]:

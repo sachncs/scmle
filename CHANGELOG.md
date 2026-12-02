@@ -114,8 +114,9 @@ marked `Breaking:` and listed first in their group.
   `decision.costs.fp` (70 keys; all in
   [`docs/RECORD_KEYS.md`](docs/RECORD_KEYS.md)). Old `config.json` files
   and `--config` overlays in either spelling still load, and `config_hash`
-  is taken on the old layout, so a configuration keeps its hash. The Python
-  field names and `Project` keywords are unchanged. 29 `scmle run` flags
+  is taken on the old layout, so a configuration keeps its hash. (Phase 6
+  later moved the Python field names and `Project` keywords to single words
+  too; see below.) 29 `scmle run` flags
   take the new names: `--time-budget` -> `--budget`, `--memory-budget-gb` ->
   `--memory`, `--id-columns` -> `--identifiers`, `--group-column` ->
   `--group`, `--time-column` -> `--time`, `--time-as-feature` ->
@@ -203,7 +204,35 @@ marked `Breaking:` and listed first in their group.
   (`serving_identity` and `poll_seconds` of the runners are `identity` and
   `interval`). The migration table is in
   [`docs/API_STABILITY.md`](docs/API_STABILITY.md). Replace the old name
-  with the new one to migrate; no alias is kept.
+  with the new one to migrate; no alias is kept, except for the `Project`
+  keywords (see the next entry).
+* **Configuration attributes and the remaining `Project` keywords take
+  single words (phase 6, lane 3.5).** The Python attributes of `Config` and
+  its sections now carry the stored names: `data.time_column` is
+  `data.time`, `data.group_column` `data.group`, `data.feature_delays`
+  `data.delays`, `validation.horizon_rows` `validation.horizon`,
+  `resources.time_budget_seconds` `resources.budget`,
+  `resources.memory_limit_gb` `resources.memory`, `search.top_models`
+  `search.leaders`, `models.exclude_models` `models.models`,
+  `selection.max_model_mb` `selection.size`, `feature_graph`
+  `derivation`, `leakage_policy` `leakage`, `charter_path` `charter`, and
+  the decision costs `false_positive_cost` and `false_negative_cost` are
+  `alarm` and `miss` (stored, as before, at `decision.costs.{fp, fn}`); 70
+  fields in all, listed under "Name renames" in
+  [`docs/RENAMES.md`](docs/RENAMES.md). `Config.config_hash()` is
+  `Config.digest()` and `Config.primary_metric` is `Config.primary`. The
+  `Project` keywords `memory_limit_gb`, `memory_budget_gb` and
+  `time_as_feature` are `limit`, `memory` and `temporal`. Stored
+  configurations and configuration hashes do not change.
+  **Deprecated:** every old name still works for one release with a
+  `DeprecationWarning`: an old field name as a section keyword or mapping
+  key (also in a `--config` overlay or an old `config.json`), an old
+  attribute or method read on a configuration, and every old `Project`
+  keyword and attribute of this release and of lane `rest` (`output_dir`,
+  `time_column`, `test_fraction`, `time_budget`, ...; listed in
+  `scmle.api.keywords.FORMER`). An old and a new keyword for the same setting
+  together raise `ConfigError`. The old names are removed in the next
+  release.
 * **Bundle format 7.** The single-word names of phase 6 (lane `rest`)
   rename classes a bundle pickles when its pipeline uses them:
   `scmle.preparation.wrappers.FlatPredictionClassifier` (`Flattener`) and

@@ -132,9 +132,9 @@ class Selection(interface.Stage):
         """
         spec = board.services.spec.selection
         return resources.Constraints(
-            spec.max_model_mb,
-            spec.max_p95_latency_ms,
-            spec.latency_safety_factor,
+            spec.size,
+            spec.latency,
+            spec.headroom,
         )
 
     def balance(
@@ -199,7 +199,7 @@ class Selection(interface.Stage):
             r
             for r in feasible
             if best - sign * r.trial.score
-            <= board.services.spec.selection.pareto_tolerance
+            <= board.services.spec.selection.slack
         ]
         chosen = min(
             near,
@@ -210,7 +210,7 @@ class Selection(interface.Stage):
             f"{trial.model}/{trial.strategy}",
             experiments.Edict.INCLUDE,
             "fastest within "
-            f"{board.services.spec.selection.pareto_tolerance} of the "
+            f"{board.services.spec.selection.slack} of the "
             f"best score ({chosen.usage.latency:.1f} ms p95)",
         )
         refits[trial.identifier] = chosen.candidate
@@ -239,10 +239,7 @@ class Selection(interface.Stage):
             split = board.get(profiling.Partition).split
             data = board.services.spec.data
             subject = None
-            if (
-                data.baseline_column
-                and data.baseline_subject == "selected_model"
-            ):
+            if data.baseline and data.comparator == "selected_model":
                 subject = codify(board, pending, pick.trial, split, refits)
             if pending.sealed:
                 pending = dataclasses.replace(pending, subject=subject)
@@ -294,7 +291,7 @@ class Selection(interface.Stage):
         spec = board.services.spec.selection
         if not limits.active and not spec.pareto:
             return self.announce(board, cost.affordable(board, ranked))
-        checked = ranked[: spec.max_candidates_checked]
+        checked = ranked[: spec.depth]
         if spec.pareto:
             return self.balance(board, checked, limits, refits)
         measured = 0

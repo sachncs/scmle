@@ -192,14 +192,12 @@ class Exploration(admission.Admission):
             )
             return Claims()
         spec = board.services.spec
-        verified = sealing.read(str(spec.charter_path))
+        verified = sealing.read(str(spec.charter))
         charter = verified.charter
         data = spec.data
         view = outcome.view
         structure = tuple(
-            c
-            for c in (data.group_column, data.time_column, data.baseline_column)
-            if c
+            c for c in (data.group, data.time, data.baseline) if c
         )
         block = charter.estimand.causal
         graph = claim.unseal(block.dag) if block is not None else None
@@ -270,18 +268,16 @@ class Exploration(admission.Admission):
             if board.services.store is not None
             else None,
             exclude=structure + tuple(found.quarantined),
-            strata=governed.stratify(
-                view.features, data.group_column, data.time_column
-            ),
+            strata=governed.stratify(view.features, data.group, data.time),
             rule=governing(
                 "ledger_rule",
-                spec.ledger_rule,
+                spec.ledger,
                 None if rules is None else rules.ledger,
                 "e-lond",
             ),
             policy=governing(
                 "failure_policy",
-                spec.confirmation_failure_policy,
+                spec.failure,
                 None if rules is None else rules.failure,
                 "unconfirmed",
             ),
@@ -301,9 +297,7 @@ class Exploration(admission.Admission):
             selected model, or the coverage claim needs the calibrated model.
         """
         data = board.services.spec.data
-        selected = bool(
-            data.baseline_column and data.baseline_subject == "selected_model"
-        )
+        selected = bool(data.baseline and data.comparator == "selected_model")
         if selected or pending.sealed:
             board.journal.emit(
                 "ledger.deferred",
@@ -413,14 +407,14 @@ def govern(
     """
     policy = governing(
         "failure_policy",
-        board.services.spec.confirmation_failure_policy,
+        board.services.spec.failure,
         None if rules is None else rules.failure,
         "unconfirmed",
     )
     correction = scmle.assurance.ledger.budget.Correction(
         governing(
             "confirmation_rule",
-            board.services.spec.confirmation_rule,
+            board.services.spec.confirmation,
             None if rules is None else rules.confirmation,
             "by",
         )

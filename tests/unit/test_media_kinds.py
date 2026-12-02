@@ -133,9 +133,7 @@ def test_a_row_without_a_declared_group_is_tied_by_nothing_else():
         }
     )
     spec = tasks.Config(
-        data=tasks.Dataset(
-            uri="x.csv", target="y", modality="image", group_column="g"
-        )
+        data=tasks.Dataset(uri="x.csv", target="y", modality="image", group="g")
     )
     split = image.IMAGE.constrain(spec, tasks.Task.REGRESSION).split(frame)
     groups = frame["g"].to_numpy()

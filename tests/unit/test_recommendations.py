@@ -42,7 +42,7 @@ def test_severe_imbalance_suggests_metric_and_threshold():
 def test_a_chosen_threshold_objective_is_not_suggested_again():
     spec, profile = profile_of(
         rare_frame(),
-        decision=tasks.Threshold(threshold_objective="f1"),
+        decision=tasks.Threshold(objective="f1"),
     )
 
     settings = {r.setting for r in recommendations.recommend(profile, spec)}

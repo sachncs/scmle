@@ -155,8 +155,8 @@ def run_default(frame, directory):
         budget=600,
         directory=directory,
         validation="random",  # Stratified splits legitimately use labels.
-        search=tasks.Search(top_models=1, configs_per_model=4),
-        strategies=tasks.Strategies(top_models=1),
+        search=tasks.Search(leaders=1, configurations=4),
+        strategies=tasks.Strategies(leaders=1),
         ensemble=tasks.Stacking(size=2),
     ).run()
 

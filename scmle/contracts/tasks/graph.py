@@ -60,22 +60,22 @@ def featurize(record: dict[str, Any], value: str) -> list[dict[str, Any]]:
         window, and one date-part node per calendar part when a time column
         is set.
     """
-    period = record.get("seasonal_period")
-    lags: list[int] = list(record.get("forecast_lags") or DEFAULT_LAGS)
+    period = record.get("period")
+    lags: list[int] = list(record.get("lags") or DEFAULT_LAGS)
     if period and period not in lags:
         lags.append(int(period))
-    windows = list(record.get("forecast_windows") or DEFAULT_WINDOWS)
+    windows = list(record.get("windows") or DEFAULT_WINDOWS)
     nodes = [derive(f"{value}__lag{k}", "lag", value, k=k) for k in lags]
     for w in windows:
         nodes.append(
             derive(f"{value}__mean{w}", "rolling_mean", value, window=w)
         )
         nodes.append(derive(f"{value}__std{w}", "rolling_std", value, window=w))
-    clock = record.get("time_column")
+    clock = record.get("time")
     if clock:
         nodes += [
             derive(f"{clock}__{part}", "datepart", clock, part=part)
-            for part in record.get("forecast_calendar") or []
+            for part in record.get("calendar") or []
         ]
     return nodes
 

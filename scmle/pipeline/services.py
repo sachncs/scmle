@@ -134,7 +134,7 @@ class Services:
     @property
     def deadline(self) -> float:
         """Monotonic time at which the budget is exhausted."""
-        return self.governor.started + self.spec.resources.time_budget_seconds
+        return self.governor.started + self.spec.resources.budget
 
     @property
     def workspace(self) -> scmle.artifacts.store.Workspace:
@@ -222,7 +222,7 @@ def start(
         backend=scheduler.select(
             limits.Governor(spec.resources).workers,
             spec.resources.executor,
-            spec.resources.cluster_address,
+            spec.resources.cluster,
         ),
         **fields,
     )

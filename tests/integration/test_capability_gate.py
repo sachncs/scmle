@@ -38,8 +38,8 @@ def profiled(
     """Builds a profiled run's board without entering model fitting."""
     project_spec = spec or tasks.Config(
         data=tasks.Dataset(uri="<in-memory>", target="y"),
-        search=tasks.Search(top_models=0),
-        strategies=tasks.Strategies(top_models=0),
+        search=tasks.Search(leaders=0),
+        strategies=tasks.Strategies(leaders=0),
         ensemble=tasks.Stacking(size=0),
     )
     models = model_registry or scmle.models.registry.Catalog(
@@ -144,7 +144,7 @@ def test_experimental_transformer_requires_explicit_model_opt_in():
     assert adapter.name not in default_plan.candidates
 
     spec = default_board.services.spec.model_copy(
-        update={"models": tasks.Candidates(experimental_models=[adapter.name])}
+        update={"models": tasks.Candidates(experimental=[adapter.name])}
     )
     opted_in_board = profiled(model_registry=registry, spec=spec)
     opted_in_plan = stages.devise(opted_in_board)
@@ -241,8 +241,8 @@ def test_declared_non_tabular_modality_fails_closed_before_model_fitting():
     """
     spec = tasks.Config(
         data=tasks.Dataset(uri="<in-memory>", target="y", modality="image"),
-        search=tasks.Search(top_models=0),
-        strategies=tasks.Strategies(top_models=0),
+        search=tasks.Search(leaders=0),
+        strategies=tasks.Strategies(leaders=0),
         ensemble=tasks.Stacking(size=0),
     )
     board = profiled(spec=spec)
@@ -268,8 +268,8 @@ def test_file_backed_non_tabular_modality_fails_before_tabular_reader(
     source.write_text("a note\n")
     spec = tasks.Config(
         data=tasks.Dataset(uri=str(source), target="label", modality="text"),
-        search=tasks.Search(top_models=0),
-        strategies=tasks.Strategies(top_models=0),
+        search=tasks.Search(leaders=0),
+        strategies=tasks.Strategies(leaders=0),
         ensemble=tasks.Stacking(size=0),
     )
     project = orchestrator.Orchestrator(spec, None)
@@ -311,12 +311,12 @@ def test_group_thresholds_reject_non_binary_tasks_before_fitting():
         data=tasks.Dataset(
             uri="<in-memory>",
             target="y",
-            sensitive_columns=["group"],
+            sensitive=["group"],
         ),
         task="regression",
         fairness=tasks.Parity(mitigation="group_thresholds", column="group"),
-        search=tasks.Search(top_models=0),
-        strategies=tasks.Strategies(top_models=0),
+        search=tasks.Search(leaders=0),
+        strategies=tasks.Strategies(leaders=0),
         ensemble=tasks.Stacking(size=0),
     )
     frame = binary_frame().assign(group="a", y=lambda value: value.feature)

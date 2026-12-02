@@ -170,7 +170,7 @@ class Diagnosis(calibration.Calibration):
             not binary, multiclass or regression, or the budget was spent; None
             when no replicates are configured.
         """
-        replicates = board.services.spec.selection.bias_variance_replicates
+        replicates = board.services.spec.selection.replicates
         partition = board.get(profiling.Partition)
         task = partition.task
         if not replicates:
@@ -216,7 +216,7 @@ class Diagnosis(calibration.Calibration):
             `skipped` reason for other tasks or when the budget was spent; None
             when no repeats are configured.
         """
-        repeats = board.services.spec.selection.sensitivity_repeats
+        repeats = board.services.spec.selection.repeats
         partition = board.get(profiling.Partition)
         task = partition.task
         if not repeats:
@@ -265,7 +265,7 @@ class Diagnosis(calibration.Calibration):
             spent or there were too few rows; None when nested validation is
             off.
         """
-        if not board.services.spec.selection.nested_cv:
+        if not board.services.spec.selection.nested:
             return None
         partition = board.get(profiling.Partition)
         split = partition.split
@@ -357,5 +357,5 @@ class Diagnosis(calibration.Calibration):
         return {
             "steps": headline,
             "origins": backtest.origins(fitted),
-            "seasonal_period": data.seasonal_period,
+            "seasonal_period": data.period,
         }

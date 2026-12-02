@@ -30,7 +30,7 @@ def test_no_success_criteria_blocks_the_release_and_invents_none():
         get={profiling.Partition: partition}.__getitem__,
         services=types.SimpleNamespace(
             spec=types.SimpleNamespace(
-                problem=types.SimpleNamespace(success_criteria={})
+                problem=types.SimpleNamespace(criteria={})
             )
         ),
     )

@@ -80,7 +80,7 @@ def window(context: Situation) -> float:
         reserve (`budget.reservation`), never below zero.
     """
     rows, columns, classes = shape(context)
-    seconds = context.spec.resources.time_budget_seconds
+    seconds = context.spec.resources.budget
     held = sum(budget.reservation(rows, columns, classes, seconds).values())
     prepared = context.cost(rows, columns, classes, seconds)
     return max(seconds - prepared - held, 0.0)
@@ -144,7 +144,7 @@ class Memory(Refiner):
         candidates: list[models.Model],
         decisions: list[experiments.Decision],
     ) -> list[models.Model]:
-        """Drops candidates that would not fit in `memory_limit_gb`.
+        """Drops candidates that would not fit in `resources.memory`.
 
         Args:
             context: Planning facts.
@@ -157,7 +157,7 @@ class Memory(Refiner):
         """
         rows = context.profile.manifest.rows
         width = max(len(context.profile.plan.features), 1)
-        limit = context.spec.resources.memory_limit_gb
+        limit = context.spec.resources.memory
         base_gb = rows * width * 8 / 1024**3
         kept = []
         for adapter in candidates:
@@ -211,9 +211,9 @@ class Budget(Refiner):
                 "reduce_search_complexity",
                 experiments.Edict.INCLUDE,
                 f"time budget < {tasks.FAST_BUDGET_SECONDS}s: tune at most "
-                f"{search.top_models} model(s) with "
-                f"{search.configs_per_model} config(s) each and try strategies "
-                f"on at most {context.spec.effective().top_models} "
+                f"{search.leaders} model(s) with "
+                f"{search.configurations} config(s) each and try strategies "
+                f"on at most {context.spec.effective().leaders} "
                 "model(s)",
             )
         )
@@ -284,7 +284,7 @@ class Streaming(Refiner):
                             adapter.name,
                             experiments.Edict.REJECT,
                             "built for data larger than memory; set "
-                            "memory_budget_gb with training='stream'",
+                            "data.memory with training='stream'",
                         )
                     )
                 else:
@@ -399,7 +399,7 @@ class Cardinality(Refiner):
         strategies_spec = context.spec.effective()
         enabled = (
             "target_encoding" in strategies_spec.names
-            and strategies_spec.top_models > 0
+            and strategies_spec.leaders > 0
         )
         decisions.append(
             experiments.Decision(
@@ -441,9 +441,9 @@ class Exclusion(Refiner):
         spec = context.spec.models
         kept = []
         for adapter in candidates:
-            if adapter.name in spec.exclude_models:
+            if adapter.name in spec.models:
                 reason = "excluded by models.exclude_models"
-            elif adapter.family in spec.exclude_families:
+            elif adapter.family in spec.families:
                 reason = f"family '{adapter.family}' is excluded"
             else:
                 kept.append(adapter)

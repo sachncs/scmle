@@ -12,8 +12,8 @@ import scmle.api.project
 import scmle.artifacts.bundle
 from scmle.contracts import tasks
 
-STRATEGIES = tasks.Strategies(top_models=2)
-NO_SEARCH = tasks.Search(top_models=0)
+STRATEGIES = tasks.Strategies(leaders=2)
+NO_SEARCH = tasks.Search(leaders=0)
 
 
 def run(frame, tmp_path, strategies=STRATEGIES, search=NO_SEARCH, **kwargs):
@@ -101,7 +101,7 @@ def test_adopted_strategy_is_used_for_the_final_model(
 def test_strategies_can_be_forced_to_win_and_are_then_used(
     imbalanced_frame, tmp_path
 ):
-    only = tasks.Strategies(names=["random_undersample"], top_models=1)
+    only = tasks.Strategies(names=["random_undersample"], leaders=1)
     result = run(
         imbalanced_frame, tmp_path, strategies=only, metric="balanced_accuracy"
     )
@@ -164,7 +164,7 @@ def test_feature_strategies_apply_to_skewed_linear_models(
 
 
 def test_tuning_runs_under_the_winning_strategy(imbalanced_frame, tmp_path):
-    search = tasks.Search(top_models=1, configs_per_model=4)
+    search = tasks.Search(leaders=1, configurations=4)
     result = run(imbalanced_frame, tmp_path, search=search)
     tuned = [t for t in result.trials if t.params]
     assert tuned and len({t.strategy for t in tuned}) == 1
@@ -177,7 +177,7 @@ def test_strategy_run_resumes_without_recomputation(
 ):
     from scmle.pipeline import trials
 
-    search = tasks.Search(top_models=1, configs_per_model=2)
+    search = tasks.Search(leaders=1, configurations=2)
     original = run(imbalanced_frame, tmp_path, search=search)
     directory = support.interrupt(
         support.make_project(
@@ -210,7 +210,7 @@ def test_strategy_run_resumes_without_recomputation(
 def test_leaderboard_marks_exactly_the_selected_trial(
     imbalanced_frame, tmp_path
 ):
-    search = tasks.Search(top_models=1, configs_per_model=4)
+    search = tasks.Search(leaders=1, configurations=4)
     result = run(imbalanced_frame, tmp_path, search=search)
     board = result.leaderboard()
     assert board["selected"].sum() == 1
@@ -237,7 +237,7 @@ def test_smote_variants_are_evaluated_on_the_original_folds_when_installed(
 ):
     pytest.importorskip("imblearn")
     only = tasks.Strategies(
-        names=["smote", "borderline_smote", "adasyn"], top_models=1
+        names=["smote", "borderline_smote", "adasyn"], leaders=1
     )
     result = run(
         numeric_imbalanced(), tmp_path, strategies=only, metric="pr_auc"
@@ -266,7 +266,7 @@ def test_jitter_augmentation_must_be_requested_explicitly(tmp_path):
     assert not any(
         d.technique == "jitter_augment" for d in default_plan.decisions
     )
-    opted = tasks.Strategies(names=["jitter_augment"], top_models=1)
+    opted = tasks.Strategies(names=["jitter_augment"], leaders=1)
     result = run(frame, tmp_path, strategies=opted, metric="pr_auc")
     assert any(t.strategy == "jitter_augment" for t in result.trials)
     verdicts = json.loads(
@@ -281,7 +281,7 @@ def test_copula_augmentation_is_opt_in_and_judged_on_original_folds(tmp_path):
         d.technique == "copula_augment"
         for d in scmle.api.project.Project(frame, "y").plan().decisions
     )
-    opted = tasks.Strategies(names=["copula_augment"], top_models=1)
+    opted = tasks.Strategies(names=["copula_augment"], leaders=1)
     result = run(frame, tmp_path, strategies=opted, metric="pr_auc")
     tried = [t for t in result.trials if t.strategy == "copula_augment"]
     assert tried and tried[0].status == "ok" and len(tried[0].folds) == 5

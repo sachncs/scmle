@@ -77,7 +77,7 @@ class Hyperband:
         brackets = self.ladder()
         weights = [len(brackets) - index for index in range(len(brackets))]
         total = sum(weights)
-        remaining = self.search.configs_per_model
+        remaining = self.search.configurations
         for index, rungs in enumerate(brackets):
             if remaining <= 0:
                 return
@@ -90,7 +90,7 @@ class Hyperband:
             self.board.services.check()
             share = max(
                 MIN_BATCH,
-                round(self.search.configs_per_model * weights[index] / total),
+                round(self.search.configurations * weights[index] / total),
             )
             size = min(share, remaining)
             remaining -= size

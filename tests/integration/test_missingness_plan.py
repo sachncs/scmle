@@ -30,7 +30,7 @@ def run(informative, tmp_path):
         budget=300,
         directory=tmp_path,
         strategies=tasks.Strategies(names=["missing_indicators"]),
-        models=tasks.Candidates(exclude_families=["deep_learning"]),
+        models=tasks.Candidates(families=["deep_learning"]),
     ).run()
     log = json.loads(
         (result.directory / "diagnostics/decision_log.json").read_text()

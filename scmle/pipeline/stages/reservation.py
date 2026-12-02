@@ -102,7 +102,7 @@ class Reservation(interface.Stage):
         board.journal.emit(
             "budget.reserved",
             f"{reserve.total:.1f} s of the "
-            f"{board.services.spec.resources.time_budget_seconds} s budget "
+            f"{board.services.spec.resources.budget} s budget "
             "held for the final refit, diagnostics and packaging",
             data={"reserve_seconds": parts},
         )

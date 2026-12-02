@@ -231,13 +231,13 @@ class Development:
         # A known entity is not a unit: its rows may sit in X and in C, so the
         # carve (time blocks, with an embargo) does not tie them together.
         groups = (
-            frame[data.group_column].iloc[ids].to_numpy()
-            if data.group_column and not known_entity
+            frame[data.group].iloc[ids].to_numpy()
+            if data.group and not known_entity
             else None
         )
         times = (
-            frame[data.time_column].iloc[ids].to_numpy()
-            if old.strategy in TEMPORAL and data.time_column
+            frame[data.time].iloc[ids].to_numpy()
+            if old.strategy in TEMPORAL and data.time
             else None
         )
         columns = splitters.Splitter(spec, task).select(frame)

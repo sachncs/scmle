@@ -254,8 +254,8 @@ def test_locked_test_set_opens_once(frame):
 
 def temporal_spec(embargo):
     return tasks.Config(
-        data=tasks.Dataset(uri="m", target="y", time_column="t"),
-        validation=tasks.Validation(embargo_rows=embargo),
+        data=tasks.Dataset(uri="m", target="y", time="t"),
+        validation=tasks.Validation(embargo=embargo),
     )
 
 
@@ -302,10 +302,10 @@ def test_embargo_rows_before_the_test_set_belong_to_neither_partition(frame):
 
 
 def test_embargo_requires_a_time_column_and_enough_rows(frame):
-    with pytest.raises(Exception, match="time_column"):
+    with pytest.raises(Exception, match=r"data\.time"):
         tasks.Config(
             data=tasks.Dataset(uri="m", target="y"),
-            validation=tasks.Validation(embargo_rows=5),
+            validation=tasks.Validation(embargo=5),
         )
     with pytest.raises(errors.BlockedError, match="too few"):
         splitters.Splitter(temporal_spec(400), tasks.Task.BINARY).split(frame)
@@ -325,7 +325,7 @@ def group_classification_frame(groups=30, per_group=10, seed=0):
 def test_group_folds_keep_groups_apart_and_every_class_in_every_fold():
     frame = group_classification_frame()
     spec = tasks.Config(
-        data=tasks.Dataset(uri="x", target="y", group_column="unit"),
+        data=tasks.Dataset(uri="x", target="y", group="unit"),
         validation=tasks.Validation(strategy="group"),
     )
     part = splitters.Splitter(spec, tasks.Task.BINARY).split(frame)
@@ -341,7 +341,7 @@ def test_group_validation_blocks_when_classes_hide_in_one_group():
     frame = group_classification_frame(groups=8, per_group=10)
     frame["y"] = (frame.unit == 0).astype(int)  # one group holds the class
     spec = tasks.Config(
-        data=tasks.Dataset(uri="x", target="y", group_column="unit"),
+        data=tasks.Dataset(uri="x", target="y", group="unit"),
         validation=tasks.Validation(strategy="group", folds=3),
     )
     with pytest.raises(errors.BlockedError):
@@ -358,7 +358,7 @@ def test_temporal_folds_are_listed_latest_window_first():
         }
     )
     spec = tasks.Config(
-        data=tasks.Dataset(uri="x", target="y", time_column="t"),
+        data=tasks.Dataset(uri="x", target="y", time="t"),
         validation=tasks.Validation(strategy="temporal", folds=4),
     )
     part = splitters.Splitter(spec, tasks.Task.BINARY).split(frame)
@@ -369,7 +369,7 @@ def test_temporal_folds_are_listed_latest_window_first():
 
 def rolling_spec(**validation):
     return tasks.Config(
-        data=tasks.Dataset(uri="m", target="y", time_column="t"),
+        data=tasks.Dataset(uri="m", target="y", time="t"),
         validation=tasks.Validation(strategy="rolling", **validation),
     )
 
@@ -415,48 +415,42 @@ def test_rolling_blocks_when_no_window_fits(frame):
 
 
 def test_the_rolling_strategy_needs_a_time_column_and_its_options_need_rolling():
-    with pytest.raises(ValueError, match=r"requires data\.time_column"):
+    with pytest.raises(ValueError, match=r"requires data\.time"):
         tasks.Config(
             data=tasks.Dataset(uri="m", target="y"),
             validation=tasks.Validation(strategy="rolling"),
         )
     with pytest.raises(ValueError, match="rolling strategy"):
         tasks.Config(
-            data=tasks.Dataset(uri="m", target="y", time_column="t"),
-            validation=tasks.Validation(strategy="stratified", horizon_rows=10),
+            data=tasks.Dataset(uri="m", target="y", time="t"),
+            validation=tasks.Validation(strategy="stratified", horizon=10),
         )
 
 
 def test_feature_delays_become_lagged_nodes_and_exclusions_idempotently():
-    data = tasks.Dataset(
-        uri="m", target="y", time_column="t", feature_delays={"report": 3}
-    )
+    data = tasks.Dataset(uri="m", target="y", time="t", delays={"report": 3})
     spec = tasks.Config(data=data)
 
-    node = spec.feature_graph.nodes[0]
+    node = spec.derivation.nodes[0]
     assert (node.name, node.op, node.params) == (
         "report__available",
         "lag",
         {"k": 3},
     )
-    assert "report" in spec.data.excluded_columns
+    assert "report" in spec.data.excluded
     again = tasks.Config.model_validate_json(spec.canonize())
-    assert again == spec and len(again.feature_graph.nodes) == 1
+    assert again == spec and len(again.derivation.nodes) == 1
 
 
 def test_feature_delays_need_a_time_column_and_forbid_reading_the_raw_column():
-    with pytest.raises(ValueError, match=r"requires data\.time_column"):
+    with pytest.raises(ValueError, match=r"requires data\.time"):
         tasks.Config(
-            data=tasks.Dataset(
-                uri="m", target="y", feature_delays={"report": 2}
-            )
+            data=tasks.Dataset(uri="m", target="y", delays={"report": 2})
         )
     with pytest.raises(ValueError, match="read a delayed column"):
         tasks.Config(
-            data=tasks.Dataset(
-                uri="m", target="y", time_column="t", feature_delays={"r": 2}
-            ),
-            feature_graph=tasks.Derivation(
+            data=tasks.Dataset(uri="m", target="y", time="t", delays={"r": 2}),
+            derivation=tasks.Derivation(
                 nodes=[tasks.Node(name="doubled", op="log1p", inputs=["r"])]
             ),
         )
@@ -502,9 +496,9 @@ def test_no_tied_timestamp_sits_on_both_sides_of_a_time_split(
 ):
     frame = tied_frame()
     spec = tasks.Config(
-        data=tasks.Dataset(uri="m", target="y", time_column="t"),
+        data=tasks.Dataset(uri="m", target="y", time="t"),
         validation=tasks.Validation(
-            strategy=strategy, folds=4, embargo_rows=embargo
+            strategy=strategy, folds=4, embargo=embargo
         ),
     )
     manifest = split(frame, spec).manifest
@@ -523,7 +517,7 @@ def test_no_tied_timestamp_sits_on_both_sides_of_a_time_split(
 def test_a_time_split_moves_a_tie_at_the_cut_wholly_into_the_test_set():
     frame = tied_frame(rows=100, tie=10)
     spec = tasks.Config(
-        data=tasks.Dataset(uri="m", target="y", time_column="t"),
+        data=tasks.Dataset(uri="m", target="y", time="t"),
         validation=tasks.Validation(strategy="temporal", folds=3),
     )
     manifest = split(frame, spec).manifest
@@ -542,7 +536,7 @@ def test_a_time_split_with_one_timestamp_is_blocked():
         {"t": ["2024-01-01"] * 50, "x": range(50), "y": [0, 1] * 25}
     )
     spec = tasks.Config(
-        data=tasks.Dataset(uri="m", target="y", time_column="t"),
+        data=tasks.Dataset(uri="m", target="y", time="t"),
         validation=tasks.Validation(strategy="temporal"),
     )
     with pytest.raises(errors.BlockedError, match="timestamp"):
@@ -569,9 +563,7 @@ def panel(entities=30, steps=20):
 def entity_spec(strategy, entities=None, **validation):
     declared = {} if entities is None else {"entities": entities}
     return tasks.Config(
-        data=tasks.Dataset(
-            uri="m", target="y", time_column="t", group_column="who"
-        ),
+        data=tasks.Dataset(uri="m", target="y", time="t", group="who"),
         validation=tasks.Validation(
             strategy=strategy, folds=3, **declared, **validation
         ),
@@ -620,9 +612,9 @@ def test_a_split_without_a_time_strategy_records_no_entity_declaration(frame):
 
 
 def test_unseen_entities_need_an_entity_column():
-    with pytest.raises(ValueError, match="group_column"):
+    with pytest.raises(ValueError, match=r"data\.group"):
         tasks.Config(
-            data=tasks.Dataset(uri="m", target="y", time_column="t"),
+            data=tasks.Dataset(uri="m", target="y", time="t"),
             validation=tasks.Validation(strategy="temporal", entities="unseen"),
         )
 
@@ -638,8 +630,8 @@ def test_the_declaration_keeps_the_hash_of_an_existing_configuration():
     stored["validation"].pop("entities")
     old = tasks.Config.model_validate(stored)
     assert old.validation.entities == "known"
-    assert old.config_hash() == entity_spec("temporal").config_hash()
+    assert old.digest() == entity_spec("temporal").config_hash()
     assert "entities" not in old.anchor()["validation"]
     unseen = entity_spec("temporal", "unseen")
-    assert unseen.config_hash() != old.config_hash()
+    assert unseen.config_hash() != old.digest()
     assert unseen.anchor()["validation"]["entities"] == "unseen"

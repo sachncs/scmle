@@ -217,7 +217,7 @@ def temporal_frame(phi, rows=1500):
 
 def run_temporal(frame, charter):
     spec = tasks.Config(
-        data=tasks.Dataset(uri="m", target="y", time_column="t"),
+        data=tasks.Dataset(uri="m", target="y", time="t"),
         validation=tasks.Validation(strategy="temporal", seed=5),
     )
     task = tasks.Task.REGRESSION

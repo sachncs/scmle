@@ -44,10 +44,8 @@ class Reporting(relabelling.Relabelling):
         partition = board.get(profiling.Partition)
         split = partition.split
         charter_hash = None
-        if board.services.spec.charter_path:
-            charter_hash = sealing.read(
-                str(board.services.spec.charter_path)
-            ).digest
+        if board.services.spec.charter:
+            charter_hash = sealing.read(str(board.services.spec.charter)).digest
         claim = coverage_run.claim(
             task=partition.task.value,
             levels=scoring.COVERAGE_LEVELS,
@@ -131,8 +129,8 @@ class Reporting(relabelling.Relabelling):
         actions = (
             numpy.asarray(pipeline.predict(features)) == positive
         ).astype(float)
-        logged = self.column(features, data.logged_action_column)
-        propensity = self.column(features, data.propensity_column)
+        logged = self.column(features, data.action)
+        propensity = self.column(features, data.propensity)
         value = reports.value(layer, actions, outcome, logged, propensity)
         satisfaction = reports.fairness(
             layer,

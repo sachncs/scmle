@@ -35,7 +35,7 @@ EACH = 25
 def config(budget=1800):
     return tasks.Config(
         data=tasks.Dataset(uri="x.csv", target="y"),
-        resources=tasks.Resources(time_budget_seconds=budget),
+        resources=tasks.Resources(budget=budget),
     )
 
 

@@ -49,13 +49,11 @@ def test_an_absent_declaration_keeps_the_stored_configuration_hash():
     plain = tasks.Config(data=tasks.Dataset(uri="x", target="y"))
     stored = plain.model_dump(mode="json")
     assert "known" not in stored["data"]
-    assert tasks.Config.model_validate(stored).config_hash() == (
-        plain.config_hash()
-    )
+    assert tasks.Config.model_validate(stored).digest() == (plain.digest())
     told = tasks.Config(
         data=tasks.Dataset(uri="x", target="y", known={"d": "prediction"})
     )
-    assert told.config_hash() != plain.config_hash()
+    assert told.digest() != plain.digest()
 
 
 # ---- the declared check -----------------------------------------------------

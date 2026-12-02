@@ -137,7 +137,7 @@ class Resolver:
             spec: Project specification carrying the task request.
         """
         self.request = spec.task
-        self.order = list(spec.data.ordinal_order)
+        self.order = list(spec.data.order)
 
     def resolve(self, target: pandas.Series) -> tasks.Task:
         """Returns the concrete task type.

@@ -435,7 +435,7 @@ class Governor:
 
     def __post_init__(self) -> None:
         """Starts an empty reserve for the configured time budget."""
-        self.reserve = budget.Reserve(self.spec.time_budget_seconds)
+        self.reserve = budget.Reserve(self.spec.budget)
 
     def until(self, phase: str) -> float:
         """Returns the monotonic time by which a phase must end.
@@ -455,7 +455,7 @@ class Governor:
             raise errors.InputError(
                 f"unknown phase {phase!r}; expected one of {PHASES}"
             )
-        finish = self.started + self.spec.time_budget_seconds
+        finish = self.started + self.spec.budget
         return finish - self.reserve.total if phase == "trials" else finish
 
     def left(self, phase: str) -> float:
@@ -493,13 +493,13 @@ class Governor:
     @property
     def workers(self) -> int:
         """Worker count after applying the CPU cap."""
-        cap = self.spec.cpu_limit
+        cap = self.spec.cpu
         return min(self.spec.workers, cap) if cap else self.spec.workers
 
     @property
     def threadcap(self) -> int | None:
         """Threads each worker's math libraries may use (None = default)."""
-        cap = self.spec.cpu_limit
+        cap = self.spec.cpu
         if cap:
             return max(1, cap // max(self.workers, 1))
         return 1 if self.workers > 1 else None
@@ -517,7 +517,7 @@ class Governor:
         """
         return cast(
             "contextlib.AbstractContextManager[object]",
-            threadpoolctl.threadpool_limits(limits=self.spec.cpu_limit),
+            threadpoolctl.threadpool_limits(limits=self.spec.cpu),
         )
 
     def exceeds(self) -> bool:
@@ -525,9 +525,9 @@ class Governor:
 
         Returns:
             True if the larger of this process's and its finished children's
-            peak resident memory exceeds `memory_limit_gb`.
+            peak resident memory exceeds `resources.memory`.
         """
-        return watermark() > self.spec.memory_limit_gb
+        return watermark() > self.spec.memory
 
     @property
     def hard(self) -> bool:
@@ -598,7 +598,7 @@ class Governor:
         peak = watermark()
         return {
             "time_budget": {
-                "limit_seconds": self.spec.time_budget_seconds,
+                "limit_seconds": self.spec.budget,
                 "elapsed_seconds": elapsed,
                 "enforcement": self.explain(
                     "running trials are killed at the hard ceiling, the "
@@ -606,24 +606,24 @@ class Governor:
                     f"enforcement slack {SLACK_SECONDS:.1f} s)"
                 ),
                 "reserve_seconds": dict(self.reserve.parts),
-                "within_limit": elapsed <= self.spec.time_budget_seconds,
+                "within_limit": elapsed <= self.spec.budget,
             },
             "cpu": {
-                "limit": self.spec.cpu_limit,
+                "limit": self.spec.cpu,
                 "workers": self.workers,
                 "threads_per_worker": self.threadcap,
                 "enforcement": "worker count and library threads capped"
-                if self.spec.cpu_limit
+                if self.spec.cpu
                 else "no cap configured",
             },
             "memory": {
-                "limit_gb": self.spec.memory_limit_gb,
+                "limit_gb": self.spec.memory,
                 "observed_peak_gb": peak,
                 "enforcement": self.explain(
                     "running trials above the limit are killed "
                     "(resident memory sampled while they run)"
                 ),
-                "within_limit": peak <= self.spec.memory_limit_gb,
+                "within_limit": peak <= self.spec.memory,
             },
             "gpu": {
                 "mode": self.spec.gpu,

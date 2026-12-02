@@ -26,16 +26,16 @@ def augment(frame: pandas.DataFrame, data: tasks.Dataset) -> pandas.DataFrame:
     Raises:
         ValueError: If the specification has no value column or no horizon.
     """
-    value, horizon = data.value_column, data.horizon
+    value, horizon = data.value, data.horizon
     if value is None or horizon is None:
         raise errors.InputError(
             "a forecasting spec needs value_column and horizon"
         )
-    keys = [c for c in (data.group_column, data.time_column) if c]
+    keys = [c for c in (data.group, data.time) if c]
     ordered = frame.sort_values(keys, kind="stable").reset_index(drop=True)
     series = (
-        ordered.groupby(data.group_column, sort=False)[value]
-        if data.group_column
+        ordered.groupby(data.group, sort=False)[value]
+        if data.group
         else ordered[value]
     )
     names = tasks.horizons(value, horizon)

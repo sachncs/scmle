@@ -142,7 +142,7 @@ def test_no_model_that_can_enforce_the_monotonic_rule_blocks():
     """
     context = types.SimpleNamespace(
         spec=types.SimpleNamespace(
-            data=types.SimpleNamespace(monotonic_constraints={"a": 1})
+            data=types.SimpleNamespace(monotonic={"a": 1})
         ),
         task=tasks.Task.BINARY,
     )

@@ -88,7 +88,7 @@ def stage_context(path):
     from types import SimpleNamespace
 
     return SimpleNamespace(
-        services=SimpleNamespace(spec=SimpleNamespace(charter_path=path))
+        services=SimpleNamespace(spec=SimpleNamespace(charter=path))
     )
 
 

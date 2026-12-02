@@ -10,7 +10,7 @@ import support
 import scmle.artifacts.bundle
 from scmle.contracts import tasks
 
-SEARCH = tasks.Search(top_models=1, configs_per_model=6, prune_fraction=0.5)
+SEARCH = tasks.Search(leaders=1, configurations=6, discard=0.5)
 
 
 def run(frame, tmp_path, search=SEARCH, **kwargs):
@@ -72,7 +72,7 @@ def test_params_survive_in_leaderboard_and_bundle(binary_frame, tmp_path):
 
 
 def test_tuning_can_be_disabled(binary_frame, tmp_path):
-    result = run(binary_frame, tmp_path, search=tasks.Search(top_models=0))
+    result = run(binary_frame, tmp_path, search=tasks.Search(leaders=0))
     assert not any(t.params for t in result.trials)
     assert any(
         d.technique == "hyperparameter_tuning" and d.action == "defer"
@@ -107,7 +107,7 @@ def test_tuning_is_reproducible(binary_frame, tmp_path):
 
 def test_optuna_backend(binary_frame, tmp_path):
     pytest.importorskip("optuna")
-    search = tasks.Search(top_models=1, configs_per_model=6, optimizer="optuna")
+    search = tasks.Search(leaders=1, configurations=6, optimizer="optuna")
     result = run(binary_frame, tmp_path, search=search)
     assert any(t.params for t in result.trials) and result.state == "COMPLETED"
 

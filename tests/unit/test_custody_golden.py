@@ -59,7 +59,7 @@ def inventory(spec, task, frame):
 
 def grouped():
     spec = tasks.Config(
-        data=tasks.Dataset(uri="m", target="y", group_column="g"),
+        data=tasks.Dataset(uri="m", target="y", group="g"),
         validation=tasks.Validation(strategy="group", seed=5),
     )
     return inventory(spec, tasks.Task.BINARY, classification_frame())
@@ -67,7 +67,7 @@ def grouped():
 
 def temporal():
     spec = tasks.Config(
-        data=tasks.Dataset(uri="m", target="y", time_column="t"),
+        data=tasks.Dataset(uri="m", target="y", time="t"),
         validation=tasks.Validation(strategy="temporal", seed=5),
     )
     return inventory(spec, tasks.Task.BINARY, classification_frame())

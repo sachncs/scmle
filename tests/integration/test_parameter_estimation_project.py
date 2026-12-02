@@ -111,7 +111,7 @@ def test_project_run_persists_separate_estimation_evidence(tmp_path):
         )
     )
     assert declaration["enabled"] is True
-    assert declaration["project_config_hash"] == project.spec.config_hash()
+    assert declaration["project_config_hash"] == project.spec.digest()
     assert declaration["digest"] == (
         (result.directory / "parameter_estimation_declaration.lock")
         .read_text(encoding="utf-8")

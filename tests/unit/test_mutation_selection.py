@@ -34,7 +34,7 @@ def test_the_default_rule_is_described_exactly() -> None:
 
 def test_a_tolerance_counts_for_a_lower_is_better_metric(registry) -> None:
     trials = [trial("random_forest", 0.100), trial("decision_tree", 0.103)]
-    policy = selection.Averager(tasks.Selection(tie_tolerance=0.005))
+    policy = selection.Averager(tasks.Selection(tolerance=0.005))
     ranked = policy.rank(trials, metrics.CATALOG.metrics["rmse"], registry)
     assert [t.model for t in ranked] == ["decision_tree", "random_forest"]
 
@@ -51,9 +51,7 @@ def test_ties_prefer_the_default_strategy(registry) -> None:
 
 
 def test_a_tolerance_and_one_standard_error_are_described_exactly() -> None:
-    rule = tasks.Selection(
-        tie_tolerance=0.005, uncertainty="one_standard_error"
-    )
+    rule = tasks.Selection(tolerance=0.005, uncertainty="one_standard_error")
 
     assert selection.Averager.describe(rule) == (
         "best mean CV score; 0.005 ties -> simpler_model; scores within one "

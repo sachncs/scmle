@@ -137,7 +137,7 @@ class Examination(interface.Stage):
             The total seconds the diagnostics may use: a fixed share of the time
             budget (never less than the minimum), capped by the time left.
         """
-        budget = board.services.spec.resources.time_budget_seconds
+        budget = board.services.spec.resources.budget
         share = DIAGNOSTIC_BUDGET_SHARE * budget
         allowance = max(DIAGNOSTIC_MIN_SECONDS, share)
         governor = board.services.governor
@@ -192,7 +192,7 @@ class Examination(interface.Stage):
             board.services.spec.data,
             board.services.spec.validation.seed,
         )
-        fraction = board.services.spec.validation.test_fraction
+        fraction = board.services.spec.validation.test
         task = board.get(profiling.Partition).task
         labels, guesses, scores = [], [], []
         offset = 0
@@ -254,9 +254,7 @@ class Examination(interface.Stage):
         partition = board.get(profiling.Partition)
         if partition.task is not tasks.Task.UPLIFT:
             return None
-        arm = features[board.services.spec.data.treatment_column].to_numpy(
-            dtype=int
-        )
+        arm = features[board.services.spec.data.treatment].to_numpy(dtype=int)
         predicted = numpy.asarray(fitted.predict(features), dtype=float)
         rows, curve = uplift.qini_curve(outcome.to_numpy(float), arm, predicted)
         keep = numpy.unique(numpy.linspace(0, len(rows) - 1, 50).astype(int))

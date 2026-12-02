@@ -174,9 +174,7 @@ def test_stratified_splits_partition_rows_without_overlap(
     )
     spec = tasks.Config(
         data=tasks.Dataset(uri="m", target="y"),
-        validation=tasks.Validation(
-            folds=folds, test_fraction=test_fraction, seed=seed
-        ),
+        validation=tasks.Validation(folds=folds, test=test_fraction, seed=seed),
     )
     try:
         result = splitters.Splitter(spec, tasks.Task.BINARY).split(frame)

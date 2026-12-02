@@ -7,6 +7,7 @@ from typing import Literal
 
 import pandas
 
+from scmle.api import keywords
 from scmle.api.curator import Curator
 from scmle.api.estimation import declare
 from scmle.api.estimation import estimate
@@ -84,7 +85,7 @@ class Definition:
             new trials from starting (and allows in-process hooks).
         executor: `process` (default) or `ray`.
         address: Ray cluster to join (a local runtime if None).
-        memory_limit_gb: Hard memory cap per trial.
+        limit: Hard memory cap per trial, in GB.
         identifiers: Identifier columns excluded from features.
         group: Entity column that must not straddle splits.
         timestamp: Column ordering rows in time.
@@ -95,7 +96,7 @@ class Definition:
             the prediction is made, as an unlisted column is taken to be) or
             `outcome` (only once the outcome is). The leakage screen blocks
             a feature declared `outcome`.
-        time_as_feature: Also let the model use the time column as a feature
+        temporal: Also let the model use the time column as a feature
             (off by default; models must extrapolate in time).
         excluded: Other columns to ignore.
         unavailable: Columns known only after the outcome
@@ -113,7 +114,7 @@ class Definition:
             target is the time to the event or to censoring.
         query: For `task="ranking"`, the column identifying each
             row's query; the target is the relevance grade.
-        memory_budget_gb: Largest in-memory size of the dataset; a bigger
+        memory: Largest in-memory size of the dataset, in GB; a bigger
             Parquet / CSV file is streamed (see `Dataset`).
         training: `sample` or `stream` for a streamed file.
         treatment: For `task="uplift"`, the 0/1 column saying whether
@@ -154,9 +155,9 @@ class Definition:
         holdout: Share of rows locked away for the final test.
         seed: Random seed.
         search: Hyperparameter search settings; defaults to a small pruned
-            random search. Use `Search(top_models=0)` to disable tuning.
+            random search. Use `Search(leaders=0)` to disable tuning.
         strategies: Which data strategies to evaluate; defaults to all. Use
-            `Strategies(top_models=0)` to disable.
+            `Strategies(leaders=0)` to disable.
         models: Model names and families to exclude.
         ensemble: Stacking settings; `Stacking(size=0)` disables.
         graph: Declarative derived features (row-wise, fitted and
@@ -218,13 +219,13 @@ class Definition:
     enforcement: Literal["hard", "cooperative"] = "hard"
     executor: Literal["process", "ray"] = "process"
     address: str | None = None
-    memory_limit_gb: float = 8.0
+    limit: float = 8.0
     identifiers: list[str] | None = None
     group: str | None = None
     timestamp: str | None = None
     cutoff: str | None = None
     known: dict[str, Literal["prediction", "outcome"]] | None = None
-    time_as_feature: bool = False
+    temporal: bool = False
     excluded: list[str] | None = None
     unavailable: list[str] | None = None
     delays: dict[str, int] | None = None
@@ -232,7 +233,7 @@ class Definition:
     weight: str | None = None
     event: str | None = None
     query: str | None = None
-    memory_budget_gb: float | None = None
+    memory: float | None = None
     training: Literal["sample", "stream"] = "sample"
     treatment: str | None = None
     horizon: int | None = None
@@ -300,44 +301,40 @@ def describe(
         targets=[]
         if isinstance(definition.target, str)
         else list(definition.target),
-        id_columns=definition.identifiers or [],
-        group_column=definition.group,
-        time_column=definition.timestamp,
+        identifiers=definition.identifiers or [],
+        group=definition.group,
+        time=definition.timestamp,
         cutoff=definition.cutoff,
         known=definition.known or {},
-        time_as_feature=definition.time_as_feature,
-        excluded_columns=definition.excluded or [],
-        unavailable_at_prediction=definition.unavailable or [],
-        feature_delays=definition.delays or {},
-        sensitive_columns=definition.sensitive or [],
-        weight_column=definition.weight,
-        event_column=definition.event,
-        query_column=definition.query,
-        memory_budget_gb=definition.memory_budget_gb,
+        temporal=definition.temporal,
+        excluded=definition.excluded or [],
+        unavailable=definition.unavailable or [],
+        delays=definition.delays or {},
+        sensitive=definition.sensitive or [],
+        weight=definition.weight,
+        event=definition.event,
+        query=definition.query,
+        memory=definition.memory,
         training=definition.training,
-        treatment_column=definition.treatment,
+        treatment=definition.treatment,
         horizon=definition.horizon,
-        seasonal_period=definition.period,
-        forecast_lags=definition.lags or [],
-        forecast_windows=definition.windows or [],
-        forecast_calendar=definition.calendar or [],
-        text_encoding=definition.encoding,
-        embedding_model=definition.model,
-        ordinal_order=definition.order or [],
+        period=definition.period,
+        lags=definition.lags or [],
+        windows=definition.windows or [],
+        calendar=definition.calendar or [],
+        encoding=definition.encoding,
+        embedder=definition.model,
+        order=definition.order or [],
         unlabeled=definition.unlabeled,
-        reference_uri=definition.reference,
-        pseudo_label_confidence=definition.confidence,
-        monotonic_constraints=definition.constraints or {},
-        baseline_column=definition.baseline,
-        baseline_subject=definition.subject,
-        propensity_column=definition.propensity,
-        logged_action_column=definition.action,
-        ingest_plan=None
-        if definition.ingest is None
-        else str(definition.ingest),
-        framing_draft=(
-            None if definition.draft is None else str(definition.draft)
-        ),
+        reference=definition.reference,
+        confidence=definition.confidence,
+        monotonic=definition.constraints or {},
+        baseline=definition.baseline,
+        comparator=definition.subject,
+        propensity=definition.propensity,
+        action=definition.action,
+        ingest=None if definition.ingest is None else str(definition.ingest),
+        draft=(None if definition.draft is None else str(definition.draft)),
     )
 
 
@@ -359,36 +356,34 @@ def configure(
         metric=definition.metric,
         validation=tasks.Validation(
             strategy=definition.validation,
-            embargo_rows=definition.rows,
-            horizon_rows=definition.span,
-            window_rows=definition.window,
+            embargo=definition.rows,
+            horizon=definition.span,
+            window=definition.window,
             entities=definition.entities,
             folds=definition.folds,
-            test_fraction=definition.holdout,
+            test=definition.holdout,
             seed=definition.seed,
         ),
         resources=tasks.Resources(
-            time_budget_seconds=definition.budget,
+            budget=definition.budget,
             workers=definition.workers,
             enforcement=definition.enforcement,
             executor=definition.executor,
-            cluster_address=definition.address,
-            memory_limit_gb=definition.memory_limit_gb,
+            cluster=definition.address,
+            memory=definition.limit,
         ),
         search=definition.search or tasks.Search(),
         strategies=definition.strategies or tasks.Strategies(),
         models=definition.models or tasks.Candidates(),
         ensemble=definition.ensemble or tasks.Stacking(),
-        feature_graph=definition.graph or tasks.Derivation(),
+        derivation=definition.graph or tasks.Derivation(),
         selection=definition.selection or tasks.Selection(),
         decision=definition.decision or tasks.Threshold(),
         fairness=definition.fairness or tasks.Parity(),
         problem=definition.problem or tasks.Problem(),
-        leakage_policy=definition.leakage,
-        charter_path=None
-        if definition.charter is None
-        else str(definition.charter),
-        leakage_attestations=(
+        leakage=definition.leakage,
+        charter=None if definition.charter is None else str(definition.charter),
+        attestations=(
             None
             if definition.attestations is None
             else str(definition.attestations)
@@ -396,8 +391,8 @@ def configure(
     )
 
 
-@dataclasses.dataclass(eq=False, repr=False)
-class Project(Definition):
+@dataclasses.dataclass(eq=False, repr=False, init=False)
+class Project(keywords.Compatibility, Definition):
     """A declarative ML project over a tabular dataset.
 
     The constructor takes the attributes of `Definition` as its arguments.
@@ -412,7 +407,7 @@ class Project(Definition):
         """Builds the specification and the orchestrator.
 
         Raises:
-            ConfigError: If only one of `estimand` and `estimation_policy` is
+            ConfigError: If only one of `estimand` and `policy` is
                 given.
         """
         frame = (
@@ -530,7 +525,7 @@ class Project(Definition):
         if self.estimand is None or self.policy is None:
             raise errors.ConfigError(
                 "parameter estimation is disabled: declare both estimand "
-                "and estimation_policy explicitly"
+                "and policy explicitly"
             )
         try:
             return estimate(
@@ -583,7 +578,7 @@ class Project(Definition):
         )
         estimand, policy = restore(
             run_path,
-            orchestrator.spec.config_hash(),
+            orchestrator.spec.digest(),
         )
         estimation = None
         if estimand is not None and policy is not None:
@@ -617,7 +612,7 @@ class Project(Definition):
         )
         estimand, policy = restore(
             original,
-            orchestrator.spec.config_hash(),
+            orchestrator.spec.digest(),
         )
         estimation = None
         declaration = declare(estimand, policy)

@@ -390,7 +390,7 @@ class Runner:
             folds=self.folds,
             threadcap=governor.threadcap,
             ceiling=governor.deadline(),
-            memory=board.services.spec.resources.memory_limit_gb,
+            memory=board.services.spec.resources.memory,
             weighted=bool(
                 board.services.spec.selection.weighted
                 and self.plan.weight_column

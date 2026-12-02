@@ -26,7 +26,7 @@ def run(frame, tmp_path, **kwargs):
         "y",
         budget=300,
         directory=tmp_path,
-        models=tasks.Candidates(exclude_families=["deep_learning"]),
+        models=tasks.Candidates(families=["deep_learning"]),
         **kwargs,
     ).run()
 

@@ -103,7 +103,7 @@ def campaign(rows=400, seed=0):
 def portray(frame, cutoff=None, budget=600):
     spec = tasks.Config(
         data=tasks.Dataset(uri="m", target="y", cutoff=cutoff),
-        resources=tasks.Resources(time_budget_seconds=budget),
+        resources=tasks.Resources(budget=budget),
     )
     manifest = tabular.manifested(frame, "y")
     return profiler.Profiler(spec).profile(

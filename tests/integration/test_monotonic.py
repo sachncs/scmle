@@ -41,7 +41,7 @@ def test_constrained_predictions_never_fall_as_the_feature_rises(tmp_path):
         noisy_frame(),
         tmp_path,
         constraints={"missed": 1},
-        models=tasks.Candidates(exclude_families=["deep_learning"]),
+        models=tasks.Candidates(families=["deep_learning"]),
     )
 
     curve = sweep(result)
@@ -91,9 +91,7 @@ def test_constraints_on_unusable_columns_or_multiclass_tasks_are_refused(
         support.make_project(noisy_frame(), "y", constraints={"nope": 1}).plan()
     with pytest.raises(ValueError, match=r"\+1 or -1"):
         tasks.Config(
-            data=tasks.Dataset(
-                uri="m", target="y", monotonic_constraints={"a": 2}
-            )
+            data=tasks.Dataset(uri="m", target="y", monotonic={"a": 2})
         )
     multi = noisy_frame()
     multi["y"] = pandas.cut(multi.missed, 3, labels=False)

@@ -99,18 +99,18 @@ class Averager(Selector):
             A sentence describing the tie tolerance, tie-breaker and
             uncertainty handling of `rule`.
         """
-        tie = f"{rule.tie_tolerance:g}" if rule.tie_tolerance else "exact"
+        tie = f"{rule.tolerance:g}" if rule.tolerance else "exact"
         noise = {
             "one_standard_error": (
                 "; scores within one standard error of the best are ties"
             ),
             "bayesian": (
                 "; candidates are ties unless the best is better with "
-                f"probability >= {rule.bayesian_confidence:g}"
+                f"probability >= {rule.credibility:g}"
             ),
         }.get(rule.uncertainty, "")
         return (
-            f"best mean CV score; {tie} ties -> {rule.tie_breaker}{noise}; "
+            f"best mean CV score; {tie} ties -> {rule.tiebreaker}{noise}; "
             "dummy baseline excluded when other models ran"
         )
 
@@ -147,7 +147,7 @@ class Averager(Selector):
             [sign * s for s in other.folds],
             rope=self.rule.rope,
         )
-        return verdict.superior < self.rule.bayesian_confidence
+        return verdict.superior < self.rule.credibility
 
     def rank(
         self,
@@ -187,7 +187,7 @@ class Averager(Selector):
             plain = trial.strategy == experiments.DEFAULT_STRATEGY
             ordering = (
                 (round(trial.deviation, SCORE_PRECISION),)
-                if self.rule.tie_breaker == "lower_variance"
+                if self.rule.tiebreaker == "lower_variance"
                 else ()
             )
             return (
@@ -202,7 +202,7 @@ class Averager(Selector):
         ordered = sorted(pool, key=lambda t: (*merit(t), *tiebreak(t)))
         best = ordered[0]
         folds = max(len(best.folds), 1)
-        tolerance = self.rule.tie_tolerance
+        tolerance = self.rule.tolerance
         if self.rule.uncertainty == "one_standard_error":
             tolerance = max(tolerance, best.deviation / math.sqrt(folds))
         tied = [

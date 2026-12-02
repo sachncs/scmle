@@ -89,7 +89,7 @@ def context(seconds=100.0, folds=5, package=0.0, budget=60):
         services=types.SimpleNamespace(
             governor=Governor(seconds, package),
             spec=types.SimpleNamespace(
-                resources=types.SimpleNamespace(time_budget_seconds=budget)
+                resources=types.SimpleNamespace(budget=budget)
             ),
             clock=services.Clock(),
         ),
@@ -326,13 +326,11 @@ def test_coverage_on_confirmation_needs_a_confirmatory_block():
 
 def test_without_a_charter_there_are_no_slices_or_decision_layer():
     board = types.SimpleNamespace(
-        services=types.SimpleNamespace(
-            spec=types.SimpleNamespace(charter_path=None)
-        )
+        services=types.SimpleNamespace(spec=types.SimpleNamespace(charter=None))
     )
     assert scoring.slicers(board) == ()
     assert scoring.decisional(board) is None
-    board.services.spec.charter_path = ""
+    board.services.spec.charter = ""
     assert scoring.slicers(board) == ()
 
 
@@ -348,23 +346,23 @@ def test_no_threshold_is_chosen_outside_binary_tasks():
         {profiling.Partition: partition},
         services=types.SimpleNamespace(
             spec=types.SimpleNamespace(
-                decision=types.SimpleNamespace(threshold_objective="f1"),
-                charter_path=None,
+                decision=types.SimpleNamespace(objective="f1"),
+                charter=None,
             )
         ),
     )
     fitted = object()
     assert scoring.choose(board, fitted) == (fitted, None)
     partition.task = tasks.Task.BINARY
-    board.services.spec.decision.threshold_objective = "none"
+    board.services.spec.decision.objective = "none"
     assert scoring.choose(board, fitted) == (fitted, None)
 
 
 def test_the_threshold_search_is_skipped_on_record_when_late():
     board = context(seconds=1.0, package=0.5)
     board.services.spec = types.SimpleNamespace(
-        decision=types.SimpleNamespace(threshold_objective="f1"),
-        charter_path=None,
+        decision=types.SimpleNamespace(objective="f1"),
+        charter=None,
     )
     board.made[profiling.Partition].task = tasks.Task.BINARY
     board.made[selecting.Choice] = types.SimpleNamespace(
@@ -377,9 +375,7 @@ def test_the_threshold_search_is_skipped_on_record_when_late():
 
 def test_appraise_needs_a_chartered_rule():
     board = types.SimpleNamespace(
-        services=types.SimpleNamespace(
-            spec=types.SimpleNamespace(charter_path=None)
-        )
+        services=types.SimpleNamespace(spec=types.SimpleNamespace(charter=None))
     )
     assert scoring.appraise(board, None, None, None, {"f11": {}}) is None
 
@@ -424,8 +420,8 @@ def test_a_charter_run_hands_its_reuse_session_to_the_confirmation(
         {exploration.Custody: custody},
         services=types.SimpleNamespace(
             spec=types.SimpleNamespace(
-                confirmation_rule="by",
-                confirmation_failure_policy="unconfirmed",
+                confirmation="by",
+                failure="unconfirmed",
             ),
             store=None,
         ),
@@ -525,15 +521,12 @@ def test_select_adds_the_rows_set_aside_as_unseen(monkeypatch):
 
 
 def test_attested_loads_nothing_unless_named():
-    assert (
-        admission.attested(types.SimpleNamespace(leakage_attestations=None))
-        == ()
-    )
+    assert admission.attested(types.SimpleNamespace(attestations=None)) == ()
 
 
 def test_attested_explains_an_invalid_file(tmp_path):
     (tmp_path / "a.json").write_text("{", encoding="utf-8")
-    spec = types.SimpleNamespace(leakage_attestations=str(tmp_path / "a.json"))
+    spec = types.SimpleNamespace(attestations=str(tmp_path / "a.json"))
     with pytest.raises(
         errors.ConfigError, match="invalid leakage attestations"
     ):
@@ -622,5 +615,5 @@ def test_reporting_reads_a_declared_column_as_floats():
 
 def test_graft_leaves_a_profile_without_a_graph_alone():
     profile = types.SimpleNamespace(plan=plan())
-    spec = types.SimpleNamespace(feature_graph=types.SimpleNamespace(nodes=()))
+    spec = types.SimpleNamespace(derivation=types.SimpleNamespace(nodes=()))
     assert surveying.graft(spec, profile) is profile

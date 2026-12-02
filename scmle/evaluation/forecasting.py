@@ -322,13 +322,13 @@ def contenders(spec: tasks.Config) -> list[families.Forecaster]:
         InputError: If a lag, window or period is out of range.
     """
     data = spec.data
-    period = data.seasonal_period
+    period = data.period
     return [
         families.Seasonal(period),
         families.Smoothing(),
         families.Boosted(
-            lags=data.forecast_lags or families.LAGS,
-            windows=data.forecast_windows or families.WINDOWS,
+            lags=data.lags or families.LAGS,
+            windows=data.windows or families.WINDOWS,
             period=period,
             seed=spec.validation.seed,
         ),
@@ -351,7 +351,7 @@ def spacing(spec: tasks.Config, built: Panel) -> int | None:
         `horizon_rows // series` (at least 1), or None (one horizon) when
         `horizon_rows` is not set.
     """
-    rows = spec.validation.horizon_rows
+    rows = spec.validation.horizon
     if rows is None:
         return None
     return max(1, rows // max(1, len(built.series())))
@@ -361,7 +361,7 @@ def run(spec: tasks.Config, frame: pandas.DataFrame) -> Backtest:
     """Backtests the forecast families a project configuration describes.
 
     The panel is `data.group_column` (entities), `data.time_column` and the
-    value (`data.value_column`, else the target) of the raw table, before
+    value (`data.value`, else the target) of the raw table, before
     the future-value targets are added. The families are `contenders`; the
     `validation.folds` origins are `spacing` apart (one horizon when
     `validation.horizon_rows` is not set).
@@ -380,17 +380,17 @@ def run(spec: tasks.Config, frame: pandas.DataFrame) -> Backtest:
             family to learn from the history before an origin.
     """
     data = spec.data
-    if not data.time_column or data.horizon is None:
+    if not data.time or data.horizon is None:
         raise errors.InputError(
             "a forecast backtest needs data.time_column and data.horizon"
         )
-    value = data.value_column or data.target
-    built = Panel.build(frame, data.time_column, value, data.group_column)
+    value = data.value or data.target
+    built = Panel.build(frame, data.time, value, data.group)
     return backtest(
         built,
         data.horizon,
         contenders(spec),
         count=spec.validation.folds,
         stride=spacing(spec, built),
-        period=data.seasonal_period,
+        period=data.period,
     )

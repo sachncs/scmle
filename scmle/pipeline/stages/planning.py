@@ -94,7 +94,7 @@ def devise(
                 capabilities.Status.SUPPORTED,
                 capabilities.Status.EXPERIMENTAL,
             }
-            if model_name in board.services.spec.models.experimental_models
+            if model_name in board.services.spec.models.experimental
             else None
         )
         try:

@@ -143,7 +143,7 @@ class Strata(splitters.splits.Group):
                 that keep every class.
         """
         super().partition(frame)
-        column = str(self.data.group_column)
+        column = str(self.data.group)
         groups = frame[column].astype(str).to_numpy()
         folds = self.validation.folds
         strata = (
@@ -154,7 +154,7 @@ class Strata(splitters.splits.Group):
         test = curation.allocate(
             set(groups),
             0.0,
-            self.validation.test_fraction,
+            self.validation.test,
             self.validation.seed,
             strata,
         )[1]
@@ -315,7 +315,7 @@ class Cohorts(splitters.Splitter):
         if (
             self.kind.role != "time"
             or KEY not in frame.columns
-            or spec.data.time_column
+            or spec.data.time
         ):
             return spec, []
         notes = []
@@ -326,7 +326,7 @@ class Cohorts(splitters.Splitter):
                 "split: the latest rows are held out"
             )
             validation = validation.model_copy(update={"strategy": "temporal"})
-        data = spec.data.model_copy(update={"time_column": KEY})
+        data = spec.data.model_copy(update={"time": KEY})
         return spec.model_copy(
             update={"data": data, "validation": validation}
         ), notes
@@ -350,14 +350,12 @@ class Cohorts(splitters.Splitter):
         spec, notes = self.order(frame)
         data = spec.data
         strategy = spec.validation.strategy
-        timed = strategy in TIMED or (strategy == "auto" and data.time_column)
+        timed = strategy in TIMED or (strategy == "auto" and data.time)
         keys: list[Sequence[Any]] = []
-        if KEY in frame.columns and data.time_column != KEY:
+        if KEY in frame.columns and data.time != KEY:
             keys.append(frame[KEY].tolist())
-        if data.group_column and (
-            not timed or spec.validation.entities == "unseen"
-        ):
-            keys.append(frame[data.group_column].tolist())
+        if data.group and (not timed or spec.validation.entities == "unseen"):
+            keys.append(frame[data.group].tolist())
         blocks, note = self.kind.places(spec, self.task, frame, bool(timed))
         if note:
             notes.append(note)
@@ -373,7 +371,7 @@ class Cohorts(splitters.Splitter):
         )
         rows = (
             frame
-            if data.time_column == KEY
+            if data.time == KEY
             else frame.drop(columns=[KEY], errors="ignore")
         )
         plain = splitters.Splitter(spec, self.task)
@@ -405,7 +403,7 @@ class Cohorts(splitters.Splitter):
         Returns:
             The split, without the cohort column.
         """
-        data = spec.data.model_copy(update={"group_column": KEY})
+        data = spec.data.model_copy(update={"group": KEY})
         validation = spec.validation.model_copy(update={"strategy": "group"})
         grouped = spec.model_copy(
             update={"data": data, "validation": validation}

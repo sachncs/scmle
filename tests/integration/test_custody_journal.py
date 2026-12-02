@@ -39,7 +39,7 @@ def rehash(run):
     path = run / "parameter_estimation_declaration.json"
     record = json.loads(path.read_text(encoding="utf-8"))
     record.pop("digest", None)
-    record["project_config_hash"] = config.config_hash()
+    record["project_config_hash"] = config.digest()
     digest = hashlib.sha256(
         json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()

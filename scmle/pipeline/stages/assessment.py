@@ -285,7 +285,7 @@ class Assessment(summary.Summary):
                 features,
                 target,
                 unlabeled,
-                board.services.spec.data.pseudo_label_confidence,
+                board.services.spec.data.confidence,
             )[0]
         board.journal.emit(
             "model.shipped",
@@ -310,7 +310,7 @@ class Assessment(summary.Summary):
             The reason: a charter governs the run, training was streamed, or
             the refit would not end before the packaging reserve.
         """
-        if board.services.spec.charter_path is not None:
+        if board.services.spec.charter is not None:
             return "a charter governs the run"
         if (
             board.get(ingestion.Intake).stream is not None
@@ -353,7 +353,7 @@ class Assessment(summary.Summary):
         locked.bind(binding)
         features, target = locked.open(locked.mint(), binding)
         if (
-            board.services.spec.data.weight_column == tasks.FAIRNESS_WEIGHT
+            board.services.spec.data.weight == tasks.FAIRNESS_WEIGHT
             and tasks.FAIRNESS_WEIGHT not in features
         ):
             # Reweighing weights development rows only; locked rows carry a

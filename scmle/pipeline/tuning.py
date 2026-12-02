@@ -83,7 +83,7 @@ class Tuner(hyperband.Hyperband):
             tunable = registry.get(trial.model).space is not None
             if tunable and trial.model not in chosen:
                 chosen[trial.model] = trial.strategy
-        return list(chosen.items())[: self.search.top_models]
+        return list(chosen.items())[: self.search.leaders]
 
     def tune(self, screened: list[experiments.Trial]) -> None:
         """Searches the most promising candidates; results go to the board.
@@ -91,7 +91,7 @@ class Tuner(hyperband.Hyperband):
         Args:
             screened: Default-configuration trials from earlier steps.
         """
-        if self.search.top_models == 0:
+        if self.search.leaders == 0:
             return
         for index, (name, strategy) in enumerate(self.shortlist(screened)):
             self.optimize(name, strategy, index)
@@ -120,9 +120,9 @@ class Tuner(hyperband.Hyperband):
             self.hyperband(name, strategy, optimizer)
             return
         batch_size = max(
-            hyperband.MIN_BATCH, math.ceil(search.configs_per_model / 3)
+            hyperband.MIN_BATCH, math.ceil(search.configurations / 3)
         )
-        remaining = search.configs_per_model
+        remaining = search.configurations
         while remaining > 0:
             reason = board.services.governor.skip(first=False)
             if reason:
@@ -203,7 +203,7 @@ class Tuner(hyperband.Hyperband):
             dropping the configured prune fraction.
         """
         ok = [t for t in first_rung if t.status is experiments.Termination.OK]
-        keep = max(1, math.ceil(len(ok) * (1 - self.search.prune_fraction)))
+        keep = max(1, math.ceil(len(ok) * (1 - self.search.discard)))
         sign = 1 if self.metric.maximize else -1
         ranked = sorted(ok, key=lambda t: -sign * t.score)
         return {t.identifier for t in ranked[:keep]}

@@ -194,8 +194,8 @@ class Orchestrator:
         declare(store, parameter_estimation_declaration, self.spec)
         store.write("config.json", json.loads(self.spec.canonize()))
         store.write_text("environment.lock", lock())
-        journal.Journal.locate(store.directory).start(self.spec.config_hash())
-        docket = archive.Directory(store.directory, self.spec.config_hash())
+        journal.Journal.locate(store.directory).start(self.spec.digest())
+        docket = archive.Directory(store.directory, self.spec.digest())
         with logs.bind(run=store.run):
             return self.execute(store, approved, docket, "run created")
 
@@ -321,7 +321,7 @@ class Orchestrator:
         """
         log = events.Log(store.path("events.jsonl"))
         tracker = enlist(self.tracker, store, self.spec, log)
-        machine = state.Tracker(store.run, log, self.spec.config_hash(), reason)
+        machine = state.Tracker(store.run, log, self.spec.digest(), reason)
         board = self.start(
             store=store,
             log=log,
@@ -374,7 +374,7 @@ def enlist(
         store.directory.parent / "experiments.sqlite"
     )
     tracker.commence(
-        store.run, spec.config_hash(), str(store.directory), events.stamp()
+        store.run, spec.digest(), str(store.directory), events.stamp()
     )
     tracker.revise(store.run, config_json=spec.canonize())
     log.listeners.append(functools.partial(tracker.listen, store.run))
@@ -443,7 +443,7 @@ def declare(
         declaration or {"schema_version": 1, "enabled": False}
     )
     body.pop("digest", None)
-    body["project_config_hash"] = spec.config_hash()
+    body["project_config_hash"] = spec.digest()
     digest = hashlib.sha256(
         json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()

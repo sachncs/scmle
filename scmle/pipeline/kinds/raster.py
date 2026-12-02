@@ -186,7 +186,7 @@ class Raster(media.Media):
         Returns:
             The tiles' blocks.
         """
-        return [blocks(traces, spec.validation.test_fraction)]
+        return [blocks(traces, spec.validation.test)]
 
 
 RASTER = Raster()

@@ -84,7 +84,7 @@ def test_inspect_applies_the_thread_cap(monkeypatch):
 def portrait(frame, budget=1800, cpu=None):
     spec = tasks.Config(
         data=tasks.Dataset(uri="m", target="y"),
-        resources=tasks.Resources(time_budget_seconds=budget, cpu_limit=cpu),
+        resources=tasks.Resources(budget=budget, cpu=cpu),
     )
     manifest = tabular.manifested(frame, "y")
     return spec, profiler.Profiler(spec).profile(

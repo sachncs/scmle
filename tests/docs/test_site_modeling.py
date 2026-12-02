@@ -12,7 +12,7 @@ def situation(budget):
     """Planning facts for a small binary table under a time budget."""
     spec = tasks.Config(
         data=tasks.Dataset(uri="x.csv", target="y"),
-        resources=tasks.Resources(time_budget_seconds=budget),
+        resources=tasks.Resources(budget=budget),
     )
     profile = types.SimpleNamespace(
         manifest=types.SimpleNamespace(rows=569),

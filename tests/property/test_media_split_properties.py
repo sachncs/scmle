@@ -99,8 +99,8 @@ def test_no_copy_edited_copy_or_group_is_on_both_sides(
     data = tasks.Dataset(
         uri="<in-memory>",
         target="y",
-        group_column="group" if declared else None,
-        time_column="when" if strategy == "temporal" else None,
+        group="group" if declared else None,
+        time="when" if strategy == "temporal" else None,
     )
     validation = tasks.Validation(
         strategy=strategy,
@@ -152,7 +152,7 @@ def test_too_few_cohorts_for_the_folds_is_blocked():
     frame = draw(3, 12, 30, 12)[0]
     frame["group"] = "one"
     spec = tasks.Config(
-        data=tasks.Dataset(uri="<in-memory>", target="y", group_column="group"),
+        data=tasks.Dataset(uri="<in-memory>", target="y", group="group"),
     )
     with pytest.raises(errors.BlockedError, match="groups"):
         divide(spec, frame)

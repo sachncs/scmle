@@ -53,8 +53,8 @@ class Documentation(releasing.Releasing):
             digest=manifest.digests["data"],
         )
         feature_graph = explanations.Lineage(
-            version=board.services.spec.feature_graph.version,
-            fingerprint=board.services.spec.feature_graph.fingerprint(),
+            version=board.services.spec.derivation.version,
+            fingerprint=board.services.spec.derivation.fingerprint(),
         )
         diagnostics_by_name = {
             diagnostic.name: diagnostic
@@ -188,7 +188,7 @@ class Documentation(releasing.Releasing):
             "schema_version": 1,
             "run_id": store.run,
             "software_version": scmle.__version__,
-            "config_hash": board.services.spec.config_hash(),
+            "config_hash": board.services.spec.digest(),
             "dataset": {
                 "snapshot_id": manifest.snapshot or manifest.digests["data"],
                 "dataset_id": manifest.identifier,

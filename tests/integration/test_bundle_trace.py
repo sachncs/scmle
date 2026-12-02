@@ -15,7 +15,7 @@ def test_the_bundle_names_the_seed_configuration_data_and_split(tmp_path):
     dataset = json.loads((run / "dataset_manifest.json").read_text("utf-8"))
 
     assert info.seed == project.spec.validation.seed
-    assert info.configuration == project.spec.config_hash()
+    assert info.configuration == project.spec.digest()
     assert info.dataset == dataset["digests"]["data"]
     assert info.split == evaluation["digests"]["split"]
     assert info.commit and info.threads

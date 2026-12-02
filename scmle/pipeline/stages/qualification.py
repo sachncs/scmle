@@ -135,9 +135,7 @@ class Qualification(screening.Screening):
         candidates = [*plan.numeric, *plan.categorical]
         codes = explore.vectorize(view.target, task.classification)
         kind = explore.classify(view.target, task.classification)
-        reference = (
-            tabular.read(data.reference_uri) if data.reference_uri else None
-        )
+        reference = tabular.read(data.reference) if data.reference else None
         rules = charter.rules
         found = scmle.assurance.robustness.qualify.run(
             view.features,
@@ -147,13 +145,11 @@ class Qualification(screening.Screening):
             choices=charter.multiverse,
             seed=charter.seed,
             permutations=charter.budget.permutations,
-            strata=governed.stratify(
-                view.features, data.group_column, data.time_column
-            ),
+            strata=governed.stratify(view.features, data.group, data.time),
             reference=reference,
             candidates=candidates,
-            sensitive=tuple(data.sensitive_columns),
-            temporal=bool(data.time_column),
+            sensitive=tuple(data.sensitive),
+            temporal=bool(data.time),
             rule=(
                 scmle.assurance.robustness.stability.DEFAULT_RULE
                 if rules is None
@@ -162,7 +158,7 @@ class Qualification(screening.Screening):
                 )
             ),
         )
-        drift = periods.assess(view.features, data.time_column, candidates)
+        drift = periods.assess(view.features, data.time, candidates)
         return dataclasses.replace(found, drift=drift)
 
     def assess(

@@ -85,7 +85,7 @@ def test_a_geojson_file_runs_through_the_shared_engine(
         budget=60,
         modality="geospatial",
         enforcement="cooperative",
-        models=tasks.Candidates(experimental_models=accepted(task)),
+        models=tasks.Candidates(experimental=accepted(task)),
         directory=str(tmp_path / "runs"),
     ).run()
     folder = result.directory

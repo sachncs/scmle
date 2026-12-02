@@ -242,18 +242,18 @@ class Profiling(impounding.Impounding):
         split = kind.constrain(board.services.spec, task).split(frame)
         data = board.services.spec.data
         seasonal = None
-        if task is tasks.Task.FORECAST and data.seasonal_period:
+        if task is tasks.Task.FORECAST and data.period:
             # Computed now: under hard isolation the frame held afterwards has
             # no locked rows, but the seasonal baseline needs their history.
             seasonal = backtest.repeat(
                 frame,
                 numpy.asarray(split.manifest.test),
-                data.value_column or "",
-                data.group_column,
+                data.value or "",
+                data.group,
                 len(data.targets),
-                data.seasonal_period,
+                data.period,
             )
-        chartered = bool(board.services.spec.charter_path)
+        chartered = bool(board.services.spec.charter)
         if chartered:
             custody = self.sequester(board, task, frame, split)
             custody.apply(board)  # from here `Board.close` closes the vault

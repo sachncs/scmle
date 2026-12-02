@@ -175,12 +175,12 @@ def configured(**validation):
         data=tasks.Dataset(
             uri="m",
             target="sales",
-            time_column="day",
-            group_column="store",
+            time="day",
+            group="store",
             horizon=3,
-            seasonal_period=7,
-            forecast_lags=[1, 7],
-            forecast_windows=[7],
+            period=7,
+            lags=[1, 7],
+            windows=[7],
         ),
         validation=tasks.Validation(strategy="rolling", seed=1, **validation),
     )
@@ -244,7 +244,7 @@ def test_horizon_rows_space_the_origins_in_time_points_per_series():
 
 def test_a_project_without_a_horizon_is_refused():
     spec = tasks.Config(
-        data=tasks.Dataset(uri="m", target="sales", time_column="day"),
+        data=tasks.Dataset(uri="m", target="sales", time="day"),
     )
     with pytest.raises(errors.InputError, match=r"data\.horizon"):
         forecasting.run(spec, stores())

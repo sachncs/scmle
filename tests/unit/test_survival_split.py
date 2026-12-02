@@ -11,7 +11,7 @@ from scmle.data.splitting import splitters
 
 def spec():
     return tasks.Config(
-        data=tasks.Dataset(uri="x", target="time", event_column="event"),
+        data=tasks.Dataset(uri="x", target="time", event="event"),
         task="survival",
     )
 

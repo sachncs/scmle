@@ -201,8 +201,9 @@ def configure(options: Mapping[str, Any]) -> dict[str, Any]:
     for name, kind in SECTIONS.items():
         if isinstance(converted.get(name), Mapping):
             converted[name] = kind(**converted[name])
-    if "derivation" in converted:
-        converted["feature_graph"] = converted.pop("derivation")
+    for name in ("derivation", "feature_graph"):
+        if name in converted:
+            converted["graph"] = converted.pop(name)
     return converted
 
 

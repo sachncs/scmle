@@ -150,14 +150,14 @@ class Ingest(interface.Stage):
             the graph has no nodes.
         """
         data = board.services.spec.data
-        graph = board.services.spec.feature_graph
+        graph = board.services.spec.derivation
         if not graph.nodes:
             return frame
         feature_graph.validate(graph, set(frame.columns), data)
         ordered = feature_graph.segregate(graph)[0]
-        frame = feature_graph.Temporal(
-            ordered, data.group_column, data.time_column
-        ).apply(frame)
+        frame = feature_graph.Temporal(ordered, data.group, data.time).apply(
+            frame
+        )
         board.journal.emit(
             "features.graph",
             f"feature graph v{graph.version} {graph.fingerprint()}",

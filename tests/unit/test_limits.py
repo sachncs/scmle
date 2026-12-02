@@ -16,24 +16,24 @@ def governor(**kwargs):
 
 
 def test_cpu_limit_caps_workers_and_splits_threads():
-    assert governor(workers=8, cpu_limit=2).workers == 2
-    assert governor(workers=2, cpu_limit=8).workers == 2
-    assert governor(workers=4, cpu_limit=8).threadcap == 2
+    assert governor(workers=8, cpu=2).workers == 2
+    assert governor(workers=2, cpu=8).workers == 2
+    assert governor(workers=4, cpu=8).threadcap == 2
     assert governor(workers=4).threadcap == 1
     assert governor(workers=1).threadcap is None
-    assert governor(workers=1, cpu_limit=3).threadcap == 3
+    assert governor(workers=1, cpu=3).threadcap == 3
 
 
 def test_the_trial_window_and_memory_gate_trials(monkeypatch):
     # Enforces README.md:157. Time applies to the first trial too (the run
     # was admitted only if one fits); memory spares it so a result exists.
     tight = limits.Governor(
-        tasks.Resources(time_budget_seconds=1),
+        tasks.Resources(budget=1),
         started=time.monotonic() - 5,
     )
     assert "trial window" in tight.skip(first=True)
     assert "trial window" in tight.skip(first=False)
-    roomy = governor(time_budget_seconds=1000)
+    roomy = governor(budget=1000)
     assert roomy.skip(first=False) is None
     monkeypatch.setattr(limits, "watermark", lambda: 99.0)
     assert "memory limit" in roomy.skip(first=False)
@@ -48,7 +48,7 @@ def test_report_states_enforcement_honestly(monkeypatch):
     # Enforces docs/ARCHITECTURE.md:90.
     # Enforces README.md:157.
     monkeypatch.setattr(limits, "watermark", lambda: 1.5)
-    report = governor(workers=4, cpu_limit=2, memory_limit_gb=1.0).report()
+    report = governor(workers=4, cpu=2, memory=1.0).report()
     assert (
         report["cpu"]["workers"] == 2
         and "capped" in report["cpu"]["enforcement"]
@@ -62,9 +62,7 @@ def test_report_states_enforcement_honestly(monkeypatch):
 
 def test_until_splits_the_budget_into_a_trial_window_and_a_finish():
     started = time.monotonic()
-    timed = limits.Governor(
-        tasks.Resources(time_budget_seconds=100), started=started
-    )
+    timed = limits.Governor(tasks.Resources(budget=100), started=started)
     timed.reserve.parts = {"refit": 10.0, "diagnostics": 6.0, "package": 4.0}
     assert timed.until("finish") == started + 100
     assert timed.until("trials") == started + 80
@@ -74,14 +72,10 @@ def test_until_splits_the_budget_into_a_trial_window_and_a_finish():
 
 def test_a_trial_ceiling_ends_at_the_trial_window_with_no_grace():
     started = time.monotonic()
-    timed = limits.Governor(
-        tasks.Resources(time_budget_seconds=100), started=started
-    )
+    timed = limits.Governor(tasks.Resources(budget=100), started=started)
     timed.reserve.parts = {"refit": 30.0}
     assert 69 < timed.deadline() <= 70
-    late = limits.Governor(
-        tasks.Resources(time_budget_seconds=10), time.monotonic() - 100
-    )
+    late = limits.Governor(tasks.Resources(budget=10), time.monotonic() - 100)
     assert late.deadline() == 0.0
     assert "trial window" in late.skip(first=True)
     assert not hasattr(limits, "GRACE_SHARE")
@@ -126,7 +120,7 @@ def test_a_run_that_cannot_fit_is_refused_with_the_smallest_budget():
 
 
 def test_overdue_says_why_work_cannot_end_before_the_finish():
-    timed = limits.Governor(tasks.Resources(time_budget_seconds=100))
+    timed = limits.Governor(tasks.Resources(budget=100))
     assert timed.overdue(10.0) is None
     assert "before the run's end" in timed.overdue(200.0)
     assert "before the run's end" in timed.overdue(60.0, keep=50.0)

@@ -101,7 +101,7 @@ class Geospatial(rows.Rows):
         """
         data = spec.data
         path = pathlib.Path(data.uri)
-        budget = data.memory_budget_gb
+        budget = data.memory
         if (
             budget is not None
             and path.is_file()

@@ -30,7 +30,7 @@ def test_backend_factory_and_validation():
 
 
 def test_parallel_run_matches_sequential_run(binary_frame, tmp_path):
-    search = tasks.Search(top_models=1, configs_per_model=4)
+    search = tasks.Search(leaders=1, configurations=4)
 
     def run(workers):
         return support.make_project(
@@ -63,8 +63,6 @@ def test_parallel_run_matches_sequential_run(binary_frame, tmp_path):
 
 
 def test_workers_participate_in_the_config_hash(binary_frame):
-    one = scmle.api.project.Project(binary_frame, "y").spec.config_hash()
-    two = scmle.api.project.Project(
-        binary_frame, "y", workers=2
-    ).spec.config_hash()
+    one = scmle.api.project.Project(binary_frame, "y").spec.digest()
+    two = scmle.api.project.Project(binary_frame, "y", workers=2).spec.digest()
     assert one != two

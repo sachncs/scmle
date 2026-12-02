@@ -69,7 +69,7 @@ def rows(missing=0):
 def config(**data):
     return tasks.Config(
         data=tasks.Dataset(uri="memory.csv", target="y", **data),
-        resources=tasks.Resources(time_budget_seconds=600),
+        resources=tasks.Resources(budget=600),
     )
 
 
@@ -181,11 +181,9 @@ def test_an_ordinal_target_is_resolved_to_ranks():
         frame["a"], [-numpy.inf, -0.5, 0.5, numpy.inf], labels=LEVELS
     ).astype(str)
     spec = tasks.Config(
-        data=tasks.Dataset(
-            uri="memory.csv", target="y", ordinal_order=list(LEVELS)
-        ),
+        data=tasks.Dataset(uri="memory.csv", target="y", order=list(LEVELS)),
         task="ordinal",
-        resources=tasks.Resources(time_budget_seconds=600),
+        resources=tasks.Resources(budget=600),
     )
     board = start(frame, spec)
     intake = ingestion.Ingest().execute(board)

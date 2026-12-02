@@ -135,7 +135,7 @@ def govern(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--config",
         help="JSON file with the nested sections `search`, `strategies`, "
-        "`ensemble`, `feature_graph`, `selection` and `decision` "
+        "`ensemble`, `derivation`, `selection` and `decision` "
         "(same fields as the specification classes)",
     )
     parser.add_argument(
@@ -219,7 +219,7 @@ class ProjectCommand(command.Command):
             choices=sorted(kinds.KINDS),
             default="tabular",
             help="the kind of data the source holds; every kind but "
-            "tabular is experimental and needs `models.experimental_models` "
+            "tabular is experimental and needs `models.experimental` "
             "in the --config file",
         )
         parser.add_argument("--task", default="auto")
@@ -294,8 +294,8 @@ class ProjectCommand(command.Command):
         sections.setdefault(
             "search",
             tasks.Search(
-                top_models=args.leaders,
-                configs_per_model=args.configurations,
+                leaders=args.leaders,
+                configurations=args.configurations,
                 optimizer=args.optimizer,
             ),
         )
@@ -303,8 +303,8 @@ class ProjectCommand(command.Command):
             sections.setdefault(
                 "models",
                 tasks.Candidates(
-                    exclude_models=args.exclude_models,
-                    exclude_families=args.exclude_families,
+                    models=args.exclude_models,
+                    families=args.exclude_families,
                 ),
             )
         if args.strategies is not None:
@@ -325,14 +325,14 @@ class ProjectCommand(command.Command):
             event=args.event,
             query=args.query,
             treatment=args.treatment,
-            memory_budget_gb=args.memory,
+            memory=args.memory,
             training=args.training,
             horizon=args.horizon,
             period=args.period,
             order=args.order,
             unlabeled=args.unlabeled,
             timestamp=args.time,
-            time_as_feature=args.temporal,
+            temporal=args.temporal,
             excluded=args.exclude,
             seed=args.seed,
             validation=args.validation,

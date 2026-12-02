@@ -101,14 +101,14 @@ class Summary(reporting.Reporting):
                 partition.profile.plan,
                 board.services.spec.validation.seed,
                 groups=(
-                    features[data.group_column]
+                    features[data.group]
                     if (split.manifest.strategy == "group" or clustered)
-                    and data.group_column
+                    and data.group
                     else None
                 ),
                 temporal=split.manifest.strategy == "temporal",
                 reference=split.features,
-                sensitive=tuple(data.sensitive_columns),
+                sensitive=tuple(data.sensitive),
             ),
             suite.lineup(),
             self.ration(board),
@@ -194,7 +194,7 @@ class Summary(reporting.Reporting):
             "success_criteria": [
                 r.to_dict()
                 for r in criteria.check(
-                    board.services.spec.problem.success_criteria,
+                    board.services.spec.problem.criteria,
                     test_metrics,
                     board.services.catalog,
                 )
@@ -276,7 +276,7 @@ class Summary(reporting.Reporting):
             The weighted test metrics, or None without a weight column (the
             fairness reweighing column does not count).
         """
-        column = board.services.spec.data.weight_column
+        column = board.services.spec.data.weight
         if not column or column == tasks.FAIRNESS_WEIGHT:
             return None
         return board.services.catalog.evaluate(

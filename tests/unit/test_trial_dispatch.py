@@ -48,7 +48,7 @@ def runner(monkeypatch, budget, reserve):
     clock = Clock()
     monkeypatch.setattr(limits.time, "monotonic", clock)
     governor = limits.Governor(
-        tasks.Resources(time_budget_seconds=budget), started=clock.now
+        tasks.Resources(budget=budget), started=clock.now
     )
     governor.reserve.parts = {"refit": reserve}
     backend = Backend(clock)
@@ -90,14 +90,12 @@ def test_each_job_gets_the_window_left_when_it_is_dispatched(monkeypatch):
 def test_a_strategy_search_the_window_cannot_hold_is_skipped_on_record():
     from scmle.pipeline import strategy_search
 
-    governor = limits.Governor(
-        tasks.Resources(time_budget_seconds=10), started=0.0
-    )
+    governor = limits.Governor(tasks.Resources(budget=10), started=0.0)
     recorded = []
     board = SimpleNamespace(
         services=SimpleNamespace(
             spec=SimpleNamespace(
-                effective=lambda: SimpleNamespace(names=["smote"], top_models=1)
+                effective=lambda: SimpleNamespace(names=["smote"], leaders=1)
             ),
             registry=SimpleNamespace(adapters={}),
             governor=governor,

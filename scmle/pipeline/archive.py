@@ -117,8 +117,8 @@ class Directory:
                 `Journal.admit`), or a record was edited, or was written under
                 another configuration or record format.
         """
-        config = spec.config_hash()
-        stored = saved(directory).config_hash()
+        config = spec.digest()
+        stored = saved(directory).digest()
         if stored != config:
             raise errors.ConfigError(
                 "cannot resume: configuration differs from the saved run",

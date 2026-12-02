@@ -23,13 +23,13 @@ def test_json_roundtrip():
 
 def test_group_strategy_requires_group_column():
     validation = tasks.Validation(strategy="group")
-    with pytest.raises(pydantic.ValidationError, match="group_column"):
+    with pytest.raises(pydantic.ValidationError, match=r"data\.group"):
         make_spec(validation=validation)
 
 
 def test_temporal_strategy_requires_time_column():
     validation = tasks.Validation(strategy="temporal")
-    with pytest.raises(pydantic.ValidationError, match="time_column"):
+    with pytest.raises(pydantic.ValidationError, match=r"data\.time"):
         make_spec(validation=validation)
 
 

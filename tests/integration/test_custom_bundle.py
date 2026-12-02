@@ -66,7 +66,7 @@ def test_custom_components_round_trip_through_a_saved_bundle(
         binary_frame,
         "y",
         metric="business_cost",
-        models=tasks.Candidates(exclude_models=sorted(registry.inventory())),
+        models=tasks.Candidates(models=sorted(registry.inventory())),
         budget=300,
         directory=tmp_path / "runs",
     ).run()

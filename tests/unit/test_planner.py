@@ -26,9 +26,7 @@ def make_plan(
     task=tasks.Task.BINARY,
     **extra,
 ):
-    resources = extra.pop(
-        "resources", tasks.Resources(time_budget_seconds=budget)
-    )
+    resources = extra.pop("resources", tasks.Resources(budget=budget))
     spec = tasks.Config(
         data=tasks.Dataset(uri="m", target="y"),
         resources=resources,
@@ -104,7 +102,7 @@ def test_balanced_data_rejects_imbalance_strategies_with_a_reason(
 def test_strategy_search_can_be_disabled_in_the_plan(planner, frame):
     spec = tasks.Config(
         data=tasks.Dataset(uri="m", target="y"),
-        strategies=tasks.Strategies(top_models=0),
+        strategies=tasks.Strategies(leaders=0),
     )
     manifest = tabular.manifested(frame, "y")
     profile = profiler.Profiler(spec).profile(
@@ -175,7 +173,7 @@ def test_memory_characteristics_drive_rejection_under_a_tight_limit(planner):
     limit = base_gb * 3.5  # fits factor <= 3, not the 6x forests or 4x kernels
     spec = tasks.Config(
         data=tasks.Dataset(uri="m", target="y"),
-        resources=tasks.Resources(memory_limit_gb=limit),
+        resources=tasks.Resources(memory=limit),
     )
     manifest = tabular.manifested(frame, "y")
     profile = profiler.Profiler(spec).profile(
@@ -207,9 +205,7 @@ def test_excluded_models_and_families_are_not_planned_and_are_explained(
     plan = make_plan(
         planner,
         frame,
-        models=tasks.Candidates(
-            exclude_models=["random_forest"], exclude_families=["linear"]
-        ),
+        models=tasks.Candidates(models=["random_forest"], families=["linear"]),
     )
 
     assert "random_forest" not in plan.candidates

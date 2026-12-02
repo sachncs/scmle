@@ -410,19 +410,19 @@ def structure(frame: pandas.DataFrame, spec: tasks.Config) -> dict[str, Any]:
     """
     data = spec.data
     result: dict[str, Any] = {}
-    if data.group_column:
-        counts = frame[data.group_column].value_counts()
+    if data.group:
+        counts = frame[data.group].value_counts()
         result["groups"] = {
-            "column": data.group_column,
+            "column": data.group,
             "n_groups": len(counts),
             "mean_rows_per_group": float(counts.mean()),
             "repeated_entity_share": float((counts > 1).mean()),
         }
-    if data.time_column:
-        times = pandas.to_datetime(frame[data.time_column], errors="coerce")
+    if data.time:
+        times = pandas.to_datetime(frame[data.time], errors="coerce")
         valid = times.dropna()
         result["time"] = {
-            "column": data.time_column,
+            "column": data.time,
             "unparseable": int(times.isna().sum()),
             "start": str(valid.min()) if len(valid) else None,
             "end": str(valid.max()) if len(valid) else None,
@@ -455,7 +455,7 @@ def tally(
     kinds["text_like"] = len(texts(frame, plan))
     kinds["id_like"] = sum(
         1 for reason in plan.dropped.values() if reason.startswith("id-like")
-    ) + len(spec.data.id_columns)
+    ) + len(spec.data.identifiers)
     return kinds
 
 

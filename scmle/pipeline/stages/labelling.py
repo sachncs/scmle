@@ -85,8 +85,8 @@ class Labelling(interface.Stage):
                 "use the unlabeled rows"
             )
         rows = frame[missing].drop(columns=[data.target]).reset_index(drop=True)
-        if data.weight_column and data.weight_column in rows:
-            rows[data.weight_column] = rows[data.weight_column].fillna(1.0)
+        if data.weight and data.weight in rows:
+            rows[data.weight] = rows[data.weight].fillna(1.0)
         return frame[~missing].reset_index(drop=True), rows
 
     def infer(self, board: engine.Board, frame: pandas.DataFrame) -> Resolution:
@@ -136,15 +136,15 @@ class Labelling(interface.Stage):
         self.confirm(spec, frame, task)
         labels = None
         if task is tasks.Task.ORDINAL:
-            labels = tuple(spec.data.ordinal_order)
+            labels = tuple(spec.data.order)
             ranks = {label: rank for rank, label in enumerate(labels)}
             frame = frame.copy()
             frame[spec.data.target] = (
                 frame[spec.data.target].map(ranks).astype(int)
             )
-        metric = board.services.catalog.resolve(spec.primary_metric, task)
+        metric = board.services.catalog.resolve(spec.primary, task)
         unknown = sorted(
-            set(spec.problem.success_criteria)
+            set(spec.problem.criteria)
             - set(board.services.catalog.reported[task])
         )
         if unknown:
@@ -166,10 +166,10 @@ class Labelling(interface.Stage):
             task: The resolved task.
         """
         if task is tasks.Task.SURVIVAL:
-            scmle.data.validation.target.check(frame, spec.data.event_column)
+            scmle.data.validation.target.check(frame, spec.data.event)
         if task is tasks.Task.UPLIFT:
             scmle.data.validation.target.check_treatment(
-                frame, spec.data.treatment_column
+                frame, spec.data.treatment
             )
         if task in (
             tasks.Task.MULTILABEL,
@@ -192,9 +192,9 @@ class Labelling(interface.Stage):
                 from the data.
         """
         for role, column in (
-            ("group", spec.data.group_column),
-            ("time", spec.data.time_column),
-            ("weight", spec.data.weight_column),
+            ("group", spec.data.group),
+            ("time", spec.data.time),
+            ("weight", spec.data.weight),
         ):
             if column and column not in frame.columns:
                 raise errors.DataError(

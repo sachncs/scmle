@@ -72,7 +72,7 @@ class Relabelling(remedy.Remedy):
             metric.scorer(
                 scmle.evaluation.metrics.positive_label(split.target, task)
             ),
-            data.pseudo_label_confidence,
+            data.confidence,
             lambda: bool(
                 board.services.governor.overdue(
                     cost.foldcost(selected),
@@ -82,7 +82,7 @@ class Relabelling(remedy.Remedy):
         )
         record: records.Layout = {
             "unlabeled_rows": len(unlabeled),
-            "confidence": data.pseudo_label_confidence,
+            "confidence": data.confidence,
             "outcome": None if outcome is None else outcome.to_dict(),
             "used": False,
         }
@@ -93,7 +93,7 @@ class Relabelling(remedy.Remedy):
             split.features,
             split.target,
             unlabeled,
-            data.pseudo_label_confidence,
+            data.confidence,
         )
         return augmented, examination.Pseudolabels(
             record | {"used": count > 0, "pseudo_rows": count}

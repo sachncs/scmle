@@ -34,7 +34,7 @@ def test_the_plan_records_included_rejected_and_deferred_techniques():
     )
     spec = tasks.Config(
         data=tasks.Dataset(uri="m", target="y"),
-        resources=tasks.Resources(time_budget_seconds=60),
+        resources=tasks.Resources(budget=60),
     )
     task = tasks.Task.BINARY
     found = profiler.Profiler(spec).profile(

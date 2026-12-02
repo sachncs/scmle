@@ -6,7 +6,7 @@ import support
 import scmle.artifacts.bundle
 from scmle.contracts import tasks
 
-NO_SEARCH = tasks.Search(top_models=0)
+NO_SEARCH = tasks.Search(leaders=0)
 
 
 def run(frame, tmp_path, decision=None, strategies=None, **kwargs):
@@ -16,7 +16,7 @@ def run(frame, tmp_path, decision=None, strategies=None, **kwargs):
         budget=600,
         directory=tmp_path,
         search=NO_SEARCH,
-        strategies=strategies or tasks.Strategies(top_models=0),
+        strategies=strategies or tasks.Strategies(leaders=0),
         decision=decision,
         **kwargs,
     )
@@ -26,7 +26,7 @@ def run(frame, tmp_path, decision=None, strategies=None, **kwargs):
 def test_threshold_is_optimized_on_validation_and_frozen_into_the_bundle(
     imbalanced_frame, tmp_path
 ):
-    decision = tasks.Threshold(threshold_objective="f1")
+    decision = tasks.Threshold(objective="f1")
     result = run(imbalanced_frame, tmp_path, decision, metric="roc_auc")
     chosen = result.evaluation["decision"]
     assert chosen["objective"] == "f1" and 0.01 <= chosen["threshold"] <= 0.99
@@ -39,7 +39,7 @@ def test_threshold_is_optimized_on_validation_and_frozen_into_the_bundle(
 
 
 def test_threshold_choice_never_uses_the_test_rows(imbalanced_frame, tmp_path):
-    decision = tasks.Threshold(threshold_objective="balanced_accuracy")
+    decision = tasks.Threshold(objective="balanced_accuracy")
     result = run(imbalanced_frame, tmp_path, decision)
     chosen = result.evaluation["decision"]
     assert chosen["validation_rows"] <= result.evaluation["rows"]["development"]
@@ -51,14 +51,14 @@ def test_threshold_choice_never_uses_the_test_rows(imbalanced_frame, tmp_path):
 
 def test_cost_objective_responds_to_costs(imbalanced_frame, tmp_path):
     cheap = tasks.Threshold(
-        threshold_objective="cost",
-        false_positive_cost=10.0,
-        false_negative_cost=1.0,
+        objective="cost",
+        alarm=10.0,
+        miss=1.0,
     )
     costly = tasks.Threshold(
-        threshold_objective="cost",
-        false_positive_cost=1.0,
-        false_negative_cost=10.0,
+        objective="cost",
+        alarm=1.0,
+        miss=10.0,
     )
     high = run(imbalanced_frame, tmp_path / "a", cheap).evaluation["decision"][
         "threshold"
@@ -73,7 +73,7 @@ def test_disabled_and_non_binary_leave_decisions_alone(
     multiclass_frame, binary_frame, tmp_path
 ):
     assert run(binary_frame, tmp_path / "a").evaluation["decision"] is None
-    decision = tasks.Threshold(threshold_objective="f1")
+    decision = tasks.Threshold(objective="f1")
     multi = run(
         multiclass_frame, tmp_path / "b", decision, task="classification"
     )
@@ -85,7 +85,7 @@ def test_string_labels_with_thresholds(binary_frame, tmp_path):
     labelled = binary_frame.assign(
         y=binary_frame.y.map({0: "stay", 1: "churn"})
     )
-    decision = tasks.Threshold(threshold_objective="f1")
+    decision = tasks.Threshold(objective="f1")
     result = run(labelled, tmp_path, decision, metric="pr_auc")
     assert set(result.predict(labelled.drop(columns="y"))) <= {"stay", "churn"}
     assert result.evaluation["decision"]["threshold"] > 0
@@ -94,7 +94,7 @@ def test_string_labels_with_thresholds(binary_frame, tmp_path):
 def test_calibration_is_tried_for_uncalibrated_models_and_judged(
     imbalanced_frame, tmp_path
 ):
-    strategies = tasks.Strategies(names=["calibrated"], top_models=2)
+    strategies = tasks.Strategies(names=["calibrated"], leaders=2)
     result = run(
         imbalanced_frame, tmp_path, strategies=strategies, metric="log_loss"
     )
@@ -107,7 +107,7 @@ def test_calibration_is_tried_for_uncalibrated_models_and_judged(
 
 
 def test_calibration_improves_log_loss_for_forests(imbalanced_frame, tmp_path):
-    strategies = tasks.Strategies(names=["calibrated"], top_models=3)
+    strategies = tasks.Strategies(names=["calibrated"], leaders=3)
     result = run(
         imbalanced_frame, tmp_path, strategies=strategies, metric="log_loss"
     )

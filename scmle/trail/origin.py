@@ -320,7 +320,7 @@ class Configuration(Link):
         if stored is None:
             return [f"the run has no {CONFIG} to rehash"]
         try:
-            rehashed = tasks.Config.model_validate(stored).config_hash()
+            rehashed = tasks.Config.model_validate(stored).digest()
         except (pydantic.ValidationError, errors.ConfigError) as error:
             return [f"{CONFIG} is not a valid configuration: {error}"]
         problems = []

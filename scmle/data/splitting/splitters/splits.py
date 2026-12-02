@@ -81,12 +81,12 @@ class Random(Partitioner):
             DataError: If `rows` is too few for the classes and the fraction.
         """
         classes = int(labels.nunique())
-        held_out = math.ceil(rows * self.validation.test_fraction)
+        held_out = math.ceil(rows * self.validation.test)
         if held_out < classes or rows - held_out < classes:
-            needed = math.ceil(classes / self.validation.test_fraction)
+            needed = math.ceil(classes / self.validation.test)
             raise errors.DataError(
                 f"{rows} rows are too few to hold out "
-                f"{self.validation.test_fraction:.0%} for testing and still "
+                f"{self.validation.test:.0%} for testing and still "
                 f"have every one of the {classes} classes in the test rows "
                 f"and the training rows (the test part would have "
                 f"{held_out} rows). Provide at least {needed} rows, or "
@@ -112,7 +112,7 @@ class Random(Partitioner):
             self.require(len(frame), labels)
         dev_ids, test_ids = model_selection.train_test_split(
             numpy.arange(len(frame)),
-            test_size=self.validation.test_fraction,
+            test_size=self.validation.test,
             random_state=self.validation.seed,
             stratify=labels,
         )
@@ -198,7 +198,7 @@ class Events(Random):
         Returns:
             The event column, one value per row.
         """
-        return frame[self.data.event_column]
+        return frame[self.data.event]
 
     def stratifier(self, frame: pandas.DataFrame) -> pandas.Series:
         """Stratifies the holdout on the event indicator.
@@ -283,7 +283,7 @@ class Multilabel(Random):
             positions and any notes.
         """
         labels = self.stack(frame)
-        share = self.validation.test_fraction
+        share = self.validation.test
         side = iterative.assign(
             labels, [1.0 - share, share], self.validation.seed
         )
@@ -350,7 +350,7 @@ class Treatment(Random):
             For a 0/1 outcome, `2 * arm + outcome` per row; otherwise the
             treatment arm alone.
         """
-        arm = frame[self.data.treatment_column].astype(int)
+        arm = frame[self.data.treatment].astype(int)
         outcome = frame[self.data.target]
         if set(pandas.unique(outcome.dropna())) <= {0, 1}:
             return arm * 2 + outcome.astype(int)
@@ -469,7 +469,7 @@ class Group(Partitioner):
                 fewer than `folds + 2` groups, or (for classification) no
                 group-disjoint folds keep every class.
         """
-        column = self.data.group_column or self.data.query_column
+        column = self.data.group or self.data.query
         groups = frame[column].to_numpy()
         if pandas.isna(groups).any():
             raise errors.BlockedError(
@@ -482,7 +482,7 @@ class Group(Partitioner):
             )
         holdout = model_selection.GroupShuffleSplit(
             n_splits=1,
-            test_size=self.validation.test_fraction,
+            test_size=self.validation.test,
             random_state=self.validation.seed,
         )
         dev_ids, test_ids = next(

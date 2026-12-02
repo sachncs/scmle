@@ -102,10 +102,8 @@ class Surveying(labelling.Labelling):
         if task is not tasks.Task.UPLIFT:
             return profile, development, None
         propensity = uplift.randomised(
-            split.features.drop(
-                columns=[spec.data.treatment_column], errors="ignore"
-            ),
-            split.features[spec.data.treatment_column].to_numpy(),
+            split.features.drop(columns=[spec.data.treatment], errors="ignore"),
+            split.features[spec.data.treatment].to_numpy(),
             spec.validation.seed,
         )
         finding = f"treatment assignment: {propensity.note}"
@@ -222,15 +220,14 @@ class Surveying(labelling.Labelling):
                 development[columns],
                 development[spec.data.target],
                 spec.validation.seed,
-                allowance=spec.resources.time_budget_seconds
-                * label_noise.SHARE,
-                threads=spec.resources.cpu_limit,
+                allowance=spec.resources.budget * label_noise.SHARE,
+                threads=spec.resources.cpu,
             )
             if observation.note:
                 notes.append(observation.note)
             evidence.append(observation.evidence)
-        if spec.data.reference_uri:
-            reference = tabular.read(spec.data.reference_uri)
+        if spec.data.reference:
+            reference = tabular.read(spec.data.reference)
             observation = representativeness.assess(
                 development[columns + categorical],
                 reference,
@@ -266,7 +263,7 @@ def graft(
         A profile whose feature plan carries the graph, or `profile` itself if
         the specification has no feature graph nodes.
     """
-    graph = spec.feature_graph
+    graph = spec.derivation
     if not graph.nodes:
         return profile
     ordered, rowwise = feature_graph.segregate(graph)
@@ -276,7 +273,7 @@ def graft(
     if ordered:
         needed += [
             c
-            for c in (spec.data.group_column, spec.data.time_column)
+            for c in (spec.data.group, spec.data.time)
             if c and c not in needed
         ]
     used = set(plan.features) | {n.name for n in rowwise}

@@ -71,10 +71,10 @@ def test_transformer_and_jepa_are_explicit_opt_in_candidates(monkeypatch):
     spec = tasks.Config(
         data=tasks.Dataset(uri="<in-memory>", target="y"),
         models=tasks.Candidates(
-            experimental_models=[transformer.name, representation.name]
+            experimental=[transformer.name, representation.name]
         ),
-        search=tasks.Search(top_models=0),
-        strategies=tasks.Strategies(top_models=0),
+        search=tasks.Search(leaders=0),
+        strategies=tasks.Strategies(leaders=0),
         ensemble=tasks.Stacking(size=0),
     )
     frame = pandas.DataFrame(
@@ -189,10 +189,10 @@ def test_explicit_deep_model_project_packages_and_predicts(
         budget=600,
         directory=tmp_path,
         enforcement="cooperative",
-        search=tasks.Search(top_models=0),
-        strategies=tasks.Strategies(top_models=0),
+        search=tasks.Search(leaders=0),
+        strategies=tasks.Strategies(leaders=0),
         ensemble=tasks.Stacking(size=0),
-        models=tasks.Candidates(experimental_models=[model_name]),
+        models=tasks.Candidates(experimental=[model_name]),
     )
     plan = dataclasses.replace(
         project.plan(),

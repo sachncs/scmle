@@ -183,7 +183,7 @@ def test_tolerance_turns_small_gaps_into_ties_resolved_by_simplicity(registry):
     auc = metrics.CATALOG.metrics["roc_auc"]
     strict = selection.Averager().select(trials, auc, registry)
     assert strict.model == "random_forest"
-    loose = selection.Averager(tasks.Selection(tie_tolerance=0.005)).select(
+    loose = selection.Averager(tasks.Selection(tolerance=0.005)).select(
         trials, auc, registry
     )
     assert loose.model == "decision_tree"  # cheaper wins the tie
@@ -207,7 +207,7 @@ def test_lower_variance_tie_breaker_prefers_the_steadier_model(registry):
         scored_trial("random_forest", 0.800, 0.01),
     ]
     auc = metrics.CATALOG.metrics["roc_auc"]
-    policy = selection.Averager(tasks.Selection(tie_breaker="lower_variance"))
+    policy = selection.Averager(tasks.Selection(tiebreaker="lower_variance"))
     assert policy.select(trials, auc, registry).model == "random_forest"
     default = selection.Averager().select(trials, auc, registry)
     assert default.model == "decision_tree"
@@ -218,7 +218,7 @@ def test_maximize_sets_the_metric_and_conflicts_are_rejected():
         data=tasks.Dataset(uri="x", target="y"),
         selection=tasks.Selection(maximize="pr_auc"),
     )
-    assert spec.primary_metric == "pr_auc"
+    assert spec.primary == "pr_auc"
     with pytest.raises(ValueError, match="conflicts with metric"):
         tasks.Config(
             data=tasks.Dataset(uri="x", target="y"),

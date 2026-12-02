@@ -54,7 +54,7 @@ def undeclared():
         {profiling.Partition: partition},
         services=types.SimpleNamespace(
             spec=types.SimpleNamespace(
-                problem=types.SimpleNamespace(success_criteria={})
+                problem=types.SimpleNamespace(criteria={})
             )
         ),
     )

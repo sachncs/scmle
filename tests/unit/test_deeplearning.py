@@ -185,7 +185,7 @@ def test_serving_limits_are_checked_for_a_pytorch_candidate(
         directory=tmp_path,
         enforcement="hard",
         models=tasks.Candidates(),
-        selection=tasks.Selection(max_model_mb=50.0),
+        selection=tasks.Selection(size=50.0),
     )
     only_torch = dataclasses.replace(project.plan(), candidates=("torch_mlp",))
 

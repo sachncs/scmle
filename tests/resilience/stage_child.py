@@ -41,14 +41,12 @@ def spec():
     """A fast configuration: no search, strategies, ensembles or PyTorch."""
     return tasks.Config(
         data=tasks.Dataset(uri="memory", target="y"),
-        resources=tasks.Resources(
-            time_budget_seconds=BUDGET, enforcement="cooperative"
-        ),
-        search=tasks.Search(top_models=0),
-        strategies=tasks.Strategies(top_models=0),
+        resources=tasks.Resources(budget=BUDGET, enforcement="cooperative"),
+        search=tasks.Search(leaders=0),
+        strategies=tasks.Strategies(leaders=0),
         ensemble=tasks.Stacking(size=0),
         models=tasks.Candidates(
-            exclude_families=["bagging", "deep_learning", "foundation"]
+            families=["bagging", "deep_learning", "foundation"]
         ),
     )
 

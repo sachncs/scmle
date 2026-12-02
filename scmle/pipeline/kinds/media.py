@@ -415,7 +415,7 @@ class Media(rows.Rows):
             [trace.digest for trace in traces],
             *self.keys(spec, listed, traces),
         )
-        roles = {data.group_column, data.time_column, *data.id_columns}
+        roles = {data.group, data.time, *data.identifiers}
         dropped = {SOURCE} - roles | self.consumed
         kept = listed.drop(columns=[c for c in listed.columns if c in dropped])
         frame = pandas.concat([kept, features], axis=1)

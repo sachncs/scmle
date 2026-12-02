@@ -63,7 +63,7 @@ def slicers(
         The declared columns; empty if there is no charter or no
         uncertainty block.
     """
-    path = board.services.spec.charter_path
+    path = board.services.spec.charter
     if not path:
         return ()
     block = sealing.read(str(path)).charter.uncertainty
@@ -82,7 +82,7 @@ def decisional(
         The charter if it declares both a decision layer and a cost model,
         else None.
     """
-    path = board.services.spec.charter_path
+    path = board.services.spec.charter
     if path is None:
         return None
     charter = sealing.read(str(path)).charter
@@ -133,9 +133,8 @@ def appraise(
     positive = pipeline.classes_[1]
     split = board.get(profiling.Partition).split
     clusters = (
-        features[board.services.spec.data.group_column]
-        if split.manifest.strategy == "group"
-        and board.services.spec.data.group_column
+        features[board.services.spec.data.group]
+        if split.manifest.strategy == "group" and board.services.spec.data.group
         else None
     )
     guard = netbenefit.Examiner(decision["f11"]["rule_hash"])
@@ -212,7 +211,7 @@ def choose(
     task = partition.task
     chartered = decisional(board)
     if task is not tasks.Task.BINARY or (
-        decision.threshold_objective == "none" and chartered is None
+        decision.objective == "none" and chartered is None
     ):
         return fitted, None
     split = partition.split

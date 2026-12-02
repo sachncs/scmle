@@ -73,9 +73,9 @@ def scheme(spec: tasks.Config, task: tasks.Task) -> str:
     requested = spec.validation.strategy
     if requested != "auto":
         return requested
-    if spec.data.time_column:
+    if spec.data.time:
         return "temporal"
-    if spec.data.group_column:
+    if spec.data.group:
         return "group"
     if task in TASK_STRATEGIES:
         return TASK_STRATEGIES[task]
@@ -117,18 +117,18 @@ class Splitter:
         data = self.spec.data
         roles = {
             data.target,
-            data.treatment_column,
-            data.baseline_column,
-            data.propensity_column,
-            data.logged_action_column,
+            data.treatment,
+            data.baseline,
+            data.propensity,
+            data.action,
             *data.targets,
-            data.group_column,
-            data.time_column,
-            data.weight_column,
-            data.event_column,
-            *data.id_columns,
-            *data.excluded_columns,
-            *data.unavailable_at_prediction,
+            data.group,
+            data.time,
+            data.weight,
+            data.event,
+            *data.identifiers,
+            *data.excluded,
+            *data.unavailable,
         }
         return [c for c in frame.columns if c not in roles]
 

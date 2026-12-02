@@ -278,17 +278,17 @@ def test_a_declaration_carries_target_availability_split_compute_evidence():
         data=tasks.Dataset(
             uri="orders.csv",
             target="renewed",
-            unavailable_at_prediction=("renewal_reason",),
-            time_column="ordered",
+            unavailable=("renewal_reason",),
+            time="ordered",
         ),
         validation=tasks.Validation(strategy="temporal"),
-        resources=tasks.Resources(time_budget_seconds=120),
-        charter_path="charter.toml",
+        resources=tasks.Resources(budget=120),
+        charter="charter.toml",
     )
     assert spec.data.target == "renewed"
-    assert spec.data.unavailable_at_prediction == ["renewal_reason"]
+    assert spec.data.unavailable == ["renewal_reason"]
     assert spec.validation.strategy == "temporal"
-    assert spec.resources.time_budget_seconds == 120
-    assert spec.charter_path == "charter.toml"
+    assert spec.resources.budget == 120
+    assert spec.charter == "charter.toml"
     with pytest.raises(ValueError, match="strategy"):
         tasks.Validation(strategy="shuffled")

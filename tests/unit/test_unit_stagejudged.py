@@ -72,16 +72,16 @@ def fake(ranked=(), pareto=False, unlabeled="none"):
     """Fake services: the spec's sections the stages read, and no store."""
     spec = types.SimpleNamespace(
         selection=types.SimpleNamespace(
-            max_model_mb=None,
-            max_p95_latency_ms=None,
-            latency_safety_factor=1.0,
+            size=None,
+            latency=None,
+            headroom=1.0,
             pareto=pareto,
-            max_candidates_checked=3,
-            pareto_tolerance=0.0,
+            depth=3,
+            slack=0.0,
         ),
         data=types.SimpleNamespace(
-            baseline_column=None,
-            baseline_subject=None,
+            baseline=None,
+            comparator=None,
             unlabeled=unlabeled,
         ),
         validation=types.SimpleNamespace(seed=0),
@@ -368,9 +368,9 @@ def test_the_threshold_is_chosen_on_development_rows_only(objective):
     features, target, folds = development()
     fitted = linear_model.LogisticRegression().fit(features, target)
     settings = tasks.Threshold(
-        threshold_objective=objective,
-        false_positive_cost=1.0,
-        false_negative_cost=4.0,
+        objective=objective,
+        alarm=1.0,
+        miss=4.0,
     )
     built = []
 

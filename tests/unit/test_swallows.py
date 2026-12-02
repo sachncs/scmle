@@ -214,7 +214,7 @@ def test_a_failed_attestation_check_keeps_its_reason(monkeypatch, caplog):
         get=held.__getitem__,
         services=types.SimpleNamespace(
             spec=types.SimpleNamespace(
-                problem=types.SimpleNamespace(success_criteria={"rmse": 1.0})
+                problem=types.SimpleNamespace(criteria={"rmse": 1.0})
             )
         ),
     )

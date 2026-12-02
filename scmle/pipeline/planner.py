@@ -121,7 +121,7 @@ class Monotonicity(Refiner):
             BlockedError: For multiclass tasks (not enforceable) or when no
                 model that can enforce the constraints is available.
         """
-        if not context.spec.data.monotonic_constraints:
+        if not context.spec.data.monotonic:
             return candidates
         if context.task is tasks.Task.MULTICLASS:
             raise errors.BlockedError(
@@ -282,13 +282,13 @@ class Strategy(Refiner):
                 for a in candidates
             }
             applicable = sorted(n for n, r in reasons.items() if r is None)
-            if applicable and spec.top_models > 0:
+            if applicable and spec.leaders > 0:
                 decisions.append(
                     experiments.Decision(
                         name,
                         experiments.Edict.INCLUDE,
                         f"{strategy.description}; evaluated on the top "
-                        f"{spec.top_models} screened models where applicable "
+                        f"{spec.leaders} screened models where applicable "
                         f"(applies to: {', '.join(applicable)})",
                     )
                 )
@@ -338,7 +338,7 @@ class Tuning(Refiner):
         """
         search = context.spec.budgeted()
         tunable = [a.name for a in candidates if a.space is not None]
-        if search.top_models == 0 or not tunable:
+        if search.leaders == 0 or not tunable:
             decisions.append(
                 experiments.Decision(
                     "hyperparameter_tuning",
@@ -352,9 +352,9 @@ class Tuning(Refiner):
                     "hyperparameter_tuning",
                     experiments.Edict.INCLUDE,
                     f"{search.optimizer} search on the top "
-                    f"{search.top_models} of {len(tunable)} tunable models, "
-                    f"{search.configs_per_model} configs each, "
-                    f"{search.prune_fraction:.0%} pruned after the first rung",
+                    f"{search.leaders} of {len(tunable)} tunable models, "
+                    f"{search.configurations} configs each, "
+                    f"{search.discard:.0%} pruned after the first rung",
                 )
             )
         return candidates
@@ -468,11 +468,11 @@ class Planner:
             ConfigError: If no candidate model remains.
         """
         spec, profile, task = context.spec, context.profile, context.task
-        metric = self.catalog.resolve(spec.primary_metric, task)
+        metric = self.catalog.resolve(spec.primary, task)
         compatible, rejected = self.registry.candidates(
             task,
             profile.manifest.rows,
-            tuple(spec.models.experimental_models),
+            tuple(spec.models.experimental),
         )
         decisions = [
             experiments.Decision(name, experiments.Edict.REJECT, reason)
@@ -513,7 +513,7 @@ class Planner:
             }
         )
         data = profile.manifest.digests["data"]
-        identity = f"{resolved.config_hash()}|{data}|{names}"
+        identity = f"{resolved.digest()}|{data}|{names}"
         plan_id = hashlib.sha256(identity.encode()).hexdigest()[:10]
         return experiments.Plan(
             identifier=f"plan_{plan_id}",
@@ -521,7 +521,7 @@ class Planner:
             metric=metric.name,
             validation=strategy,
             candidates=names,
-            budget=spec.resources.time_budget_seconds,
+            budget=spec.resources.budget,
             decisions=tuple(decisions),
             warnings=profile.risk_findings,
         )

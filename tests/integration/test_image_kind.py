@@ -99,8 +99,8 @@ def project(
         budget=40,
         folds=3,
         directory=str(output),
-        search=tasks.Search(top_models=0),
-        strategies=tasks.Strategies(top_models=0),
+        search=tasks.Search(leaders=0),
+        strategies=tasks.Strategies(leaders=0),
         ensemble=tasks.Stacking(size=0),
         **extra,
     )

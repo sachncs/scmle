@@ -190,17 +190,17 @@ class Packaging(tracing.Tracing):
             model_params=selected.params,
             strategy=selected.strategy,
             decision_threshold=(evaluation["decision"] or {}).get("threshold"),
-            graph_fingerprint=board.services.spec.feature_graph.fingerprint()
-            if board.services.spec.feature_graph.nodes
+            graph_fingerprint=board.services.spec.derivation.fingerprint()
+            if board.services.spec.derivation.nodes
             else "",
-            group_column=board.services.spec.data.group_column,
-            time_column=board.services.spec.data.time_column,
+            group_column=board.services.spec.data.group,
+            time_column=board.services.spec.data.time,
             history_source=partition.frame,
             class_labels=intake.kind.decode(
                 board.get(labelling.Resolution).labels
             ),
             seed=board.services.spec.validation.seed,
-            configuration=board.services.spec.config_hash(),
+            configuration=board.services.spec.digest(),
             dataset=intake.manifest.digests["data"],
             split=split.manifest.fingerprint,
             reference=scmle.data.reference.Baseline.build(

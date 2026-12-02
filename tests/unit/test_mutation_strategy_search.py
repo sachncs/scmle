@@ -45,7 +45,7 @@ class Context:
 
     def __init__(self, names, top=2, better=True, reasons=None) -> None:
         self.spec = SimpleNamespace(
-            effective=lambda: SimpleNamespace(names=names, top_models=top)
+            effective=lambda: SimpleNamespace(names=names, leaders=top)
         )
         self.registry = Registry(
             {"dummy": "baseline", "a": "linear", "b": "tree", "c": "tree"}

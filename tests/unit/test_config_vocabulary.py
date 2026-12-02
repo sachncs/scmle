@@ -73,17 +73,17 @@ def test_an_old_and_a_new_configuration_are_the_same():
     old = tasks.Config.model_validate(OLD)
     new = tasks.Config.model_validate(NEW)
     assert old == new
-    assert new.data.time_column == "t"
-    assert new.validation.horizon_rows == 5
-    assert new.resources.memory_limit_gb == 4.0
-    assert new.models.exclude_models == ["m"]
-    assert new.decision.false_positive_cost == 2.0
-    assert new.leakage_policy == "block"
+    assert new.data.time == "t"
+    assert new.validation.horizon == 5
+    assert new.resources.memory == 4.0
+    assert new.models.models == ["m"]
+    assert new.decision.alarm == 2.0
+    assert new.leakage == "block"
 
 
 def test_the_hash_is_anchored_at_the_old_layout():
-    assert tasks.Config.model_validate(OLD).config_hash() == HASH
-    assert tasks.Config.model_validate(NEW).config_hash() == HASH
+    assert tasks.Config.model_validate(OLD).digest() == HASH
+    assert tasks.Config.model_validate(NEW).digest() == HASH
     forecast = tasks.Config(
         task="forecast",
         data={
@@ -94,8 +94,8 @@ def test_the_hash_is_anchored_at_the_old_layout():
             "forecast": {"lags": [1]},
         },
     )
-    assert forecast.config_hash() == FORECAST_HASH
-    assert forecast.data.forecast_lags == [1]
+    assert forecast.digest() == FORECAST_HASH
+    assert forecast.data.lags == [1]
     assert forecast.data.targets == ["y__h1", "y__h2"]
 
 
@@ -306,7 +306,7 @@ def test_a_field_name_written_into_a_dump_wins():
     dumped["resources"]["time_budget_seconds"] = 250
     dumped["validation"]["horizon_rows"] = 7
     again = tasks.Config.model_validate(dumped)
-    assert again.resources.time_budget_seconds == 250
-    assert again.resources.memory_limit_gb == 4.0
-    assert again.validation.horizon_rows == 7
-    assert again.validation.window_rows == 20
+    assert again.resources.budget == 250
+    assert again.resources.memory == 4.0
+    assert again.validation.horizon == 7
+    assert again.validation.window == 20

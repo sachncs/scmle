@@ -139,7 +139,7 @@ def test_a_trial_past_the_memory_limit_is_killed_on_a_ray_worker(
         executor="ray",
         address=cluster.address,
         workers=2,
-        memory_limit_gb=1.0,
+        limit=1.0,
         enforcement="hard",
     )
     registry = scmle.models.registry.Catalog.stock()

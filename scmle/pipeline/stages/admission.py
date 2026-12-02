@@ -74,7 +74,7 @@ class Admission(identification.Identification):
                 than two observed outcome classes).
         """
         data = board.services.spec.data
-        column = data.baseline_column
+        column = data.baseline
         if not column:
             return None
         model = charter.costs
@@ -91,7 +91,7 @@ class Admission(identification.Identification):
         rule = self.solidify(board, charter, view, structure, classes)
         selection = select(board, view, column)
         ceiling, why = scmle.assurance.framing.claim.cap(
-            data.framing_draft, charter.digest, model, signed=signed
+            data.draft, charter.digest, model, signed=signed
         )
         board.journal.write(scmle.assurance.framing.claim.PROVENANCE, why)
         return scmle.assurance.framing.claim.rig(
@@ -100,7 +100,7 @@ class Admission(identification.Identification):
             model=model,
             alpha=float(charter.budget.confirmation.alpha_confirm),
             baseline_column=column,
-            group_column=data.group_column,
+            group_column=data.group,
             classes=classes,
             selection=selection.to_dict(),
             ceiling=ceiling,
@@ -156,8 +156,8 @@ class Admission(identification.Identification):
             classification=task.classification,
             seed=charter.seed,
             structure=structure,
-            group_column=spec.data.group_column,
-            time_column=spec.data.time_column,
+            group_column=spec.data.group,
+            time_column=spec.data.time,
             cutoff=spec.data.cutoff,
             known=spec.data.known,
             attestations=given,
@@ -306,11 +306,7 @@ def attested(spec: tasks.Config) -> Any:
         ConfigError: If the attestations file is invalid.
     """
     try:
-        return (
-            attestations.load(spec.leakage_attestations)
-            if spec.leakage_attestations
-            else ()
-        )
+        return attestations.load(spec.attestations) if spec.attestations else ()
     except ValueError as error:
         raise errors.ConfigError(
             f"invalid leakage attestations: {error}"

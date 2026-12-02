@@ -24,7 +24,7 @@ def governor(**changes) -> limits.Governor:
 def late(**changes) -> limits.Governor:
     """A governor whose budget ran out long ago."""
     found = governor(**changes)
-    found.started = time.monotonic() - 10 * found.spec.time_budget_seconds
+    found.started = time.monotonic() - 10 * found.spec.budget
     return found
 
 

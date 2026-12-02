@@ -207,13 +207,13 @@ class Calibration(documentation.Documentation):
         Returns:
             The group column name, or None when row-wise calibration applies.
         """
-        path = board.services.spec.charter_path
+        path = board.services.spec.charter
         if not path:
             return None
         charter = sealing.read(str(path)).charter
         if charter.purpose != contracts.NEW_ENTITY:
             return None
-        return board.services.spec.data.group_column
+        return board.services.spec.data.group
 
     def retain(
         self,
@@ -273,7 +273,7 @@ class Calibration(documentation.Documentation):
             The byte limit from the charter's uncertainty block, or the default
             limit if the charter sets none.
         """
-        path = board.services.spec.charter_path
+        path = board.services.spec.charter
         if path:
             block = sealing.read(str(path)).charter.uncertainty
             if block is not None and block.limit is not None:

@@ -442,7 +442,7 @@ def test_a_classification_target_is_measured_through_its_codes():
     )
     frame["y"] = numpy.where(runs == 1, "yes", "no")
     dev = numpy.arange(len(frame))
-    data = tasks.Dataset(uri="m", target="y", time_column="t")
+    data = tasks.Dataset(uri="m", target="y", time="t")
     assert (
         pipeline.gap(
             frame,
@@ -463,7 +463,7 @@ def test_a_text_target_in_a_regression_gives_no_measured_embargo():
     frame = pandas.DataFrame(
         {"t": numpy.arange(40), "y": ["a", "b"] * 20, "x": numpy.arange(40.0)}
     )
-    data = tasks.Dataset(uri="m", target="y", time_column="t")
+    data = tasks.Dataset(uri="m", target="y", time="t")
     got = pipeline.gap(
         frame,
         numpy.arange(40),

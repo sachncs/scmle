@@ -41,7 +41,7 @@ from scmle.pipeline.kinds import video
 from scmle.preparation import preprocessing
 
 GIGABYTE = 1e9
-"""Bytes in the gigabyte `memory_budget_gb` is stated in."""
+"""Bytes in the gigabyte `data.memory` is stated in."""
 
 TABULAR_BETA_TASK_FAMILIES = (
     (
@@ -421,10 +421,10 @@ class Tabular:
             True if a budget is set and the source's estimated size exceeds
             it; False if no budget is set.
         """
-        if data.memory_budget_gb is None:
+        if data.memory is None:
             return False
         size = streaming.locate(data.uri).footprint()
-        return size > data.memory_budget_gb * GIGABYTE
+        return size > data.memory * GIGABYTE
 
     def read(
         self, spec: tasks.Config
@@ -449,14 +449,14 @@ class Tabular:
         source = streaming.locate(data.uri)
         development, locked = streaming.budgets(
             source.shape()[1],
-            data.memory_budget_gb or 1.0,
-            spec.validation.test_fraction,
+            data.memory or 1.0,
+            spec.validation.test,
         )
         frame, totals = streaming.sweep(
             source,
             development,
             locked,
-            spec.validation.test_fraction,
+            spec.validation.test,
             spec.validation.seed,
         )
         return frame, (source, totals)

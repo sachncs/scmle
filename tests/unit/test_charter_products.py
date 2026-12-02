@@ -37,7 +37,7 @@ def start(**data):
     """A run's board over fake services: no run directory, a charter path."""
     spec = tasks.Config(
         data=tasks.Dataset(uri="x.csv", target="y", **data),
-        charter_path="charter.json",
+        charter="charter.json",
     )
     given = services.Services(
         spec,

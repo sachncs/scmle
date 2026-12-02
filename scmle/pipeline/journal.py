@@ -100,7 +100,7 @@ class Journal:
                         self.store.run,
                         kind,
                         reason,
-                        self.spec.config_hash(),
+                        self.spec.digest(),
                         artifacts,
                         data or {},
                     )

@@ -28,22 +28,22 @@ DATETIME_PARTS = (
     "timestamp",
 )
 OPTIONAL_COLUMN_ROLES = (
-    ("treatment_column", "treatment indicator (used by uplift models only)"),
+    ("treatment", "treatment indicator (used by uplift models only)"),
     (
-        "baseline_column",
+        "baseline",
         "current process decision (used by the baseline claim only)",
     ),
     (
-        "logged_action_column",
+        "action",
         "logged action (used by off-policy evaluation only)",
     ),
     (
-        "propensity_column",
+        "propensity",
         "logged propensity (used by off-policy evaluation only)",
     ),
-    ("query_column", "query identifier (ranking only)"),
-    ("event_column", "event indicator (used by survival models only)"),
-    ("weight_column", "sample weight (used for training only)"),
+    ("query", "query identifier (ranking only)"),
+    ("event", "event indicator (used by survival models only)"),
+    ("weight", "sample weight (used for training only)"),
 )
 
 
@@ -99,16 +99,16 @@ class Inspection:
                 the weight column fails `check`.
         """
         data = self.spec.data
-        roles = dict.fromkeys(data.id_columns, "id column")
-        roles |= dict.fromkeys(data.excluded_columns, "excluded by user")
+        roles = dict.fromkeys(data.identifiers, "id column")
+        roles |= dict.fromkeys(data.excluded, "excluded by user")
         roles |= dict.fromkeys(
-            data.unavailable_at_prediction,
+            data.unavailable,
             "not available at prediction time (feature-availability contract)",
         )
-        if data.group_column:
-            roles[data.group_column] = "group column (used for splitting only)"
-        if data.time_column and not data.time_as_feature:
-            roles[data.time_column] = "time column (used for splitting only)"
+        if data.group:
+            roles[data.group] = "group column (used for splitting only)"
+        if data.time and not data.temporal:
+            roles[data.time] = "time column (used for splitting only)"
         for extra in data.targets[1:]:
             roles[extra] = "additional target (multi-target task)"
         if streaming.SPLIT_COLUMN in frame.columns:
@@ -122,8 +122,8 @@ class Inspection:
                 raise errors.DataError(
                     f"configured column '{column}' not found in dataset"
                 )
-        if data.weight_column:
-            self.check(frame[data.weight_column])
+        if data.weight:
+            self.check(frame[data.weight])
         return roles
 
     def check(self, weights: pandas.Series) -> None:
@@ -136,7 +136,7 @@ class Inspection:
             DataError: If the weight column cannot weight training rows.
         """
         numeric = pandas.to_numeric(weights, errors="coerce").to_numpy(float)
-        name = self.spec.data.weight_column
+        name = self.spec.data.weight
         if not numpy.isfinite(numeric).all():
             raise errors.DataError(
                 f"weight column '{name}' has missing or non-numeric values"
@@ -246,7 +246,7 @@ class Inspection:
             identifier columns are dropped.
         """
         data = self.spec.data
-        deduplicated = frame.drop(columns=list(data.id_columns))
+        deduplicated = frame.drop(columns=list(data.identifiers))
         return int(deduplicated.duplicated().sum())
 
     @staticmethod
@@ -352,9 +352,9 @@ class Inspection:
             kind,
             feature_columns,
             self.spec.validation.seed,
-            data.group_column,
-            data.time_column,
-            time_budget_seconds=self.spec.resources.time_budget_seconds,
+            data.group,
+            data.time,
+            time_budget_seconds=self.spec.resources.budget,
             cutoff=data.cutoff,
             known=data.known,
         )

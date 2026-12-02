@@ -87,7 +87,7 @@ def test_search_spec_defaults_and_hash_sensitivity():
     base = tasks.Config(data=tasks.Dataset(uri="x", target="y"))
     off = tasks.Config(
         data=tasks.Dataset(uri="x", target="y"),
-        search=tasks.Search(top_models=0),
+        search=tasks.Search(leaders=0),
     )
-    assert base.search.top_models == 2 and base.search.optimizer == "random"
-    assert base.config_hash() != off.config_hash()
+    assert base.search.leaders == 2 and base.search.optimizer == "random"
+    assert base.digest() != off.digest()

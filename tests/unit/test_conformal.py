@@ -136,9 +136,7 @@ def test_sensitivity_below_the_minimum_rows_is_skipped_not_raised():
     context = SimpleNamespace(
         get={profiling.Partition: partition}.__getitem__,
         services=SimpleNamespace(
-            spec=SimpleNamespace(
-                selection=SimpleNamespace(sensitivity_repeats=3)
-            ),
+            spec=SimpleNamespace(selection=SimpleNamespace(repeats=3)),
             governor=SimpleNamespace(overdue=lambda seconds, keep=0.0: None),
         ),
     )

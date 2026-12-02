@@ -235,7 +235,7 @@ def small_project(data, output_dir):
         "y",
         directory=output_dir,
         seed=7,
-        search=tasks.Search(top_models=1, configs_per_model=2),
+        search=tasks.Search(leaders=1, configurations=2),
         budget=300,
     )
 

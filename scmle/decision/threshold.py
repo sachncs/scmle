@@ -616,15 +616,15 @@ def choose(
         return freeze(
             fitted, probabilities, actual, charter, seed, len(positions)
         )
-    kind = thresholds.OBJECTIVES[settings.threshold_objective]
+    kind = thresholds.OBJECTIVES[settings.objective]
     objective = (
-        kind(settings.false_positive_cost, settings.false_negative_cost)
-        if settings.threshold_objective == "cost"
+        kind(settings.alarm, settings.miss)
+        if settings.objective == "cost"
         else kind()
     )
     cut, score = thresholds.argmax(probabilities, actual, objective)
     description = {
-        "objective": settings.threshold_objective,
+        "objective": settings.objective,
         "threshold": cut,
         "validation_score": score,
         "validation_rows": len(positions),

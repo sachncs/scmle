@@ -115,7 +115,7 @@ def test_cancelled_run_resumes_and_reuses_completed_trials(
 def test_resume_of_tuned_run_recomputes_nothing(
     binary_frame, tmp_path, monkeypatch
 ):
-    search = tasks.Search(top_models=1, configs_per_model=4)
+    search = tasks.Search(leaders=1, configurations=4)
     original = support.make_project(
         binary_frame, "y", budget=300, directory=tmp_path, search=search
     ).run()
