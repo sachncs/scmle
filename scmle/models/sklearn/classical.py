@@ -40,6 +40,7 @@ import scmle.models.ranking.estimators
 from scmle.models.sklearn import trees
 import scmle.models.survival.estimators
 import scmle.models.uplift.estimators
+from scmle.runtime import budget
 
 CLASSIFICATION = frozenset({tasks.Task.BINARY, tasks.Task.MULTICLASS})
 REGRESSION_ONLY = frozenset({tasks.Task.REGRESSION})
@@ -88,6 +89,17 @@ MEMBERS = 4
 # of the per-row loss spread, while the `MEMBERS - 1` extra fits would
 # cost time linear in the rows out of a fixed budget.
 COMMITTEE_ROWS = 10_000
+# Nor do tables whose fits are long. The extra fits cost time in proportion
+# to rows x columns x class factor, not rows alone: on Bioresponse (about
+# 2,000 fold rows x 1,776 columns) a committee of four made the default
+# boosted trial four times a single fit. The `MEMBERS - 1` extra fits of
+# the `budget.FOLDS` folds of one default trial, priced at the upper-bound
+# rate `budget.grow`, may take at most `COMMITTEE_SECONDS`: a tenth of C4's
+# 60 s budget, the share `budget` gives each elastic part (bootstrap,
+# explanations, refit). That is 0.4 s per extra fit, 100,000 rows x
+# columns x class factor; the four narrow binary validation tables the
+# committee was measured on hold 12,000 to 30,000 per fold fit and keep it.
+COMMITTEE_SECONDS = 6.0
 # Seeds are drawn from NumPy's 32-bit seed range.
 SEEDS = 2**32
 # A committee's raw score is the log of its mean probabilities, each first
@@ -271,11 +283,17 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
 
     A fit that stops on held-out rows of a table of at most `COMMITTEE_ROWS`
     rows also fits `MEMBERS - 1` copies with other seeds, which hold out
-    other rows, and predicts the mean of all of them (`MEMBERS`). Its raw
-    score (`decision_function`) is the log of that mean, as log odds for two
+    other rows, and predicts the mean of all of them (`MEMBERS`), when
+    those extra fits are short (`convene`). Its raw score
+    (`decision_function`) is the log of that mean, as log odds for two
     classes, so a scorer or calibrator that prefers raw scores ranks rows
-    exactly as the shipped probabilities do. Fitted attributes such as
-    `n_iter_` and `feature_importances_` are the first fit's.
+    exactly as the shipped probabilities do.
+
+    scikit-learn's fitted attributes (`n_iter_`, `train_score_`,
+    `validation_score_`, `is_categorical_`) are the first fit's; each
+    member's rounds are `rounds()`. Histogram boosting has no
+    `feature_importances_`: the product's importances are permutation
+    importances of the shipped predictions, so they are the committee's.
 
     Attributes:
         stopped_: Whether the last fit was allowed to stop early.
@@ -305,9 +323,11 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
         """
         self.grow(features, labels, sample_weight, **params)
         self.members_ = []
-        if not self.stopped_ or numpy.shape(labels)[0] > COMMITTEE_ROWS:
+        rows, columns = numpy.shape(features)[:2]
+        size = convene(rows, columns, len(self.classes_))
+        if not self.stopped_ or size == 1:
             return self
-        for offset in range(1, MEMBERS):
+        for offset in range(1, size):
             member = base.clone(self)
             member.set_params(random_state=shift(self.random_state, offset))
             member.grow(features, labels, sample_weight, **params)
@@ -323,6 +343,14 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
             committees existed is a committee of one.
         """
         return [self, *getattr(self, "members_", [])]
+
+    def rounds(self) -> list[int]:
+        """The boosting rounds each fit of the committee ran.
+
+        Returns:
+            `n_iter_` of each member, this fit's first.
+        """
+        return [int(m.n_iter_) for m in self.committee()]
 
     def estimate(self, features: Any) -> numpy.ndarray:
         """This fit's own class probabilities, without the other members.
@@ -406,6 +434,25 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
             super().fit(features, labels, sample_weight, **params)
         finally:
             self.early_stopping = configured
+
+
+def convene(rows: float, columns: int, classes: int) -> int:
+    """The fits a default boosted classifier averages.
+
+    Args:
+        rows: The fit's training rows.
+        columns: Feature columns.
+        classes: Target classes.
+
+    Returns:
+        `MEMBERS` when the rows are at most `COMMITTEE_ROWS` and the extra
+        fits of one trial (`MEMBERS - 1` per fold of `budget.FOLDS`, each
+        `budget.grow`) take at most `COMMITTEE_SECONDS`; else 1.
+    """
+    extra = (MEMBERS - 1) * budget.FOLDS * budget.grow(rows, columns, classes)
+    if rows <= COMMITTEE_ROWS and extra <= COMMITTEE_SECONDS:
+        return MEMBERS
+    return 1
 
 
 def shift(state: Any, offset: int) -> Any:

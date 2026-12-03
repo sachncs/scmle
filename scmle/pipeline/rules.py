@@ -87,25 +87,25 @@ def window(context: Situation) -> float:
     return max(seconds - prepared - held, 0.0)
 
 
-def committee(rows: int, classes: int) -> int:
-    """Fits per default boosted model on a table of `rows` rows.
+def committee(rows: int, columns: int, classes: int) -> int:
+    """Fits per default boosted model on a table of `rows` x `columns`.
 
-    `classical.Boosted` averages `classical.MEMBERS` fits when its training
-    labels are at most `classical.COMMITTEE_ROWS`; a cross-validated trial
-    trains on the `(FOLDS - 1) / FOLDS` of the rows outside one fold. The
-    regressor fits once.
+    `classical.Boosted` averages `classical.convene` fits of the labels it
+    trains on; a cross-validated trial trains on the `(FOLDS - 1) / FOLDS`
+    of the rows outside one fold. The regressor fits once.
 
     Args:
         rows: Development rows.
+        columns: Feature columns.
         classes: Target classes (0 for regression).
 
     Returns:
-        `classical.MEMBERS` for such a classifier, else 1.
+        `classical.convene` of a fold's fit for a classifier, else 1.
     """
+    if not classes:
+        return 1
     fold = rows * (budget.FOLDS - 1) // budget.FOLDS
-    if classes and fold <= classical.COMMITTEE_ROWS:
-        return classical.MEMBERS
-    return 1
+    return classical.convene(fold, columns, classes)
 
 
 def outlasts(context: Situation, adapter: models.Model) -> bool:
@@ -125,7 +125,7 @@ def outlasts(context: Situation, adapter: models.Model) -> bool:
     if adapter.name not in FAST_EXCEPTIONS:
         return False
     rows, columns, classes = shape(context)
-    members = committee(rows, classes)
+    members = committee(rows, columns, classes)
     return budget.boosted(rows, columns, classes, members) > window(context)
 
 

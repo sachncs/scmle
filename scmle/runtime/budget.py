@@ -123,6 +123,21 @@ def cheapest(rows: int, columns: int = 0) -> float:
     return START_SECONDS + CHEAPEST_RATE * rows + LINEAR_CELL * rows * columns
 
 
+def grow(rows: float, columns: int, classes: int) -> float:
+    """Estimates the seconds of one default boosted fit, an upper bound.
+
+    Args:
+        rows: The fit's training rows.
+        columns: Feature columns.
+        classes: Target classes (0 for regression).
+
+    Returns:
+        `BOOSTED_ROUNDS` rounds of `factor(classes)` trees at the largest
+        measured `BOOSTED_CELL` seconds per row and column.
+    """
+    return BOOSTED_CELL * BOOSTED_ROUNDS * factor(classes) * rows * columns
+
+
 def boosted(rows: int, columns: int, classes: int, members: int = 1) -> float:
     """Estimates the seconds of a default boosted trial.
 
@@ -130,14 +145,15 @@ def boosted(rows: int, columns: int, classes: int, members: int = 1) -> float:
         rows: Training rows.
         columns: Feature columns.
         classes: Target classes (0 for regression).
-        members: Fits per model: a committee's size, 1 for a single fit.
+        members: Fits per model: a committee's size
+            (`scmle.pipeline.rules.committee`), 1 for a single fit.
 
     Returns:
         `FOLDS` models on the rows outside one fold, each `members` fits
-        of `BOOSTED_ROUNDS` rounds of `factor(classes)` trees.
+        (`grow`).
     """
-    fitted = rows * (FOLDS - 1) * columns * members
-    return BOOSTED_CELL * BOOSTED_ROUNDS * factor(classes) * fitted
+    fold = rows * (FOLDS - 1) / FOLDS
+    return FOLDS * members * grow(fold, columns, classes)
 
 
 def bootstrap(
