@@ -304,22 +304,17 @@ def test_coverage_on_confirmation_needs_a_confirmatory_block():
 
     confirmatory = types.SimpleNamespace(confirmatory=True)
     assert (
-        exploration.coverage_on_confirmation(
-            charter(None), tasks.Task.REGRESSION
-        )
-        is False
+        exploration.confirmatory(charter(None), tasks.Task.REGRESSION) is False
     )
     assert (
-        exploration.coverage_on_confirmation(
+        exploration.confirmatory(
             charter(types.SimpleNamespace(confirmatory=False)),
             tasks.Task.REGRESSION,
         )
         is False
     )
     assert (
-        exploration.coverage_on_confirmation(
-            charter(confirmatory), tasks.Task.REGRESSION
-        )
+        exploration.confirmatory(charter(confirmatory), tasks.Task.REGRESSION)
         is True
     )
 

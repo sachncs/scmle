@@ -404,10 +404,10 @@ def test_the_promotion_sequence_accepts_fractions_and_floats():
 
 
 def test_a_window_of_zero_is_allowed_and_a_negative_one_is_not():
-    assert labels.is_matured(2, 2, 0)
-    assert not labels.is_matured(3, 2, 0)
+    assert labels.matured(2, 2, 0)
+    assert not labels.matured(3, 2, 0)
     with pytest.raises(ValueError, match="window must not be negative"):
-        labels.is_matured(0, 1, -1)
+        labels.matured(0, 1, -1)
 
 
 def test_classify_needs_a_positive_epsilon_for_propensity_and_audit():
@@ -759,7 +759,7 @@ def test_every_error_message_is_exact():
         lambda: sequential_tests.Comparison(0.0, 0.05).ingest(2.0),
     )
     raises_exactly(
-        "window must not be negative", lambda: labels.is_matured(0, 0, -1)
+        "window must not be negative", lambda: labels.matured(0, 0, -1)
     )
     raises_exactly(
         "loss and observed must be aligned and non-empty",

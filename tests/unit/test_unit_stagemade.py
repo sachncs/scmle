@@ -264,7 +264,7 @@ def test_a_failure_after_the_split_closes_the_locked_rows(monkeypatch):
         raise errors.BlockedError("refused")
 
     monkeypatch.setattr(stage, "divide", spy)
-    monkeypatch.setattr(stage, "enforce_leakage_policy", refuse)
+    monkeypatch.setattr(stage, "enforce", refuse)
     with pytest.raises(errors.BlockedError, match="refused"):
         stage.execute(board)
     assert len(closed) == 1

@@ -24,10 +24,10 @@ def batch_estimates(stream, now_offset=0, use="logged"):
 
 
 def test_maturity_is_decided_by_prediction_time():
-    assert labels.is_matured(batch=3, now=5, window=2)
-    assert not labels.is_matured(batch=3, now=4, window=2)
+    assert labels.matured(batch=3, now=5, window=2)
+    assert not labels.matured(batch=3, now=4, window=2)
     with pytest.raises(ValueError):
-        labels.is_matured(0, 1, -1)
+        labels.matured(0, 1, -1)
 
 
 def test_complete_labels_use_the_plain_mean():

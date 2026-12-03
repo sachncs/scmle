@@ -340,8 +340,8 @@ def drill(workdir: pathlib.Path, data: pathlib.Path) -> dict[str, Any]:
         "champion_before_rollback": champion_before,
         "monitor_recommendation": report.recommendation.action,
         "monitor_reasons": report.recommendation.reasons,
-        "rolled_back": outcome.rolled_back,
-        "restored_version": outcome.restored_version,
+        "rolled_back": outcome.reverted,
+        "restored_version": outcome.restored,
         "champion_after_rollback": registry.resolve(fixture.MODEL).version,
         "serves_restored_model": status == http.HTTPStatus.OK
         and body["predictions"] == original.predict(features.head(40)).tolist(),

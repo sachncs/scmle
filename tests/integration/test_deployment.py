@@ -290,7 +290,7 @@ def test_lifecycle_keeps_a_healthy_champion(trained, tmp_path):
     record = register_champion(manager, store, trained)
     assert store.resolve("churn").version == record.version == 1
     outcome = manager.review(make_frame(600, 4), "y")
-    assert not outcome.retrained and outcome.promoted_version is None
+    assert not outcome.retrained and outcome.promoted is None
     assert outcome.monitoring.recommendation.action == "none"
 
 
@@ -311,7 +311,7 @@ def test_lifecycle_retrains_and_promotes_after_concept_drift(trained, tmp_path):
     )
     assert outcome.monitoring.recommendation.action == "retrain"
     assert outcome.retrained and outcome.comparison.decision == "promote"
-    assert outcome.promoted_version is None
+    assert outcome.promoted is None
     candidate = store.resolve("churn", registry.CHALLENGER)
     manager.elevate(sanction(candidate), signing_key=APPROVAL_KEY)
     assert store.resolve("churn").version == 2
@@ -421,7 +421,7 @@ def test_repeated_checks_of_the_same_drift_retrain_exactly_once(
     third = manager.review(drifted, "y", configure=FAST_OPTIONS)
 
     assert len(runs) == 1
-    assert first.promoted_version is None
+    assert first.promoted is None
     assert store.resolve("churn", registry.CHALLENGER).version == 2
     assert second.skipped in {None, "already_handled"}
     assert not second.retrained and not third.retrained
@@ -436,7 +436,7 @@ def test_a_rejected_challenger_is_recorded_and_not_retried_at_once(
         store,
         "churn",
         str(tmp_path / "work"),
-        lifecycle.Cadence(min_rows=200, cooldown_rows=1500),
+        lifecycle.Cadence(rows=200, cooldown=1500),
     )
     register_champion(manager, store, trained)
     runs.clear()
@@ -458,7 +458,7 @@ def test_a_rejected_challenger_is_recorded_and_not_retried_at_once(
         make_frame(1400, 9, relabel=True), "y", configure=FAST_OPTIONS
     )
 
-    assert first.retrained and first.promoted_version is None
+    assert first.retrained and first.promoted is None
     assert store.resolve("churn").version == 1
     assert soon.skipped == "cooldown" and not soon.retrained
     assert later.retrained and len(runs) == 2
@@ -481,7 +481,7 @@ def test_too_few_labeled_rows_do_not_trigger_training(
         store,
         "churn",
         str(tmp_path / "work"),
-        lifecycle.Cadence(min_rows=5000),
+        lifecycle.Cadence(rows=5000),
     )
     register_champion(manager, store, trained)
     runs.clear()
@@ -512,7 +512,7 @@ def test_a_bound_rollout_stages_the_challenger_whatever_the_bootstrap_says(
         make_frame(1200, 5, relabel=True), "y", configure=FAST_OPTIONS
     )
 
-    assert outcome.retrained and outcome.promoted_version is None
+    assert outcome.retrained and outcome.promoted is None
     assert store.resolve("churn").version == 1
     assert store.resolve("churn", registry.CHALLENGER).version == 2
     actions = audit_actions(store)

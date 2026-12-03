@@ -268,7 +268,7 @@ def test_the_bootstrap_rollback_check_never_moves_the_alias_once_a_hook_is_bound
         signing_key=APPROVAL_KEY,
     )
 
-    assert outcome.rolled_back is False and outcome.restored_version is None
+    assert outcome.reverted is False and outcome.restored is None
     assert "descriptive" in outcome.reason
     assert outcome.comparison is not None and outcome.comparison.interval[1] < 0
     assert store.resolve("m").version == 2
@@ -300,7 +300,7 @@ def test_the_hook_is_the_only_decider_of_promotion_and_rollback(tmp_path):
         approval=sanction(store.resolve("m", 1)),
         signing_key=APPROVAL_KEY,
     )
-    assert bootstrap.rolled_back is False
+    assert bootstrap.reverted is False
     assert store.resolve("m").version == challenger.version
     with pytest.raises(errors.ScmleError, match="rollback"):
         hook.rewind(sanction(store.resolve("m", 1)), APPROVAL_KEY)

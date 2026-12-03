@@ -94,7 +94,7 @@ def test_observation_captures_bounded_facts_and_unknowns(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(
         resource_observation,
-        "observe_memory_gb",
+        "memory",
         lambda: (8.0, "test.memory"),
     )
     monkeypatch.setattr(

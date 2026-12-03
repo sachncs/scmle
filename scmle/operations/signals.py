@@ -156,8 +156,8 @@ class Thresholds:
         missingness: Largest rise of a feature's missing share over
             its reference.
         drift: Thresholds shared with `scmle.monitoring.monitor`; the
-            ``psi_high`` limit applies to the largest feature PSI and the
-            ``unseen_category_rate`` limit to the largest unseen-category
+            ``high`` limit applies to the largest feature PSI and the
+            ``unseen`` limit to the largest unseen-category
             rate.
         loss: Mean loss at training time.
         tolerance: Largest tolerated rise of the windowed mean loss
@@ -312,21 +312,21 @@ def quality(
             "unseen_category_rate",
             Category.DATA_QUALITY,
             worst_unseen,
-            limits.drift.unseen_category_rate,
+            limits.drift.unseen,
             "max",
             count,
             minimum,
             features=sorted(
                 key
                 for key, value in unseen.items()
-                if value > limits.drift.unseen_category_rate
+                if value > limits.drift.unseen
             ),
         ),
         judge(
             "feature_psi_max",
             Category.DATA_QUALITY,
             worst_drift,
-            limits.drift.psi_high,
+            limits.drift.high,
             "max",
             count,
             minimum,

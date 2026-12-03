@@ -205,27 +205,25 @@ class Schedule:
     """When runs start.
 
     Attributes:
-        interval_seconds: Time between slots.
-        start_epoch: Epoch seconds of the first slot.
-        catch_up: What to do about missed slots.
-        max_catch_up: Most slots `run_all` executes in one tick.
+        interval: Time between slots.
+        start: Epoch seconds of the first slot.
+        backfill: What to do about missed slots.
+        burst: Most slots `run_all` executes in one tick.
     """
 
-    interval_seconds: float
-    start_epoch: float = 0.0
-    catch_up: Backfill = Backfill.LATEST_ONLY
-    max_catch_up: int = 10
+    interval: float
+    start: float = 0.0
+    backfill: Backfill = Backfill.LATEST_ONLY
+    burst: int = 10
 
     def __post_init__(self) -> None:
         """Validates the schedule.
 
         Raises:
-            ConfigError: If the interval or `max_catch_up` is not positive.
+            ConfigError: If the interval or `burst` is not positive.
         """
-        if self.interval_seconds <= 0 or self.max_catch_up < 1:
-            raise errors.ConfigError(
-                "interval and max_catch_up must be positive"
-            )
+        if self.interval <= 0 or self.burst < 1:
+            raise errors.ConfigError("interval and burst must be positive")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -413,10 +411,10 @@ class Workflow:
             "schedule": None
             if self.schedule is None
             else {
-                "interval_seconds": self.schedule.interval_seconds,
-                "start_epoch": self.schedule.start_epoch,
-                "catch_up": self.schedule.catch_up.value,
-                "max_catch_up": self.schedule.max_catch_up,
+                "interval_seconds": self.schedule.interval,
+                "start_epoch": self.schedule.start,
+                "catch_up": self.schedule.backfill.value,
+                "max_catch_up": self.schedule.burst,
             },
             "max_concurrent_runs": self.concurrency,
             "cost_budget": self.budget,

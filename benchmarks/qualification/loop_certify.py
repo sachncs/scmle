@@ -169,9 +169,9 @@ def fixed_rule(batch_mean: numpy.ndarray) -> numpy.ndarray:
 
     Returns:
         A boolean array, True where the mean exceeds
-        `R_REF * (1 + performance_tolerance)`.
+        `R_REF * (1 + tolerance)`.
     """
-    tolerance = scmle.monitoring.monitor.Thresholds().performance_tolerance
+    tolerance = scmle.monitoring.monitor.Thresholds().tolerance
     return batch_mean > R_REF * (1.0 + tolerance)
 
 
@@ -327,7 +327,7 @@ def gate_h3(replicates: int, base: int = 0) -> dict[str, Any]:
         psi = reference.divergence(
             expected / expected.sum(), actual / actual.sum()
         )
-        psi_flag += int(psi >= scmle.monitoring.monitor.Thresholds().psi_high)
+        psi_flag += int(psi >= scmle.monitoring.monitor.Thresholds().high)
     rate = trigger / replicates
     bound = rate_floor(rate, ALPHA_ALARM, replicates)
     return {
@@ -957,7 +957,7 @@ def sources() -> dict[str, list[Any]]:
             scmle.governance.loop.Loop.decide,
             gate_h6,
         ],
-        "H7": [labels.is_matured, streams.simulate, gate_h7],
+        "H7": [labels.matured, streams.simulate, gate_h7],
         "H8": [
             labels.circularity,
             labels.assessment,

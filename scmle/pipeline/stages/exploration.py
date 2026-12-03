@@ -23,9 +23,7 @@ from scmle.pipeline import products
 from scmle.pipeline.stages import admission
 
 
-def coverage_on_confirmation(
-    charter: contracts.Charter, task: tasks.Task
-) -> bool:
+def confirmatory(charter: contracts.Charter, task: tasks.Task) -> bool:
     """Returns whether the charter asks for the coverage claim on `C`.
 
     Args:
@@ -227,7 +225,7 @@ class Exploration(admission.Admission):
             verified.signed,
             baseline,
             causal,
-            sealed=coverage_on_confirmation(charter, task),
+            sealed=confirmatory(charter, task),
         )
         if self.defer(board, pending):
             return Claims(pending)

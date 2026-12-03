@@ -35,7 +35,7 @@ def test_posix_uses_sysconf(monkeypatch):
         raising=False,
     )
 
-    memory, source = resource_observation.observe_memory_gb()
+    memory, source = resource_observation.memory()
 
     assert memory == pytest.approx(4.0)
     assert source == "os.sysconf(SC_PHYS_PAGES)"
@@ -46,7 +46,7 @@ def test_windows_reads_total_memory_from_psutil(monkeypatch):
     monkeypatch.setattr(resource_observation, "WINDOWS", True)
     monkeypatch.setitem(sys.modules, "psutil", fake_psutil(16 * GIB))
 
-    memory, source = resource_observation.observe_memory_gb()
+    memory, source = resource_observation.memory()
 
     assert memory == pytest.approx(16.0)
     assert source == "psutil.virtual_memory()"
@@ -57,7 +57,7 @@ def test_windows_without_psutil_stays_unknown(monkeypatch):
     monkeypatch.setattr(resource_observation, "WINDOWS", True)
     monkeypatch.setitem(sys.modules, "psutil", None)  # import raises
 
-    assert resource_observation.observe_memory_gb() == (None, "unknown")
+    assert resource_observation.memory() == (None, "unknown")
 
 
 def test_non_windows_without_sysconf_never_consults_psutil(monkeypatch):
@@ -65,7 +65,7 @@ def test_non_windows_without_sysconf_never_consults_psutil(monkeypatch):
     monkeypatch.setattr(resource_observation, "WINDOWS", False)
     monkeypatch.setitem(sys.modules, "psutil", fake_psutil(16 * GIB))
 
-    assert resource_observation.observe_memory_gb() == (None, "unknown")
+    assert resource_observation.memory() == (None, "unknown")
 
 
 @pytest.mark.parametrize("total", [0, -1])
@@ -74,4 +74,4 @@ def test_windows_rejects_non_positive_totals(monkeypatch, total):
     monkeypatch.setattr(resource_observation, "WINDOWS", True)
     monkeypatch.setitem(sys.modules, "psutil", fake_psutil(total))
 
-    assert resource_observation.observe_memory_gb() == (None, "unknown")
+    assert resource_observation.memory() == (None, "unknown")

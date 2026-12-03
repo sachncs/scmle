@@ -316,7 +316,7 @@ class Inspection:
                 )
         return findings
 
-    def leakage_screen(
+    def screen(
         self,
         frame: pandas.DataFrame,
         feature_columns: list[str],

@@ -27,21 +27,21 @@ class Thresholds:
     """Decision thresholds for monitoring.
 
     Attributes:
-        psi_moderate: PSI at which drift is noteworthy.
-        psi_high: PSI at which drift is large.
-        high_drift_feature_share: Share of features with large drift that
+        moderate: PSI at which drift is noteworthy.
+        high: PSI at which drift is large.
+        breadth: Share of features with large drift that
             triggers a retraining recommendation.
-        unseen_category_rate: Unseen-category rate that needs investigation.
-        min_labeled_rows: Labels needed before performance is judged.
-        performance_tolerance: Relative metric degradation tolerated.
+        unseen: Unseen-category rate that needs investigation.
+        labels: Labels needed before performance is judged.
+        tolerance: Relative metric degradation tolerated.
     """
 
-    psi_moderate: float = 0.1
-    psi_high: float = 0.25
-    high_drift_feature_share: float = 0.3
-    unseen_category_rate: float = 0.2
-    min_labeled_rows: int = 30
-    performance_tolerance: float = 0.10
+    moderate: float = 0.1
+    high: float = 0.25
+    breadth: float = 0.3
+    unseen: float = 0.2
+    labels: int = 30
+    tolerance: float = 0.10
 
     def status(self, psi: float) -> str:
         """Classifies a PSI value.
@@ -50,12 +50,12 @@ class Thresholds:
             psi: A population stability index.
 
         Returns:
-            `high` at or above `psi_high`, `moderate` at or above
-            `psi_moderate`, otherwise `stable`.
+            `high` at or above the `high` threshold, `moderate` at or above
+            the `moderate` one, otherwise `stable`.
         """
-        if psi >= self.psi_high:
+        if psi >= self.high:
             return HIGH
-        return MODERATE if psi >= self.psi_moderate else STABLE
+        return MODERATE if psi >= self.moderate else STABLE
 
 
 @dataclasses.dataclass(frozen=True)
@@ -239,10 +239,10 @@ class Inputs(Advisor):
 
         Returns:
             A `retrain` verdict when the share of strongly drifted features
-            reaches `high_drift_feature_share`; an `investigate` verdict for the
+            reaches `breadth`; an `investigate` verdict for the
             worst feature that is not stable; otherwise None.
         """
-        if drift.share >= thresholds.high_drift_feature_share:
+        if drift.share >= thresholds.breadth:
             names = ", ".join(
                 f"'{f.feature}' (PSI {f.psi:.2f})"
                 for f in drift.features
@@ -314,10 +314,10 @@ class Novelty(Advisor):
 
         Returns:
             An `investigate` verdict for the first feature whose unseen-category
-            rate reaches `unseen_category_rate`, otherwise None.
+            rate reaches `unseen`, otherwise None.
         """
         for feature in drift.features:
-            if feature.unseen_rate >= thresholds.unseen_category_rate:
+            if feature.unseen_rate >= thresholds.unseen:
                 return (
                     "investigate",
                     (
@@ -496,9 +496,9 @@ class Watcher:
 
         Returns:
             The performance report: `insufficient_labels` with no metrics when
-            fewer than `min_labeled_rows` rows count, otherwise the metrics,
+            fewer than `labels` rows count, otherwise the metrics,
             their oriented relative change from the reference, and `degraded` if
-            the primary metric fell by more than `performance_tolerance`, else
+            the primary metric fell by more than `tolerance`, else
             `ok`.
 
         Raises:
@@ -512,7 +512,7 @@ class Watcher:
         rows = len(frame)
         coverage = labeled / max(rows, 1)
         reference_metrics = dict(self.reference.metrics)
-        if labeled < self.thresholds.min_labeled_rows:
+        if labeled < self.thresholds.labels:
             return Performance(
                 rows,
                 labeled,
@@ -550,7 +550,7 @@ class Watcher:
             Per metric with a value and a nonzero reference, the change
             relative to the reference (positive when it improved); and
             `degraded` if the primary metric fell by more than
-            `performance_tolerance`, else `ok`.
+            `tolerance`, else `ok`.
         """
         change = {}
         for name, value in scores.items():
@@ -561,8 +561,7 @@ class Watcher:
             change[name] = sign * (value - reference) / abs(reference)
         primary = self.bundle.info.metric
         degraded = (
-            primary in change
-            and change[primary] < -self.thresholds.performance_tolerance
+            primary in change and change[primary] < -self.thresholds.tolerance
         )
         return change, "degraded" if degraded else "ok"
 

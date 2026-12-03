@@ -198,7 +198,7 @@ class Profiling(impounding.Impounding):
         board.journal.track(
             fingerprint=knowledge.fingerprint(profile, task), task=task.value
         )
-        self.enforce_leakage_policy(spec, profile)
+        self.enforce(spec, profile)
         self.ledger(board, task).apply(board)
         latest = board.get(surveying.Portrait)
         return Partition(

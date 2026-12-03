@@ -743,7 +743,7 @@ class Modality:
             performance_baseline=self.baseline,
             manifest=self.manifest,
             require_independent_ground_truth=self.independent,
-            cancellation_check=self.cancellation.is_cancelled,
+            cancellation_check=self.cancellation.cancelled,
             checkpoint_path=self.checkpoint,
             resume=self.resume,
         )

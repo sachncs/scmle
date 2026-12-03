@@ -122,7 +122,7 @@ def observe(
         never probed and are recorded as unknown.
     """
     cpu_cores, cpu_source = processors()
-    memory_gb, memory_source = observe_memory_gb()
+    memory_gb, memory_source = memory()
     selected_path = pathlib.Path(disk_path or pathlib.Path.cwd())
     disk_gb, disk_source = freespace(selected_path)
     extras, extra_observations, extra_sources = optionals()
@@ -171,7 +171,7 @@ def processors() -> tuple[int | None, str]:
     return (count, "os.cpu_count") if count else (None, "unknown")
 
 
-def observe_memory_gb() -> tuple[float | None, str]:
+def memory() -> tuple[float | None, str]:
     """Returns physical memory capacity from portable probes.
 
     POSIX hosts report it through ``sysconf``. Windows has no ``sysconf``, so

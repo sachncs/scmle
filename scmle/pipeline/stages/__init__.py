@@ -22,7 +22,7 @@ from scmle.pipeline.stages.cost import TAIL_SECONDS
 from scmle.pipeline.stages.defaults import sequence
 from scmle.pipeline.stages.examination import DIAGNOSTIC_BUDGET_SHARE
 from scmle.pipeline.stages.examination import DIAGNOSTIC_MIN_SECONDS
-from scmle.pipeline.stages.exploration import coverage_on_confirmation
+from scmle.pipeline.stages.exploration import confirmatory
 from scmle.pipeline.stages.exploration import Escrow
 from scmle.pipeline.stages.exploration import governing
 from scmle.pipeline.stages.ingestion import Ingest
@@ -74,7 +74,7 @@ __all__ = [
     "anchor",
     "appraise",
     "choose",
-    "coverage_on_confirmation",
+    "confirmatory",
     "decisional",
     "devise",
     "dimensions",

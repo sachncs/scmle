@@ -441,7 +441,7 @@ class Packaging(state.Stage):
         """
         plan = board.plan
         predictor = predictors.Predictor.load(
-            plan.adapter, plan.package_target, plan.key
+            plan.adapter, plan.package, plan.key
         )
         expected = board.get(state.Features).batches["train"].feature_names
         if predictor.dataset != plan.adapter.digest:
@@ -477,7 +477,7 @@ class Packaging(state.Stage):
             The temporary folder holding the package.
         """
         plan = board.plan
-        target = plan.package_target
+        target = plan.package
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = Path(
             tempfile.mkdtemp(prefix=f".{target.name}.", dir=target.parent)
@@ -538,7 +538,7 @@ class Packaging(state.Stage):
                 not replaying a checkpoint.
         """
         model = board.get(state.Fit).model
-        target = board.plan.package_target
+        target = board.plan.package
         if board.replaying(self.stage) and target.exists():
             package = self.replay(board, model)
             return state.Bundle(package.to_dict(), package)

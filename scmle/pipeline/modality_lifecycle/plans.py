@@ -85,8 +85,8 @@ class Plan:
     Attributes:
         adapter: Adapter for the reference dataset.
         observed: Adapter over the data to monitor.
-        package_target: Directory the model package is written to.
-        report_target: File the signed report is written to, if any.
+        package: Directory the model package is written to.
+        report: File the signed report is written to, if any.
         target: File where signed checkpoints are kept, if any.
         key: Key that signs the package, report and checkpoints.
         seed: Random seed of the run.
@@ -101,8 +101,8 @@ class Plan:
 
     adapter: curators.Preparer
     observed: curators.Preparer
-    package_target: Path
-    report_target: Path | None
+    package: Path
+    report: Path | None
     target: Path | None
     key: str | bytes
     seed: int
@@ -133,8 +133,8 @@ class Plan:
         if self.check is None or not self.check():
             return
         self.discard()
-        if self.report_target is not None and not self.report_preexisting:
-            self.report_target.unlink(missing_ok=True)
+        if self.report is not None and not self.report_preexisting:
+            self.report.unlink(missing_ok=True)
         raise containers.AbortedError(
             "modality lifecycle cancelled at a stage boundary"
         )
@@ -142,7 +142,7 @@ class Plan:
     def discard(self) -> None:
         """Deletes the package directory unless it existed before the run."""
         if not self.preexisting:
-            shutil.rmtree(self.package_target, ignore_errors=True)
+            shutil.rmtree(self.package, ignore_errors=True)
 
     def conform(self) -> None:
         """Checks that the monitored data has the reference modality.
@@ -200,8 +200,8 @@ class Plan:
             "modality": modalities.serialise(self.adapter.modality),
             "dataset": self.adapter.digest,
             "observed": self.observed.digest,
-            "package": str(self.package_target),
-            "report": str(self.report_target),
+            "package": str(self.package),
+            "report": str(self.report),
             "seed": self.seed,
             "independent": self.independent,
             "manifest": self.digest,
@@ -254,7 +254,7 @@ class Plan:
         Raises:
             ValueError: If the report is missing or does not match the run.
         """
-        report_target = self.report_target
+        report_target = self.report
         if report_target is None or not report_target.is_file():
             raise errors.InputError(
                 "completed lifecycle checkpoint has no report"
@@ -264,7 +264,7 @@ class Plan:
             completed_report.modality
             != modalities.serialise(self.adapter.modality)
             or completed_report.digests["dataset"] != self.adapter.digest
-            or Path(completed_report.package.path) != self.package_target
+            or Path(completed_report.package.path) != self.package
         ):
             raise errors.InputError(
                 "completed lifecycle report does not match the requested resume"
@@ -302,8 +302,8 @@ class Plan:
                 stages=tuple(stage_digests),
                 manifest=self.digest,
             ),
-            package=str(self.package_target),
-            report=str(self.report_target),
+            package=str(self.package),
+            report=str(self.report),
             seed=self.seed,
             completed=tuple(completed_stages),
             independent=self.independent,
@@ -440,8 +440,8 @@ def prepare(
     return Plan(
         adapter=adapter,
         observed=observed_adapter or adapter,
-        package_target=package_target,
-        report_target=report_target,
+        package=package_target,
+        report=report_target,
         target=checkpoint_target,
         key=signing_key,
         seed=seed,
@@ -505,9 +505,9 @@ def publish(
         documentation=board.get(state.Card).evidence,
         recovery=board.get(state.Resilience).evidence,
     ).sign(plan.key)
-    if plan.report_target is not None:
+    if plan.report is not None:
         durability.write(
-            plan.report_target,
+            plan.report,
             (
                 json.dumps(report.to_dict(), indent=2, sort_keys=True) + "\n"
             ).encode("utf-8"),

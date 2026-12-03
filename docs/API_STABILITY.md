@@ -335,6 +335,14 @@ The phase 6 close of the models lane renamed the pinned class
 `modality.ModalityHttpServing` to `modality.Service`, with no alias, and
 `conformal.ConformalCalibrator` (in the signatures of `Bundle`) to
 `conformal.Calibrator`.
+The phase 6 close of the pipeline lane renamed fields and keywords of the
+pinned `continuous.Policy` (`min_outcomes`, `max_age_days`,
+`cooldown_batches` are `outcomes`, `staleness`, `cooldown`),
+`recovery.Fault` (`local_limits`, `cloud_needs` are `caveats`,
+`requirements`), `spool.Spool` (`batch_size` is `size`) and
+`definition.Schedule` (`interval_seconds`, `start_epoch`, `catch_up`,
+`max_catch_up` are `interval`, `start`, `backfill`, `burst`), with no
+alias; the written schedule keys are unchanged.
 
 Lane 3.5 then moved the configuration's attributes to their stored
 single-word names (`Config.data.time_column` is `Config.data.time`,

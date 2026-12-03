@@ -3,7 +3,7 @@
 Three separate problems, one estimator each.
 
 Delay. A case has *matured* when its outcome window has elapsed since the
-prediction (`is_matured`). Maturity is decided by prediction time, never by
+prediction (`matured`). Maturity is decided by prediction time, never by
 whether a label arrived: when slow outcomes are the bad ones, the labels that
 have arrived by now are biased towards the good ones, and a matured-by-arrival
 estimate inherits that bias.
@@ -72,7 +72,7 @@ class Mechanism(enum.StrEnum):
     UNVERIFIED = UNVERIFIED
 
 
-def is_matured(batch: int, now: int, window: int) -> bool:
+def matured(batch: int, now: int, window: int) -> bool:
     """Reports whether a case predicted in `batch` has matured at batch `now`.
 
     Args:

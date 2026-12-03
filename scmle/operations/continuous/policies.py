@@ -24,26 +24,26 @@ class Policy:
     """When retraining is recommended or triggered.
 
     A *primary* reason is needed: a windowed loss above the reference plus
-    tolerance with at least ``min_outcomes`` outcomes, an L1 alarm of the loop,
-    or a model older than ``max_age_days``. Input drift supports a primary
+    tolerance with at least ``outcomes`` outcomes, an L1 alarm of the loop,
+    or a model older than ``staleness``. Input drift supports a primary
     reason and is never enough alone. Retraining is held back while an
     infrastructure fault or a data-quality fault is open, because both would
-    teach the next model the fault, and during ``cooldown_batches`` after the
+    teach the next model the fault, and during ``cooldown`` after the
     last proposal.
 
     Attributes:
         mode: ``recommend`` (default) or ``trigger``.
-        min_outcomes: Fewest arrived outcomes behind a performance reason.
-        max_age_days: Age that alone justifies a proposal, or None.
-        cooldown_batches: Batches between proposals.
+        outcomes: Fewest arrived outcomes behind a performance reason.
+        staleness: Age that alone justifies a proposal, or None.
+        cooldown: Batches between proposals.
     """
 
     __module__ = "scmle.operations.continuous"
 
     mode: str = RECOMMEND
-    min_outcomes: int = 100
-    max_age_days: float | None = None
-    cooldown_batches: int = 20
+    outcomes: int = 100
+    staleness: float | None = None
+    cooldown: int = 20
 
     def __post_init__(self) -> None:
         """Validates the choice and the bounds.
@@ -55,12 +55,10 @@ class Policy:
         """
         if self.mode not in MODES:
             raise errors.InputError(f"mode must be one of {MODES}")
-        if self.min_outcomes < 1 or self.cooldown_batches < 0:
-            raise errors.InputError(
-                "min_outcomes >= 1 and cooldown_batches >= 0"
-            )
-        if self.max_age_days is not None and self.max_age_days <= 0:
-            raise errors.InputError("max_age_days must be positive")
+        if self.outcomes < 1 or self.cooldown < 0:
+            raise errors.InputError("outcomes >= 1 and cooldown >= 0")
+        if self.staleness is not None and self.staleness <= 0:
+            raise errors.InputError("staleness must be positive")
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -130,11 +128,7 @@ def decide(
     primary: list[str] = []
     support: list[str] = []
     loss = by_name.get("windowed_loss")
-    if (
-        loss is not None
-        and loss.breached
-        and loss.samples >= policy.min_outcomes
-    ):
+    if loss is not None and loss.breached and loss.samples >= policy.outcomes:
         primary.append(
             f"windowed loss {loss.value:.3f} is above {loss.threshold:.3f} "
             f"over {loss.samples} outcomes"
@@ -142,9 +136,9 @@ def decide(
     if alarm_since_last:
         primary.append("the loop's L1 alarm fired")
     if (
-        policy.max_age_days is not None
+        policy.staleness is not None
         and age_days is not None
-        and age_days > policy.max_age_days
+        and age_days > policy.staleness
     ):
         primary.append(f"the model is {age_days:.0f} days old")
     psi = by_name.get("feature_psi_max")
@@ -163,10 +157,10 @@ def decide(
         held = "a data-quality fault is open: " + ", ".join(data)
     elif (
         batches_since_proposal is not None
-        and batches_since_proposal < policy.cooldown_batches
+        and batches_since_proposal < policy.cooldown
     ):
         held = (
             f"the last proposal was {batches_since_proposal} batches ago "
-            f"(cooldown {policy.cooldown_batches})"
+            f"(cooldown {policy.cooldown})"
         )
     return primary, support, held

@@ -53,7 +53,7 @@ def test_the_catalogue_covers_every_declared_fault_once():
     }
     assert required <= set(ids)
     for fault in recovery.CATALOGUE:
-        assert fault.cloud_needs and fault.local_limits and fault.components
+        assert fault.requirements and fault.caveats and fault.components
         for component in fault.components:
             assert component in recovery.OBJECTIVE_OF
 
@@ -175,7 +175,7 @@ class Destination:
 def test_samples_survive_an_outage_and_a_restart_and_arrive_in_order(tmp_path):
     destination = Destination()
     path = tmp_path / "spool.jsonl"
-    first = spool.Spool(path, destination, batch_size=4)
+    first = spool.Spool(path, destination, size=4)
     first.add([sample(n) for n in range(10)])
     down = first.flush()
     assert (
@@ -183,7 +183,7 @@ def test_samples_survive_an_outage_and_a_restart_and_arrive_in_order(tmp_path):
         and down.remaining == 10
         and "ConnectionError" in down.error
     )
-    again = spool.Spool(path, destination, batch_size=4)
+    again = spool.Spool(path, destination, size=4)
     assert again.pending() == 10
     destination.up = True
     done = again.flush()
@@ -201,7 +201,7 @@ def test_a_partial_failure_keeps_exactly_what_was_not_accepted(tmp_path):
             raise OSError("reset")
         return len(samples)
 
-    held = spool.Spool(tmp_path / "s.jsonl", flaky, batch_size=3)
+    held = spool.Spool(tmp_path / "s.jsonl", flaky, size=3)
     held.add([sample(n) for n in range(7)])
     result = held.flush()
     assert result.sent == 3 and result.remaining == 4
@@ -223,7 +223,7 @@ def test_a_destination_that_accepts_fewer_than_sent_is_not_trusted(tmp_path):
 
 def test_an_empty_spool_and_bad_batch_sizes():
     with pytest.raises(ValueError):
-        spool.Spool("x", lambda s: 0, batch_size=0)
+        spool.Spool("x", lambda s: 0, size=0)
 
 
 # ---- a finding from the job-interruption fault --------------------------

@@ -1,12 +1,12 @@
 """Which scheduled runs are due, including after the scheduler was away.
 
-Slots are ``start_epoch + n * interval``. The scheduler keeps the newest slot
+Slots are ``start + n * interval``. The scheduler keeps the newest slot
 it has dealt with in the store and, on each `tick`, finds the slots that came
 due since. What it does with slots that were missed (it was not running, or
-a run was still in flight) is the schedule's declared `catch_up` policy:
+a run was still in flight) is the schedule's declared `backfill` policy:
 
 ``run_all``
-    Run every due slot in order, up to ``max_catch_up``; the older ones
+    Run every due slot in order, up to ``burst``; the older ones
     beyond that are recorded as missed.
 ``latest_only``
     Run the newest due slot; record the older ones as missed.
@@ -127,18 +127,16 @@ class Scheduler:
             empty before the schedule's start.
         """
         schedule = self.schedule
-        if now < schedule.start_epoch:
+        if now < schedule.start:
             return []
-        newest = schedule.start_epoch + schedule.interval_seconds * int(
-            (now - schedule.start_epoch) // schedule.interval_seconds
+        newest = schedule.start + schedule.interval * int(
+            (now - schedule.start) // schedule.interval
         )
         last = self.load()
         if last is None:
             return [newest]
-        count = round((newest - last) / schedule.interval_seconds)
-        return [
-            last + schedule.interval_seconds * n for n in range(1, count + 1)
-        ]
+        count = round((newest - last) / schedule.interval)
+        return [last + schedule.interval * n for n in range(1, count + 1)]
 
     def tick(self, executor: scmle.workflow.executor.Executor) -> Tick:
         """Runs what is due under the catch-up policy.
@@ -155,10 +153,10 @@ class Scheduler:
         """
         now = executor.clock()
         slots = self.due(now)
-        policy = self.schedule.catch_up
-        grace = self.schedule.interval_seconds * GRACE_FRACTION
+        policy = self.schedule.backfill
+        grace = self.schedule.interval * GRACE_FRACTION
         if policy is definition.Backfill.RUN_ALL:
-            chosen = slots[: self.schedule.max_catch_up]
+            chosen = slots[: self.schedule.burst]
         elif policy is definition.Backfill.LATEST_ONLY:
             chosen = slots[-1:]
         else:

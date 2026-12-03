@@ -187,7 +187,7 @@ def advertise(
     )
 
 
-def experimental_tabular_capability(
+def preview(
     task: tasks.Task,
     model_family: str,
     fairness: capabilities.Fairness,
@@ -564,9 +564,7 @@ class Tabular:
             for fairness in fairnesses(task)
         )
         experimental = (
-            experimental_tabular_capability(
-                task, family, fairness, failures, evidence, limitations
-            )
+            preview(task, family, fairness, failures, evidence, limitations)
             for family, failures, evidence, limitations in EXPERIMENTAL
             for task in (
                 tasks.Task.BINARY,

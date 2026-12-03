@@ -32,7 +32,7 @@ override = "none; only checkpoints passed to Orchestrator(checkpoints=...) are c
 variables = ["checkpoints"]
 
 [leakage.policy]
-site = "scmle.pipeline.stages.screening:Screening.enforce_leakage_policy"
+site = "scmle.pipeline.stages.screening:Screening.enforce"
 error = "BlockedError"
 claim = "C2"
 passes = "leakage_policy is warn, or under block every screened column was checked and no column is a suspect (significant after Benjamini-Yekutieli over permutation p-values, effect bound above the ceiling); planted leaks the probe did not find on these rows are logged as a WARNING and recorded, not refused."

@@ -28,7 +28,7 @@ const executor = [
   <h2>The local executor</h2>
   <p>State lives in an <code>Depot</code> (see <a href={`${base}/docs/governed-data/`}>Governed data</a>) under <code>workflows/&lt;name&gt;/runs/&lt;run id&gt;/</code>.</p>
   <DocTable label="Executor behaviour" head={["Concern", "Behaviour"]} rows={executor} />
-  <p>A <code>Scheduler</code> turns the schedule into slots and applies the declared catch-up policy to missed ones: <code>run_all</code> (bounded by <code>max_catch_up</code>), <code>latest_only</code>, or <code>skip</code> (only a slot still within a tenth of an interval). Run ids come from the slot, so a scheduler that lost its state cannot repeat a finished slot. The first tick does not backfill. A slot that cannot start because the workflow is busy is <code>deferred</code> and stays due.</p>
+  <p>A <code>Scheduler</code> turns the schedule into slots and applies the declared catch-up policy to missed ones: <code>run_all</code> (bounded by <code>burst</code>), <code>latest_only</code>, or <code>skip</code> (only a slot still within a tenth of an interval). Run ids come from the slot, so a scheduler that lost its state cannot repeat a finished slot. The first tick does not backfill. A slot that cannot start because the workflow is busy is <code>deferred</code> and stays due.</p>
 
   <h2>What was not done</h2>
   <p>The definition runs only on the local executor. The package emits no definition for an external workflow engine; concurrency limits, cost budgets and groups are enforced by the local executor only. The approval step is not wired to a notification channel or a UI.</p>

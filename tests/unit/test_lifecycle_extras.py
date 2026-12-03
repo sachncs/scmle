@@ -166,7 +166,7 @@ def test_a_clearly_worse_new_champion_is_rolled_back(good, tmp_path):
         signing_key=APPROVAL_KEY,
     )
 
-    assert outcome.rolled_back and outcome.restored_version == 1
+    assert outcome.reverted and outcome.restored == 1
     assert store.resolve("m").version == 1
     actions = [
         line
@@ -184,8 +184,8 @@ def test_a_clearly_worse_new_champion_waits_for_approval(good, tmp_path):
 
     outcome = manager.revertible(traffic(1200, seed=20), "y")
 
-    assert not outcome.rolled_back
-    assert outcome.restored_version is None
+    assert not outcome.reverted
+    assert outcome.restored is None
     assert "requires independent approval" in outcome.reason
     assert store.resolve("m").version == 2
 
@@ -202,7 +202,7 @@ def test_a_new_champion_that_holds_up_stays(good, tmp_path):
         lifecycle.Trigger(tolerance=0.02),
     )
 
-    assert not outcome.rolled_back and store.resolve("m").version == 2
+    assert not outcome.reverted and store.resolve("m").version == 2
 
 
 def test_nothing_to_roll_back_to_or_too_little_evidence(good, tmp_path):

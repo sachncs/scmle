@@ -323,7 +323,7 @@ class Profiler(inspection.Inspection):
 
         These two numbers feed the dataset fingerprint only. They carry no
         cutoff and raise no finding; leakage suspicion comes from
-        `leakage_screen`. Each column is read as the kind `inspect` typed
+        `Inspection.screen`. Each column is read as the kind `inspect` typed
         it, so its kind is not detected a second time (on a table of 1,556
         text-typed columns, Internet-Advertisements, the second detection
         was a quarter of preparation).
@@ -528,7 +528,7 @@ class Profiler(inspection.Inspection):
         gaps, notes = self.associate(frame, usable, target, task)
         quality += notes
         self.describe(frame, statistics, features, task)
-        report = self.leakage_screen(
+        report = self.screen(
             frame, usable + features["datetime"] + features["text"], task
         )
         risks, notes = self.expose(report)

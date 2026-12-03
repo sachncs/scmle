@@ -20,7 +20,7 @@ scmle/contracts/tasks/config.py check_survival_and_ordinal_rules single-use one 
 scmle/causal/claim.py unseal single-use run_claim_ledger in stages.py is a 27-statement method with three returns; unseal adds a json read, a try/except mapping three errors to ConfigError and the Dag.from_artifact hash check, and sits with credit in causal_claim as the loaders of the block
 scmle/causal/claim.py credit single-use rig's docstring at causal_claim.py:223 refers to it by name for the attestation failures, and merging its 42 lines into the 75-line rig would nest them inside the attestors branch
 scmle/runtime/config.py overlay single-use tests/unit/test_config.py (lines 14 to 18) call it directly; its caller scaffold reads the file before it fills defaults
-scmle/pipeline/roster.py experimental_tabular_capability single-use builds the experimental deep-tabular Capability (deeplearning extra, 4 GB, 100000 rows); inlined into the generator in enrol at loop depth three it would add a 43-line constructor to an 87-line function
+scmle/pipeline/roster.py preview single-use builds the experimental deep-tabular Capability (deeplearning extra, 4 GB, 100000 rows); inlined into the generator in enrol at loop depth three it would add a 43-line constructor to an 87-line function
 scmle/pipeline/roster.py extension_capability single-use tests/unit/test_breadth.py:189 calls it directly; its caller in stages.py is a nested except branch of the capability gate
 scmle/pipeline/roster.py advertise single-use builds the supported Capability with the TABULAR_BETA_EVALUATIONS lookup and the deep_learning extras rule; inlined into the generator in enrol at loop depth three it would add a 45-line constructor
 scmle/decision/reports.py decision_report single-use tests/integration/test_decision_reports_run.py (lines 101 and 122) call it directly to check the summary document
@@ -34,8 +34,8 @@ scmle/runtime/limits.py ps_table single-use the ps reader (subprocess.run with t
 scmle/runtime/randomness.py derive single-use tests/unit/test_randomness.py (lines 75 and 76) call it directly to pin determinism
 scmle/runtime/resource_observation.py processors single-use patched by name in tests/integration/test_capability_resource_observation.py:94
 scmle/runtime/resource_observation.py freespace single-use patched by name in tests/integration/test_capability_resource_observation.py:104
-scmle/runtime/resource_observation.py observe_memory_gb single-use tests/unit/test_memory_observation.py calls it directly and the integration test patches it
-scmle/runtime/resource_observation.py observe_windows_memory_gb single-use merged into observe_memory_gb it adds three returns to four, giving seven against the PLR0911 limit of six, and a try/except with the psutil import pragma inside an except branch
+scmle/runtime/resource_observation.py memory single-use tests/unit/test_memory_observation.py calls it directly and the integration test patches it
+scmle/runtime/resource_observation.py observe_windows_memory_gb single-use merged into memory it adds three returns to four, giving seven against the PLR0911 limit of six, and a try/except with the psutil import pragma inside an except branch
 scmle/runtime/resource_observation.py project_extra_requirements single-use parses requirement strings with EXTRA_MARKER and REQUIREMENT_NAME regexes and groups, sorts and de-duplicates per extra, with a PackageNotFoundError path; the body is non-obvious metadata parsing and optionals keeps only the all(present(...)) loop
 scmle/runtime/scheduler.py select single-use tests/integration/test_integrations.py (lines 78 and 121) and test_parallel.py call it directly
 scmle/pipeline/stages/defaults.py default_stages single-use tests/unit/test_component_contracts.py (lines 110 and 178) call it directly

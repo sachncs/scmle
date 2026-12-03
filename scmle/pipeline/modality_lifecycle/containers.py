@@ -39,7 +39,7 @@ class Cancellation:
         """Requests cancellation at the next lifecycle stage boundary."""
         self.signal.set()
 
-    def is_cancelled(self) -> bool:
+    def cancelled(self) -> bool:
         """Reports whether cancellation has been requested.
 
         Returns:

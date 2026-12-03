@@ -43,7 +43,7 @@ class Spool:
     """Spools samples to a file and drains them to a destination."""
 
     def __init__(
-        self, path: str | pathlib.Path, send: Send, batch_size: int = 100
+        self, path: str | pathlib.Path, send: Send, size: int = 100
     ) -> None:
         """Binds the spool to the file at ``path``.
 
@@ -53,16 +53,16 @@ class Spool:
             path: The spool file.
             send: Called with a batch of samples; returns how many the
                 destination accepted.
-            batch_size: Number of samples per send.
+            size: Number of samples per send.
 
         Raises:
-            ValueError: If ``batch_size`` is not positive.
+            ValueError: If ``size`` is not positive.
         """
-        if batch_size < 1:
-            raise errors.InputError("batch_size must be positive")
+        if size < 1:
+            raise errors.InputError("size must be positive")
         self.path = pathlib.Path(path)
         self.send = send
-        self.batch_size = batch_size
+        self.size = size
 
     def lines(self) -> list[str]:
         """Reads the spooled lines.
@@ -108,7 +108,7 @@ class Spool:
     def flush(self) -> Flush:
         """Sends batches in order until the spool is empty or a send fails.
 
-        Each batch holds up to ``batch_size`` of the oldest lines. A send
+        Each batch holds up to ``size`` of the oldest lines. A send
         that raises ``OSError`` or ``ValueError``, or that reports a count
         other than the batch size, stops the flush and leaves the whole
         batch in the spool, so samples a destination only partly accepted
@@ -127,7 +127,7 @@ class Spool:
         lines = self.lines()
         error: str | None = None
         while lines:
-            batch = lines[: self.batch_size]
+            batch = lines[: self.size]
             samples = [
                 observability.Sample.from_dict(json.loads(line))
                 for line in batch

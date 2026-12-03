@@ -37,7 +37,7 @@ State lives in a `Depot` under `workflows/<name>/runs/<run id>/`.
 | Approval | the approval step waits (`waiting_approval`); a decision is an HMAC-signed record from a listed approver who is not the requester; a rejection or an expiry ends the run and the approved step never runs |
 
 `Scheduler` turns the schedule into slots and applies the declared catch-up
-policy to missed ones: `run_all` (bounded by `max_catch_up`), `latest_only`
+policy to missed ones: `run_all` (bounded by `burst`), `latest_only`
 or `skip` (only a slot still within a tenth of an interval). Run ids come from
 the slot, so a scheduler that lost its state cannot repeat a finished slot. The
 first tick does not backfill. A slot that cannot start because the workflow is

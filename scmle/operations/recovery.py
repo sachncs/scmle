@@ -168,8 +168,8 @@ class Fault:
         summary: What is broken and what recovery means.
         components: Stateful components it touches.
         local: Whether a local scenario can run it.
-        local_limits: What the local scenario is not.
-        cloud_needs: What a run on a managed platform needs.
+        caveats: What the local scenario is not.
+        requirements: What a run on a managed platform needs.
     """
 
     id: str
@@ -177,8 +177,8 @@ class Fault:
     summary: str
     components: tuple[str, ...]
     local: bool
-    local_limits: str
-    cloud_needs: str
+    caveats: str
+    requirements: str
 
 
 CATALOGUE = (
@@ -189,10 +189,10 @@ CATALOGUE = (
         "kills a state writer at random points.",
         ("service", "registry_state"),
         local=True,
-        local_limits=(
+        caveats=(
             "The runner is the supervisor; no orchestrator restarts anything."
         ),
-        cloud_needs=(
+        requirements=(
             "Kill a task or revision instance and read the platform's own "
             "restart and health record."
         ),
@@ -204,11 +204,11 @@ CATALOGUE = (
         "replacement takes over without dropped requests.",
         ("service",),
         local=True,
-        local_limits=(
+        caveats=(
             "Processes, not containers; readiness-gated switching is done by "
             "the runner, not by a managed platform."
         ),
-        cloud_needs=(
+        requirements=(
             "A failing health check and a rolling deployment on a managed "
             "platform with the load balancer's request log."
         ),
@@ -220,11 +220,11 @@ CATALOGUE = (
         "stays alive and unready until the key is corrected.",
         ("secrets",),
         local=True,
-        local_limits=(
+        caveats=(
             "The credential is the bundle signing key in an environment "
             "variable; no IAM, token issuer or secret manager is involved."
         ),
-        cloud_needs=(
+        requirements=(
             "Revoked or wrong workload identity and secret versions on a "
             "managed platform."
         ),
@@ -236,11 +236,11 @@ CATALOGUE = (
         "access returns the bundle is fetched again by digest.",
         ("object_store",),
         local=True,
-        local_limits=(
+        caveats=(
             "A local emulator (scmle.deploy.mocks); no IAM, bucket policy, "
             "versioning or replication."
         ),
-        cloud_needs=(
+        requirements=(
             "A denied bucket policy or key on a managed object store and a "
             "restore from versioned objects."
         ),
@@ -252,8 +252,8 @@ CATALOGUE = (
         "when it returns; serving is unaffected.",
         ("telemetry_spool",),
         local=True,
-        local_limits="A local metrics sink; not a managed metrics backend.",
-        cloud_needs="An outage or throttling of a managed metrics backend.",
+        caveats="A local metrics sink; not a managed metrics backend.",
+        requirements="An outage or throttling of a managed metrics backend.",
     ),
     Fault(
         "corrupted_bundle",
@@ -262,8 +262,8 @@ CATALOGUE = (
         "from a digest-checked copy recovers.",
         ("service", "object_store"),
         local=True,
-        local_limits="The copy is in a local folder and an emulator.",
-        cloud_needs=(
+        caveats="The copy is in a local folder and an emulator.",
+        requirements=(
             "A corrupted object in a managed object store and an image whose "
             "bundle digest differs from the release record."
         ),
@@ -276,8 +276,8 @@ CATALOGUE = (
         "reading the schema.",
         ("service",),
         local=True,
-        local_limits="One local service and one client.",
-        cloud_needs=(
+        caveats="One local service and one client.",
+        requirements=(
             "A client and a model version released on a platform that differ "
             "in schema."
         ),
@@ -291,12 +291,12 @@ CATALOGUE = (
         "restored.",
         ("service",),
         local=True,
-        local_limits=(
+        caveats=(
             "Revisions are local processes behind a local control plane that "
             "implements the same interface as a managed platform's control "
             "plane."
         ),
-        cloud_needs=(
+        requirements=(
             "The same on a managed platform with its real revisions and "
             "traffic shares."
         ),
@@ -308,8 +308,8 @@ CATALOGUE = (
         "continues; finished steps are not repeated.",
         ("job_state",),
         local=True,
-        local_limits="The local executor and a local state directory.",
-        cloud_needs=(
+        caveats="The local executor and a local state directory.",
+        requirements=(
             "Managed workflow executions with their own retry and state."
         ),
     ),
@@ -320,10 +320,10 @@ CATALOGUE = (
         "continues without a gap.",
         ("ledger",),
         local=True,
-        local_limits=(
+        caveats=(
             "Process kill only; no machine crash, disk full or torn page."
         ),
-        cloud_needs=(
+        requirements=(
             "The ledger on the platform's durable storage across a task "
             "replacement."
         ),
@@ -335,10 +335,8 @@ CATALOGUE = (
         "verify the new bundle and recovers once given the new key.",
         ("secrets",),
         local=True,
-        local_limits=(
-            "A rotated environment variable; no secret manager versions."
-        ),
-        cloud_needs=(
+        caveats=("A rotated environment variable; no secret manager versions."),
+        requirements=(
             "A rotation in a managed secret store with the workload picking up "
             "the new version."
         ),
@@ -350,11 +348,11 @@ CATALOGUE = (
         "and the registry follows only after the platform confirms.",
         ("service",),
         local=False,
-        local_limits=(
+        caveats=(
             "The registry logic is exercised in bad_release against local "
             "processes; no managed revision exists locally."
         ),
-        cloud_needs=(
+        requirements=(
             "A previous revision of a managed service with the traffic split "
             "read back from the platform."
         ),
@@ -365,8 +363,8 @@ CATALOGUE = (
         "A zone or region of the platform is unavailable.",
         ("service", "object_store", "ledger"),
         local=False,
-        local_limits="Nothing local resembles it.",
-        cloud_needs="Two zones or regions and a deliberate failover.",
+        caveats="Nothing local resembles it.",
+        requirements="Two zones or regions and a deliberate failover.",
     ),
 )
 FAULT_IDS = tuple(item.id for item in CATALOGUE)
@@ -609,7 +607,7 @@ class Runner:
         elif fault.local:
             reason = "no scenario was provided"
         else:
-            reason = "needs a real cloud environment: " + fault.cloud_needs
+            reason = "needs a real cloud environment: " + fault.requirements
         return Outcome(
             fault.id,
             NOT_RUN,
@@ -641,8 +639,8 @@ class Runner:
                     "title": f.title,
                     "summary": f.summary,
                     "components": list(f.components),
-                    "local_limits": f.local_limits,
-                    "cloud_needs": f.cloud_needs,
+                    "local_limits": f.caveats,
+                    "cloud_needs": f.requirements,
                 }
                 for f in self.catalogue
             ],

@@ -152,12 +152,12 @@ def test_performance_with_too_few_outcomes_is_not_enough():
         "windowed_loss", signals.Category.MODEL_PERFORMANCE, True, samples=40
     )
     assert judge([few])[0] == []
-    assert len(judge([few], policy={"min_outcomes": 30})[0]) == 1
+    assert len(judge([few], policy={"outcomes": 30})[0]) == 1
 
 
 def test_age_and_alarm_are_primary_reasons_when_declared():
-    assert judge([], age=400, policy={"max_age_days": 365})[0]
-    assert not judge([], age=100, policy={"max_age_days": 365})[0]
+    assert judge([], age=400, policy={"staleness": 365})[0]
+    assert not judge([], age=100, policy={"staleness": 365})[0]
     assert not judge([], age=400)[0]
     assert judge([], alarm=True)[0] == ["the loop's L1 alarm fired"]
 
@@ -190,9 +190,9 @@ def test_policy_and_spec_validation():
     with pytest.raises(ValueError):
         continuous.Policy(mode="auto")
     with pytest.raises(ValueError):
-        continuous.Policy(min_outcomes=0)
+        continuous.Policy(outcomes=0)
     with pytest.raises(ValueError):
-        continuous.Policy(max_age_days=0)
+        continuous.Policy(staleness=0)
     with pytest.raises(ValueError):
         continuous.Indicator("x", "finance", "higher")
     with pytest.raises(ValueError):

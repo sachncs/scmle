@@ -181,7 +181,7 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
         used = False
         for record in self.batches:
             window = self.policy.maturity
-            if labels.is_matured(record["index"], now, window):
+            if labels.matured(record["index"], now, window):
                 used |= self.feed(record)
             else:
                 keep.append(record)

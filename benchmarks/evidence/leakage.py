@@ -3,8 +3,8 @@
 Each case runs the product exactly as a run does up to its leakage gate:
 `scmle.api.project.Project(..., leakage_policy="block").plan()` ingests the
 table, splits it, profiles the development rows (where
-`Profiler.leakage_screen` runs the permutation screen) and applies
-`Profiling.enforce_leakage_policy`. A case is *blocked by the screen*
+`Inspection.screen` runs the permutation screen) and applies
+`Screening.enforce`. A case is *blocked by the screen*
 when that raises `BlockedError` carrying the screen's `leakage` evidence.
 
 Two corpora, both of real public tables (scikit-learn's bundled sets and
@@ -776,8 +776,8 @@ def digest() -> str:
         scmle.assurance.admissibility.screen.records,
         scmle.assurance.admissibility.screen.report,
         scmle.assurance.admissibility.screen.settings,
-        profiler.Profiler.leakage_screen,
-        stages.Profiling.enforce_leakage_policy,
+        profiler.Profiler.screen,
+        stages.Profiling.enforce,
         refusal.fetch,
         Table,
         Case,

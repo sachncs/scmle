@@ -72,14 +72,14 @@ class Cadence:
     """When a drifting model may be retrained, so checks do not pile up.
 
     Attributes:
-        min_rows: Labeled rows needed to train a challenger and compare it.
-        cooldown_rows: After an attempt, fresh rows that must have arrived
+        rows: Labeled rows needed to train a challenger and compare it.
+        cooldown: After an attempt, fresh rows that must have arrived
             since (counting those offered now) before the next one (a
             rejected challenger is not retried on every check).
     """
 
-    min_rows: int = 200
-    cooldown_rows: int = 500
+    rows: int = 200
+    cooldown: int = 500
 
 
 @dataclasses.dataclass(frozen=True)
@@ -87,7 +87,7 @@ class Trigger:
     """When a promoted model must be taken back.
 
     Attributes:
-        min_rows: Labeled rows needed to judge a promotion.
+        rows: Labeled rows needed to judge a promotion.
         tolerance: Score the new champion may lose to the previous one, in
             the metric's units, before the loss counts. The rollback
             happens only when the whole 95% interval of its advantage lies
@@ -97,7 +97,7 @@ class Trigger:
             smallest loss you would actually act on.
     """
 
-    min_rows: int = 100
+    rows: int = 100
     tolerance: float = 0.01
 
 
@@ -106,17 +106,17 @@ class Outcome:
     """What a rollback check concluded and did.
 
     Attributes:
-        rolled_back: Whether the previous version is champion again.
+        reverted: Whether the previous version is champion again.
         comparison: New champion (as challenger) against the previous one;
             None when no comparison was made (no previous version or too few
             rows).
-        restored_version: The version now serving, if rolled back.
+        restored: The version now serving, if rolled back.
         reason: Human-readable explanation.
     """
 
-    rolled_back: bool
+    reverted: bool
     comparison: champion.Comparison | None
-    restored_version: int | None
+    restored: int | None
     reason: str
 
 
@@ -141,7 +141,7 @@ class Verdict:
         monitoring: Monitoring report for the current champion.
         retrained: Whether a challenger was trained.
         comparison: Champion-challenger comparison, if a challenger exists.
-        promoted_version: Always None as `Maintainer.review` returns
+        promoted: Always None as `Maintainer.review` returns
             it, since `review` only stages a challenger; promotion is a
             separate call.
         notes: Human-readable explanation.
@@ -152,7 +152,7 @@ class Verdict:
     monitoring: monitor.Assessment
     retrained: bool
     comparison: champion.Comparison | None
-    promoted_version: int | None
+    promoted: int | None
     notes: list[str]
     skipped: str | None = None
 
@@ -204,18 +204,18 @@ class Ledger:
 
         Returns:
             `already_handled` if these rows were already acted on,
-            `too_few_rows` if they are fewer than the policy's `min_rows`,
+            `too_few_rows` if they are fewer than the policy's `rows`,
             `cooldown` if there was an attempt and the rows since it plus
-            these are fewer than `cooldown_rows`, else None; the checks run
+            these are fewer than `cooldown`, else None; the checks run
             in that order.
         """
         if fingerprint(fresh) == state["last_digest"]:
             return "already_handled"
-        if len(fresh) < self.policy.min_rows:
+        if len(fresh) < self.policy.rows:
             return "too_few_rows"
         attempted = state["last_digest"] is not None
         pending = state["rows_since_attempt"] + len(fresh)
-        if attempted and pending < self.policy.cooldown_rows:
+        if attempted and pending < self.policy.cooldown:
             return "cooldown"
         return None
 
@@ -289,17 +289,17 @@ class Rollback:
         previous = aliases.get(scmle.governance.registry.PREVIOUS)
         if previous is None:
             return Outcome(
-                rolled_back=False,
+                reverted=False,
                 comparison=None,
-                restored_version=None,
+                restored=None,
                 reason="no previous version",
             )
-        if len(fresh) < rule.min_rows:
+        if len(fresh) < rule.rows:
             return Outcome(
-                rolled_back=False,
+                reverted=False,
                 comparison=None,
-                restored_version=None,
-                reason=f"fewer than {rule.min_rows} labeled rows",
+                restored=None,
+                reason=f"fewer than {rule.rows} labeled rows",
             )
         current = self.registry.load(self.model)
         old = self.registry.load(self.model, previous)
@@ -344,9 +344,9 @@ class Rollback:
             **dataclasses.asdict(comparison),
         )
         return Outcome(
-            rolled_back=False,
+            reverted=False,
             comparison=comparison,
-            restored_version=None,
+            restored=None,
             reason="descriptive: the bootstrap interval "
             f"[{comparison.interval[0]:.4f}, {comparison.interval[1]:.4f}]"
             f" {'is' if worse else 'is not'} below the tolerance; "
@@ -395,9 +395,9 @@ class Rollback:
             )
         if not worse:
             return Outcome(
-                rolled_back=False,
+                reverted=False,
                 comparison=comparison,
-                restored_version=None,
+                restored=None,
                 reason="the new champion holds up",
             )
         if not restore:
@@ -408,15 +408,15 @@ class Rollback:
                 reason="new champion is clearly worse",
             )
             return Outcome(
-                rolled_back=False,
+                reverted=False,
                 comparison=comparison,
-                restored_version=None,
+                restored=None,
                 reason="rollback requires independent approval",
             )
         return Outcome(
-            rolled_back=True,
+            reverted=True,
             comparison=comparison,
-            restored_version=previous,
+            restored=previous,
             reason=f"restored v{previous}: the new champion trails it by "
             f"{-comparison.advantage:.4f} (interval "
             f"[{comparison.interval[0]:.4f}, {comparison.interval[1]:.4f}])",
@@ -765,7 +765,7 @@ class Maintainer(Ledger, Staging, Rollback):
                 report,
                 retrained=False,
                 comparison=None,
-                promoted_version=None,
+                promoted=None,
                 notes=notes or ["healthy"],
                 skipped=skip,
             )
@@ -785,6 +785,6 @@ class Maintainer(Ledger, Staging, Rollback):
             report,
             retrained=True,
             comparison=comparison,
-            promoted_version=None,
+            promoted=None,
             notes=notes,
         )

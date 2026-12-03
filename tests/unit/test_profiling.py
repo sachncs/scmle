@@ -168,9 +168,7 @@ def test_the_screen_uses_groups_and_the_time_order(classification_frame):
 def test_the_screen_is_skipped_for_a_non_numeric_non_class_target():
     frame = pandas.DataFrame({"a": range(120), "y": ["x"] * 120})
     spec = make_spec("auto")
-    report = profiler.Profiler(spec).leakage_screen(
-        frame, ["a"], tasks.Task.MULTILABEL
-    )
+    report = profiler.Profiler(spec).screen(frame, ["a"], tasks.Task.MULTILABEL)
     assert report is None
 
 

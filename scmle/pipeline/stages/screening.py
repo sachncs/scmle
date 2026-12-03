@@ -50,7 +50,7 @@ class Screening(surveying.Surveying):
     abstract, never run on its own.
     """
 
-    def enforce_leakage_policy(self, spec: tasks.Config, profile: Any) -> None:
+    def enforce(self, spec: tasks.Config, profile: Any) -> None:
         """Applies the leakage policy to the profile's leakage evidence.
 
         Args:

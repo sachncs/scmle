@@ -248,7 +248,7 @@ def test_a_rollback_needs_an_attestation_naming_the_rollback(
         approval=sanction(first),
         signing_key=APPROVAL_KEY,
     )
-    assert outcome.rolled_back and store.resolve("m").version == 1
+    assert outcome.reverted and store.resolve("m").version == 1
 
 
 def test_a_guarded_loop_move_spends_a_single_use_attestation_once(
