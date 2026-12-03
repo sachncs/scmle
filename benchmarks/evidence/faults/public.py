@@ -5,6 +5,10 @@ the gate through a run; a gate no run reaches has no injection (`absent`)
 and the reason is stored.
 """
 
+import argparse
+import pathlib
+import tempfile
+
 from benchmarks.evidence.faults import common
 from benchmarks.evidence.faults import policies
 from benchmarks.evidence.faults import sealing
@@ -24,6 +28,63 @@ BANKED = "OpenML 1461 bank marketing"
 
 
 MARKET = "a SQLite source of the OpenML 42731 house sales by zip code"
+
+
+DAILY = "the daily mean price of the OpenML 42731 house sales"
+
+
+CROWDED = 93
+"""Origins of the `origins` fault: a horizon (4 days) apart they need
+4 + 92 * 4 + 2 = 374 days, two more than the 372 sale days of `DAILY`."""
+
+
+SPREAD = 85
+"""Days between origins of the `gather` fault: the five origins fit (4 +
+4 * 85 + 2 = 346 of 372 days), but the oldest has 28 days up to it, so the
+boosted family's first step has 27 rows with a value a day later, below the
+two leaves (2 * LEAF = 40 rows) it needs to learn from."""
+
+
+def backtested(fault: str) -> int:
+    """Runs `scmle backtest` on `DAILY`, four days ahead, weekly season.
+
+    Args:
+        fault: `crowded` (`CROWDED` origins, the `forecast.origins` fault),
+            `spread` (origins `SPREAD` days apart, the `forecast.gather`
+            fault) or `none` (five origins one horizon apart).
+
+    Returns:
+        The command's exit status.
+    """
+    from scmle.cli import training
+
+    frame, target, options = common.clean("forecast", "real")
+    folder = pathlib.Path(tempfile.mkdtemp(prefix="faults-"))
+    frame.to_csv(folder / "daily.csv", index=False)
+    planted = {
+        "crowded": ["--folds", str(CROWDED)],
+        "spread": ["--rolling-horizon", str(SPREAD)],
+    }.get(fault, [])
+    parser = argparse.ArgumentParser()
+    step = training.Backtest()
+    step.configure(parser)
+    arguments = parser.parse_args(
+        [
+            str(folder / "daily.csv"),
+            "--target",
+            target,
+            "--time",
+            options["timestamp"],
+            "--horizon",
+            str(options["horizon"]),
+            "--period",
+            str(options["period"]),
+            "--output",
+            str(folder / "backtest.json"),
+            *planted,
+        ]
+    )
+    return step.execute(arguments)
 
 
 REAL: dict[str, common.Injection] = {
@@ -382,17 +443,19 @@ REAL: dict[str, common.Injection] = {
         common.bind(policies.overrun, spent=True, part="real"),
         common.bind(policies.overrun, spent=False, part="real"),
     ),
-    "forecast.origins": common.absent(
-        "a forecast backtest with more origins than the panel holds",
-        "no run or command calls the backtest "
-        "(`scmle.evaluation.forecasting.run` is reached only by a direct "
-        "call), so no run on real data reaches the gate",
+    "forecast.origins": common.Injection(
+        "run",
+        f"scmle backtest of {DAILY} with {CROWDED} origins four days "
+        "apart, more than its 372 sale days hold",
+        common.bind(backtested, "crowded"),
+        common.bind(backtested, "none"),
     ),
-    "forecast.gather": common.absent(
-        "a forecast family that cannot learn before a backtest origin",
-        "no run or command calls the backtest "
-        "(`scmle.evaluation.forecasting.run` is reached only by a direct "
-        "call), so no run on real data reaches the gate",
+    "forecast.gather": common.Injection(
+        "run",
+        f"scmle backtest of {DAILY} with five origins {SPREAD} days apart, "
+        "the oldest too early for the boosted family to learn from",
+        common.bind(backtested, "spread"),
+        common.bind(backtested, "none"),
     ),
     "geospatial.blocks": common.Injection(
         "run",

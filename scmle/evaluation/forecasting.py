@@ -20,7 +20,9 @@ the (origin, series) pairs by a one-sided Wilcoxon signed-rank test.
 from collections.abc import Sequence
 import copy
 import dataclasses
+import json
 import math
+from typing import Any
 
 import numpy
 import pandas
@@ -99,6 +101,37 @@ class Backtest:
             Its name; ties go to the earlier family.
         """
         return min(self.scores, key=lambda s: s.overall).name
+
+    def serialize(self) -> str:
+        """The backtest as JSON, with the best family under `best`.
+
+        Returns:
+            Every field of the backtest, an undefined (NaN) error written as
+            null.
+        """
+        return json.dumps(
+            finite({**dataclasses.asdict(self), "best": self.best()}),
+            indent=2,
+            allow_nan=False,
+        )
+
+
+def finite(value: Any) -> Any:
+    """A JSON-ready value with every NaN or infinite float made None.
+
+    Args:
+        value: A mapping, sequence or scalar from `dataclasses.asdict`.
+
+    Returns:
+        The same structure, lists in place of tuples.
+    """
+    if isinstance(value, dict):
+        return {key: finite(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [finite(item) for item in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
 
 
 def origins(

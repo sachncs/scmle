@@ -1,4 +1,4 @@
-"""Commands that build a project from a data file: plan, run and resume."""
+"""Commands that read a data file: plan, run, resume and backtest."""
 
 import argparse
 from collections.abc import Mapping
@@ -11,6 +11,8 @@ from scmle.api import project
 from scmle.cli import command
 from scmle.contracts import errors
 from scmle.contracts import tasks
+from scmle.data.readers import tabular
+from scmle.evaluation import forecasting
 from scmle.evaluation import parameter_estimation
 from scmle.optimization import optimizers
 from scmle.pipeline import kinds
@@ -516,4 +518,110 @@ class Resumption(command.Command):
             raise errors.ArtifactError(str(error)) from error
         LOGGER.info("%s", result.summary())
         LOGGER.info("artifacts: %s", result.directory)
+        return command.EXIT_OK
+
+
+class Backtest(command.Command):
+    """Backtests the forecast families on a series file from rolling origins.
+
+    The series is `--target` over `--time`, one per `--group` value; every
+    family of `scmle.evaluation.forecasting.contenders` is refitted at each
+    of `--folds` origins and scored on the `--horizon` rows after it
+    (`scmle.evaluation.forecasting.run`). Nothing is trained for later use.
+    """
+
+    name = "backtest"
+    help = (
+        "compare the forecast families on a series by rolling-origin "
+        "backtest, or say why the series cannot be backtested"
+    )
+
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        """Adds the data, series, origin and output options.
+
+        Args:
+            parser: The argument parser of this command.
+        """
+        parser.add_argument("data", help="CSV or Parquet file")
+        parser.add_argument(
+            "--target", required=True, help="the series value column"
+        )
+        parser.add_argument("--time", required=True, help="the time column")
+        parser.add_argument(
+            "--group", help="the entity column of a panel of series"
+        )
+        parser.add_argument(
+            "--horizon", type=int, required=True, help="rows forecast ahead"
+        )
+        parser.add_argument("--period", type=int, help="rows per season")
+        parser.add_argument(
+            "--lags", type=int, nargs="+", default=[], metavar="ROWS"
+        )
+        parser.add_argument(
+            "--windows", type=int, nargs="+", default=[], metavar="ROWS"
+        )
+        parser.add_argument(
+            "--folds", type=int, default=5, help="forecast origins"
+        )
+        parser.add_argument(
+            "--rolling-horizon",
+            type=int,
+            help="rows of the whole table between origins (default: one "
+            "horizon of time points)",
+        )
+        parser.add_argument("--seed", type=int, default=42)
+        parser.add_argument(
+            "--output", help="JSON file the backtest is written to"
+        )
+
+    def execute(self, args: argparse.Namespace) -> int:
+        """Backtests the series and logs each family's scaled error.
+
+        Args:
+            args: The parsed command-line arguments.
+
+        Returns:
+            The exit status, EXIT_OK (0).
+
+        Raises:
+            BlockedError: If the series is too short for the origins
+                (`forecast.origins`) or a family cannot learn from the
+                history before an origin (`forecast.gather`).
+        """
+        spec = tasks.Config(
+            data=tasks.Dataset(
+                uri=str(args.data),
+                target=args.target,
+                time=args.time,
+                group=args.group,
+                horizon=args.horizon,
+                period=args.period,
+                lags=args.lags,
+                windows=args.windows,
+            ),
+            validation=tasks.Validation(
+                folds=args.folds, seed=args.seed, horizon=args.rolling_horizon
+            ),
+            task="forecast",
+        )
+        found = forecasting.run(spec, tabular.read(args.data))
+        for score in found.scores:
+            LOGGER.info(
+                "%s: MASE %.4g, p = %s against %s",
+                score.name,
+                score.overall,
+                "-" if score.pvalue is None else f"{score.pvalue:.3g}",
+                found.baseline,
+            )
+        LOGGER.info(
+            "best of %d origin(s) %d step(s) ahead: %s",
+            len(found.origins),
+            found.horizon,
+            found.best(),
+        )
+        if args.output is not None:
+            pathlib.Path(args.output).write_text(
+                found.serialize(), encoding="utf-8", newline="\n"
+            )
+            LOGGER.info("backtest: %s", args.output)
         return command.EXIT_OK
