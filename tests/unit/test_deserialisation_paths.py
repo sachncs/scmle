@@ -185,9 +185,22 @@ def modal(tmp_path: pathlib.Path, key: str | None) -> Callable[[], object]:
 
 
 def kept(tmp_path: pathlib.Path, key: str | None) -> Callable[[], object]:
+    """Plants a tripwire as a kept product, in the envelope `Kept.save` writes.
+
+    The header names the product and the digest the stage record names, as
+    `Kept.load` requires before it unpickles, so only the key decides.
+    """
+    return sealed(tmp_path, key, hashlib.sha256(tripwire()).hexdigest())
+
+
+def sealed(
+    tmp_path: pathlib.Path, key: str | None, named: str
+) -> Callable[[], object]:
+    """Seals a kept tripwire whose header names `named` as its digest."""
     path = tmp_path / "04-trainstage.product"
     payload = tripwire()
-    envelope.seal(path, {"product": "Search"}, payload, key)
+    meta = {"product": "Search", "digest": named}
+    envelope.seal(path, meta, payload, key)
     expected = hashlib.sha256(payload).hexdigest()
 
     def load() -> object:
@@ -280,3 +293,19 @@ def test_attack_reaches_the_sink(site, tmp_path):
         load()
     assert TRIPPED, f"{site} refused correctly signed bytes before its sink"
     TRIPPED.clear()
+
+
+def test_kept_refuses_a_signed_product_the_record_does_not_name(tmp_path):
+    """A right-key envelope of another digest (or of none) is not unpickled.
+
+    The authenticated header digest must be the one the stage record names,
+    so a signed product of another run or stage never reaches the sink.
+    """
+    assert sealed(tmp_path, KEY, "0" * 64)() is None
+    path = tmp_path / "04-trainstage.product"
+    envelope.seal(path, {"product": "Search"}, tripwire(), KEY)
+    expected = hashlib.sha256(tripwire()).hexdigest()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv(signing.SIGNING_KEY_ENV, KEY)
+        assert training.Search.load(path, expected) is None
+    assert not TRIPPED
