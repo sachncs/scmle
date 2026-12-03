@@ -173,9 +173,10 @@ def test_every_real_table_loads_with_its_target():
 
 
 def test_a_run_whose_kill_time_falls_past_the_window_does_not_start():
-    found = budget.attempt(1, "refusal", 61, budget.ROOT, 0.0)
+    source, ident = budget.tables()[-1]
+    found = budget.attempt(1, source, ident, budget.ROOT, 0.0)
     assert found["started"] is False
-    assert found["seed"] == budget.seeded("refusal", 61, 1)
+    assert found["seed"] == budget.seeded(source, ident, 1)
     assert "run_seconds" not in found
 
 

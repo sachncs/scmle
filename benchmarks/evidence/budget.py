@@ -5,9 +5,12 @@ Three measurements, each run in child processes started from this module:
 * Budget compliance on real tables (the deciding family). Every table of
   `tables()`: the OpenML tasks of `quality.TASKS` cached for C4
   (`quality.load`, training rows only, C4's metric) and the OpenML tables
-  of C14's `EXTRA` list (`refusal.table`, at most 4,000 rows), 35 and 31,
-  66 in all, as `tables()` returns them (a test holds these counts to the
-  code), run through `Project(...).run()`
+  of C14's `EXTRA` list (`refusal.table`, at most 4,000 rows), less every
+  table `benchmarks.evidence.custody` seals for stage D (`custody.sealed`:
+  the catalogs' assignment places its source in `acceptance`, and a source
+  is never split, so a C4 or C14 table sealed there is sealed here): 20 of
+  35 and 16 of 31, 36 in all, as `tables()` returns them (a test holds
+  these counts to the code), run through `Project(...).run()`
   with hard enforcement, each in its own process with `OMP_NUM_THREADS=1`,
   `WORKERS` at a time. The tables are run in passes, as many as start
   inside `REAL_SECONDS`; pass `k` gives a table the seed
@@ -90,6 +93,7 @@ from typing import Any
 from benchmarks import acceptance
 from benchmarks import evidence
 from benchmarks import reliability
+from benchmarks.evidence import custody
 from benchmarks.evidence import quality
 from benchmarks.evidence import refusal
 from benchmarks.sota import scmle_runner
@@ -155,10 +159,10 @@ BASE_CELLS = 10_000
 REAL_SECONDS = 3600.0
 WORKERS = 2
 # Passes queued over the real tables; the window, not this, ends the
-# measurement. `len(tables())` tables per pass, 66 (35 + 31); the floor
-# needs 299 runs, so ceil(299 / 66) = 5 full passes with distinct seeds
-# would be needed to decide it.
-PASSES = 8
+# measurement. `len(tables())` tables per pass, 36 (20 + 16, the sealed
+# tables left out); the floor needs 299 runs, so ceil(299 / 36) = 9 full
+# passes with distinct seeds would be needed to decide it.
+PASSES = 9
 # Rule of the practice runs stored before the grace was removed, and of
 # runs measured now.
 OLDRULE = "budget + max(0.1 B, 1 s) grace (removed from the product)"
@@ -618,15 +622,33 @@ def allot(cells: int) -> int:
     return int(BASE_SECONDS * 2**steps)
 
 
+def locate(source: str, ident: int) -> str:
+    """The custody source key of a real table.
+
+    Args:
+        source: `quality` or `refusal`.
+        ident: The OpenML task id (quality) or data id (refusal).
+
+    Returns:
+        The key custody assigns the table's split by.
+    """
+    if source == "quality":
+        return custody.locate(ident)
+    return custody.origin(ident)
+
+
 def tables() -> list[tuple[str, int]]:
     """Every table of the real family, in the order they are run.
 
     Returns:
         (source, id) pairs: `quality` for the OpenML tasks cached for C4,
-        `refusal` for the OpenML tables of C14's `EXTRA` list.
+        `refusal` for the OpenML tables of C14's `EXTRA` list, less those
+        custody seals for stage D (`custody.sealed`).
     """
     found = [("quality", t) for ids in quality.TASKS.values() for t in ids]
-    return found + [("refusal", t) for t in refusal.EXTRA]
+    found += [("refusal", t) for t in refusal.EXTRA]
+    sealed = custody.sealed()
+    return [t for t in found if locate(*t) not in sealed]
 
 
 def seeded(source: str, ident: int, number: int) -> int:
@@ -763,7 +785,14 @@ def attempt(
     Returns:
         The pass, table, seed, size, budget, allowance, wall time, load
         average and outcome; `started` False when it did not fit.
+
+    Raises:
+        InputError: If custody seals the table for stage D.
     """
+    if locate(source, ident) in custody.sealed():
+        raise errors.InputError(
+            f"{source} table {ident} is sealed for acceptance (stage D)"
+        )
     rows, cells = size(source, ident)
     budget = allot(cells)
     limit = allowance(budget)
@@ -893,7 +922,9 @@ def realcode() -> str:
     own = certificates.fingerprint(
         allowance,
         allot,
+        locate,
         tables,
+        custody.sources,
         seeded,
         load,
         size,
@@ -1007,8 +1038,9 @@ def problems(document: dict[str, Any] | None = None) -> list[str]:
         document: The measurements; read from `PATH` when None.
 
     Returns:
-        A message for a missing file, other code or other settings; empty
-        when current.
+        A message for a missing file, other code or other settings, or
+        stored real runs on tables custody seals for stage D; empty when
+        current.
     """
     if document is None and not PATH.exists():
         return [f"{PATH.name} is missing"]
@@ -1022,6 +1054,18 @@ def problems(document: dict[str, Any] | None = None) -> list[str]:
     if "real" not in document:
         found.append("budget: the real family is not measured")
         return found
+    sealed = custody.sealed()
+    opened = [
+        r
+        for r in document["real"].get("runs", [])
+        if locate(r["source"], r["id"]) in sealed
+    ]
+    if opened:
+        found.append(
+            f"budget: {len(opened)} stored real runs are on tables sealed "
+            f"for acceptance ({len({(r['source'], r['id']) for r in opened})}"
+            " tables)"
+        )
     if document.get("realcode") != realcode():
         found.append("budget: real tables were measured with other code")
     if document.get("realsettings") != realsettings():

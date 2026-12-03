@@ -277,6 +277,20 @@ def files(task: int) -> tuple[bytes, bytes]:
     )
 
 
+def locate(task: int) -> str:
+    """The source key of a quality task.
+
+    Args:
+        task: OpenML task id.
+
+    Returns:
+        The key of its table, or of the id another set uses for the same
+        table (`quality.SAME`).
+    """
+    table = quality.TABLES[task]
+    return origin(quality.SAME.get(table, table))
+
+
 def tasks() -> Set:
     """The quality set: OpenML tasks per problem type.
 
@@ -284,15 +298,9 @@ def tasks() -> Set:
         The set.
     """
     items = tuple(
-        Item(
-            str(task),
-            kind,
-            origin(quality.SAME.get(table, table)),
-            functools.partial(files, task),
-        )
+        Item(str(task), kind, locate(task), functools.partial(files, task))
         for kind, ids in quality.TASKS.items()
         for task in ids
-        for table in (quality.TABLES[task],)
     )
     return Set(
         "quality",
@@ -494,6 +502,42 @@ def pick(
         if any(counts[split].get(s, 0) < each.needs.get(s, 0) for s in strata):
             return split
     return DEVELOPMENT
+
+
+def sources(
+    sets: list[Set], seed: int = SEED, split: str = ACCEPTANCE
+) -> frozenset[str]:
+    """The sources an assignment places in one split.
+
+    Args:
+        sets: The sets, in assignment order.
+        seed: The recorded seed.
+        split: The split.
+
+    Returns:
+        Every source with an item in `split`; a source is never split, so
+        it is in that split for every set.
+    """
+    placed = assign(sets, seed)
+    return frozenset(
+        item.source
+        for each in sets
+        for item in each.items
+        if placed[each.name][item.name] == split
+    )
+
+
+@functools.cache
+def sealed() -> frozenset[str]:
+    """The sources the catalog's assignment seals for stage D.
+
+    Derived from the catalogs, never from the stored record, so a
+    measurement that skips them cannot drift from what custody seals.
+
+    Returns:
+        `sources(catalog())`: no measurement may run them before stage D.
+    """
+    return sources(catalog())
 
 
 def shares(each: Set, placed: dict[str, str]) -> dict[str, dict[str, Any]]:
