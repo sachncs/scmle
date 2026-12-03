@@ -325,7 +325,9 @@ def regimes(
     return frame, chances
 
 
-def sustain(rng: numpy.random.Generator) -> dict[str, float]:
+def sustain(
+    rng: numpy.random.Generator, trimming: str = "none"
+) -> dict[str, float]:
     """Two periods of treatment confounded by a time-varying covariate.
 
     The panel is `regimes`'. A trial the product refuses for positivity
@@ -334,6 +336,12 @@ def sustain(rng: numpy.random.Generator) -> dict[str, float]:
     at the extreme covariates, leave it: the product's check on fitted
     propensities refuses, not the world
     (`test_evidence_worlds.test_a_positivity_refusal_is_the_fit_not_the_world`).
+
+    Under `trimming="crump"` the product first drops the subjects outside
+    the Crump et al. (2009) overlap band (`sequential.Config.trimming`).
+    The effect is `STEP` per treated period for every subject, so the
+    overlap population's contrast is the same `2 * STEP` and the truth
+    does not move.
     """
     frame, _ = regimes(rng)
     estimand = sequential.Estimand(
@@ -347,7 +355,8 @@ def sustain(rng: numpy.random.Generator) -> dict[str, float]:
         population="simulated",
         assumptions=SEQUENTIAL,
     )
-    found = sequential.Estimator(estimand).fit(frame).contrast
+    policy = sequential.Config(trimming=trimming)
+    found = sequential.Estimator(estimand, policy).fit(frame).contrast
     low, high = found.interval
     return {"covered": float(low <= 2 * STEP <= high)}
 

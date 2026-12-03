@@ -583,38 +583,45 @@ def test_every_bootstrap_metric_of_the_row_tasks_has_a_scenario() -> None:
     assert (tasks.Task.MULTICLASS, "log_loss") in measured
 
 
-def test_block_resampling_is_calibrated_for_regression_and_binary() -> None:
-    temporal = {
-        resampling.WORLDS[world].task
-        for world in dict(scenarios.METRICS)
-        if resampling.WORLDS[world].temporal
+ROWS = (tasks.Task.BINARY, tasks.Task.MULTICLASS, tasks.Task.REGRESSION)
+
+
+@pytest.mark.parametrize("unit", ["rows", "groups", "blocks"])
+def test_every_row_task_metric_is_calibrated_under_every_unit(
+    unit: str,
+) -> None:
+    measured = {
+        (resampling.WORLDS[world].task, name)
+        for world, name in scenarios.METRICS
+        if resampling.WORLDS[world].unit == unit
+    } | {
+        (resampling.WORLDS[world].task, name)
+        for world, name in resampling.DEFAULTS
+        if resampling.WORLDS[world].unit == unit
     }
-    assert temporal == {tasks.Task.REGRESSION, tasks.Task.BINARY}
+    for metric in metrics.DEFAULT_METRICS:
+        for task in ROWS:
+            if task in metric.tasks:
+                assert (task, metric.name) in measured, (task, metric, unit)
 
 
-def test_not_measured_no_longer_lists_multiclass() -> None:
+def test_every_task_has_a_bootstrap_world() -> None:
+    assert scenarios.UNBOOTSTRAPPED == ()
+    names = {s.name for s in scenarios.SCENARIOS}
+    for metric in metrics.DEFAULT_METRICS:
+        for task in metric.tasks:
+            if task in ROWS:
+                continue
+            assert f"bootstrap.{task.value}.{metric.name}" in names
+
+
+def test_not_measured_names_only_the_units_the_other_tasks_do_not_run() -> None:
     text = " ".join(entry[1] for entry in scenarios.NOT_MEASURED).lower()
-    for gone in ("multiclass", "log loss"):
+    for gone in ("multiclass", "binary", "regression", "any metric but"):
         assert gone not in text, gone
-    for task in scenarios.UNBOOTSTRAPPED:
-        assert task.value in text
-        assert all(
-            resampling.WORLDS[w].task is not task for w in resampling.WORLDS
-        )
-
-
-def test_not_measured_lists_every_metric_not_run_under_blocks() -> None:
-    text = " ".join(entry[1] for entry in scenarios.NOT_MEASURED).lower()
-    assert "block resampling for any metric but rmse and binary roc_auc" in text
-    blocked = {
-        (resampling.WORLDS[world].task, metric)
-        for world, metric in scenarios.METRICS
-        if resampling.WORLDS[world].temporal
-    }
-    assert blocked == {
-        (tasks.Task.REGRESSION, "rmse"),
-        (tasks.Task.BINARY, "roc_auc"),
-    }
+    assert "ranking metrics under row or block resampling" in text
+    assert "forecast metrics under row or group resampling" in text
+    assert "survival metrics under group or block resampling" in text
 
 
 def test_the_autoregressive_series_is_stationary_at_its_correlation() -> None:

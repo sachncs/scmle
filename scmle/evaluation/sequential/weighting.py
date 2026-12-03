@@ -93,6 +93,38 @@ def overlap(propensity: numpy.ndarray, period: Any, minimum: float) -> None:
         )
 
 
+# The factor of Crump, Hotz, Imbens and Mitnik (2009, Theorem 1). Under
+# homoskedastic outcomes the asymptotic variance of the weighted contrast on
+# the subpopulation A is proportional to E[g | A] / P(A), g = 1 / (e (1 -
+# e)); among the sets {g <= gamma}, it is least when gamma = 2 E[g | g <=
+# gamma], so the optimal set keeps the propensities in [a, 1 - a] with
+# 1 / (a (1 - a)) = gamma. For a wide spread of propensities a is near 0.1,
+# their rule of thumb.
+CRUMP = 2.0
+
+
+def trim(propensity: numpy.ndarray) -> float:
+    """The Crump et al. (2009) optimal trimming threshold of propensities.
+
+    Args:
+        propensity: Fitted probabilities, strictly inside (0, 1).
+
+    Returns:
+        The `a` of the band `[a, 1 - a]` to keep: 0.0 when the largest
+        `g = 1 / (e (1 - e))` is at most `CRUMP` times its mean (nothing
+        to trim); otherwise `1/2 - sqrt(1/4 - 1 / gamma)`, gamma being
+        `CRUMP` times the mean of the smallest k values of g, for the
+        largest k whose k-th value is at most that product.
+    """
+    values = numpy.sort(1.0 / (propensity * (1.0 - propensity)))
+    if values[-1] <= CRUMP * float(numpy.mean(values)):
+        return 0.0
+    means = numpy.cumsum(values) / numpy.arange(1, len(values) + 1)
+    kept = numpy.flatnonzero(values <= CRUMP * means)
+    gamma = CRUMP * float(means[kept[-1]])
+    return 0.5 - math.sqrt(max(0.25 - 1.0 / gamma, 0.0))
+
+
 def effective_sample_size(weights: numpy.ndarray) -> float:
     """Returns the Kish effective sample size for positive weights.
 

@@ -47,3 +47,33 @@
   scenario's coverage is about 0.89 with them (356 of 400), 0.954 among the
   accepted trials (356 of 373). The stored `calibration.json` is stale until
   it is rewritten.
+* **C3 calibration pre-registers a bootstrap world for every stock metric of every task and unit, and sequential IPW gains opt-in Crump trimming.**
+  Breaking: `resampling.simulate` returns `(features, target, groups)`,
+  `scenarios.METRICS` is derived (`resampling.METRICS`, every stock
+  binary, multiclass and regression metric under rows, groups and blocks
+  except `resampling.DEFAULTS`), and `scenarios.BLOCKED` is gone. Six new
+  worlds join `resampling.WORLDS` (`regression_groups`,
+  `multiclass_groups`, `binary_groups` for its non-default metrics, and
+  `temporal_multiclass`), and the new module `targets` holds one world per
+  survival, ordinal, ranking, uplift, multilabel, multioutput and forecast
+  task, scored on a fixed `Predictor` and run through `suite.run` as the
+  product runs it: 49 new bootstrap scenarios in all. A 400-trial pilot
+  (not the planned 1,786; not stored) found every survival, ranking,
+  uplift, multilabel, multioutput and forecast trial refused by the
+  product: the bootstrap's prediction cache drops the role attributes
+  (`event_column`, `query_column`, `treatment_column`) and cannot hold the
+  two-column predictions of the multi-target and forecast tasks, so those
+  19 scenarios are liberal at coverage 0. `temporal_binary.f1_macro`
+  (0.890) and `temporal_multiclass.balanced_accuracy` (0.905) are liberal
+  under blocks; the other 25 new row-task scenarios and the three ordinal
+  ones are nominal at the pilot's power. `NOT_MEASURED` now names only the
+  units the other tasks' worlds do not run. `sequential.Config` takes
+  `trimming="crump"` (default `"none"`, unchanged, and not written to the
+  policy record): subjects whose fitted denominator propensity in any
+  period leaves that period's Crump et al. (2009) band are dropped before
+  the fit (`weighting.trim`, `weighting.CRUMP`), recorded under the
+  estimation's `trimming` diagnostics and limitations. The new
+  `sequential.trimmed` scenario at its planned 1,731 trials refused none
+  and covered 0.968 (exact bounds 0.951 to 0.981), conservative against
+  0.95; the default `sequential.contrast` still refuses 116 (6.70%) and
+  covers 0.904, liberal.

@@ -26,6 +26,13 @@ SHA256_HEX_LENGTH = 64
 MATRIX_NDIM = 2
 
 
+# Propensity trimming rules `Config.trimming` accepts: none (the default;
+# the positivity check refuses a period whose fitted propensities leave the
+# declared support) or the Crump et al. (2009) optimal rule
+# (`weighting.trim`).
+TRIMMING = ("none", "crump")
+
+
 REQUIRED_ASSUMPTIONS = frozenset(
     {
         "consistency",
@@ -183,6 +190,12 @@ class Config:
             regime mean and its independent recomputation that still counts
             as agreement; a larger difference is recorded in the reference
             record and does not raise.
+        trimming: A rule of `TRIMMING`. "none" (the default) analyses every
+            subject; "crump" first drops the subjects whose fitted
+            denominator propensity in any period lies outside that period's
+            Crump et al. (2009) band `[a, 1 - a]` (`weighting.trim`) and
+            then fits on the rest, so the contrast is that of the overlap
+            population, as the estimation's limitations state.
         migrations: The written layout's version steps, oldest first;
             version 2 writes `confidence`, `clip`, `weight`, `iterations`,
             `reference` and `minimums.{subjects, arm, ess}`.
@@ -220,13 +233,15 @@ class Config:
     minimum_arm_rows: int = 2
     minimum_effective_sample_size: float = 5.0
     reference: float = 1e-6
+    trimming: str = "none"
 
     def __post_init__(self) -> None:
         """Rejects an unbounded or ambiguous estimation policy.
 
         Raises:
             ValueError: If a field lies outside the range given in the class
-                attributes, or `missingness` is not a recognised value.
+                attributes, or `missingness` or `trimming` is not a
+                recognised value.
         """
         if not 0.0 < self.confidence < 1.0:
             raise errors.InputError(
@@ -243,6 +258,10 @@ class Config:
         if self.missingness not in ("reject", "complete_case"):
             raise errors.InputError(
                 "missingness must be reject or complete_case"
+            )
+        if self.trimming not in TRIMMING:
+            raise errors.InputError(
+                f"trimming must be one of {', '.join(TRIMMING)}"
             )
         seed: object = self.seed  # may be a non-integer at runtime
         if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
@@ -287,8 +306,12 @@ class Config:
         """Returns JSON-compatible policy metadata.
 
         Returns:
-            The policy fields keyed by field name.
+            The policy fields keyed by field name. `trimming` is written
+            only when a rule is chosen, so a default policy, and every
+            record written before the option existed, reads and digests
+            as before.
         """
-        return records.upgrade(
-            self.migrations, dataclasses.asdict(self), records.ORIGIN
-        )
+        fields = dataclasses.asdict(self)
+        if self.trimming == TRIMMING[0]:
+            del fields["trimming"]
+        return records.upgrade(self.migrations, fields, records.ORIGIN)

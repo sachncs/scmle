@@ -1,6 +1,7 @@
 """Fits stabilized sequential weights and a sustained regime contrast."""
 
 from collections.abc import Mapping
+import dataclasses
 import math
 from typing import Any
 
@@ -19,14 +20,17 @@ from scmle.evaluation.sequential.report import Contrast
 from scmle.evaluation.sequential.report import Diagnostics
 from scmle.evaluation.sequential.report import Estimate
 from scmle.evaluation.sequential.report import Estimation
+from scmle.evaluation.sequential.report import Trimming
 from scmle.evaluation.sequential.weighting import average
 from scmle.evaluation.sequential.weighting import covary
+from scmle.evaluation.sequential.weighting import CRUMP
 from scmle.evaluation.sequential.weighting import effective_sample_size
 from scmle.evaluation.sequential.weighting import imprint
 from scmle.evaluation.sequential.weighting import overlap
 from scmle.evaluation.sequential.weighting import periodize
 from scmle.evaluation.sequential.weighting import referee
 from scmle.evaluation.sequential.weighting import regress
+from scmle.evaluation.sequential.weighting import trim
 
 
 class Estimator:
@@ -78,21 +82,20 @@ class Estimator:
             ValueError: If a period has fewer than `minimum_arm_rows`
                 subjects in either arm or its effective sample size is
                 below the policy minimum.  Invalid panels, failed
-                propensity fits, positivity violations, and unsupported
-                regimes raise `ValueError` from the helper functions.
+                propensity fits, positivity violations, unsupported
+                regimes, and a trimming that leaves too few subjects raise
+                `ValueError` from the helper functions.
         """
         prepared, rows_dropped, subjects_input, subjects_dropped = prepare(
             frame, self.estimand, self.policy
         )
+        prepared, trimmed = restrict(prepared, self.estimand, self.policy)
+        if trimmed is not None:
+            rows_dropped += trimmed.rows
+            subjects_dropped += trimmed.subjects
         fingerprint = imprint(frame)
-        period_values = order(prepared, self.estimand.time)
-        # Subjects of mixed types sort by type name, then by `repr`.
-        subject_values = sorted(
-            prepared[self.estimand.subject].drop_duplicates().tolist(),
-            key=lambda value: (type(value).__name__, repr(value)),
-        )
-        matrices = tabulate(
-            prepared, self.estimand, period_values, subject_values
+        period_values, subject_values, matrices = arrange(
+            prepared, self.estimand
         )
         critical_value = float(
             stats.norm.ppf(0.5 + self.policy.confidence / 2.0)
@@ -132,11 +135,101 @@ class Estimator:
                 period_diagnostics,
                 len(subject_values),
                 iterations,
+                trimmed,
             ),
-            limitations=qualify(self.policy, subjects_dropped),
+            limitations=qualify(self.policy, subjects_dropped, trimmed),
             reference=reference,
             digests={"frame": fingerprint},
         )
+
+
+def arrange(
+    prepared: pandas.DataFrame, estimand: Estimand
+) -> tuple[list[Any], list[Any], dict[str, numpy.ndarray]]:
+    """The periods, the subjects and the panel as arrays.
+
+    Args:
+        prepared: The prepared panel.
+        estimand: Names the columns.
+
+    Returns:
+        The periods in time order, the subjects in order (mixed types sort
+        by type name, then by `repr`) and `tabulate`'s arrays.
+    """
+    periods = order(prepared, estimand.time)
+    subjects = sorted(
+        prepared[estimand.subject].drop_duplicates().tolist(),
+        key=lambda value: (type(value).__name__, repr(value)),
+    )
+    return periods, subjects, tabulate(prepared, estimand, periods, subjects)
+
+
+def confound(matrices: dict[str, numpy.ndarray], index: int) -> numpy.ndarray:
+    """The covariates of a period's denominator propensity model.
+
+    Args:
+        matrices: The panel as arrays, from `tabulate`.
+        index: Position of the period.
+
+    Returns:
+        Subjects by features: the treatment history before the period, the
+        baseline covariates and the period's time-varying covariates.
+    """
+    return numpy.column_stack(
+        (
+            matrices["treatment"][:, :index],
+            matrices["baseline"],
+            matrices["time_varying"][:, index, :],
+        )
+    )
+
+
+def restrict(
+    prepared: pandas.DataFrame, estimand: Estimand, policy: Config
+) -> tuple[pandas.DataFrame, Trimming | None]:
+    """Drops the subjects a trimming rule puts outside the overlap band.
+
+    Under `trimming="crump"` the denominator propensity of every period is
+    fitted on every subject, as `accumulate` fits it; a subject whose
+    fitted propensity in any period lies outside that period's band `[a, 1
+    - a]` (`weighting.trim`) is dropped before the estimation fits again.
+
+    Args:
+        prepared: The prepared panel.
+        estimand: Names the columns.
+        policy: Supplies the rule and the fit and subject minimums.
+
+    Returns:
+        The kept panel and the trimming record; with `trimming="none"` the
+        panel unchanged and None.
+
+    Raises:
+        ValueError: If fewer than `minimum_subjects` subjects are kept; the
+            propensity fits raise their own.
+    """
+    if policy.trimming == "none":
+        return prepared, None
+    periods, subjects, matrices = arrange(prepared, estimand)
+    outside = numpy.zeros(len(subjects), dtype=bool)
+    thresholds = []
+    for index in range(len(periods)):
+        fitted, _ = regress(
+            confound(matrices, index), matrices["treatment"][:, index], policy
+        )
+        threshold = trim(fitted)
+        thresholds.append(threshold)
+        outside |= (fitted < threshold) | (fitted > 1.0 - threshold)
+    dropped = {subjects[i] for i in numpy.flatnonzero(outside)}
+    if len(subjects) - len(dropped) < policy.minimum_subjects:
+        raise errors.InputError("propensity trimming left too few subjects")
+    keep = ~prepared[estimand.subject].isin(dropped)
+    return prepared.loc[keep].copy(), Trimming(
+        policy.trimming,
+        CRUMP,
+        tuple(thresholds),
+        len(dropped),
+        int((~keep).sum()),
+    )
 
 
 def record(
@@ -227,20 +320,11 @@ def accumulate(
             raise errors.InputError(
                 f"period {value!r} has insufficient treatment support"
             )
-        history = treatment[:, :index]
-        numerator_features = history
-        denominator_features = numpy.column_stack(
-            (
-                history,
-                matrices["baseline"],
-                matrices["time_varying"][:, index, :],
-            )
-        )
         numerator, numerator_iterations = regress(
-            numerator_features, current_treatment, policy
+            treatment[:, :index], current_treatment, policy
         )
         denominator, denominator_iterations = regress(
-            denominator_features, current_treatment, policy
+            confound(matrices, index), current_treatment, policy
         )
         overlap(denominator, value, policy.clip)
         increment = numpy.where(
@@ -343,6 +427,7 @@ def summarize(
     period_diagnostics: list[Diagnostics],
     subjects: int,
     iterations: dict[str, int],
+    trimmed: Trimming | None = None,
 ) -> Mapping[str, Any]:
     """Describes the method, the fit and the weights of a run.
 
@@ -352,12 +437,14 @@ def summarize(
         period_diagnostics: The diagnostics of each period, in time order.
         subjects: Number of subjects analysed.
         iterations: Fit iterations of the final period.
+        trimmed: `restrict`'s record; None when no trimming rule ran.
 
     Returns:
-        The diagnostics document of the estimation.
+        The diagnostics document of the estimation, with `trimming` only
+        when a trimming rule ran.
     """
     periods = len(period_diagnostics)
-    return {
+    described = {
         "method": "stabilized_treatment_history_ipw",
         "propensity_model": "deterministic_newton_logistic_with_ridge",
         "period_count": periods,
@@ -374,19 +461,29 @@ def summarize(
         "fit_iterations_final_period": iterations,
         "time_ordering": "strictly_increasing_with_complete_follow_up",
     }
+    if trimmed is not None:
+        described["trimming"] = dataclasses.asdict(trimmed)
+    return described
 
 
-def qualify(policy: Config, subjects_dropped: int) -> Mapping[str, Any]:
+def qualify(
+    policy: Config,
+    subjects_dropped: int,
+    trimmed: Trimming | None = None,
+) -> Mapping[str, Any]:
     """States what the sequential estimate does not cover.
 
     Args:
         policy: Supplies the missingness policy.
-        subjects_dropped: Subjects removed by the missingness policy.
+        subjects_dropped: Subjects removed by the missingness policy and,
+            when a trimming rule ran, by it.
+        trimmed: `restrict`'s record; None when no trimming rule ran.
 
     Returns:
-        The limitations document of the estimation.
+        The limitations document of the estimation, with `trimming` only
+        when a trimming rule ran.
     """
-    return {
+    stated = {
         "regimes": (
             "static always-treated versus always-control histories only"
         ),
@@ -416,3 +513,12 @@ def qualify(policy: Config, subjects_dropped: int) -> Mapping[str, Any]:
             "outside this bounded contract."
         ),
     }
+    if trimmed is not None:
+        stated["trimming"] = (
+            f"{trimmed.subjects} subjects outside the {trimmed.rule} "
+            "overlap band were dropped; the contrast is that of the "
+            "remaining overlap population, which equals the full "
+            "population's only when the effect does not vary with the "
+            "covariates."
+        )
+    return stated

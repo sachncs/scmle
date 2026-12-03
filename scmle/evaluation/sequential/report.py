@@ -289,6 +289,26 @@ class Contrast:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class Trimming:
+    """The subjects a propensity trimming rule dropped before estimation.
+
+    Attributes:
+        rule: The `Config.trimming` rule that ran.
+        factor: The rule's variance factor (`weighting.CRUMP`).
+        thresholds: Each period's band edge `a`, the band being `[a, 1 -
+            a]`, in time order.
+        subjects: Subjects dropped.
+        rows: Their rows.
+    """
+
+    rule: str
+    factor: float
+    thresholds: tuple[float, ...]
+    subjects: int
+    rows: int
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class Estimation(Envelope):
     """Complete auditable evidence for one sequential estimation run.
 

@@ -15,6 +15,7 @@ from benchmarks.evidence.calibration import checks
 from benchmarks.evidence.calibration import effects
 from benchmarks.evidence.calibration import intervals
 from benchmarks.evidence.calibration import resampling
+from benchmarks.evidence.calibration import targets
 from scmle.assurance.admissibility import leakage
 from scmle.causal.identification import rd
 from scmle.contracts import tasks
@@ -39,59 +40,51 @@ ESTIMATION_ROOT = EVALUATION + "parameter_estimation/"
 FDR = "scmle/assurance/ledger/online_fdr/rules.py:"
 MONITORS = "scmle/monitoring/sequential_tests.py:"
 SCREEN = "scmle/assurance/admissibility/screen/"
-# The bootstrap interval beyond `coverage.run`'s task defaults (binary ROC
-# AUC, RMSE): every other metric of the binary and regression tasks, every
-# multiclass metric (log loss is its default) and block resampling, as
-# (`resampling.WORLDS` key, metric name).
-METRICS = (
-    ("regression_rows", "mae"),
-    ("regression_rows", "r2"),
-    ("binary_rows", "log_loss"),
-    ("binary_rows", "accuracy"),
-    ("binary_rows", "pr_auc"),
-    ("binary_rows", "f1"),
-    ("binary_rows", "f1_macro"),
-    ("binary_rows", "balanced_accuracy"),
-    ("multiclass_rows", "log_loss"),
-    ("multiclass_rows", "roc_auc_ovr"),
-    ("multiclass_rows", "accuracy"),
-    ("multiclass_rows", "balanced_accuracy"),
-    ("multiclass_rows", "f1_macro"),
-    ("temporal_regression", "rmse"),
-    ("temporal_binary", "roc_auc"),
-)
+# The bootstrap interval beyond `coverage.run`'s task defaults: every other
+# (world, metric) pair of the binary, multiclass and regression tasks under
+# rows, groups and blocks (`resampling.METRICS`).
+METRICS = resampling.METRICS
+# Every (task, metric) pair of the other tasks, each on its world's one
+# resampling unit (`targets.unit`).
+TARGETS = targets.METRICS
 # Task types the bootstrap interval runs for (`diagnostics.EVERYTHING`)
-# that no `resampling.World` simulates.
+# that no world of `resampling` or `targets` simulates.
 UNBOOTSTRAPPED = tuple(
     task
     for task in tasks.Task
     if all(world.task is not task for world in resampling.WORLDS.values())
+    and task not in targets.TASKS
 )
-# The (task, metric) pairs a block-resampled world calibrates; the
-# percentile interval's coverage is metric-dependent, so every other metric
-# under blocks stays unmeasured.
-BLOCKED = tuple(
-    f"{'binary ' if resampling.WORLDS[world].task is tasks.Task.BINARY else ''}"
-    + metric
-    for world, metric in METRICS
-    if resampling.WORLDS[world].temporal
+UNITS = ("rows", "groups", "blocks")
+# For each task of `targets`, the resampling units its world does not run.
+UNRESAMPLED = tuple(
+    (task, tuple(u for u in UNITS if u != targets.unit(task)))
+    for task in targets.TASKS
 )
 # Product intervals and tests no scenario calibrates, `path:name` and what;
 # while any is listed the row is `partial`, never `pass`.
 NOT_MEASURED: tuple[tuple[str, str], ...] = (
     (
-        "scmle/evaluation/bootstrap.py:Uncertainty.compute",
-        (
-            "the metrics of the "
-            + ", ".join(task.value for task in UNBOOTSTRAPPED)
-            + " tasks; group resampling for any metric but binary roc_auc"
-            + "; block resampling for any metric but "
-            + " and ".join(BLOCKED)
+        BOOTSTRAP,
+        "; ".join(
+            f"{task.value} metrics under "
+            + " or ".join(u.removesuffix("s") for u in units)
+            + " resampling"
+            for task, units in UNRESAMPLED
+        )
+        + "".join(
+            f"; the metrics of the {task.value} task" for task in UNBOOTSTRAPPED
         ),
     ),
 )
 # Not a product surface, so it never makes the row partial.
-LIMITS = ("real data: every scenario is simulated",)
+LIMITS = (
+    "real data: every scenario is simulated",
+    (
+        "user-registered metrics: the bootstrap of a metric outside the "
+        "stock catalog (`metrics.DEFAULT_METRICS`) is not simulated"
+    ),
+)
 RULES = (
     ("lond", "e-lond", "Lond"),
     ("lord", "lord++", "Lord"),
@@ -382,6 +375,15 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
         )
         for world, name in METRICS
     ),
+    *(
+        checks.Scenario(
+            f"bootstrap.{task.value}.{name}",
+            f"{BOOTSTRAP} ({name}, {task.value}, {targets.unit(task)})",
+            functools.partial(targets.measure, task=task, name=name),
+            (checks.Rate("covered", checks.LEVEL, -1),),
+        )
+        for task, name in TARGETS
+    ),
     checks.Scenario(
         "did.study",
         DID + "study",
@@ -422,6 +424,12 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
         "sequential.contrast",
         EVALUATION + "sequential/estimator.py:Estimator",
         worlds.sustain,
+        (checks.Rate("covered", checks.LEVEL, -1),),
+    ),
+    checks.Scenario(
+        "sequential.trimmed",
+        EVALUATION + "sequential/estimator.py:restrict (crump)",
+        functools.partial(worlds.sustain, trimming="crump"),
         (checks.Rate("covered", checks.LEVEL, -1),),
     ),
     *(

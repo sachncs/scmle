@@ -49,8 +49,9 @@ state goes to the document's `miscalibrated` list with the product
 location it measured. A field a trial ran but did not report counts against
 the product like a refusal and is named in the scenario's messages.
 
-The package: `checks` (the judgements), `intervals`, `effects` and
-`resampling` (the simulated worlds, with `benchmarks.evidence.worlds`),
+The package: `checks` (the judgements), `intervals`, `effects`,
+`resampling` and `targets` (the simulated worlds, with
+`benchmarks.evidence.worlds`),
 `scenarios` (the registry) and this module (running, storing, deciding).
 
 NOT measured: the product surfaces in `scenarios.NOT_MEASURED`, by path;
@@ -83,6 +84,7 @@ from benchmarks.evidence.calibration import effects
 from benchmarks.evidence.calibration import intervals
 from benchmarks.evidence.calibration import resampling
 from benchmarks.evidence.calibration import scenarios
+from benchmarks.evidence.calibration import targets
 from scmle.assurance.detectors import hashing
 from scmle.contracts import errors
 
@@ -99,6 +101,7 @@ PRODUCT = (
     "evaluation",
     "models",
     "monitoring",
+    "pipeline",
     "preparation",
     "runtime",
 )
@@ -229,6 +232,7 @@ def digest() -> str:
         effects,
         resampling,
         scenarios,
+        targets,
         worlds,
         coverage.run,
         coverage.simulate,
