@@ -35,6 +35,7 @@ from scmle.pipeline import policies
 from scmle.pipeline import products
 from scmle.pipeline import services
 import scmle.pipeline.stages
+from scmle.pipeline.stages import defaults
 from scmle.pipeline.stages import packaging
 from scmle.runtime import logs
 from scmle.runtime import state
@@ -78,7 +79,8 @@ class Orchestrator:
                 every installed plugin that passes the conformance suite.
             policy: Selection policy; defaults to `Averager` (best mean
                 cross-validation score with the configured tie rule).
-            stages: Stage sequence; defaults to the standard workflow.
+            stages: Stage sequence; defaults to the standard workflow. Any
+                stage that is not a stock stage runs `Confined` (`confine`).
             checkpoints: Approval gates, each consulted after the stages in
                 its own `gates` (planning and selection by default); any
                 rejection blocks the run.
@@ -95,7 +97,7 @@ class Orchestrator:
         self.registry = registry
         self.policy = policy or selection.Averager(spec.selection)
         self.stages = scmle.runtime.engine.order(
-            stages or scmle.pipeline.stages.sequence()
+            confine(stages or scmle.pipeline.stages.sequence())
         )
         self.pipeline = engine.Pipeline(self.stages)
         self.tracker = tracker
@@ -350,6 +352,35 @@ class Orchestrator:
             )
         finally:
             board.close()
+
+
+def confine(
+    stages: tuple[scmle.pipeline.stages.Stage, ...],
+) -> tuple[scmle.pipeline.stages.Stage, ...]:
+    """Confines every stage that is not a stock stage, as enrolled ones are.
+
+    Only the stock stages of the standard workflow (`defaults.sequence`),
+    of exactly their own class, keep the raw locked test set: the
+    reservation mints its token and the final evaluation opens it. Any
+    other stage, a subclass of a stock stage included, runs with the locked
+    set sealed (`defaults.confine`), so a stage passed here directly cannot
+    mint, bind or open it either.
+
+    Args:
+        stages: The stage sequence the orchestrator was given.
+
+    Returns:
+        The same stages, in the same order, each non-stock one confined.
+    """
+    stock = {
+        type(stage)
+        for stage in defaults.sequence()
+        if not isinstance(stage, defaults.Confined)
+    }
+    return tuple(
+        stage if type(stage) in stock else defaults.confine(stage)
+        for stage in stages
+    )
 
 
 def enlist(
