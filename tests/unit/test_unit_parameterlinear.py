@@ -83,7 +83,7 @@ def test_an_iid_linear_covariance_scales_the_bread():
     bread = numpy.linalg.inv(design.T @ design)
     scale = (residuals**2).sum() / (len(y) - 3)
     numpy.testing.assert_allclose(
-        linear.covariance_matrix(design, residuals, "iid", None, None),
+        linear.covariance(design, residuals, "iid", None, None),
         scale * bread,
     )
 
@@ -96,7 +96,7 @@ def test_an_hc3_linear_covariance_divides_by_one_minus_leverage():
     leverage = numpy.einsum("ij,jk,ik->i", design, bread, design)
     scores = design * (residuals / (1 - leverage))[:, None]
     numpy.testing.assert_allclose(
-        linear.covariance_matrix(design, residuals, "hc3", None, None),
+        linear.covariance(design, residuals, "hc3", None, None),
         bread @ scores.T @ scores @ bread,
     )
 
@@ -116,9 +116,7 @@ def test_a_clustered_covariance_applies_the_small_sample_correction():
     )
     correction = (6 / 5) * (59 / 57)
     numpy.testing.assert_allclose(
-        linear.covariance_matrix(
-            design, residuals, "clustered", clusters, None
-        ),
+        linear.covariance(design, residuals, "clustered", clusters, None),
         correction * bread @ meat @ bread,
     )
 
@@ -126,9 +124,9 @@ def test_a_clustered_covariance_applies_the_small_sample_correction():
 def test_a_clustered_covariance_needs_two_labelled_clusters():
     design, y = gaussian(rows=20)
     with pytest.raises(errors.InputError, match="cluster labels are required"):
-        linear.covariance_matrix(design, y, "clustered", None, None)
+        linear.covariance(design, y, "clustered", None, None)
     with pytest.raises(errors.InputError, match="at least two clusters"):
-        linear.covariance_matrix(design, y, "clustered", numpy.zeros(20), None)
+        linear.covariance(design, y, "clustered", numpy.zeros(20), None)
 
 
 def test_a_logistic_iid_covariance_is_the_inverse_information():
@@ -136,10 +134,10 @@ def test_a_logistic_iid_covariance_is_the_inverse_information():
     ignored, p, ignored = linear.logit(design, y, 100, 1e-10)
     information = design.T @ ((p * (1 - p))[:, None] * design)
     numpy.testing.assert_allclose(
-        linear.covariance_matrix(design, y - p, "iid", None, p),
+        linear.covariance(design, y - p, "iid", None, p),
         numpy.linalg.inv(information),
     )
-    hc3 = linear.covariance_matrix(design, y - p, "hc3", None, p)
+    hc3 = linear.covariance(design, y - p, "hc3", None, p)
     assert hc3.shape == (2, 2)
     assert numpy.allclose(hc3, hc3.T)
 
@@ -171,9 +169,7 @@ def test_an_ols_fit_reports_t_intervals_and_the_reference():
 def test_a_logistic_fit_reports_normal_intervals_and_the_bfgs_reference():
     design, y = bernoulli()
     policy = config.Config(estimator="logistic", covariance="iid")
-    fit = linear.fit_logistic_estimator(
-        design, y, policy, None, ("intercept", "x")
-    )
+    fit = linear.logistic(design, y, policy, None, ("intercept", "x"))
     assert fit.likelihood == "bernoulli"
     assert fit.diagnostics["likelihood"] == "bernoulli"
     assert fit.pivot == pytest.approx(stats.norm.ppf(0.975))

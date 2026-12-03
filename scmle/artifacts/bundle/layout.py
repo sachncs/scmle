@@ -6,7 +6,7 @@ import pathlib
 # Format 2 signs and checksums the schema alongside every serialized model
 # component. Format 1 bundles did not authenticate schema.json and are refused
 # by the loader rather than silently weakening the trust boundary. Formats 3
-# to 8 changed the module paths or class names stored in the pickled members:
+# to 9 changed the module paths or class names stored in the pickled members:
 # 3 for the class renames, 4 for the package layering (register phase 3,
 # DES-13), 5 for the single-word names of lane data_assurance (phase 6:
 # `SkewedLogTransformer` is `Logarithm`, `AsinhTarget` is `Asinh`), 6 for
@@ -16,8 +16,10 @@ import pathlib
 # (phase 6: the preparation wrappers, resamplers and selector such as
 # `FlatPredictionClassifier`, `RandomOverSampler` and `SparseSelector`, and
 # their attributes), 8 for those of lane close-data (phase 6: the text
-# `Embedder`'s fitted `encoded_last_` is `encoded_`).
-BUNDLE_FORMAT = 8
+# `Embedder`'s fitted `encoded_last_` is `encoded_`), 9 for those of lane
+# close-models (phase 6: the fitted attributes of the uplift `Cross`, the
+# network estimators and regressor heads, and `Segmenter.fallback`).
+BUNDLE_FORMAT = 9
 MODEL_FILE = "pipeline.joblib"
 SCHEMA_FILE = "schema.json"
 REFERENCE_FILE = "reference.json"

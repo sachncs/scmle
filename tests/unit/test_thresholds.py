@@ -115,7 +115,7 @@ def test_rewrap_keeps_the_thresholds_around_a_refit_core():
 
     assert plain is second
     assert single.threshold == 0.3 and single.estimator_ is second
-    assert both.thresholds == {"a": 0.2} and both.default_threshold == 0.3
+    assert both.thresholds == {"a": 0.2} and both.fallback == 0.3
     assert both.assigner is grouped.assigner
     assert both.estimator.estimator_ is second
     assert first.coef_.tolist() != second.coef_.tolist()

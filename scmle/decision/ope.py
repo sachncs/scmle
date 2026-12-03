@@ -286,7 +286,7 @@ def screen(
         (empty when both pass).
     """
     raw = weights(log, None)[0]
-    ess = sequential.effective_sample_size(raw) / log.rows
+    ess = sequential.kish(raw) / log.rows
     reasons = []
     violations = unsupported(log, min_propensity)
     if violations:

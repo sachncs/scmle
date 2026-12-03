@@ -14,14 +14,12 @@ from scipy import stats
 from scmle.contracts import errors
 from scmle.evaluation import parameter_estimation
 from scmle.evaluation.parameter_estimation.audit import crosscheck
+from scmle.evaluation.parameter_estimation.audit import mirror
 from scmle.evaluation.parameter_estimation.audit import (
     reference_hierarchical_random_slope,
 )
 from scmle.evaluation.parameter_estimation.audit import (
     reference_hierarchical_random_slope_reml,
-)
-from scmle.evaluation.parameter_estimation.audit import (
-    reference_hierarchical_reml,
 )
 from scmle.evaluation.parameter_estimation.config import Config
 from scmle.evaluation.parameter_estimation.declaration import MIN_CLUSTERS
@@ -90,7 +88,7 @@ def recheck(
             policy,
         )
     if policy.hierarchy == "reml":
-        return reference_hierarchical_reml(
+        return mirror(
             design,
             values,
             cluster_values,
@@ -142,7 +140,7 @@ def nest(
         residual_variance,
         random_intercept_variance,
         random_effect_covariance,
-    ) = parameter_estimation.fit_hierarchical_linear(  # type: ignore[attr-defined]
+    ) = parameter_estimation.pool(  # type: ignore[attr-defined]
         design, values, cluster_values, policy
     )
     reference = recheck(
@@ -185,7 +183,7 @@ def nest(
     )
 
 
-def fit_hierarchical_linear(
+def pool(
     design: numpy.ndarray,
     values: numpy.ndarray,
     clusters: numpy.ndarray,

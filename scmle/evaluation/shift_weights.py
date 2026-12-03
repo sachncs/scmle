@@ -62,7 +62,7 @@ class Ratios:
         return capped
 
 
-def effective_sample_size(weights: numpy.ndarray) -> float:
+def kish(weights: numpy.ndarray) -> float:
     """Returns the Kish effective sample size `(sum w)^2 / sum w^2`.
 
     Args:
@@ -110,7 +110,7 @@ def weigh(
     result = Ratios(
         ratio[: len(first)],
         ratio[len(first) :],
-        effective_sample_size(ratio[: len(first)]),
+        kish(ratio[: len(first)]),
         clip,
         model,
         len(first) / len(second),

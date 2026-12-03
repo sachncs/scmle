@@ -289,8 +289,8 @@ def test_a_regressor_standardizes_and_restores_the_target(keras):
 
     assert encoded.dtype == numpy.float32
     assert encoded.tolist() == [-1.0, 1.0]
-    assert engine.target_mean_ == 2.0
-    assert engine.target_scale_ == 1.0
+    assert engine.mean_ == 2.0
+    assert engine.scale_ == 1.0
     engine.network_ = Network([])
     Network.outputs = numpy.array([[0.5, 9.0], [-2.0, 9.0]])
     assert engine.predict([[0.0], [0.0]]).tolist() == [2.5, 0.0]
@@ -300,8 +300,8 @@ def test_a_regressor_uses_unit_scale_for_a_constant_target():
     engine = keras_engine.Regressor()
 
     assert engine.vectorize([4.0, 4.0]).tolist() == [0.0, 0.0]
-    assert engine.target_mean_ == 4.0
-    assert engine.target_scale_ == 1.0
+    assert engine.mean_ == 4.0
+    assert engine.scale_ == 1.0
 
 
 def test_raw_outputs_ask_the_network_quietly_in_float32(keras):

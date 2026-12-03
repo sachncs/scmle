@@ -25,7 +25,7 @@ from scmle.evaluation import parameter_estimation
 import scmle.evaluation.coverage
 
 EVALUATION = "scmle/evaluation/"
-CONFORMAL = EVALUATION + "conformal.py:ConformalCalibrator."
+CONFORMAL = EVALUATION + "conformal.py:Calibrator."
 ESTIMATION = EVALUATION + "parameter_estimation/estimate.py:infer"
 RD = "scmle/causal/identification/rd.py:estimate"
 SLICED = EVALUATION + "coverage.py:"
@@ -155,7 +155,7 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
                 "conditional",
                 intervals.mondrian(),
                 -1,
-                CONFORMAL + "class_margins",
+                CONFORMAL + "margins",
             ),
             checks.Uniform("rank"),
         ),

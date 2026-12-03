@@ -332,7 +332,7 @@ def test_the_random_order_expectation_matches_shuffled_orders():
     grades = numpy.array([3.0, 0.0, 1.0, 0.0, 2.0, 1.0])
     labels = numpy.zeros(len(grades))
     shuffled = [
-        ranking.mean_ndcg(grades, rng.permutation(len(grades)), labels)
+        ranking.ndcg(grades, rng.permutation(len(grades)), labels)
         for draw in range(5000)
     ]
 

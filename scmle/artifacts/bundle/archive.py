@@ -298,7 +298,7 @@ def hydrate(
         root, info, layout.CONFORMAL_FILE, "conformal scores were modified"
     )
     if data is not None:
-        calibrated = scmle.evaluation.conformal.ConformalCalibrator.from_dict(
+        calibrated = scmle.evaluation.conformal.Calibrator.from_dict(
             json.loads(data)
         )
     detector = None

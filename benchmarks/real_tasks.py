@@ -332,7 +332,7 @@ def ordinal_case(
         features.iloc[train], ranks[train]
     )
     guess = classifier.predict(features.iloc[test])
-    base = ordinal.quadratic_weighted_kappa(ranks[test], guess)
+    base = ordinal.kappa(ranks[test], guess)
     return Row(
         name,
         "ordinal",
@@ -415,7 +415,7 @@ def multioutput_case(
     model = multioutput.MultiOutputRegressor(
         ensemble.HistGradientBoostingRegressor(random_state=0)
     ).fit(features.iloc[train], frame[targets].iloc[train])
-    base = multitarget.r2_mean(
+    base = multitarget.r2(
         frame[targets].iloc[test].to_numpy(), model.predict(features.iloc[test])
     )
     return Row(
@@ -463,7 +463,7 @@ def uplift_case(
     chance = float(
         numpy.mean(
             [
-                uplift.qini_coefficient(y, arm, generator.normal(size=len(y)))
+                uplift.qini(y, arm, generator.normal(size=len(y)))
                 for __ in range(50)
             ]
         )
@@ -529,7 +529,7 @@ def ranking_case(root: pathlib.Path) -> Row:
     model = ensemble.HistGradientBoostingRegressor(random_state=0).fit(
         features.iloc[train], frame["relevance"].iloc[train]
     )
-    base = ranking.mean_ndcg(
+    base = ranking.ndcg(
         frame["relevance"].iloc[test].to_numpy(),
         model.predict(features.iloc[test]),
         frame["query"].iloc[test],

@@ -93,7 +93,7 @@
     "scmle.artifacts.bundle": {
       "Bundle": {
         "kind": "class",
-        "signature_sha256": "bb6682d05061fdcab77d3a8f8e727779e0b660663d40600cad12ea838523fbb8"
+        "signature_sha256": "57421d3353c71b3588c4a4375bd0705655dd93e5b2e9c1216c800eefccc37a03"
       }
     },
     "scmle.artifacts.results": {
@@ -1043,7 +1043,7 @@
         "kind": "class",
         "signature_sha256": "9ec044f0a984a38ab0c4eda6249dd69a133b03645e371b9455e31c37e42a50d2"
       },
-      "ModalityHttpServing": {
+      "Service": {
         "kind": "class",
         "signature_sha256": "9b07b2c4c05ec7e6e27639bc03c8501b9de682eb0beb169f446b39a556895a47"
       }

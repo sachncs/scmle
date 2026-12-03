@@ -15,7 +15,7 @@ from scmle.evaluation.parameter_estimation.weighting import hajek
 from scmle.evaluation.parameter_estimation.weighting import outcomes
 
 
-def reference_ipw_ate(
+def horvitz(
     propensity_design: numpy.ndarray,
     values: numpy.ndarray,
     treatment: numpy.ndarray,
@@ -73,7 +73,7 @@ def reference_ipw_ate(
     }
 
 
-def reference_aipw_ate(
+def augmented(
     inputs: Mapping[str, numpy.ndarray],
     values: numpy.ndarray,
     coefficients: numpy.ndarray,
@@ -97,12 +97,10 @@ def reference_aipw_ate(
         converged, the reference ATE, its absolute difference from the
         primary ATE, the reference variance and its status, ``passed``, and
         the optimizer message.  With cross-fitting it is the result of
-        `reference_cross_fitted_aipw_ate`.
+        `crossfit`.
     """
     if policy.folds > 1:
-        return reference_cross_fitted_aipw_ate(
-            inputs, values, coefficients, policy, clusters
-        )
+        return crossfit(inputs, values, coefficients, policy, clusters)
     nuisance_design = inputs["nuisance_design"]
     treatment = inputs["treatment"]
     propensity_fit = bfgs(nuisance_design, treatment, policy)
@@ -144,7 +142,7 @@ def reference_aipw_ate(
     }
 
 
-def reference_cross_fitted_aipw_ate(
+def crossfit(
     inputs: Mapping[str, numpy.ndarray],
     values: numpy.ndarray,
     coefficients: numpy.ndarray,

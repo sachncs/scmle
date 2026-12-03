@@ -153,7 +153,7 @@ class Referee:
         challenger_view = self.challenger.prepare(frame)
         sign = 1.0 if metric.maximize else -1.0
         score = functools.partial(
-            rate, metric, target, metrics.positive_label(target, task)
+            rate, metric, target, metrics.positive(target, task)
         )
         everything = numpy.arange(len(target))
         champion_score = score(self.champion, champion_view, everything)

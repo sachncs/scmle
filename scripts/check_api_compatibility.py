@@ -414,7 +414,7 @@ ROOT_SURFACES = {
     ),
     "scmle.serving.modality": (
         "Decoder",
-        "ModalityHttpServing",
+        "Service",
     ),
     "scmle.models.custom": (
         "register",

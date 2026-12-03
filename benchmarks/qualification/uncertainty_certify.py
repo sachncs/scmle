@@ -414,7 +414,7 @@ def gate_g4(replicates: int, base: int = 0) -> dict[str, Any]:
         rng = numpy.random.default_rng(base + index)
         cl, cp = class_world(rng, 2500)
         tl, tp = class_world(rng, 5000)
-        calibrator = conformal.ConformalCalibrator.classify(
+        calibrator = conformal.Calibrator.classify(
             cl.tolist(), cp, list(range(5))
         )
         for mode, store in (("class", hit), (None, pooled)):
@@ -621,7 +621,7 @@ def gate_g6(replicates: int, base: int = 0) -> dict[str, Any]:
             else:
                 wc = numpy.exp(xc @ mu - mu @ mu / 2)
                 wt = numpy.exp(xt @ mu - mu @ mu / 2)
-            margins = conformal.weighted_margins(score, wc, wt, LEVEL)
+            margins = conformal.quantiles(score, wc, wt, LEVEL)
             weighted.append(numpy.mean(numpy.abs(et) <= margins))
             plain.append(
                 numpy.mean(numpy.abs(et) <= conformal.cutoff(score, LEVEL))
@@ -835,7 +835,7 @@ def sources() -> dict[str, list[Any]]:
         "G1": [conformal.cutoff, gate_g1],
         "G2": [conformal.cvplus, gate_g2, cv_plus_replicate],
         "G3": [quantile.Band, gate_g3],
-        "G4": [conformal.ConformalCalibrator, gate_g4, class_world],
+        "G4": [conformal.Calibrator, gate_g4, class_world],
         "G5": [coverage.stratify, coverage.stepdown, gate_g5],
         "G5b": [
             coverage.undercovered,
@@ -844,8 +844,8 @@ def sources() -> dict[str, list[Any]]:
             gate_g5b,
         ],
         "G6": [
-            conformal.weighted_margins,
-            conformal.weighted_quantile,
+            conformal.quantiles,
+            conformal.quantile,
             shift_weights.weigh,
             gate_g6,
         ],

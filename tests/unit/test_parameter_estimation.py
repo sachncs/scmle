@@ -1018,7 +1018,7 @@ def test_causal_bootstrap_records_failed_replicates(
             "positivity",
         ),
     )
-    original_fit = parameter_estimation.fit_ipw_ate
+    original_fit = parameter_estimation.ipw
     calls = 0
 
     def fail_one_replicate(*args: Any, **kwargs: Any) -> Any:
@@ -1028,7 +1028,7 @@ def test_causal_bootstrap_records_failed_replicates(
             raise ValueError("forced invalid bootstrap replicate")
         return original_fit(*args, **kwargs)
 
-    monkeypatch.setattr(parameter_estimation, "fit_ipw_ate", fail_one_replicate)
+    monkeypatch.setattr(parameter_estimation, "ipw", fail_one_replicate)
     result = infer(features, outcome, causal_estimand(), policy)
     sampling = result.sensitivity["sampling"]
 
@@ -1463,7 +1463,7 @@ def test_hierarchical_bootstrap_records_failed_replicates(
             "seed": 109,
         }
     )
-    original_fit = parameter_estimation.fit_hierarchical_linear
+    original_fit = parameter_estimation.pool
     calls = 0
 
     def fail_one_replicate(*args: Any, **kwargs: Any) -> Any:
@@ -1473,9 +1473,7 @@ def test_hierarchical_bootstrap_records_failed_replicates(
             raise ValueError("forced invalid hierarchical bootstrap replicate")
         return original_fit(*args, **kwargs)
 
-    monkeypatch.setattr(
-        parameter_estimation, "fit_hierarchical_linear", fail_one_replicate
-    )
+    monkeypatch.setattr(parameter_estimation, "pool", fail_one_replicate)
     result = infer(
         features,
         outcome,
@@ -1659,7 +1657,7 @@ def test_covariance_conditioning_is_reported_and_nonfinite_shift_fails_closed(
         return numpy.zeros((3, 3))
 
     monkeypatch.setattr(
-        "scmle.evaluation.parameter_estimation.covariance_matrix",
+        "scmle.evaluation.parameter_estimation.covariance",
         return_zero_covariance,
     )
     result = infer(

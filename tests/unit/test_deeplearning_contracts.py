@@ -58,8 +58,8 @@ def test_transformer_runs_real_torch_inference_explanation_and_checkpoint(
     probabilities = model.predict_proba(matrix[:6])
     explanation = model.explain(matrix[:6])
 
-    assert model.model_contract() is contracts.TABULAR_TRANSFORMER_CONTRACT
-    assert model.inference_contract().methods == ("predict", "predict_proba")
+    assert model.contract() is contracts.TABULAR_TRANSFORMER_CONTRACT
+    assert model.inference().methods == ("predict", "predict_proba")
     assert probabilities.shape == (6, 2)
     assert numpy.isfinite(probabilities).all()
     assert explanation.values.shape == (6, 4)
@@ -100,8 +100,8 @@ def test_jepa_runs_real_torch_embedding_explanation_and_checkpoint(tmp_path):
     embedding = model.transform(matrix[:5])
     explanation = model.explain(matrix[:5])
 
-    assert model.model_contract() is contracts.TABULAR_JEPA_CONTRACT
-    assert model.inference_contract().methods == ("encode", "transform")
+    assert model.contract() is contracts.TABULAR_JEPA_CONTRACT
+    assert model.inference().methods == ("encode", "transform")
     assert embedding.shape == (5, 6)
     assert numpy.isfinite(embedding).all()
     assert explanation.values.shape == (5, 4)

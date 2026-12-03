@@ -89,7 +89,7 @@ def test_a_positivity_record_counts_clipped_rows():
 
 def test_an_ipw_fit_is_the_hajek_estimate_at_the_fitted_propensity():
     matrix, y = world()
-    ate, variance, diagnostics, design = causal.fit_ipw_ate(
+    ate, variance, diagnostics, design = causal.ipw(
         matrix, y, 0, policy(), None
     )
     assert design.tolist() == causal.confound(matrix, 0).tolist()
@@ -119,7 +119,7 @@ def test_an_ipw_fit_is_the_hajek_estimate_at_the_fitted_propensity():
 def test_a_clustered_ipw_fit_adds_cluster_diagnostics():
     matrix, y = world()
     clusters = numpy.repeat(numpy.arange(20), 20)
-    ignored, ignored, diagnostics, ignored = causal.fit_ipw_ate(
+    ignored, ignored, diagnostics, ignored = causal.ipw(
         matrix, y, 0, policy(covariance="clustered", cluster="c"), clusters
     )
     assert (

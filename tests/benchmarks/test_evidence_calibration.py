@@ -74,9 +74,9 @@ def test_the_named_product_surfaces_are_all_calibrated() -> None:
     )
     for part in (
         "evaluation/bootstrap.py:Uncertainty.compute",
-        "evaluation/conformal.py:ConformalCalibrator.interval",
-        "evaluation/conformal.py:ConformalCalibrator.sets",
-        "evaluation/conformal.py:ConformalCalibrator.reweight",
+        "evaluation/conformal.py:Calibrator.interval",
+        "evaluation/conformal.py:Calibrator.sets",
+        "evaluation/conformal.py:Calibrator.reweight",
         "evaluation/cv_plus.py:Ensemble.interval",
         "evaluation/confidence.py:bound",
         "causal/identification/rd.py:estimate",

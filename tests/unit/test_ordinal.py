@@ -65,10 +65,8 @@ def test_quadratic_kappa_punishes_far_misses_more_than_near_ones():
     near = numpy.array([1, 1, 2, 3, 0, 1, 2, 2])
     far = numpy.array([3, 1, 2, 0, 0, 1, 2, 3])
 
-    assert ordinal.quadratic_weighted_kappa(truth, near) > (
-        ordinal.quadratic_weighted_kappa(truth, far)
-    )
-    assert ordinal.quadratic_weighted_kappa(truth, truth) == pytest.approx(1.0)
+    assert ordinal.kappa(truth, near) > (ordinal.kappa(truth, far))
+    assert ordinal.kappa(truth, truth) == pytest.approx(1.0)
 
 
 def test_mean_absolute_class_error_counts_levels():

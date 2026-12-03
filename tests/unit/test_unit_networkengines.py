@@ -610,7 +610,7 @@ def test_an_lbfgs_step_returns_the_starting_loss_and_the_unclipped_norm(torch):
     optimizer = Optimizer("LBFGS", [])
     tensors = {"x": tensor([[1.0]]), "y": tensor([2.0]), "w": tensor([1.0])}
 
-    loss, norm = engine.lbfgs_step(
+    loss, norm = engine.lbfgs(
         torch, Net(1, 1), optimizer, tensors, numpy.array([0])
     )
 
@@ -813,8 +813,8 @@ def test_a_regressor_standardizes_its_target():
     assert encoded.tolist() == pytest.approx(
         [-math.sqrt(1.5), 0.0, math.sqrt(1.5)]
     )
-    assert engine.target_mean_ == 3.0
-    assert engine.target_scale_ == pytest.approx(math.sqrt(8 / 3))
+    assert engine.mean_ == 3.0
+    assert engine.scale_ == pytest.approx(math.sqrt(8 / 3))
     assert engine.dimensionality() == 1
     assert engine.weighting(encoded).tolist() == [1.0, 1.0, 1.0]
     assert engine.weighting(encoded).dtype == numpy.float32
@@ -824,7 +824,7 @@ def test_a_regressor_uses_unit_scale_for_a_constant_target():
     engine = heads.Regressor()
 
     assert engine.vectorize([2.0, 2.0]).tolist() == [0.0, 0.0]
-    assert engine.target_scale_ == 1.0
+    assert engine.scale_ == 1.0
 
 
 def test_a_regressor_penalizes_with_squared_or_huber_error():

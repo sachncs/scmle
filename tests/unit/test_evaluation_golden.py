@@ -23,26 +23,26 @@ def case_conformal():
     rng = numpy.random.default_rng(0)
     predicted = rng.normal(size=300)
     observed = predicted + rng.normal(size=300)
-    regression = conformal.ConformalCalibrator.calibrate(observed, predicted)
+    regression = conformal.Calibrator.calibrate(observed, predicted)
     classes = ["a", "b", "c"]
     labels = rng.choice(classes, 300)
     logits = rng.normal(size=(300, 3))
     probabilities = numpy.exp(logits) / numpy.exp(logits).sum(
         axis=1, keepdims=True
     )
-    classification = conformal.ConformalCalibrator.classify(
+    classification = conformal.Calibrator.classify(
         labels, probabilities, classes
     )
     new = numpy.linspace(-1, 1, 5)
     return {
         "finite": [conformal.cutoff(observed, c) for c in (0.5, 0.9, 0.999)],
-        "weighted": conformal.weighted_quantile(
+        "weighted": conformal.quantile(
             numpy.arange(1.0, 9.0),
             numpy.array([1, 2, 1, 2, 1, 2, 1, 2.0]),
             1.5,
             0.7,
         ),
-        "margins": conformal.weighted_margins(
+        "margins": conformal.quantiles(
             numpy.arange(1.0, 9.0),
             numpy.array([1, 2, 1, 2, 1, 2, 1, 2.0]),
             numpy.array([0.5, 1.5, 3.0]),
@@ -62,7 +62,7 @@ def case_conformal():
         "weighted_interval": regression.reweight(
             new, numpy.ones(300), numpy.array([1, 2, 1, 2, 1.0]), 0.8
         ),
-        "class_margins": classification.class_margins(0.8),
+        "class_margins": classification.margins(0.8),
         "thin": classification.scarce(0.99),
         "sets": classification.sets(probabilities[:30], 0.8),
         "sets_mondrian": classification.sets(probabilities[:30], 0.8, "class"),
@@ -104,14 +104,12 @@ def case_scores():
     history = numpy.cumsum(rng.normal(size=60))
     levels = [0.1, 0.5, 0.9]
     return {
-        "pinball": [
-            proper_scores.pinball_loss(truth, median, q) for q in levels
-        ],
+        "pinball": [proper_scores.pinball(truth, median, q) for q in levels],
         "interval": proper_scores.winkler(truth, low, high, 0.2),
         "wis": proper_scores.weighted_interval_score(
             truth, median, {0.2: (low, high), 0.5: (low - 1, high + 1)}
         ),
-        "crps": proper_scores.crps_from_quantiles(
+        "crps": proper_scores.crps(
             truth,
             numpy.column_stack([median - 1, median, median + 1.5]),
             levels,

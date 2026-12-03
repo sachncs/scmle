@@ -63,7 +63,7 @@ def reference_score(
     )
     estimator.fit(features.iloc[dev], frame[target].iloc[dev])
     metric = metrics.CATALOG.metrics[metric_name]
-    positive = metrics.positive_label(frame[target], tasks.Task(task))
+    positive = metrics.positive(frame[target], tasks.Task(task))
     return metric.score(
         estimator, features.iloc[test], frame[target].iloc[test], positive
     )

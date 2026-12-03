@@ -1,10 +1,10 @@
 * **Single-word names in `scmle.data` and `scmle.assurance`, phase 6 close (lane close-data).**
   Breaking: `scripts/renames/close_lanedata.toml` is applied. 22 names change,
-  with no aliases: 2 classes (`DbApiConnector` is `Database`,
-  `StreamingObjectStoreConnector` is `Stream`; `custody.vault.SealedTestSet`
-  is `Vault`), 8 functions and methods (`screen.screen_table` is `vet`,
+  with no aliases: 3 classes (`DbApiConnector` is `Database`,
+  `StreamingObjectStoreConnector` is `Stream`, `custody.vault.SealedTestSet`
+  is `Vault`), 9 functions and methods (`screen.screen_table` is `vet`,
   `shift.permutation_p_value` is `rank`, `Charter.format_version` is
-  `edition`, ...) and 12 attributes (`Contract.key_columns` is `keys`,
+  `edition`, ...) and 10 attributes (`Contract.key_columns` is `keys`,
   `Confirmation.alpha_confirm` is `alpha`, ...). The full list is in
   `docs/RENAMES.md` under "Name renames". Stored record keys are unchanged:
   the charter budget still writes `alpha_confirm`. `BUNDLE_FORMAT` goes from

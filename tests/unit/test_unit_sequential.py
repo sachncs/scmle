@@ -296,8 +296,8 @@ def test_an_overlap_check_enforces_the_positivity_support():
 
 
 def test_an_effective_sample_size_is_kish():
-    assert weighting.effective_sample_size(numpy.array([2.0, 2.0])) == 2.0
-    assert weighting.effective_sample_size(numpy.array([0.0])) == 0.0
+    assert weighting.kish(numpy.array([2.0, 2.0])) == 2.0
+    assert weighting.kish(numpy.array([0.0])) == 0.0
 
 
 def policy(**changes):

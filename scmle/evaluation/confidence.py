@@ -9,7 +9,7 @@ the interval is flagged as optimistic.
 
 The winner of a search was picked because its mean score was the best of
 several, so its mean flatters it, and the more candidates were tried, the
-more it does. `selection_optimism` estimates that flattery from the fold
+more it does. `inflation` estimates that flattery from the fold
 scores already at hand, and `bound` moves the interval by it.
 """
 
@@ -26,7 +26,7 @@ MIN_FOLDS = 2
 MIN_CANDIDATES = 2
 
 
-def selection_optimism(
+def inflation(
     selected_scores: list[float],
     candidate_scores: list[list[float]],
     greater_is_better: bool,
@@ -113,9 +113,7 @@ def bound(
         (1.0 / folds + validation_rows / max(training_rows, 1.0)) * variance
     )
     margin = float(stats.t.ppf(0.5 + LEVEL / 2, folds - 1)) * corrected
-    optimism = selection_optimism(
-        fold_scores, candidate_scores or [], greater_is_better
-    )
+    optimism = inflation(fold_scores, candidate_scores or [], greater_is_better)
     centre = mean - optimism if greater_is_better else mean + optimism
     note = (
         "overlapping training sets make fold scores dependent; the "

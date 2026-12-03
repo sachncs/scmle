@@ -183,7 +183,7 @@ class Config(Rules):
         if self.estimator in {"bayesian_linear", "bayesian_ate"}:
             self.bayesian()
         elif self.estimator in CAUSAL_ESTIMATORS:
-            self.check_causal_policy()
+            self.causal()
         elif self.estimator == "hierarchical_linear":
             self.nesting()
         elif self.prior is not None:
@@ -191,7 +191,7 @@ class Config(Rules):
                 "a Bayesian prior is supported only by bayesian_linear or "
                 "bayesian_ate"
             )
-        self.check_hierarchical_only_fields()
+        self.confine()
 
     def bayesian(self) -> None:
         """Validates the policy of a Bayesian estimator.
@@ -234,7 +234,7 @@ class Config(Rules):
                     "bayesian_ate does not support clustered data"
                 )
 
-    def check_causal_policy(self) -> None:
+    def causal(self) -> None:
         """Validates the policy of a frequentist causal estimator.
 
         Raises:
@@ -316,7 +316,7 @@ class Config(Rules):
                 "declared random-effects structure"
             )
 
-    def check_hierarchical_only_fields(self) -> None:
+    def confine(self) -> None:
         """Rejects hierarchical-only fields set for another estimator.
 
         Raises:

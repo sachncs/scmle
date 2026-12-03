@@ -29,7 +29,7 @@ def test_ndcg_matches_scikit_learn_on_one_query():
     truth = numpy.array([3, 2, 3, 0, 1, 2])
     scores = numpy.array([0.1, 0.9, 0.8, 0.2, 0.3, 0.7])
 
-    ours = ranking.mean_ndcg(truth, scores, numpy.zeros(6), cutoff=5)
+    ours = ranking.ndcg(truth, scores, numpy.zeros(6), cutoff=5)
 
     expected = metrics.ndcg_score(truth[None], scores[None], k=5)
     assert ours == pytest.approx(expected)
@@ -39,8 +39,8 @@ def test_a_perfect_order_scores_one_and_a_reversed_one_less():
     truth = numpy.array([3, 2, 1, 0, 3, 2, 1, 0])
     queries = numpy.array([0] * 4 + [1] * 4)
 
-    perfect = ranking.mean_ndcg(truth, truth.astype(float), queries)
-    reversed_order = ranking.mean_ndcg(truth, -truth.astype(float), queries)
+    perfect = ranking.ndcg(truth, truth.astype(float), queries)
+    reversed_order = ranking.ndcg(truth, -truth.astype(float), queries)
 
     assert perfect == pytest.approx(1.0) and reversed_order < perfect
 
@@ -50,7 +50,7 @@ def test_queries_with_nothing_relevant_are_skipped():
     scores = numpy.array([1.0, 2.0, 3.0, 5.0, 1.0, 2.0])
     queries = numpy.array([0, 0, 0, 1, 1, 1])
 
-    assert ranking.mean_ndcg(truth, scores, queries) == pytest.approx(1.0)
+    assert ranking.ndcg(truth, scores, queries) == pytest.approx(1.0)
 
 
 def test_average_precision_counts_hits_by_position():
@@ -106,10 +106,10 @@ def test_library_rankers_learn_the_ordering(library):
 
     model = estimators.Library(library).fit(features, grade, group=sizes)
 
-    value = ranking.mean_ndcg(
+    value = ranking.ndcg(
         grade, model.predict(features), frame["query"], cutoff=3
     )
-    chance = ranking.mean_ndcg(
+    chance = ranking.ndcg(
         grade,
         numpy.random.default_rng(0).normal(size=len(grade)),
         frame["query"],
@@ -123,7 +123,7 @@ def test_reciprocal_rank_is_one_over_the_first_relevant_position():
     scores = numpy.array([4.0, 3.0, 2.0, 1.0, 4.0, 3.0, 2.0, 1.0])
     queries = numpy.array([0] * 4 + [1] * 4)
 
-    value = ranking.mean_reciprocal_rank(truth, scores, queries)
+    value = ranking.mrr(truth, scores, queries)
 
     assert value == pytest.approx((1 / 3 + 1 / 1) / 2)
 

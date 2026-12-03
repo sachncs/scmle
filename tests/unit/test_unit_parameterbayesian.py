@@ -175,12 +175,8 @@ def test_a_bayesian_ate_fit_names_the_treatment():
 def test_the_references_fail_for_off_coefficients():
     ignored, design, y = world()
     mean, ignored, ignored = bayesian.update(design, y, prior())
-    off = bayesian.reference_bayesian_linear(
-        design, y, prior(), mean + 1e-3, linear_policy()
-    )
+    off = bayesian.conjugate(design, y, prior(), mean + 1e-3, linear_policy())
     assert off["passed"] is False
     assert off["max_absolute_difference"] == pytest.approx(1e-3)
-    ate = bayesian.reference_bayesian_ate(
-        design, y, prior(), mean + 1e-3, ate_policy()
-    )
+    ate = bayesian.ate(design, y, prior(), mean + 1e-3, ate_policy())
     assert ate["passed"] is False

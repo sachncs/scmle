@@ -89,7 +89,7 @@ def bayes(
         )
     coefficients, covariance, diagnostics = update(design, values, policy.prior)
     if policy.estimator == "bayesian_ate":
-        reference = reference_bayesian_ate(
+        reference = ate(
             design,
             values,
             policy.prior,
@@ -120,7 +120,7 @@ def bayes(
             ],
         }
     else:
-        reference = reference_bayesian_linear(
+        reference = conjugate(
             design, values, policy.prior, coefficients, policy
         )
     return credible(
@@ -289,7 +289,7 @@ def conform(prior: Prior, dimension: int) -> None:
         )
 
 
-def reference_bayesian_linear(
+def conjugate(
     design: numpy.ndarray,
     values: numpy.ndarray,
     prior: Prior,
@@ -326,7 +326,7 @@ def reference_bayesian_linear(
     }
 
 
-def reference_bayesian_ate(
+def ate(
     design: numpy.ndarray,
     values: numpy.ndarray,
     prior: Prior,

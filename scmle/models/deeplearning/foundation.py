@@ -88,9 +88,9 @@ class Learner:
                 f"TabPFN supports up to {MAX_ROWS} rows and {MAX_FEATURES} "
                 f"features, got {matrix.shape}"
             )
-        self.train_features_ = matrix
-        self.train_target_ = numpy.asarray(target)
-        self.model_ = self.build().fit(matrix, self.train_target_)
+        self.features_ = matrix
+        self.target_ = numpy.asarray(target)
+        self.model_ = self.build().fit(matrix, self.target_)
         return self
 
     def __getstate__(self) -> dict[str, Any]:
@@ -104,8 +104,8 @@ class Learner:
             "device": self.device,
             "random_state": self.random_state,
             "n_estimators": self.n_estimators,
-            "train_features_": self.train_features_,
-            "train_target_": self.train_target_,
+            "train_features_": self.features_,
+            "train_target_": self.target_,
             "n_iter_": 1,
             "training_report_": {"verdict": "ok", "steps": 0},
             **self.surplus(),
@@ -128,9 +128,9 @@ class Learner:
         self.device = state["device"]
         self.random_state = state["random_state"]
         self.n_estimators = state["n_estimators"]
-        self.train_features_ = state["train_features_"]
-        self.train_target_ = state["train_target_"]
-        self.model_ = self.build().fit(self.train_features_, self.train_target_)
+        self.features_ = state["train_features_"]
+        self.target_ = state["train_target_"]
+        self.model_ = self.build().fit(self.features_, self.target_)
 
     def rows(self, features: Any) -> numpy.ndarray:
         """Float32 matrix of the rows to score.

@@ -125,7 +125,7 @@ def trim(propensity: numpy.ndarray) -> float:
     return 0.5 - math.sqrt(max(0.25 - 1.0 / gamma, 0.0))
 
 
-def effective_sample_size(weights: numpy.ndarray) -> float:
+def kish(weights: numpy.ndarray) -> float:
     """Returns the Kish effective sample size for positive weights.
 
     Args:
@@ -181,7 +181,7 @@ def average(
     weight_sum = float(numpy.sum(selected_weights))
     if weight_sum <= 0.0:
         raise errors.InputError(f"regime {regime!r} has no weighted support")
-    ess = effective_sample_size(selected_weights)
+    ess = kish(selected_weights)
     if ess < policy.minimum_effective_sample_size:
         raise errors.InputError(
             f"regime {regime!r} has insufficient effective sample size"

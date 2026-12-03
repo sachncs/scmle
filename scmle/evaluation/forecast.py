@@ -63,7 +63,7 @@ def persist(
     return numpy.tile(current[:, None], (1, steps))
 
 
-def mean_absolute_error(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
+def mae(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
     """Average absolute miss over rows and horizon steps.
 
     Args:
@@ -90,8 +90,8 @@ def mase(
         The model's mean absolute error divided by that of `naive`, the
         latter floored at `SCALE_FLOOR`.
     """
-    scale = mean_absolute_error(truth, naive)
-    return mean_absolute_error(truth, guess) / max(scale, SCALE_FLOOR)
+    scale = mae(truth, naive)
+    return mae(truth, guess) / max(scale, SCALE_FLOOR)
 
 
 def smape(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
@@ -163,15 +163,11 @@ class Metric(metrics.Metric):
             truth = actuals(estimator, features, target)
             guess = numpy.asarray(estimator.predict(features), dtype=float)
             if kind == "mae":
-                return sign * mean_absolute_error(truth, guess)
+                return sign * mae(truth, guess)
             if kind == "smape":
                 return sign * smape(truth, guess)
             if kind == "mase_insample":
-                return (
-                    sign
-                    * mean_absolute_error(truth, guess)
-                    / float(scale or 1.0)
-                )
+                return sign * mae(truth, guess) / float(scale or 1.0)
             naive = persist(estimator, features, truth.shape[1])
             return sign * mase(truth, guess, naive)
 

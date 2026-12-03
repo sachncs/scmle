@@ -376,10 +376,10 @@ class Cross(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no 
             expected(first.treated_, matrix[control], self.classify)
             - values[control]
         )
-        self.treated_effect_ = model(
+        self.treated_ = model(
             self.kind, classify=False, seed=self.random_state
         ).fit(matrix[treated], treated_gain)
-        self.control_effect_ = model(
+        self.control_ = model(
             self.kind, classify=False, seed=self.random_state
         ).fit(matrix[control], control_gain)
         self.share_ = float(treated.mean())
@@ -401,11 +401,9 @@ class Cross(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no 
         matrix = numpy.asarray(features)
         if self.degenerate_:
             return numpy.zeros(matrix.shape[0])
-        effect: numpy.ndarray = (
-            1 - self.share_
-        ) * self.treated_effect_.predict(matrix) + self.share_ * (
-            self.control_effect_.predict(matrix)
-        )
+        effect: numpy.ndarray = (1 - self.share_) * self.treated_.predict(
+            matrix
+        ) + self.share_ * (self.control_.predict(matrix))
         return effect
 
 

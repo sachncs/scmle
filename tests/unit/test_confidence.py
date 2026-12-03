@@ -35,7 +35,7 @@ def test_one_candidate_leaves_the_interval_centred_on_the_mean():
     alone = confidence.bound(LEADER, 400, 100, "random", [LEADER])
     assert plain["interval"] == alone["interval"]
     assert alone["selection_optimism"] == 0.0 and alone["candidates"] == 1
-    assert confidence.selection_optimism(LEADER, [], True) == 0.0
+    assert confidence.inflation(LEADER, [], True) == 0.0
 
 
 def test_the_optimism_is_the_gap_to_choosing_without_the_scored_fold():
@@ -51,7 +51,7 @@ def test_the_optimism_is_the_gap_to_choosing_without_the_scored_fold():
         honest.append(every[others.index(max(others))][fold])
     expected = max(sum(LEADER) / 5 - sum(honest) / 5, 0.0)
     assert expected > 0
-    assert confidence.selection_optimism(LEADER, every, True) == (
+    assert confidence.inflation(LEADER, every, True) == (
         pytest.approx(expected)
     )
 
@@ -82,7 +82,7 @@ def test_a_loss_is_moved_the_other_way():
 
 def test_candidates_with_another_number_of_folds_are_ignored():
     odd = [0.5, 0.9, 0.5]
-    assert confidence.selection_optimism(LEADER, [LEADER, odd], True) == 0.0
+    assert confidence.inflation(LEADER, [LEADER, odd], True) == 0.0
 
 
 def test_runs_report_the_interval(binary_frame, tmp_path):

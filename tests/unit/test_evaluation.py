@@ -127,7 +127,7 @@ def test_binary_metrics_work_with_string_labels(name):
     features, labels = string_problem()
     model = linear_model.LogisticRegression().fit(features, labels)
     metric = metrics.CATALOG.metrics[name]
-    positive = metrics.positive_label(labels, tasks.Task.BINARY)
+    positive = metrics.positive(labels, tasks.Task.BINARY)
     assert positive == "true"
     score = metric.score(model, features, labels, positive)
     assert 0.6 < score <= 1.0
@@ -157,10 +157,8 @@ def test_evaluate_reports_f1_for_string_labels_instead_of_nan():
 
 def test_positive_label_is_none_outside_binary_tasks():
     labels = pandas.Series([0, 1, 2])
-    assert metrics.positive_label(labels, tasks.Task.MULTICLASS) is None
-    assert (
-        metrics.positive_label(pandas.Series([3, 7, 3]), tasks.Task.BINARY) == 7
-    )
+    assert metrics.positive(labels, tasks.Task.MULTICLASS) is None
+    assert metrics.positive(pandas.Series([3, 7, 3]), tasks.Task.BINARY) == 7
 
 
 def scored_trial(name, score, std, folds=5):
@@ -322,4 +320,4 @@ def test_a_lower_is_better_positive_label_metric_scores_sign_adjusted():
 
 def test_positive_label_needs_two_distinct_labels():
     with pytest.raises(ValueError, match="two distinct labels"):
-        metrics.positive_label(pandas.Series([1, 1, 1]), tasks.Task.BINARY)
+        metrics.positive(pandas.Series([1, 1, 1]), tasks.Task.BINARY)

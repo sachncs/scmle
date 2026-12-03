@@ -60,7 +60,7 @@ class Decoder(abc.ABC):
         """
 
 
-class ModalityHttpServing:
+class Service:
     """Serves a verified modality predictor over a bounded HTTP reference API.
 
     Endpoints are ``GET /livez``, ``GET /readyz``, ``GET /health``,
@@ -317,9 +317,7 @@ class Responder(server.BaseHTTPRequestHandler):
             answer the requests.
     """
 
-    def __init__(
-        self, *args: Any, adapter: ModalityHttpServing, **kwargs: Any
-    ) -> None:
+    def __init__(self, *args: Any, adapter: Service, **kwargs: Any) -> None:
         """Binds the handler to its adapter and handles the request.
 
         Args:
@@ -603,4 +601,4 @@ class Responder(server.BaseHTTPRequestHandler):
         """
 
 
-__all__ = ["Decoder", "ModalityHttpServing"]
+__all__ = ["Decoder", "Service"]

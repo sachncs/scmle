@@ -43,7 +43,7 @@ def test_an_r2_mean_averages_columns_uniformly():
     truth = numpy.array([[1.0, 2.0], [2.0, 4.0], [3.0, 6.0]])
     guess = numpy.array([[1.0, 2.0], [2.0, 4.0], [3.0, 2.0]])
     # column 1: ss_res=16, ss_tot=8 -> -1
-    assert multitarget.r2_mean(truth, guess) == pytest.approx((1.0 - 1.0) / 2)
+    assert multitarget.r2(truth, guess) == pytest.approx((1.0 - 1.0) / 2)
 
 
 def test_a_scaled_mae_divides_by_the_population_spread():
@@ -61,7 +61,7 @@ def test_the_function_table_names_every_metric():
         "f1_micro_labels": multitarget.f1_micro_labels,
         "hamming": multitarget.hamming,
         "subset_accuracy": multitarget.subset_accuracy,
-        "r2_mean": multitarget.r2_mean,
+        "r2_mean": multitarget.r2,
         "mae_scaled": multitarget.mae_mean_scaled,
     } == multitarget.FUNCTIONS
 

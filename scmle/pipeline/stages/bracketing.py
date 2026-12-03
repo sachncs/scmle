@@ -38,7 +38,7 @@ class Uncertainty:
         report: The measured coverage report, or None when not measured.
     """
 
-    conformal: conformal.ConformalCalibrator | None
+    conformal: conformal.Calibrator | None
     quantile: quantile.Intervals | None
     curve: list[dict[str, float]] | None = None
     report: records.Layout | None = None

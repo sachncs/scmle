@@ -52,9 +52,7 @@ def test_the_capability_texts_are_fixed():
 
 def test_a_treatment_density_is_the_least_squares_fit():
     matrix, ignored = world()
-    mean, residuals, scale = continuous.fit_treatment_density(
-        matrix[:, 0], matrix[:, 1:]
-    )
+    mean, residuals, scale = continuous.density(matrix[:, 0], matrix[:, 1:])
     design = numpy.column_stack([numpy.ones(400), matrix[:, 1]])
     beta = numpy.linalg.lstsq(design, matrix[:, 0], rcond=None)[0]
     numpy.testing.assert_allclose(mean, design @ beta)
@@ -66,24 +64,20 @@ def test_a_treatment_density_rejects_degenerate_designs():
     with pytest.raises(
         errors.InputError, match="density design matrix is rank deficient"
     ):
-        continuous.fit_treatment_density(numpy.arange(4.0), numpy.ones((4, 1)))
+        continuous.density(numpy.arange(4.0), numpy.ones((4, 1)))
     with pytest.raises(
         errors.InputError, match="needs residual degrees of freedom"
     ):
-        continuous.fit_treatment_density(
-            numpy.array([1.0, 2.0]), numpy.array([[0.0], [1.0]])
-        )
+        continuous.density(numpy.array([1.0, 2.0]), numpy.array([[0.0], [1.0]]))
     exact = numpy.arange(6.0)
     with pytest.raises(errors.InputError, match="non-positive residual scale"):
-        continuous.fit_treatment_density(2 * exact, exact[:, None])
+        continuous.density(2 * exact, exact[:, None])
 
 
 def test_weights_are_marginal_over_conditional_densities():
     matrix, ignored = world()
     weights, overlap, degrees, scale = continuous.weigh(matrix, 0)
-    mean, ignored, ignored = continuous.fit_treatment_density(
-        matrix[:, 0], matrix[:, 1:]
-    )
+    mean, ignored, ignored = continuous.density(matrix[:, 0], matrix[:, 1:])
     expected = stats.norm.pdf(
         matrix[:, 0], matrix[:, 0].mean(), matrix[:, 0].std(ddof=1)
     ) / stats.norm.pdf(matrix[:, 0], mean, scale)
@@ -146,7 +140,7 @@ def test_a_dose_regression_is_weighted_least_squares():
     wd = design * numpy.sqrt(weights)[:, None]
     wr = (values - design @ expected) * numpy.sqrt(weights)
     numpy.testing.assert_allclose(
-        covariance, linear.covariance_matrix(wd, wr, "iid", None, None)
+        covariance, linear.covariance(wd, wr, "iid", None, None)
     )
     with pytest.raises(
         errors.InputError,

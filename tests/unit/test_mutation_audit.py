@@ -66,7 +66,7 @@ def test_the_reml_objective_must_agree_within_ten_tolerances():
     truth = gap if audit.dense(design, y, blocks, beta, gap)[1] < gap else -gap
 
     def check(offset):
-        return audit.reference_hierarchical_reml(
+        return audit.mirror(
             design, y, labels, 0.25, 0.64, beta, truth + offset, rules
         )
 

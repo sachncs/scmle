@@ -29,7 +29,7 @@ def group(queries: Any) -> list[numpy.ndarray]:
     return [numpy.flatnonzero(codes == code) for code in range(len(uniques))]
 
 
-def mean_ndcg(
+def ndcg(
     relevance: numpy.ndarray,
     scores: numpy.ndarray,
     queries: Any,
@@ -198,9 +198,7 @@ def sort(
     return ranked
 
 
-def mean_reciprocal_rank(
-    relevance: numpy.ndarray, scores: numpy.ndarray, queries: Any
-) -> float:
+def mrr(relevance: numpy.ndarray, scores: numpy.ndarray, queries: Any) -> float:
     """Average of one over the rank of the first relevant document.
 
     Args:
@@ -280,9 +278,9 @@ def recall(
 
 
 FUNCTIONS = {
-    "ndcg": mean_ndcg,
+    "ndcg": ndcg,
     "map": mean_average_precision,
-    "mrr": mean_reciprocal_rank,
+    "mrr": mrr,
     "precision_at_10": topk,
     "recall_at_10": recall,
 }

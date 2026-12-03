@@ -21,30 +21,23 @@ from scmle.evaluation.concordance import harrell
 def test_unit_weights_reduce_to_split_conformal() -> None:
     scores = numpy.random.default_rng(0).random(99)
     expected = conformal.cutoff(scores, 0.9)
-    assert (
-        conformal.weighted_quantile(scores, numpy.ones(99), 1.0, 0.9)
-        == expected
-    )
+    assert conformal.quantile(scores, numpy.ones(99), 1.0, 0.9) == expected
 
 
 def test_vectorised_weighted_margins_match_scalar() -> None:
     rng = numpy.random.default_rng(1)
     scores, weights = rng.random(80), rng.random(80) * 3
     tests = rng.random(12) * 5
-    margins = conformal.weighted_margins(scores, weights, tests, 0.8)
+    margins = conformal.quantiles(scores, weights, tests, 0.8)
     for margin, weight in zip(margins, tests, strict=True):
-        assert margin == conformal.weighted_quantile(
-            scores, weights, weight, 0.8
-        )
+        assert margin == conformal.quantile(scores, weights, weight, 0.8)
 
 
 def test_weighted_quantile_is_infinite_when_test_mass_dominates() -> None:
     scores = numpy.arange(10.0)
-    assert math.isinf(
-        conformal.weighted_quantile(scores, numpy.ones(10), 1000.0, 0.9)
-    )
+    assert math.isinf(conformal.quantile(scores, numpy.ones(10), 1000.0, 0.9))
     with pytest.raises(ValueError):
-        conformal.weighted_quantile(scores, -numpy.ones(10), 1.0, 0.9)
+        conformal.quantile(scores, -numpy.ones(10), 1.0, 0.9)
 
 
 def brute_force_cv_plus(
@@ -87,13 +80,11 @@ def test_cv_plus_is_unbounded_with_too_few_rows() -> None:
         conformal.cvplus(numpy.zeros((1, 2)), numpy.array([5]), numpy.ones(1))
 
 
-def class_calibrator() -> conformal.ConformalCalibrator:
+def class_calibrator() -> conformal.Calibrator:
     rng = numpy.random.default_rng(3)
     labels = numpy.array([0] * 60 + [1] * 5)
     probabilities = rng.dirichlet([2, 2], size=65)
-    return conformal.ConformalCalibrator.classify(
-        labels.tolist(), probabilities, [0, 1]
-    )
+    return conformal.Calibrator.classify(labels.tolist(), probabilities, [0, 1])
 
 
 def test_class_conditional_sets_keep_thin_classes_whole() -> None:
@@ -107,11 +98,11 @@ def test_class_conditional_sets_keep_thin_classes_whole() -> None:
 
 def test_class_scores_survive_a_round_trip_and_old_records_load() -> None:
     calibrator = class_calibrator()
-    again = conformal.ConformalCalibrator.from_dict(calibrator.to_dict())
+    again = conformal.Calibrator.from_dict(calibrator.to_dict())
     assert again == calibrator
     old = calibrator.to_dict()
     del old["conditional"]
-    legacy = conformal.ConformalCalibrator.from_dict(old)
+    legacy = conformal.Calibrator.from_dict(old)
     assert legacy.sets(numpy.array([[0.5, 0.5]]), 0.9) == calibrator.sets(
         numpy.array([[0.5, 0.5]]), 0.9
     )
@@ -121,7 +112,7 @@ def test_class_scores_survive_a_round_trip_and_old_records_load() -> None:
 
 def test_weighted_interval_widens_where_weights_are_large() -> None:
     rng = numpy.random.default_rng(4)
-    calibrator = conformal.ConformalCalibrator.calibrate(
+    calibrator = conformal.Calibrator.calibrate(
         rng.standard_normal(200), numpy.zeros(200)
     )
     lower, upper = calibrator.reweight(
@@ -180,8 +171,8 @@ def test_coverage_tier_follows_the_measurement_not_the_attestation() -> None:
 
 def test_proper_scores_closed_forms() -> None:
     y = numpy.array([1.0, 3.0])
-    assert proper_scores.pinball_loss(y, numpy.array([2.0, 2.0]), 0.5) == 0.5
-    assert proper_scores.pinball_loss(
+    assert proper_scores.pinball(y, numpy.array([2.0, 2.0]), 0.5) == 0.5
+    assert proper_scores.pinball(
         y, numpy.array([0.0, 0.0]), 0.9
     ) == pytest.approx(0.9 * 2.0)
     score = proper_scores.winkler(
@@ -203,9 +194,7 @@ def test_crps_from_quantiles_approaches_the_normal_crps() -> None:
 
     levels = numpy.linspace(0.01, 0.99, 99)
     quantiles = numpy.tile(stats.norm.ppf(levels), (1, 1))
-    got = proper_scores.crps_from_quantiles(
-        numpy.array([0.0]), quantiles, levels
-    )
+    got = proper_scores.crps(numpy.array([0.0]), quantiles, levels)
     closed_form = 2 / math.sqrt(2 * math.pi) - 1 / math.sqrt(math.pi)
     assert got == pytest.approx(closed_form, abs=0.01)
 

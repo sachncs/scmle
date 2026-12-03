@@ -18,8 +18,8 @@ from scmle.evaluation.parameter_estimation.crossfitting import nuisance
 from scmle.evaluation.parameter_estimation.crossfitting import propensities
 from scmle.evaluation.parameter_estimation.declaration import CLIP_TOLERANCE
 from scmle.evaluation.parameter_estimation.declaration import MIN_ROWS_PER_ARM
-from scmle.evaluation.parameter_estimation.references import reference_aipw_ate
-from scmle.evaluation.parameter_estimation.references import reference_ipw_ate
+from scmle.evaluation.parameter_estimation.references import augmented
+from scmle.evaluation.parameter_estimation.references import horvitz
 from scmle.evaluation.parameter_estimation.report import Fit
 from scmle.evaluation.parameter_estimation.weighting import aipw
 from scmle.evaluation.parameter_estimation.weighting import dispersion
@@ -45,7 +45,7 @@ def balance(
     """
     if policy.estimator == "ipw_ate":
         coefficients, covariance, diagnostics, propensity_design = (
-            parameter_estimation.fit_ipw_ate(  # type: ignore[attr-defined]
+            parameter_estimation.ipw(  # type: ignore[attr-defined]
                 matrix,
                 values,
                 policy.treatment,
@@ -53,7 +53,7 @@ def balance(
                 cluster_values,
             )
         )
-        reference = reference_ipw_ate(
+        reference = horvitz(
             propensity_design,
             values,
             matrix[:, policy.treatment],
@@ -74,7 +74,7 @@ def balance(
             policy,
             cluster_values,
         )
-        reference = reference_aipw_ate(
+        reference = augmented(
             aipw_inputs,
             values,
             coefficients,
@@ -176,7 +176,7 @@ def positivity(
     }
 
 
-def fit_ipw_ate(
+def ipw(
     matrix: numpy.ndarray,
     values: numpy.ndarray,
     treatment_position: int | None,

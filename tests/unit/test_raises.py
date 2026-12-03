@@ -101,9 +101,7 @@ def test_a_malformed_interaction_term_is_a_kind_error():
 def test_misaligned_reference_folds_are_an_input_error():
     inputs = {"fold_assignments": numpy.zeros(2)}
     with pytest.raises(errors.InputError, match="fold assignments"):
-        references.reference_cross_fitted_aipw_ate(
-            inputs, numpy.zeros(3), None, None, None
-        )
+        references.crossfit(inputs, numpy.zeros(3), None, None, None)
 
 
 class Result:

@@ -5,7 +5,7 @@ Their gap already adapts to the row (wide where outcomes vary, narrow where
 they do not). Out-of-fold rows then measure how far the true value falls
 outside that band, and the finite-sample quantile of those misses widens (or
 tightens) the band so a new exchangeable row lands inside it with at least the
-requested probability. Compare `ConformalCalibrator`, whose margin is the same
+requested probability. Compare `conformal.Calibrator`, whose margin is the same
 width everywhere.
 """
 
@@ -76,13 +76,13 @@ class Band:
 
         Raises:
             ValueError: If there are fewer rows than
-                `ConformalCalibrator.checked` requires.
+                `conformal.Calibrator.checked` requires.
         """
         values = numpy.asarray(observed, dtype=float)
         low = numpy.asarray(lower, dtype=float)
         high = numpy.asarray(upper, dtype=float)
         misses = numpy.maximum(low - values, values - high)
-        return cls(conformal.ConformalCalibrator.checked(misses))
+        return cls(conformal.Calibrator.checked(misses))
 
     def margin(self, coverage: float) -> float:
         """Widening (or tightening, when negative) that gives `coverage`.

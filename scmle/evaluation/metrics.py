@@ -31,7 +31,7 @@ CLASSIFICATION = frozenset({tasks.Task.BINARY, tasks.Task.MULTICLASS})
 BINARY_CLASSES = 2
 
 
-def positive_label(target: pandas.Series, task: tasks.Task) -> Any:
+def positive(target: pandas.Series, task: tasks.Task) -> Any:
     """Returns the positive class of a binary target (None otherwise).
 
     Follows scikit-learn's convention: the second class in sorted order
@@ -129,7 +129,7 @@ DEFAULT_METRICS = (
         "",
         maximize=True,
         tasks=frozenset({tasks.Task.ORDINAL}),
-        function=ordinal.quadratic_weighted_kappa,
+        function=ordinal.kappa,
         method="predict",
     ),
     scmle.contracts.metrics.Formula(

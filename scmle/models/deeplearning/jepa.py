@@ -115,21 +115,21 @@ class Embedder(base.TransformerMixin, estimators.NetworkEstimator):  # type: ign
         """
         return self.call("encode", features)
 
-    def model_contract(self) -> contracts.Boundary:
+    def contract(self) -> contracts.Boundary:
         """Returns the explicit tabular JEPA family boundary."""
         return contracts.TABULAR_JEPA_CONTRACT
 
-    def inference_contract(self) -> contracts.Contract:
+    def inference(self) -> contracts.Contract:
         """Returns the embedding inference contract."""
-        return self.model_contract().inference
+        return self.contract().inference
 
-    def explanation_contract(self) -> contracts.Explainability:
+    def explanation(self) -> contracts.Explainability:
         """Returns the embedding-sensitivity explanation contract.
 
         Raises:
             ValueError: If the JEPA family declares no explanation contract.
         """
-        explanation = self.model_contract().explanation
+        explanation = self.contract().explanation
         if explanation is None:
             raise errors.InputError("tabular JEPA has no explanation contract")
         return explanation
@@ -147,7 +147,7 @@ class Embedder(base.TransformerMixin, estimators.NetworkEstimator):  # type: ign
         values = self.call("explain", features)
         return contracts.Contribution(
             values=values,
-            method=self.explanation_contract().method,
+            method=self.explanation().method,
             target="embedding_energy",
             features=self.state_["input_width_"],
         )
@@ -155,7 +155,7 @@ class Embedder(base.TransformerMixin, estimators.NetworkEstimator):  # type: ign
     def inventory(self) -> dict[str, object]:
         """Returns the explicit fitted-checkpoint contract metadata."""
         validation.check_is_fitted(self, attributes=["state_"])
-        family = self.model_contract()
+        family = self.contract()
         return {
             "format": self.CHECKPOINT_FORMAT,
             "schema_version": self.CHECKPOINT_SCHEMA_VERSION,

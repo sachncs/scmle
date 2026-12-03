@@ -3,7 +3,7 @@
 Each test simulates at least 1,000 datasets from a known generating process
 and checks the share of intervals that hold the truth:
 
-* split conformal (`cutoff`, `ConformalCalibrator`): for a
+* split conformal (`cutoff`, `conformal.Calibrator`): for a
   continuous score the coverage is exactly `ceil((n + 1) c) / (n + 1)`, so
   that is the target, two-sided;
 * class-conditional sets: coverage inside each class, at least nominal;
@@ -57,9 +57,7 @@ def test_regression_calibrator_covers_a_new_row_with_heavy_tails():
     for ignored in range(runs):
         predicted = rng.uniform(0, 10, rows)
         observed = predicted + rng.standard_t(3, rows)
-        calibrator = conformal.ConformalCalibrator.calibrate(
-            observed, predicted
-        )
+        calibrator = conformal.Calibrator.calibrate(observed, predicted)
         new_prediction = rng.uniform(0, 10)
         new_observed = new_prediction + rng.standard_t(3)
         low, high = calibrator.interval([new_prediction], COVERAGE)
@@ -79,7 +77,7 @@ def test_class_conditional_sets_cover_inside_each_class():
         posterior = 1.0 / (1.0 + numpy.exp(-2.0 * x))
         label = (rng.random(rows + 1) < posterior).astype(int)
         probabilities = numpy.c_[1.0 - posterior, posterior]
-        calibrator = conformal.ConformalCalibrator.classify(
+        calibrator = conformal.Calibrator.classify(
             label[:rows].tolist(), probabilities[:rows], classes
         )
         chosen = calibrator.sets(
@@ -125,7 +123,7 @@ def test_weighted_conformal_covers_under_a_known_covariate_shift():
         weights = numpy.exp(x - 0.5)
         new_x = rng.normal(loc=1.0)
         new_score = abs(rng.normal() * (0.5 + 0.5 * abs(new_x)))
-        margin = conformal.weighted_quantile(
+        margin = conformal.quantile(
             scores, weights, float(numpy.exp(new_x - 0.5)), COVERAGE
         )
         hits += new_score <= margin

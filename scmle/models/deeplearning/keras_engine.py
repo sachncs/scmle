@@ -331,11 +331,9 @@ class Regressor(base.RegressorMixin, Trainer):  # type: ignore[misc]  # scikit-l
             (1 when it is zero), as float32.
         """
         values = numpy.asarray(target, dtype=numpy.float64)
-        self.target_mean_ = float(values.mean())
-        self.target_scale_ = float(values.std()) or 1.0
-        return ((values - self.target_mean_) / self.target_scale_).astype(
-            numpy.float32
-        )
+        self.mean_ = float(values.mean())
+        self.scale_ = float(values.std()) or 1.0
+        return ((values - self.mean_) / self.scale_).astype(numpy.float32)
 
     def predict(self, features: Any) -> numpy.ndarray:
         """Predicted values in the original units.
@@ -347,4 +345,4 @@ class Regressor(base.RegressorMixin, Trainer):  # type: ignore[misc]  # scikit-l
             Array of shape `(n_rows,)`.
         """
         scaled = self.emit(features)[:, 0]
-        return scaled * self.target_scale_ + self.target_mean_
+        return scaled * self.scale_ + self.mean_

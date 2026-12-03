@@ -105,10 +105,7 @@ def test_modality_http_serving_verifies_health_schema_and_predictions(
     tmp_path,
 ):
     """A caller decoder can expose a signed modality package safely."""
-    assert (
-        scmle.serving.modality.ModalityHttpServing
-        is modality.ModalityHttpServing
-    )
+    assert scmle.serving.modality.Service is modality.Service
     assert scmle.serving.modality.Decoder is modality.Decoder
     reference = adapter()
     report = modality_lifecycle.Lifecycle().run(
@@ -121,7 +118,7 @@ def test_modality_http_serving_verifies_health_schema_and_predictions(
         report.package.path,
         "serving-key",
     )
-    serving = modality.ModalityHttpServing(
+    serving = modality.Service(
         predictor,
         DocumentDecoder(),
         batch=2,
@@ -220,7 +217,7 @@ def test_release_bound_serving_publishes_verified_lifecycle_identity(tmp_path):
         "serving-key",
         lifecycle_report_path=report_path,
     )
-    serving = modality.ModalityHttpServing(
+    serving = modality.Service(
         predictor,
         DocumentDecoder(),
         audited=True,
@@ -246,7 +243,7 @@ def test_release_bound_serving_rejects_unbound_predictor(tmp_path):
     )
 
     with pytest.raises(ValueError, match="verified lifecycle report"):
-        modality.ModalityHttpServing(
+        modality.Service(
             predictor,
             DocumentDecoder(),
             audited=True,
@@ -279,7 +276,7 @@ def test_report_binding_rejects_tampered_lifecycle_evidence(tmp_path):
 def test_modality_http_serving_rejects_invalid_request_bounds():
     """The reference server refuses unsafe zero-sized request limits."""
     with pytest.raises(ValueError, match="request bounds"):
-        modality.ModalityHttpServing(
+        modality.Service(
             predictor=cast("modality_lifecycle.Predictor", None),
             decoder=DocumentDecoder(),
             payload=0,
@@ -299,7 +296,7 @@ def test_modality_http_serving_classifies_unexpected_decoder_errors(tmp_path):
         report.package.path,
         "serving-key",
     )
-    serving = modality.ModalityHttpServing(
+    serving = modality.Service(
         predictor,
         ExplodingDecoder(),
     )
@@ -332,7 +329,7 @@ def test_modality_http_serving_echoes_valid_request_identity(tmp_path):
         report.package.path,
         "serving-key",
     )
-    serving = modality.ModalityHttpServing(predictor, DocumentDecoder())
+    serving = modality.Service(predictor, DocumentDecoder())
     serving.start()
     try:
         request = urllib.request.Request(
@@ -363,7 +360,7 @@ def test_modality_http_serving_rejects_unsafe_request_identity(
         report.package.path,
         "serving-key",
     )
-    serving = modality.ModalityHttpServing(predictor, DocumentDecoder())
+    serving = modality.Service(predictor, DocumentDecoder())
     serving.start()
     try:
         status, body = post(
@@ -391,7 +388,7 @@ def started_modality_service(tmp_path, limits=None):
     predictor = modality_lifecycle.Predictor.load(
         reference, report.package.path, "serving-key"
     )
-    service = modality.ModalityHttpServing(predictor, DocumentDecoder())
+    service = modality.Service(predictor, DocumentDecoder())
     if limits:
         service.admission.close()
         service.admission = guard.Admission(*limits)

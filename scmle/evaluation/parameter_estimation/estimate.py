@@ -30,7 +30,7 @@ from scmle.evaluation.parameter_estimation.inputs import imprint
 from scmle.evaluation.parameter_estimation.inputs import prepare
 from scmle.evaluation.parameter_estimation.inputs import screen
 from scmle.evaluation.parameter_estimation.inputs import validate
-from scmle.evaluation.parameter_estimation.linear import fit_logistic_estimator
+from scmle.evaluation.parameter_estimation.linear import logistic
 from scmle.evaluation.parameter_estimation.linear import ols
 from scmle.evaluation.parameter_estimation.report import Estimation
 from scmle.evaluation.parameter_estimation.report import Fit
@@ -62,9 +62,7 @@ def compute(
     if policy.estimator == "linear":
         return ols(design, values, policy, cluster_values, names)
     if policy.estimator == "logistic":
-        return fit_logistic_estimator(
-            design, values, policy, cluster_values, names
-        )
+        return logistic(design, values, policy, cluster_values, names)
     if policy.estimator in {"bayesian_linear", "bayesian_ate"}:
         return bayes(matrix, design, values, policy, estimand, names)
     if policy.estimator in {"ipw_ate", "aipw_ate"}:

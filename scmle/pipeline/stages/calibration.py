@@ -57,7 +57,7 @@ class Calibration(documentation.Documentation):
         board: engine.Board,
         selected: experiments.Trial,
         bundle: scmle.artifacts.bundle.Bundle,
-    ) -> conformal.ConformalCalibrator | None:
+    ) -> conformal.Calibrator | None:
         """Calibrates intervals or sets from out-of-fold predictions.
 
         The selected candidate is refit on each cross-validation fold's
@@ -121,10 +121,8 @@ class Calibration(documentation.Documentation):
                 numpy.asarray(held_labels, dtype=float),
                 numpy.asarray(held_scores, dtype=float),
             )
-            return conformal.ConformalCalibrator.calibrate(
-                held_labels, held_scores
-            )
-        return conformal.ConformalCalibrator.classify(
+            return conformal.Calibrator.calibrate(held_labels, held_scores)
+        return conformal.Calibrator.classify(
             held_labels, numpy.asarray(held_scores), classes
         )
 

@@ -65,7 +65,7 @@ def crosscheck(
     }
 
 
-def reference_hierarchical_reml(
+def mirror(
     design: numpy.ndarray,
     values: numpy.ndarray,
     clusters: numpy.ndarray,

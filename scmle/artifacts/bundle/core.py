@@ -42,7 +42,7 @@ class Core:
         reference: scmle.data.reference.Baseline | None = None,
         history: pandas.DataFrame | None = None,
         calibrator: Any = None,
-        conformal: scmle.evaluation.conformal.ConformalCalibrator | None = None,
+        conformal: scmle.evaluation.conformal.Calibrator | None = None,
         novelty: scmle.inference.novelty.Strangeness | None = None,
         quantile: scmle.evaluation.quantile.Intervals | None = None,
     ) -> None:

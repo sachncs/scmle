@@ -118,7 +118,7 @@ class Descent(Network):
         for start in range(0, len(shuffled), plan.rows):
             batch = shuffled[start : start + plan.rows]
             if plan.order:
-                value, norm = self.lbfgs_step(
+                value, norm = self.lbfgs(
                     torch, network, optimizer, tensors, batch
                 )
                 alive = monitor.step(value, norm, None)
@@ -207,7 +207,7 @@ class Descent(Network):
             )
         return torch.optim.Adam(parameters, lr=rate, weight_decay=decay)
 
-    def lbfgs_step(
+    def lbfgs(
         self,
         torch: Any,
         network: Any,

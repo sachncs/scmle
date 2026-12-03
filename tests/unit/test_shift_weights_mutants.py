@@ -74,11 +74,9 @@ def test_the_effective_size_is_that_of_the_calibration_weights():
     calibration, target = sample(seed=2)
     result = shift_weights.weigh(calibration, target, minimum=1.0)
     assert result.effective == pytest.approx(
-        shift_weights.effective_sample_size(result.calibration)
+        shift_weights.kish(result.calibration)
     )
-    assert result.effective != pytest.approx(
-        shift_weights.effective_sample_size(result.target)
-    )
+    assert result.effective != pytest.approx(shift_weights.kish(result.target))
     assert isinstance(result.effective, float)
 
 
@@ -111,11 +109,11 @@ def test_the_default_minimum_refuses_a_handful_of_effective_rows():
 
 
 def test_the_effective_size_of_known_weights():
-    assert shift_weights.effective_sample_size([1, 1, 1, 1]) == 4.0
-    assert shift_weights.effective_sample_size([1.0, 2.0, 3.0]) == (36.0 / 14.0)
-    assert shift_weights.effective_sample_size(numpy.array([5.0, 0.0])) == 1.0
-    assert shift_weights.effective_sample_size(numpy.zeros(3)) == 0.0
-    assert isinstance(shift_weights.effective_sample_size([1, 2]), float)
+    assert shift_weights.kish([1, 1, 1, 1]) == 4.0
+    assert shift_weights.kish([1.0, 2.0, 3.0]) == (36.0 / 14.0)
+    assert shift_weights.kish(numpy.array([5.0, 0.0])) == 1.0
+    assert shift_weights.kish(numpy.zeros(3)) == 0.0
+    assert isinstance(shift_weights.kish([1, 2]), float)
 
 
 def test_ratio_is_the_clipped_scaled_odds_of_the_second_column():
@@ -155,5 +153,5 @@ def test_the_stored_weights_read_the_named_columns_in_order():
 
 def test_integer_weights_are_summed_as_floats_and_small_ones_count():
     huge = numpy.array([3_000_000_000, 3_000_000_000])
-    assert shift_weights.effective_sample_size(huge) == 2.0
-    assert shift_weights.effective_sample_size([0.5, 0.5]) == 2.0
+    assert shift_weights.kish(huge) == 2.0
+    assert shift_weights.kish([0.5, 0.5]) == 2.0

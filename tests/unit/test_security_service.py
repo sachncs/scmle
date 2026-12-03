@@ -403,7 +403,7 @@ def test_the_modality_service_is_gated_the_same_way(tmp_path):
     predictor = modality_lifecycle.Predictor.load(
         reference, report.package.path, "serving-key"
     )
-    open_host = modality.ModalityHttpServing(
+    open_host = modality.Service(
         predictor,
         test_modality_serving.DocumentDecoder(),
         host="0.0.0.0",  # nosec B104
@@ -411,7 +411,7 @@ def test_the_modality_service_is_gated_the_same_way(tmp_path):
     with pytest.raises(errors.ConfigError, match="without authentication"):
         open_host.start()
     clock = support_identity.Clock()
-    service = modality.ModalityHttpServing(
+    service = modality.Service(
         predictor, test_modality_serving.DocumentDecoder()
     )
     service.protect(make_gateway(clock))

@@ -3,7 +3,7 @@
 The pinball loss at level `tau` is a proper score for the `tau` quantile. The
 interval score of a central `1 - a` interval and the weighted interval score
 (WIS) built from it (Bracher, Ray, Gneiting and Reich, arXiv:2005.12881)
-reward narrow intervals that still contain the outcome. `crps_from_quantiles`
+reward narrow intervals that still contain the outcome. `crps`
 is twice the mean pinball loss over an equally spaced level grid, the usual
 quantile-grid approximation of the continuous ranked probability score.
 Propriety of the CRPS is quoted from Gneiting and Raftery (2007) from memory
@@ -25,7 +25,7 @@ from scmle.contracts import errors
 SCALE_FLOOR = 1e-12
 
 
-def pinball_loss(
+def pinball(
     truth: numpy.ndarray, forecast: numpy.ndarray, level: float
 ) -> float:
     """Mean pinball (quantile) loss of `forecast` as the `level` quantile.
@@ -115,7 +115,7 @@ def weighted_interval_score(
     return total / (len(intervals) + 0.5)
 
 
-def crps_from_quantiles(
+def crps(
     truth: numpy.ndarray, quantiles: numpy.ndarray, levels: Sequence[float]
 ) -> float:
     """CRPS approximated as twice the mean pinball loss over the grid.
@@ -130,7 +130,7 @@ def crps_from_quantiles(
 
     Raises:
         ValueError: If the number of columns differs from the number of
-            levels. A level outside (0, 1) is rejected by `pinball_loss`
+            levels. A level outside (0, 1) is rejected by `pinball`
             with a `ValueError`.
     """
     values = numpy.asarray(quantiles, dtype=float)
@@ -140,7 +140,7 @@ def crps_from_quantiles(
     return 2.0 * float(
         numpy.mean(
             [
-                pinball_loss(truth, values[:, index], level)
+                pinball(truth, values[:, index], level)
                 for index, level in enumerate(grid)
             ]
         )

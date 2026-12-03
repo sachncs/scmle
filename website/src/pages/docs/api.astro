@@ -56,7 +56,7 @@ project = Project(
 )`}</code></pre>
 
   <h2>Run a non-tabular lifecycle explicitly</h2>
-  <p><code>Modality</code> is the public entry point for typed experimental adapters. It accepts the built-in document, image, audio, video, graph, geospatial-vector, and raster families, or a caller-defined <code>Bespoke</code>, through the same fifteen-stage lifecycle. The adapter owns decoding and representation policy; the project owns signed packaging, evidence persistence, inference parity, monitoring, documentation, and recovery checks. <code>Predictor</code>, <code>ModalityHttpServing</code>, and <code>Decoder</code> are also exported for verified library inference and explicit reference serving.</p>
+  <p><code>Modality</code> is the public entry point for typed experimental adapters. It accepts the built-in document, image, audio, video, graph, geospatial-vector, and raster families, or a caller-defined <code>Bespoke</code>, through the same fifteen-stage lifecycle. The adapter owns decoding and representation policy; the project owns signed packaging, evidence persistence, inference parity, monitoring, documentation, and recovery checks. <code>Predictor</code>, <code>modality.Service</code>, and <code>Decoder</code> are also exported for verified library inference and explicit reference serving.</p>
   <pre><code class="language-python">from scmle.api.project import Modality
 from scmle.data.modalities.document import Dataset, Sample
 from scmle.pipeline.modality_lifecycle import Plaintext
@@ -159,7 +159,7 @@ next_batch = connector.read_rows(batch.checkpoint, limit=10_000)`}</code></pre>
   <p>Curated media reports include duplicate-content label conflicts as blocking risk evidence. That is intentionally stricter than merely counting labels: two source files can be different files but the same underlying image, audio bytes, or video bytes. Image curation also blocks sensitive EXIF metadata until a privacy reviewer records a disposition.</p>
 
   <h2>What is safe to depend on</h2>
-  <p>The supported top-level exports are <code>Project</code>, <code>Modality</code>, <code>Modeler</code>, <code>Predictor</code>, <code>Predictor</code>, <code>ModalityHttpServing</code>, <code>Decoder</code>, <code>RunResult</code>, <code>Bundle</code>, <code>load_model</code>, <code>predict</code>, <code>custom.register</code>, <code>custom.unregister</code>, and <code>metrics.register</code>. Internal modules under <code>scmle.pipeline</code>, <code>scmle.data</code>, and <code>scmle.models</code> may change until promoted into a documented contract.</p>
+  <p>The supported top-level exports are <code>Project</code>, <code>Modality</code>, <code>Modeler</code>, <code>Predictor</code>, <code>Predictor</code>, <code>modality.Service</code>, <code>Decoder</code>, <code>RunResult</code>, <code>Bundle</code>, <code>load_model</code>, <code>predict</code>, <code>custom.register</code>, <code>custom.unregister</code>, and <code>metrics.register</code>. Internal modules under <code>scmle.pipeline</code>, <code>scmle.data</code>, and <code>scmle.models</code> may change until promoted into a documented contract.</p>
 
   <h2>Experimental document baseline</h2>
   <p>Documents have a deliberately bounded library path for exploration. It curates labelled samples before fitting, evaluates a TF-IDF/logistic baseline on a held-out split, exposes linear global/local term evidence and bounded raw-text term ablation, and writes an atomic package whose manifest verifies both the payload and model digests.</p>

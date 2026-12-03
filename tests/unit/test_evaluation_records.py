@@ -47,7 +47,7 @@ def stored(name):
 
 def test_old_conformal_scores_load_under_the_new_name():
     old = stored("conformal")
-    calibrator = conformal.ConformalCalibrator.from_dict(old)
+    calibrator = conformal.Calibrator.from_dict(old)
     assert calibrator.conditional == tuple(
         tuple(scores) for scores in old["class_scores"]
     )
@@ -55,14 +55,14 @@ def test_old_conformal_scores_load_under_the_new_name():
     assert current[records.KEY] == 2
     assert "class_scores" not in current
     del current[records.KEY]
-    restored = conformal.ConformalCalibrator.migrations[0].downgrade(current)
+    restored = conformal.Calibrator.migrations[0].downgrade(current)
     assert restored == old
 
 
 def test_a_conformal_record_newer_than_the_build_is_refused():
     newer = {**stored("conformal"), records.KEY: 3}
     with pytest.raises(errors.InputError, match="schema version"):
-        conformal.ConformalCalibrator.from_dict(newer)
+        conformal.Calibrator.from_dict(newer)
 
 
 @hypothesis.given(
@@ -71,13 +71,13 @@ def test_a_conformal_record_newer_than_the_build_is_refused():
     )
 )
 def test_a_conformal_record_survives_a_round_trip(scores):
-    calibrator = conformal.ConformalCalibrator(
+    calibrator = conformal.Calibrator(
         "classification", tuple(scores), (0, 1), (tuple(scores), ())
     )
     layout = calibrator.to_dict()
-    assert conformal.ConformalCalibrator.from_dict(layout) == calibrator
+    assert conformal.Calibrator.from_dict(layout) == calibrator
     del layout[records.KEY]
-    step = conformal.ConformalCalibrator.migrations[0]
+    step = conformal.Calibrator.migrations[0]
     assert step.upgrade(step.downgrade(layout)) == layout
 
 

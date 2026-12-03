@@ -72,14 +72,14 @@ except UnsupportedError as refusal:
   <section class="doc-section">
     <p class="eyebrow">Reference serving</p>
     <h2>Bring the decoder. Keep the boundary visible.</h2>
-    <p><code>ModalityHttpServing</code> exposes a signed <code>Predictor</code> through <code>/health</code>, <code>/schema</code>, and <code>/predict</code>. The core deliberately does not guess how a PDF, image, audio stream, graph, or geospatial object should be decoded. Supply a <code>Decoder</code> that owns that policy, validates its payload, and returns the adapter's sample type.</p>
+    <p><code>modality.Service</code> exposes a signed <code>Predictor</code> through <code>/health</code>, <code>/schema</code>, and <code>/predict</code>. The core deliberately does not guess how a PDF, image, audio stream, graph, or geospatial object should be decoded. Supply a <code>Decoder</code> that owns that policy, validates its payload, and returns the adapter's sample type.</p>
     <pre><code class="language-python">{`import json
 import urllib.request
 
 from scmle.data.modalities.document import Dataset, Sample
 from scmle.pipeline.modality_lifecycle import DocumentPreparer, Lifecycle
 from scmle.pipeline.modality_lifecycle import Predictor
-from scmle.serving.modality import Decoder, ModalityHttpServing
+from scmle.serving.modality import Decoder, Service
 
 # A small signed document package to serve.
 adapter = DocumentPreparer(Dataset(tuple(
@@ -103,7 +103,7 @@ class DocumentDecoder(Decoder):
                 "sample_fields": ["document_id", "content"]}
 
 
-serving = ModalityHttpServing(predictor, DocumentDecoder())
+serving = Service(predictor, DocumentDecoder())
 serving.start()
 body = {"samples": [{"document_id": "new-1", "content": "approved terms"}]}
 request = urllib.request.Request(

@@ -144,7 +144,7 @@ class Diagnosis(calibration.Calibration):
             fit_positions,
             evaluate_positions,
             metric.scorer(
-                scmle.evaluation.metrics.positive_label(
+                scmle.evaluation.metrics.positive(
                     split.target,
                     partition.task,
                 )
@@ -235,7 +235,7 @@ class Diagnosis(calibration.Calibration):
         build = recipe(board, selected)
         metric = partition.metric
         scorer = metric.scorer(
-            scmle.evaluation.metrics.positive_label(split.target, task)
+            scmle.evaluation.metrics.positive(split.target, task)
         )
         report = sensitivity.analyze(
             lambda: build(selected.params),
@@ -280,7 +280,7 @@ class Diagnosis(calibration.Calibration):
         adapter = board.services.registry.get(selected.model)
         build = recipe(board, selected)
         metric = partition.metric
-        positive = scmle.evaluation.metrics.positive_label(split.target, task)
+        positive = scmle.evaluation.metrics.positive(split.target, task)
         result = nested.nest(
             build,
             adapter.space,

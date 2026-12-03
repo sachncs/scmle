@@ -44,7 +44,7 @@ def ols(
     )
     fitted = design @ coefficients
     residuals = values - fitted
-    covariance = parameter_estimation.covariance_matrix(  # type: ignore[attr-defined]
+    covariance = parameter_estimation.covariance(  # type: ignore[attr-defined]
         design, residuals, policy.covariance, cluster_values, None
     )
     reference_coefficients = numpy.linalg.lstsq(design, values, rcond=None)[0]
@@ -85,7 +85,7 @@ def ols(
     )
 
 
-def fit_logistic_estimator(
+def logistic(
     design: numpy.ndarray,
     values: numpy.ndarray,
     policy: Config,
@@ -108,7 +108,7 @@ def fit_logistic_estimator(
         design, values, policy.iterations, policy.tolerance
     )
     residuals = values - probabilities
-    covariance = parameter_estimation.covariance_matrix(  # type: ignore[attr-defined]
+    covariance = parameter_estimation.covariance(  # type: ignore[attr-defined]
         design, residuals, policy.covariance, cluster_values, probabilities
     )
     reference = corroborate(design, values, coefficients, policy)
@@ -286,7 +286,7 @@ def corroborate(
     }
 
 
-def covariance_matrix(
+def covariance(
     design: numpy.ndarray,
     residuals: numpy.ndarray,
     covariance: CovarianceKind,

@@ -24,8 +24,8 @@ from scmle.evaluation.sequential.report import Trimming
 from scmle.evaluation.sequential.weighting import average
 from scmle.evaluation.sequential.weighting import covary
 from scmle.evaluation.sequential.weighting import CRUMP
-from scmle.evaluation.sequential.weighting import effective_sample_size
 from scmle.evaluation.sequential.weighting import imprint
+from scmle.evaluation.sequential.weighting import kish
 from scmle.evaluation.sequential.weighting import overlap
 from scmle.evaluation.sequential.weighting import periodize
 from scmle.evaluation.sequential.weighting import referee
@@ -272,7 +272,7 @@ def record(
         truncated=float(numpy.mean(cumulative > policy.weight)),
         untruncated=float(numpy.max(cumulative)),
         weight=float(numpy.max(truncated)),
-        ess=effective_sample_size(truncated),
+        ess=kish(truncated),
     )
     if period_diagnostic.ess < policy.minimum_effective_sample_size:
         raise errors.InputError(

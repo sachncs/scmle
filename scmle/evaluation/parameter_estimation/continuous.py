@@ -120,7 +120,7 @@ def reweight(
     )
 
 
-def fit_treatment_density(
+def density(
     treatment: numpy.ndarray, confounders: numpy.ndarray
 ) -> tuple[numpy.ndarray, numpy.ndarray, float]:
     """Fits the conditional Gaussian density of a continuous treatment.
@@ -278,8 +278,8 @@ def weigh(
             "continuous_ipw_ate needs positive treatment variance"
         )
     confounders = numpy.delete(matrix, treatment_position, axis=1)
-    conditional_mean, density_residuals, conditional_scale = (
-        fit_treatment_density(treatment, confounders)
+    conditional_mean, density_residuals, conditional_scale = density(
+        treatment, confounders
     )
     residual_degrees = len(treatment) - (1 + confounders.shape[1])
     log_marginal_density = stats.norm.logpdf(
@@ -401,7 +401,7 @@ def dose(
     weighted_residuals = (values - dose_design @ coefficients) * numpy.sqrt(
         weights
     )
-    covariance = parameter_estimation.covariance_matrix(  # type: ignore[attr-defined]
+    covariance = parameter_estimation.covariance(  # type: ignore[attr-defined]
         weighted_design,
         weighted_residuals,
         policy.covariance,

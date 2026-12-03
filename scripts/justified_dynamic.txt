@@ -85,13 +85,13 @@ scmle/decision/ope.py regress documented extension surface: docs/API_STABILITY.m
 scmle/decision/ope.py tune documented extension surface: docs/API_STABILITY.md (decision layer, F11)
 scmle/deploy/attest.py vouch documented extension surface: docs/API_STABILITY.md (deployment contract); attestation counterpart of a written document
 scmle/deploy/contract/runtime.py Provider documented extension surface: docs/API_STABILITY.md (deployment contract); attestation counterpart of a written document
-scmle/evaluation/conformal.py weighted_quantile documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
+scmle/evaluation/conformal.py quantile documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/conformal.py scarce documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/ipcw.py reweight documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/ipcw.py uno documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/metrics.py register_metric documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/proper_scores.py weighted_interval_score documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
-scmle/evaluation/proper_scores.py crps_from_quantiles documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
+scmle/evaluation/proper_scores.py crps documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/ranking.py cumulate documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/reconcile.py bottom_up documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested
 scmle/evaluation/reconcile.py shrunk_covariance documented extension surface: docs/API_STABILITY.md (uncertainty, F12); oracle-tested

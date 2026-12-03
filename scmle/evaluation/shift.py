@@ -180,7 +180,7 @@ class Adversary(diagnostics.Diagnostic):
                 "p95": float(numpy.quantile(values, 0.95)),
                 "max": float(values.max()),
                 "clipped_share": float((unclipped > clip).mean()),
-                "effective_size": shift_weights.effective_sample_size(values),
+                "effective_size": shift_weights.kish(values),
             }
 
         reference = describe(ratio[:reference_rows], raw[:reference_rows])

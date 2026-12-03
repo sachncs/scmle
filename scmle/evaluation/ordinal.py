@@ -8,7 +8,7 @@ from sklearn import metrics
 from scmle.contracts import errors
 
 
-def quadratic_weighted_kappa(
+def kappa(
     truth: numpy.ndarray,
     guess: numpy.ndarray,
     levels: Iterable[int] | None = None,

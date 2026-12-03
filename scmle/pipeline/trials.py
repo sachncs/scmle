@@ -384,7 +384,7 @@ class Runner:
             task=self.task,
             seed=board.services.spec.validation.seed,
             metric=self.metric,
-            positive=metrics.positive_label(self.split.target, self.task),
+            positive=metrics.positive(self.split.target, self.task),
             features=self.split.features,
             target=self.split.target,
             folds=self.folds,

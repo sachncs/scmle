@@ -145,24 +145,24 @@ class Settings(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships 
             features = features.toarray()
         return numpy.asarray(features, dtype=numpy.float32)
 
-    def model_contract(self) -> contracts.Boundary:
+    def contract(self) -> contracts.Boundary:
         """Returns the explicit model-family boundary for this estimator."""
         return contracts.resolve(self.architecture)
 
-    def inference_contract(self) -> contracts.Contract:
+    def inference(self) -> contracts.Contract:
         """Returns the input, output, and inference-method contract."""
-        return self.model_contract().inference
+        return self.contract().inference
 
-    def explanation_contract(self) -> contracts.Explainability:
+    def explanation(self) -> contracts.Explainability:
         """Returns the local feature-attribution contract.
 
         Raises:
             ValueError: If the model family declares no explanation contract.
         """
-        explanation = self.model_contract().explanation
+        explanation = self.contract().explanation
         if explanation is None:
             raise errors.InputError(
-                f"{self.model_contract().family} has no explanation contract"
+                f"{self.contract().family} has no explanation contract"
             )
         return explanation
 
@@ -174,12 +174,14 @@ class NetworkEstimator(Settings):
     worker, calls the fitted engine and keeps authenticated checkpoints.
     """
 
-    CHECKPOINT_SCHEMA_VERSION = 1
+    # Version 2 pickles the fitted run token as `token_` (phase 6 close,
+    # formerly `state_id_`); a version 1 checkpoint is refused, not misread.
+    CHECKPOINT_SCHEMA_VERSION = 2
 
     def inventory(self) -> dict[str, object]:
         """Returns the fitted checkpoint metadata, without the weights."""
         validation.check_is_fitted(self, attributes=["state_"])
-        family = self.model_contract()
+        family = self.contract()
         return {
             "format": family.checkpoint.format,
             "schema_version": self.CHECKPOINT_SCHEMA_VERSION,
@@ -216,7 +218,7 @@ class NetworkEstimator(Settings):
             if sample_weight is None
             else numpy.asarray(sample_weight, dtype=numpy.float32)
         )
-        matrix = self.model_contract().validate(features)
+        matrix = self.contract().validate(features)
         state = worker.client().request(
             "fit",
             (
@@ -228,7 +230,7 @@ class NetworkEstimator(Settings):
             ),
         )
         self.state_ = state
-        self.state_id_ = uuid.uuid4().hex
+        self.token_ = uuid.uuid4().hex
         self.n_iter_ = state["n_iter_"]
         self.training_report_ = state["training_report_"]
         self.remember(state)
@@ -260,14 +262,14 @@ class NetworkEstimator(Settings):
                 sent.
         """
         validation.check_is_fitted(self, attributes=["state_"])
-        matrix = self.model_contract().validate(
+        matrix = self.contract().validate(
             features, expected_width=self.state_["input_width_"]
         )
         client = worker.client()
         for state in (None, self.state_):
             reply = client.request(
                 "call",
-                (self.engine, self.state_id_, state, method, matrix),
+                (self.engine, self.token_, state, method, matrix),
             )
             if not (isinstance(reply, str) and reply == worker.NEED_STATE):
                 return numpy.asarray(reply)
@@ -291,7 +293,7 @@ class NetworkEstimator(Settings):
         values = self.call("explain", features)
         return contracts.Contribution(
             values=values,
-            method=self.explanation_contract().method,
+            method=self.explanation().method,
             target="predicted_output",
             features=self.state_["input_width_"],
         )
@@ -315,7 +317,7 @@ class NetworkEstimator(Settings):
             The checkpoint path.
         """
         validation.check_is_fitted(self, attributes=["state_"])
-        family = self.model_contract()
+        family = self.contract()
         serialized = io.BytesIO()
         joblib.dump(
             {"format": family.checkpoint.format, "estimator": self},
@@ -378,8 +380,7 @@ class NetworkEstimator(Settings):
         validation.check_is_fitted(estimator, attributes=["state_"])
         expected = json.loads(json.dumps(estimator.inventory()))
         if (
-            serialized.get("format")
-            != estimator.model_contract().checkpoint.format
+            serialized.get("format") != estimator.contract().checkpoint.format
             or meta != expected
         ):
             raise errors.InputError(
@@ -571,7 +572,7 @@ class Tabpfn(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no
                 None,
             ),
         )
-        self.state_id_ = uuid.uuid4().hex
+        self.token_ = uuid.uuid4().hex
         self.remember(self.state_)
         return self
 
@@ -604,7 +605,7 @@ class Tabpfn(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no
         for state in (None, self.state_):
             reply = client.request(
                 "call",
-                (self.engine, self.state_id_, state, method, matrix),
+                (self.engine, self.token_, state, method, matrix),
             )
             if not (isinstance(reply, str) and reply == worker.NEED_STATE):
                 return numpy.asarray(reply)

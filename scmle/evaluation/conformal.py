@@ -13,7 +13,7 @@ for class `k` comes from the calibration rows of class `k` only, so coverage
 holds within each class given exchangeability inside the class. A class with
 too few calibration rows gets an infinite margin, which puts the label in
 every set; the report of that is the caller's duty (`scarce`).
-`weighted_quantile` is the weighted conformal quantile for covariate shift
+`quantile` is the weighted conformal quantile for covariate shift
 with a known or estimated likelihood ratio (Tibshirani, Barber, Candes and
 Ramdas, arXiv:1904.06019). `cvplus` is the CV+ interval of Barber,
 Candes, Ramdas and Tibshirani (arXiv:1905.02928) from stored fold models. Both
@@ -67,7 +67,7 @@ def cutoff(scores: numpy.ndarray, coverage: float) -> float:
     return float(numpy.sort(scores)[rank - 1])
 
 
-def weighted_quantile(
+def quantile(
     scores: numpy.ndarray,
     weights: numpy.ndarray,
     test_weight: float,
@@ -113,17 +113,17 @@ def weighted_quantile(
     return float(values[order][reached[0]])
 
 
-def weighted_margins(
+def quantiles(
     scores: numpy.ndarray,
     weights: numpy.ndarray,
     test_weights: numpy.ndarray,
     coverage: float,
 ) -> numpy.ndarray:
-    """`weighted_quantile` for many test weights at once.
+    """`quantile` for many test weights at once.
 
-    Equal to calling `weighted_quantile` once per test weight (the tests
+    Equal to calling `quantile` once per test weight (the tests
     check this), except when every calibration weight and the test weight
-    are zero: `weighted_quantile` then gives infinity, this function the
+    are zero: `quantile` then gives infinity, this function the
     smallest score. It sorts the calibration scores a single time.
 
     Args:
@@ -250,7 +250,7 @@ def representatives(
 class Margins:
     """The conformal margins a calibrator reads off its stored scores.
 
-    Mixed into `ConformalCalibrator`, which supplies the attributes below.
+    Mixed into `Calibrator`, which supplies the attributes below.
 
     Attributes:
         kind: `regression` or `classification`.
@@ -283,9 +283,7 @@ class Margins:
             )
         return cutoff(numpy.asarray(self.scores), coverage)
 
-    def class_margins(
-        self, coverage: float = DEFAULT_COVERAGE
-    ) -> tuple[float, ...]:
+    def margins(self, coverage: float = DEFAULT_COVERAGE) -> tuple[float, ...]:
         """One margin per class from that class's calibration rows only.
 
         A class with fewer than `ceil(1 / (1 - coverage)) - 1` rows has an
@@ -322,10 +320,10 @@ class Margins:
         Returns:
             The labels whose class-conditional margin is infinite, in the
             order of `classes`. A calibrator without per-class scores or an
-            invalid coverage is rejected by `class_margins` with a
+            invalid coverage is rejected by `margins` with a
             `ValueError`.
         """
-        margins = self.class_margins(coverage)
+        margins = self.margins(coverage)
         return [
             label
             for label, margin in zip(self.classes, margins, strict=True)
@@ -334,7 +332,7 @@ class Margins:
 
 
 @dataclasses.dataclass(frozen=True)
-class ConformalCalibrator(Margins):
+class Calibrator(Margins):
     """Calibration scores for intervals (regression) or sets (classification).
 
     Attributes:
@@ -503,7 +501,7 @@ class ConformalCalibrator(Margins):
             raise scmle.contracts.errors.InputError(
                 "predictions and test_weights differ in length"
             )
-        margins = weighted_margins(
+        margins = quantiles(
             numpy.asarray(self.scores),
             numpy.asarray(calibration_weights),
             ratios,
@@ -543,7 +541,7 @@ class ConformalCalibrator(Margins):
                 "conditional must be None or 'class'"
             )
         margin: float | numpy.ndarray = (
-            numpy.asarray(self.class_margins(coverage))
+            numpy.asarray(self.margins(coverage))
             if conditional == "class"
             else self.margin(coverage)
         )

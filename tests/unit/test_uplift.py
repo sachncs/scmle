@@ -27,8 +27,8 @@ def test_a_perfect_ranking_has_a_positive_qini_and_a_random_one_does_not():
     d = experiment()
     random_score = numpy.random.default_rng(1).normal(size=len(d.arm))
 
-    good = uplift.qini_coefficient(d.outcome, d.arm, d.effect)
-    chance = uplift.qini_coefficient(d.outcome, d.arm, random_score)
+    good = uplift.qini(d.outcome, d.arm, d.effect)
+    chance = uplift.qini(d.outcome, d.arm, random_score)
 
     assert good > 0.02
     assert abs(chance) < good / 3

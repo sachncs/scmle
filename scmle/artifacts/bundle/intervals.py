@@ -187,7 +187,7 @@ class Intervals(core.Core):
 
     def reweight(
         self,
-        calibrator: scmle.evaluation.conformal.ConformalCalibrator,
+        calibrator: scmle.evaluation.conformal.Calibrator,
         data: str | pathlib.Path | pandas.DataFrame,
         coverage: float,
         mapping: scmle.inference.mapping.Mapper | None,
@@ -252,9 +252,7 @@ class Intervals(core.Core):
             self.predict_proba(data, mapping), coverage, conditional
         )
 
-    def require(
-        self, kind: str
-    ) -> scmle.evaluation.conformal.ConformalCalibrator:
+    def require(self, kind: str) -> scmle.evaluation.conformal.Calibrator:
         """Returns the calibrator of the right kind or explains its absence.
 
         Args:

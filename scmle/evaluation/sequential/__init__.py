@@ -40,8 +40,8 @@ from scmle.evaluation.sequential.report import Estimate
 from scmle.evaluation.sequential.report import Estimation
 from scmle.evaluation.sequential.weighting import average
 from scmle.evaluation.sequential.weighting import covary
-from scmle.evaluation.sequential.weighting import effective_sample_size
 from scmle.evaluation.sequential.weighting import imprint
+from scmle.evaluation.sequential.weighting import kish
 from scmle.evaluation.sequential.weighting import overlap
 from scmle.evaluation.sequential.weighting import periodize
 from scmle.evaluation.sequential.weighting import referee
@@ -65,8 +65,8 @@ __all__ = [
     "chronologize",
     "conform",
     "covary",
-    "effective_sample_size",
     "imprint",
+    "kish",
     "nonrepeating",
     "numericize",
     "order",

@@ -256,7 +256,7 @@ class Examination(interface.Stage):
             return None
         arm = features[board.services.spec.data.treatment].to_numpy(dtype=int)
         predicted = numpy.asarray(fitted.predict(features), dtype=float)
-        rows, curve = uplift.qini_curve(outcome.to_numpy(float), arm, predicted)
+        rows, curve = uplift.gains(outcome.to_numpy(float), arm, predicted)
         keep = numpy.unique(numpy.linspace(0, len(rows) - 1, 50).astype(int))
         return {
             "assumption": uplift.ASSUMPTION,

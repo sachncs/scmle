@@ -279,7 +279,7 @@ def effective_sample_size(weights: numpy.ndarray) -> float:
         The squared sum of the weights over the sum of their squares, or 0.0
         when the sum of squares is not positive.
     """
-    return sequential.effective_sample_size(numpy.asarray(weights, dtype=float))
+    return sequential.kish(numpy.asarray(weights, dtype=float))
 
 
 def imbalance(

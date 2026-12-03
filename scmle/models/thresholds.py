@@ -364,7 +364,7 @@ class Segmenter(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]
         column: Sensitive column the thresholds are keyed by.
         assigner: How values of that column become group names.
         thresholds: Group name to threshold.
-        default_threshold: Threshold when the group is unknown.
+        fallback: Threshold when the group is unknown.
         classes_: The two class labels; the second one is positive.
     """
 
@@ -374,7 +374,7 @@ class Segmenter(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]
         column: str,
         assigner: Grouper,
         thresholds: dict[str, float],
-        default_threshold: float = 0.5,
+        fallback: float = 0.5,
     ) -> None:
         """Wraps an already fitted classifier.
 
@@ -383,13 +383,13 @@ class Segmenter(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]
             column: Sensitive column the thresholds are keyed by.
             assigner: How values of that column become group names.
             thresholds: Group name to threshold.
-            default_threshold: Threshold for unknown or missing groups.
+            fallback: Threshold for unknown or missing groups.
         """
         self.estimator = estimator
         self.column = column
         self.assigner = assigner
         self.thresholds = thresholds
-        self.default_threshold = default_threshold
+        self.fallback = fallback
         self.classes_ = estimator.classes_
 
     def fit(self, features: Any, target: Any) -> Self:
@@ -433,13 +433,9 @@ class Segmenter(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]
         """
         frame = pandas.DataFrame(features)
         if self.column not in frame.columns:
-            return numpy.full(len(frame), self.default_threshold)
+            return numpy.full(len(frame), self.fallback)
         groups = self.assigner.assign(frame[self.column])
-        return (
-            groups.map(self.thresholds)
-            .fillna(self.default_threshold)
-            .to_numpy(float)
-        )
+        return groups.map(self.thresholds).fillna(self.fallback).to_numpy(float)
 
     def predict(self, features: Any) -> numpy.ndarray:
         """Predicts the positive class where probability reaches the threshold.
@@ -477,7 +473,7 @@ def rewrap(wrapped: Any, fitted: Any) -> Any:
             wrapped.column,
             wrapped.assigner,
             wrapped.thresholds,
-            wrapped.default_threshold,
+            wrapped.fallback,
         )
     if isinstance(wrapped, Classifier):
         return Classifier.around(

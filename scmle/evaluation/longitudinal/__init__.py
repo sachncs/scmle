@@ -28,8 +28,8 @@ from scmle.evaluation.longitudinal.panel import prepare
 from scmle.evaluation.longitudinal.panel import pretreat
 from scmle.evaluation.longitudinal.panel import situate
 from scmle.evaluation.longitudinal.report import Estimation
-from scmle.evaluation.longitudinal.weighting import effective_sample_size
 from scmle.evaluation.longitudinal.weighting import imprint
+from scmle.evaluation.longitudinal.weighting import kish
 from scmle.evaluation.longitudinal.weighting import periodise
 from scmle.evaluation.longitudinal.weighting import periodize
 from scmle.evaluation.longitudinal.weighting import referee
@@ -48,8 +48,8 @@ __all__ = [
     "Period",
     "chronologize",
     "conform",
-    "effective_sample_size",
     "imprint",
+    "kish",
     "monotone",
     "numericize",
     "periodise",

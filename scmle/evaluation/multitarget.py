@@ -78,7 +78,7 @@ def subset_accuracy(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
     )
 
 
-def r2_mean(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
+def r2(truth: numpy.ndarray, guess: numpy.ndarray) -> float:
     """R-squared averaged over the target columns.
 
     Args:
@@ -113,7 +113,7 @@ FUNCTIONS = {
     "f1_micro_labels": f1_micro_labels,
     "hamming": hamming,
     "subset_accuracy": subset_accuracy,
-    "r2_mean": r2_mean,
+    "r2_mean": r2,
     "mae_scaled": mae_mean_scaled,
 }
 

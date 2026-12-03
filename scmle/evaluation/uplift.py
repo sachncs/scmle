@@ -33,7 +33,7 @@ ASSUMPTION = (
 )
 
 
-def qini_curve(
+def gains(
     outcome: numpy.ndarray, treatment: numpy.ndarray, score: numpy.ndarray
 ) -> tuple[numpy.ndarray, numpy.ndarray]:
     """Computes the cumulative incremental outcome along the uplift ranking.
@@ -62,7 +62,7 @@ def qini_curve(
     return numpy.arange(1, len(y) + 1), gain_treated - gain_control * scale
 
 
-def qini_coefficient(
+def qini(
     outcome: numpy.ndarray, treatment: numpy.ndarray, score: numpy.ndarray
 ) -> float:
     """Computes the area between the Qini curve and the random-ranking line.
@@ -78,7 +78,7 @@ def qini_coefficient(
     Returns:
         The coefficient, or NaN with fewer than two rows.
     """
-    rows, curve = qini_curve(outcome, treatment, score)
+    rows, curve = gains(outcome, treatment, score)
     if len(rows) < MIN_CURVE_ROWS:
         return float("nan")
     line = rows / rows[-1] * curve[-1]
@@ -287,7 +287,7 @@ class Incrementality(scmle.contracts.metrics.Metric):
             predicted = numpy.asarray(estimator.predict(features), dtype=float)
             outcome = numpy.asarray(target, dtype=float)
             if kind == "qini":
-                return qini_coefficient(outcome, arm, predicted)
+                return qini(outcome, arm, predicted)
             return lift(outcome, arm, predicted)
 
         return score

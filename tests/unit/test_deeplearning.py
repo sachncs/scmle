@@ -358,7 +358,7 @@ def test_the_ensemble_architecture_averages_several_members():
         "call",
         (
             model.engine,
-            model.state_id_,
+            model.token_,
             model.state_,
             "raw_outputs",
             model.dense(features),

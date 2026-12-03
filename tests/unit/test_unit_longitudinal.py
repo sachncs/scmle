@@ -420,10 +420,8 @@ def test_a_regression_rejects_a_vector_and_a_slow_fit():
 
 
 def test_an_effective_sample_size_is_kish():
-    assert (
-        weighting.effective_sample_size(numpy.array([1.0, 1.0, 2.0])) == 16 / 6
-    )
-    assert weighting.effective_sample_size(numpy.zeros(3)) == 0.0
+    assert weighting.kish(numpy.array([1.0, 1.0, 2.0])) == 16 / 6
+    assert weighting.kish(numpy.zeros(3)) == 0.0
 
 
 def test_a_weighing_is_the_hajek_contrast():
@@ -442,7 +440,7 @@ def test_a_weighing_is_the_hajek_contrast():
     assert out["common_support_lower"] == 0.3
     assert out["common_support_upper"] == 0.6
     assert out["effective_sample_size_treated"] == pytest.approx(
-        weighting.effective_sample_size(wt)
+        weighting.kish(wt)
     )
     expected = wt * (y - treated) / (wt.sum() / 6) - wc * (y - control) / (
         wc.sum() / 6

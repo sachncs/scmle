@@ -124,13 +124,13 @@ def regress(
 
 def calibrate(
     rng: numpy.random.Generator, tests: int
-) -> tuple[conformal.ConformalCalibrator, numpy.ndarray, numpy.ndarray]:
+) -> tuple[conformal.Calibrator, numpy.ndarray, numpy.ndarray]:
     """Fits least squares, calibrates on fresh rows, predicts test rows."""
     x, y = regress(rng, TRAIN + CALIBRATION + tests)
     coef = numpy.linalg.lstsq(x[:TRAIN], y[:TRAIN], rcond=None)[0]
     pred = x @ coef
     split = TRAIN + CALIBRATION
-    calibrator = conformal.ConformalCalibrator.calibrate(
+    calibrator = conformal.Calibrator.calibrate(
         y[TRAIN:split].tolist(), pred[TRAIN:split].tolist()
     )
     return calibrator, y[split:], pred[split:]
@@ -156,7 +156,7 @@ def classify(rng: numpy.random.Generator) -> dict[str, float]:
     density = numpy.exp(-gaps / 2) * numpy.asarray(SHARES)
     chances = density / density.sum(axis=1, keepdims=True)
     classes = tuple(range(len(SHARES)))
-    calibrator = conformal.ConformalCalibrator.classify(
+    calibrator = conformal.Calibrator.classify(
         labels[:-1].tolist(), chances[:-1], classes
     )
     truth = int(labels[-1])
@@ -179,7 +179,7 @@ def reweight(rng: numpy.random.Generator) -> dict[str, float]:
     y = x + (0.5 + numpy.abs(x)) * rng.standard_normal(CALIBRATION)
     new = SHIFT + rng.standard_normal()
     outcome = new + (0.5 + abs(new)) * rng.standard_normal()
-    calibrator = conformal.ConformalCalibrator.calibrate(y.tolist(), x.tolist())
+    calibrator = conformal.Calibrator.calibrate(y.tolist(), x.tolist())
     low, high = calibrator.reweight(
         [new],
         numpy.exp(SHIFT * x - SHIFT**2 / 2),

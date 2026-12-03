@@ -73,7 +73,7 @@ def regress(
     )
 
 
-def effective_sample_size(weights: numpy.ndarray) -> float:
+def kish(weights: numpy.ndarray) -> float:
     """Returns the Kish effective sample size for positive arm weights.
 
     Args:
@@ -150,8 +150,8 @@ def weigh(
     ) - control_weights * (outcome - control_mean) / (
         control_weight_sum / len(outcome)
     )
-    ess_treated = effective_sample_size(treated_weights)
-    ess_control = effective_sample_size(control_weights)
+    ess_treated = kish(treated_weights)
+    ess_control = kish(control_weights)
     if (
         ess_treated < policy.minimum_effective_sample_size
         or ess_control < policy.minimum_effective_sample_size

@@ -43,8 +43,8 @@ def test_the_pairwise_ranker_beats_a_constant_order_on_fresh_queries():
     model = scmle.models.ranking.estimators.Pairwise().fit(
         x, grade, group=sizes
     )
-    learnt = ranking.mean_ndcg(truth, model.predict(fresh), labels)
-    flat = ranking.mean_ndcg(
+    learnt = ranking.ndcg(truth, model.predict(fresh), labels)
+    flat = ranking.ndcg(
         truth,
         scmle.models.ranking.estimators.Constant().predict(fresh),
         labels,

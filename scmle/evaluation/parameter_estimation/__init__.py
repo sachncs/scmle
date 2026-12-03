@@ -20,33 +20,25 @@ from scipy import optimize
 
 from scmle.evaluation.envelope import require
 from scmle.evaluation.parameter_estimation.audit import crosscheck
+from scmle.evaluation.parameter_estimation.audit import mirror
 from scmle.evaluation.parameter_estimation.audit import (
     reference_hierarchical_random_slope,
 )
 from scmle.evaluation.parameter_estimation.audit import (
     reference_hierarchical_random_slope_reml,
 )
-from scmle.evaluation.parameter_estimation.audit import (
-    reference_hierarchical_reml,
-)
+from scmle.evaluation.parameter_estimation.bayesian import ate
 from scmle.evaluation.parameter_estimation.bayesian import bayes
 from scmle.evaluation.parameter_estimation.bayesian import conform
+from scmle.evaluation.parameter_estimation.bayesian import conjugate
 from scmle.evaluation.parameter_estimation.bayesian import dichotomous
-from scmle.evaluation.parameter_estimation.bayesian import (
-    reference_bayesian_ate,
-)
-from scmle.evaluation.parameter_estimation.bayesian import (
-    reference_bayesian_linear,
-)
 from scmle.evaluation.parameter_estimation.bayesian import update
 from scmle.evaluation.parameter_estimation.causal import balance
 from scmle.evaluation.parameter_estimation.causal import dr
-from scmle.evaluation.parameter_estimation.causal import fit_ipw_ate
+from scmle.evaluation.parameter_estimation.causal import ipw
 from scmle.evaluation.parameter_estimation.config import Config
+from scmle.evaluation.parameter_estimation.continuous import density
 from scmle.evaluation.parameter_estimation.continuous import dosage
-from scmle.evaluation.parameter_estimation.continuous import (
-    fit_treatment_density,
-)
 from scmle.evaluation.parameter_estimation.continuous import recompute
 from scmle.evaluation.parameter_estimation.continuous import reweight
 from scmle.evaluation.parameter_estimation.crossfitting import caveats
@@ -128,12 +120,10 @@ from scmle.evaluation.parameter_estimation.declaration import (
 from scmle.evaluation.parameter_estimation.estimate import compute
 from scmle.evaluation.parameter_estimation.estimate import infer
 from scmle.evaluation.parameter_estimation.hierarchical import (
-    fit_hierarchical_linear,
-)
-from scmle.evaluation.parameter_estimation.hierarchical import (
     fit_hierarchical_random_slope,
 )
 from scmle.evaluation.parameter_estimation.hierarchical import nest
+from scmle.evaluation.parameter_estimation.hierarchical import pool
 from scmle.evaluation.parameter_estimation.hierarchical import recheck
 from scmle.evaluation.parameter_estimation.inputs import absorb
 from scmle.evaluation.parameter_estimation.inputs import admit
@@ -145,8 +135,8 @@ from scmle.evaluation.parameter_estimation.inputs import prepare
 from scmle.evaluation.parameter_estimation.inputs import screen
 from scmle.evaluation.parameter_estimation.inputs import validate
 from scmle.evaluation.parameter_estimation.linear import corroborate
-from scmle.evaluation.parameter_estimation.linear import covariance_matrix
-from scmle.evaluation.parameter_estimation.linear import fit_logistic_estimator
+from scmle.evaluation.parameter_estimation.linear import covariance
+from scmle.evaluation.parameter_estimation.linear import logistic
 from scmle.evaluation.parameter_estimation.linear import logit
 from scmle.evaluation.parameter_estimation.linear import loglik
 from scmle.evaluation.parameter_estimation.linear import ols
@@ -156,11 +146,9 @@ from scmle.evaluation.parameter_estimation.mixed import diagnose
 from scmle.evaluation.parameter_estimation.mixed import gls
 from scmle.evaluation.parameter_estimation.mixed import precisions
 from scmle.evaluation.parameter_estimation.mixed import project
-from scmle.evaluation.parameter_estimation.references import reference_aipw_ate
-from scmle.evaluation.parameter_estimation.references import (
-    reference_cross_fitted_aipw_ate,
-)
-from scmle.evaluation.parameter_estimation.references import reference_ipw_ate
+from scmle.evaluation.parameter_estimation.references import augmented
+from scmle.evaluation.parameter_estimation.references import crossfit
+from scmle.evaluation.parameter_estimation.references import horvitz
 from scmle.evaluation.parameter_estimation.reml import decode
 from scmle.evaluation.parameter_estimation.reml import deviance
 from scmle.evaluation.parameter_estimation.reml import fit

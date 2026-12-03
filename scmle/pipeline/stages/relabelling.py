@@ -70,7 +70,7 @@ class Relabelling(remedy.Remedy):
             split.manifest.folds,
             unlabeled,
             metric.scorer(
-                scmle.evaluation.metrics.positive_label(split.target, task)
+                scmle.evaluation.metrics.positive(split.target, task)
             ),
             data.confidence,
             lambda: bool(
