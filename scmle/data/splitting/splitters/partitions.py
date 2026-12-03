@@ -30,6 +30,43 @@ EVIDENCE_ALPHA = 0.05
 MIN_TEST_CLASS_ROWS = math.ceil(math.log(EVIDENCE_ALPHA) / math.log(0.5))
 
 
+# Fewest rows a class needs for any split to score it: `MIN_TEST_CLASS_ROWS`
+# test rows plus the `MIN_STRATUM_ROWS` development rows its folds need. A
+# thinner class is "thin": no split can give its score evidence, so the
+# shortfall is in the data, not in the split; the split discloses it.
+MIN_SCORED_ROWS = MIN_TEST_CLASS_ROWS + MIN_STRATUM_ROWS
+
+
+# Test rows the stratified strategy gives a thin class. A model fit on the
+# development rows predicts every class it saw there, and a probability
+# metric (log loss, multiclass ROC AUC) is undefined when a class it
+# predicts has no row in the scored rows. One row is the fewest that keeps
+# the class scorable; a thin class's score is not evidence at any count it
+# can reach, so its other rows go to the development folds.
+THIN_TEST_ROWS = 1
+
+
+# Fewest rows a thin class needs to be in every scored part with enough
+# rows to fit: `THIN_TEST_ROWS` test rows, and `d` development rows such
+# that every training fold keeps `MIN_STRATUM_ROWS` of them, since a fit's
+# own holdouts (early stopping, calibration) stratify only on classes of
+# that many rows and can otherwise drop a class the scorer then expects.
+# The rarest class sets K = d (`Stratified.fold`), so a training fold holds
+# d - 1 rows, at least `MIN_STRATUM_ROWS` from d = `MIN_STRATUM_ROWS + 1` on
+# (and K = d >= `MIN_FOLDS`). With fewer rows some fold or the test rows
+# lack the class, so the split refuses instead of failing trials.
+MIN_CLASS_ROWS = THIN_TEST_ROWS + MIN_STRATUM_ROWS + 1
+
+
+# Fewest classes whose test rows must reach `MIN_TEST_CLASS_ROWS` for a
+# classification split to be scored. A score contrasts classes: with only
+# one class carrying evidence, every metric reduces to the rate on that
+# class, which predicting it for every row attains, so the score cannot be
+# told from a constant at `EVIDENCE_ALPHA`. Two scored classes make the
+# least contrast; the other (thin) classes are then disclosed as unscored.
+MIN_SCORED_CLASSES = 2
+
+
 MIN_FOLDS = 2
 
 
