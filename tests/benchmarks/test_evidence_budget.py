@@ -6,6 +6,7 @@ import pytest
 
 from benchmarks import acceptance
 from benchmarks.evidence import budget
+from benchmarks.evidence.budget import practice
 from benchmarks.sota import scmle_runner
 from scmle.contracts import errors
 from scmle.runtime import limits
@@ -28,8 +29,8 @@ def document(
 ) -> dict:
     good, runs = (hits, trials) if real is None else real
     return {
-        "settings": budget.settings(),
-        "practicerule": budget.RULE,
+        "settings": practice.settings(),
+        "practicerule": practice.RULE,
         "compliance": {"hits": hits, "trials": trials},
         "resume": {"identical": same, "trials": cases},
         "real": {
@@ -39,7 +40,7 @@ def document(
             "runs": [],
         },
         "realsettings": budget.realsettings(),
-        "code": budget.current(),
+        "code": practice.current(),
         "realcode": budget.realcode(),
     }
 
@@ -99,7 +100,7 @@ def test_practice_runs_under_the_old_rule_are_kept_and_labelled():
 
 
 def test_a_run_is_judged_against_the_budget_plus_the_slack():
-    limit = budget.allowance(30)
+    limit = practice.allowance(30)
     assert limit == pytest.approx(30 + limits.SLACK_SECONDS)
     assert budget.judge({"seconds": limit, "model": "m"}, limit) == (
         "compliant"
@@ -174,7 +175,7 @@ def test_every_real_table_loads_with_its_target():
 
 def test_a_run_whose_kill_time_falls_past_the_window_does_not_start():
     source, ident = budget.tables()[-1]
-    found = budget.attempt(1, source, ident, budget.ROOT, 0.0)
+    found = budget.attempt(1, source, ident, practice.ROOT, 0.0)
     assert found["started"] is False
     assert found["seed"] == budget.seeded(source, ident, 1)
     assert "run_seconds" not in found
@@ -207,19 +208,19 @@ def test_malformed_documents_are_refused():
 
 
 def test_the_allowance_has_no_grace_share():
-    assert budget.allowance(20) == pytest.approx(20 + limits.SLACK_SECONDS)
-    assert budget.allowance(240) - 240 == pytest.approx(limits.SLACK_SECONDS)
+    assert practice.allowance(20) == pytest.approx(20 + limits.SLACK_SECONDS)
+    assert practice.allowance(240) - 240 == pytest.approx(limits.SLACK_SECONDS)
 
 
 def test_differences_name_each_differing_field():
-    found = budget.differences({"a": 1, "b": [1]}, {"a": 1, "b": [2], "c": 0})
+    found = practice.differences({"a": 1, "b": [1]}, {"a": 1, "b": [2], "c": 0})
     assert found == ["b: [1] != [2]", "c: None != 0"]
-    assert budget.differences({"a": 1}, {"a": 1}) == []
+    assert practice.differences({"a": 1}, {"a": 1}) == []
 
 
 def test_nan_scores_compare_equal_after_cleaning():
     nan = float("nan")
-    assert budget.clean({"s": [nan, 1.0]}) == {"s": [None, 1.0]}
+    assert practice.clean({"s": [nan, 1.0]}) == {"s": [None, 1.0]}
 
 
 def test_problems_flag_other_code_and_other_settings():
@@ -234,27 +235,27 @@ def test_problems_flag_other_code_and_other_settings():
 
 
 def test_the_real_fingerprint_covers_the_product_code(tmp_path):
-    for name in budget.PRODUCT:
+    for name in practice.PRODUCT:
         folder = tmp_path / name
         folder.mkdir()
         (folder / "unit.py").write_text("x = 1\n", encoding="utf-8")
-    before = budget.product(tmp_path)
-    for name in budget.PRODUCT:
+    before = practice.product(tmp_path)
+    for name in practice.PRODUCT:
         (tmp_path / name / "unit.py").write_text("x = 2\n", encoding="utf-8")
-        assert budget.product(tmp_path) != before
+        assert practice.product(tmp_path) != before
         (tmp_path / name / "unit.py").write_text("x = 1\n", encoding="utf-8")
-    assert budget.product(tmp_path) == before
+    assert practice.product(tmp_path) == before
 
 
 def test_the_product_packages_include_what_a_run_executes():
-    assert {"pipeline", "runtime", "models", "api"} <= set(budget.PRODUCT)
-    for name in budget.PRODUCT:
-        assert (budget.PACKAGE / name).is_dir()
+    assert {"pipeline", "runtime", "models", "api"} <= set(practice.PRODUCT)
+    for name in practice.PRODUCT:
+        assert (practice.PACKAGE / name).is_dir()
 
 
 def test_an_unknown_child_mode_is_refused():
     with pytest.raises(errors.InputError):
-        budget.child(["walk"])
+        practice.child(["walk"])
     with pytest.raises(errors.InputError):
         budget.table(["quality"])
     with pytest.raises(errors.InputError):
@@ -265,7 +266,7 @@ def test_the_stored_measurements_are_for_the_current_code():
     assert budget.problems() == []
     stored = json.loads(budget.PATH.read_text(encoding="utf-8"))
     assert stored["compliance"]["trials"] == len(stored["compliance"]["runs"])
-    assert stored["resume"]["trials"] == len(budget.KILL_POINTS)
+    assert stored["resume"]["trials"] == len(practice.KILL_POINTS)
     real = stored["real"]
     refused = [r for r in real["runs"] if r["refused"]]
     assert real["refused"] == len(refused)

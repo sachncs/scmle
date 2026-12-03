@@ -7,6 +7,8 @@ import pandas
 import pytest
 
 from benchmarks.evidence import custody
+from benchmarks.evidence.custody import seals
+from scmle.contracts import errors
 
 
 def item(name, stratum="a", source=None, value=None):
@@ -188,7 +190,7 @@ def test_unreadable_acceptance_contents_are_reported():
 
 def test_the_fingerprint_sees_cell_changes_in_frames_and_arrays():
     def digest(value):
-        return custody.contents(item("x", value=value))
+        return seals.contents(item("x", value=value).content)
 
     frame = pandas.DataFrame({"a": [1, 2], "b": ["x", "y"]})
     edited = frame.copy()
@@ -211,7 +213,7 @@ def test_the_needs_come_from_the_acceptance_rules():
     assert custody.minimum("false_block_max") == 59
     assert custody.minimum("leak_recall_min") == 29
     assert custody.minimum("interval_coverage_min") == 42
-    with pytest.raises(ValueError):
+    with pytest.raises(errors.InputError, match="no statistical rule"):
         custody.minimum("alpha")
 
 

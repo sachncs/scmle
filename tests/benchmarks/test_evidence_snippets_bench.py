@@ -17,7 +17,8 @@ import textwrap
 
 import pytest
 
-from benchmarks.evidence import snippets
+from benchmarks.evidence.snippets import extraction
+from benchmarks.evidence.snippets import terminal
 from scmle.contracts import errors
 
 uv = shutil.which("uv")
@@ -54,7 +55,7 @@ def project(folder):
 
 def page(text):
     """Snippets of a one-block page."""
-    return snippets.extract(f"```bash\n{text}\n```\n", "docs/PAGE.md")
+    return extraction.extract(f"```bash\n{text}\n```\n", "docs/PAGE.md")
 
 
 @needs
@@ -69,7 +70,7 @@ def test_a_page_finds_only_its_environment_the_tools_and_the_system(
     tool.chmod(tool.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setenv("PATH", f"{hidden}{os.pathsep}{os.environ['PATH']}")
     source = project(tmp_path / "source")
-    bench = snippets.furnish(source, tmp_path)
+    bench = terminal.furnish(source, tmp_path)
     found = page(
         "command -v uv && command -v git && command -v pip\n"
         "! command -v only-here\n"
@@ -78,7 +79,7 @@ def test_a_page_finds_only_its_environment_the_tools_and_the_system(
         'assert sys.prefix != sys.base_prefix"'
     )
 
-    (record,) = snippets.follow(found, tmp_path, 120.0, bench=bench)
+    (record,) = terminal.follow(found, tmp_path, 120.0, bench=bench)
 
     assert record["status"] == "ran", record["reason"]
 
@@ -86,14 +87,14 @@ def test_a_page_finds_only_its_environment_the_tools_and_the_system(
 @needs
 def test_each_page_gets_a_fresh_environment(tmp_path):
     source = project(tmp_path / "source")
-    bench = snippets.furnish(source, tmp_path)
+    bench = terminal.furnish(source, tmp_path)
     found = page(
         'test ! -e "$(python -c "import sys; print(sys.prefix)")/marked"\n'
         'touch "$(python -c "import sys; print(sys.prefix)")/marked"'
     )
 
-    first = snippets.follow(found, tmp_path, 120.0, bench=bench)
-    second = snippets.follow(found, tmp_path, 120.0, bench=bench)
+    first = terminal.follow(found, tmp_path, 120.0, bench=bench)
+    second = terminal.follow(found, tmp_path, 120.0, bench=bench)
 
     assert [r["status"] for r in first + second] == ["ran", "ran"]
 
@@ -102,7 +103,7 @@ def test_a_missing_tool_is_an_input_error(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path / "nothing"))
 
     with pytest.raises(errors.InputError, match="need uv"):
-        snippets.furnish(tmp_path, tmp_path)
+        terminal.furnish(tmp_path, tmp_path)
 
 
 @needs
@@ -110,14 +111,14 @@ def test_a_snapshot_that_cannot_install_is_an_input_error(tmp_path):
     broken = tmp_path / "source"
     broken.mkdir()
     (broken / "pyproject.toml").write_text("[project\n", encoding="utf-8")
-    bench = snippets.furnish(broken, tmp_path)
+    bench = terminal.furnish(broken, tmp_path)
 
     with pytest.raises(errors.InputError, match="cannot install"):
-        snippets.install(bench, tmp_path / "environment")
+        terminal.install(bench, tmp_path / "environment")
 
 
 def test_the_definition_names_the_bench():
-    assert snippets.TOOLS == ("uv", "git")
-    text = pathlib.Path(snippets.__file__).read_text(encoding="utf-8")
+    assert terminal.TOOLS == ("uv", "git")
+    text = pathlib.Path(terminal.__file__).read_text(encoding="utf-8")
     assert "--no-editable" in text
     assert "sys.executable" in text  # only for a terminal without a bench

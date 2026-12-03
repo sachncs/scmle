@@ -6,6 +6,8 @@ import subprocess
 import pytest
 
 from benchmarks.evidence import snippets
+from benchmarks.evidence.snippets import extraction
+from benchmarks.evidence.snippets import terminal
 from scmle.contracts import errors
 
 PAGE = """# Title
@@ -35,12 +37,12 @@ test "$GREETING" = hi && test "$(basename "$PWD")" = work
 
 
 def run(page, tmp_path, name="docs/PAGE.md", limit=60.0):
-    return snippets.follow(snippets.extract(page, name), tmp_path, limit)
+    return terminal.follow(extraction.extract(page, name), tmp_path, limit)
 
 
 def test_every_fenced_block_is_a_snippet_with_its_language_and_marks():
     # Enforces docs/preregistration/c12.md:16.
-    found = snippets.extract(
+    found = extraction.extract(
         PAGE + "\n```bash background\nsleep 60\n```\n"
         "\n```bash refused\nfalse\n```\n",
         "docs/PAGE.md",
@@ -63,7 +65,7 @@ def test_every_fenced_block_is_a_snippet_with_its_language_and_marks():
 
 def test_an_unclosed_fence_is_refused():
     with pytest.raises(errors.InputError, match="unclosed"):
-        snippets.extract("```bash\nls\n", "docs/PAGE.md")
+        extraction.extract("```bash\nls\n", "docs/PAGE.md")
 
 
 def test_site_blocks_are_read_from_markup_literals_and_set_html():
@@ -76,7 +78,7 @@ def test_site_blocks_are_read_from_markup_literals_and_set_html():
         '<pre><code class="language-bash" data-snippet="refused">'
         "false</code></pre>\n"
     )
-    found = snippets.extract(page, "website/src/pages/x.astro")
+    found = extraction.extract(page, "website/src/pages/x.astro")
     assert [s.language for s in found] == ["python", "bash", "", "bash"]
     assert found[0].text == 'print("a\\n")\n'
     assert found[0].name == "make.py"
@@ -88,7 +90,7 @@ def test_site_blocks_are_read_from_markup_literals_and_set_html():
 def test_a_set_html_without_its_literal_is_refused():
     page = "<pre><code set:html={gone}></code></pre>\n"
     with pytest.raises(errors.InputError, match="gone"):
-        snippets.extract(page, "website/src/pages/x.astro")
+        extraction.extract(page, "website/src/pages/x.astro")
 
 
 def test_a_page_runs_top_to_bottom_carrying_the_terminal(tmp_path):
@@ -175,7 +177,7 @@ def test_a_powershell_block_is_skipped_without_pwsh_and_fails_the_clause(
     tmp_path, monkeypatch
 ):
     # Enforces docs/preregistration/c12.md:76-77.
-    monkeypatch.setattr(snippets.shutil, "which", lambda *a, **k: None)
+    monkeypatch.setattr(terminal.shutil, "which", lambda *a, **k: None)
     (record,) = run("```powershell\n$x = 1\n```\n", tmp_path)
     assert record["status"] == "skipped"
     counts = snippets.tally([record])
@@ -200,12 +202,12 @@ def test_the_published_url_reaches_the_working_tree_snapshot(tmp_path):
     root.mkdir()
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     (root / "marker.txt").write_text("uncommitted\n")
-    source = snippets.snapshot(root, tmp_path)
+    source = terminal.snapshot(root, tmp_path)
     page = (
-        f"```bash\ngit clone -q {snippets.ORIGIN}\ncat scmle/marker.txt\n```\n"
+        f"```bash\ngit clone -q {terminal.ORIGIN}\ncat scmle/marker.txt\n```\n"
     )
-    found = snippets.extract(page, "docs/PAGE.md")
-    (record,) = snippets.follow(found, tmp_path, 60.0, source)
+    found = extraction.extract(page, "docs/PAGE.md")
+    (record,) = terminal.follow(found, tmp_path, 60.0, source)
     assert record["status"] == "ran", record["reason"]
 
 
@@ -218,7 +220,7 @@ def test_a_snippet_past_the_cap_fails(tmp_path):
 def test_a_background_service_must_stay_up_and_is_stopped(
     tmp_path, monkeypatch
 ):
-    monkeypatch.setattr(snippets, "SETTLE", 0.5)
+    monkeypatch.setattr(terminal, "SETTLE", 0.5)
     page = (
         "```bash background\nsleep 30\n```\n```bash background\nexit 4\n```\n"
     )
@@ -228,13 +230,13 @@ def test_a_background_service_must_stay_up_and_is_stopped(
 
 def test_the_cap_scales_with_the_largest_documented_budget():
     # Enforces docs/preregistration/c12.md:73-74.
-    found = snippets.extract(
+    found = extraction.extract(
         "```bash\nscmle run a.csv --budget 600\n```\n"
         "```python\nbudget = 9000\n```\n",
         "docs/PAGE.md",
     )
-    assert snippets.cap(found) == snippets.MARGIN * 600
-    assert snippets.cap(found[1:]) == snippets.FLOOR
+    assert extraction.cap(found) == extraction.MARGIN * 600
+    assert extraction.cap(found[1:]) == extraction.FLOOR
 
 
 def test_a_skipped_or_failed_snippet_fails_the_clause():
@@ -252,7 +254,7 @@ def test_a_skipped_or_failed_snippet_fails_the_clause():
 
 def test_every_scanned_page_declares_a_language_for_every_block():
     root = pathlib.Path(__file__).resolve().parents[2]
-    found = snippets.gather(root)
+    found = extraction.gather(root)
     undeclared = [f"{s.doc}:{s.line}" for s in found if not s.kind]
     assert len(found) > 100
     assert undeclared == []
@@ -262,3 +264,21 @@ def test_the_listing_prints_every_snippet(capsys):
     assert snippets.main(["--list"]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert any(line.startswith("README.md:") for line in lines)
+
+
+def test_the_content_hash_reads_every_module_of_the_package(monkeypatch):
+    # The result goes stale when any of its code changes, not only the
+    # package's `__init__`.
+    read = []
+    original = pathlib.Path.read_bytes
+
+    def record(path):
+        read.append(path.resolve())
+        return original(path)
+
+    monkeypatch.setattr(pathlib.Path, "read_bytes", record)
+    snippets.fingerprint(snippets.ROOT)
+    package = pathlib.Path(snippets.__file__).resolve().parent
+    modules = {extraction.__file__, terminal.__file__, snippets.__file__}
+    assert {pathlib.Path(m).resolve() for m in modules} <= set(read)
+    assert set(package.glob("*.py")) <= set(read)

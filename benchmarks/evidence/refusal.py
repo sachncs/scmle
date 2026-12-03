@@ -1042,7 +1042,9 @@ SOURCES: dict[int, tuple[str, int, str]] = {
     470: ("profb", 1, "Public"),
 }
 # SHA-256 of each OpenML table's ARFF file as OpenML serves it (`pinned`):
-# every table read through `fetch`, the leakage set's (C2) among them.
+# every table read through `fetch`, the leakage set's (C2) among them,
+# and no other: a copy of the sealed hold-out (`SEALED`) is read by no
+# set, so it has no pin and `fetch` refuses it.
 PINS: dict[int, str] = {
     14: "bc5dd56b0cf2ee0ced33c0cc17d82b855c3eef43e1644b3969e9b44d2b2e3933",
     16: "1f9c621a9ee7435e84dfcaf02740e498815b3b626dda54a1d8faa41897c9ea80",
@@ -1068,10 +1070,8 @@ PINS: dict[int, str] = {
     24: "7b653776e56943dfff0296b5e103159893646cc46ced112f72ff23e9b7ba595d",
     27: "4d609f1611113bec1a2b67f30115f0054945b0e123260f0cfcaa7b6325eb1841",
     29: "ae8e5eadb70e187885ddc6defb7f3e4afa726aa472ac63ebf5e387f0a8467891",
-    31: "768be84ef749110d5fcac109a6541f2df190e8c6987e1dc432c0a4f29d0642f5",
     32: "5be0ce5f618a248a15e953bb63bd2c6bd99c1b9cdcd59c0a6abf06ae58758bca",
     36: "f54038600f6b8ab6cb6edf58887ba98c891781250b4140f5edeb74296e466854",
-    37: "4eddd5b2b64679e8888348e306520a393d6a28e1ddc9643cfb76fc5d912d6d40",
     38: "85c39615380ca4c05c17a53c3faad9523924958d1e9bc5af0dcbefc6339e7800",
     44: "f0f6ccd8e8c6b1feeb09c0565ac691d7906cca5373959981512b9934ab4112a6",
     50: "09cb4ceb7d410dc7663a5ae8a4d9da6d82270468bdfa5d73a4161204cbb90133",
@@ -1174,7 +1174,6 @@ PINS: dict[int, str] = {
     41169: "351c371c164b5ceacd9a87697d9efde170daf51ce4b3ce3819f25b7912e1042a",
     41540: "784e88ab33be4b7aae60a85ec8e1cad53ab3d27ef3350ada00fc93038d06b751",
     41980: "1ab43811428dfbd685e41edd34fd63222d4da768ab5060c8ee820268740a848b",
-    42225: "0bbef7a24061e5cc4e8591eea59417948a2d2286401675b57163a555e1849b40",
     42563: "1e83c38ec2f33615fc3308a641e6f3a1fe4a7b4fbb8dd54913c6082799602bdc",
     42570: "44cb0065e346847de80f8a2a0fdfa9f38cfff90275129f3419cffb420d690910",
     42712: "24c7f663c80a0f0820f92b00fbc76d63c66aac4a133164ce51513a6a8bbb8cd6",
@@ -1782,16 +1781,28 @@ def withhold(
 ) -> tuple[list[str], list[str]]:
     """Separates the tasks that may run from those sealed for stage D.
 
+    The seal is `custody.sealed()`, derived from the catalogs, never the
+    stored record (`CUSTODY`): a record that lags the catalogs would let a
+    task custody seals today run before stage D.
+
     Args:
         names: Task names, in run order.
         opened: Whether the acceptance split is open (stage D).
 
     Returns:
         The names that may run, in order, and those withheld because
-        custody places them in `ACCEPTANCE` (none when `opened`).
+        custody seals their source in `ACCEPTANCE` (none when `opened`).
     """
-    placed = splits()
-    sealed = [] if opened else [n for n in names if placed.get(n) == ACCEPTANCE]
+    if opened:
+        return list(names), []
+    # custody imports this module, so it is imported only when called.
+    from benchmarks.evidence import custody
+
+    tasks = catalog()
+    seals = custody.sealed()
+    sealed = [
+        n for n in names if n in tasks and custody.identify(tasks[n]) in seals
+    ]
     return [n for n in names if n not in sealed], sealed
 
 

@@ -11,6 +11,7 @@ from scipy import stats
 
 from benchmarks import acceptance
 from benchmarks.evidence import budget as compliance
+from benchmarks.evidence import custody
 from benchmarks.evidence import quality
 from benchmarks.evidence import refusal
 from scmle.assurance.admissibility import screen
@@ -336,20 +337,40 @@ def test_the_floor_keeps_only_the_work_that_cannot_stop_at_a_deadline():
     assert floor["package"] == pytest.approx(budget.PACKAGE_SHARE * 30)
 
 
+def live():
+    """The catalog tasks whose source custody seals for stage D today."""
+    sealed = custody.sealed()
+    return {
+        name
+        for name, task in refusal.catalog().items()
+        if custody.identify(task) in sealed
+    }
+
+
 def test_withhold_keeps_the_sealed_acceptance_tasks_out(monkeypatch):
+    names = list(refusal.catalog())
+    sealed = live()
+    assert sealed
+    allowed, held = refusal.withhold(names)
+    assert set(held) == sealed
+    assert allowed == [n for n in names if n not in sealed]
+    assert refusal.withhold(names, opened=True) == (names, [])
+    assert refusal.withhold(["no_such_task"]) == (["no_such_task"], [])
+
+
+def test_withhold_reads_the_seal_not_the_stored_record(monkeypatch):
+    # A stored record that lags the catalogs (or is missing) must not let
+    # a task custody seals today run before stage D.
     monkeypatch.setattr(
-        refusal,
-        "splits",
-        lambda: {"a": "validation", "b": "acceptance", "c": "development"},
+        refusal, "CUSTODY", pathlib.Path("/nonexistent/custody.json")
     )
-    assert refusal.withhold(["a", "b", "c", "d"]) == (["a", "c", "d"], ["b"])
-    assert refusal.withhold(["a", "b"], opened=True) == (["a", "b"], [])
+    assert refusal.splits() == {}
+    _, held = refusal.withhold(list(refusal.catalog()))
+    assert set(held) == live()
 
 
 def test_measure_never_launches_an_acceptance_task(monkeypatch):
-    catalog = refusal.catalog()
-    placed = refusal.splits()
-    sealed = {n for n in catalog if placed.get(n) == "acceptance"}
+    sealed = live()
     assert sealed
     launched = []
 
@@ -367,19 +388,28 @@ def test_measure_never_launches_an_acceptance_task(monkeypatch):
 
 
 def test_a_single_acceptance_task_run_is_refused(tmp_path):
-    placed = refusal.splits()
-    name = next(n for n, s in placed.items() if s == "acceptance")
+    name = min(live())
     with pytest.raises(errors.InputError, match="sealed"):
         refusal.main(["--task", name, "--out", str(tmp_path / "r.json")])
 
 
 def test_the_budget_docs_state_the_table_counts_of_the_code():
+    # `tables()` leaves out every table custody seals for stage D, so the
+    # counts the docs state are those left of each source.
     tasks_count = sum(len(ids) for ids in quality.TASKS.values())
     extra = len(refusal.EXTRA)
-    total = len(compliance.tables())
-    assert total == tasks_count + extra
+    found = compliance.tables()
+    total = len(found)
+    kept = {s: sum(t[0] == s for t in found) for s in ("quality", "refusal")}
+    assert total == kept["quality"] + kept["refusal"]
+    assert kept["quality"] <= tasks_count and kept["refusal"] <= extra
+    sealed = custody.sealed()
+    assert not [t for t in found if compliance.locate(*t) in sealed]
     text = " ".join(compliance.__doc__.split())
-    assert f"{tasks_count} and {extra}, {total} in all" in text
+    assert (
+        f"{kept['quality']} of {tasks_count} and {kept['refusal']} of "
+        f"{extra}, {total} in all"
+    ) in text
     source = " ".join(
         pathlib.Path(compliance.__file__).read_text(encoding="utf-8").split()
     )
@@ -387,9 +417,11 @@ def test_the_budget_docs_state_the_table_counts_of_the_code():
     least = acceptance.floor("budget_compliance_min").minimum(alpha)
     passes = math.ceil(least / total)
     assert (
-        f"{total} ({tasks_count} + {extra}); the floor needs {least} runs, "
-        f"so ceil({least} / {total}) = {passes} full passes"
+        f"{total} ({kept['quality']} + {kept['refusal']}, the sealed tables "
+        f"left out); the floor needs {least} runs, so ceil({least} / "
+        f"{total}) = {passes} full passes"
     ) in source.replace("# ", "")
+    assert passes <= compliance.PASSES
 
 
 def test_settling_on_a_preparation_overrun_shrinks_only_the_elastic_parts():

@@ -29,6 +29,7 @@ from benchmarks.evidence import reading
 from benchmarks.evidence import refusal
 from benchmarks.evidence import reproducibility
 from benchmarks.evidence import snippets
+from benchmarks.evidence.budget import practice
 from benchmarks.sota import scmle_runner
 from scmle.contracts import errors
 import scmle.evaluation.coverage
@@ -478,13 +479,13 @@ def test_the_c6_data_today_come_from_one_development_seed():
     assert {(p["seed"], p["rows"]) for p in measured} == {(7, 600)}
 
 
-def compliance(practice, real):
+def compliance(counted, real):
     """A budget document with the given practice and real counts."""
     good, runs = real
     return {
-        "settings": budget.settings(),
-        "practicerule": budget.OLDRULE,
-        "compliance": {"hits": practice[0], "trials": practice[1]},
+        "settings": practice.settings(),
+        "practicerule": practice.OLDRULE,
+        "compliance": {"hits": counted[0], "trials": counted[1]},
         "resume": {"identical": 3, "trials": 3},
         "real": {"hits": good, "trials": runs, "refused": 0, "runs": []},
     }
@@ -493,10 +494,10 @@ def compliance(practice, real):
 def test_the_seeded_runs_are_practice_and_decide_nothing():
     # Enforces docs/preregistration/c7.md:29.
     # Enforces docs/preregistration/c7.md:89-91.
-    assert budget.RUNS_MAX == 400
+    assert practice.RUNS_MAX == 400
     runs = stored("budget.json")["compliance"]["runs"]
-    assert [r["seed"] for r in runs] == list(range(budget.RUNS_MAX))
-    assert stored("budget.json")["practicerule"] == budget.OLDRULE
+    assert [r["seed"] for r in runs] == list(range(practice.RUNS_MAX))
+    assert stored("budget.json")["practicerule"] == practice.OLDRULE
     least = acceptance.load()[budget.VARIABLE].rule.minimum(
         acceptance.load()["alpha"].value
     )

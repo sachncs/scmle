@@ -9,6 +9,7 @@ from benchmarks.evidence import budget
 from benchmarks.evidence import custody
 from benchmarks.evidence import quality
 from benchmarks.evidence import refusal
+from benchmarks.evidence.budget import practice
 from scmle.contracts import errors
 
 
@@ -35,7 +36,7 @@ def test_a_sealed_table_is_refused_before_it_runs():
         t for t in every() if budget.locate(*t) in custody.sealed()
     )
     with pytest.raises(errors.InputError):
-        budget.attempt(0, source, ident, budget.ROOT, 0.0)
+        budget.attempt(0, source, ident, practice.ROOT, 0.0)
 
 
 def test_stored_runs_on_sealed_tables_are_reported():

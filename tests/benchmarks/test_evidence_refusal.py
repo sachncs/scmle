@@ -282,6 +282,15 @@ def test_every_openml_table_is_pinned_and_none_is_a_listed_copy():
     assert all(reason for reason in refusal.COPIES.values())
 
 
+def test_no_copy_of_the_sealed_hold_out_is_pinned_or_read():
+    # The leakage set and the catalog both drop `SEALED`, so a pin of one
+    # would be stale; without one `fetch` refuses it, cached or not.
+    assert not set(refusal.SEALED) & set(refusal.PINS)
+    for identifier in refusal.SEALED:
+        with pytest.raises(errors.InputError, match="pin|not cached"):
+            refusal.fetch(identifier)
+
+
 def test_a_table_whose_file_differs_from_its_pin_is_refused(monkeypatch):
     identifier = next(i for i in refusal.EXTRA if refusal.cached(i))
     monkeypatch.setitem(refusal.PINS, identifier, "0" * 64)
