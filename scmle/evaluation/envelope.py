@@ -196,10 +196,11 @@ def require(temporary: Path | None) -> Path:
         `temporary`.
 
     Raises:
-        RuntimeError: If no temporary file was created.
+        errors.ScmleError: If no temporary file was created (an internal
+            defect).
     """
     if temporary is None:
-        raise RuntimeError("temporary report was not created")
+        raise errors.ScmleError("temporary report was not created")
     return temporary
 
 

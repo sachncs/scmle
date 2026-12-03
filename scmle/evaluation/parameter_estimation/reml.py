@@ -501,7 +501,7 @@ def vet(
         )
     status = getattr(optimizer_result, "status", None)
     if isinstance(status, bool) or not isinstance(status, (int, numpy.integer)):
-        raise ValueError("REML optimizer returned an invalid status")
+        raise errors.InputError("REML optimizer returned an invalid status")
     iterations = getattr(optimizer_result, "nit", None)
     evaluations = getattr(optimizer_result, "nfev", None)
     if (
@@ -512,7 +512,7 @@ def vet(
         or not isinstance(evaluations, (int, numpy.integer))
         or evaluations < 0
     ):
-        raise ValueError(
+        raise errors.InputError(
             "REML optimizer returned invalid iteration diagnostics"
         )
     point = numpy.asarray(getattr(optimizer_result, "x", ()), dtype=float)
@@ -522,7 +522,9 @@ def vet(
         )
     for value, bounds in zip(point, log_bounds, strict=True):
         if value < bounds[0] or value > bounds[1]:
-            raise ValueError("REML optimizer returned out-of-bounds components")
+            raise errors.InputError(
+                "REML optimizer returned out-of-bounds components"
+            )
     objective = float(getattr(optimizer_result, "fun", float("nan")))
     if not math.isfinite(objective):
         raise errors.InputError("REML optimizer returned an invalid objective")

@@ -391,8 +391,9 @@ class Baseline:
             entries; and the violations.
 
         Raises:
-            RuntimeError: If an observation that construction guarantees is
-                missing (defensive; not reachable for validated runs).
+            errors.ScmleError: If an observation that construction guarantees
+                is missing (an internal defect; not reachable for validated
+                runs).
             ValueError: If the run covers different operations from the
                 baseline.
         """
@@ -490,15 +491,16 @@ class Baseline:
             the first reference run; empty if none does.
 
         Raises:
-            RuntimeError: If an observation that construction guarantees is
-                missing (defensive; not reachable for validated runs).
+            errors.ScmleError: If an observation that construction guarantees
+                is missing (an internal defect; not reachable for validated
+                runs).
         """
         violations: list[str] = []
         for operation in sorted(expected, key=lambda item: item.value):
             baseline_observation = self.runs[0].observation(operation)
             current_observation = current.observation(operation)
             if baseline_observation is None or current_observation is None:
-                raise RuntimeError(
+                raise errors.ScmleError(
                     "validated sample-count observation disappeared: "
                     f"{operation.value}"
                 )
@@ -524,12 +526,13 @@ class Baseline:
             ``peak_memory_gb`` entries, and the violations of the operation.
 
         Raises:
-            RuntimeError: If an observation that construction guarantees is
-                missing (defensive; not reachable for validated runs).
+            errors.ScmleError: If an observation that construction guarantees
+                is missing (an internal defect; not reachable for validated
+                runs).
         """
         current_observation = current.observation(operation)
         if current_observation is None:
-            raise RuntimeError(
+            raise errors.ScmleError(
                 "validated performance observation disappeared: "
                 f"{operation.value}"
             )
@@ -537,7 +540,7 @@ class Baseline:
             run.observation(operation) for run in self.runs
         ]
         if any(observation is None for observation in reference_observations):
-            raise RuntimeError(
+            raise errors.ScmleError(
                 f"validated baseline observation disappeared: {operation.value}"
             )
         reference_times = [

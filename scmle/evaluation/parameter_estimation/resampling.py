@@ -69,7 +69,7 @@ def rerun(
         dtype=float,
     )
     if estimate.shape != numpy.asarray(coefficients).shape:
-        raise ValueError(
+        raise errors.InputError(
             "bootstrap replicate returned an unexpected parameter shape"
         )
     if not numpy.isfinite(estimate).all():

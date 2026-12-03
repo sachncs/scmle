@@ -4,6 +4,7 @@ import hashlib
 import json
 from typing import NoReturn
 
+from scmle.contracts import errors
 from scmle.contracts import reliability
 from scmle.data.readers import incremental
 import scmle.governance.reliability
@@ -71,7 +72,7 @@ class Interruptions(workspace.Workspace):
         """Checks that a checkpoint cannot be bound to a different source.
 
         Binds a checkpoint of one source to another source identity and
-        records whether `ValueError` was raised; the checkpoint is also
+        records whether `errors.InputError` was raised; the checkpoint is also
         written to ``stale-checkpoint.json`` under the root. The run-state
         artifact is a fixed statement.
 
@@ -84,7 +85,7 @@ class Interruptions(workspace.Workspace):
         rejected = False
         try:
             checkpoint.bind("source-current")
-        except ValueError:
+        except errors.InputError:
             # handled: expected bind rejection recorded as rejected=True
             # evidence
             rejected = True

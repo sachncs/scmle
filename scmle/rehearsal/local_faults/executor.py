@@ -34,10 +34,10 @@ class Executor(
             each once.
 
         Raises:
-            RuntimeError: If the scenario's handler raises any exception.
-            TypeError: If `scenario` is not a `Contingency`.
-            ValueError: If the evidence types produced differ from those the
-                plan requires or repeat.
+            errors.ReliabilityError: If the scenario's handler raises any
+                exception, or the evidence types produced differ from those
+                the plan requires or repeat.
+            errors.KindError: If `scenario` is not a `Contingency`.
         """
         if not isinstance(scenario, reliability.Contingency):
             raise errors.KindError("scenario must be Contingency")
@@ -64,7 +64,7 @@ class Executor(
         try:
             artifacts = handlers[scenario]()
         except Exception as error:
-            raise RuntimeError(
+            raise errors.ReliabilityError(
                 f"local fault scenario failed: {scenario.value}"
             ) from error
         expected = next(
@@ -74,7 +74,7 @@ class Executor(
         )
         names = tuple(item.kind for item in artifacts)
         if set(names) != set(expected) or len(names) != len(set(names)):
-            raise ValueError(
+            raise errors.ReliabilityError(
                 f"scenario {scenario.value} returned evidence {names}; "
                 f"expected {expected}"
             )

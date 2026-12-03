@@ -5,6 +5,7 @@ from typing import Any
 import numpy
 import pandas
 
+from scmle.contracts import errors
 from scmle.evaluation import diagnostics
 
 MAX_INTERACTION_FEATURES = 10
@@ -24,13 +25,13 @@ def rank(item: dict[str, object]) -> tuple[float, tuple[str, ...]]:
         ascending sorting puts the strongest term first.
 
     Raises:
-        TypeError: If the strength is not a number or the features
+        errors.KindError: If the strength is not a number or the features
             are not a list.
     """
     score = item["mean_absolute_interaction"]
     features = item["features"]
     if not isinstance(score, (int, float)) or not isinstance(features, list):
-        raise TypeError("interaction term has an invalid shape")
+        raise errors.KindError("interaction term has an invalid shape")
     return (-float(score), tuple(str(value) for value in features))
 
 

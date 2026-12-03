@@ -71,14 +71,14 @@ def parse(payload: object, max_records: int) -> Inquiry:
         expects, if given.
 
     Raises:
-        ValueError: If the body has unknown fields or no records.
+        errors.InputError: If the body has unknown fields or no records.
         OverflowError: If it holds more than `max_records` records.
         MismatchError: If it names an unsupported schema version.
-        TypeError: If the body is not an object, the records are not a list
-            of objects, or the expected digest is not text.
+        errors.KindError: If the body is not an object, the records are not
+            a list of objects, or the expected digest is not text.
     """
     if not isinstance(payload, dict):
-        raise TypeError("the request body must be a JSON object")
+        raise errors.KindError("the request body must be a JSON object")
     version = payload.get("schema_version", SCHEMA_VERSION)
     if version not in SUPPORTED_VERSIONS:
         raise MismatchError(
@@ -89,19 +89,19 @@ def parse(payload: object, max_records: int) -> Inquiry:
         set(payload) - {"schema_version", "records", "expected_schema_digest"}
     )
     if unknown:
-        raise ValueError(f"unknown request fields: {unknown}")
+        raise errors.InputError(f"unknown request fields: {unknown}")
     records = payload.get("records")
     if not isinstance(records, list):
-        raise TypeError("'records' must be a list")
+        raise errors.KindError("'records' must be a list")
     if not records:
-        raise ValueError("records must not be empty")
+        raise errors.InputError("records must not be empty")
     if len(records) > max_records:
         raise OverflowError(f"request contains more than {max_records} records")
     if not all(isinstance(record, dict) for record in records):
-        raise TypeError("every record must be an object")
+        raise errors.KindError("every record must be an object")
     expected = payload.get("expected_schema_digest")
     if expected is not None and not isinstance(expected, str):
-        raise TypeError("'expected_schema_digest' must be text")
+        raise errors.KindError("'expected_schema_digest' must be text")
     return Inquiry(records, str(version), expected)
 
 

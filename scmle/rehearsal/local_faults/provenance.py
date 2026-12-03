@@ -2,6 +2,7 @@
 
 import dataclasses
 
+from scmle.contracts import errors
 from scmle.contracts import lineage
 from scmle.contracts import reliability
 from scmle.data.readers import incremental
@@ -123,7 +124,7 @@ class Provenance(workspace.Workspace):
         """Adds a lineage edge to a missing node and records the rejection.
 
         The graph holds one raw-source node; an edge to an absent node is
-        added and `ValueError` is expected. The release-block and audit
+        added and `errors.InputError` is expected. The release-block and audit
         artifacts are fixed statements.
 
         Returns:
@@ -137,7 +138,7 @@ class Provenance(workspace.Workspace):
         rejected = False
         try:
             graph.connect(lineage.Edge("raw", "curation", "produced"))
-        except ValueError:
+        except errors.InputError:
             # handled: expected lineage rejection recorded in lineage_gap
             # evidence
             rejected = True
@@ -168,7 +169,7 @@ class Provenance(workspace.Workspace):
         """Validates a signed rejected approval and records the refusal.
 
         Builds and signs a reviewer approval whose decision is rejected and
-        checks it against its own target; `ValueError` is expected. No
+        checks it against its own target; `errors.InputError` is expected. No
         registry or alias is involved.
 
         Returns:
@@ -191,7 +192,7 @@ class Provenance(workspace.Workspace):
             approval.validate(
                 "local-model", 1, "bundle-digest", signing_key="local-key"
             )
-        except ValueError:
+        except errors.InputError:
             # handled: expected approval refusal recorded in approval_rejection
             # evidence
             rejected = True
@@ -222,8 +223,8 @@ class Provenance(workspace.Workspace):
         """Registers a snapshot, then one with the same id and other data.
 
         The second registration in an in-memory source registry is expected
-        to raise `ValueError`; the outcome is recorded. The lineage artifact
-        is a fixed statement.
+        to raise `errors.InputError`; the outcome is recorded. The lineage
+        artifact is a fixed statement.
 
         Returns:
             The three evidence artifacts, in order: snapshot digest change,
@@ -247,7 +248,7 @@ class Provenance(workspace.Workspace):
         rejected = False
         try:
             registry.register(changed)
-        except ValueError:
+        except errors.InputError:
             # handled: expected snapshot conflict recorded in run_invalidation
             # evidence
             rejected = True

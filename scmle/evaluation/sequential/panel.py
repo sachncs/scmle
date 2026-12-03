@@ -298,7 +298,7 @@ def tabulate(
     for subject_index, subject in enumerate(subject_values):
         first = indexed.loc[(subject, period_values[0])]
         if isinstance(first, pandas.DataFrame):
-            raise ValueError("subject-time index is not unique")
+            raise errors.InputError("subject-time index is not unique")
         baseline[subject_index] = first[
             list(estimand.baseline_covariates)
         ].to_numpy(dtype=float)

@@ -7,6 +7,7 @@ import numpy
 from scipy import optimize
 from scipy import special
 
+from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation.config import Config
 from scmle.evaluation.parameter_estimation.weighting import aipw
 from scmle.evaluation.parameter_estimation.weighting import dispersion
@@ -171,7 +172,9 @@ def reference_cross_fitted_aipw_ate(
     """
     fold_assignments = numpy.asarray(inputs["fold_assignments"], dtype=int)
     if len(fold_assignments) != len(values):
-        raise ValueError("cross-fitting reference fold assignments are invalid")
+        raise errors.InputError(
+            "cross-fitting reference fold assignments are invalid"
+        )
     reference_scores = numpy.empty(len(values), dtype=float)
     fold_records = []
     for fold in range(policy.folds):
