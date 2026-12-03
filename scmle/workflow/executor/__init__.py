@@ -47,7 +47,8 @@ leaves a consistent record and a new one continues from it.
 The package splits the executor by concern: `status` (run and step
 states and the run's transition table), `failures` (errors), `context`
 (what a handler sees), `records` (run ids and the run's `Bucket`), `leases`
-(leases and fenced writes), `steps` (one step and its retries), `approvals`,
+(leases and fenced writes), `heartbeat` (lease renewal while steps
+run), `steps` (one step and its retries), `approvals`,
 `loop` (the run loop) and `runs` (`Executor`).
 """
 

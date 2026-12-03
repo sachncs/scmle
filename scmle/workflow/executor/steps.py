@@ -9,7 +9,7 @@ from scmle.contracts import errors
 from scmle.runtime import retry
 from scmle.workflow import definition
 from scmle.workflow.executor import context
-from scmle.workflow.executor import leases
+from scmle.workflow.executor import heartbeat
 from scmle.workflow.executor import records
 from scmle.workflow.executor import status
 
@@ -59,7 +59,7 @@ def done(
     )
 
 
-class Steps(leases.Leases):
+class Steps(heartbeat.Heartbeat):
     """Runs one step with its retries and records what it did."""
 
     def key(

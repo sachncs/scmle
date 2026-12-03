@@ -1,11 +1,8 @@
 """Run leases with fencing tokens, and the writes they fence (CON-1)."""
 
-from collections.abc import Generator
 from collections.abc import Mapping
-import contextlib
 import json
 import logging
-import threading
 from typing import Any
 import uuid
 
@@ -276,44 +273,6 @@ class Leases(records.Records):
         finally:
             self.fences.pop(run_id, None)
             self.tokens().pop(run_id, None)
-
-    @contextlib.contextmanager
-    def pulse(self, run_id: str) -> Generator[None, None, None]:
-        """Keeps the run's lease renewed by a heartbeat while steps run.
-
-        Args:
-            run_id: The run.
-
-        Yields:
-            None, while the heartbeat runs; it stops on exit.
-        """
-        stop = threading.Event()
-        heartbeat = threading.Thread(
-            target=self.beat, args=(run_id, stop), daemon=True
-        )
-        heartbeat.start()
-        try:
-            yield
-        finally:
-            stop.set()
-            heartbeat.join()
-
-    def beat(self, run_id: str, stop: threading.Event) -> None:
-        """Renews the lease every third of its validity until `stop` is set.
-
-        A failed renewal is logged and ends the heartbeat; the next write
-        under the run then refuses (`hold`), so a lost lease never writes.
-
-        Args:
-            run_id: The run.
-            stop: Set when the run's steps are done.
-        """
-        while not stop.wait(self.tenure / 3):
-            try:
-                self.renew(run_id)
-            except failures.EvictionError:
-                LOGGER.warning("WARNING run %s: the lease was lost", run_id)
-                return
 
     def scan(self) -> list[str]:
         """Lists the runs of this workflow whose lease is valid.

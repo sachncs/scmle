@@ -319,42 +319,44 @@ def confine(item: Any) -> interface.Stage:
     if issubclass(kind, Confined):
         return kind() if isinstance(item, type) else item
     name = engine.recorded(kind)
-    namespace: dict[str, Any] = {
+    # The declared product and its sealed class (`sealing`), when declared.
+    declared = (
+        {}
+        if kind.makes is None
+        else {"declared": kind.makes, "makes": sealing(kind.makes, name)}
+    )
+    namespace = {
         "__module__": kind.__module__,
         "__qualname__": kind.__qualname__,
         "__doc__": kind.__doc__,
         "recorded": name,
+        **declared,
     }
-    if kind.makes is not None:
-        namespace["declared"] = kind.makes
-        namespace["makes"] = sealing(kind.makes, name)
     confined: type[interface.Stage] = types.new_class(
         kind.__name__, (Confined, kind), {}, lambda body: body.update(namespace)
     )
     if isinstance(item, type):
         return confined()
     stage: interface.Stage = object.__new__(confined)
-    for field, value in state(item).items():
-        setattr(stage, field, value)
+    transfer(item, stage)
     return stage
 
 
-def state(item: object) -> dict[str, Any]:
-    """The attributes an enrolled stage instance holds.
+def transfer(item: object, stage: object) -> None:
+    """Copies the attributes an enrolled stage instance holds onto another.
 
     Args:
         item: The instance.
-
-    Returns:
-        Its instance dictionary and every slot it has set, by name.
+        stage: The confined copy; it receives the item's instance
+            dictionary and every slot the item has set, by name.
     """
-    held = dict(getattr(item, "__dict__", {}))
+    for field, value in getattr(item, "__dict__", {}).items():
+        setattr(stage, field, value)
     for kind in type(item).__mro__:
         slots = kind.__dict__.get("__slots__", ())
         for name in (slots,) if isinstance(slots, str) else slots:
             if name not in ("__dict__", "__weakref__") and hasattr(item, name):
-                held[name] = getattr(item, name)
-    return held
+                setattr(stage, name, getattr(item, name))
 
 
 def sequence() -> tuple[interface.Stage, ...]:

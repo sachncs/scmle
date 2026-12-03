@@ -38,7 +38,8 @@ set is treated as spent and `C` stays sealed):
   carries an HMAC-SHA256 signature. An entry whose signature does not match,
   an unsigned entry, or an entry filed under another key is refused as
   altered.
-* An unreadable entry is refused.
+* An unreadable entry, or one that is not a JSON object of text fields
+  naming its run, is refused.
 * An entry that is missing while its mirror or the journal records the key is
   refused as removed.
 * A mirror that disagrees with its entry is refused.
@@ -150,6 +151,26 @@ def store(environ: Mapping[str, str] | None = None) -> Path:
     return base / "scmle" / NAME
 
 
+def decode(loaded: object) -> dict[str, str] | None:
+    """The entry read from a record, when it is a JSON object of text fields.
+
+    Args:
+        loaded: The parsed JSON of a record.
+
+    Returns:
+        The fields, or None when the record is not an object of text fields
+        (the caller refuses it as unreadable, failing closed).
+    """
+    if not isinstance(loaded, dict):
+        return None
+    fields = {}
+    for name, value in loaded.items():
+        if not isinstance(value, str):
+            return None
+        fields[str(name)] = value
+    return fields
+
+
 class Register:
     """The record, in the register and its mirror, of one confirmation set."""
 
@@ -188,13 +209,13 @@ class Register:
         self.detail = dict(detail or {})
         self.secret = signing.keying(secret)
 
-    def body(self) -> dict[str, Any]:
+    def body(self) -> dict[str, str]:
         """Builds the entry this run writes, signed when a key is set.
 
         Returns:
             The entry's fields, with `signature` when a key is set.
         """
-        fields: dict[str, Any] = {
+        fields = {
             **self.detail,
             "key": self.digest,
             "run": self.run,
@@ -308,30 +329,29 @@ class Register:
                     return True
         return False
 
-    def read(self, path: Path) -> tuple[dict[str, Any] | None, str | None]:
+    def read(self, path: Path) -> tuple[dict[str, str] | None, str | None]:
         """Reads and verifies one copy of the entry.
 
         Args:
             path: The register entry or its mirror.
 
         Returns:
-            The entry and None, or None and why it is refused.
+            The entry and None, or None and why it is refused. An entry is
+            a JSON object of text fields naming its `run`; anything else is
+            refused as unreadable.
         """
         try:
-            fields = json.loads(path.read_text(encoding="utf-8"))
-            owner = fields["run"]
-        except (
-            OSError,
-            UnicodeError,
-            json.JSONDecodeError,
-            KeyError,
-            TypeError,
-        ):
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
             # handled: an unreadable record fails closed (the set is spent)
+            loaded = None
+        fields = decode(loaded)
+        if fields is None or "run" not in fields:
             return None, (
                 f"the confirmation set record {path} is unreadable; "
                 "the set is treated as spent"
             )
+        owner = fields["run"]
         signature = fields.get("signature")
         payload = {k: v for k, v in fields.items() if k != "signature"}
         if fields.get("key", self.digest) != self.digest:
