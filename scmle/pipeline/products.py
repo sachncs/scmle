@@ -28,7 +28,12 @@ There are two kinds, and every product is one of them:
 Both kinds are digested by the canonical JSON of what they hold, measured
 durations and host readings left out (`untimed`), so two clean runs on the
 same input name the same digests. A kept product with a field that has no
-JSON form (a fitted model) is digested by its pickled bytes instead.
+JSON form (a fitted model) is digested by its pickled bytes instead. A
+reason a run gave for work it skipped to keep its time budget quotes the
+seconds it estimated and had left; a kept product keeps that message for
+its reports, but its digest holds only the message's wording with every
+figure masked (`settle`), so the digest names which work was skipped and
+why, not how loaded the host was.
 """
 
 import abc
@@ -38,6 +43,7 @@ import io
 import json
 import pathlib
 import pickle  # nosec B403 -- for PicklingError only
+import re
 from typing import Self
 from typing import TypeVar
 
@@ -78,6 +84,17 @@ configured limit that shares a name (the specification's `latency`) loses
 nothing: every stage record carries the configuration hash, and a record
 of another configuration is refused before any digest is compared
 (`archive.Archive.read`)."""
+FIGURE = re.compile(r"\d+(?:\.\d+)?")
+"""A number in a message: masked in the digest of a skip reason (`mask`).
+
+Not a tuned threshold: the figures a budget skip quotes (seconds needed,
+seconds left, seconds reserved, rows timed) are readings of the clock and
+of the host, so they vary between two clean runs on the same input."""
+MASK = "#"
+"""What every figure of a skip reason is replaced with in a digest."""
+SKIPPED = "skipped"
+"""The status of a trial that never started (`experiments.Termination`),
+whose `error` is a skip reason."""
 JSON = b"{"
 """The first byte of a kept product written as JSON (`Kept.record`); an
 envelope starts with `envelope.MAGIC` instead."""
@@ -154,6 +171,47 @@ def canonize(value: object) -> str:
         default=str,
     )
     return digest(text.encode("utf-8"))
+
+
+def mask(text: str) -> str:
+    """The stable code of a skip reason: its wording, figures masked.
+
+    Args:
+        text: The human message, such as "needs about 0.2 s but 0.0 s
+            remain before the run's end".
+
+    Returns:
+        The message with every number replaced by `MASK` ("needs about # s
+        but # s remain before the run's end").
+    """
+    return FIGURE.sub(MASK, text)
+
+
+def settle(value: object) -> object:
+    """Replaces every skip reason by its stable code (`mask`), at any depth.
+
+    A skip reason is the `reason` of a skipped-work entry (a mapping with
+    `work` and `reason`, as `journal.Journal.forgo` writes it) and the
+    `error` of a trial whose status is `SKIPPED`.
+
+    Args:
+        value: JSON-ready data.
+
+    Returns:
+        The data with each skip reason masked; everything else as it was.
+    """
+    if isinstance(value, list | tuple):
+        return [settle(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    settled = {key: settle(item) for key, item in value.items()}
+    reason = settled.get("reason")
+    if "work" in settled and isinstance(reason, str):
+        settled["reason"] = mask(reason)
+    error = settled.get("error")
+    if settled.get("status") == SKIPPED and isinstance(error, str):
+        settled["error"] = mask(error)
+    return settled
 
 
 def require(value: T | None, name: str) -> T:
@@ -321,11 +379,11 @@ class Kept(Product):
                 form.
 
         Returns:
-            The digest of the summary (durations and readings left out),
-            else of `fallback`.
+            The digest of the summary (durations and readings left out,
+            skip reasons masked by `settle`), else of `fallback`.
         """
         try:
-            return canonize(self.summary())
+            return canonize(settle(self.summary()))
         except errors.KindError:
             # handled: a fitted model has no JSON form; its bytes name it
             return digest(fallback)

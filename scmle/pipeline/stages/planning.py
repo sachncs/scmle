@@ -3,6 +3,7 @@
 import dataclasses
 import logging
 from typing import ClassVar
+from typing import Self
 
 from scmle.contracts import capabilities
 from scmle.contracts import errors
@@ -11,9 +12,9 @@ from scmle.contracts import tasks
 from scmle.pipeline import engine
 from scmle.pipeline import kinds
 from scmle.pipeline import products
-from scmle.pipeline import recommendations
 from scmle.pipeline import roster
 import scmle.pipeline.planner
+import scmle.pipeline.recommendations
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import interface
 from scmle.pipeline.stages import profiling
@@ -193,7 +194,7 @@ def requisition(
 
 def advise(
     board: engine.Board,
-) -> tuple[recommendations.Recommendation, ...]:
+) -> tuple[scmle.pipeline.recommendations.Recommendation, ...]:
     """Derives the recommendations for the user.
 
     Args:
@@ -202,7 +203,7 @@ def advise(
     Returns:
         The recommendations (kept on the board by `Blueprint.apply`).
     """
-    return recommendations.recommend(
+    return scmle.pipeline.recommendations.recommend(
         board.get(profiling.Partition).profile,
         board.services.spec,
     )
@@ -212,32 +213,161 @@ def advise(
 class Blueprint(products.Kept):
     """The execution plan, the advice for the user and the capabilities.
 
+    The capabilities are kept as what planning added to the run's registry
+    (the extension-only keys it accepted) and the digest of the registry it
+    checked the plan against, so the blueprint has a JSON form and a
+    keyless resume restores it without unpickling (`record`, `rebuild`).
+
     Attributes:
         plan: The execution plan.
         recommendations: The advice derived from the profile.
-        registry: The capabilities, with the refusals planning
-            recorded.
+        extensions: The keys planning registered as extension-only, in
+            plan order.
+        registry: The digest of the capability registry planning checked
+            (its canonical JSON; the bound environment is not part of it).
     """
 
     plan: experiments.Plan | None
-    recommendations: tuple[recommendations.Recommendation, ...]
-    registry: capabilities.Registry
+    recommendations: tuple[scmle.pipeline.recommendations.Recommendation, ...]
+    extensions: tuple[capabilities.Coordinate, ...]
+    registry: str
+
+    @classmethod
+    def make(
+        cls,
+        plan: experiments.Plan | None,
+        advice: tuple[scmle.pipeline.recommendations.Recommendation, ...],
+        registry: capabilities.Registry,
+        extensions: tuple[capabilities.Coordinate, ...],
+    ) -> Self:
+        """Makes the blueprint of a plan checked against a registry.
+
+        Args:
+            plan: The execution plan.
+            advice: The recommendations.
+            registry: The capabilities, with planning's extensions.
+            extensions: The keys planning registered as extension-only.
+
+        Returns:
+            The blueprint, naming the registry by its digest.
+        """
+        return cls(plan, advice, extensions, fingerprint(registry))
+
+    def settle(self, registry: capabilities.Registry) -> str | None:
+        """Registers the extensions, then checks the registry is planning's.
+
+        Args:
+            registry: The run's capabilities; changed in place.
+
+        Returns:
+            Why the registry differs from the one the plan was checked
+            against, or None when it is the same.
+        """
+        for key in self.extensions:
+            if registry.records.get(key) is None:
+                registry.register(roster.describe(key))
+        found = fingerprint(registry)
+        if found != self.registry:
+            return (
+                f"the capability registry (digest {found[:12]}) differs "
+                f"from the one the plan was checked against "
+                f"({self.registry[:12]}); run planning again"
+            )
+        return None
 
     def apply(self, board: object) -> None:
-        """Sets the capabilities on the run's services and holds the plan.
+        """Adds the extensions to the run's capabilities and holds the plan.
 
         Args:
             board: The run's board.
 
         Raises:
             KindError: If `board` is not a run's board.
+            ConfigError: If the run's capability registry is not the one
+                the plan was checked against (a resume with another one).
         """
         if not isinstance(board, engine.Board):
             raise errors.KindError("a blueprint applies to a run's board")
-        board.services = dataclasses.replace(
-            board.services, capabilities=self.registry
-        )
+        reason = self.settle(board.services.capabilities)
+        if reason is not None:
+            raise errors.ConfigError(reason)
         super().apply(board)
+
+    def record(self) -> object:
+        """The JSON form `rebuild` makes the blueprint again from.
+
+        Returns:
+            The plan, the recommendations, the extension keys and the
+            registry digest, as their records write them.
+        """
+        return {
+            "plan": None if self.plan is None else self.plan.to_dict(),
+            "recommendations": [r.to_dict() for r in self.recommendations],
+            "extensions": [key.to_dict() for key in self.extensions],
+            "registry": self.registry,
+        }
+
+    @classmethod
+    def rebuild(cls, record: object) -> Self | None:
+        """Makes the blueprint again from its `record`, unpickling nothing.
+
+        Args:
+            record: What `record` returned, parsed from JSON.
+
+        Returns:
+            The blueprint, or None when `record` is not one.
+        """
+        if not isinstance(record, dict):
+            return None
+        plan = record["plan"]
+        return cls(
+            None if plan is None else experiments.Plan.from_dict(plan),
+            tuple(
+                scmle.pipeline.recommendations.Recommendation(
+                    str(r["topic"]), str(r["message"]), str(r["setting"])
+                )
+                for r in record["recommendations"]
+            ),
+            tuple(locate(key) for key in record["extensions"]),
+            str(record["registry"]),
+        )
+
+
+def fingerprint(registry: capabilities.Registry) -> str:
+    """The digest of a capability registry, its bound environment left out.
+
+    Args:
+        registry: The capabilities.
+
+    Returns:
+        The hex SHA-256 digest of its canonical JSON.
+    """
+    return products.digest(registry.canonize().encode("utf-8"))
+
+
+def locate(record: dict[str, str]) -> capabilities.Coordinate:
+    """Parses a capability key from the JSON its `to_dict` writes.
+
+    Args:
+        record: The key's fields, by name.
+
+    Returns:
+        The key.
+
+    Raises:
+        KeyError: If a field is missing.
+        ValueError: If a field is not one of its axis's values.
+    """
+    return capabilities.Coordinate(
+        modality=capabilities.Modality(record["modality"]),
+        task=tasks.Task(record["task"]),
+        family=str(record["family"]),
+        evaluation=capabilities.Evaluation(record["evaluation"]),
+        uncertainty=capabilities.Uncertainty(record["uncertainty"]),
+        fairness=capabilities.Fairness(record["fairness"]),
+        explainability=capabilities.Explainability(record["explainability"]),
+        inference=capabilities.Inference(record["inference"]),
+    )
 
 
 class Planning(interface.Stage):
@@ -277,11 +407,14 @@ class Planning(interface.Stage):
             board: The run's board, holding the profile, task and manifest.
 
         Returns:
-            The blueprint: the plan, the advice and the capabilities.
+            The blueprint: the plan, the advice, the keys planning added
+            to the capabilities and the digest of the registry it checked.
         """
         observe(board)
-        plan = devise(board)
         registry = board.services.capabilities
+        before = set(registry.records)
+        plan = devise(board)
+        extensions = tuple(key for key in registry.records if key not in before)
         board.journal.write("execution_plan.json", plan.to_dict())
         board.journal.write("capability_registry.json", registry.to_dict())
         board.journal.write(
@@ -298,4 +431,4 @@ class Planning(interface.Stage):
             f"{len(advice)} recommendation(s) for the user",
             ("diagnostics/recommendations.json",),
         )
-        return Blueprint(plan, advice, registry)
+        return Blueprint.make(plan, advice, registry, extensions)

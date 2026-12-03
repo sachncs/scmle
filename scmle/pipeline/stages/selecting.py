@@ -3,6 +3,7 @@
 import dataclasses
 from typing import Any
 from typing import ClassVar
+from typing import Self
 
 import scmle.assurance.framing.claim
 from scmle.contracts import errors
@@ -61,10 +62,14 @@ class Choice(products.Kept):
         super().apply(board)
 
     def summary(self) -> object:
-        """Every field in its JSON form, the refits by trial id only.
+        """Every field in its JSON form but the refits.
 
-        A refit is a fitted model with no JSON form; naming it by its
-        trial keeps the choice from being digested by its pickled bytes.
+        A refit is a fitted model with no JSON form, and a cache: the
+        final evaluation refits the selected pipeline when it finds none
+        (`assessment`). Whether one was made depends on the serving limits
+        and on the time left, so it is no part of the digest; naming the
+        choice by what it holds keeps it from being digested by pickled
+        bytes and lets a keyless resume rebuild it (`rebuild`).
 
         Returns:
             The fields; the digest leaves out durations and readings.
@@ -74,12 +79,63 @@ class Choice(products.Kept):
         """
         return {
             "selected": products.describe(self.selected),
-            "refits": sorted(self.refits),
             "front": products.describe(self.front),
             "ledger": products.describe(self.ledger),
             "outcomes": [d.to_dict() for d in self.outcomes],
             "skipped": products.describe(self.skipped),
         }
+
+    def record(self) -> object | None:
+        """The JSON form `rebuild` makes the choice again from.
+
+        Returns:
+            The selected trial, the front, the decisions and the skipped
+            work as their records write them, the refits left out; None
+            while a charter run's confirmation is still pending, which
+            holds the exploration rows and has no JSON form (the choice is
+            then only kept signed, and a keyless resume selects again).
+        """
+        if self.ledger is not None:
+            return None
+        return {
+            "selected": (
+                None if self.selected is None else self.selected.to_dict()
+            ),
+            "front": products.describe(self.front),
+            "outcomes": [d.to_dict() for d in self.outcomes],
+            "skipped": self.skipped,
+        }
+
+    @classmethod
+    def rebuild(cls, record: object) -> Self | None:
+        """Makes the choice again from its `record`, unpickling nothing.
+
+        The rebuilt choice holds no refits; the final evaluation fits the
+        selected pipeline again.
+
+        Args:
+            record: What `record` returned, parsed from JSON.
+
+        Returns:
+            The choice, or None when `record` is not one.
+        """
+        if not isinstance(record, dict):
+            return None
+        selected = record["selected"]
+        front = record["front"]
+        return cls(
+            None if selected is None else experiments.Trial.load(selected),
+            {},
+            None if front is None else [dict(row) for row in front],
+            None,
+            [
+                experiments.Decision(
+                    d["technique"], experiments.Edict(d["action"]), d["reason"]
+                )
+                for d in record["outcomes"]
+            ],
+            [dict(s) for s in record["skipped"]],
+        )
 
 
 @dataclasses.dataclass(frozen=True)

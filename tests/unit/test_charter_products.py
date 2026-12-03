@@ -361,11 +361,13 @@ def test_planning_returns_the_blueprint_without_applying_it(monkeypatch):
     made = planning.Planning().execute(board)
     assert made.plan is plan
     assert made.recommendations == advice
-    assert made.registry is board.services.capabilities
+    assert made.registry == planning.fingerprint(board.services.capabilities)
     assert board.find(planning.Blueprint) is None
     returned = planning.Planning().execute(board)
     assert returned.plan is plan
     assert board.find(planning.Blueprint) is None
     returned.apply(board)
     assert board.get(planning.Blueprint) is returned
-    assert board.services.capabilities is returned.registry
+    assert planning.fingerprint(board.services.capabilities) == (
+        returned.registry
+    )

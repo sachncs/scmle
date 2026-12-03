@@ -23,8 +23,13 @@ from scmle.contracts import signing
 from scmle.pipeline import products
 from scmle.pipeline.stages import packaging
 from scmle.pipeline.stages import planning
+from scmle.pipeline.stages import selecting
 
 KEY = "a test signing key that is long enough"
+
+
+class Pending:
+    """Stands in for a pending confirmation, which has no JSON form."""
 
 
 @pytest.fixture
@@ -60,7 +65,7 @@ def blueprint(disk):
         candidates=("logistic_regression",),
         budget=300,
     )
-    return planning.Blueprint(plan, (), registry)
+    return planning.Blueprint.make(plan, (), registry, ())
 
 
 @pytest.mark.parametrize("fixture", ["keyed", "keyless"])
@@ -87,9 +92,7 @@ def test_a_keyed_blueprint_still_loads_from_its_envelope(keyed, tmp_path):
     made = blueprint(412.25)
     digest = made.save(path)
     loaded = planning.Blueprint.load(path, digest)
-    assert loaded is not None
-    assert loaded.plan == made.plan
-    assert loaded.registry.environment.disk == pytest.approx(412.25)
+    assert loaded == made
 
 
 @pytest.mark.parametrize(
@@ -223,11 +226,12 @@ def test_with_no_key_an_unsigned_pickle_is_still_never_unpickled(
 def test_a_product_without_a_json_form_is_pickled_and_not_resumed_keyless(
     keyless, tmp_path
 ):
-    path = tmp_path / "03-planning.product"
-    made = blueprint(412.25)
+    path = tmp_path / "05-selectstage.product"
+    # a charter run's pending confirmation holds rows: no JSON form
+    made = selecting.Choice(None, {}, None, Pending(), [], [])
     digest = made.save(path)
     assert path.read_bytes().startswith(envelope.MAGIC)
-    assert planning.Blueprint.load(path, digest) is None
+    assert selecting.Choice.load(path, digest) is None
 
 
 def test_describe_refuses_what_has_no_json_form():

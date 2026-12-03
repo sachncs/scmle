@@ -1,5 +1,6 @@
 """Training and selection products have a JSON form free of fitted models."""
 
+import dataclasses
 import json
 
 from scmle.contracts import experiments
@@ -64,9 +65,12 @@ def choice(refit):
     )
 
 
-def test_a_choice_is_digested_by_its_refit_ids_not_their_bytes():
+def test_a_choice_is_digested_without_its_refits():
+    # a refit is a cache the final evaluation remakes, made or not by the
+    # time left, so neither its bytes nor its id name the choice
     summary = choice(Fitted()).summary()
-    assert summary["refits"] == ["trial_001"]
+    assert "refits" not in summary
     first = products.canonize(choice(Fitted()).summary())
     second = products.canonize(choice(Fitted()).summary())
-    assert first == second
+    unfitted = dataclasses.replace(choice(Fitted()), refits={})
+    assert first == second == products.canonize(unfitted.summary())
