@@ -163,7 +163,7 @@ def test_the_vault_seals_in_process_only_when_asked_not_to_use_one():
     process = sealed.Vault(sealed.Journal(), process=True)
     try:
         real = process.seal("C", frame, target, (4, 5, 6))
-        assert isinstance(real.locked, vault.SealedTestSet)
+        assert isinstance(real.locked, vault.Vault)
         assert process.level == sealed.VAULT_LEVEL
         real.commit("c", "l")
         features, labels = real.open(
@@ -194,7 +194,7 @@ def test_a_partial_binding_is_not_enough_for_a_committed_set():
 
 
 def test_the_vault_token_has_32_hex_digits_and_close_ends_the_process():
-    locked = vault.SealedTestSet(
+    locked = vault.Vault(
         pandas.DataFrame({"a": [1.0]}), pandas.Series([1]), (0,)
     )
     assert len(locked.token) == 32 and int(locked.token, 16) >= 0
@@ -204,7 +204,7 @@ def test_the_vault_token_has_32_hex_digits_and_close_ends_the_process():
 
 
 def test_vault_refusals_are_whole_messages():
-    locked = vault.SealedTestSet(
+    locked = vault.Vault(
         pandas.DataFrame({"a": [1.0]}), pandas.Series([1]), (0,)
     )
     try:
@@ -224,7 +224,7 @@ def test_vault_refusals_are_whole_messages():
 
 
 def test_a_vault_that_is_gone_says_so_in_full():
-    locked = vault.SealedTestSet(
+    locked = vault.Vault(
         pandas.DataFrame({"a": [1.0]}), pandas.Series([1]), (0,)
     )
     locked.process.kill()

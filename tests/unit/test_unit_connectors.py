@@ -539,7 +539,7 @@ def factory(rows=(1, 2, 3)):
 
 
 def test_a_database_connector_reads_pages_and_detects_changes():
-    connector = database.DbApiConnector(
+    connector = database.Database(
         "sqlite://mem", "select a from t order by a", factory(), NO_RETRY
     )
     assert connector.schema().serialize() == {
@@ -554,7 +554,7 @@ def test_a_database_connector_reads_pages_and_detects_changes():
     second = connector.read(first.checkpoint, limit=2)
     assert second.rows == ((3,),)
     assert not second.more
-    changed = database.DbApiConnector(
+    changed = database.Database(
         "sqlite://mem",
         "select a from t order by a",
         factory((1, 5, 3)),
@@ -563,7 +563,7 @@ def test_a_database_connector_reads_pages_and_detects_changes():
     with pytest.raises(failure.CheckpointError) as raised:
         changed.read(first.checkpoint)
     assert raised.value.code == "source_changed"
-    shrunk = database.DbApiConnector(
+    shrunk = database.Database(
         "sqlite://mem", "select a from t order by a", factory((1,)), NO_RETRY
     )
     with pytest.raises(failure.CheckpointError) as raised:
@@ -573,18 +573,18 @@ def test_a_database_connector_reads_pages_and_detects_changes():
 
 def test_a_database_connector_validates_its_configuration():
     with pytest.raises(failure.SchemeError):
-        database.DbApiConnector("pg://x", "select 1", factory())
+        database.Database("pg://x", "select 1", factory())
     with pytest.raises(errors.InputError, match="query"):
-        database.DbApiConnector("dbapi://x", " ", factory())
+        database.Database("dbapi://x", " ", factory())
     with pytest.raises(errors.KindError, match="callable"):
-        database.DbApiConnector("dbapi://x", "select 1", None)
+        database.Database("dbapi://x", "select 1", None)
     with pytest.raises(failure.ConnectorError):
-        database.DbApiConnector("dbapi://x", "delete from t", factory())
+        database.Database("dbapi://x", "delete from t", factory())
     with pytest.raises(failure.ConnectorError):
-        database.DbApiConnector(
+        database.Database(
             "dbapi://x", "select 1", factory(), probe="drop table t"
         )
-    loose = database.DbApiConnector(
+    loose = database.Database(
         "dbapi://x", "delete from t", factory(), guarded=False
     )
     assert not loose.guarded
@@ -592,7 +592,7 @@ def test_a_database_connector_validates_its_configuration():
 
 
 def test_a_read_only_sqlite_session_refuses_writes():
-    connector = database.DbApiConnector(
+    connector = database.Database(
         "sqlite://mem", "select a from t", factory(), NO_RETRY
     )
     with (
@@ -600,7 +600,7 @@ def test_a_read_only_sqlite_session_refuses_writes():
         connector.session("insert into t values (9)"),
     ):
         pass
-    loose = database.DbApiConnector(
+    loose = database.Database(
         "sqlite://mem", "select a from t", factory(), NO_RETRY, guarded=False
     )
     with loose.session("insert into t values (9)"):
@@ -608,11 +608,11 @@ def test_a_read_only_sqlite_session_refuses_writes():
 
 
 def test_snapshot_tokens_digest_the_chosen_query():
-    plain = database.DbApiConnector("sqlite://m", "select a from t", factory())
+    plain = database.Database("sqlite://m", "select a from t", factory())
     hasher = hashlib.sha256()
     database.feed(hasher, [(1,), (2,), (3,)])
     assert plain.snapshot() == hasher.hexdigest()
-    counted = database.DbApiConnector(
+    counted = database.Database(
         "sqlite://m",
         "select a from t",
         factory(),
@@ -625,7 +625,7 @@ def test_snapshot_tokens_digest_the_chosen_query():
 
 
 def test_translate_reads_cursor_descriptions():
-    connector = database.DbApiConnector("dbapi://x", "select 1", factory())
+    connector = database.Database("dbapi://x", "select 1", factory())
     schema = connector.translate([("a", "INT"), ("b",), ("c", None)])
     assert schema.serialize()["columns"] == [
         {"name": "a", "type_name": "INT"},
@@ -733,7 +733,7 @@ def test_interpret_builds_schema_and_rows():
 
 
 def ranged(content, chunk=4, **kwargs):
-    return stream.StreamingObjectStoreConnector(
+    return stream.Stream(
         "s3://b/k.jsonl",
         lambda uri, start, end: content[start:end],
         lambda uri: len(content),
@@ -773,19 +773,19 @@ def test_a_stream_rejects_bad_objects_and_transports():
     with pytest.raises(failure.ConnectorError) as raised:
         ranged(b'{"a": 12345}\n', chunk=2, limit=3).read()
     assert raised.value.code == "record_too_large"
-    stalled = stream.StreamingObjectStoreConnector(
+    stalled = stream.Stream(
         "s3://b/k.jsonl", lambda u, s, e: b"", lambda u: 5, NO_RETRY
     )
     with pytest.raises(failure.ConnectorError) as raised:
         stalled.read()
     assert raised.value.code == "range_no_progress"
-    greedy = stream.StreamingObjectStoreConnector(
+    greedy = stream.Stream(
         "s3://b/k.jsonl", lambda u, s, e: b"x" * 10, lambda u: 5, NO_RETRY
     )
     with pytest.raises(failure.ConnectorError) as raised:
         greedy.fetch(0, 2)
     assert raised.value.details["received"] == 10
-    text = stream.StreamingObjectStoreConnector(
+    text = stream.Stream(
         "s3://b/k.jsonl", lambda u, s, e: "x", lambda u: 5, NO_RETRY
     )
     with pytest.raises(failure.ConnectorError) as raised:
@@ -795,7 +795,7 @@ def test_a_stream_rejects_bad_objects_and_transports():
 
 @pytest.mark.parametrize("size", [-1, True, 1.0, "5"])
 def test_a_stream_checks_the_object_size(size):
-    connector = stream.StreamingObjectStoreConnector(
+    connector = stream.Stream(
         "s3://b/k.jsonl", lambda u, s, e: b"", lambda u: size, NO_RETRY
     )
     with pytest.raises(failure.ConnectorError) as raised:
@@ -807,20 +807,16 @@ def test_a_stream_validates_its_configuration():
     reader = lambda u, s, e: b""  # noqa: E731
     size = lambda u: 0  # noqa: E731
     with pytest.raises(failure.SchemeError):
-        stream.StreamingObjectStoreConnector("file:///k.jsonl", reader, size)
+        stream.Stream("file:///k.jsonl", reader, size)
     with pytest.raises(failure.ConnectorError) as raised:
-        stream.StreamingObjectStoreConnector("s3://b/k.csv", reader, size)
+        stream.Stream("s3://b/k.csv", reader, size)
     assert raised.value.code == "unsupported_stream_format"
     with pytest.raises(errors.KindError, match="callable"):
-        stream.StreamingObjectStoreConnector("s3://b/k.ndjson", None, size)
+        stream.Stream("s3://b/k.ndjson", None, size)
     with pytest.raises(errors.InputError, match="chunk"):
-        stream.StreamingObjectStoreConnector(
-            "s3://b/k.jsonl", reader, size, chunk=0
-        )
+        stream.Stream("s3://b/k.jsonl", reader, size, chunk=0)
     with pytest.raises(errors.InputError, match="limit"):
-        stream.StreamingObjectStoreConnector(
-            "s3://b/k.jsonl", reader, size, limit=0
-        )
+        stream.Stream("s3://b/k.jsonl", reader, size, limit=0)
 
 
 def test_scan_stops_after_the_required_records():

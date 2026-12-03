@@ -100,7 +100,7 @@ def test_the_view_reaches_no_sealed_object_or_token():
             sealed.Locker
             | sealed.Vault
             | sealed.Journal
-            | scmle.assurance.custody.vault.SealedTestSet
+            | scmle.assurance.custody.vault.Vault
             | splitters.Lockbox,
         )
         for o in objects
@@ -152,7 +152,7 @@ def test_the_orchestrator_process_keeps_only_the_ids():
     built = build()
     outcome, vault = built.outcome, built.vault
     held = vault.sets["C"]
-    assert isinstance(held.locked, scmle.assurance.custody.vault.SealedTestSet)
+    assert isinstance(held.locked, scmle.assurance.custody.vault.Vault)
     assert not hasattr(held.locked, "features")
     assert not hasattr(held.locked, "target")
     assert held.ids == outcome.manifest.sets.confirmation

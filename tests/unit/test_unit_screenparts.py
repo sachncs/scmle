@@ -1010,14 +1010,14 @@ def test_a_run_with_a_cutoff_blocks_a_closing_date():
         rng.integers(1, 30, 200), unit="D"
     )
     names = ["x", "closed"]
-    report = screen.screen_table(
+    report = screen.vet(
         frame, "y", "classification", names, 0, cutoff="2020-01-01"
     )
     assert "closed" in [f.feature for f in report.blocking]
     assert report.gates[settings.DATED] is certificates.Authority.GATING
     assert report.ceilings[settings.DATED] == settings.LATE
     assert any("dated" in s for s in report.sentences())
-    plain = screen.screen_table(frame, "y", "classification", names, 0)
+    plain = screen.vet(frame, "y", "classification", names, 0)
     assert settings.DATED not in plain.gates
 
 

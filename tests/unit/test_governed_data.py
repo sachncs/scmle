@@ -18,7 +18,7 @@ CONTRACT = snapshot.Contract(
     "2",
     {"id": "int", "amount": "float", "region": "string"},
     max_age_seconds=7200,
-    key_columns=("id",),
+    keys=("id",),
 )
 CSV = "id,amount,region\n1,10.5,north\n2,20.0,south\n3,5.25,north\n"
 
@@ -114,7 +114,7 @@ def test_a_contract_is_validated():
             "name": "n",
             "schema_version": "1",
             "columns": {"a": "int"},
-            "key_columns": ("b",),
+            "keys": ("b",),
         },
         {
             "name": "n",

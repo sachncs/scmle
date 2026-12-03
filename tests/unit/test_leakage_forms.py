@@ -140,6 +140,6 @@ def test_the_run_screen_blocks_text_date_and_pair_leaks_together():
     frame["p"] = mask
     frame["q"] = mask ^ frame.y.to_numpy()
     names = [c for c in frame.columns if c != "y"]
-    report = screen.screen_table(frame, "y", CLS, names, 0)
+    report = screen.vet(frame, "y", CLS, names, 0)
     blocking = {f.feature for f in report.blocking}
     assert {"note", "closed_on", screen.pair("p", "q")} <= blocking

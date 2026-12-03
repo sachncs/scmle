@@ -19,8 +19,8 @@ def make_db(rows: int = 10) -> sqlite3.Connection:
     return db
 
 
-def connector(db: sqlite3.Connection, **kwargs) -> connectors.DbApiConnector:
-    return connectors.DbApiConnector(URI, QUERY, lambda: db, **kwargs)
+def connector(db: sqlite3.Connection, **kwargs) -> connectors.Database:
+    return connectors.Database(URI, QUERY, lambda: db, **kwargs)
 
 
 class Shared:
@@ -38,7 +38,7 @@ class Shared:
 
 def test_batches_are_disjoint_and_complete_on_static_data():
     db = make_db(10)
-    conn = connectors.DbApiConnector(URI, QUERY, lambda: Shared(db))
+    conn = connectors.Database(URI, QUERY, lambda: Shared(db))
     seen, checkpoint = [], None
     while True:
         batch = conn.read(checkpoint, limit=3)
@@ -60,7 +60,7 @@ def test_batches_are_disjoint_and_complete_on_static_data():
 )
 def test_change_before_the_offset_is_refused(mutation):
     db = make_db(10)
-    conn = connectors.DbApiConnector(URI, QUERY, lambda: Shared(db))
+    conn = connectors.Database(URI, QUERY, lambda: Shared(db))
     first = conn.read(None, limit=3)
     db.execute(mutation)
     db.commit()
@@ -71,7 +71,7 @@ def test_change_before_the_offset_is_refused(mutation):
 
 def test_rows_deleted_below_the_offset_are_refused():
     db = make_db(10)
-    conn = connectors.DbApiConnector(URI, QUERY, lambda: Shared(db))
+    conn = connectors.Database(URI, QUERY, lambda: Shared(db))
     first = conn.read(None, limit=8)
     db.execute("DELETE FROM t WHERE id >= 2")
     db.commit()
@@ -82,7 +82,7 @@ def test_rows_deleted_below_the_offset_are_refused():
 
 def test_snapshot_token_tracks_content():
     db = make_db(5)
-    conn = connectors.DbApiConnector(URI, QUERY, lambda: Shared(db))
+    conn = connectors.Database(URI, QUERY, lambda: Shared(db))
     before = conn.snapshot()
     assert conn.snapshot() == before
     db.execute("UPDATE t SET v = 7 WHERE id = 4")
@@ -92,7 +92,7 @@ def test_snapshot_token_tracks_content():
 
 def test_snapshot_query_is_the_token_source():
     db = make_db(5)
-    conn = connectors.DbApiConnector(
+    conn = connectors.Database(
         URI,
         QUERY,
         lambda: Shared(db),
@@ -123,7 +123,7 @@ def test_snapshot_query_is_the_token_source():
 )
 def test_write_statements_are_refused_at_construction(query):
     with pytest.raises(connectors.ConnectorError) as caught:
-        connectors.DbApiConnector(URI, query, make_db)
+        connectors.Database(URI, query, make_db)
     assert caught.value.code == "write_statement_refused"
 
 
@@ -140,7 +140,7 @@ def test_session_is_query_only(tmp_path):
     setup.execute("CREATE TABLE t (id INTEGER, v INTEGER)")
     setup.commit()
     setup.close()
-    conn = connectors.DbApiConnector(URI, QUERY, lambda: sqlite3.connect(path))
+    conn = connectors.Database(URI, QUERY, lambda: sqlite3.connect(path))
     with (
         conn.session("SELECT 1") as cursor,
         pytest.raises(sqlite3.OperationalError),
@@ -172,7 +172,7 @@ def test_read_only_statement_runs_before_the_query():
             return Wrapped()
 
     db = make_db(3)
-    conn = connectors.DbApiConnector(
+    conn = connectors.Database(
         URI,
         QUERY,
         lambda: Recording(db),

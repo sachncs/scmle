@@ -627,7 +627,7 @@ def predict(
         charter.
     """
     task = "classification" if classification else "regression"
-    report = screen.screen_table(
+    report = screen.vet(
         sample.frame,
         sample.target,
         task,

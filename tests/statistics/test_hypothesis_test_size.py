@@ -155,7 +155,7 @@ def test_permutation_p_values_match_scipy_on_the_same_null_draws():
         null = -numpy.asarray(result.null_distribution)
         expected = float(result.pvalue)
         assert abs(leakage.significance(observed, null) - expected) <= 1e-12
-        found = shift.permutation_p_value(observed, null)
+        found = shift.rank(observed, null)
         assert abs(found - expected) <= 1e-12
 
 
@@ -164,7 +164,7 @@ def test_permutation_p_values_are_valid_under_exchangeable_nulls():
     permutations = 99
     for name, function in {
         "leakage": leakage.significance,
-        "shift": shift.permutation_p_value,
+        "shift": shift.rank,
     }.items():
         rejected = 0
         for ignored in range(RUNS):

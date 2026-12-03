@@ -426,7 +426,7 @@ class Ledger(Journal):
             path,
             charter_hash=charter.digest,
             config=config,
-            alpha_confirm=charter.budget.confirmation.alpha_confirm,
+            alpha_confirm=charter.budget.confirmation.alpha,
             seed=charter.seed,
         )
 

@@ -545,21 +545,21 @@ class Features:
     """Numeric geometry features tied to an explicit CRS.
 
     Attributes:
-        feature_ids: Feature IDs, one per row of ``values``.
-        feature_names: Names of the columns of ``values``.
+        identifiers: Feature IDs, one per row of ``values``.
+        names: Names of the columns of ``values``.
         values: Row-major feature matrix of floats.
         crs: CRS in which the values are expressed.
     """
 
-    feature_ids: tuple[str, ...]
-    feature_names: tuple[str, ...]
+    identifiers: tuple[str, ...]
+    names: tuple[str, ...]
     values: tuple[tuple[float, ...], ...]
     crs: str
 
     @property
     def shape(self) -> tuple[int, int]:
         """The matrix shape as (number of geometries, number of features)."""
-        return (len(self.feature_ids), len(self.feature_names))
+        return (len(self.identifiers), len(self.names))
 
     def materialize(self) -> numpy.ndarray:
         """Returns a writable copy of the numeric feature matrix.

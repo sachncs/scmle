@@ -117,7 +117,7 @@ def test_the_rich_charter_moves_every_renamed_key():
     assert written["ingest"]["reconcile"]["tables"][0]["column"] == "order_id"
     assert written["budget"]["tolerances"][0]["detector"] == "leakage"
     assert written["uncertainty"]["confirmatory"] is True
-    assert charter.format_version == stored("charter")["format"]
+    assert charter.edition == stored("charter")["format"]
 
 
 def test_a_signed_version_one_charter_still_verifies(tmp_path):

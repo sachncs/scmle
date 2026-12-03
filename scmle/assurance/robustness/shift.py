@@ -75,7 +75,7 @@ class Status(enum.StrEnum):
     UNVERIFIABLE = "unverifiable"
 
 
-def permutation_p_value(observed: float, null: numpy.ndarray) -> float:
+def rank(observed: float, null: numpy.ndarray) -> float:
     """Computes ``(1 + #{null >= observed}) / (B + 1)``.
 
     A draw counts as at least as large as `observed` when it is within
@@ -286,7 +286,7 @@ def c2st(
     observed = float(metrics.roc_auc_score(held, scores))
     labels = None if strata is None else numpy.asarray(strata)[test]
     null = shuffle(held, labels, scores, rng, permutations)
-    p_value = permutation_p_value(observed, null)
+    p_value = rank(observed, null)
     auc, interval = delong(scores, held)
     fires = p_value <= alpha and interval[0] > 0.5 + delta
     return qualification.Check(
@@ -514,7 +514,7 @@ def distinguish(
     indicator = numpy.r_[numpy.ones(len(first)), numpy.zeros(len(second))]
     observed = float(mmds(kernel, indicator[:, None])[0])
     null = permute(kernel, indicator, labels, rng, permutations)
-    p_value = permutation_p_value(observed, null)
+    p_value = rank(observed, null)
     return qualification.Check(
         identifier=MMD_ID,
         null="exploration rows and the reference sample come "

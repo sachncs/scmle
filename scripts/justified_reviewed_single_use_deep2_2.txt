@@ -5,7 +5,7 @@ scmle/data/catalog/inspection.py dedupe single-use sibling of tally, describe an
 scmle/data/catalog/inspection.py extract single-use builds the canonical rows and schema that feed digest_value, so the content identity has one named definition; inlined it would put a nested comprehension into examine after its other evidence steps
 scmle/data/catalog/inspection.py tabulate single-use coerce already has six returns, so the four array-dimension returns here would break PLR0911; the 0-d, 1-d, 2-d and higher cases are one named step
 scmle/data/catalog/inspection.py coerce single-use dispatcher whose return contract and ValueError are documented and which examine calls once; inlined it would bury examine's frame-less branches under an isinstance chain
-scmle/data/catalog/inspection.py frame_for_mapping single-use coerce already has six returns, and the columns-versus-record rule with its equal-length ValueError is a separate documented step
+scmle/data/catalog/inspection.py assemble single-use coerce already has six returns, and the columns-versus-record rule with its equal-length ValueError is a separate documented step
 scmle/data/catalog/identity.py normalize single-use body carries the documented rule that a one-letter scheme before a colon is a Windows drive and so a path, which the Source validator should not repeat inside its field loop
 scmle/assurance/charter/contracts/specification.py peek single-use public reader called by cli and by tests/unit/test_charter_contracts and test_charter_rules_sealing_mutants, which assert the wrapped and bare charter forms
 scmle/assurance/charter/feasibility.py detect single-use public closed form named by six tests in test_charter_feasibility and test_charter_feasibility_mutants, including the n below 1 NaN case

@@ -56,7 +56,7 @@ class Finding:
         suspect: Significant and the bound exceeds the ceiling.
         complete: Whether all permutations were drawn.
         gate: Whether this suspicion may block: `gating` in a run's screen
-            (`screen_table`), `descriptive` when the caller gave no gates.
+            (`vet`), `descriptive` when the caller gave no gates.
     """
 
     feature: str

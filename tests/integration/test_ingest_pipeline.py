@@ -71,7 +71,7 @@ def build(path=None):
 
 
 def frame_of(db, table, order):
-    connector = connectors.DbApiConnector(
+    connector = connectors.Database(
         ingest_worlds.URI, f"SELECT * FROM {table} ORDER BY {order}", db.factory
     )
     return profile.untorn(connector, 100).frame

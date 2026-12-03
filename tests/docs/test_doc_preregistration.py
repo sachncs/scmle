@@ -66,11 +66,11 @@ def test_a_column_declared_outcome_blocks_whatever_its_statistics():
     # Pure noise: no statistic ties it to the label.
     frame["duration"] = rng.exponential(size=300)
     names = ["age", "duration"]
-    declared = screen.screen_table(
+    declared = screen.vet(
         frame, "y", "classification", names, 0, known={"duration": "outcome"}
     )
     assert [f.feature for f in declared.blocking] == ["duration"]
-    plain = screen.screen_table(frame, "y", "classification", names, 0)
+    plain = screen.vet(frame, "y", "classification", names, 0)
     assert plain.blocking == ()
 
 

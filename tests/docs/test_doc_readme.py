@@ -107,7 +107,7 @@ def test_titanic_boat_and_body_are_flagged_by_the_documented_mechanisms():
     Also enforces website/src/pages/docs/benchmarks.astro:773.
     """
     frame = pandas.read_csv(TITANIC)
-    report = screen.screen_table(
+    report = screen.vet(
         frame,
         "survived",
         "classification",

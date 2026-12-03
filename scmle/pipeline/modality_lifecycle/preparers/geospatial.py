@@ -192,8 +192,8 @@ class Geospatial(curators.Preparer):
         )
         prepared = dataset.prepare()
         return containers.Batch(
-            tuple(prepared.feature_ids),
-            prepared.feature_names,
+            tuple(prepared.identifiers),
+            prepared.names,
             prepared.materialize(),
         )
 

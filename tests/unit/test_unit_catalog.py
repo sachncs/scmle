@@ -205,15 +205,13 @@ def test_measure_returns_plain_integers():
 
 
 def test_a_named_series_becomes_a_one_column_frame():
-    frame, kind, shape = inspection.frame_for_pandas(
-        pandas.Series([1, 2], name="x")
-    )
+    frame, kind, shape = inspection.adopt(pandas.Series([1, 2], name="x"))
     assert list(frame.columns) == ["x"]
     assert (kind, shape) == ("pandas_series", (2, 1))
-    frame = inspection.frame_for_pandas(pandas.Series([1]))[0]
+    frame = inspection.adopt(pandas.Series([1]))[0]
     assert list(frame.columns) == ["value"]
     data = pandas.DataFrame({"a": [1]})
-    assert inspection.frame_for_pandas(data) == (
+    assert inspection.adopt(data) == (
         data,
         "pandas_dataframe",
         (1, 1),
@@ -239,17 +237,15 @@ def test_tabulate_reads_each_array_rank():
 
 
 def test_a_mapping_is_columns_when_every_value_is_a_sequence():
-    frame, kind, shape = inspection.frame_for_mapping(
-        {"a": [1, 2], "b": (3, 4)}
-    )
+    frame, kind, shape = inspection.assemble({"a": [1, 2], "b": (3, 4)})
     assert (kind, shape) == ("column_mapping", (2, 2))
     assert frame["b"].tolist() == [3, 4]
-    frame, kind, shape = inspection.frame_for_mapping({"a": [1], "b": 2})
+    frame, kind, shape = inspection.assemble({"a": [1], "b": 2})
     assert (kind, shape) == ("record_mapping", (1, 2))
-    kind, shape = inspection.frame_for_mapping({})[1:]
+    kind, shape = inspection.assemble({})[1:]
     assert (kind, shape) == ("record_mapping", (1, 0))
     with pytest.raises(errors.InputError, match="equal lengths"):
-        inspection.frame_for_mapping({"a": [1], "b": [1, 2]})
+        inspection.assemble({"a": [1], "b": [1, 2]})
 
 
 def test_coerce_routes_each_supported_form():

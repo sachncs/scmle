@@ -32,7 +32,7 @@ from scmle.data.modalities.geospatial.raster import AFFINE_TRANSFORM_LENGTH
 from scmle.data.modalities.geospatial.raster import RasterDecoder
 from scmle.data.modalities.geospatial.raster import Tile
 from scmle.data.modalities.geospatial.topology import MAX_PERMUTATIONS
-from scmle.data.modalities.geospatial.topology import permutation_p_value
+from scmle.data.modalities.geospatial.topology import permute
 
 __all__ = [
     "AFFINE_TRANSFORM_LENGTH",
@@ -62,7 +62,7 @@ __all__ = [
     "autocorrelate",
     "flatten",
     "identify",
-    "permutation_p_value",
+    "permute",
     "probe",
     "substitute",
     "timestamp",

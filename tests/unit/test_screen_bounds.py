@@ -31,7 +31,7 @@ def test_a_user_column_named_as_a_plant_is_screened_not_refused():
     # the probe names its plants apart and screens the user's column.
     frame = noise()
     features = ["leak_copy", "leak_duplicates", "x"]
-    report = screen.screen_table(frame, "y", "classification", features, 0)
+    report = screen.vet(frame, "y", "classification", features, 0)
     assert set(report.probe) == set(plants.KINDS)
     assert report.probe["leak_copy"]
     assert "leak_copy" not in {f.feature for f in report.suspects}
@@ -161,7 +161,7 @@ def test_a_wide_table_is_declined_before_proposing_with_the_reason(monkeypatch):
     monkeypatch.setattr(screen, "propose", refuse)
     frame = binary_table()
     names = [c for c in frame.columns if c != "y"]
-    report = screen.screen_table(
+    report = screen.vet(
         frame, "y", "classification", names, 0, time_budget_seconds=30
     )
     assert report.unchecked == tuple(names)
@@ -173,7 +173,7 @@ def test_a_wide_table_is_declined_before_proposing_with_the_reason(monkeypatch):
 def test_a_scan_that_fits_records_its_predicted_seconds():
     frame = noise()
     names = ["leak_copy", "leak_duplicates", "x"]
-    report = screen.screen_table(
+    report = screen.vet(
         frame, "y", "classification", names, 0, time_budget_seconds=900
     )
     assert report.unchecked == () and report.probe

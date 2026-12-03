@@ -294,7 +294,7 @@ def survey(
             config=online_fdr.Settings(
                 rule, charter.budget.exploration.initial
             ),
-            alpha_confirm=charter.budget.confirmation.alpha_confirm,
+            alpha_confirm=charter.budget.confirmation.alpha,
             seed=charter.seed,
         )
     else:
@@ -469,7 +469,7 @@ def finalise(
     classification = explored.classification
     classes = explored.classes
     withdrawal = explored.withdrawal
-    alpha = Fraction(charter.budget.confirmation.alpha_confirm)
+    alpha = Fraction(charter.budget.confirmation.alpha)
     confirmation = confirm.confirm(
         explored.ledger,
         source,

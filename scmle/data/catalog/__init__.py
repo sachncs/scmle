@@ -27,14 +27,14 @@ from scmle.data.catalog.identity import assay
 from scmle.data.catalog.identity import DIGEST_LENGTH
 from scmle.data.catalog.identity import normalize
 from scmle.data.catalog.identity import Source
+from scmle.data.catalog.inspection import adopt
+from scmle.data.catalog.inspection import assemble
 from scmle.data.catalog.inspection import coerce
 from scmle.data.catalog.inspection import dedupe
 from scmle.data.catalog.inspection import describe
 from scmle.data.catalog.inspection import examine
 from scmle.data.catalog.inspection import extract
 from scmle.data.catalog.inspection import fallback
-from scmle.data.catalog.inspection import frame_for_mapping
-from scmle.data.catalog.inspection import frame_for_pandas
 from scmle.data.catalog.inspection import MATRIX_DIMENSIONS
 from scmle.data.catalog.inspection import measure
 from scmle.data.catalog.inspection import Observation

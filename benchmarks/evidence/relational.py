@@ -8,7 +8,7 @@ refuses a file whose checksum differs.
 Every dataset is read twice, independently:
 
 * the product: SQLite through the product's read-only database connector
-  (`DbApiConnector` with the snapshot-checked `profile.untorn`), CSV through
+  (`Database` with the snapshot-checked `profile.untorn`), CSV through
   `read_table`, Stack Exchange XML through `pandas.read_xml` (the product has
   no XML reader); times stay as the source gives them (text or numbers) and
   are converted by the product's as-of view;
@@ -407,7 +407,7 @@ def product(dataset: Dataset, folder: Path, table: Table) -> pandas.DataFrame:
     """
     if dataset.form == "sqlite":
         query = f'SELECT * FROM "{table.name}" ORDER BY {table.order}'
-        connector = connectors.DbApiConnector(
+        connector = connectors.Database(
             f"sqlite://{dataset.name}",
             query,
             scmle.assurance.ingest.plan.opener(folder / dataset.files[0].name),

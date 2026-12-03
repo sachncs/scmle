@@ -131,7 +131,7 @@ def test_a_multiclass_copy_of_the_target_blocks_in_a_run_screen():
     frame = pandas.DataFrame({f"x{i}": rng.normal(size=300) for i in range(3)})
     frame["y"] = rng.choice(["a", "b", "c"], 300)
     frame["leak"] = frame["y"].map({"a": 0.0, "b": 1.0, "c": 2.0})
-    found = screen.screen_table(
+    found = screen.vet(
         frame, "y", "classification", ["x0", "x1", "x2", "leak"], 7
     )
     assert set(found.gates.values()) == {screen.certificates.Authority.GATING}
@@ -162,12 +162,12 @@ def saved(tmp_path_factory):
     return bundle, bundle.save(tmp_path_factory.mktemp("bundle") / "m")
 
 
-@pytest.mark.parametrize("earlier", [1, 2, 3, 4, 5, 6])
+@pytest.mark.parametrize("earlier", [1, 2, 3, 4, 5, 6, 7])
 def test_a_bundle_of_every_earlier_format_is_refused_with_retrain(
     saved, tmp_path, earlier
 ):
-    """Enforces docs/API_STABILITY.md:408-413."""
-    assert scmle.artifacts.bundle.BUNDLE_FORMAT == 7
+    """Enforces docs/API_STABILITY.md:408-414."""
+    assert scmle.artifacts.bundle.BUNDLE_FORMAT == 8
     directory = tmp_path / "earlier"
     shutil.copytree(saved[1], directory)
     path = directory / scmle.artifacts.bundle.MANIFEST_FILE
@@ -184,7 +184,7 @@ def test_a_bundle_of_every_earlier_format_is_refused_with_retrain(
 def test_a_member_naming_a_missing_class_is_refused_as_an_artifact_error(
     saved, tmp_path, monkeypatch
 ):
-    """Enforces docs/API_STABILITY.md:413-415."""
+    """Enforces docs/API_STABILITY.md:414-416."""
     bundle = saved[0]
     home = types.ModuleType("scmlehome")
     home.Thing = type("Thing", (), {"__module__": "scmlehome"})

@@ -104,7 +104,7 @@ def classify(value: Any) -> str:
     return type(value).__name__
 
 
-class StreamingObjectStoreConnector(adapter.Adapter):
+class Stream(adapter.Adapter):
     """Range-backed connector for bounded JSONL and NDJSON objects.
 
     The injected range reader uses half-open byte ranges ``[start, end)``.

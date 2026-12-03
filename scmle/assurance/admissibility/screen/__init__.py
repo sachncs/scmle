@@ -99,7 +99,7 @@ power: the more columns, the more permutations a rejection needs. A run
 without a charter has no custody, so the training rows are all the screen
 has; it says nothing about rows it never saw.
 
-In a run (`screen_table`) every suspect may block: a suspect is significant
+In a run (`vet`) every suspect may block: a suspect is significant
 after the Benjamini-Yekutieli step over permutation p-values, whose
 false-alarm control holds for any rows that can be shuffled within their
 groups or time blocks, and its effect bound exceeds the pre-registered
@@ -358,7 +358,7 @@ __all__ = [
 ]
 
 
-def screen_table(
+def vet(
     frame: pandas.DataFrame,
     target: str,
     task: str,
@@ -602,7 +602,7 @@ def fingerprint() -> str:
     The key of its certificate: `screen` and every function, class and
     constant of the package it reaches, the plants it is measured on and the
     certified settings (`trace.digest`). Run wiring the certificate
-    does not measure, such as `screen_table`, is outside the hash, so it can
+    does not measure, such as `vet`, is outside the hash, so it can
     change without staling the certificate.
 
     Returns:
@@ -721,7 +721,7 @@ def screen(
             whole.
         block_size: Consecutive rows per time block; exclusive with `groups`.
         gates: Gate status per mechanism; None means every mechanism is
-            descriptive. `screen_table` sets it from the probe.
+            descriptive. `vet` sets it from the probe.
         time_budget_seconds: Declared time budget; bounds the work through
             `allowance`. None means no cap beyond `MAX_PERMUTATIONS`.
         apart: Columns never counted in another column's rest (`rival`):

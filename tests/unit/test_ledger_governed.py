@@ -47,7 +47,7 @@ def test_count_discoveries_matches_the_ledger_on_the_same_data():
         None,
         charter_hash=charter.digest,
         config=config,
-        alpha_confirm=charter.budget.confirmation.alpha_confirm,
+        alpha_confirm=charter.budget.confirmation.alpha,
         seed=1,
     )
     results = explore.explore(ledger, features, target, plan)

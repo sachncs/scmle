@@ -111,7 +111,7 @@ def registration(
         "causal": spec.to_dict(),
         "strategy": plan.primary,
         "dag": None if dag is None else dag.digest(),
-        "alpha_confirm": str(error_budget.confirmation.alpha_confirm),
+        "alpha_confirm": str(error_budget.confirmation.alpha),
         "exploration_rows": exploration_rows,
     }
     return confirm.Commitment(

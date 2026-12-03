@@ -131,7 +131,7 @@ def load(db: Database, table: str, frame: pandas.DataFrame) -> None:
 TORN_KINDS = ("update_behind", "update_ahead", "insert", "delete")
 
 
-class MutatingConnector(connectors.DbApiConnector):
+class MutatingConnector(connectors.Database):
     """A connector that runs one mutation just before a chosen batch read."""
 
     def __init__(

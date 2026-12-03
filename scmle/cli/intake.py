@@ -332,7 +332,7 @@ class Charter(command.Command):
             report = feasibility.assess(
                 n_confirmation=int(args.rows * charter.sets.confirmation),
                 min_effect=charter.effect,
-                alpha=float(charter.budget.confirmation.alpha_confirm),
+                alpha=float(charter.budget.confirmation.alpha),
                 k_max=charter.quota,
                 power=charter.power,
             )

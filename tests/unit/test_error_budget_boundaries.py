@@ -79,15 +79,12 @@ def test_confirmation_alpha_is_open_at_both_ends_and_tight_inside():
         with pytest.raises(ValueError, match=message(text)):
             scmle.assurance.ledger.budget.Confirmation(bad)
     assert (
-        scmle.assurance.ledger.budget.Confirmation(
-            Fraction(1, 10**9)
-        ).alpha_confirm
-        > 0
+        scmle.assurance.ledger.budget.Confirmation(Fraction(1, 10**9)).alpha > 0
     )
     assert (
         scmle.assurance.ledger.budget.Confirmation(
             Fraction(10**9 - 1, 10**9)
-        ).alpha_confirm
+        ).alpha
         < 1
     )
 
@@ -257,7 +254,7 @@ def test_split_budget_accepts_the_smallest_positive_weight():
     parts = scmle.assurance.ledger.budget.apportion(
         make_budget(), {"a": Fraction(1, 10**9), "b": 1}
     )
-    assert parts["a"].confirmation.alpha_confirm > 0
+    assert parts["a"].confirmation.alpha > 0
 
 
 def test_split_budget_shares_are_exact_proportions_and_keep_order():
@@ -266,8 +263,8 @@ def test_split_budget_shares_are_exact_proportions_and_keep_order():
     )
     parts = scmle.assurance.ledger.budget.apportion(budget, {"z": 1, "a": 3})
     assert list(parts) == ["z", "a"]
-    assert parts["z"].confirmation.alpha_confirm == Fraction(1, 80)
-    assert parts["a"].confirmation.alpha_confirm == Fraction(3, 80)
+    assert parts["z"].confirmation.alpha == Fraction(1, 80)
+    assert parts["a"].confirmation.alpha == Fraction(3, 80)
     assert parts["z"].exploration.initial == Fraction(1, 40)
     assert parts["a"].exploration.wealth == Fraction(3, 4) * Fraction(9, 100)
     for part in parts.values():

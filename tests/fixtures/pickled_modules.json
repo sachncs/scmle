@@ -1,7 +1,8 @@
 {
-  "bundle_format": 7,
+  "bundle_format": 8,
   "modules": [
     "scmle.data.validation.columns",
-    "scmle.models.sklearn.trees"
+    "scmle.models.sklearn.trees",
+    "scmle.preparation.anonymity"
   ]
 }

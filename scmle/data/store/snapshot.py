@@ -106,14 +106,14 @@ class Contract:
         schema_version: Version label of the declared schema.
         columns: Expected column name to kind (see `KINDS`).
         max_age_seconds: Oldest acceptable data, or None for no limit.
-        key_columns: Columns that identify a row (for deduplication).
+        keys: Columns that identify a row (for deduplication).
     """
 
     name: str
     schema_version: str
     columns: Mapping[str, str]
     max_age_seconds: float | None = None
-    key_columns: tuple[str, ...] = ()
+    keys: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         """Validates the contract.
@@ -132,7 +132,7 @@ class Contract:
                 raise errors.ConfigError(
                     f"column {column!r}: kind must be one of {KINDS}"
                 )
-        missing = [c for c in self.key_columns if c not in self.columns]
+        missing = [c for c in self.keys if c not in self.columns]
         if missing:
             raise errors.ConfigError(f"key columns not in columns: {missing}")
         if self.max_age_seconds is not None and self.max_age_seconds <= 0:

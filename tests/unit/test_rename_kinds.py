@@ -20,6 +20,14 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MAPS = ROOT / "scripts" / "renames"
 LANES = ("data_assurance", "models", "pipeline", "rest")
+# The phase 6 close maps, which rename again some classes the lanes above
+# left their members in.
+CLOSES = (
+    "close_lanedata",
+    "close_lanemodels",
+    "close_lanepipeline",
+    "close_lanerest",
+)
 
 # Every verb a mapped function may take. A new function name has to be
 # here, so adding a word is a reviewed act and a noun or adjective cannot
@@ -383,14 +391,19 @@ def survey(lane: str, wanted: str) -> dict[str, Site]:
 
     A lane already applied names its definitions by their new names, so a
     definition that is gone under its old path is looked up under the path
-    the map gives it.
+    the map gives it, and then under the path the close maps give that.
     """
     found = {}
     mapping = entries(lane)
     for old, new in mapping.items():
         node, owner = locate(old)
         if node is None:
-            node, owner = locate(applied(old, mapping))
+            path = applied(old, mapping)
+            node, owner = locate(path)
+            for close in CLOSES if node is None else ():
+                path = applied(path, entries(close))
+            if node is None:
+                node, owner = locate(path)
         if kind(node) == wanted:
             found[old] = Site(new, node, owner)
     return found

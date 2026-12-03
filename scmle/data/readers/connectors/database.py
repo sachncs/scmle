@@ -114,7 +114,7 @@ def release(cursor: Any, connection: Any) -> None:
         connection.close()
 
 
-class DbApiConnector(adapter.Adapter):
+class Database(adapter.Adapter):
     """Connector for a query executed through an injected DB-API factory.
 
     The factory is called for each operation and must return a DB-API 2.0

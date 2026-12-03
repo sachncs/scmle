@@ -89,7 +89,7 @@ def test_a_registration_hashes_the_frozen_claim():
         "causal": spec.to_dict(),
         "strategy": "backdoor_aipw",
         "dag": graph().digest(),
-        "alpha_confirm": str(BUDGET.confirmation.alpha_confirm),
+        "alpha_confirm": str(BUDGET.confirmation.alpha),
         "exploration_rows": 120,
     }
     assert found.identifier == "causal_primary_theta_zero"

@@ -63,7 +63,7 @@ def test_identical_strings_are_encoded_once():
     first = model.transform(texts)
     again = model.transform(texts)
 
-    assert model.encoded_last_ == 0
+    assert model.encoded_ == 0
     assert first.shape == again.shape == (80, model.width_)
     numpy.testing.assert_allclose(first, again)
     assert numpy.allclose(first[0], first[1])

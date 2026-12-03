@@ -7,7 +7,7 @@ objects, once each, in sorted key order:
   the first of a repeated key wins, and outputs are written as canonical CSV
   under a key derived from the input key. The same inputs give the same
   output bytes.
-* **Deduplicated.** A row whose key (the contract's `key_columns`) was
+* **Deduplicated.** A row whose key (the contract's `keys`) was
   already processed, in this object or an earlier one, is dropped and
   counted. An object whose bytes equal an already processed object's is
   skipped as a duplicate upload.
@@ -252,8 +252,8 @@ class Processor:
         Raises:
             ConfigError: If the contract has no key columns.
         """
-        if not contract.key_columns:
-            raise errors.ConfigError("deduplication needs key_columns")
+        if not contract.keys:
+            raise errors.ConfigError("deduplication needs the contract keys")
         self.store = store
         self.contract = contract
         self.transform = transform
@@ -461,7 +461,7 @@ class Processor:
                 lambda: gate.run(frame, record, self.contract, self.stage).frame
             )
         keys = (
-            frame[list(self.contract.key_columns)]
+            frame[list(self.contract.keys)]
             .astype(str)
             .agg(SEPARATOR.join, axis=1)
         )

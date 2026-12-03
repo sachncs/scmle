@@ -328,20 +328,18 @@ def test_lint_rejects_unknown_rows_and_gates():
 
 
 def test_the_format_version_follows_the_optional_blocks():
-    assert make_charter().format_version == 2
-    assert make_charter(rules=rules.Procedure()).format_version == 3
-    assert make_charter(purpose=parts.NEW_ENTITY).format_version == 6
-    assert (
-        make_charter(uncertainty=uncertainty.Uncertainty()).format_version == 10
-    )
+    assert make_charter().edition == 2
+    assert make_charter(rules=rules.Procedure()).edition == 3
+    assert make_charter(purpose=parts.NEW_ENTITY).edition == 6
+    assert make_charter(uncertainty=uncertainty.Uncertainty()).edition == 10
     confirmatory = dataclasses.replace(
         uncertainty.Uncertainty(), confirmatory=True
     )
-    assert make_charter(uncertainty=confirmatory).format_version == 11
+    assert make_charter(uncertainty=confirmatory).edition == 11
     both = make_charter(
         rules=rules.Procedure(), purpose=parts.KNOWN_ENTITY_FUTURE
     )
-    assert both.format_version == 6
+    assert both.edition == 6
 
 
 def test_optional_blocks_serialise_only_when_set():

@@ -86,7 +86,7 @@ def main() -> None:
     serve(channel, token, rows)
 
 
-class SealedTestSet(splitters.Lockbox):
+class Vault(splitters.Lockbox):
     """The locked test set, held by a vault process.
 
     Attributes:

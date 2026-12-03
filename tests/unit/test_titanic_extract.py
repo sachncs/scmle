@@ -22,7 +22,7 @@ def frame():
 
 @pytest.fixture(scope="module")
 def report(frame):
-    return screen.screen_table(
+    return screen.vet(
         frame,
         "survived",
         "classification",

@@ -329,6 +329,9 @@ such as `output_dir`, now `directory`), `Modality`, `Curator`, `Modeler`,
 changed with them, as did `Bundle.export_onnx` (now `Bundle.export`);
 [RENAMES](RENAMES.md) lists every renamed member.
 
+The phase 6 close of `scmle/data` renamed the pinned field
+`snapshot.Contract.key_columns` to `snapshot.Contract.keys`, with no alias.
+
 Lane 3.5 then moved the configuration's attributes to their stored
 single-word names (`Config.data.time_column` is `Config.data.time`,
 `Config.config_hash()` is `Config.digest()`, ...) and the last compound
@@ -405,10 +408,11 @@ security, and operational evidence is complete.
 
 ## Bundle migration
 
-Bundle format 7 is the current format. The single-word class names of
-phase 6 (formats 5, 6 and 7), the package layering (format 4) and the class
-renames before it (format 3) changed the module path and class name stored
-in every bundle, so a bundle written by an earlier build (format 6 to 1)
+Bundle format 8 is the current format. The single-word class and attribute
+names of phase 6 (formats 5 to 8), the package layering (format 4) and the
+class renames before it (format 3) changed the module path, class name or
+attribute stored in every bundle, so a bundle written by an earlier build
+(format 7 to 1)
 cannot be loaded or migrated: `Bundle.load` refuses it
 with an error that says to retrain and save again. A bundle whose pickled
 members name a module or class this build does not have is refused the same

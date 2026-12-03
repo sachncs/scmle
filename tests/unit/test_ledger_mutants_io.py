@@ -689,7 +689,7 @@ def test_an_in_memory_governed_ledger_records_the_charter():
     )
     assert run.ledger.header["charter_hash"] == charter.digest
     assert run.ledger.header["alpha_confirm"] == str(
-        charter.budget.confirmation.alpha_confirm
+        charter.budget.confirmation.alpha
     )
     assert run.ledger.header["seed"] == charter.seed
 

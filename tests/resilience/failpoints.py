@@ -31,7 +31,7 @@ CONTRACT = snapshot.Contract(
     "orders",
     "2",
     {"id": "int", "amount": "float", "region": "string"},
-    key_columns=("id",),
+    keys=("id",),
 )
 REGIONS = ("north", "south", "east")
 OBJECT_COUNT = 4

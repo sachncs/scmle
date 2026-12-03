@@ -1098,7 +1098,7 @@ def test_geospatial_feature_preparation_preserves_crs_units():
 
     assert prepared.shape == (2, 9)
     assert prepared.crs == "EPSG:4326"
-    assert prepared.feature_ids == ("point", "line")
+    assert prepared.identifiers == ("point", "line")
     assert prepared.materialize()[1, 4:6].tolist() == [8.0, 6.0]
 
 

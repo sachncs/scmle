@@ -89,7 +89,7 @@ def test_exploration_spending_never_touches_the_confirmation_budget(
         for r in scmle.assurance.ledger.budget.Correction
     ]
     assert before == after
-    assert budget.confirmation.alpha_confirm == alpha
+    assert budget.confirmation.alpha == alpha
 
 
 @SETTINGS
@@ -108,7 +108,7 @@ def test_exploration_spending_never_touches_the_confirmation_budget(
 def test_split_shares_sum_exactly_and_stay_valid(alpha, wealth, weights):
     budget = budget_from(alpha, wealth)
     parts = scmle.assurance.ledger.budget.apportion(budget, weights)
-    assert sum(p.confirmation.alpha_confirm for p in parts.values()) == alpha
+    assert sum(p.confirmation.alpha for p in parts.values()) == alpha
     assert sum(p.exploration.initial for p in parts.values()) == wealth
     assert all(
         p.exploration.wealth <= p.exploration.initial for p in parts.values()

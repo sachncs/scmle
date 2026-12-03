@@ -382,7 +382,7 @@ def test_open_creates_then_reuses_and_rejects_a_different_charter(tmp_path):
     assert (tmp_path / scmle.assurance.ledger.ledger.FILE_NAME).exists()
     assert first.config.alpha == charter.budget.exploration.initial
     assert first.header["alpha_confirm"] == str(
-        charter.budget.confirmation.alpha_confirm
+        charter.budget.confirmation.alpha
     )
     assert first.header["guarantee"]["dependence"] == "arbitrary"
     again = scmle.assurance.ledger.ledger.Ledger.open(tmp_path, charter)

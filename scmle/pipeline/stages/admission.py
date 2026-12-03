@@ -98,7 +98,7 @@ class Admission(identification.Identification):
             rule=rule if subject is None else subject,
             reference=None if subject is None else rule,
             model=model,
-            alpha=float(charter.budget.confirmation.alpha_confirm),
+            alpha=float(charter.budget.confirmation.alpha),
             baseline_column=column,
             group_column=data.group,
             classes=classes,

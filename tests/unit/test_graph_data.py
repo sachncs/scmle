@@ -292,7 +292,7 @@ def test_inductive_split_is_deterministic_and_withholds_cross_partition_edges(
         partitions.get(edge.source) == partitions.get(edge.target)
         for edge in retained
     )
-    assert len(first.withheld_edges) == 2
+    assert len(first.withheld) == 2
 
 
 def test_feature_preparation_is_bounded_and_shift_fixture_is_observable(
@@ -317,7 +317,7 @@ def test_feature_preparation_is_bounded_and_shift_fixture_is_observable(
     baseline = prepare(unshifted, max_features=3)
 
     assert prepared.shape == (2, 3)
-    assert prepared.feature_names == ("x", "y", "out_degree")
+    assert prepared.names == ("x", "y", "out_degree")
     assert numpy.isfinite(prepared.materialize()).all()
     assert shifted_graph.identity != unshifted.identity
     assert baseline.materialize().shape == (3, 3)

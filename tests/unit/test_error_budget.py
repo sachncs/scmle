@@ -16,7 +16,7 @@ def make_budget(**overrides):
 
 def test_create_reads_decimals_exactly_as_written():
     budget = make_budget()
-    assert budget.confirmation.alpha_confirm == Fraction(1, 20)
+    assert budget.confirmation.alpha == Fraction(1, 20)
     assert budget.exploration.wealth == Fraction(1, 10)
     assert budget.exploration.initial == Fraction(1, 10)
     assert budget.permutations == scmle.assurance.ledger.budget.MIN_PERMUTATIONS
@@ -103,8 +103,8 @@ def test_split_budget_shares_sum_exactly_to_the_totals():
         budget, {"x": 1, "y": 2, "z": 0.5}
     )
     assert set(parts) == {"x", "y", "z"}
-    assert sum(p.confirmation.alpha_confirm for p in parts.values()) == (
-        budget.confirmation.alpha_confirm
+    assert sum(p.confirmation.alpha for p in parts.values()) == (
+        budget.confirmation.alpha
     )
     assert sum(p.exploration.wealth for p in parts.values()) == (
         budget.exploration.wealth

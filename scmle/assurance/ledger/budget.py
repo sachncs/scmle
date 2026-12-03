@@ -95,18 +95,18 @@ class Confirmation:
     """Level spent once on the confirmation set.
 
     Attributes:
-        alpha_confirm: Target FDR (or FWER) of the final claims, in (0, 1).
+        alpha: Target FDR (or FWER) of the final claims, in (0, 1).
     """
 
-    alpha_confirm: Fraction
+    alpha: Fraction
 
     def __post_init__(self) -> None:
         """Validates the level.
 
         Raises:
-            ValueError: If `alpha_confirm` is not strictly between 0 and 1.
+            ValueError: If `alpha` is not strictly between 0 and 1.
         """
-        if not 0 < self.alpha_confirm < 1:
+        if not 0 < self.alpha < 1:
             raise errors.InputError(
                 "alpha_confirm must be strictly between 0 and 1"
             )
@@ -278,9 +278,7 @@ class Alpha:
             strings.
         """
         return {
-            "confirmation": {
-                "alpha_confirm": str(self.confirmation.alpha_confirm)
-            },
+            "confirmation": {"alpha_confirm": str(self.confirmation.alpha)},
             "exploration": {
                 "initial": str(self.exploration.initial),
                 "wealth": str(self.exploration.wealth),
@@ -402,9 +400,7 @@ def apportion(budget: Alpha, weights: Mapping[str, Number]) -> dict[str, Alpha]:
         share = weight / total
         parts[name] = dataclasses.replace(
             budget,
-            confirmation=Confirmation(
-                budget.confirmation.alpha_confirm * share
-            ),
+            confirmation=Confirmation(budget.confirmation.alpha * share),
             exploration=Exploration(
                 initial=budget.exploration.initial * share,
                 wealth=budget.exploration.wealth * share,
@@ -453,7 +449,7 @@ def allot(budget: Alpha, n_survivors: int, rule: Correction) -> float:
     qualification.count(n_survivors, "n_survivors")
     if not isinstance(rule, Correction):
         raise errors.InputError("rule must be a Correction")
-    alpha = budget.confirmation.alpha_confirm
+    alpha = budget.confirmation.alpha
     if n_survivors == 0:
         return float(alpha)
     if rule is Correction.BY:

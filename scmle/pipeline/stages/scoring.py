@@ -144,7 +144,7 @@ def appraise(
         (numpy.asarray(pipeline.predict(features)) == positive).astype(float),
         (model.low, model.high),
         clusters=clusters,
-        alpha=float(charter.budget.confirmation.alpha_confirm),
+        alpha=float(charter.budget.confirmation.alpha),
         replicates=max(charter.budget.permutations, 500),
         seed=charter.seed,
     )

@@ -77,7 +77,7 @@ def test_the_probe_screens_plants_with_the_real_screens_settings(
     )
     features = ["x0", "x1", "leak"]
 
-    report = screen.screen_table(
+    report = screen.vet(
         frame,
         "y",
         "classification",
@@ -91,7 +91,7 @@ def test_the_probe_screens_plants_with_the_real_screens_settings(
     assert list(planted["features"]) == [*features, *plants.DEFECTS]
     assert planted["cfg"] == real["cfg"]
     assert planted["block_size"] == real["block_size"]
-    # One share of the budget covers both scans; `screen_table` applies it
+    # One share of the budget covers both scans; `vet` applies it
     # before each one, so neither is handed a budget of its own.
     budget = "time_budget_seconds"
     assert planted.get(budget) is real.get(budget) is None

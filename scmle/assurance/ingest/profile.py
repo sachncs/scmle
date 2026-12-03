@@ -6,7 +6,7 @@ the source, and rows are pulled only by `untorn`, which needs a total
 order and compares a snapshot token before and after the read. A read whose
 token or row count changed is rejected as torn.
 
-Honest limits. The token is only as good as the source: for a `DbApiConnector`
+Honest limits. The token is only as good as the source: for a `Database`
 without a `snapshot_query` it is a digest of the whole result (exact, but a
 full scan); a source that offers no token is read as `verified=False`.
 Read-only enforcement is a textual allow-list plus a query-only session, not a
@@ -102,7 +102,7 @@ class Sql:
             read_only_statement: Statement that puts the session in
                 query-only mode, or None to use the connector's default.
         """
-        self.connector = connectors.DbApiConnector(
+        self.connector = connectors.Database(
             uri,
             "SELECT 1",
             connection_factory,
@@ -506,7 +506,7 @@ def untorn(
     """Reads a source completely, rejecting a torn read.
 
     Args:
-        connector: Any connector; `DbApiConnector` also checks the rows before
+        connector: Any connector; `Database` also checks the rows before
             each batch offset (`source_changed`).
         batch_rows: Rows per batch.
         token: Snapshot-token callback. Defaults to the connector's

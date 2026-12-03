@@ -712,7 +712,7 @@ class Categorical(Family):
             ]
         )
 
-    def high_cardinality_transformer(
+    def compress(
         self, encoding: str, seed: int = 0
     ) -> pipeline.Pipeline | None:
         """Encoder for high-cardinality columns, or None for plain one-hot.

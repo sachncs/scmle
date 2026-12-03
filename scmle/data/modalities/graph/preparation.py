@@ -213,7 +213,7 @@ def induct(
         train_edges=tuple(retained[0]),
         validation_edges=tuple(retained[1]),
         test_edges=tuple(retained[2]),
-        withheld_edges=tuple(withheld),
+        withheld=tuple(withheld),
         seed=seed,
     )
 
@@ -322,8 +322,8 @@ def prepare(
     rows = [row[:width] for row in rows]
     names = names[:width]
     return Features(
-        node_ids=tuple(node.identifier for node in nodes),
-        feature_names=tuple(names),
+        identifiers=tuple(node.identifier for node in nodes),
+        names=tuple(names),
         values=featurize(rows, width, standardize=standardize),
         standardized=standardize,
     )

@@ -19,7 +19,7 @@ from scmle.data.modalities.geospatial.geometry import unpack
 MAX_PERMUTATIONS = 10_000
 
 
-def permutation_p_value(
+def permute(
     numeric: numpy.ndarray,
     edges: Sequence[tuple[int, int]],
     statistic: float,
@@ -232,9 +232,7 @@ class Topology:
                 str(error), {"code": "statistic_not_estimable"}
             ) from error
 
-        p_value = permutation_p_value(
-            numeric, edges, statistic, permutations, seed
-        )
+        p_value = permute(numeric, edges, statistic, permutations, seed)
         return Autocorrelation(
             features=len(self.features),
             neighbors=effective_neighbor_count,
@@ -300,8 +298,8 @@ class Topology:
                 {"code": "non_finite_features"},
             )
         return Features(
-            feature_ids=tuple(feature.identifier for feature in self.features),
-            feature_names=feature_names,
+            identifiers=tuple(feature.identifier for feature in self.features),
+            names=feature_names,
             values=tuple(
                 tuple(float(value) for value in row) for row in values
             ),

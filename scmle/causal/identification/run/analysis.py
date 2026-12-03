@@ -86,8 +86,8 @@ def alphas(error_budget: budget.Alpha) -> tuple[float, float]:
     """
     parts = budget.apportion(error_budget, battery.FALSIFY_WEIGHTS)
     return (
-        float(parts["estimate"].confirmation.alpha_confirm),
-        float(parts["falsify"].confirmation.alpha_confirm),
+        float(parts["estimate"].confirmation.alpha),
+        float(parts["falsify"].confirmation.alpha),
     )
 
 

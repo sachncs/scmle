@@ -406,7 +406,7 @@ def test_consistent_read_works_for_a_connector_without_a_query():
 def test_the_unordered_error_carries_the_message_and_uri():
     db = ingest_worlds.new_database("uo")
     db.execute("CREATE TABLE t (a INTEGER)")
-    connector = connectors.DbApiConnector(
+    connector = connectors.Database(
         "sqlite://ordered", "SELECT a FROM t", db.factory
     )
     with pytest.raises(connectors.ConnectorError) as caught:

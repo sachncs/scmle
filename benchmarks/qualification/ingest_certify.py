@@ -3,7 +3,7 @@
 Two detectors have certificates in `ingest_certificates.json`:
 
 * `ingest-torn-read` (`scmle.assurance.ingest.profile.untorn` with the
-  `DbApiConnector` batch check): `NOISY` worlds mutate a table between
+  `Database` batch check): `NOISY` worlds mutate a table between
   batches (an update behind the read position, one ahead of it, an insert, a
   delete; each kind equally often); `QUIET` worlds are static. Policy:
   recall Wilson lower bound at least 0.99, false-alarm upper bound at most
@@ -182,7 +182,7 @@ def torn_code() -> str:
         profile.untorn,
         profile.slurp,
         profile.deterministic,
-        connectors.DbApiConnector,
+        connectors.Database,
         connectors.feed,
     )
 

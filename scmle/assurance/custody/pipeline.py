@@ -81,7 +81,7 @@ def assess(
     return feasibility.assess(
         n_confirmation=n_rows,
         min_effect=charter.effect,
-        alpha=float(charter.budget.confirmation.alpha_confirm),
+        alpha=float(charter.budget.confirmation.alpha),
         k_max=charter.quota,
         power=charter.power,
         n_minority=minority,

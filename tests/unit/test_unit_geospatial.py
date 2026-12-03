@@ -551,9 +551,9 @@ def test_spatial_autocorrelation_validates_and_is_seeded():
 def test_permutation_p_value_counts_exceedances():
     values = numpy.array([1.0, 2.0, 3.0, 4.0])
     edges = [(0, 1), (2, 3)]
-    assert topology.permutation_p_value(values, edges, 0.0, 0, 0) is None
-    assert topology.permutation_p_value(values, edges, 0.0, 9, 0) == 1.0
-    assert topology.permutation_p_value(values, edges, 99.0, 9, 0) == 0.1
+    assert topology.permute(values, edges, 0.0, 0, 0) is None
+    assert topology.permute(values, edges, 0.0, 9, 0) == 1.0
+    assert topology.permute(values, edges, 99.0, 9, 0) == 0.1
 
 
 def test_prepare_features_lists_bounds_and_centroids():
@@ -562,7 +562,7 @@ def test_prepare_features_lists_bounds_and_centroids():
     )
     prepared = dataset.Dataset((line,), crs="X").prepare()
     assert prepared.values == ((0.0, 0.0, 2.0, 4.0, 2.0, 4.0, 1.0, 2.0, 4.0),)
-    assert prepared.feature_names[-1] == "coordinate_value_count"
+    assert prepared.names[-1] == "coordinate_value_count"
     assert prepared.crs == "X"
     with pytest.raises(geometry.GeometryError, match="CRS"):
         dataset.Dataset((line,)).prepare()

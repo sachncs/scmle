@@ -476,7 +476,7 @@ def test_induct_withholds_edges_between_partitions():
         + len(partition.validation_edges)
         + len(partition.test_edges)
     )
-    assert kept + len(partition.withheld_edges) == 9
+    assert kept + len(partition.withheld) == 9
     for retained in partition.train_edges:
         assert retained.source in partition.train_nodes
         assert retained.target in partition.train_nodes
@@ -527,7 +527,7 @@ def test_prepare_features_appends_degrees_and_truncates():
         edges=(edge("a", "b", weight=4),),
     )
     prepared = preparation.prepare(graph)
-    assert prepared.feature_names == (
+    assert prepared.names == (
         "feature_0",
         "out_degree",
         "in_degree",
@@ -537,9 +537,9 @@ def test_prepare_features_appends_degrees_and_truncates():
     assert prepared.shape == (2, 4)
     assert not prepared.standardized
     small = preparation.prepare(graph, max_nodes=1, max_features=2)
-    assert small.node_ids == ("a",)
+    assert small.identifiers == ("a",)
     assert small.values == ((1.0, 1.0),)
-    assert small.feature_names == ("feature_0", "out_degree")
+    assert small.names == ("feature_0", "out_degree")
     plain = preparation.prepare(graph, include_structural=False)
     assert plain.values == ((1.0,), (2.0,))
     matrix = plain.materialize()
@@ -547,7 +547,7 @@ def test_prepare_features_appends_degrees_and_truncates():
     assert plain.values[0] == (1.0,)
     bare = preparation.prepare(chain(("a", "b")), include_structural=False)
     assert bare.values == ((), ())
-    assert bare.feature_names == ()
+    assert bare.names == ()
     with pytest.raises(errors.InputError, match="at least one"):
         preparation.prepare(graph, max_nodes=0)
     with pytest.raises(errors.InputError, match="at least one"):

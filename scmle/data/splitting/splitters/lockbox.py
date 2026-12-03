@@ -2,7 +2,7 @@
 
 `Lockbox` is the interface every holder of test rows implements; `Resident`
 keeps the rows in this process. The sealed holder, which keeps them in a
-separate process, is `scmle.assurance.custody.vault.SealedTestSet`.
+separate process, is `scmle.assurance.custody.vault.Vault`.
 """
 
 import abc

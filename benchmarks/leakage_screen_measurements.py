@@ -74,7 +74,7 @@ def screened(frame: pandas.DataFrame, target: str) -> screen.Screen:
         The screen report, computed with `leakage.CERTIFIED` at run seed 0
         for a classification task, with gates from the probe on `frame`.
     """
-    return screen.screen_table(
+    return screen.vet(
         frame,
         target,
         "classification",

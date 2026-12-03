@@ -165,7 +165,7 @@ def test_a_charter_without_the_layer_keeps_its_hash_and_format():
     assert charter.decision is None
     assert charter.digest == FROZEN_HASH
     assert "decision" not in charter.to_dict()
-    assert charter.format_version == 2
+    assert charter.edition == 2
 
 
 def test_the_layer_changes_the_hash_round_trips_and_needs_format_five():
@@ -179,7 +179,7 @@ def test_the_layer_changes_the_hash_round_trips_and_needs_format_five():
     base = make_charter(costs=with_cost_model())
     charter = make_charter(costs=with_cost_model(), decision=layer())
     assert charter.digest != base.digest
-    assert charter.format_version == 5
+    assert charter.edition == 5
     record = json.loads(json.dumps(charter.to_dict()))
     assert contracts.Charter.from_dict(record) == charter
     other = make_charter(

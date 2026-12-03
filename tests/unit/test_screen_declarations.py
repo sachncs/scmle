@@ -80,7 +80,7 @@ def test_an_unknown_moment_is_refused():
 def test_a_run_blocks_a_column_declared_known_after_the_outcome():
     frame = calls()
     names = ["age", "duration"]
-    report = screen.screen_table(
+    report = screen.vet(
         frame,
         "y",
         "classification",
@@ -93,10 +93,10 @@ def test_a_run_blocks_a_column_declared_known_after_the_outcome():
     assert report.ceilings[settings.DECLARED] == settings.LATE
     assert any("after the outcome" in s for s in report.sentences())
     assert report.to_dict()["blocking"] == ["duration"]
-    plain = screen.screen_table(frame, "y", "classification", names, 0)
+    plain = screen.vet(frame, "y", "classification", names, 0)
     assert settings.DECLARED not in plain.gates
     assert plain.blocking == ()
-    known = screen.screen_table(
+    known = screen.vet(
         frame, "y", "classification", names, 0, known={"age": "prediction"}
     )
     assert known.blocking == ()
@@ -109,7 +109,7 @@ def test_a_declined_screen_still_reads_the_declaration():
             size=300
         )
     names = [c for c in frame.columns if c != "y"]
-    report = screen.screen_table(
+    report = screen.vet(
         frame,
         "y",
         "classification",

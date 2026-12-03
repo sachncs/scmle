@@ -49,7 +49,7 @@ def test_a_charter_without_the_block_keeps_its_hash():
     charter = make_charter()
     assert charter.digest == FROZEN_HASH
     assert "causal" not in charter.estimand.to_dict()
-    assert charter.format_version == 2
+    assert charter.edition == 2
 
 
 def test_the_block_round_trips_and_needs_format_four():
@@ -58,7 +58,7 @@ def test_the_block_round_trips_and_needs_format_four():
     charter = causal_charter()
     record = json.loads(json.dumps(charter.to_dict()))
     assert contracts.Charter.from_dict(record) == charter
-    assert charter.format_version == 4
+    assert charter.edition == 4
 
 
 @pytest.mark.parametrize(
@@ -161,7 +161,7 @@ def test_a_format_four_causal_charter_keeps_hash_and_signature():
     # Enforces website/src/pages/docs/api-stability.astro:74.
     charter = format_four_charter()
     assert charter.digest == FORMAT_FOUR_HASH
-    assert charter.format_version == 4
+    assert charter.edition == 4
     block = charter.estimand.to_dict()["causal"]
     assert "subgroups" not in block and "attestors" not in block
     assert sealing.envelope(charter, "k")["signature"] == FORMAT_FOUR_SIGNATURE
@@ -176,7 +176,7 @@ SUBGROUPS = (
 def test_subgroups_need_format_nine_and_round_trip():
     # Enforces docs/API_STABILITY.md:92.
     charter = causal_charter(subgroups=SUBGROUPS)
-    assert charter.format_version == 9
+    assert charter.edition == 9
     assert charter.digest != causal_charter().digest
     record = json.loads(json.dumps(charter.to_dict()))
     assert contracts.Charter.from_dict(record) == charter
@@ -220,7 +220,7 @@ def test_attestors_need_format_nine_and_round_trip():
     # Enforces docs/API_STABILITY.md:92.
     # Enforces website/src/pages/docs/qualification.astro:71.
     charter = causal_charter(attestors=ATTESTORS, attestations="signed.json")
-    assert charter.format_version == 9
+    assert charter.edition == 9
     assert charter.digest != causal_charter().digest
     record = json.loads(json.dumps(charter.to_dict()))
     assert contracts.Charter.from_dict(record) == charter

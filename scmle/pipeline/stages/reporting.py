@@ -137,7 +137,7 @@ class Reporting(relabelling.Relabelling):
             features,
             outcome,
             actions,
-            float(charter.budget.confirmation.alpha_confirm),
+            float(charter.budget.confirmation.alpha),
         )
         built = reports.plan(
             charter, float(numpy.mean(outcome)) if len(outcome) else 0.0

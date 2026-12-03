@@ -74,8 +74,8 @@ def test_a_perfect_separation_gives_a_degenerate_interval():
 
 def test_the_permutation_p_value_is_the_add_one_formula():
     null = numpy.array([0.1, 0.2, 0.3, 0.4])
-    assert shift.permutation_p_value(0.3, null) == pytest.approx(3 / 5)
-    assert shift.permutation_p_value(9.0, null) == pytest.approx(1 / 5)
+    assert shift.rank(0.3, null) == pytest.approx(3 / 5)
+    assert shift.rank(9.0, null) == pytest.approx(1 / 5)
 
 
 def test_the_mmd_statistic_matches_the_definition_from_pairwise_distances():

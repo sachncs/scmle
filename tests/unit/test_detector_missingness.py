@@ -304,14 +304,14 @@ def test_tipping_point_matches_closed_form_and_grid():
     result = missingness.tipover(
         observed, k, lambda v: v.mean() > null, -10.0, 10.0, steps=2001
     )
-    assert result.baseline is True and result.inside_range
-    assert result.flip_delta is not None
-    assert result.flip_delta == pytest.approx(delta, abs=0.02)
-    assert result.flip_delta <= delta + 1e-9
+    assert result.baseline is True and result.flipped
+    assert result.flip is not None
+    assert result.flip == pytest.approx(delta, abs=0.02)
+    assert result.flip <= delta + 1e-9
     narrow = missingness.tipover(
         observed, k, lambda v: v.mean() > null, -1.0, 1.0, steps=101
     )
-    assert narrow.flip_delta is None and not narrow.inside_range
+    assert narrow.flip is None and not narrow.flipped
     assert (narrow.low, narrow.high, narrow.steps) == (-1.0, 1.0, 101)
 
 

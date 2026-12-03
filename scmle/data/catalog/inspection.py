@@ -61,7 +61,7 @@ def measure(frame: pandas.DataFrame) -> tuple[int, ...]:
     return tuple(int(value) for value in frame.shape)
 
 
-def frame_for_pandas(
+def adopt(
     data: pandas.DataFrame | pandas.Series,
 ) -> tuple[pandas.DataFrame | None, str, tuple[int, ...]]:
     """Converts a pandas object to an observation frame.
@@ -107,7 +107,7 @@ def tabulate(
     return None, "numpy_array", shape
 
 
-def frame_for_mapping(
+def assemble(
     data: Mapping[Any, Any],
 ) -> tuple[pandas.DataFrame | None, str, tuple[int, ...]]:
     """Converts a mapping to an observation frame.
@@ -152,11 +152,11 @@ def coerce(
         ValueError: If a mapping of columns has columns of unequal length.
     """
     if isinstance(data, (pandas.DataFrame, pandas.Series)):
-        return frame_for_pandas(data)
+        return adopt(data)
     if isinstance(data, numpy.ndarray):
         return tabulate(data)
     if isinstance(data, Mapping):
-        return frame_for_mapping(data)
+        return assemble(data)
     if isinstance(data, (list, tuple)):
         if data and all(isinstance(value, Mapping) for value in data):
             frame = pandas.DataFrame.from_records(data)

@@ -149,7 +149,7 @@ MAX_CERTIFIED_CLASSES = 10
 
 # Cross-fitted fits needed by the permutation test: work = permutations x
 # skill columns x classes (one-vs-rest when there are more than two). In a
-# run (`screen_table`) the screen fits the declared time budget by a
+# run (`vet`) the screen fits the declared time budget by a
 # deterministic cap, never by a clock: a scan is predicted to take
 # SCAN_SECONDS plus FIT_SECONDS of its task per row per fit (`cost`), and
 # the real scan and the planted probe together may take at most
@@ -157,7 +157,7 @@ MAX_CERTIFIED_CLASSES = 10
 # what is left. A fit's cost grows with its rows, so a fixed rate of fits
 # per second let a 2000-row screen take 0.63 B instead of 0.15 B.
 # Measured 2026-11-17 with OMP_NUM_THREADS=1, two runs at a time, on 11
-# evidence tables (every real scan and planted probe of `screen_table`
+# evidence tables (every real scan and planted probe of `vet`
 # timed against `measure`): no scan's fixed work exceeded 0.94 s
 # (SCAN_SECONDS = 1.0), and the seconds above that per row per fit were at
 # most 6.9e-8 for classification (2000 rows x 13,743 fits in 2.91 s; the
@@ -168,7 +168,7 @@ MAX_CERTIFIED_CLASSES = 10
 # same table gets the same flags on every machine.
 # `allowance` and FITS_PER_SECOND are the older fits-per-second cap, kept
 # because the certified `scan` still applies it when `screen` is called
-# directly with a budget; `screen_table` no longer passes one.
+# directly with a budget; `vet` no longer passes one.
 SCREEN_SHARE = 0.15
 
 
@@ -222,7 +222,7 @@ FIT_SECONDS: Mapping[str, float] = {
 #   BOUND_SECONDS 1.9e-4.
 # Left out, a wide table was predicted to need seconds while proposing and
 # records took minutes (fabert 117 s, cnae-9 39 s, micro-mass and isolet
-# 28 s, christine 19 s of a 4.5 s share): `screen_table` predicts them from
+# 28 s, christine 19 s of a 4.5 s share): `vet` predicts them from
 # the table's shape before proposing anything (`planning.foresee`) and the
 # whole scan once its family is formed (`planning.reckon`), and declines a
 # scan that cannot fit with the reason recorded.

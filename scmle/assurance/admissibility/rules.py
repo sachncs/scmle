@@ -251,7 +251,7 @@ def forecastable(
     return clock(record, mode, lag, today, suspect, leakage_gate)
 
 
-def decide_graph_rule(
+def trace(
     timing: Decision,
     name: str,
     graph: dag.Dag,
@@ -364,7 +364,7 @@ def adjudicate(
         return dataclasses.replace(
             timing, reasons=(*timing.reasons, "treatment or outcome node")
         )
-    return decide_graph_rule(timing, name, graph, treatment, outcome, mode)
+    return trace(timing, name, graph, treatment, outcome, mode)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

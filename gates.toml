@@ -421,7 +421,7 @@ override = "none"
 variables = ["data.treatment", "MIN_ARM_ROWS"]
 
 [vault.bind]
-site = "scmle.assurance.custody.vault:SealedTestSet.bind"
+site = "scmle.assurance.custody.vault:Vault.bind"
 error = "LeakageError"
 claim = "C2, C8"
 passes = "The rows were not released and the vault process answers ok to the bind message."
@@ -430,7 +430,7 @@ override = "none"
 variables = []
 
 [vault.open]
-site = "scmle.assurance.custody.vault:SealedTestSet.open"
+site = "scmle.assurance.custody.vault:Vault.open"
 error = "LeakageError"
 claim = "C2, C8"
 passes = "The rows were not released and the vault process answers ok, after which the vault is closed."

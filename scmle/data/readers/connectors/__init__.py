@@ -19,7 +19,7 @@ from scmle.data.readers.connectors.bucket import CSV_COMPRESSION
 from scmle.data.readers.connectors.bucket import ObjectDecoder
 from scmle.data.readers.connectors.bucket import Payload
 from scmle.data.readers.connectors.bucket import unpack
-from scmle.data.readers.connectors.database import DbApiConnector
+from scmle.data.readers.connectors.database import Database
 from scmle.data.readers.connectors.database import feed
 from scmle.data.readers.connectors.database import LITERALS_AND_COMMENTS
 from scmle.data.readers.connectors.database import READ_STARTS
@@ -49,7 +49,7 @@ from scmle.data.readers.connectors.locator import unwrap
 from scmle.data.readers.connectors.stream import JSON_TYPE_NAMES
 from scmle.data.readers.connectors.stream import RangeReader
 from scmle.data.readers.connectors.stream import SizeReader
-from scmle.data.readers.connectors.stream import StreamingObjectStoreConnector
+from scmle.data.readers.connectors.stream import Stream
 
 __all__ = [
     "CSV_COMPRESSION",
@@ -65,7 +65,7 @@ __all__ = [
     "CheckpointError",
     "Columns",
     "ConnectorError",
-    "DbApiConnector",
+    "Database",
     "Field",
     "Filesystem",
     "Lakehouse",
@@ -78,7 +78,7 @@ __all__ = [
     "Row",
     "SchemeError",
     "SizeReader",
-    "StreamingObjectStoreConnector",
+    "Stream",
     "T",
     "bookmark",
     "canonicalize",

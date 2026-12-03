@@ -48,7 +48,7 @@ def wide(seed=0, rows=300, columns=10, classes=3, leaky=False):
 
 
 def run_screen(frame, budget):
-    return screen.screen_table(
+    return screen.vet(
         frame,
         "y",
         "classification",

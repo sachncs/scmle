@@ -32,7 +32,7 @@ class Embedder(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
         mode_: `embedding` or `tfidf` after fitting.
         width_: Number of output columns.
         fallback_: The TF-IDF vectorizer when `mode_` is `tfidf`.
-        encoded_last_: Strings the worker had to encode on the latest call.
+        encoded_: Strings the worker had to encode on the latest call.
     """
 
     def __init__(
@@ -64,7 +64,7 @@ class Embedder(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
     def request(self, strings: list[str]) -> numpy.ndarray:
         """Embeds unique strings in the worker and maps them back to rows.
 
-        Sets `encoded_last_` to the number of strings the worker had to
+        Sets `encoded_` to the number of strings the worker had to
         encode (the rest came from its cache).
 
         Args:
@@ -76,7 +76,7 @@ class Embedder(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
         """
         unique = list(dict.fromkeys(strings))
         matrix, encoded = worker.client().request("embed", (self.model, unique))
-        self.encoded_last_ = int(encoded)
+        self.encoded_ = int(encoded)
         position = {text: index for index, text in enumerate(unique)}
         return numpy.asarray(matrix)[[position[t] for t in strings]]
 

@@ -544,7 +544,7 @@ def test_the_global_null_is_flagged_no_more_often_than_alpha():
 def probed(frame, seed=0):
     """Screens as a run does: certified settings, gates from the probe."""
     names = [c for c in frame.columns if c != "y"]
-    return screen.screen_table(frame, "y", CLS, names, seed)
+    return screen.vet(frame, "y", CLS, names, seed)
 
 
 def test_the_shipped_certificates_are_current_for_every_kind():
@@ -641,10 +641,8 @@ def test_screen_table_orders_by_time_and_respects_groups():
     frame = world(22, n=300).assign(leak=lambda f: f.y + 0.0)
     frame["t"] = numpy.random.default_rng(22).permutation(300)
     frame["g"] = numpy.arange(300) % 30
-    by_time = screen.screen_table(
-        frame, "y", CLS, ["x0", "leak"], 0, time_column="t"
-    )
-    by_group = screen.screen_table(
+    by_time = screen.vet(frame, "y", CLS, ["x0", "leak"], 0, time_column="t")
+    by_group = screen.vet(
         frame, "y", CLS, ["x0", "leak"], 0, group_column="g", time_column="t"
     )
     assert {f.feature for f in by_time.suspects} == {"leak"}
@@ -686,7 +684,7 @@ def test_a_wide_multiclass_table_is_declined_quickly_and_says_so():
     )
     frame["y"] = codes
     started = time.monotonic()
-    report = screen.screen_table(
+    report = screen.vet(
         frame,
         "y",
         "classification",

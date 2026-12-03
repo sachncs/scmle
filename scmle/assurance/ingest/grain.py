@@ -204,7 +204,7 @@ class Scan:
         }
 
 
-def is_key(g3: float, null_rate: float, scan: Scan) -> bool:
+def identifying(g3: float, null_rate: float, scan: Scan) -> bool:
     """Checks measures against the key tolerances of a scan.
 
     Args:
@@ -308,7 +308,7 @@ def sweep(
         g3 = (n - column.distinct) / n if n else 1.0
         nulls = (n - column.present) / n if n else 0.0
         scan.measured[(name,)] = (g3, nulls)
-        if is_key(g3, nulls, scan):
+        if identifying(g3, nulls, scan):
             scan.keys.append(
                 Candidate((name,), g3, nulls, column.distinct, n, n < SMALL_N)
             )
@@ -383,7 +383,7 @@ def levels(
         if cols in runnable:
             g3, nulls = measure(source, table.name, cols, n)
             scan.measured[cols] = (g3, nulls)
-            if is_key(g3, nulls, scan):
+            if identifying(g3, nulls, scan):
                 distinct = n - round(g3 * n)
                 scan.keys.append(
                     Candidate(cols, g3, nulls, distinct, n, n < SMALL_N)
@@ -633,7 +633,7 @@ def judge(
                 return None
             scan.measured[cols] = measure(source, table.name, cols, table.rows)
         g3, nulls = scan.measured[cols]
-        return is_key(g3, nulls, scan)
+        return identifying(g3, nulls, scan)
 
     coarser = shrink(unit, columns, identifies)
     if coarser is not None:

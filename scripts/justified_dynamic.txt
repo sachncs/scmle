@@ -50,7 +50,7 @@ scmle/data/modalities/image/sample.py load documented: website/src/pages/docs/mo
 scmle/data/modalities/image/dataset.py deduplicate kept in doubt: the curate step "deduplicate" of website/src/pages/docs/modalities.astro
 scmle/data/readers/connectors/filesystem.py Filesystem public connector surface asserted by tests/unit/test_modality_exports.py; same family as documented Lakehouse
 scmle/data/readers/connectors/lakehouse.py Lakehouse documented: website/src/pages/docs/data.astro (readers, connectors, streaming)
-scmle/data/readers/connectors/stream.py StreamingObjectStoreConnector named in plan.md as a planned connector; same family as documented Lakehouse
+scmle/data/readers/connectors/stream.py Stream named in plan.md as a planned connector; same family as documented Lakehouse
 scmle/data/readers/incremental/sources.py Replay reference implementation of the documented event source contract (website/src/pages/docs/data.astro)
 scmle/data/readers/incremental/sources.py Stream documented: website/src/pages/docs/data.astro (readers, connectors, streaming)
 scmle/data/readers/incremental/consumer.py Ingestor documented: website/src/pages/docs/data.astro (readers, connectors, streaming)

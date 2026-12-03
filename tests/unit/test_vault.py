@@ -14,7 +14,7 @@ from scmle.contracts import errors
 def sealed():
     features = pandas.DataFrame({"a": [1.0, 2.0, 3.0]})
     target = pandas.Series([0, 1, 0])
-    locked = vault.SealedTestSet(features, target, (10, 11, 12))
+    locked = vault.Vault(features, target, (10, 11, 12))
     yield locked
     locked.close()
 
@@ -64,7 +64,7 @@ def test_the_vault_process_ends_with_its_owner(sealed):
 
 
 def test_a_vault_that_is_gone_is_reported_not_hung():
-    locked = vault.SealedTestSet(
+    locked = vault.Vault(
         pandas.DataFrame({"a": [1.0]}), pandas.Series([1]), (0,)
     )
     locked.process.kill()

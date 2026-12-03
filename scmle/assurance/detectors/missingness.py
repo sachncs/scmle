@@ -611,17 +611,17 @@ class Sensitivity:
     Attributes:
         low: Lower end of the declared delta range.
         high: Upper end of the declared delta range.
-        flip_delta: Smallest-magnitude delta in the range at which the
+        flip: Smallest-magnitude delta in the range at which the
             conclusion differs from the delta = 0 conclusion, or None.
-        inside_range: Whether a flip exists inside the range.
+        flipped: Whether a flip exists inside the range.
         baseline: The conclusion at delta = 0.
         steps: Grid size used.
     """
 
     low: float
     high: float
-    flip_delta: float | None
-    inside_range: bool
+    flip: float | None
+    flipped: bool
     baseline: bool
     steps: int
 

@@ -127,7 +127,7 @@ def overflow(special: tuple[str, ...]) -> tuple[str, Any, Overflow]:
     """
     encoder = cast(
         "pipeline.Pipeline",
-        columns.Categorical().high_cardinality_transformer("target"),
+        columns.Categorical().compress("target"),
     )
     named = preprocessing.FunctionTransformer(feature_names_out=suffix)
     steps = [*encoder.steps, ("name", named)]
@@ -218,7 +218,7 @@ def encode(encoding: str) -> pipeline.Pipeline | None:
         An unfitted encoder pipeline, or None for one-hot.
     """
     if encoding != "ordinal":
-        return columns.Categorical().high_cardinality_transformer(encoding)
+        return columns.Categorical().compress(encoding)
     return columns.Categorical().encode(
         preprocessing.OrdinalEncoder(
             handle_unknown="use_encoded_value",

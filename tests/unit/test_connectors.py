@@ -230,7 +230,7 @@ def test_streaming_object_connector_reads_ranges_and_resumes_by_byte_offset():
         requests.append((start, end))
         return payload[start:end]
 
-    connector = connectors.StreamingObjectStoreConnector(
+    connector = connectors.Stream(
         "s3://bucket/events.jsonl",
         read_range,
         lambda uri: len(payload),
@@ -251,7 +251,7 @@ def test_streaming_object_connector_reads_ranges_and_resumes_by_byte_offset():
 def test_streaming_object_connector_rejects_corrupt_and_changed_records():
     """Malformed JSON and in-object schema drift fail with structured codes."""
     corrupt = b'{"id":1}\nnot-json\n'
-    corrupt_connector = connectors.StreamingObjectStoreConnector(
+    corrupt_connector = connectors.Stream(
         "https://example.test/events.ndjson",
         lambda uri, start, end: corrupt[start:end],
         lambda uri: len(corrupt),
@@ -261,7 +261,7 @@ def test_streaming_object_connector_rejects_corrupt_and_changed_records():
     assert corrupt_failure.value.code == "invalid_json_record"
 
     changed = b'{"id":1}\n{"label":"a"}\n'
-    changed_connector = connectors.StreamingObjectStoreConnector(
+    changed_connector = connectors.Stream(
         "https://example.test/events.ndjson",
         lambda uri, start, end: changed[start:end],
         lambda uri: len(changed),
@@ -274,7 +274,7 @@ def test_streaming_object_connector_rejects_corrupt_and_changed_records():
 def test_streaming_object_connector_rejects_oversized_records():
     """A missing newline cannot grow the in-memory record buffer forever."""
     payload = b'{"id":"' + b"x" * 12 + b'"}'
-    connector = connectors.StreamingObjectStoreConnector(
+    connector = connectors.Stream(
         "s3://bucket/events.jsonl",
         lambda uri, start, end: payload[start:end],
         lambda uri: len(payload),
@@ -327,7 +327,7 @@ def test_dbapi_connector_retrieves_schema_and_resumes_by_cursor(tmp_path):
     def connection_factory():
         return sqlite3.connect(database)
 
-    connector = connectors.DbApiConnector(
+    connector = connectors.Database(
         "sqlite://source",
         "SELECT id, label FROM records ORDER BY id",
         connection_factory,
@@ -344,7 +344,7 @@ def test_dbapi_connector_retrieves_schema_and_resumes_by_cursor(tmp_path):
 def test_dbapi_connector_rejects_unsupported_uri_scheme():
     """The generic DB-API adapter does not claim HTTP or object stores."""
     with pytest.raises(connectors.SchemeError):
-        connectors.DbApiConnector(
+        connectors.Database(
             "s3://bucket/source",
             "SELECT 1",
             lambda: None,
@@ -432,7 +432,7 @@ def test_dbapi_connector_retries_transient_factory_failure(tmp_path):
             raise sqlite3.OperationalError("temporary failure")
         return sqlite3.connect(database)
 
-    connector = connectors.DbApiConnector(
+    connector = connectors.Database(
         "sqlite://source",
         "SELECT id FROM records",
         flaky_factory,
@@ -452,7 +452,7 @@ def test_dbapi_connector_reports_structured_retry_exhaustion():
         attempts += 1
         raise sqlite3.OperationalError("database unavailable")
 
-    connector = connectors.DbApiConnector(
+    connector = connectors.Database(
         "dbapi://warehouse/source",
         "SELECT 1",
         failing_factory,

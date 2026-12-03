@@ -16,7 +16,7 @@ def test_the_champion_alias_does_not_move_without_a_signed_approval(tmp_path):
 
 
 def test_a_sealed_set_opens_once_even_with_the_right_token():
-    locked = vault.SealedTestSet(
+    locked = vault.Vault(
         pandas.DataFrame({"a": [1.0]}), pandas.Series([1]), (0,)
     )
     try:

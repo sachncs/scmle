@@ -84,7 +84,7 @@ def test_the_charter_run_uses_the_same_screen_as_a_run_without_one():
     found = qualify.run(
         features, target, kind="predictive", classification=True, seed=0
     )
-    direct = screen.screen_table(
+    direct = screen.vet(
         features.assign(y=target),
         "y",
         "classification",
@@ -301,7 +301,7 @@ def make_ledger(path=None):
         config=online_fdr.Settings(
             online_fdr.ELOND, charter.budget.exploration.initial
         ),
-        alpha_confirm=charter.budget.confirmation.alpha_confirm,
+        alpha_confirm=charter.budget.confirmation.alpha,
         seed=0,
     )
 

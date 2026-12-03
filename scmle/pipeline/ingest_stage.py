@@ -326,7 +326,7 @@ def read(entry: dict[str, Any], factory: Any) -> pandas.DataFrame:
     if not ORDER.match(order):
         raise errors.ConfigError(f"ingest plan order_by {order!r} is invalid")
     query = f"SELECT * FROM {table} ORDER BY {order}"  # noqa: S608 -- identifier and ORDER-matched clause only # nosec B608
-    connector = connectors.DbApiConnector("sqlite://ingest", query, factory)
+    connector = connectors.Database("sqlite://ingest", query, factory)
     return profile.untorn(connector, BATCH_ROWS).frame
 
 

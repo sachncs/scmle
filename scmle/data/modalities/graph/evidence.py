@@ -159,7 +159,7 @@ class Partition:
         train_edges: Edges with both endpoints in the training nodes.
         validation_edges: Edges with both endpoints in the validation nodes.
         test_edges: Edges with both endpoints in the test nodes.
-        withheld_edges: Edges whose endpoints fall in different partitions.
+        withheld: Edges whose endpoints fall in different partitions.
         seed: Seed used for the shuffle.
     """
 
@@ -169,7 +169,7 @@ class Partition:
     train_edges: tuple[Edge, ...]
     validation_edges: tuple[Edge, ...]
     test_edges: tuple[Edge, ...]
-    withheld_edges: tuple[Edge, ...]
+    withheld: tuple[Edge, ...]
     seed: int
 
     @property
@@ -183,22 +183,22 @@ class Features:
     """Bounded numeric features for a graph baseline.
 
     Attributes:
-        node_ids: Identifier of each row.
-        feature_names: Name of each column.
+        identifiers: Identifier of each row.
+        names: Name of each column.
         values: One tuple of feature values per node.
         standardized: Whether columns were standardised to zero mean and
             unit variance.
     """
 
-    node_ids: tuple[str, ...]
-    feature_names: tuple[str, ...]
+    identifiers: tuple[str, ...]
+    names: tuple[str, ...]
     values: tuple[tuple[float, ...], ...]
     standardized: bool
 
     @property
     def shape(self) -> tuple[int, int]:
         """The number of nodes and the number of features, as a pair."""
-        return (len(self.node_ids), len(self.feature_names))
+        return (len(self.identifiers), len(self.names))
 
     def materialize(self) -> numpy.ndarray:
         """Returns a writable copy of the prepared feature matrix.

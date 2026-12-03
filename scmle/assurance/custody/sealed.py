@@ -385,7 +385,7 @@ class Vault:
             The sealed set wrapping the locked rows.
         """
         locked: splitters.Lockbox = (
-            vault.SealedTestSet(features, target, ids)
+            vault.Vault(features, target, ids)
             if self.process
             else splitters.lockbox.Resident(features, target, ids)
         )

@@ -209,7 +209,7 @@
     "scmle.data.store.snapshot": {
       "Contract": {
         "kind": "class",
-        "signature_sha256": "a53677e991edd5f676c8a34829649adfd55267f809547618ddd2a65be07da500"
+        "signature_sha256": "73636767e413d2c200d2404e6e44c6a85dac54dfb9705691a896ecaec6aae7b2"
       },
       "Log": {
         "kind": "class",

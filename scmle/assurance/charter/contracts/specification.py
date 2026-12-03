@@ -277,7 +277,7 @@ class Charter:
         return {records.KEY: records.ORIGIN + len(self.migrations), **record}
 
     @property
-    def format_version(self) -> int:
+    def edition(self) -> int:
         """The oldest charter format that can carry this charter.
 
         It is 2 for a charter without optional blocks; 3 with rules; 4 with

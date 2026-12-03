@@ -342,7 +342,7 @@ def vault(fault: str) -> None:
     """
     import scmle.assurance.custody.vault
 
-    locked = scmle.assurance.custody.vault.SealedTestSet(
+    locked = scmle.assurance.custody.vault.Vault(
         pandas.DataFrame({"a": [1.0, 2.0, 3.0]}),
         pandas.Series([0, 1, 0]),
         (10, 11, 12),

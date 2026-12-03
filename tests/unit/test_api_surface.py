@@ -50,13 +50,13 @@ def test_public_project_exposes_an_explicit_dataset_modality():
 def test_plan_closes_the_preview_test_set(monkeypatch):
     """A side-effect-free preview must not leave its vault subprocess alive."""
     closed = []
-    close = vault.SealedTestSet.close
+    close = vault.Vault.close
 
     def record_close(instance):
         closed.append(instance.process.pid)
         close(instance)
 
-    monkeypatch.setattr(vault.SealedTestSet, "close", record_close)
+    monkeypatch.setattr(vault.Vault, "close", record_close)
     project = scmle.api.project.Project(
         data=pandas.DataFrame({"feature": list(range(80)), "y": [0, 1] * 40}),
         target="y",

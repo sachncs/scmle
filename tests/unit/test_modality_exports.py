@@ -11,4 +11,4 @@ def test_modality_and_connector_surfaces_are_public():
     assert scmle.data.modalities.video.Dataset is not None
     assert scmle.data.readers.connectors.Adapter is not None
     assert scmle.data.readers.connectors.Filesystem is not None
-    assert scmle.data.readers.connectors.DbApiConnector is not None
+    assert scmle.data.readers.connectors.Database is not None

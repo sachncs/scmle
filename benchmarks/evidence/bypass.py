@@ -1642,7 +1642,7 @@ def lockbox(sealed: bool) -> Any:
     if sealed:
         from scmle.assurance.custody import vault
 
-        return vault.SealedTestSet(features, frame.y, frame.index)
+        return vault.Vault(features, frame.y, frame.index)
     import scmle.data.splitting.splitters.lockbox
 
     return scmle.data.splitting.splitters.lockbox.Resident(

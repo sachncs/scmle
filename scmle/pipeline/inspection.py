@@ -346,7 +346,7 @@ class Inspection:
             kind = "regression"
         else:
             return None
-        return screen.screen_table(
+        return screen.vet(
             frame,
             data.target,
             kind,

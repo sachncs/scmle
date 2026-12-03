@@ -465,7 +465,7 @@ class Keys(Check):
             dataset-level finding if the contract has no key columns or the
             frame lacks one.
         """
-        keys = list(contract.key_columns)
+        keys = list(contract.keys)
         if not keys or any(k not in frame.columns for k in keys):
             return self.judge(ok=False, detail="no usable key columns")
         repeated = frame.duplicated(subset=keys, keep="first")

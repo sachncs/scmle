@@ -98,7 +98,7 @@ def test_unordered_query_is_refused():
     # Enforces docs/ARCHITECTURE.md:103.
     db = ingest_worlds.new_database("ord")
     db.execute("CREATE TABLE t (a INTEGER)")
-    connector = connectors.DbApiConnector(
+    connector = connectors.Database(
         ingest_worlds.URI, "SELECT a FROM t", db.factory
     )
     with pytest.raises(connectors.ConnectorError) as caught:

@@ -71,7 +71,7 @@ def envelope(
     """
     key = signing.keying(signing_key)
     return {
-        "format": charter.format_version,
+        "format": charter.edition,
         "charter": charter.to_dict(),
         "charter_hash": charter.digest,
         "algorithm": signing.SIGNATURE_ALGORITHM,
@@ -304,8 +304,8 @@ def permit(old: contracts.Charter, new: contracts.Charter) -> None:
     budget_old, budget_new = old.budget, new.budget
     ok = (
         tighter(
-            budget_old.confirmation.alpha_confirm,
-            budget_new.confirmation.alpha_confirm,
+            budget_old.confirmation.alpha,
+            budget_new.confirmation.alpha,
         )
         and tighter(old.quota, new.quota)
         and tighter(
