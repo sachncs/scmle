@@ -29,7 +29,7 @@ def profile_with(skew):
         manifest=None,
         statistics={},
         quality=(),
-        risk_findings=(),
+        risks=(),
         summary={"task": "regression", "skew": skew},
         plan=data.Blueprint(("x",), ()),
     )

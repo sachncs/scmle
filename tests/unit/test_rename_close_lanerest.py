@@ -99,9 +99,7 @@ def counted(rule):
 
 def bound(node):
     """The names one statement binds in the scope that holds it."""
-    if isinstance(
-        node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
-    ):
+    if isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
         return {node.name}
     if isinstance(node, ast.Import | ast.ImportFrom):
         return {
@@ -206,7 +204,27 @@ def test_no_two_entries_share_a_new_name_in_one_scope():
     assert not [pair for pair, count in pairs.items() if count > 1]
 
 
+def former(name, entries):
+    """A dotted path as it was before the map renamed a class on it.
+
+    Once the map is applied, a member of a renamed class is counted under
+    the class's new name; this spells it under the old one the map and the
+    review table use.
+    """
+    for old, new in entries.items():
+        scope, word = old.rsplit(".", 1)
+        renamed = f"{scope}.{new}."
+        if word[:1].isupper() and name.startswith(renamed):
+            return f"{old}.{name[len(renamed) :]}"
+    return name
+
+
 def test_no_new_name_is_already_bound_in_its_scope():
+    """A new name may not shadow a binding; an applied entry is not a clash.
+
+    Once the map is applied, its scope binds the new name in place of the
+    old one, which is the rename itself; `rename.py --verify` proves it.
+    """
     entries = document()[0]
     binds = scopes(structure())
     unknown = sorted(
@@ -216,6 +234,7 @@ def test_no_new_name_is_already_bound_in_its_scope():
         f"{old} -> {new}"
         for old, new in entries.items()
         if new in binds.get(old.rpartition(".")[0], set())
+        and old.rpartition(".")[2] in binds[old.rpartition(".")[0]]
     )
     assert not unknown
     assert not clashes
@@ -223,5 +242,5 @@ def test_no_new_name_is_already_bound_in_its_scope():
 
 def test_every_counted_name_is_mapped_or_kept():
     entries, review = document()
-    left = counted(structure()) - set(entries) - set(review)
-    assert not sorted(left)
+    left = {former(name, entries) for name in counted(structure())}
+    assert not sorted(left - set(entries) - set(review))

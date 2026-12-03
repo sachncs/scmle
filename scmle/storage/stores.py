@@ -467,15 +467,15 @@ class Sqlite(Store):
             ).fetchall()
         return [
             experiments.Precedent(
-                run_id=row["run_id"],
-                dataset_id=row["dataset_id"] or "",
-                data_hash=row["data_hash"] or "",
+                run=row["run_id"],
+                dataset=row["dataset_id"] or "",
+                digest=row["data_hash"] or "",
                 task=row["task"] or "",
                 metric=row["metric"] or "",
                 fingerprint=json.loads(row["fingerprint"]),
-                selected_model=row["selected_model"],
-                selected_strategy=row["selected_strategy"] or "default",
-                cv_score=row["cv_score"]
+                model=row["selected_model"],
+                strategy=row["selected_strategy"] or "default",
+                score=row["cv_score"]
                 if row["cv_score"] is not None
                 else float("nan"),
             )

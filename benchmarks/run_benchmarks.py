@@ -142,7 +142,7 @@ def run_one(
                 record.selected = f"{result.model}/{strategy}"
                 record.baseline_cv = evaluation["baseline"]
                 record.findings = list(
-                    result.profile.quality + result.profile.risk_findings
+                    result.profile.quality + result.profile.risks
                 )
             record.trials += len(result.trials)
             cv_scores.append(evaluation["selected"]["score"])

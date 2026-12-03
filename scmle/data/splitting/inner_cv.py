@@ -153,9 +153,7 @@ def tailor(
         A splitter using the group and time columns of the
         feature plan.
     """
-    return Splitter(
-        folds, plan.group_column, plan.time_column, classification, seed
-    )
+    return Splitter(folds, plan.group, plan.timestamp, classification, seed)
 
 
 class Calibrated(calibration.CalibratedClassifierCV):  # type: ignore[misc]  # scikit-learn ships no type information, so its base class is Any

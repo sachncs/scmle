@@ -70,11 +70,11 @@ def test_batches_and_single_updates_agree_and_track_the_running_maximum():
     pieces = anytime.Martingale(stream)
     for chunk in numpy.array_split(data, 7):
         pieces.update(chunk)
-    assert pieces.log_e == pytest.approx(whole.log_e, abs=1e-9)
+    assert pieces.growth == pytest.approx(whole.growth, abs=1e-9)
     assert pieces.count == 200
     path = anytime.accumulate(data, stream)
-    assert whole.max_log_e == pytest.approx(max(0.0, path.max()))
-    assert whole.crossed(0.5) == (whole.log_e >= math.log(2))
+    assert whole.peak == pytest.approx(max(0.0, path.max()))
+    assert whole.crossed(0.5) == (whole.growth >= math.log(2))
     assert whole.surpassed(0.5)
     assert len(whole.path) == 200
 
@@ -85,7 +85,7 @@ def test_the_e_value_enters_the_ledger_as_evidence():
     process.update([1.0] * 30)
     evidence = process.evidence()
     assert isinstance(evidence, online_fdr.Evidence)
-    assert evidence.e == pytest.approx(math.exp(process.log_e))
+    assert evidence.e == pytest.approx(math.exp(process.growth))
 
 
 def test_pseudo_outcomes_have_the_mean_difference_and_the_stated_bounds():

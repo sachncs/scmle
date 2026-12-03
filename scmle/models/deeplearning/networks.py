@@ -105,9 +105,7 @@ class Network(models.Model):
             True if the adapter's dependencies are installed and the worker
             reports that CUDA is available, else False.
         """
-        return self.is_available() and bool(
-            worker.client().request("probe", ())
-        )
+        return self.available() and bool(worker.client().request("probe", ()))
 
     def build(
         self,
@@ -128,7 +126,7 @@ class Network(models.Model):
         Raises:
             ConfigError: If PyTorch is not installed.
         """
-        if not self.is_available():
+        if not self.available():
             raise errors.ConfigError(
                 f"{self.name}: install the 'deeplearning' extra (torch)"
             )
@@ -301,7 +299,7 @@ class Jepa(Network):
         Raises:
             errors.ConfigError: If PyTorch is not installed.
         """
-        if not self.is_available():
+        if not self.available():
             raise errors.ConfigError(
                 f"{self.name}: install the 'deeplearning' extra (torch)"
             )
@@ -417,7 +415,7 @@ class Keras(Network):
         Raises:
             ConfigError: If PyTorch or Keras is not installed.
         """
-        if not self.is_available():
+        if not self.available():
             raise errors.ConfigError(
                 f"{self.name}: install the 'deeplearning' extra (torch, keras)"
             )
@@ -481,9 +479,7 @@ class Tabpfn(models.Model):
             True if the adapter's dependencies are installed and the worker
             reports that CUDA is available, else False.
         """
-        return self.is_available() and bool(
-            worker.client().request("probe", ())
-        )
+        return self.available() and bool(worker.client().request("probe", ()))
 
     def build(
         self,
@@ -504,7 +500,7 @@ class Tabpfn(models.Model):
         Raises:
             ConfigError: If the `tabpfn` package is not installed.
         """
-        if not self.is_available():
+        if not self.available():
             raise errors.ConfigError(
                 f"{self.name}: install the 'tabpfn' extra (tabpfn)"
             )

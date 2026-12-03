@@ -76,7 +76,7 @@ class Journal:
         """
         with self.lock:
             if self.store is not None:
-                self.store.write_text(relative, text)
+                self.store.save(relative, text)
 
     def emit(
         self,

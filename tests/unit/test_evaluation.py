@@ -298,7 +298,7 @@ def test_a_lower_is_better_positive_label_metric_scores_sign_adjusted():
 
     import scmle.contracts.metrics
 
-    metric = scmle.contracts.metrics.PositiveLabelMetric(
+    metric = scmle.contracts.metrics.Binary(
         "false_f1",
         "f1",
         False,

@@ -243,7 +243,7 @@ class Runner(abc.ABC):
         self.watcher = watch
         handle = self.submit(spec, number)
         record = ledger.Attempt(
-            number, handle.job_id, job.State.RUNNING.value, job.stamp()
+            number, handle.identifier, job.State.RUNNING.value, job.stamp()
         )
         manifest.attempts.append(record)
         self.save(manifest)

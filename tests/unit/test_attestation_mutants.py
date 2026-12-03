@@ -67,12 +67,10 @@ def test_from_records_message_and_signature_cover_the_unsigned_record():
     with pytest.raises(
         ValueError, match=r"^provenance\.signature\.present must be bool$"
     ):
-        attestation.Attestation.from_records(provenance, sbom)
+        attestation.Attestation.assemble(provenance, sbom)
 
     provenance, sbom = records()
-    record = attestation.Attestation.from_records(
-        provenance, sbom, signing_key="k"
-    )
+    record = attestation.Attestation.assemble(provenance, sbom, signing_key="k")
     assert record.signature == signing.mac(record.preimage(), b"k")
 
 
@@ -88,7 +86,7 @@ def test_a_missing_signed_flag_reads_as_false_and_true_is_kept():
 
 def test_from_dict_rejects_blank_or_missing_signature_values():
     provenance, sbom = records()
-    persisted = attestation.Attestation.from_records(
+    persisted = attestation.Attestation.assemble(
         provenance, sbom, signing_key="k"
     ).to_dict()
     for bad in ("  ", 5, None):

@@ -82,5 +82,5 @@ def test_openml_titanic_leakage_is_flagged(tmp_path):
         directory=tmp_path,
     )
     project.plan()
-    findings = " ".join(project.profile.risk_findings)
+    findings = " ".join(project.profile.risks)
     assert "'boat'" in findings and "'body'" in findings

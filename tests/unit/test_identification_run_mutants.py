@@ -1194,12 +1194,12 @@ def test_the_iv_adapter_uses_the_declared_covariates_as_controls():
     frame = iv_world(100, 1)
     adapter = run.Instrument(iv_spec(), frame, 0, "linear", 0.01)
     assert adapter.name == "iv"
-    assert adapter.controls_columns() == ()
+    assert adapter.covariates() == ()
     spec = iv_spec(
         assumptions=(*iv_spec().assumptions, "unconfoundedness_given:nco")
     )
     controlled = run.Instrument(spec, frame, 0, "linear", 0.01)
-    assert controlled.controls_columns() == ("nco",)
+    assert controlled.covariates() == ("nco",)
 
 
 def test_the_iv_fit_needs_an_instrument_and_passes_controls_and_outcome():

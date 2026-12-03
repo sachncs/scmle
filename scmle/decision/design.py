@@ -131,7 +131,7 @@ def mismatch(challenger: int, total: int, assignment_prob: float) -> float:
     return float(stats.binomtest(challenger, total, assignment_prob).pvalue)
 
 
-def srm_log_bayes_factor(
+def weigh(
     challenger: ArrayLike, total: ArrayLike, assignment_prob: float
 ) -> NDArray[numpy.float64]:
     """Log Bayes factor of a uniform-prior allocation against a fixed rate.
@@ -180,7 +180,7 @@ def srm(
         True if the log Bayes factor has reached `-log(level)`, that is the
         assignment counts are inconsistent with `assignment_prob`.
     """
-    value = srm_log_bayes_factor(challenger, total, assignment_prob)
+    value = weigh(challenger, total, assignment_prob)
     return bool(value >= -math.log(level))
 
 

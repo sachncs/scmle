@@ -28,7 +28,7 @@ def test_attestation_binds_model_provenance_and_sbom_digests():
     # Enforces website/src/pages/docs/operations.astro:60.
     provenance, sbom = records()
 
-    record = attestation.Attestation.from_records(provenance, sbom)
+    record = attestation.Attestation.assemble(provenance, sbom)
 
     assert record.verify(provenance, sbom)
     assert record.to_dict()["digests"] == {
@@ -40,7 +40,7 @@ def test_attestation_binds_model_provenance_and_sbom_digests():
 
 def test_attestation_fails_after_a_source_record_changes():
     provenance, sbom = records()
-    record = attestation.Attestation.from_records(provenance, sbom)
+    record = attestation.Attestation.assemble(provenance, sbom)
     changed = dataclasses.replace(record, signed=False)
 
     assert not changed.verify(provenance, sbom)
@@ -53,13 +53,13 @@ def test_attestation_rejects_missing_or_ambiguous_signature_claim():
     del provenance["signature"]
 
     with pytest.raises(ValueError, match=r"signature\.present"):
-        attestation.Attestation.from_records(provenance, sbom)
+        attestation.Attestation.assemble(provenance, sbom)
 
 
 def test_attestation_signature_binds_all_release_subjects():
     provenance, sbom = records()
 
-    record = attestation.Attestation.from_records(
+    record = attestation.Attestation.assemble(
         provenance, sbom, signing_key="release-key"
     )
 
@@ -72,7 +72,7 @@ def test_attestation_signature_binds_all_release_subjects():
 def test_attestation_signature_rejects_tampered_persisted_record():
     # Enforces website/src/pages/docs/operations.astro:60.
     provenance, sbom = records()
-    record = attestation.Attestation.from_records(
+    record = attestation.Attestation.assemble(
         provenance, sbom, signing_key="release-key"
     )
     persisted = record.to_dict()

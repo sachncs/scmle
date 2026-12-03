@@ -140,7 +140,7 @@ def restart() -> recovery.Outcome:
     return result
 
 
-def invalid_credentials() -> recovery.Outcome:
+def impersonate() -> recovery.Outcome:
     """A wrong signing key leaves the service unready until corrected.
 
     Returns:
@@ -320,7 +320,7 @@ def refuse(url: str) -> tuple[float, list[int], classify.Classification]:
     return started, statuses, classify.classify(watch.evaluate(140.0))
 
 
-def incompatible_schema() -> recovery.Outcome:
+def reshape() -> recovery.Outcome:
     """Requests with a wrong schema digest, version or column are refused.
 
     A different expected digest and an unserved schema version are checked to

@@ -28,10 +28,7 @@ def test_runs_store_fingerprints_and_winning_strategies(tmp_path):
     history = stores.Sqlite(tmp_path / "experiments.sqlite").history()
     assert len(history) == 1
     record = history[0]
-    assert (
-        record.run_id == result.identifier
-        and record.selected_model == result.model
-    )
+    assert record.run == result.identifier and record.model == result.model
     assert set(record.fingerprint) >= {"log_rows", "log_imbalance"}
     assert record.task == "binary_classification"
 
@@ -40,7 +37,7 @@ def test_plan_prioritizes_models_that_won_on_similar_datasets(tmp_path):
     for seed in (1, 2, 3):
         run(make_frame(400, seed), tmp_path)
     winners = {
-        r.selected_model
+        r.model
         for r in stores.Sqlite(tmp_path / "experiments.sqlite").history()
     }
     project = support.make_project(make_frame(420, 9), "y", directory=tmp_path)

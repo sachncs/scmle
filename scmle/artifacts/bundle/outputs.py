@@ -72,8 +72,8 @@ class Outputs(core.Core):
             "schema_valid": report.valid,
             "diagnostics": {
                 "ignored_columns": list(report.extra),
-                "missing_values": report.missing_value_counts,
-                "unseen_categories": report.unseen_categories,
+                "missing_values": report.gaps,
+                "unseen_categories": report.unseen,
             },
         }
         if self.schema.classes is not None:

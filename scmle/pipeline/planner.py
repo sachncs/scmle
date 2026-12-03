@@ -523,5 +523,5 @@ class Planner:
             candidates=names,
             budget=spec.resources.budget,
             decisions=tuple(decisions),
-            warnings=profile.risk_findings,
+            warnings=profile.risks,
         )

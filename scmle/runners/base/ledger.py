@@ -147,7 +147,7 @@ class Manifest:
                 "result": "",
             },
             identity=spec.identity,
-            budget=None if spec.budget is None else spec.budget.max_cost,
+            budget=None if spec.budget is None else spec.budget.ceiling,
             started=job.stamp(),
         )
 

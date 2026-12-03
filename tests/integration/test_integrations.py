@@ -33,7 +33,7 @@ def test_mlflow_store_records_runs_trials_and_lineage(binary_frame, tmp_path):
     ]
     assert {t["model_name"] for t in trials} == {t.model for t in result.trials}
     history = store.history()
-    assert len(history) == 1 and history[0].selected_model == result.model
+    assert len(history) == 1 and history[0].model == result.model
     assert set(history[0].fingerprint) >= {"log_rows", "log_imbalance"}
 
 

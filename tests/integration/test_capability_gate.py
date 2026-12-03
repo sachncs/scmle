@@ -180,7 +180,7 @@ def test_extension_only_foundation_adapter_cannot_break_auto_planning(
     """
     registry = scmle.models.registry.Catalog.stock()
     adapter = registry.get("tabpfn")
-    monkeypatch.setattr(adapter, "is_available", lambda: True)
+    monkeypatch.setattr(adapter, "available", lambda: True)
 
     plan = stages.devise(profiled(model_registry=registry))
 

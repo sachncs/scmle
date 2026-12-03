@@ -1764,7 +1764,7 @@ def gate_b6(runs: int, base: int = 0) -> dict[str, Any]:
             size = min(chunk, runs - start)
             rng = rng_for(base, f"b6.{label}", start)
             counts = numpy.cumsum(rng.random((size, n)) < q_true, axis=1)
-            bf = design.srm_log_bayes_factor(counts, totals, 0.5)
+            bf = design.weigh(counts, totals, 0.5)
             anytime_hits += int((bf.max(axis=1) >= target).sum())
             exact_hits += sum(
                 design.mismatch(int(k), n, 0.5) < level for k in counts[:, -1]
@@ -2393,7 +2393,7 @@ def sources() -> dict[str, list[Any]]:
             scmle.assurance.ledger.budget.Decision,
             gate_b5,
         ],
-        "B6": [design.srm_log_bayes_factor, design.mismatch, gate_b6],
+        "B6": [design.weigh, design.mismatch, gate_b6],
         "B7": [
             anytime.grow,
             anytime.transform,

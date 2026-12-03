@@ -328,7 +328,7 @@ def overidentify(rng: numpy.random.Generator) -> dict[str, float]:
     d = z.sum(axis=1) * STRONG + 0.3 * w + v
     y = EFFECT * d + 0.5 * w + u
     records = {}
-    for name, test in (("sargan", overid.sargan), ("hansen", overid.hansen_j)):
+    for name, test in (("sargan", overid.sargan), ("hansen", overid.hansen)):
         p = test(y, d, z, w)["p_value"]
         if p is not None:
             records[f"{name}.rejected"] = float(p <= 1 - checks.LEVEL)

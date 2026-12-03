@@ -143,7 +143,7 @@ class Surveying(labelling.Labelling):
         )
         curation = scmle.contracts.data.Curation(
             manifest=intake.manifest,
-            source_rows=source_rows,
+            source=source_rows,
             rows=len(development),
             read=intake.read,
             streamed=intake.stream is not None,
@@ -152,9 +152,9 @@ class Surveying(labelling.Labelling):
                 scmle.contracts.data.Finding.glean(finding, "quality")
                 for finding in profile.quality
             ),
-            risk_findings=tuple(
+            risks=tuple(
                 scmle.contracts.data.Finding.glean(finding, "risk")
-                for finding in profile.risk_findings
+                for finding in profile.risks
             ),
             features={
                 "numeric": profile.plan.numeric,
@@ -179,7 +179,7 @@ class Surveying(labelling.Labelling):
                 "source_rows": source_rows,
                 "profiled_rows": len(development),
                 "quality_findings": len(profile.quality),
-                "risk_findings": len(profile.risk_findings),
+                "risk_findings": len(profile.risks),
             },
         )
         return Portrait(profile, curation)

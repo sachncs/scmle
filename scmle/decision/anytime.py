@@ -235,8 +235,8 @@ class Martingale:
     stream: Stream
     size: int = GRID_SIZE
     count: int = 0
-    log_e: float = 0.0
-    max_log_e: float = 0.0
+    growth: float = 0.0
+    peak: float = 0.0
     totals: NDArray[numpy.float64] | None = None
     path: NDArray[numpy.float64] = dataclasses.field(
         default_factory=lambda: numpy.zeros(0)
@@ -275,7 +275,7 @@ class Martingale:
         unit = self.stream.rescale(values)
         self.path = numpy.zeros(0)
         if unit.size == 0:
-            return self.log_e
+            return self.growth
         null_unit = self.stream.orient()
         grid = bets(null_unit, self.size)
         if self.totals is None:
@@ -286,9 +286,9 @@ class Martingale:
         self.totals = paths[-1].copy()
         self.path = mixed
         self.count += int(unit.size)
-        self.log_e = float(mixed[-1])
-        self.max_log_e = max(self.max_log_e, float(mixed.max()))
-        return self.log_e
+        self.growth = float(mixed[-1])
+        self.peak = max(self.peak, float(mixed.max()))
+        return self.growth
 
     def crossed(self, level: float) -> bool:
         """Checks whether the current e-value is at least `1 / level`.
@@ -299,7 +299,7 @@ class Martingale:
         Returns:
             True if the current e-value has reached `1 / level`.
         """
-        return self.log_e >= -math.log(fractional(level))
+        return self.growth >= -math.log(fractional(level))
 
     def surpassed(self, level: float) -> bool:
         """Checks whether the e-value was at least `1 / level` at any point.
@@ -311,7 +311,7 @@ class Martingale:
             True if the e-value reached `1 / level` at some observation or at
         the start (the starting value of one never does for a level below 1).
         """
-        return self.max_log_e >= -math.log(fractional(level))
+        return self.peak >= -math.log(fractional(level))
 
     def evidence(self) -> online_fdr.Evidence:
         """Returns the current e-value as ledger evidence.
@@ -322,7 +322,7 @@ class Martingale:
         Returns:
             The e-value (capped at `exp(MAX_LOG)`) as ledger evidence.
         """
-        return online_fdr.Evidence(e=math.exp(min(self.log_e, MAX_LOG)))
+        return online_fdr.Evidence(e=math.exp(min(self.growth, MAX_LOG)))
 
 
 def fractional(level: float) -> float:

@@ -883,7 +883,7 @@
     "scmle.runners.base": {
       "Budget": {
         "kind": "class",
-        "signature_sha256": "7bb447c288ec070efb07a34b7645c36d3f9e2cd810ee276431af3e08ebde671d"
+        "signature_sha256": "6a65bfafc4c2bf413baba1aac236fea6f5d3ba235c696240c293cd8e887cb57b"
       },
       "Exit": {
         "kind": "class",

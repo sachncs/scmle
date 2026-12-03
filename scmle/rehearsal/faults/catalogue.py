@@ -12,11 +12,11 @@ from scmle.rehearsal.faults import service
 SCENARIOS: dict[str, Callable[[], recovery.Outcome]] = {
     "process_kill": crashes.process,
     "unhealthy_container_rolling_restart": service.restart,
-    "invalid_credentials": service.invalid_credentials,
+    "invalid_credentials": service.impersonate,
     "lost_object_store_access": outages.disconnect,
     "dependency_outage": outages.blackout,
     "corrupted_bundle": service.bundle,
-    "incompatible_schema": service.incompatible_schema,
+    "incompatible_schema": service.reshape,
     "bad_release": release.restore,
     "job_interruption": crashes.resume,
     "audit_log_continuity": crashes.resilience,

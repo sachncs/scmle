@@ -101,8 +101,8 @@ class Desk(memory.Memory):
         )
         self.reason = reason
         self.record(reason)
-        if self.hooks.open_incident is not None:
-            self.hooks.open_incident(reason)
+        if self.hooks.incident is not None:
+            self.hooks.incident(reason)
 
     def record(self, reason: str) -> None:
         """Writes an `incident` ledger row with status ``open``.

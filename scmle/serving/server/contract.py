@@ -100,7 +100,7 @@ class Server(abc.ABC):
     @property
     def digest(self) -> str:
         """Digest of the manifest of the bundle being served."""
-        return provenance.manifest_digest(self.bundle.info.to_dict())
+        return provenance.identify(self.bundle.info.to_dict())
 
     @property
     def layout(self) -> str:

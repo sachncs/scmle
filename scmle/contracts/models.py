@@ -219,7 +219,7 @@ class Model(abc.ABC):
         """
         return self.capabilities.gpu
 
-    def is_available(self) -> bool:
+    def available(self) -> bool:
         """Returns whether every module in `requires` is importable.
 
         Returns:
@@ -248,7 +248,7 @@ class Model(abc.ABC):
         caps = self.capabilities
         if task not in caps.tasks:
             return f"does not support {task.value}"
-        if not self.is_available():
+        if not self.available():
             return f"missing dependency: {', '.join(self.requires)}"
         if (
             row_count is not None

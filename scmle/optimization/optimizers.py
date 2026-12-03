@@ -47,7 +47,7 @@ class Optimizer(abc.ABC):
         self.maximize = maximize
 
     @classmethod
-    def is_available(cls) -> bool:
+    def available(cls) -> bool:
         """Reports whether every required module is importable.
 
         Returns:
@@ -138,7 +138,7 @@ def suggest(
 
 
 @suggest.register
-def suggest_float(parameter: search.Real, trial: Any) -> float:
+def draw(parameter: search.Real, trial: Any) -> float:
     """Suggests a float.
 
     Args:
@@ -157,7 +157,7 @@ def suggest_float(parameter: search.Real, trial: Any) -> float:
 
 
 @suggest.register
-def suggest_int(parameter: search.Integer, trial: Any) -> int:
+def count(parameter: search.Integer, trial: Any) -> int:
     """Suggests an integer.
 
     Args:
@@ -299,7 +299,7 @@ class Parzen(Optimizer):
             ConfigError: If Optuna is not installed.
         """
         super().__init__(space, seed, greater_is_better)
-        if not self.is_available():
+        if not self.available():
             raise errors.ConfigError(
                 "optimizer 'optuna' needs the 'optimization' extra"
             )

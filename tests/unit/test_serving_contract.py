@@ -143,7 +143,7 @@ def test_batch_serving_shares_the_online_path(
     assert manifest["rows"] == len(golden.records)
     assert manifest["rows_with_nulls"] == 3
     assert manifest["rows_with_unseen_categories"] == 1
-    assert manifest["output_sha256"] == provenance.file_digest(destination)
+    assert manifest["output_sha256"] == provenance.fingerprint(destination)
 
 
 def test_every_response_carries_version_and_artifact_digest(
@@ -171,7 +171,7 @@ def test_every_response_carries_version_and_artifact_digest(
 def test_the_artifact_digest_names_the_saved_manifest(bundle, tmp_path):
     folder = bundle.save(tmp_path / "saved")
     loaded = scmle.artifacts.bundle.Bundle.load(folder, trusted=True)
-    assert provenance.digest(folder) == provenance.manifest_digest(
+    assert provenance.digest(folder) == provenance.identify(
         loaded.info.to_dict()
     )
     assert scmle.serving.server.Service(loaded).digest == (

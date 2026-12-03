@@ -160,7 +160,7 @@ class Gatekeeper(desk.Desk):
             never_list.Forbidden.CHANGE_LABEL_POLICY, dict(change), do
         )
 
-    def delete_or_send(self, what: str, do: Callable[[], Any]) -> Any:
+    def expel(self, what: str, do: Callable[[], Any]) -> Any:
         """Runs `do()` that deletes data, models or artifacts, or sends out.
 
         It runs only with an attestation naming what is deleted or sent.

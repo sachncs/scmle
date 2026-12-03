@@ -82,7 +82,7 @@ def test_indicators_are_added_only_for_flagged_columns():
     plan = data.Blueprint(
         ("informative", "random", "complete"),
         (),
-        informative_missing=("informative",),
+        informative=("informative",),
     )
     adapter = registry.Catalog.stock().get("logistic_regression")
     options = data.Preprocessing(scale=True, impute=True, missing="indicator")
@@ -100,7 +100,7 @@ def test_monotonic_signs_that_missing_indicators_would_misalign_are_refused():
     plan = data.Blueprint(
         ("informative", "random", "complete"),
         (),
-        informative_missing=("informative",),
+        informative=("informative",),
         monotonic={"random": 1},
     )
     adapter = registry.Catalog.stock().get("hist_gradient_boosting")

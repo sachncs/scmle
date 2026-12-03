@@ -10,7 +10,7 @@ from scmle.artifacts import report
 def run(evaluation=None, diagnostics=None, warning=None, importance=None):
     profile = types.SimpleNamespace(
         quality=("missing <a>", "warn"),
-        risk_findings=("risky",),
+        risks=("risky",),
         admonition=warning,
     )
     plan = types.SimpleNamespace(summary=lambda: "line one\nline <two>")
@@ -64,7 +64,7 @@ def test_the_screening_warning_comes_first_and_bold():
 def test_a_lone_warning_replaces_the_none_item():
     result = run(warning="only")
     result.profile.quality = ("only",)
-    result.profile.risk_findings = ()
+    result.profile.risks = ()
     page = report.Renderer().render(result, LEADERBOARD)
     assert "<ul><li><b>WARNING only</b></li></ul>" in page
     result.profile.admonition = None

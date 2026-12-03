@@ -59,7 +59,7 @@ transformer is refused, never replaced by an identity."""
 INSTALL_HINT = "install the 'onnx' extra (skl2onnx, onnxruntime)"
 WRAPPERS = (
     weighting.Reweighter,
-    resampling.ResamplingClassifier,
+    resampling.Resampled,
     resampling.Density,
 )
 

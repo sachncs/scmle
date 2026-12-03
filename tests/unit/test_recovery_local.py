@@ -49,7 +49,7 @@ def test_the_local_scenarios_are_exactly_the_runnable_faults():
 
 
 def test_the_wrong_key_is_never_printed_by_the_scenario_report():
-    result = faults.invalid_credentials()
+    result = faults.impersonate()
     result.judge()
     text = str(result.to_dict())
     assert (

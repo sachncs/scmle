@@ -1,5 +1,5 @@
 {
-  "bundle_format": 9,
+  "bundle_format": 10,
   "modules": [
     "scmle.data.validation.columns",
     "scmle.models.sklearn.trees",

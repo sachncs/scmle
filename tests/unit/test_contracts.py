@@ -70,7 +70,7 @@ def test_adapter_rejection_reasons():
     adapter = Probe()
     assert "does not support" in adapter.objection(tasks.Task.REGRESSION)
     assert "missing dependency" in adapter.objection(tasks.Task.BINARY)
-    assert not adapter.is_available()
+    assert not adapter.available()
 
 
 def test_abstract_adapter_cannot_be_instantiated():

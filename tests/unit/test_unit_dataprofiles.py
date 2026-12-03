@@ -51,13 +51,13 @@ def manifest(**changes):
 def curation(**changes):
     values = {
         "manifest": manifest(),
-        "source_rows": 12,
+        "source": 12,
         "rows": 10,
         "read": 0.25,
         "streamed": False,
         "notes": ("trimmed spaces",),
         "quality": (finding("q.a"),),
-        "risk_findings": (finding("r.b", blocking=False),),
+        "risks": (finding("r.b", blocking=False),),
         "features": {"numeric": ("x", "y"), "categorical": ("c",)},
         "dropped": {"id": "identifier"},
     }
@@ -215,7 +215,7 @@ def portrait(**changes):
         "manifest": manifest(),
         "statistics": {"a": {"mean": 1.0}},
         "quality": ("q",),
-        "risk_findings": ("r",),
+        "risks": ("r",),
         "summary": {"rate": 0.5},
         "plan": profiles.Blueprint(("a",), ()),
     }
@@ -308,7 +308,7 @@ def test_a_datasheet_is_distilled_from_curation():
 def test_a_datasheet_without_risks_or_owner_says_so():
     bare = curation(
         manifest=manifest(task="", source=provenance.Origin()),
-        risk_findings=(),
+        risks=(),
         notes=(),
     )
     card = profiles.Datasheet.distill(bare)

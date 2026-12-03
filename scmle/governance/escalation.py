@@ -93,7 +93,7 @@ def ambiguity(set_sizes: Any, novel: Any = None) -> numpy.ndarray:
     return score
 
 
-def binomial_p_value(errors: int, cases: int, r_star: float) -> float:
+def binomial(errors: int, cases: int, r_star: float) -> float:
     """Exact p-value of ``H: R > r*``: ``P(Bin(cases, r*) <= errors)``.
 
     Args:
@@ -300,7 +300,7 @@ def probe(
         weight = w[answered]
         rate = float((weight * losses[answered]).sum() / float(weight.sum()))
         errors = math.ceil(rate * used - 1e-12)
-    p = binomial_p_value(errors, used, r_star)
+    p = binomial(errors, used, r_star)
     return Step(tau, used, errors, p, p <= delta)
 
 

@@ -251,7 +251,7 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
         effects.overidentify,
         (
             *judged("sargan", 1 - checks.LEVEL, OVERID + "sargan"),
-            *judged("hansen", 1 - checks.LEVEL, OVERID + "hansen_j"),
+            *judged("hansen", 1 - checks.LEVEL, OVERID + "hansen"),
         ),
     ),
     checks.Scenario(

@@ -201,7 +201,7 @@ def stamp(
         {
             "name": name,
             "digest": {
-                "sha256": provenance.file_digest(folder / name).removeprefix(
+                "sha256": provenance.fingerprint(folder / name).removeprefix(
                     "sha256:"
                 )
             },
@@ -240,7 +240,7 @@ def discrepancies(folder: pathlib.Path, body: Mapping[str, Any]) -> list[str]:
         path = folder / str(item.get("name", ""))
         if not path.is_file():
             problems.append(f"{item.get('name')} is missing")
-        elif provenance.file_digest(path) != "sha256:" + str(
+        elif provenance.fingerprint(path) != "sha256:" + str(
             item.get("digest", {}).get("sha256")
         ):
             problems.append(f"{item.get('name')} was modified")
@@ -264,7 +264,7 @@ def bind(
     Returns:
         The signed (or unsigned, without a key) document that was written.
     """
-    provenance_digest = provenance.file_digest(folder / PROVENANCE_FILE)
+    provenance_digest = provenance.fingerprint(folder / PROVENANCE_FILE)
     body = statement(
         "image",
         image_digest,
@@ -314,7 +314,7 @@ def vouch(
             "image attestation is for a different image digest"
         )
     attested = body["predicate"].get("provenance_sha256")
-    if "sha256:" + str(attested) != provenance.file_digest(
+    if "sha256:" + str(attested) != provenance.fingerprint(
         folder / PROVENANCE_FILE
     ):
         raise errors.ArtifactError("provenance file differs from the attested")

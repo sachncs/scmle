@@ -423,7 +423,7 @@ class Evidence(Contract, records.Spelled, records.Record):
 
     @pydantic.field_validator("limitations")
     @classmethod
-    def validate_limitations(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+    def qualify(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         """Requires at least one limitation to prevent silent overclaiming.
 
         Args:
@@ -443,7 +443,7 @@ class Evidence(Contract, records.Spelled, records.Record):
 
     @pydantic.field_validator("caveat")
     @classmethod
-    def validate_causal_warning(cls, value: str) -> str:
+    def caution(cls, value: str) -> str:
         """Requires an explicit causal interpretation warning.
 
         Args:
@@ -476,7 +476,7 @@ class Evidence(Contract, records.Spelled, records.Record):
 
     @pydantic.field_validator("timestamp")
     @classmethod
-    def validate_timestamp(cls, value: datetime.datetime) -> datetime.datetime:
+    def anchor(cls, value: datetime.datetime) -> datetime.datetime:
         """Requires an aware timestamp and stores it in UTC.
 
         Args:

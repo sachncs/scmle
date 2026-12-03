@@ -80,7 +80,13 @@ class Operation(command.Command):
         Returns:
             The exit status of the chosen action.
         """
-        action = getattr(self, f"run_{args.operate_action}")
+        action = {
+            "tick": self.tick,
+            "status": self.status,
+            "grant": self.grant,
+            "revoke": self.revoke,
+            "halt": self.halt,
+        }[args.operate_action]
         status: int = action(args)
         return status
 
@@ -110,7 +116,7 @@ class Operation(command.Command):
             ) from error
 
     @classmethod
-    def run_tick(cls, args: argparse.Namespace) -> int:
+    def tick(cls, args: argparse.Namespace) -> int:
         """Applies the inbox once and prints what happened.
 
         Args:
@@ -129,7 +135,7 @@ class Operation(command.Command):
         return command.EXIT_OK
 
     @classmethod
-    def run_status(cls, args: argparse.Namespace) -> int:
+    def status(cls, args: argparse.Namespace) -> int:
         """Prints the controller's state.
 
         Args:
@@ -142,7 +148,7 @@ class Operation(command.Command):
         return command.EXIT_OK
 
     @classmethod
-    def run_grant(cls, args: argparse.Namespace) -> int:
+    def grant(cls, args: argparse.Namespace) -> int:
         """Records an envelope after verifying its signature.
 
         The signature is verified under the key from the key file.
@@ -175,7 +181,7 @@ class Operation(command.Command):
         return command.EXIT_OK
 
     @classmethod
-    def run_revoke(cls, args: argparse.Namespace) -> int:
+    def revoke(cls, args: argparse.Namespace) -> int:
         """Removes an envelope's authority.
 
         Args:
@@ -196,7 +202,7 @@ class Operation(command.Command):
         return command.EXIT_OK
 
     @classmethod
-    def run_halt(cls, args: argparse.Namespace) -> int:
+    def halt(cls, args: argparse.Namespace) -> int:
         """Halts the loop and prints the controller state.
 
         Nothing is recorded again if the loop is already halted. Only a
@@ -288,7 +294,13 @@ class Deployment(command.Command):
         Returns:
             The exit status of the chosen action.
         """
-        action = getattr(self, f"run_{args.deploy_action.replace('-', '_')}")
+        action = {
+            "live": self.live,
+            "gate": self.gate,
+            "model-digest": self.digest,
+            "reconcile": self.reconcile,
+            "verify-record": self.audit,
+        }[args.deploy_action]
         status: int = action(args)
         return status
 
@@ -316,7 +328,7 @@ class Deployment(command.Command):
         return key
 
     @staticmethod
-    def run_live(args: argparse.Namespace) -> int:
+    def live(args: argparse.Namespace) -> int:
         """Runs the four live checks and writes their results JSON.
 
         The checks are health, schema, inference and security. The results go
@@ -364,7 +376,7 @@ class Deployment(command.Command):
         )
 
     @staticmethod
-    def run_gate(args: argparse.Namespace) -> int:
+    def gate(args: argparse.Namespace) -> int:
         """Prints the gate decision; a refusal returns the blocked status.
 
         When the decision allows the release and carries a signed record, the
@@ -390,7 +402,7 @@ class Deployment(command.Command):
         return command.EXIT_OK
 
     @staticmethod
-    def run_reconcile(args: argparse.Namespace) -> int:
+    def reconcile(args: argparse.Namespace) -> int:
         """Prints the reconciliation report; status 1 if the sources disagree.
 
         The report is also written to `--output` when that is given.
@@ -418,7 +430,7 @@ class Deployment(command.Command):
         return command.EXIT_OK if report.consistent else command.EXIT_FAILED
 
     @staticmethod
-    def run_model_digest(args: argparse.Namespace) -> int:
+    def digest(args: argparse.Namespace) -> int:
         """Prints the digest a service running this version reports.
 
         Args:
@@ -433,7 +445,7 @@ class Deployment(command.Command):
         return command.EXIT_OK
 
     @staticmethod
-    def run_verify_record(args: argparse.Namespace) -> int:
+    def audit(args: argparse.Namespace) -> int:
         """Prints whether the record's signature verifies, with its digest.
 
         Args:

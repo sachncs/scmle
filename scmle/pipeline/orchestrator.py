@@ -195,7 +195,7 @@ class Orchestrator:
         store = scmle.artifacts.store.Workspace.create(output_dir)
         declare(store, parameter_estimation_declaration, self.spec)
         store.write("config.json", json.loads(self.spec.canonize()))
-        store.write_text("environment.lock", lock())
+        store.save("environment.lock", lock())
         journal.Journal.locate(store.directory).start(self.spec.digest())
         docket = archive.Directory(store.directory, self.spec.digest())
         with logs.bind(run=store.run):
@@ -481,4 +481,4 @@ def declare(
     store.write(
         "parameter_estimation_declaration.json", {**body, "digest": digest}
     )
-    store.write_text("parameter_estimation_declaration.lock", f"{digest}\n")
+    store.save("parameter_estimation_declaration.lock", f"{digest}\n")

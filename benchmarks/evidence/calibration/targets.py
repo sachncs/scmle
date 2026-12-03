@@ -295,11 +295,11 @@ def plan(task: tasks.Task) -> data.Blueprint:
         coverage.PLAN.numeric
         + ((VALUE,) if task is tasks.Task.FORECAST else ()),
         (),
-        event_column=EVENT if task is tasks.Task.SURVIVAL else None,
-        query_column=QUERY if task is tasks.Task.RANKING else None,
-        treatment_column=TREATMENT if task is tasks.Task.UPLIFT else None,
-        value_column=VALUE if task is tasks.Task.FORECAST else None,
-        target_columns=TARGETS
+        event=EVENT if task is tasks.Task.SURVIVAL else None,
+        query=QUERY if task is tasks.Task.RANKING else None,
+        treatment=TREATMENT if task is tasks.Task.UPLIFT else None,
+        value=VALUE if task is tasks.Task.FORECAST else None,
+        targets=TARGETS
         if task
         in (tasks.Task.MULTILABEL, tasks.Task.MULTIOUTPUT, tasks.Task.FORECAST)
         else (),

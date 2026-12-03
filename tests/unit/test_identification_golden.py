@@ -65,7 +65,7 @@ def case_aipw():
         name: aipw.scores(name, t, y, e, numpy.ones(4), numpy.zeros(4))
         for name in ("ATE", "ATT")
     }
-    out["ess"] = aipw.effective_sample_size(numpy.array([1.0, 2.0, 3.0]))
+    out["ess"] = aipw.kish(numpy.array([1.0, 2.0, 3.0]))
     out["smd"] = aipw.imbalance(
         numpy.array([[1.0, 5.0], [2.0, 4.0], [3.0, 7.0], [4.0, 1.0]]),
         t,

@@ -50,7 +50,7 @@ def test_a_cost_rate_prices_cpu_memory_and_gpu_by_the_hour():
 def test_a_cost_budget_must_be_positive():
     with pytest.raises(errors.ConfigError, match="max_cost must be positive"):
         job.Budget(0, job.Rate())
-    assert job.Budget(0.01, job.Rate()).max_cost == 0.01
+    assert job.Budget(0.01, job.Rate()).ceiling == 0.01
 
 
 def test_the_run_id_must_be_short_and_safe():
@@ -196,7 +196,7 @@ class Scripted(runner.Runner):
         return self.statuses[0]
 
     def cancel(self, handle, reason):
-        self.cancelled.append((handle.job_id, reason))
+        self.cancelled.append((handle.identifier, reason))
 
 
 @pytest.fixture

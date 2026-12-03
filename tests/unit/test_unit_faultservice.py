@@ -83,7 +83,7 @@ def test_a_rolling_restart_never_routes_to_an_unready_copy():
 
 
 def test_a_wrong_key_leaves_the_service_unready_without_leaking_it():
-    result = service.invalid_credentials()
+    result = service.impersonate()
     passed(result)
     assert harness.WRONG_KEY not in str(result.to_dict())
     assert result.measurements[0].component == "secrets"
@@ -107,7 +107,7 @@ def test_a_corrupted_bundle_is_refused_and_restored():
 
 
 def test_an_incompatible_schema_is_refused_and_recovered():
-    result = service.incompatible_schema()
+    result = service.reshape()
     passed(result)
     assert result.detail["statuses"] == {
         "expected_schema_digest": 409,

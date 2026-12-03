@@ -188,7 +188,7 @@ class Handler(server.BaseHTTPRequestHandler):
             self.problem(413, "object size not allowed")
             return
         body = self.rfile.read(length)
-        digest = provenance.sha256_digest(body)
+        digest = provenance.checksum(body)
         claimed = self.headers.get(DIGEST_HEADER)
         if claimed is not None and claimed != digest:
             self.problem(400, "content digest mismatch")
@@ -208,7 +208,7 @@ class Handler(server.BaseHTTPRequestHandler):
             entries = [
                 {
                     "key": p.relative_to(self.store.root).as_posix(),
-                    "etag": provenance.file_digest(p),
+                    "etag": provenance.fingerprint(p),
                     "size": p.stat().st_size,
                 }
                 for p in sorted(base.rglob("*"))
@@ -228,7 +228,7 @@ class Handler(server.BaseHTTPRequestHandler):
             200,
             body,
             {
-                "ETag": provenance.sha256_digest(body),
+                "ETag": provenance.checksum(body),
                 "Content-Type": "application/octet-stream",
             },
         )
@@ -438,7 +438,7 @@ def deposit(base: str, path: str, data: bytes, timeout: float = 30.0) -> str:
     Raises:
         ArtifactError: If the store's digest differs from the local one.
     """
-    local = provenance.sha256_digest(data)
+    local = provenance.checksum(data)
     request = urllib.request.Request(  # noqa: S310 -- the mock endpoint is an http URL from the caller
         f"{base.rstrip('/')}/{path.lstrip('/')}",
         data,
@@ -475,7 +475,7 @@ def download(
     with urllib.request.urlopen(url, timeout=timeout) as reply:  # noqa: S310 -- the mock endpoint is an http URL from the caller  # nosec B310
         body: bytes = reply.read()
         etag = reply.headers.get("ETag")
-    actual = provenance.sha256_digest(body)
+    actual = provenance.checksum(body)
     if actual != etag or (expected is not None and actual != expected):
         raise errors.ArtifactError(f"{path} does not match its digest")
     return body

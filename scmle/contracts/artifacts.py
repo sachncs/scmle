@@ -269,8 +269,8 @@ class Conformance:
 
     missing: tuple[str, ...]
     extra: tuple[str, ...]
-    missing_value_counts: dict[str, int]
-    unseen_categories: dict[str, list[str]]
+    gaps: dict[str, int]
+    unseen: dict[str, list[str]]
 
     @property
     def valid(self) -> bool:

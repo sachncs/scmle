@@ -113,8 +113,8 @@ def test_leaky_feature_flagged(classification_frame):
     # Enforces website/src/pages/docs/artifacts.astro:15.
     leaky = classification_frame.assign(leak=classification_frame["y"] * 10 + 1)
     result = profile(leaky)[1]
-    assert any("'leak'" in finding for finding in result.risk_findings)
-    assert not any("'num'" in finding for finding in result.risk_findings)
+    assert any("'leak'" in finding for finding in result.risks)
+    assert not any("'num'" in finding for finding in result.risks)
     assert result.statistics["leak"]["target_association"] >= 0.98
     screen = result.leakage
     assert screen["suspects"] == ["leak"]
@@ -132,7 +132,7 @@ def test_clean_table_has_an_empty_screen_result(classification_frame):
     assert result.leakage["suspects"] == []
     assert result.leakage["blocking"] == []
     assert result.blockers == ()
-    assert not result.risk_findings
+    assert not result.risks
 
 
 def test_a_strong_legitimate_predictor_is_not_a_leakage_risk():
@@ -143,7 +143,7 @@ def test_a_strong_legitimate_predictor_is_not_a_leakage_risk():
         {"strong": y + rng.normal(scale=0.8, size=rows), "y": y}
     )
     result = profile(frame)[1]
-    assert not any("leakage" in r for r in result.risk_findings)
+    assert not any("leakage" in r for r in result.risks)
     screen = result.leakage
     # The column was tested (it is in the family, none is unchecked), but its
     # skill is below the ceiling, so `sift` spends no permutations on it and
@@ -189,7 +189,7 @@ def test_imbalance_and_duplicates(classification_frame):
     frame = classification_frame
     skewed = pandas.concat([frame[frame.y == 0], frame[frame.y == 1].head(5)])
     result = profile(skewed)[1]
-    assert any("imbalance" in r for r in result.risk_findings)
+    assert any("imbalance" in r for r in result.risks)
     duplicated = pandas.concat([frame, frame.head(5)])
     result = profile(duplicated)[1]
     assert any("duplicate" in q for q in result.quality)
@@ -202,7 +202,7 @@ def test_regression_target_summary():
     task, result = profile(frame)
     assert task is tasks.Task.REGRESSION
     assert {"mean", "std", "skew"} <= set(result.summary)
-    assert any("'x'" in r for r in result.risk_findings)
+    assert any("'x'" in r for r in result.risks)
 
 
 def test_profile_serializes(classification_frame):
@@ -222,7 +222,7 @@ def test_outcome_dependent_recording_is_reported_as_possible_leakage():
     result = profile(frame)[1]
     assert any(
         "'discharge_code'" in finding and "recorded" in finding
-        for finding in result.risk_findings
+        for finding in result.risks
     )
     assert result.statistics["discharge_code"]["missingness_association"] >= 0.9
     assert result.statistics["signal"]["missingness_association"] == 0.0

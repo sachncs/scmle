@@ -150,7 +150,7 @@ def test_resampling_strategy_wraps_the_pipeline(skewed_imbalanced):
     candidate = strategies.lookup("random_undersample").build(
         plan, REGISTRY.get("random_forest"), tasks.Task.BINARY, 3
     )
-    assert isinstance(candidate, resampling.ResamplingClassifier)
+    assert isinstance(candidate, resampling.Resampled)
     assert candidate.random_state == 3
 
 
@@ -234,7 +234,7 @@ def test_smote_candidates_fit_and_resample_only_the_training_fold(name):
     candidate = strategies.lookup(name).build(
         profile.plan, adapter, tasks.Task.BINARY, 0
     )
-    assert isinstance(candidate, resampling.PreprocessedResamplingClassifier)
+    assert isinstance(candidate, resampling.Preprocessed)
     features, target = frame.drop(columns="y"), frame["y"]
     candidate.fit(features.iloc[:350], target.iloc[:350])
     held = features.iloc[350:]

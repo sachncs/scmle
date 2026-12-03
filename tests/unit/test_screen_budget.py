@@ -176,7 +176,7 @@ def profile_of(frame, budget):
 def test_the_profiler_passes_the_projects_budget_and_warns_first():
     result = profile_of(wide(leaky=True), SMALL_BUDGET)
     assert result.untested == tuple(f"x{i}" for i in range(10))
-    assert result.risk_findings[0] == result.admonition
+    assert result.risks[0] == result.admonition
     assert result.leakage["warning"] == result.admonition
     assert profile_of(wide(leaky=True), LARGE_BUDGET).untested == ()
 

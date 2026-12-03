@@ -245,9 +245,9 @@ def partition(
         (all of them if there is no report) and the remaining columns, each
         in the order of `selected`.
     """
-    if plan.informative_missing is None:
+    if plan.informative is None:
         return list(selected), []
-    flagged = [c for c in selected if c in plan.informative_missing]
+    flagged = [c for c in selected if c in plan.informative]
     return flagged, [c for c in selected if c not in flagged]
 
 
@@ -377,8 +377,8 @@ def default(plan: data.Blueprint, adapter: models.Model) -> data.Preprocessing:
         impute=not caps.missing,
         cardinality="ordinal" if native else "onehot",
         sparse=caps.sparse and bool(plan.cardinal),
-        encoding=plan.text_encoding,
-        model=plan.embedding_model,
+        encoding=plan.encoding,
+        model=plan.embedder,
     )
 
 
@@ -394,8 +394,8 @@ def weigh(model: Any, plan: data.Blueprint, seed: int) -> Any:
         The weighted model, or `model` itself when the plan has no weight
         column.
     """
-    if plan.weight_column:
-        return weighting.weighted(model, plan.weight_column, seed)
+    if plan.weight:
+        return weighting.weighted(model, plan.weight, seed)
     return model
 
 
@@ -450,23 +450,21 @@ def wrap(built: Any, plan: data.Blueprint, task: tasks.Task) -> Any:
         targets, then for treatment and query columns, when the plan has
         them.
     """
-    if plan.event_column:
-        built = scmle.preparation.survival.Estimator(built, plan.event_column)
+    if plan.event:
+        built = scmle.preparation.survival.Estimator(built, plan.event)
     if task is tasks.Task.FORECAST:
-        built = forecasters.Forecaster(
-            built, plan.target_columns, plan.value_column or ""
-        )
-    elif plan.target_columns:
+        built = forecasters.Forecaster(built, plan.targets, plan.value or "")
+    elif plan.targets:
         kind = (
             scmle.preparation.multitarget.Multilabel
             if task is tasks.Task.MULTILABEL
             else scmle.preparation.multitarget.Multioutput
         )
-        built = kind(built, plan.target_columns)
-    if plan.treatment_column:
-        built = scmle.preparation.uplift.Estimator(built, plan.treatment_column)
-    if plan.query_column:
-        built = scmle.preparation.ranking.Ranker(built, plan.query_column)
+        built = kind(built, plan.targets)
+    if plan.treatment:
+        built = scmle.preparation.uplift.Estimator(built, plan.treatment)
+    if plan.query:
+        built = scmle.preparation.ranking.Ranker(built, plan.query)
     return built
 
 
@@ -498,17 +496,15 @@ def instantiate(
         ConfigError: If the plan's monotonic constraints cannot apply to the
             layout the preprocessing produces.
     """
-    if plan.ordinal_levels:
-        params = {**(params or {}), "levels": plan.ordinal_levels}
-    if plan.treatment_column:
-        params = {**(params or {}), "classify": plan.binary_outcome}
+    if plan.levels:
+        params = {**(params or {}), "levels": plan.levels}
+    if plan.treatment:
+        params = {**(params or {}), "classify": plan.binary}
     # The family may assemble its own pipeline; the dummy family on a
     # forecast task is a last-value forecaster. None leaves it to this module.
     assembled: Any
     if task is tasks.Task.FORECAST and adapter.name == "dummy":
-        assembled = forecasters.Naive(
-            None, plan.target_columns, plan.value_column or ""
-        )
+        assembled = forecasters.Naive(None, plan.targets, plan.value or "")
     else:
         assembled = adapter.assemble(plan, task, seed, params)
     if assembled is not None:

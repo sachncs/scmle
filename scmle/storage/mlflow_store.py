@@ -293,17 +293,15 @@ class Mlflow(stores.Store):
                 continue
             history.append(
                 experiments.Precedent(
-                    run_id=tags[RUN_TAG],
-                    dataset_id=tags.get("scmle.dataset_id", ""),
-                    data_hash=tags.get("scmle.data_hash", ""),
+                    run=tags[RUN_TAG],
+                    dataset=tags.get("scmle.dataset_id", ""),
+                    digest=tags.get("scmle.data_hash", ""),
                     task=tags.get("scmle.task", ""),
                     metric=tags.get("scmle.metric", ""),
                     fingerprint=json.loads(tags["scmle.fingerprint"]),
-                    selected_model=tags["scmle.selected_model"],
-                    selected_strategy=tags.get(
-                        "scmle.selected_strategy", "default"
-                    ),
-                    cv_score=run.data.metrics.get("cv_score", float("nan")),
+                    model=tags["scmle.selected_model"],
+                    strategy=tags.get("scmle.selected_strategy", "default"),
+                    score=run.data.metrics.get("cv_score", float("nan")),
                 )
             )
         return history

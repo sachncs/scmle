@@ -61,7 +61,7 @@ def test_validation_fold_keeps_its_original_distribution():
             seen.append(pandas.Series(labels).value_counts().to_dict())
             return super().fit(features, labels, **kwargs)
 
-    model = resampling.ResamplingClassifier(Spy(), resampling.Oversampler())
+    model = resampling.Resampled(Spy(), resampling.Oversampler())
     folds = model_selection.StratifiedKFold(3).split(features, target)
     scores = [
         model.fit(features.iloc[tr], target.iloc[tr]).score(
@@ -75,7 +75,7 @@ def test_validation_fold_keeps_its_original_distribution():
 
 def test_wrapper_predicts_and_clones():
     features, target = imbalanced()
-    model = resampling.ResamplingClassifier(
+    model = resampling.Resampled(
         linear_model.LogisticRegression(), resampling.Undersampler(), 1
     ).fit(features, target)
     assert model.predict(features).shape == (400,)

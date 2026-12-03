@@ -359,7 +359,7 @@ class Hooks:
     """
 
     retrain: Callable[[], str | None] | None = None
-    open_incident: Callable[[str], None] | None = None
+    incident: Callable[[str], None] | None = None
 
 
 def jsonify(value: Any) -> Any:

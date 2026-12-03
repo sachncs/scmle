@@ -55,7 +55,7 @@ def test_the_open_incident_hook_runs_after_the_ledger_row(tmp_path):
         text = (tmp_path / "deploy" / deployment_ledger.FILE_NAME).read_text()
         seen.append((reason, text.count('"kind": "incident"')))
 
-    halted_loop(tmp_path, scmle.governance.loop.Hooks(open_incident=hook))
+    halted_loop(tmp_path, scmle.governance.loop.Hooks(incident=hook))
     assert seen == [(scmle.governance.loop.HALT_SELECTIVE, 1)]
 
 

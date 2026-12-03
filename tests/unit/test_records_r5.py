@@ -176,7 +176,7 @@ def test_a_version_one_attestation_still_verifies():
 
 def test_an_attestation_made_now_is_version_two():
     fixture = stored("release_attestation")
-    fresh = attestation.Attestation.from_records(
+    fresh = attestation.Attestation.assemble(
         fixture["provenance"], fixture["sbom"], fixture["key"]
     )
     written = fresh.to_dict()

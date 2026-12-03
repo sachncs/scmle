@@ -39,7 +39,7 @@ class Probe:
 @pytest.fixture
 def installed(monkeypatch):
     """Makes every adapter see its dependencies as installed."""
-    monkeypatch.setattr(models.Model, "is_available", lambda self: True)
+    monkeypatch.setattr(models.Model, "available", lambda self: True)
 
 
 @pytest.fixture
@@ -65,7 +65,7 @@ def test_accelerated_asks_the_worker_to_probe(probe, model) -> None:
 
 
 def test_jepa_reports_a_missing_dependency_first(monkeypatch) -> None:
-    monkeypatch.setattr(models.Model, "is_available", lambda self: False)
+    monkeypatch.setattr(models.Model, "available", lambda self: False)
     assert networks.Jepa().objection(tasks.Task.BINARY, 4) == (
         "missing dependency: torch"
     )

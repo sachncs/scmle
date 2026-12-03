@@ -200,7 +200,7 @@ def test_sync_and_download_round_trip_a_folder(depot, tmp_path):
     (folder / "deep" / "b.bin").write_bytes(b"beta")
     etags = client.sync(depot.address, folder, "models/x")
     assert sorted(etags) == ["a.txt", "deep/b.bin"]
-    assert etags["a.txt"] == provenance.sha256_digest(b"alpha")
+    assert etags["a.txt"] == provenance.checksum(b"alpha")
     back = tmp_path / "down"
     client.download(depot.address, "models/x", etags, back)
     assert (back / "deep" / "b.bin").read_bytes() == b"beta"

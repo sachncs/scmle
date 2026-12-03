@@ -128,7 +128,7 @@ class Attestation:
             raise errors.InputError("signature must be non-empty text")
 
     @classmethod
-    def from_records(
+    def assemble(
         cls,
         provenance: Mapping[str, Any],
         sbom: Mapping[str, Any],
@@ -287,7 +287,7 @@ class Attestation:
             including when the records are malformed.
         """
         try:
-            fresh = type(self).from_records(provenance, sbom, signing_key)
+            fresh = type(self).assemble(provenance, sbom, signing_key)
         except (TypeError, ValueError):
             # handled: malformed records give False, documented
             return False

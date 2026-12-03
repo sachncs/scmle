@@ -966,7 +966,7 @@ def sources() -> dict[str, list[Any]]:
         ],
         "H9": [
             escalation.select,
-            escalation.binomial_p_value,
+            escalation.binomial,
             streams.draw_calibration,
             gate_h9,
         ],

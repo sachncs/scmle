@@ -269,7 +269,7 @@ def prefit(
     )
 
 
-def effective_sample_size(weights: numpy.ndarray) -> float:
+def kish(weights: numpy.ndarray) -> float:
     """Computes the Kish effective sample size `(sum w)^2 / sum w^2`.
 
     Args:
@@ -340,8 +340,8 @@ def propensities(
         "eps": eps,
         "share_outside": float(outside.mean()),
         "gate_share": OVERLAP_SHARE,
-        "ess_treated": effective_sample_size(w[t == 1]),
-        "ess_control": effective_sample_size(w[t == 0]),
+        "ess_treated": kish(w[t == 1]),
+        "ess_control": kish(w[t == 0]),
         "n": len(e),
         "passed": bool(outside.mean() <= OVERLAP_SHARE),
     }

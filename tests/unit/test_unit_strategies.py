@@ -29,7 +29,7 @@ def plan(numeric=(), categorical=(), high=(), monotonic=None, informative=None):
         categorical=list(categorical),
         cardinal=list(high),
         monotonic=monotonic or {},
-        informative_missing=informative,
+        informative=informative,
     )
 
 
@@ -74,7 +74,7 @@ def test_the_registry_lists_every_strategy():
     assert frozenset({"jitter_augment", "copula_augment"}) == registry.OPT_IN
     assert "jitter_augment" not in registry.DEFAULT_NAMES
     assert len(registry.DEFAULT_NAMES) == 16
-    assert isinstance(registry.lookup("smote"), rebalancing.PlainSmote)
+    assert isinstance(registry.lookup("smote"), rebalancing.Classic)
     with pytest.raises(errors.ConfigError, match="unknown strategy 'nope'"):
         registry.lookup("nope")
 
@@ -122,7 +122,7 @@ def test_rebalancing_needs_skewed_classification():
 
 
 def test_smote_needs_the_extra_and_numeric_features(monkeypatch):
-    smote = rebalancing.PlainSmote()
+    smote = rebalancing.Classic()
     skewed = {"imbalance_ratio": 5.0}
     monkeypatch.setattr(
         rebalancing.importlib.util, "find_spec", lambda name: None
@@ -268,7 +268,7 @@ def test_selection_needs_enough_unconstrained_features():
 
 
 def test_imputation_needs_gaps_the_model_cannot_handle():
-    iterative = features.IterativeImputation()
+    iterative = features.Iterative()
     gaps = {"a": {"missing_rate": 0.01}}
     assert why(iterative, portrait(stats=gaps, numeric=["a"]), "knn") is None
     assert why(iterative, portrait(stats=gaps, numeric=["a"]), "lightgbm") == (
@@ -306,7 +306,7 @@ def test_feature_strategy_flags():
     assert features.Construction.construct
     assert features.Selection.select
     assert features.Indicators.missing == "indicator"
-    assert features.IterativeImputation.missing == "iterative"
+    assert features.Iterative.missing == "iterative"
     assert features.Features.missing == "median"
 
 
@@ -333,7 +333,7 @@ def test_builds_wrap_the_pipeline_as_each_strategy_requires(real_plan):
     weighted = build("class_weight")
     assert weighted.get_params()["model__class_weight"] == "balanced"
     oversampled = build("random_oversample")
-    assert isinstance(oversampled, resampling.ResamplingClassifier)
+    assert isinstance(oversampled, resampling.Resampled)
     assert isinstance(oversampled.resampler, resampling.Oversampler)
     undersampled = build("random_undersample")
     assert isinstance(undersampled.resampler, resampling.Undersampler)

@@ -1,6 +1,6 @@
 """Training-fold resampling for class imbalance.
 
-`ResamplingClassifier` resamples *inside* `fit`, so under cross-validation
+`Resampled` resamples *inside* `fit`, so under cross-validation
 only the training fold is ever rebalanced and validation folds keep the
 original distribution; this is the only leakage-safe place to resample.
 """
@@ -197,7 +197,7 @@ class Jittered(Oversampler):
         return sampled, target.iloc[chosen].reset_index(drop=True)
 
 
-class PreprocessedResamplingClassifier(
+class Preprocessed(
     base.ClassifierMixin,  # type: ignore[misc]  # scikit-learn is untyped
     base.BaseEstimator,  # type: ignore[misc]  # scikit-learn is untyped
 ):
@@ -287,7 +287,7 @@ class PreprocessedResamplingClassifier(
         return probabilities
 
 
-class ResamplingClassifier(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
+class Resampled(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
     """Fits a classifier on a resampled copy of its training data.
 
     Attributes:

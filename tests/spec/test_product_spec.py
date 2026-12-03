@@ -732,7 +732,7 @@ def test_l374_l393_balancing_and_augmentation(frame):
     from scmle.preparation import resampling
 
     # Sampling happens inside the training fold (inside fit), never on the full dataset.
-    assert "fit" in resampling.ResamplingClassifier.__dict__
+    assert "fit" in resampling.Resampled.__dict__
     # Regression does not reuse classification resampling.
     spec = tasks.Config(data=tasks.Dataset(uri="x", target="y"))
     reg = pandas.DataFrame(
@@ -945,13 +945,9 @@ def test_l480_l496_inference_contract(run, frame, tmp_path):
     features = frame.drop(columns="y")
     novel = features.head(5).assign(c="never_seen")
     report = result.bundle.validate(novel)
-    assert report.unseen_categories == {
-        "c": ["never_seen"]
-    }  # unknown categories
+    assert report.unseen == {"c": ["never_seen"]}  # unknown categories
     assert (
-        result.bundle.validate(
-            features.head(3).assign(a=numpy.nan)
-        ).missing_value_counts["a"]
+        result.bundle.validate(features.head(3).assign(a=numpy.nan)).gaps["a"]
         == 3
     )
     renamed = features.rename(columns={"a": "alpha"})

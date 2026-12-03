@@ -30,8 +30,8 @@ def test_a_conforming_frame_reports_nothing():
     report = validation.Validator(SCHEMA).report(frame)
     assert report.missing == ()
     assert report.extra == ()
-    assert report.missing_value_counts == {}
-    assert report.unseen_categories == {}
+    assert report.gaps == {}
+    assert report.unseen == {}
     assert report.valid
 
 
@@ -46,8 +46,8 @@ def test_a_report_lists_missing_extra_nulls_and_unseen_values():
     report = validation.Validator(SCHEMA).report(frame)
     assert report.missing == ("income",)
     assert report.extra == ("other",)
-    assert report.missing_value_counts == {"age": 2, "city": 1}
-    assert report.unseen_categories == {"city": ["south", "west"]}
+    assert report.gaps == {"age": 2, "city": 1}
+    assert report.unseen == {"city": ["south", "west"]}
     assert not report.valid
 
 
@@ -55,7 +55,7 @@ def test_a_report_caps_unseen_values_at_twenty_sorted():
     values = [f"v{i:02d}" for i in range(25)]
     frame = pandas.DataFrame({"city": values})
     report = validation.Validator(SCHEMA).report(frame)
-    assert report.unseen_categories["city"] == values[:20]
+    assert report.unseen["city"] == values[:20]
 
 
 def test_a_report_compares_categories_as_strings():
@@ -64,7 +64,7 @@ def test_a_report_compares_categories_as_strings():
     )
     frame = pandas.DataFrame({"code": [1, 2, 3]})
     report = validation.Validator(schema).report(frame)
-    assert report.unseen_categories == {"code": ["3"]}
+    assert report.unseen == {"code": ["3"]}
 
 
 def test_a_description_flags_each_rows_nulls_and_unseen_values():

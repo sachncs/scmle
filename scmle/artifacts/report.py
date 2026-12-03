@@ -31,7 +31,7 @@ class Renderer:
         )
         findings = (
             *result.profile.quality,
-            *result.profile.risk_findings,
+            *result.profile.risks,
         )
         warning = result.profile.admonition
         rest = [f for f in findings if f != warning]

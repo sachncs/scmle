@@ -72,7 +72,7 @@ DEFAULT_METRICS = (
         maximize=True,
         tasks=frozenset({tasks.Task.MULTICLASS}),
     ),
-    scmle.contracts.metrics.PositiveLabelMetric(
+    scmle.contracts.metrics.Binary(
         "pr_auc",
         "average_precision",
         maximize=True,
@@ -86,7 +86,7 @@ DEFAULT_METRICS = (
         maximize=False,
         tasks=CLASSIFICATION,
     ),
-    scmle.contracts.metrics.PositiveLabelMetric(
+    scmle.contracts.metrics.Binary(
         "f1",
         "f1",
         maximize=True,

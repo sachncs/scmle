@@ -81,7 +81,7 @@ class Documentation(releasing.Releasing):
             )
             evidence[name] = record.model_dump(mode="json")
             store.write(f"explanations/{name}.json", evidence[name])
-            store.write_text(
+            store.save(
                 f"explanations/{name}.html",
                 explanation_report.Renderer().render(
                     record, title=f"{name} explanation"

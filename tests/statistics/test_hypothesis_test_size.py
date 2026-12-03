@@ -94,7 +94,7 @@ def test_binomial_p_values_match_scipy_exact_tests():
         ).pvalue
         two = stats.binomtest(covered, rows, rate).pvalue
         found = {
-            "escalation": escalation.binomial_p_value(covered, rows, rate),
+            "escalation": escalation.binomial(covered, rows, rate),
             "undercoverage": coverage.deficit(covered, rows, rate),
         }
         for name, value in found.items():
@@ -110,7 +110,7 @@ def test_exact_binomial_tests_never_exceed_their_level_at_the_boundary():
     counts = rng.binomial(rows, rate, RUNS)
     tests = {
         "undercoverage": lambda c: coverage.deficit(c, rows, rate),
-        "escalation": lambda c: escalation.binomial_p_value(c, rows, rate),
+        "escalation": lambda c: escalation.binomial(c, rows, rate),
         "floor": lambda c: coverage_confirm.shortfall(c, rows, rate),
         "srm": lambda c: design.mismatch(c, rows, rate),
     }
@@ -215,7 +215,7 @@ def test_the_sample_ratio_check_is_valid_however_often_it_is_read():
     runs, steps, probability = 4000, 3000, 0.5
     counts = numpy.cumsum(rng.random((runs, steps)) < probability, axis=1)
     totals = numpy.arange(1, steps + 1)[None, :]
-    evidence = design.srm_log_bayes_factor(counts, totals, probability)
+    evidence = design.weigh(counts, totals, probability)
     crossed = (evidence.max(axis=1) >= -math.log(ALPHA)).mean()
     support_statistics.assert_rate_at_most(
         float(crossed), ALPHA, runs, "anytime sample-ratio check"

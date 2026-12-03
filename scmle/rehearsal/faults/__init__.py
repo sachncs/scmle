@@ -63,9 +63,9 @@ from scmle.rehearsal.faults.service import bundle
 from scmle.rehearsal.faults.service import Client
 from scmle.rehearsal.faults.service import DRAIN_REQUESTS
 from scmle.rehearsal.faults.service import DRAIN_SECONDS
-from scmle.rehearsal.faults.service import incompatible_schema
-from scmle.rehearsal.faults.service import invalid_credentials
+from scmle.rehearsal.faults.service import impersonate
 from scmle.rehearsal.faults.service import rekey
+from scmle.rehearsal.faults.service import reshape
 from scmle.rehearsal.faults.service import restart
 
 __all__ = [
@@ -100,9 +100,8 @@ __all__ = [
     "disconnect",
     "export",
     "failing",
-    "incompatible_schema",
+    "impersonate",
     "interrupt",
-    "invalid_credentials",
     "invert",
     "predict",
     "process",
@@ -111,6 +110,7 @@ __all__ = [
     "register",
     "rehearse",
     "rekey",
+    "reshape",
     "resilience",
     "restart",
     "restore",

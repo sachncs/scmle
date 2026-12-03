@@ -79,8 +79,8 @@ def test_unknown_categories_and_missing_values_are_reported(trained):
     novel = features.head(3).assign(cat="zzz")
     novel.loc[0, "num"] = numpy.nan
     report = bundle.validate(novel)
-    assert report.unseen_categories == {"cat": ["zzz"]}
-    assert report.missing_value_counts == {"num": 1}
+    assert report.unseen == {"cat": ["zzz"]}
+    assert report.gaps == {"num": 1}
     assert len(bundle.predict(novel)) == 3
 
 
@@ -139,7 +139,7 @@ def test_invalid_bundles(tmp_path, trained):
 def test_a_bundle_from_before_the_class_renames_is_refused_with_a_reason(
     tmp_path, trained
 ):
-    # Enforces docs/API_STABILITY.md:423.
+    # Enforces docs/API_STABILITY.md:426.
     directory = trained[0].save(tmp_path / "earlier")
     path = directory / scmle.artifacts.bundle.MANIFEST_FILE
     manifest = json.loads(path.read_text())
@@ -156,7 +156,7 @@ def test_a_bundle_from_before_the_class_renames_is_refused_with_a_reason(
 
 
 def test_a_member_naming_a_missing_module_is_refused(tmp_path, trained):
-    # Enforces docs/API_STABILITY.md:426.
+    # Enforces docs/API_STABILITY.md:429.
     vanished = types.ModuleType("vanished")
     vanished.Thing = type("Thing", (), {"__module__": "vanished"})
     sys.modules["vanished"] = vanished
@@ -176,7 +176,7 @@ def test_a_member_naming_a_missing_module_is_refused(tmp_path, trained):
 
 
 def test_legacy_bundle_requires_opt_in_and_can_be_migrated(tmp_path, trained):
-    # Enforces docs/API_STABILITY.md:423.
+    # Enforces docs/API_STABILITY.md:426.
     # Enforces website/src/pages/docs/api-stability.astro:83.
     # Enforces website/src/pages/docs/api.astro:491.
     directory = trained[0].save(tmp_path / "legacy")
@@ -241,7 +241,7 @@ def test_run_store_allocates_unique_directories(tmp_path):
     second = scmle.artifacts.store.Workspace.create(tmp_path / "runs")
     assert first.run != second.run and first.directory.is_dir()
     first.write("a.json", {"x": 1})
-    first.write_text("b.txt", "hi")
+    first.save("b.txt", "hi")
     sub = first.path("trials")
     sub.mkdir()
     assert json.loads(first.path("a.json").read_text()) == {"x": 1}
@@ -254,14 +254,14 @@ def test_run_store_cleans_partial_write_when_replace_fails(
 ):
     store = scmle.artifacts.store.Workspace.create(tmp_path / "runs")
     target = store.path("payload.json")
-    store.write_text("payload.json", "original")
+    store.save("payload.json", "original")
 
     def fail_replace(source, destination):
         raise OSError("disk full")
 
     monkeypatch.setattr(scmle.artifacts.store.os, "replace", fail_replace)
     with pytest.raises(OSError, match="disk full"):
-        store.write_text("payload.json", "replacement")
+        store.save("payload.json", "replacement")
 
     assert target.read_text() == "original"
     assert not list(store.directory.glob(".payload.json.*"))

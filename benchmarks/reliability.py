@@ -336,7 +336,7 @@ def check_leak_detection(directory: pathlib.Path) -> CheckRecord:
     flagged = (
         screen["suspects"] == ["leak"]
         and result.profile.blockers == ("leak",)
-        and any("'leak'" in item for item in result.profile.risk_findings)
+        and any("'leak'" in item for item in result.profile.risks)
     )
     try:
         fast_project(leaky, "y", directory / "block", leakage="block").run()

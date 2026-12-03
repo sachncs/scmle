@@ -121,7 +121,7 @@ def triage(
     Returns:
         The scan result, carrying the digest of the report file.
     """
-    digest = provenance.file_digest(report)
+    digest = provenance.fingerprint(report)
     try:
         verdict = vuln_gate.evaluate(
             vuln_gate.deserialize(report),

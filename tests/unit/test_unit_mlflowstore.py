@@ -327,15 +327,15 @@ def test_history_keeps_completed_fingerprinted_runs(library):
     history = store.history()
     assert len(history) == 1
     record = history[0]
-    assert record.run_id == "a"
+    assert record.run == "a"
     assert record.fingerprint == {"rows": 1.0}
-    assert record.selected_strategy == "default"
-    assert record.cv_score == 0.7
+    assert record.strategy == "default"
+    assert record.score == 0.7
     assert record.task == "binary"
-    assert record.dataset_id == ""
+    assert record.dataset == ""
     store.revise("a", cv_score=None)
     store.client.runs[store.parents["a"]].data.metrics.clear()
-    assert store.history()[0].cv_score != store.history()[0].cv_score
+    assert store.history()[0].score != store.history()[0].score
 
 
 def test_the_module_constants():

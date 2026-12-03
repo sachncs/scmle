@@ -110,8 +110,8 @@ def case_anytime():
         "grid": anytime.bets(0.4, 5),
         "wealth": anytime.grow(values[:6], 0.4, 4),
         "paths": anytime.accumulate(values[:8], stream, 4),
-        "process": process.log_e,
-        "max": process.max_log_e,
+        "process": process.growth,
+        "max": process.peak,
         "bound": anytime.bound(values, stream, 0.05, 6, 8),
         "pseudo": anytime.transform(arm, values, 0.25),
         "pseudo_c": anytime.transform(arm, values, 0.25, values * 0.9),
@@ -136,9 +136,7 @@ def case_design():
             0.10, 0.02, alpha=0.05, power=0.9, design_effect=1.5
         ),
         "srm_p": [design.mismatch(k, 1000, 0.5) for k in (480, 500, 530, 560)],
-        "srm_bf": design.srm_log_bayes_factor(
-            [10, 60, 130], [20, 100, 200], 0.5
-        ),
+        "srm_bf": design.weigh([10, 60, 130], [20, 100, 200], 0.5),
         "srm_rej": [
             design.srm(5200, 10000, 0.5, 0.001),
             design.srm(5600, 10000, 0.5, 0.001),

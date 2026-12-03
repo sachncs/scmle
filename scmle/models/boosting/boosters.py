@@ -129,7 +129,7 @@ class Booster(models.Model):
         Raises:
             ConfigError: If the library is not installed.
         """
-        if not self.is_available():
+        if not self.available():
             raise errors.ConfigError(
                 f"{self.name}: install the 'boosting' extra ({self.library})"
             )

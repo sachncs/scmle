@@ -19,9 +19,9 @@ def test_score_from_set_sizes_and_novelty():
 
 def test_binomial_p_value_is_the_exact_lower_tail():
     # Enforces website/src/pages/docs/methods.astro:9.
-    assert escalation.binomial_p_value(0, 10, 0.5) == pytest.approx(0.5**10)
-    assert escalation.binomial_p_value(10, 10, 0.5) == pytest.approx(1.0)
-    assert escalation.binomial_p_value(0, 0, 0.5) == 1.0
+    assert escalation.binomial(0, 10, 0.5) == pytest.approx(0.5**10)
+    assert escalation.binomial(10, 10, 0.5) == pytest.approx(1.0)
+    assert escalation.binomial(0, 0, 0.5) == 1.0
 
 
 def test_threshold_stops_at_the_first_non_rejection():

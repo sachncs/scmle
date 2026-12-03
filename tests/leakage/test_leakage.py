@@ -42,7 +42,7 @@ def test_leaked_feature_is_flagged_and_can_block(binary_frame, tmp_path):
     result = support.make_project(
         leaky, "y", directory=tmp_path, leakage="warn"
     ).run()
-    assert any("'leak'" in w for w in result.profile.risk_findings)
+    assert any("'leak'" in w for w in result.profile.risks)
     assert result.profile.blockers == ("leak",)
     with pytest.raises(errors.BlockedError, match="leakage") as raised:
         support.make_project(
@@ -77,7 +77,7 @@ def test_strong_legitimate_signal_is_not_blocked(binary_frame, tmp_path):
         binary_frame, "y", directory=tmp_path, leakage="block"
     ).run()
     assert result.profile.blockers == ()
-    assert not result.profile.risk_findings
+    assert not result.profile.risks
 
 
 def regression_leak():
@@ -119,7 +119,7 @@ def test_a_regression_leak_warns_under_warn(tmp_path):
         directory=tmp_path,
         leakage="warn",
     ).run()
-    assert any("'leak'" in w for w in result.profile.risk_findings)
+    assert any("'leak'" in w for w in result.profile.risks)
     assert result.profile.blockers == ("leak",)
 
 
@@ -258,7 +258,7 @@ def test_a_leak_present_only_in_the_test_rows_is_not_a_profile_finding(
     )
     probe = support.make_project(leaky, "y", directory=tmp_path / "p")
     probe.plan()
-    assert not any("'late'" in r for r in probe.profile.risk_findings)
+    assert not any("'late'" in r for r in probe.profile.risks)
 
 
 def test_hard_enforcement_moves_the_test_rows_out_of_reach(

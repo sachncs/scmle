@@ -50,6 +50,6 @@ def test_a_schema_with_no_rare_level_has_no_salt():
 def test_a_rare_training_level_is_not_reported_unseen():
     checker = validation.Validator(schema())
     frame = pandas.DataFrame({"num": [1.0, 2.0], "cat": ["secret", "never"]})
-    assert checker.report(frame).unseen_categories == {"cat": ["never"]}
+    assert checker.report(frame).unseen == {"cat": ["never"]}
     rows = checker.describe(frame)
     assert [row["unseen"] for row in rows] == [{}, {"cat": "never"}]

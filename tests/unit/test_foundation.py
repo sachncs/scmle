@@ -145,7 +145,7 @@ def test_the_default_build_uses_the_named_tabpfn_class(monkeypatch):
 def test_the_adapter_is_rejected_without_the_package_and_explains_why():
     adapter = registry.Catalog.stock().get("tabpfn")
 
-    if adapter.is_available():
+    if adapter.available():
         pytest.skip("tabpfn is installed here")
     reason = adapter.objection(tasks.Task.BINARY)
 
@@ -162,7 +162,7 @@ def test_the_adapter_stays_extension_only_when_its_package_is_available(
     Also enforces website/src/pages/docs/capabilities.astro:10.
     """
     adapter = registry.Catalog.stock().get("tabpfn")
-    monkeypatch.setattr(adapter, "is_available", lambda: True)
+    monkeypatch.setattr(adapter, "available", lambda: True)
 
     reason = adapter.objection(tasks.Task.BINARY)
 

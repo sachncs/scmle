@@ -1,9 +1,5 @@
 {
-  "file_digest": "hashlib",
   "from_dict": "pandas",
-  "from_records": "pandas",
-  "is_available": "pyarrow",
-  "is_loopback": "ipaddress",
   "to_dict": "pandas",
   "to_json": "opentelemetry.exporter.otlp.proto.http.trace_exporter",
   "write_text": "lightgbm"

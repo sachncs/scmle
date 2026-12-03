@@ -103,7 +103,7 @@ def test_target_encoding_strategy_is_cross_fitted_and_conditional(registry):
         manifest=None,
         statistics={},
         quality=(),
-        risk_findings=(),
+        risks=(),
         summary={},
         plan=scmle.contracts.data.Blueprint(("x",), ("cat",)),
     )
@@ -118,7 +118,7 @@ def planning_context(spec, plan):
         ),
         statistics={},
         quality=(),
-        risk_findings=(),
+        risks=(),
         summary={"imbalance_ratio": 1.0},
         plan=plan,
     )

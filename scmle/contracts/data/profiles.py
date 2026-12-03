@@ -74,19 +74,19 @@ class Blueprint:
     series: tuple[Any, ...] = ()
     extras: tuple[str, ...] = ()
     cardinal: tuple[str, ...] = ()
-    group_column: str | None = None
-    time_column: str | None = None
-    weight_column: str | None = None
-    event_column: str | None = None
-    ordinal_levels: int | None = None
-    query_column: str | None = None
-    target_columns: tuple[str, ...] = ()
-    value_column: str | None = None
-    treatment_column: str | None = None
-    binary_outcome: bool = True
-    text_encoding: str = "tfidf"
-    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
-    informative_missing: tuple[str, ...] | None = None
+    group: str | None = None
+    timestamp: str | None = None
+    weight: str | None = None
+    event: str | None = None
+    levels: int | None = None
+    query: str | None = None
+    targets: tuple[str, ...] = ()
+    value: str | None = None
+    treatment: str | None = None
+    binary: bool = True
+    encoding: str = "tfidf"
+    embedder: str = "sentence-transformers/all-MiniLM-L6-v2"
+    informative: tuple[str, ...] | None = None
 
     @property
     def features(self) -> tuple[str, ...]:
@@ -180,7 +180,7 @@ class Portrait:
     manifest: provenance.Manifest
     statistics: Mapping[str, Any]
     quality: tuple[str, ...]
-    risk_findings: tuple[str, ...]
+    risks: tuple[str, ...]
     summary: Mapping[str, Any]
     plan: Blueprint
     overview: Mapping[str, Any] = dataclasses.field(default_factory=dict)
@@ -218,7 +218,7 @@ class Portrait:
             "columns": dict(self.statistics),
             "findings": {
                 "quality": list(self.quality),
-                "risk": list(self.risk_findings),
+                "risk": list(self.risks),
             },
             "target": dict(self.summary),
             "plan": self.plan.to_dict(),
@@ -262,13 +262,13 @@ class Curation:
     )
 
     manifest: provenance.Manifest
-    source_rows: int
+    source: int
     rows: int
     read: float
     streamed: bool
     notes: tuple[str, ...]
     quality: tuple[findings.Finding, ...]
-    risk_findings: tuple[findings.Finding, ...]
+    risks: tuple[findings.Finding, ...]
     features: Mapping[str, tuple[str, ...]]
     dropped: Mapping[str, str]
     schema_version: int = records.ORIGIN + len(migrations)
@@ -283,7 +283,7 @@ class Curation:
         }
         return tuple(
             finding
-            for finding in (*self.quality, *self.risk_findings)
+            for finding in (*self.quality, *self.risks)
             if finding.blocking and finding.disposition not in safe_dispositions
         )
 
@@ -307,12 +307,12 @@ class Curation:
             "ready": self.release,
             "blockers": [finding.identifier for finding in self.blockers],
             "rows": {
-                "source": self.source_rows,
+                "source": self.source,
                 "profiled": self.rows,
             },
             "findings": {
                 "quality": [finding.to_dict() for finding in self.quality],
-                "risk": [finding.to_dict() for finding in self.risk_findings],
+                "risk": [finding.to_dict() for finding in self.risks],
             },
         }
 
@@ -358,7 +358,7 @@ class Datasheet:
     summary: Mapping[str, tuple[str, ...]]
     limitations: tuple[str, ...]
     quality: tuple[findings.Finding, ...]
-    risk_findings: tuple[findings.Finding, ...]
+    risks: tuple[findings.Finding, ...]
     source: provenance.Origin
     lineage: provenance.Ancestry
     privacy: provenance.Confidentiality
@@ -413,7 +413,7 @@ class Datasheet:
             "Curation findings are observations, not proof of data quality.",
         ]
         limitations.extend(report.notes)
-        if not report.risk_findings:
+        if not report.risks:
             limitations.append("No risk finding was emitted by the profiler.")
         return cls(
             dataset=manifest.identifier,
@@ -434,7 +434,7 @@ class Datasheet:
                 ),
             ),
             composition={
-                "source_rows": report.source_rows,
+                "source_rows": report.source,
                 "profiled_rows": report.rows,
                 "feature_columns": sum(
                     len(columns) for columns in report.features.values()
@@ -444,7 +444,7 @@ class Datasheet:
             summary=report.features,
             limitations=tuple(limitations),
             quality=report.quality,
-            risk_findings=report.risk_findings,
+            risks=report.risks,
             source=manifest.source,
             lineage=manifest.lineage,
             privacy=manifest.privacy,
@@ -475,7 +475,7 @@ class Datasheet:
             "generated": self.generated,
             "findings": {
                 "quality": [finding.to_dict() for finding in self.quality],
-                "risk": [finding.to_dict() for finding in self.risk_findings],
+                "risk": [finding.to_dict() for finding in self.risks],
             },
         }
 

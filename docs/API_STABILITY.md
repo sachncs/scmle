@@ -343,6 +343,9 @@ pinned `continuous.Policy` (`min_outcomes`, `max_age_days`,
 `definition.Schedule` (`interval_seconds`, `start_epoch`, `catch_up`,
 `max_catch_up` are `interval`, `start`, `backfill`, `burst`), with no
 alias; the written schedule keys are unchanged.
+The phase 6 close of the remaining packages renamed the pinned field
+`base.Budget.max_cost` (and its keyword) to `ceiling`, with no alias; the
+job record still writes `max_cost`.
 
 Lane 3.5 then moved the configuration's attributes to their stored
 single-word names (`Config.data.time_column` is `Config.data.time`,
@@ -420,11 +423,11 @@ security, and operational evidence is complete.
 
 ## Bundle migration
 
-Bundle format 9 is the current format. The single-word class and attribute
-names of phase 6 (formats 5 to 9), the package layering (format 4) and the
+Bundle format 10 is the current format. The single-word class and attribute
+names of phase 6 (formats 5 to 10), the package layering (format 4) and the
 class renames before it (format 3) changed the module path, class name or
 attribute stored in every bundle, so a bundle written by an earlier build
-(format 8 to 1)
+(format 9 to 1)
 cannot be loaded or migrated: `Bundle.load` refuses it
 with an error that says to retrain and save again. A bundle whose pickled
 members name a module or class this build does not have is refused the same

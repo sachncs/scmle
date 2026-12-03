@@ -29,7 +29,7 @@ def test_valid_instruments_are_rejected_at_most_at_the_level():
     for seed in range(worlds):
         y, d, z, ignored = world(seed)
         sargan += overid.sargan(y, d, z)["p_value"] <= 0.05
-        hansen += overid.hansen_j(y, d, z)["p_value"] <= 0.05
+        hansen += overid.hansen(y, d, z)["p_value"] <= 0.05
     assert sargan / worlds <= bound
     assert hansen / worlds <= bound
 
@@ -41,7 +41,7 @@ def test_an_instrument_with_a_direct_effect_is_detected():
     for seed in range(300):
         y, d, z, ignored = world(seed, direct=0.5)
         found_s += overid.sargan(y, d, z)["p_value"] <= 0.05
-        found_h += overid.hansen_j(y, d, z)["p_value"] <= 0.05
+        found_h += overid.hansen(y, d, z)["p_value"] <= 0.05
     assert found_s / 300 >= 0.80
     assert found_h / 300 >= 0.80
 
@@ -49,7 +49,7 @@ def test_an_instrument_with_a_direct_effect_is_detected():
 def test_the_robust_test_keeps_its_size_under_heteroskedasticity():
     worlds = 600
     hits = sum(
-        overid.hansen_j(*world(seed, heavy=True)[:3])["p_value"] <= 0.05
+        overid.hansen(*world(seed, heavy=True)[:3])["p_value"] <= 0.05
         for seed in range(worlds)
     )
     assert hits / worlds <= 0.05 + 3 * numpy.sqrt(0.05 * 0.95 / worlds)
@@ -64,7 +64,7 @@ def test_controls_are_partialled_out():
 
 def test_one_instrument_cannot_be_tested():
     y, d, z, ignored = world(1, k=1)
-    for test in (overid.sargan, overid.hansen_j):
+    for test in (overid.sargan, overid.hansen):
         found = test(y, d, z)
         assert found["p_value"] is None and found["status"] == "not_testable"
 
@@ -82,4 +82,4 @@ def test_inputs_are_checked():
     with pytest.raises(ValueError):
         overid.sargan(y[:-1], d, z)
     with pytest.raises(ValueError):
-        overid.hansen_j(y, d, z[:-1])
+        overid.hansen(y, d, z[:-1])

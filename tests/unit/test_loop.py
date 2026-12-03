@@ -653,7 +653,7 @@ NEVER_CASES = {
     "change_label_policy": lambda loop, calls: loop.relabel(
         {"epsilon": 0.0}, lambda: calls.append("l")
     ),
-    "delete_or_send": lambda loop, calls: loop.delete_or_send(
+    "delete_or_send": lambda loop, calls: loop.expel(
         "bundle", lambda: calls.append("d")
     ),
 }

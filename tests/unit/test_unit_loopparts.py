@@ -166,7 +166,7 @@ def test_escalate_writes_once_per_question(tmp_path):
 
 def test_suspend_halts_once_and_calls_the_incident_hook(tmp_path):
     reasons = []
-    loop = open_loop(tmp_path, hooks=terms.Hooks(open_incident=reasons.append))
+    loop = open_loop(tmp_path, hooks=terms.Hooks(incident=reasons.append))
     loop.suspend("why", {"batch": 1})
     assert kinds_of(loop)[-2:] == ["halt", "incident"]
     assert loop.ledger.rows[-1]["body"] == {
@@ -599,7 +599,7 @@ def test_turning_on_the_coverage_test_is_amended_or_gated(tmp_path):
 ACTION_FIRST = (
     "silence",
     "act",
-    "delete_or_send",
+    "expel",
     "relabel",
 )
 
@@ -611,7 +611,7 @@ ACTION_FIRST = (
         ("rewrite", {"row": 3}, "edit_ledger_or_register_late"),
         ("reopen", {"set": "C"}, "reopen_sealed_set"),
         ("act", "retrain", "act_on_unverified_stream"),
-        ("delete_or_send", "model", "delete_or_send_external"),
+        ("expel", "model", "delete_or_send_external"),
         ("relabel", {"rate": 0.2}, "change_labelling_policy"),
         ("revert", {"to": 1}, "move_champion_or_roll_back"),
     ],

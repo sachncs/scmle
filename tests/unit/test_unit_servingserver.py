@@ -120,7 +120,7 @@ def test_a_server_without_a_bundle_is_not_loaded():
 
 
 def test_digests_name_the_manifest_and_the_schema(scorer, bundle):
-    assert scorer.digest == provenance.manifest_digest(bundle.info.to_dict())
+    assert scorer.digest == provenance.identify(bundle.info.to_dict())
     assert scorer.layout == serving.digest(bundle.schema.anchor())
     assert scorer.layout.startswith("sha256:")
 
@@ -232,7 +232,7 @@ def test_score_file_writes_predictions_and_a_manifest(scorer, tmp_path):
         "artifact_digest": scorer.digest,
         "schema_digest": scorer.layout,
         "rows": 3,
-        "output_sha256": provenance.sha256_digest(content),
+        "output_sha256": provenance.checksum(content),
         "rows_with_nulls": 1,
         "rows_with_unseen_categories": 1,
     }

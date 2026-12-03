@@ -49,7 +49,7 @@ class ClassStyleBooster(boosters.Booster):
 
 def test_class_style_subclass_keeps_class_level_data():
     legacy = ClassStyleBooster()
-    assert not legacy.is_available()
+    assert not legacy.available()
     assert legacy.fixed == {} and not legacy.relabel
     assert legacy.rounds == early_stopping.DEFAULT_ROUNDS
     assert boosters.CATBOOST.predictions

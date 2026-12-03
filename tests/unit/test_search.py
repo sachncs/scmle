@@ -59,7 +59,7 @@ def test_adapters_apply_sampled_params():
 def test_every_tunable_builtin_samples_valid_configurations():
     registry = scmle.models.registry.Catalog.stock()
     for adapter in registry.adapters.values():
-        if not adapter.is_available():
+        if not adapter.available():
             continue  # Optional library not installed in this environment.
         conformance.comply(adapter)
         assert adapter.space is None or len(adapter.space.names()) > 0

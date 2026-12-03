@@ -17,7 +17,7 @@ from scmle.contracts import errors
 MANIFEST_FILE = "model_manifest.json"
 
 
-def sha256_digest(data: bytes) -> str:
+def checksum(data: bytes) -> str:
     """Digests bytes.
 
     Args:
@@ -29,7 +29,7 @@ def sha256_digest(data: bytes) -> str:
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
 
-def manifest_digest(manifest: Mapping[str, Any]) -> str:
+def identify(manifest: Mapping[str, Any]) -> str:
     """Digests a parsed bundle manifest.
 
     Args:
@@ -38,7 +38,7 @@ def manifest_digest(manifest: Mapping[str, Any]) -> str:
     Returns:
         The bundle digest, the SHA-256 digest of its canonical JSON.
     """
-    return sha256_digest(
+    return checksum(
         json.dumps(
             manifest, ensure_ascii=True, separators=(",", ":"), sort_keys=True
         ).encode("utf-8")
@@ -66,10 +66,10 @@ def digest(directory: str | pathlib.Path) -> str:
         ) from error
     if not isinstance(manifest, dict):
         raise errors.ArtifactError("the bundle manifest is not an object")
-    return manifest_digest(manifest)
+    return identify(manifest)
 
 
-def file_digest(path: str | pathlib.Path) -> str:
+def fingerprint(path: str | pathlib.Path) -> str:
     """Digests a file, reading it in 1 MiB chunks.
 
     Args:

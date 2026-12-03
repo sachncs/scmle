@@ -40,9 +40,9 @@ from scmle.cli.rollout import Deployment
 from scmle.cli.rollout import Operation
 from scmle.cli.storage import Storage
 from scmle.cli.training import Backtest
+from scmle.cli.training import Builder
 from scmle.cli.training import Estimation
 from scmle.cli.training import Plan
-from scmle.cli.training import ProjectCommand
 from scmle.cli.training import Resumption
 from scmle.cli.training import Run
 from scmle.contracts import errors
@@ -59,6 +59,7 @@ __all__ = [
     "LOGGER",
     "Backtest",
     "Batch",
+    "Builder",
     "Cataloging",
     "Charter",
     "Claims",
@@ -77,7 +78,6 @@ __all__ = [
     "Parser",
     "Plan",
     "Prediction",
-    "ProjectCommand",
     "Records",
     "Resumption",
     "Retirement",

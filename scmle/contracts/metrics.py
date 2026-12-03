@@ -95,7 +95,7 @@ class Metric:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
-class PositiveLabelMetric(Metric):
+class Binary(Metric):
     """A binary metric defined relative to a positive class.
 
     scikit-learn's stock scorers hard-code `pos_label=1`, which breaks on

@@ -283,12 +283,16 @@ class Charter(command.Command):
         Returns:
             The exit status of the chosen action.
         """
-        action = getattr(self, f"run_{args.charter_action}")
+        action = {
+            "init": self.init,
+            "check": self.check,
+            "sign": self.sign,
+        }[args.charter_action]
         status: int = action(args)
         return status
 
     @staticmethod
-    def run_init(args: argparse.Namespace) -> int:
+    def init(args: argparse.Namespace) -> int:
         """Writes a template that fails `check` until it is filled in.
 
         Args:
@@ -312,7 +316,7 @@ class Charter(command.Command):
         return command.EXIT_OK
 
     @staticmethod
-    def run_check(args: argparse.Namespace) -> int:
+    def check(args: argparse.Namespace) -> int:
         """Validates the charter, its hash and (if present) its signature.
 
         Args:
@@ -340,7 +344,7 @@ class Charter(command.Command):
         return command.EXIT_OK
 
     @staticmethod
-    def run_sign(args: argparse.Namespace) -> int:
+    def sign(args: argparse.Namespace) -> int:
         """Signs the charter with a key from a file or the environment.
 
         Args:

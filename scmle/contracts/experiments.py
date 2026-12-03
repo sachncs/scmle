@@ -279,12 +279,12 @@ class Precedent:
         cv_score: Cross-validation score of the winner.
     """
 
-    run_id: str
-    dataset_id: str
-    data_hash: str
+    run: str
+    dataset: str
+    digest: str
     task: str
     metric: str
     fingerprint: dict[str, float]
-    selected_model: str
-    selected_strategy: str
-    cv_score: float
+    model: str
+    strategy: str
+    score: float

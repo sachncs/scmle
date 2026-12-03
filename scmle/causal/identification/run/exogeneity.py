@@ -19,7 +19,7 @@ class Instrument(Estimator):
 
     name = "iv"
 
-    def controls_columns(self) -> tuple[str, ...]:
+    def covariates(self) -> tuple[str, ...]:
         """Lists the covariates used as IV controls.
 
         Returns:
@@ -52,7 +52,7 @@ class Instrument(Estimator):
             spec.treatment,
             outcome or spec.outcome,
             spec.instrument,
-            self.controls_columns(),
+            self.covariates(),
             level,
         )
 

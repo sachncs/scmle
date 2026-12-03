@@ -52,7 +52,7 @@ SAFE_CATEGORIES = {401: "unauthenticated", 403: "forbidden", 429: "overloaded"}
 MAX_TRACKED_CLIENTS = 10_000
 
 
-def is_loopback(host: str) -> bool:
+def local(host: str) -> bool:
     """Reports whether a bind address is reachable only from this machine.
 
     Args:
@@ -84,7 +84,7 @@ def insist(host: str, gateway: "Gateway | None") -> None:
         ConfigError: If `host` is reachable from other machines and there is
             no gateway.
     """
-    if gateway is None and not is_loopback(host):
+    if gateway is None and not local(host):
         raise errors.ConfigError(
             f"refusing to listen on {host!r} without authentication: set "
             "SCMLE_AUTH_KEYS_FILE (or SCMLE_AUTH_HS256_SECRET) with "

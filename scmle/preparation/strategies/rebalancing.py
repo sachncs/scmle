@@ -150,7 +150,7 @@ class Resampling(Rebalancing):
         inner = preprocessing.instantiate(
             plan, adapter, task, seed, params, featurise=featurise
         )
-        return resampling.ResamplingClassifier(inner, self.resampler(), seed)
+        return resampling.Resampled(inner, self.resampler(), seed)
 
 
 class Oversampling(Resampling):
@@ -325,7 +325,7 @@ class Smote(Rebalancing):
         over_sampling = importlib.import_module("imblearn.over_sampling")
         sampler = getattr(over_sampling, self.sampler)(random_state=seed)
         options = data.Preprocessing(scale=adapter.capabilities.scaling)
-        return resampling.PreprocessedResamplingClassifier(
+        return resampling.Preprocessed(
             preprocessing.frontend(plan, options, featurise),
             sampler,
             cast("base.BaseEstimator", adapter.build(task, seed, params)),
@@ -340,7 +340,7 @@ class Borderline(Smote):
     sampler = "BorderlineSMOTE"
 
 
-class PlainSmote(Smote):
+class Classic(Smote):
     """Classic SMOTE."""
 
     name = "smote"

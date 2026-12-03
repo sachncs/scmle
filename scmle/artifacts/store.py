@@ -104,15 +104,15 @@ class Workspace:
         """Writes `payload` as indented JSON, creating parent directories.
 
         Values `json` cannot encode are rendered with `str`. The write goes
-        through `write_text`, so it is atomic.
+        through `save`, so it is atomic.
 
         Args:
             relative: File path relative to the run directory.
             payload: The JSON-serializable value to write.
         """
-        self.write_text(relative, json.dumps(payload, indent=2, default=str))
+        self.save(relative, json.dumps(payload, indent=2, default=str))
 
-    def write_text(self, relative: str, text: str) -> None:
+    def save(self, relative: str, text: str) -> None:
         """Atomically writes plain text, creating parent directories.
 
         The text goes to a temporary file beside the destination, is flushed

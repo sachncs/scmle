@@ -200,7 +200,7 @@ def declarations(args: argparse.Namespace) -> Mapping[str, Any]:
     return {**fairness, "estimand": estimand, "policy": policy}
 
 
-class ProjectCommand(command.Command):
+class Builder(command.Command):
     """Shared arguments for commands that build an `Project`."""
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
@@ -362,7 +362,7 @@ class ProjectCommand(command.Command):
         )
 
 
-class Plan(ProjectCommand):
+class Plan(Builder):
     """Prints the proposed plan without training."""
 
     name = "plan"
@@ -381,7 +381,7 @@ class Plan(ProjectCommand):
         return command.EXIT_OK
 
 
-class Run(ProjectCommand):
+class Run(Builder):
     """Trains, selects, tests and packages."""
 
     name = "run"

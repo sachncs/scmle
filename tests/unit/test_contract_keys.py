@@ -83,13 +83,13 @@ def manifest():
 def curation():
     return data.Curation(
         manifest=manifest(),
-        source_rows=12,
+        source=12,
         rows=10,
         read=0.25,
         streamed=False,
         notes=("note",),
         quality=(finding("quality.a"),),
-        risk_findings=(finding("risk.b"),),
+        risks=(finding("risk.b"),),
         features={"numeric": ("amount",)},
         dropped={"email": "sensitive"},
     )
@@ -144,7 +144,7 @@ def records_by_kind():
         manifest=manifest(),
         statistics={},
         quality=("q",),
-        risk_findings=("r",),
+        risks=("r",),
         summary={},
         plan=data.Blueprint(("x",), (), extras=("raw",), cardinal=("c",)),
         overview={"shape": {}},

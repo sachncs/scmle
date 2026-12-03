@@ -9,7 +9,7 @@ them. Two tests of that, both after partialling out the exogenous controls
 
 * `sargan`: `n * R^2` of the 2SLS residual regressed on the instruments, chi-
   square with `k - 1` degrees of freedom; valid under homoskedastic errors;
-* `hansen_j`: the two-step efficient GMM criterion with the heteroskedasticity
+* `hansen`: the two-step efficient GMM criterion with the heteroskedasticity
   robust weight matrix, chi-square with `k - 1` degrees of freedom.
 
 What a result shows. A rejection says that at least one instrument is not
@@ -202,7 +202,7 @@ def sargan(
     return result("sargan", rows * r_squared, count, rows)
 
 
-def hansen_j(
+def hansen(
     y: ArrayLike,
     d: ArrayLike,
     instruments: ArrayLike,

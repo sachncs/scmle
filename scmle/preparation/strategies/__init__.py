@@ -12,7 +12,7 @@ from scmle.preparation.strategies.features import Features
 from scmle.preparation.strategies.features import Imputation
 from scmle.preparation.strategies.features import Indicators
 from scmle.preparation.strategies.features import Interactions
-from scmle.preparation.strategies.features import IterativeImputation
+from scmle.preparation.strategies.features import Iterative
 from scmle.preparation.strategies.features import Logarithm
 from scmle.preparation.strategies.features import Rarity
 from scmle.preparation.strategies.features import Selection
@@ -30,10 +30,10 @@ from scmle.preparation.strategies.interface import Strategy
 from scmle.preparation.strategies.interface import TARGET_SKEW_THRESHOLD
 from scmle.preparation.strategies.rebalancing import Adasyn
 from scmle.preparation.strategies.rebalancing import Borderline
+from scmle.preparation.strategies.rebalancing import Classic
 from scmle.preparation.strategies.rebalancing import Copula
 from scmle.preparation.strategies.rebalancing import Jitter
 from scmle.preparation.strategies.rebalancing import Oversampling
-from scmle.preparation.strategies.rebalancing import PlainSmote
 from scmle.preparation.strategies.rebalancing import Rebalancing
 from scmle.preparation.strategies.rebalancing import Recalibration
 from scmle.preparation.strategies.rebalancing import Resampling
@@ -62,6 +62,7 @@ __all__ = [
     "TARGET_SKEW_THRESHOLD",
     "Adasyn",
     "Borderline",
+    "Classic",
     "Construction",
     "Copula",
     "Default",
@@ -70,11 +71,10 @@ __all__ = [
     "Imputation",
     "Indicators",
     "Interactions",
-    "IterativeImputation",
+    "Iterative",
     "Jitter",
     "Logarithm",
     "Oversampling",
-    "PlainSmote",
     "Rarity",
     "Rebalancing",
     "Recalibration",

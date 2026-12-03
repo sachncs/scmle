@@ -37,7 +37,7 @@ class Provenance(workspace.Workspace):
             "model": {"manifest_sha256": "manifest"},
             "signature": {"present": True},
         }
-        record = attestation.Attestation.from_records(
+        record = attestation.Attestation.assemble(
             provenance, {}, signing_key="local-key"
         )
         tampered = dataclasses.replace(record, signature="0" * 64)

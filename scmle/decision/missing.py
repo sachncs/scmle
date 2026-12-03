@@ -5,7 +5,7 @@ from the observed units alone: the observed arms are no longer comparable.
 Under randomization, if an outcome is missing independently of the arm, the
 units whose outcome is missing are themselves assigned to the challenger
 with the recorded probability `q`. So the sample-ratio Bayes factor of
-`design.srm_log_bayes_factor`, applied to the units whose outcome is missing,
+`design.weigh`, applied to the units whose outcome is missing,
 is a likelihood-ratio martingale under "missingness does not depend on the
 arm", and by Ville's inequality `P(sup BF >= 1 / level) <= level` however
 often it is read.
@@ -79,7 +79,7 @@ def contrast(
     positive = totals > 0
     log_bf = numpy.full(a.shape, -numpy.inf)
     if positive.any():
-        log_bf[positive] = design.srm_log_bayes_factor(
+        log_bf[positive] = design.weigh(
             challenger[positive], totals[positive], assignment_prob
         )
     crossed = log_bf >= -numpy.log(level)

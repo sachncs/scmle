@@ -75,7 +75,7 @@ def test_the_srm_bayes_factor_is_a_martingale_under_correct_assignment():
     total = 0.0
     for k in range(n + 1):
         weight = math.comb(n, k) * 0.3**k * 0.7 ** (n - k)
-        total += weight * math.exp(design.srm_log_bayes_factor(k, n, 0.3))
+        total += weight * math.exp(design.weigh(k, n, 0.3))
     assert total == pytest.approx(1.0, abs=1e-9)
 
 

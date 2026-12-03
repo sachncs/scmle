@@ -52,12 +52,12 @@ class Validator:
                 for c in frame.columns
                 if c not in wanted and c != self.schema.target
             ),
-            missing_value_counts={
+            gaps={
                 c: int(frame[c].isna().sum())
                 for c in present
                 if frame[c].isna().any()
             },
-            unseen_categories=unseen,
+            unseen=unseen,
         )
 
     def describe(self, frame: pandas.DataFrame) -> list[dict[str, Any]]:

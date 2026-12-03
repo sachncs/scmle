@@ -40,7 +40,7 @@ def test_unknown_experimental_model_fails_closed():
 def test_unavailable_explicit_experimental_model_fails_closed(monkeypatch):
     """An explicit model cannot silently fall back when its extra is absent."""
     representation = networks.Jepa()
-    monkeypatch.setattr(representation, "is_available", lambda: False)
+    monkeypatch.setattr(representation, "available", lambda: False)
     registry = scmle.models.registry.Catalog(
         (classical.Dummy(), representation)
     )
@@ -63,8 +63,8 @@ def test_transformer_and_jepa_are_explicit_opt_in_candidates(monkeypatch):
     """
     transformer = networks.FT_TRANSFORMER
     representation = networks.Jepa()
-    monkeypatch.setattr(transformer, "is_available", lambda: True)
-    monkeypatch.setattr(representation, "is_available", lambda: True)
+    monkeypatch.setattr(transformer, "available", lambda: True)
+    monkeypatch.setattr(representation, "available", lambda: True)
     registry = scmle.models.registry.Catalog(
         (classical.Dummy(), transformer, representation)
     )
@@ -155,7 +155,7 @@ def test_jepa_adapter_builds_a_serializable_pipeline_when_torch_is_available(
 ):
     """The adapter exposes representation and prediction stages together."""
     adapter = networks.Jepa()
-    monkeypatch.setattr(adapter, "is_available", lambda: True)
+    monkeypatch.setattr(adapter, "available", lambda: True)
 
     candidate = adapter.build(
         tasks.Task.BINARY,

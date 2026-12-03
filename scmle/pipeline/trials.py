@@ -152,7 +152,7 @@ def weigh(
     """
     if not payload.weighted:
         return {}
-    column = payload.plan.weight_column
+    column = payload.plan.weight
     values = payload.features[column].iloc[positions].to_numpy(dtype=float)
     return {"sample_weight": values}
 
@@ -393,7 +393,7 @@ class Runner:
             memory=board.services.spec.resources.memory,
             weighted=bool(
                 board.services.spec.selection.weighted
-                and self.plan.weight_column
+                and self.plan.weight
                 and self.metric.weightable()
             ),
             featurise=self.featurise,

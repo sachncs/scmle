@@ -71,7 +71,7 @@ def test_calibration_strategy_uses_the_structured_splitter():
     registry = scmle.models.registry.Catalog.stock()
     strategy = strategies.lookup("calibrated")
     candidate = strategy.build(
-        plan(group_column="unit"),
+        plan(group="unit"),
         registry.get("random_forest"),
         tasks.Task.BINARY,
         0,
@@ -89,7 +89,7 @@ def test_stack_members_are_full_pipelines_cross_fitted_by_group():
     from scmle.preparation import preprocessing
 
     stack = preprocessing.instantiate(
-        plan(group_column="unit"),
+        plan(group="unit"),
         registry.get("stacking"),
         tasks.Task.BINARY,
         0,

@@ -6,7 +6,7 @@ from scmle.preparation.strategies.features import Construction
 from scmle.preparation.strategies.features import Encoding
 from scmle.preparation.strategies.features import Indicators
 from scmle.preparation.strategies.features import Interactions
-from scmle.preparation.strategies.features import IterativeImputation
+from scmle.preparation.strategies.features import Iterative
 from scmle.preparation.strategies.features import Logarithm
 from scmle.preparation.strategies.features import Rarity
 from scmle.preparation.strategies.features import Selection
@@ -15,10 +15,10 @@ from scmle.preparation.strategies.interface import Default
 from scmle.preparation.strategies.interface import Strategy
 from scmle.preparation.strategies.rebalancing import Adasyn
 from scmle.preparation.strategies.rebalancing import Borderline
+from scmle.preparation.strategies.rebalancing import Classic
 from scmle.preparation.strategies.rebalancing import Copula
 from scmle.preparation.strategies.rebalancing import Jitter
 from scmle.preparation.strategies.rebalancing import Oversampling
-from scmle.preparation.strategies.rebalancing import PlainSmote
 from scmle.preparation.strategies.rebalancing import Recalibration
 from scmle.preparation.strategies.rebalancing import Undersampling
 from scmle.preparation.strategies.rebalancing import Weighting
@@ -30,7 +30,7 @@ STRATEGIES: dict[str, Strategy] = {
         Weighting(),
         Oversampling(),
         Undersampling(),
-        PlainSmote(),
+        Classic(),
         Borderline(),
         Adasyn(),
         Jitter(),
@@ -41,7 +41,7 @@ STRATEGIES: dict[str, Strategy] = {
         Construction(),
         Selection(),
         Indicators(),
-        IterativeImputation(),
+        Iterative(),
         Transformation(),
         Encoding(),
         Rarity(),

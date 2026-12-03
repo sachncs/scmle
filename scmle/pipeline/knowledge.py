@@ -101,9 +101,9 @@ class Recommender:
             run
             for run in self.history
             if run.task == task.value
-            and run.dataset_id != dataset_id
-            and run.data_hash != data_hash
-            and not math.isnan(run.cv_score)
+            and run.dataset != dataset_id
+            and run.digest != data_hash
+            and not math.isnan(run.score)
         ]
 
     def recommend(
@@ -135,7 +135,7 @@ class Recommender:
         order = numpy.argsort(distances)[: self.neighbors]
         weights: dict[str, float] = {}
         for index in order:
-            model = pool[index].selected_model
+            model = pool[index].model
             weights[model] = weights.get(model, 0.0) + 1.0 / (
                 1.0 + float(distances[index])
             )

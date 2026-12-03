@@ -157,7 +157,7 @@ def test_dataset_profile_serializes_typed_quality_evidence():
         ),
         statistics={},
         quality=("label noise: review",),
-        risk_findings=(),
+        risks=(),
         summary={"task": "binary"},
         plan=data.Blueprint(("x",), ()),
         evidence=(
@@ -186,7 +186,7 @@ def test_dataset_profile_rejects_non_json_quality_evidence():
             manifest=None,
             statistics={},
             quality=(),
-            risk_findings=(),
+            risks=(),
             summary={},
             plan=data.Blueprint(("x",), ()),
             evidence=({"metrics": {"value": object()}},),
@@ -253,13 +253,13 @@ def test_curation_report_serializes_structured_quality_and_risk_findings():
         manifest=data.Manifest(
             "ds_1", {"schema": "schema", "data": "data"}, 10, 2, "label"
         ),
-        source_rows=10,
+        source=10,
         rows=10,
         read=0.25,
         streamed=False,
         notes=("normalised headers",),
         quality=(quality,),
-        risk_findings=(risk,),
+        risks=(risk,),
         features={"numeric": ("amount",)},
         dropped={"email": "sensitive"},
     )
@@ -285,13 +285,13 @@ def test_curation_report_is_not_release_ready_with_open_blocking_findings():
         manifest=data.Manifest(
             "ds_1", {"schema": "schema", "data": "data"}, 10, 2, "label"
         ),
-        source_rows=10,
+        source=10,
         rows=10,
         read=0.25,
         streamed=False,
         notes=(),
         quality=(),
-        risk_findings=(risk,),
+        risks=(risk,),
         features={"numeric": ("amount",)},
         dropped={},
     )
@@ -312,13 +312,13 @@ def test_curation_report_accepts_explicit_safe_dispositions():
         manifest=data.Manifest(
             "ds_1", {"schema": "schema", "data": "data"}, 10, 2, "label"
         ),
-        source_rows=10,
+        source=10,
         rows=10,
         read=0.25,
         streamed=False,
         notes=(),
         quality=(),
-        risk_findings=(
+        risks=(
             dataclasses.replace(risk, disposition=data.Disposition.RESOLVED),
         ),
         features={"numeric": ("amount",)},
@@ -342,13 +342,13 @@ def test_dataset_card_makes_intended_use_and_limits_explicit():
             task="binary_classification",
             source=data.Origin(owner="ml-platform"),
         ),
-        source_rows=12,
+        source=12,
         rows=10,
         read=0.25,
         streamed=False,
         notes=("two rows were excluded",),
         quality=(),
-        risk_findings=(),
+        risks=(),
         features={"numeric": ("amount",)},
         dropped={"email": "sensitive"},
     )

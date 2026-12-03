@@ -76,12 +76,20 @@ class Loop(command.Command):
         Returns:
             The exit status of the chosen action.
         """
-        action = getattr(self, f"run_{args.loop_action}")
+        action = {
+            "init": self.init,
+            "observe": self.observe,
+            "mature": self.mature,
+            "step": self.step,
+            "pending": self.pending,
+            "reply": self.reply,
+            "verify": self.verify,
+        }[args.loop_action]
         status: int = action(args)
         return status
 
     @staticmethod
-    def run_init(args: argparse.Namespace) -> int:
+    def init(args: argparse.Namespace) -> int:
         """Opens the deployment, creating its ledger on first use.
 
         The ledger is created from the policy file and the charter hash.
@@ -101,7 +109,7 @@ class Loop(command.Command):
         return command.EXIT_OK
 
     @staticmethod
-    def run_observe(args: argparse.Namespace) -> int:
+    def observe(args: argparse.Namespace) -> int:
         """Routes one batch and prints how many cases went where.
 
         Args:
@@ -122,7 +130,7 @@ class Loop(command.Command):
         return command.EXIT_OK
 
     @staticmethod
-    def run_mature(args: argparse.Namespace) -> int:
+    def mature(args: argparse.Namespace) -> int:
         """Stores arrived losses by case id.
 
         Args:
@@ -140,7 +148,7 @@ class Loop(command.Command):
         return command.EXIT_OK
 
     @staticmethod
-    def run_step(args: argparse.Namespace) -> int:
+    def step(args: argparse.Namespace) -> int:
         """Steps the loop and prints what it found.
 
         Args:
@@ -168,7 +176,7 @@ class Loop(command.Command):
         return command.EXIT_OK
 
     @staticmethod
-    def run_pending(args: argparse.Namespace) -> int:
+    def pending(args: argparse.Namespace) -> int:
         """Lists open escalations with their questions.
 
         Args:
@@ -196,7 +204,7 @@ class Loop(command.Command):
         return command.EXIT_OK
 
     @staticmethod
-    def run_reply(args: argparse.Namespace) -> int:
+    def reply(args: argparse.Namespace) -> int:
         """Records a person's signed reply; refused replies fail.
 
         Args:
@@ -231,7 +239,7 @@ class Loop(command.Command):
         return command.EXIT_OK
 
     @staticmethod
-    def run_verify(args: argparse.Namespace) -> int:
+    def verify(args: argparse.Namespace) -> int:
         """Verifies the ledger chain and the e-LOND replay.
 
         Args:
@@ -299,12 +307,16 @@ class Claims(command.Command):
         Returns:
             The exit status of the chosen action.
         """
-        action = getattr(self, f"run_{args.claims_action}")
+        action = {
+            "list": self.tabulate,
+            "show": self.show,
+            "verify": self.verify,
+        }[args.claims_action]
         status: int = action(args)
         return status
 
     @staticmethod
-    def run_list(args: argparse.Namespace) -> int:
+    def tabulate(args: argparse.Namespace) -> int:
         """Prints the claims of a run, optionally only those of one tier.
 
         Args:
@@ -343,7 +355,7 @@ class Claims(command.Command):
         return command.EXIT_OK
 
     @staticmethod
-    def run_show(args: argparse.Namespace) -> int:
+    def show(args: argparse.Namespace) -> int:
         """Prints one claim with its hypothesis and checks.
 
         Args:
@@ -362,7 +374,7 @@ class Claims(command.Command):
         return command.EXIT_OK
 
     @staticmethod
-    def run_verify(args: argparse.Namespace) -> int:
+    def verify(args: argparse.Namespace) -> int:
         """Verifies the run's artifacts and prints each step.
 
         A failed step raises, which `main` turns into exit status 1.

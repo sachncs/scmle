@@ -50,11 +50,11 @@ def test_an_instrument_reads_its_controls_from_the_assumptions():
         iv_block(), iv_world(50, 0), 0, "linear", 0.01
     )
     assert exogeneity.Instrument.name == "iv"
-    assert adapter.controls_columns() == ("w",)
+    assert adapter.covariates() == ("w",)
     bare = exogeneity.Instrument(
         iv_block(assumptions=("exclusion",)), iv_world(50, 0), 0, "linear", 0.01
     )
-    assert bare.controls_columns() == ()
+    assert bare.covariates() == ()
 
 
 def test_an_instrument_without_a_declared_instrument_raises():

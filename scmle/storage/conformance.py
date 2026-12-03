@@ -119,7 +119,7 @@ def raises(
     raise ConformanceError(f"{message}: nothing was raised")
 
 
-def check_round_trip(store: objectstore.Depot, base: str) -> None:
+def retrieve(store: objectstore.Depot, base: str) -> None:
     """Bytes come back unchanged with a correct hash and size.
 
     The check fails with `ConformanceError` (through `require`) if the
@@ -141,7 +141,7 @@ def check_round_trip(store: objectstore.Depot, base: str) -> None:
     require(bool(meta.modified), "modification time is missing")
 
 
-def check_binary_and_empty(store: objectstore.Depot, base: str) -> None:
+def survive(store: objectstore.Depot, base: str) -> None:
     """Every byte value and the empty object survive.
 
     The check fails with `ConformanceError` (through `require`) if the
@@ -158,7 +158,7 @@ def check_binary_and_empty(store: objectstore.Depot, base: str) -> None:
     require(store.head(f"{base}/empty").size == 0, "empty size is wrong")
 
 
-def check_large(store: objectstore.Depot, base: str) -> None:
+def scale(store: objectstore.Depot, base: str) -> None:
     """A one-mebibyte object round-trips.
 
     The check fails with `ConformanceError` (through `require`) if the
@@ -173,7 +173,7 @@ def check_large(store: objectstore.Depot, base: str) -> None:
     require(store.get(f"{base}/large")[0] == data, "large object changed")
 
 
-def check_overwrite(store: objectstore.Depot, base: str) -> None:
+def overwrite(store: objectstore.Depot, base: str) -> None:
     """An unconditional put replaces the object.
 
     The check fails with `ConformanceError` (through `require`) if the
@@ -192,7 +192,7 @@ def check_overwrite(store: objectstore.Depot, base: str) -> None:
     )
 
 
-def check_missing(store: objectstore.Depot, base: str) -> None:
+def miss(store: objectstore.Depot, base: str) -> None:
     """Reading a missing object is `AbsentError`; `exists` says no.
 
     The check fails with `ConformanceError` (through `require`) if if
@@ -235,7 +235,7 @@ def headcheck(store: objectstore.Depot, base: str) -> None:
     )
 
 
-def check_if_absent(store: objectstore.Depot, base: str) -> None:
+def create(store: objectstore.Depot, base: str) -> None:
     """A conditional put creates once and then refuses without changes.
 
     The check fails with `ConformanceError` (through `require`) if the
@@ -256,7 +256,7 @@ def check_if_absent(store: objectstore.Depot, base: str) -> None:
     require(store.get(key)[0] == b"first", "a refused put changed the object")
 
 
-def check_if_absent_race(store: objectstore.Depot, base: str) -> None:
+def stampede(store: objectstore.Depot, base: str) -> None:
     """Of several simultaneous conditional puts exactly one wins.
 
     The check fails with `ConformanceError` (through `require`) if a
@@ -306,7 +306,7 @@ def check_if_absent_race(store: objectstore.Depot, base: str) -> None:
     require(outcomes.count("lost") == RACERS - 1, "losers were not refused")
 
 
-def check_if_version(store: objectstore.Depot, base: str) -> None:
+def swap(store: objectstore.Depot, base: str) -> None:
     """A versioned put or delete acts only on the version it names.
 
     The check fails with `ConformanceError` (through `require`) if a put
@@ -344,7 +344,7 @@ def check_if_version(store: objectstore.Depot, base: str) -> None:
     )
 
 
-def check_if_version_race(store: objectstore.Depot, base: str) -> None:
+def contend(store: objectstore.Depot, base: str) -> None:
     """Of several swaps from the same version exactly one wins.
 
     The check fails with `ConformanceError` (through `require`) if a racer
@@ -391,7 +391,7 @@ def check_if_version_race(store: objectstore.Depot, base: str) -> None:
     require(outcomes.count("lost") == RACERS - 1, "losers were not refused")
 
 
-def check_listing(store: objectstore.Depot, base: str) -> None:
+def scan(store: objectstore.Depot, base: str) -> None:
     """Listing is by prefix, sorted by key, and sees nested keys.
 
     The check fails with `ConformanceError` (through `require`) if a
@@ -452,7 +452,7 @@ def check(store: objectstore.Depot, base: str) -> None:
     store.delete(f"{base}/never-existed")
 
 
-def check_key_rules(store: objectstore.Depot, base: str) -> None:  # noqa: ARG001 -- every check in CHECKS is called with the store and a key prefix
+def refuse(store: objectstore.Depot, base: str) -> None:  # noqa: ARG001 -- every check in CHECKS is called with the store and a key prefix
     """Unsafe keys are refused before reaching the backend.
 
     The check fails with `ConformanceError` (through `require`) if if
@@ -475,7 +475,7 @@ def check_key_rules(store: objectstore.Depot, base: str) -> None:  # noqa: ARG00
         )
 
 
-def check_isolation(store: objectstore.Depot, base: str) -> None:
+def isolate(store: objectstore.Depot, base: str) -> None:
     """Objects written under one prefix are not listed under a sibling.
 
     The check fails with `ConformanceError` (through `require`) if a
@@ -494,21 +494,21 @@ def check_isolation(store: objectstore.Depot, base: str) -> None:
 
 
 CHECKS: tuple[Callable[[objectstore.Depot, str], None], ...] = (
-    check_round_trip,
-    check_binary_and_empty,
-    check_large,
-    check_overwrite,
-    check_missing,
+    retrieve,
+    survive,
+    scale,
+    overwrite,
+    miss,
     headcheck,
-    check_if_absent,
-    check_if_absent_race,
-    check_if_version,
-    check_if_version_race,
-    check_listing,
+    create,
+    stampede,
+    swap,
+    contend,
+    scan,
     paginate,
     check,
-    check_key_rules,
-    check_isolation,
+    refuse,
+    isolate,
 )
 
 

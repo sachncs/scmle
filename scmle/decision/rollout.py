@@ -234,7 +234,7 @@ class Rollout:
         self.carry: dict[str, tuple[float, int]] = dict.fromkeys(
             names, (0.0, 0)
         )
-        self.primary_z: list[NDArray[numpy.float64]] = []
+        self.zscores: list[NDArray[numpy.float64]] = []
         self.units = 0
         self.assigned = 0
         self.status = HOLD
@@ -291,10 +291,10 @@ class Rollout:
             self.processes[name].update(values)
             paths.append(self.processes[name].path)
             if guard is None:
-                self.primary_z.append(values)
+                self.zscores.append(values)
         counts = self.assigned + numpy.cumsum(a)
         totals = self.units + numpy.arange(1, len(a) + 1)
-        invalid = design.srm_log_bayes_factor(
+        invalid = design.weigh(
             counts, totals, self.plan.assignment
         ) >= -math.log(self.plan.srm)
         crossed = (numpy.vstack(paths) >= self.target).all(axis=0)
@@ -323,11 +323,7 @@ class Rollout:
         """
         scale = self.plan.high - self.plan.low
         stream = feed(self.plan, None)
-        z = (
-            numpy.concatenate(self.primary_z)
-            if self.primary_z
-            else numpy.zeros(0)
-        )
+        z = numpy.concatenate(self.zscores) if self.zscores else numpy.zeros(0)
         if self.stopped and self.status in (PROMOTE, HOLD_INVALID):
             z = z[: self.stopped]
         bound = (
@@ -337,7 +333,7 @@ class Rollout:
             status=self.status,
             units=self.stopped or self.units,
             level=self.level,
-            evalues={n: p.log_e for n, p in self.processes.items()},
+            evalues={n: p.growth for n, p in self.processes.items()},
             lower=bound,
             challenger=self.assigned,
             tier="confirmed" if self.status == PROMOTE else "unverified",

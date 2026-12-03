@@ -19,7 +19,7 @@ def payload(weighted):
         job=trials.Job("t", "dummy"),
         adapter=None,
         strategy=None,
-        plan=data.Blueprint(("x",), (), weight_column="w"),
+        plan=data.Blueprint(("x",), (), weight="w"),
         task=tasks.Task.REGRESSION,
         seed=0,
         metric=None,

@@ -15,14 +15,14 @@ def expected(text: str) -> str:
 
 def test_the_manifest_digest_hashes_sorted_compact_ascii_json() -> None:
     manifest = {"b": [1, 2], "a": "é"}
-    assert provenance.manifest_digest(manifest) == expected(
+    assert provenance.identify(manifest) == expected(
         '{"a":"\\u00e9","b":[1,2]}'
     )
 
 
 def test_key_order_does_not_change_the_manifest_digest() -> None:
-    first = provenance.manifest_digest({"a": 1, "b": 2})
-    assert first == provenance.manifest_digest({"b": 2, "a": 1})
+    first = provenance.identify({"a": 1, "b": 2})
+    assert first == provenance.identify({"b": 2, "a": 1})
     assert first == expected('{"a":1,"b":2}')
 
 
@@ -50,6 +50,6 @@ def test_a_file_larger_than_one_chunk_digests_all_its_bytes(tmp_path) -> None:
     data = bytes(range(256)) * 9000
     path = tmp_path / "blob.bin"
     path.write_bytes(data)
-    assert provenance.file_digest(path) == (
+    assert provenance.fingerprint(path) == (
         "sha256:" + hashlib.sha256(data).hexdigest()
     )

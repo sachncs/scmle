@@ -435,15 +435,15 @@ class Indicators(Imputation):
         )
         if problem:
             return problem
-        if plan.informative_missing is None:
+        if plan.informative is None:
             return None  # Not assessed: keep the earlier behaviour.
-        flagged = [c for c in plan.informative_missing if c in plan.numeric]
+        flagged = [c for c in plan.informative if c in plan.numeric]
         if not flagged:
             return "no numeric feature's gaps are associated with the target"
         return None
 
 
-class IterativeImputation(Imputation):
+class Iterative(Imputation):
     """Predicts each missing value from the other features."""
 
     name = "iterative_imputation"

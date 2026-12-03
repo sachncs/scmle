@@ -334,7 +334,7 @@ def digest(service: pathlib.Path) -> str:
         The digest of the folder's model file.
     """
     path = service / "model" / bundle.MODEL_FILE
-    return provenance.sha256_digest(path.read_bytes())
+    return provenance.checksum(path.read_bytes())
 
 
 def provision(prefix: str) -> pathlib.Path:

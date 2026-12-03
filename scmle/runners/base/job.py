@@ -167,16 +167,16 @@ class Budget:
     # API snapshot spells it with its module.
     __module__ = "scmle.runners.base"
 
-    max_cost: float
+    ceiling: float
     rate: Rate
 
     def __post_init__(self) -> None:
         """Validates the ceiling.
 
         Raises:
-            ConfigError: If `max_cost` is not positive.
+            ConfigError: If `ceiling` is not positive.
         """
-        if self.max_cost <= 0:
+        if self.ceiling <= 0:
             raise errors.ConfigError("max_cost must be positive")
 
 
@@ -285,7 +285,7 @@ class Job:
             "budget": None
             if self.budget is None
             else {
-                "max_cost": self.budget.max_cost,
+                "max_cost": self.budget.ceiling,
                 "rate": dataclasses.asdict(self.budget.rate),
             },
             "environment": dict(self.environment),
@@ -347,7 +347,7 @@ class Ticket:
         attempt: Attempt number, from 1.
     """
 
-    job_id: str
+    identifier: str
     attempt: int
 
 
@@ -510,7 +510,7 @@ class Meter:
             ceiling.
         """
         budget = self.spec.budget
-        return budget is not None and self.estimate(seconds) > budget.max_cost
+        return budget is not None and self.estimate(seconds) > budget.ceiling
 
     def close(self, seconds: float) -> float:
         """Adds a finished attempt's cost.

@@ -37,7 +37,7 @@ def test_the_suite_catches_a_backend_that_breaks_a_promise(tmp_path):
 
     report = conformance.certify(Overwriting(tmp_path / "bad"))
     failed = {r.name for r in report.results if not r.passed}
-    assert failed == {"if_absent", "if_absent_race"}
+    assert failed == {"create", "stampede"}
     assert not report.passed
 
 
@@ -49,7 +49,7 @@ def test_the_suite_catches_a_backend_without_compare_and_swap(tmp_path):
 
     report = conformance.certify(Blind(tmp_path / "blind"))
     failed = {r.name for r in report.results if not r.passed}
-    assert failed == {"if_version", "if_version_race"}
+    assert failed == {"swap", "contend"}
 
 
 @pytest.mark.parametrize(
@@ -173,7 +173,7 @@ def test_a_racer_that_dies_is_reported_with_its_error(tmp_path):
             raise OSError("disk on fire")
 
     with pytest.raises(conformance.ConformanceError, match="disk on fire"):
-        conformance.check_if_absent_race(Broken(tmp_path / "r"), "base")
+        conformance.stampede(Broken(tmp_path / "r"), "base")
 
 
 def test_path_of_is_lexical_and_never_leaves_the_root(tmp_path):

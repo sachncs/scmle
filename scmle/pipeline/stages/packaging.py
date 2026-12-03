@@ -189,7 +189,7 @@ class Packaging(tracing.Tracing):
         board.journal.track(artifacts=self.lineage(store))
         ranking = result.leaderboard()
         ranking.to_parquet(store.path("leaderboard.parquet"), index=False)
-        store.write_text(
+        store.save(
             "report.html",
             report.Renderer().render(result, ranking),
         )
@@ -292,7 +292,7 @@ class Packaging(tracing.Tracing):
         evaluation["reliability_plan"] = self.persist(board, store)
         evaluation["sbom"] = self.inventory(store, bundle)
         evaluation["provenance"] = self.notarise(board, store, bundle)
-        release_attestation = attestation.Attestation.from_records(
+        release_attestation = attestation.Attestation.assemble(
             evaluation["provenance"],
             evaluation["sbom"],
             signing_key=signing.keying(None),

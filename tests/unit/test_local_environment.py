@@ -171,7 +171,7 @@ def test_the_object_store_round_trips_and_checks_digests(tmp_path):
     try:
         data = b"model bytes"
         etag = mocks.deposit(store.address, "models/a/b.bin", data)
-        assert etag == provenance.sha256_digest(data)
+        assert etag == provenance.checksum(data)
         assert mocks.download(store.address, "models/a/b.bin", etag) == data
         with pytest.raises(errors.ArtifactError, match="does not match"):
             mocks.download(

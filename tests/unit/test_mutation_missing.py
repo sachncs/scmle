@@ -13,7 +13,7 @@ LEVEL = 0.05
 def expected(arm: list[int], prob: float) -> numpy.ndarray:
     """The log Bayes factor after each unit when every outcome is missing."""
     units = numpy.arange(1, len(arm) + 1)
-    return design.srm_log_bayes_factor(numpy.cumsum(arm), units, prob)
+    return design.weigh(numpy.cumsum(arm), units, prob)
 
 
 def test_the_crossing_unit_is_the_first_one_beyond_the_bound() -> None:

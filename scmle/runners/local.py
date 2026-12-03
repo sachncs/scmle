@@ -226,10 +226,10 @@ class Runner(base.Runner):
                 base.State.FAILED, f"transient: {error}", retryable=True
             )
         except Exception as error:
-            LOGGER.exception("job %s failed", handle.job_id)
+            LOGGER.exception("job %s failed", handle.identifier)
             reason = errors.Failure.of(error).text[:300]
             status = base.Status(base.State.FAILED, reason)
-        self.jobs[handle.job_id] = Outcome(status)
+        self.jobs[handle.identifier] = Outcome(status)
         return handle
 
     def poll(self, handle: base.Ticket) -> base.Status:
@@ -241,7 +241,7 @@ class Runner(base.Runner):
         Returns:
             The status the attempt ended with.
         """
-        return self.jobs[handle.job_id].status
+        return self.jobs[handle.identifier].status
 
     def cancel(self, handle: base.Ticket, reason: str) -> None:
         """Does nothing: the attempt already ended.
@@ -437,7 +437,7 @@ class Process(base.Runner):
         Returns:
             `RUNNING` while the process runs, then its terminal status.
         """
-        child = self.jobs[handle.job_id]
+        child = self.jobs[handle.identifier]
         if child.status is None:
             code = child.process.poll()
             if code is None:
@@ -476,12 +476,12 @@ class Process(base.Runner):
             handle: The attempt.
             reason: Why it is stopped.
         """
-        child = self.jobs[handle.job_id]
+        child = self.jobs[handle.identifier]
         if child.process.poll() is not None:
             return
-        LOGGER.info("stopping %s: %s", handle.job_id, reason)
+        LOGGER.info("stopping %s: %s", handle.identifier, reason)
         child.cancelled = True
-        self.stop(handle.job_id, child)
+        self.stop(handle.identifier, child)
 
     def stop(self, name: str, child: Child) -> None:  # noqa: ARG002 -- the container runner uses the name
         """Ends a running attempt.
@@ -655,9 +655,9 @@ class Container(Process):
             `Process.settle` reads.
         """
         found = self.call(
-            "inspect", "--format", "{{.State.OOMKilled}}", handle.job_id
+            "inspect", "--format", "{{.State.OOMKilled}}", handle.identifier
         )
-        self.call("rm", "--force", handle.job_id)
+        self.call("rm", "--force", handle.identifier)
         status = super().settle(handle, child, code)
         if found.stdout.strip() == "true" and not child.cancelled:
             return base.Status(
