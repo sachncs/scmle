@@ -8,6 +8,8 @@ from scmle.assurance.framing import costs
 from scmle.contracts import qualification
 from scmle.evaluation import coverage
 
+pytestmark = pytest.mark.usefixtures("certified")
+
 HUMAN = (costs.Basis.HUMAN,) * 4
 MODEL = costs.Tariff(0.0, 5.0, 1.0, 0.0, 0.1, 0.4, HUMAN, costs.Basis.HUMAN)
 RULE = {"column": "score", "threshold": 0.4}

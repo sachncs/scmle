@@ -81,6 +81,7 @@ from scmle.data import reference
 from scmle.evaluation import coverage
 from scmle.governance import escalation
 import scmle.governance.loop
+import scmle.governance.loop.warrant
 from scmle.monitoring import labels
 from scmle.monitoring import sequential_tests
 import scmle.monitoring.monitor
@@ -988,7 +989,9 @@ def certify_all() -> dict[str, Any]:
     Returns:
         The certificate document: version, development seed base, simulator
         hash, charter inputs, what was not measured and, per gate, the
-        measurement with its code hash and seed range.
+        measurement with its code hash and seed range; H1 and H2, which
+        the loop's L1 retrain reads, also carry `method_hash`
+        (`warrant.fingerprint()`).
     """
     document: dict[str, Any] = {
         "version": 1,
@@ -1011,9 +1014,12 @@ def certify_all() -> dict[str, Any]:
         "gates": {},
     }
     digests = current_digests()
+    method = scmle.governance.loop.warrant.fingerprint()
     for name, (runner, runs) in RUNNERS.items():
         measured = runner(runs, 0)
         measured["code_hash"] = digests[name]
+        if name in scmle.governance.loop.warrant.GATES:
+            measured["method_hash"] = method
         measured["seeds"] = [0, runs]
         document["gates"][name] = measured
         print(name, measured["passed"], file=sys.stderr)

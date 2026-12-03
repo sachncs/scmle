@@ -172,7 +172,7 @@ def perturb(
         perturbation and zero-ablation evidence of the first row.
 
     Raises:
-        RuntimeError: If no row was evaluated.
+        errors.InputError: If no row was evaluated.
     """
     stabilities: list[float] = []
     explanation_reports: list[dict[str, object]] = []
@@ -210,7 +210,9 @@ def perturb(
                 ),
             )
     if first is None:
-        raise RuntimeError("repeated explanation evaluation produced no report")
+        raise errors.InputError(
+            "repeated explanation evaluation produced no report"
+        )
     return Stability(
         stabilities=stabilities,
         reports=explanation_reports,

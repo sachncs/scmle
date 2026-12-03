@@ -95,7 +95,7 @@ def test_a_split_gate_refusal_is_a_false_block_counted_apart(stored):
 
 
 def test_holm_counts_the_c14_rows_as_not_rejected():
-    """Enforces docs/preregistration/c2.md:136-138."""
+    """Enforces docs/preregistration/c2.md:147-149."""
     alpha = acceptance.load()["alpha"].value
     assert leakage.FAMILY == 4
     # The two C2 rows take the two smallest Holm levels; a C14 row entered
@@ -105,7 +105,7 @@ def test_holm_counts_the_c14_rows_as_not_rejected():
 
 
 def test_the_last_recorded_result_fails_both_rows(stored):
-    """Enforces docs/preregistration/c2.md:139-141."""
+    """Enforces docs/preregistration/c2.md:150-152."""
     recall, blocks = stored["recall"], stored["false_blocks"]
     assert (recall["hits"], recall["trials"]) == (66, 70)
     assert round(recall["bound"], 3) == 0.847

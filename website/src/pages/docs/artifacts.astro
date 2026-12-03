@@ -12,7 +12,7 @@ const readFirst = [
 const inputs = [
   ["<code>config.json</code>", "The complete project specification. <code>scmle resume</code> and <code>scmle run --config</code> read the same format."],
   ["<code>execution_plan.json</code>", "The plan: resolved task, metric, validation strategy, candidate models."],
-  ["<code>dataset_manifest.json</code>, <code>dataset_profile.json</code>, <code>dataset_card.json</code>", "Row and column counts, hashes, resolved column kinds and findings. The profile also holds <code>leakage</code>: the screen's level, family size, suspects and the suspects that may block a run (only mechanisms with a passing certificate can)."],
+  ["<code>dataset_manifest.json</code>, <code>dataset_profile.json</code>, <code>dataset_card.json</code>", "Row and column counts, hashes, resolved column kinds and findings. The profile also holds <code>leakage</code>: the screen's level, family size, suspects and the suspects that may block a run (in a run every suspect may block, whatever the state of the certificates)."],
   ["<code>source_registry.json</code>", "Source identities and the snapshots seen."],
   ["<code>curation_report.json</code>", "What curation found and changed: missingness, duplicates, drift, representativeness. In a charter run it and <code>dataset_card.json</code> are rewritten after quarantine, so they list the final feature plan and not the fields that were quarantined."],
   ["<code>validation_manifest.json</code>", "Which rows went to development folds and to the locked test set."],

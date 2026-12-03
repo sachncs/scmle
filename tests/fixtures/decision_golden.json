@@ -4122,7 +4122,11 @@
     0.02,
     0.15
    ],
-   "tier": "attested"
+   "tier": "attested",
+   "warrant": {
+    "reason": "f11_certificates.json gates A1, A1c passed on the current code",
+    "status": "gating"
+   }
   },
   "choice_skew": {
    "check": {
@@ -4156,7 +4160,11 @@
     0.02,
     0.15
    ],
-   "tier": "attested"
+   "tier": "attested",
+   "warrant": {
+    "reason": "f11_certificates.json gates A1, A1c passed on the current code",
+    "status": "gating"
+   }
   },
   "cross": [
    0.1185652,

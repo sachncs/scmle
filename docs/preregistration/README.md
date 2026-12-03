@@ -17,9 +17,9 @@ Registered on 2026-11-17, against `acceptance.toml` as of commit 53790feb.
 
 | Claim | File | Decided on | Evidence module | Today |
 |---|---|---|---|---|
-| C1 No silent wrong outcome | [c1.md](c1.md) | validation | `benchmarks/evidence/faults.py` | measured, development only |
+| C1 No silent wrong outcome | [c1.md](c1.md) | validation | `benchmarks/evidence/faults/` | measured, development only |
 | C2 Leakage caught, clean data not blocked | [c2.md](c2.md) | acceptance | `benchmarks/evidence/leakage.py` | measured, development only |
-| C3 Statistics correct and uncertainty honest | [c3.md](c3.md) | validation | `benchmarks/evidence/coverage.py`, `benchmarks/evidence/statistics.py`, `benchmarks/evidence/nulls.py`, `benchmarks/evidence/calibration.py` | coverage measured; reference, null and calibration modules written, not yet measured; single spend not measured |
+| C3 Statistics correct and uncertainty honest | [c3.md](c3.md) | validation | `benchmarks/evidence/coverage.py`, `benchmarks/evidence/statistics.py`, `benchmarks/evidence/nulls.py`, `benchmarks/evidence/calibration/` | coverage measured; reference, null and calibration modules written, not yet measured; single spend not measured |
 | C4 At least a competent practitioner's quality | [c4.md](c4.md) | acceptance | `benchmarks/evidence/quality.py` | tabular, development tasks |
 | C5 Data read and joined correctly | [c5.md](c5.md) | validation | `benchmarks/evidence/reading.py` | simulated worlds and builder's corpus |
 | C6 Reproducible and traceable | [c6.md](c6.md) | validation | `benchmarks/evidence/reproducibility.py`, `benchmarks/evidence/platforms.py`, `benchmarks/evidence/traceability.py` | one platform; trace and rebuild written, not yet measured |

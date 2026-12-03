@@ -291,7 +291,7 @@ def test_perturb_evaluates_the_leading_rows():
     assert len(found.perturbed) == 5
     numpy.testing.assert_array_equal(found.coefficients, model.coef_[0])
     assert found.stability == found.stabilities[0]
-    with pytest.raises(RuntimeError, match="produced no report"):
+    with pytest.raises(errors.InputError, match="produced no report"):
         explanation.perturb(model, rows, numpy.array([0.1, 0.1]), 0)
 
 

@@ -8,7 +8,6 @@ import subprocess
 import pytest
 
 from benchmarks.evidence import supply
-from scmle.contracts import artifacts
 from scmle.security import leaks
 
 WORKFLOW = supply.WORKFLOW.read_text(encoding="utf-8")
@@ -52,7 +51,7 @@ def test_the_corpus_is_seeded_and_plants_every_kind_of_value():
     assert frame["name"].nunique() == supply.ROWS
     assert frame["ident"].nunique() == supply.ROWS
     counts = frame["region"].value_counts()
-    rare = sorted(counts[counts < artifacts.FLOOR].tolist())
+    rare = sorted(counts[counts < leaks.FLOOR].tolist())
     assert rare == [1, 2]
     assert len(made["secrets"]) == supply.ROWS + 1
     assert made["secrets"][-1] == made["key"]
@@ -515,7 +514,7 @@ def test_a_real_run_on_a_planted_table_is_scanned(tmp_path):
     assert not [
         f.path for f in found if f.kind == "category" and f.path.endswith(held)
     ]
-    # The profile withholds `top` levels rarer than `artifacts.FLOOR`
+    # The profile withholds `top` levels rarer than `leaks.FLOOR`
     # (`profiler.withhold`), so it no longer holds raw names.
     assert not any(
         f.kind == "row" and f.path.endswith("dataset_profile.json")
@@ -524,7 +523,7 @@ def test_a_real_run_on_a_planted_table_is_scanned(tmp_path):
     # The scanner still finds a planted leak of each kind: a rare `region`
     # level and a raw name, written where the run's artifacts are.
     counts = made["frame"]["region"].astype(str).value_counts()
-    rare = str(counts[counts < artifacts.FLOOR].index[0])
+    rare = str(counts[counts < leaks.FLOOR].index[0])
     (store / "planted.json").write_text(
         json.dumps({"planted": rare}), encoding="utf-8"
     )

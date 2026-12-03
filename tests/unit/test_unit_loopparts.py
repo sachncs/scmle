@@ -26,6 +26,8 @@ from scmle.governance.loop import terms
 from scmle.monitoring import labels
 from scmle.monitoring import sequential_tests
 
+pytestmark = pytest.mark.usefixtures("certified")
+
 HUMAN_KEY = "human-key"
 SYSTEM_KEY = "system-key"
 TODAY = datetime.date(2026, 11, 4)

@@ -7,6 +7,7 @@ from typing import ClassVar
 from typing import TYPE_CHECKING
 
 from scmle.contracts import data
+from scmle.contracts import errors
 from scmle.contracts import modalities
 from scmle.contracts import performance
 from scmle.pipeline import engine
@@ -142,8 +143,9 @@ class Lifecycle:
                 modality or manifest does not match the adapter, a checkpoint or
                 report does not match the resumed run, a stage fails, or the
                 performance budget or baseline is violated.
-            RuntimeError: If the stage order is invalid or packaging produced no
-                package.
+            errors.ConfigError: If the stage order is invalid.
+            errors.ArtifactError: If the package does not reproduce the
+                evaluation predictions or a tampered copy is not rejected.
             FileExistsError: If the checkpoint exists and `resume` is False.
             FileNotFoundError: If `resume` is True and the checkpoint does not
                 exist.
@@ -187,7 +189,7 @@ class Lifecycle:
             the previously written report after verification.
 
         Raises:
-            RuntimeError: If the stage order is invalid.
+            errors.ConfigError: If the stage order is invalid.
         """
         plan.poll()
         plan.conform()
@@ -200,7 +202,9 @@ class Lifecycle:
             stage.value for stage in modalities.REQUIRED_LIFECYCLE_STAGES
         )
         if stage_names != required_stage_names:
-            raise RuntimeError("modality lifecycle stage order is invalid")
+            raise errors.ConfigError(
+                "modality lifecycle stage order is invalid"
+            )
         checkpoint: checkpoints.Checkpoint | None = None
         if plan.target is not None:
             plan.expect(resume=resume)

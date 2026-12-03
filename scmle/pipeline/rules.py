@@ -14,6 +14,7 @@ from scmle.contracts import data
 from scmle.contracts import experiments
 from scmle.contracts import models
 from scmle.contracts import tasks
+from scmle.models.sklearn import classical
 from scmle.pipeline import profiler
 from scmle.runtime import budget
 
@@ -86,6 +87,27 @@ def window(context: Situation) -> float:
     return max(seconds - prepared - held, 0.0)
 
 
+def committee(rows: int, classes: int) -> int:
+    """Fits per default boosted model on a table of `rows` rows.
+
+    `classical.Boosted` averages `classical.MEMBERS` fits when its training
+    labels are at most `classical.COMMITTEE_ROWS`; a cross-validated trial
+    trains on the `(FOLDS - 1) / FOLDS` of the rows outside one fold. The
+    regressor fits once.
+
+    Args:
+        rows: Development rows.
+        classes: Target classes (0 for regression).
+
+    Returns:
+        `classical.MEMBERS` for such a classifier, else 1.
+    """
+    fold = rows * (budget.FOLDS - 1) // budget.FOLDS
+    if classes and fold <= classical.COMMITTEE_ROWS:
+        return classical.MEMBERS
+    return 1
+
+
 def outlasts(context: Situation, adapter: models.Model) -> bool:
     """Whether a boosted learner's default trial would outlast the window.
 
@@ -102,7 +124,9 @@ def outlasts(context: Situation, adapter: models.Model) -> bool:
     """
     if adapter.name not in FAST_EXCEPTIONS:
         return False
-    return budget.boosted(*shape(context)) > window(context)
+    rows, columns, classes = shape(context)
+    members = committee(rows, classes)
+    return budget.boosted(rows, columns, classes, members) > window(context)
 
 
 class Refiner(abc.ABC):

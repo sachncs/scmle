@@ -61,7 +61,7 @@ def test_without_an_attestation_the_certified_suspect_is_blocked():
 
 
 def test_a_valid_attestation_keeps_the_column_flagged_and_attested():
-    # Enforces docs/LEAKAGE.md:249.
+    # Enforces docs/LEAKAGE.md:254.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:318.
     # Enforces website/src/learn/leakage.html:70-71.
     # Enforces website/src/learn/when-things-go-wrong.html:150.
@@ -99,7 +99,7 @@ def test_an_expired_attestation_does_not_count():
 
 
 def test_an_attestation_for_another_charter_does_not_count():
-    # Enforces docs/LEAKAGE.md:329.
+    # Enforces docs/LEAKAGE.md:334.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:314.
     # Enforces website/src/learn/leakage.html:111.
     # Enforces website/src/learn/when-things-go-wrong.html:150.

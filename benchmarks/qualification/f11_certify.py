@@ -2458,7 +2458,8 @@ def certify_all(
     Returns:
         The certificate document: version, development seed base, what was
         not measured and, per gate, the measurement with its code hash, seed
-        range and duration.
+        range and duration; a gate the decision threshold reads (A1, A1c)
+        also carries `method_hash`, `threshold.fingerprint()` of its key.
     """
     document: dict[str, Any] = {
         "version": 1,
@@ -2467,6 +2468,7 @@ def certify_all(
         "gates": {},
     }
     digests = current_digests()
+    methods = threshold.fingerprint()
     for name, (runner, runs) in RUNNERS.items():
         if only and name not in only:
             continue
@@ -2474,6 +2476,8 @@ def certify_all(
         count = max(2, int(runs * scale)) if runs > MINIMUM_RUNS else runs
         measured = runner(count, base)
         measured["code_hash"] = digests[name]
+        if name in methods:
+            measured["method_hash"] = methods[name]
         measured["seeds"] = [base, base + count]
         measured["seconds"] = round(time.monotonic() - started, 1)
         document["gates"][name] = measured

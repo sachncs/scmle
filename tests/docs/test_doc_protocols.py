@@ -492,7 +492,7 @@ def compliance(practice, real):
 
 def test_the_seeded_runs_are_practice_and_decide_nothing():
     # Enforces docs/preregistration/c7.md:29.
-    # Enforces docs/preregistration/c7.md:86-88.
+    # Enforces docs/preregistration/c7.md:89-91.
     assert budget.RUNS_MAX == 400
     runs = stored("budget.json")["compliance"]["runs"]
     assert [r["seed"] for r in runs] == list(range(budget.RUNS_MAX))
@@ -509,11 +509,15 @@ def test_the_seeded_runs_are_practice_and_decide_nothing():
     assert budget.summary(passing)[1] == "pass"
 
 
-def test_the_real_family_is_unsplit_with_size_scaled_budgets():
-    # Enforces docs/preregistration/c7.md:74-85.
+def test_the_real_family_skips_sealed_tables_with_size_scaled_budgets():
+    # Enforces docs/preregistration/c7.md:74-88.
     found = budget.tables()
     assert {source for source, ident in found} == {"quality", "refusal"}
-    assert [i for s, i in found if s == "refusal"] == list(refusal.EXTRA)
+    assert [i for s, i in found if s == "refusal"] == [
+        i
+        for i in refusal.EXTRA
+        if budget.locate("refusal", i) not in custody.sealed()
+    ]
     assert [budget.allot(c) for c in (600, 10_000, 10_001, 100_001)] == [
         30,
         30,
@@ -523,7 +527,6 @@ def test_the_real_family_is_unsplit_with_size_scaled_budgets():
     assert budget.seeded("quality", 7, 0) == scmle_runner.seed_for(7, 0, 0)
     assert budget.seeded("refusal", 7, 0) == scmle_runner.seed_for(7, 0, 0)
     source = pathlib.Path(budget.__file__).read_text(encoding="utf-8")
-    assert "custody" not in source
     assert "validation" not in source
     least = acceptance.load()[budget.VARIABLE].rule.minimum(
         acceptance.load()["alpha"].value

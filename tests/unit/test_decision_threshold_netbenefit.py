@@ -7,6 +7,8 @@ from scmle.assurance.framing import costs
 from scmle.decision import netbenefit
 from scmle.decision import threshold
 
+pytestmark = pytest.mark.usefixtures("certified")
+
 
 def model(fp=5.0, fn=100.0, lo=0.02, hi=0.15):
     return costs.Tariff(

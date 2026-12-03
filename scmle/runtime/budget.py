@@ -123,19 +123,20 @@ def cheapest(rows: int, columns: int = 0) -> float:
     return START_SECONDS + CHEAPEST_RATE * rows + LINEAR_CELL * rows * columns
 
 
-def boosted(rows: int, columns: int, classes: int) -> float:
+def boosted(rows: int, columns: int, classes: int, members: int = 1) -> float:
     """Estimates the seconds of a default boosted trial.
 
     Args:
         rows: Training rows.
         columns: Feature columns.
         classes: Target classes (0 for regression).
+        members: Fits per model: a committee's size, 1 for a single fit.
 
     Returns:
-        `FOLDS` fits on the rows outside one fold, `BOOSTED_ROUNDS` rounds
-        of `factor(classes)` trees each.
+        `FOLDS` models on the rows outside one fold, each `members` fits
+        of `BOOSTED_ROUNDS` rounds of `factor(classes)` trees.
     """
-    fitted = rows * (FOLDS - 1) * columns
+    fitted = rows * (FOLDS - 1) * columns * members
     return BOOSTED_CELL * BOOSTED_ROUNDS * factor(classes) * fitted
 
 

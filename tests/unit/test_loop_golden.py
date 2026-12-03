@@ -21,6 +21,8 @@ import scmle.governance.loop
 from tests.unit import golden
 from tests.unit import test_loop
 
+pytestmark = pytest.mark.usefixtures("certified")
+
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "loop_golden.json"
 
 

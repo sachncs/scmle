@@ -14,6 +14,8 @@ from scmle.governance import deployment_ledger
 from scmle.governance import never_list
 import scmle.governance.loop
 
+pytestmark = pytest.mark.usefixtures("certified")
+
 HUMAN_KEY = "human-key"
 SYSTEM_KEY = "system-key"
 TODAY = datetime.date(2026, 11, 4)

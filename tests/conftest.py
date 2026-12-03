@@ -6,15 +6,22 @@ import numpy
 import pandas
 import pytest
 
+# Opt-in only: a file requests `certified` with
+# `pytestmark = pytest.mark.usefixtures("certified")`. It is not autouse,
+# because some tests read the shipped certificate folder itself.
+pytest_plugins = ["tests.support_certificates"]
+
 
 @pytest.fixture(autouse=True)
 def register(tmp_path, monkeypatch):
-    """Every test gets its own register of spent confirmation sets.
+    """Every test gets its own register and its own rollback counters.
 
-    Without it a test reads the entries earlier runs left in the caller's
-    state directory (`~/.local/state/scmle/confirmations`).
+    Without it a test reads the confirmation entries earlier runs left in
+    the caller's state directory (`~/.local/state/scmle/confirmations`) and
+    writes journal rollback counters into `~/.local/state/scmle/custody`.
     """
     monkeypatch.setenv("SCMLE_CONFIRMATIONS", str(tmp_path / "confirmations"))
+    monkeypatch.setenv("SCMLE_CUSTODY", str(tmp_path / "custody"))
 
 
 @pytest.fixture

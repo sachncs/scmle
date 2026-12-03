@@ -104,14 +104,16 @@ def test_the_index_rows_match_the_scorecard_and_the_files():
             assert decided.startswith("stage D")
         else:
             assert decided.split(";")[0] == first.split()[0], title
-        named = set(re.findall(r"`([\w/]+\.py)`", modules))
+        named = set(re.findall(r"`([\w/]+(?:\.py|/))`", modules))
         assert all((ROOT / path).exists() for path in named), title
         stored = {
-            clause.evidence.removesuffix(".json") + ".py"
+            clause.evidence.removesuffix(".json")
             for clause in row.clauses
             if clause.evidence
         }
-        assert stored <= named, title
+        assert all(
+            f"{stem}.py" in named or f"{stem}/" in named for stem in stored
+        ), title
         assert bool(named) == (modules != "none"), title
 
 

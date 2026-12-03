@@ -71,6 +71,7 @@ def read(result, name):
     return json.loads((pathlib.Path(result.directory) / name).read_text())
 
 
+@pytest.mark.usefixtures("certified")
 def test_the_claim_is_registered_by_hash_and_tested_once_on_c(tmp_path):
     result = run(frame(), tmp_path, charter_file(tmp_path))
 
@@ -149,6 +150,7 @@ def test_a_charter_run_without_the_column_is_unchanged(tmp_path):
     assert "registered_claims" not in read(result, "confirmed_claims.json")
 
 
+@pytest.mark.usefixtures("certified")
 def test_claims_lists_and_verifies_the_registered_claim(tmp_path, capsys):
     result = run(frame(), tmp_path, charter_file(tmp_path))
 
@@ -175,6 +177,7 @@ def kinds(result):
     return [json.loads(line)["kind"] for line in lines.splitlines()]
 
 
+@pytest.mark.usefixtures("certified")
 def test_the_selected_model_is_the_subject_of_the_claim(tmp_path):
     result = run(
         frame(),

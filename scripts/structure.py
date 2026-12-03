@@ -79,6 +79,7 @@ EXEMPT = {
     "get_n_splits": "scikit-learn: cross-validation asks a splitter for it",
     "inverse_transform": ESTIMATOR + " (pipelines, target transforms)",
     "predict_proba": ESTIMATOR + " (scorers, calibration, pipelines)",
+    "decision_function": ESTIMATOR + " (scorers, calibration, stacking)",
     "state_dict": "torch: nn.Module checkpoints call it by name",
     "load_state_dict": "torch: nn.Module checkpoints call it by name",
     "shrunk_covariance": (

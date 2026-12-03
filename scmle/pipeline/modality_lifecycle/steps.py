@@ -579,8 +579,8 @@ class Inference(state.Stage):
             The inference check and its load and inference measurements.
 
         Raises:
-            ValueError: If the packaged model's predictions differ from the
-                evaluation predictions.
+            errors.ArtifactError: If the packaged model's predictions differ
+                from the evaluation predictions.
         """
         batch = board.get(state.Features).batches["test"]
         count = len(batch.sample_ids)
@@ -602,7 +602,7 @@ class Inference(state.Stage):
         )
         actual = [str(value) for value in predictions]
         if actual != board.get(state.Score).evidence["predictions"]:
-            raise ValueError(
+            raise errors.ArtifactError(
                 "packaged inference does not reproduce evaluation predictions"
             )
         evidence: dict[str, object] = {
@@ -698,7 +698,8 @@ class Recovery(state.Stage):
             The recovery and resource evidence.
 
         Raises:
-            ValueError: If a tampered copy of the package is not rejected.
+            errors.ArtifactError: If a tampered copy of the package is not
+                rejected.
         """
         temporary = Path(tempfile.mkdtemp(prefix="scmle-lifecycle-recovery-"))
         tampered = temporary / "package"
@@ -716,7 +717,7 @@ class Recovery(state.Stage):
             except (TypeError, ValueError):  # handled: expected rejection
                 rejected = True
             if not rejected:
-                raise ValueError("tampered package was not rejected")
+                raise errors.ArtifactError("tampered package was not rejected")
             values = board.get(state.Features).batches["train"].values
             return state.Resilience(
                 {

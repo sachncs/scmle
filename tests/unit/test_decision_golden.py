@@ -21,6 +21,8 @@ from scmle.decision import rollout
 from scmle.decision import threshold
 from tests.unit import golden
 
+pytestmark = pytest.mark.usefixtures("certified")
+
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "decision_golden.json"
 
 
