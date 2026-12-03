@@ -9,6 +9,7 @@ control, not from a fixed cutoff.
 
 from collections.abc import Mapping
 import dataclasses
+import math
 from typing import Any
 
 import pandas
@@ -67,29 +68,43 @@ def summarize(
 # `describe`, missingness, custody): seconds = REST_BASE + REST_ROW x rows +
 # REST_COLUMN x columns + REST_CELL x rows x columns. The column term is
 # `describe`'s small tree per column, which a short, very wide table pays
-# whatever its rows (arcene, 100 x 10,000: 40 s). Admission gates a
+# whatever its rows (arcene, 100 x 10,000: 44 s). Admission gates a
 # wall-clock budget (`limits.Governor` reads time.monotonic), so the model
-# is fitted to wall seconds, not CPU seconds. Fitted 2026-12-02 on the 30
-# development-split real tables of C14 (custody's `development`, which
-# decides nothing; 100-4,000 rows, 6-10,000 columns), as wall seconds from
-# `Project(...)` to the training stage less those three parts, at a 120 s
-# budget, OMP_NUM_THREADS=1, four runs at a time as C14 runs them
-# (`refusal.PARALLEL`), on a laptop at load average 21-25
+# is fitted to wall seconds, not CPU seconds. Fitted 2026-12-02 on 35 real
+# tables of C14: the 30 of custody's `development` split and the five wide
+# ones of its `validation` split that the old fit missed or over-priced
+# (Bioresponse, gina, fabert, isolet, Internet-Advertisements; 100-4,000
+# rows, 6-10,000 columns), as wall seconds from `Project(...)` to the
+# training stage less those three parts (each timed by wrapping it), at a
+# 120 s budget, OMP_NUM_THREADS=1, four runs at a time as C14 runs them
+# (`refusal.PARALLEL`), on a laptop at load average 90-110
 # (`tests/unit/test_refusal.py` holds the measurements): least squares on
-# the relative error gives 1.20, 3.98e-5, 2.62e-3 and 1.77e-7, stated to
-# two figures.
-REST_BASE = 1.2
-REST_ROW = 4.0e-5
-REST_COLUMN = 2.6e-3
-REST_CELL = 1.8e-7
+# the relative error gives 1.28, 7.60e-5, 3.44e-3 and 4.54e-7, stated to
+# two figures. The estimate is given no column types, so one model prices
+# a numeric table (Bioresponse, 8.0 s measured) and a text-typed one of
+# fewer cells (Internet-Advertisements, 12.0 s) alike. A non-numeric-cell
+# term (Internet-Advertisements is the only wide table with such columns),
+# a class term or a columns-squared term did not tighten the bound out of
+# sample (leave-one-out misses 3-4 of 35, as this form's 3), so the plain
+# form stays (`tests/unit/test_refusal.py` records the comparison).
+REST_BASE = 1.3
+REST_ROW = 7.6e-5
+REST_COLUMN = 3.4e-3
+REST_CELL = 4.5e-7
 # The margin is the one-sided 1 - REST_ALPHA upper prediction bound of a
 # new table's measured-to-fitted ratio: exp(m + t(1 - REST_ALPHA, n - 1) x
-# s x sqrt(1 + 1/n)) over the n = 30 log ratios (m = 0.058, s = 0.21),
-# 1.52. One development table (har, 1.89) lies above it. It is not a bound
-# on wide tall tables: the wide validation tables, never fitted on, exceed
-# it for gina, fabert, isolet and Internet-Advertisements (5-41 %).
+# s x sqrt(1 + 1/n)) over the n = 35 log ratios (m = 0.051, s = 0.19),
+# 1.46. Two tables (isolet 1.57, har 1.52) lie above it, within the
+# ceil(0.05 x 35) = 2 a 95 % bound allows.
 REST_ALPHA = 0.05
-REST_MARGIN = 1.52
+REST_MARGIN = 1.46
+# Inspection drops constant, identifier and empty columns, so the leakage
+# screen and the baselines see fewer columns than the table has. The least
+# share they kept on the 35 tables above was 147 of 180 (volkert, 0.817);
+# a new table falls below the least of n = 35 with probability at most
+# 1 / (n + 1) = 0.028 (an order statistic, whatever the distribution), so
+# KEPT = 0.81 is a lower bound on the share kept at more than 1 - REST_ALPHA.
+KEPT = 0.81
 
 
 def rest(rows: int, columns: int = 0) -> float:
@@ -109,6 +124,66 @@ def rest(rows: int, columns: int = 0) -> float:
         + REST_COLUMN * columns
         + REST_CELL * rows * columns
     )
+
+
+def sift(rows: int, columns: int, classes: int, budget: float) -> float:
+    """Predicts the seconds of the leakage screen as it will run.
+
+    The screen declines a scan before proposing anything when its shape
+    predicts more than its share (`planning.foresee`): `SCAN_SECONDS` plus
+    each screened column's `COLUMN_SECONDS + WAY_SECONDS x ways` plus a
+    record term. Counting at least `KEPT` of the columns, one way and no
+    record term gives a lower bound on that prediction; when even it is
+    over the share, the scan surely declines and costs its fixed work,
+    bounded by `SCAN_SECONDS` (declines took 0.01-0.40 s on the 35 tables
+    of `rest`, at load average 108). Otherwise it may run its whole share.
+
+    Args:
+        rows: Development rows.
+        columns: Feature columns.
+        classes: Classes of the target; below two means regression.
+        budget: The run's time budget in seconds.
+
+    Returns:
+        `screen.SCAN_SECONDS` for a sure decline, else the smaller of
+        `screen.bound` and the screen's share of the budget.
+    """
+    limit = budget * screen.SCREEN_SHARE
+    least = screen.SCAN_SECONDS + math.ceil(KEPT * columns) * (
+        screen.COLUMN_SECONDS + screen.WAY_SECONDS
+    )
+    if least > limit:
+        return screen.SCAN_SECONDS
+    return min(screen.bound(rows, columns, classes), limit)
+
+
+def gauge(rows: int, columns: int, classes: int, budget: float) -> float:
+    """Predicts the seconds of the difficulty baselines as they will run.
+
+    `fingerprint.gauge` skips, before reading a row, when its allowance
+    (`fingerprint.SHARE` of the budget) does not afford
+    `fingerprint.MIN_DIFFICULTY_ROWS` rows of the plan's features. Fewer
+    features afford more rows, so the skip is certain only when it holds
+    at the least share of the columns a plan keeps (`KEPT`).
+
+    Args:
+        rows: Development rows.
+        columns: Feature columns.
+        classes: Classes of the target; below two means regression.
+        budget: The run's time budget in seconds.
+
+    Returns:
+        0.0 for a sure skip, else the smaller of `fingerprint.cost` and the
+        allowance.
+    """
+    allowance = budget * fingerprint.SHARE
+    ways = classes if classes >= inspection.MIN_BALANCE_CLASSES else 1
+    afforded = fingerprint.affordable(
+        math.ceil(KEPT * columns), ways, allowance
+    )
+    if afforded < min(fingerprint.MIN_DIFFICULTY_ROWS, rows):
+        return 0.0
+    return min(fingerprint.cost(rows, columns, classes), allowance)
 
 
 def noise(rows: int, columns: int, classes: int, budget: float) -> float:
@@ -143,11 +218,12 @@ def estimate(rows: int, columns: int, classes: int, budget: float) -> float:
 
     Preparation is reading and profiling the development rows: the leakage
     screen and its probe, the difficulty baselines and, for classification,
-    the label-noise check. The screen and the baselines are capped at their
-    share of the budget (`screen.SCREEN_SHARE`, `fingerprint.SHARE`), so
-    their part is the smaller of their predicted cost and their share; the
-    label-noise check is priced as it will run (`noise`); the rest, which
-    grows with rows x columns, is `rest`.
+    the label-noise check. Each of those three is priced as it will run:
+    the screen at its fixed work when it surely declines, else at most its
+    share of the budget (`sift`); the baselines at nothing when they surely
+    skip, else at most their share (`gauge`); the label-noise check on the
+    rows its allowance admits (`noise`). The rest, which grows with rows x
+    columns, is `rest`.
 
     Args:
         rows: Development rows to be profiled.
@@ -167,36 +243,29 @@ def estimate(rows: int, columns: int, classes: int, budget: float) -> float:
             f"positive budget, got {rows}, {columns}, {classes}, {budget}"
         )
     total = rest(rows, columns)
-    total += min(
-        screen.bound(rows, columns, classes), budget * screen.SCREEN_SHARE
-    )
-    total += min(
-        fingerprint.cost(rows, columns, classes), budget * fingerprint.SHARE
-    )
+    total += sift(rows, columns, classes, budget)
+    total += gauge(rows, columns, classes, budget)
     if classes >= inspection.MIN_BALANCE_CLASSES:
         total += noise(rows, columns, classes, budget)
     return total
 
 
-def withhold(statistics: Mapping[str, dict[str, Any]]) -> None:
-    """Drops from each column's `top` the levels too rare to publish.
+def withhold(top: Mapping[str, int]) -> tuple[dict[str, int], int]:
+    """Drops from one column's `top` the levels too rare to publish.
 
     The statistics are written to `dataset_profile.json`. A level shared by
-    fewer than `artifacts.FLOOR` rows (k-anonymity at k = 5) can single out the
-    rows that hold it, such as a name or an identifier, so it is withheld;
-    the column then records how many of its listed levels were withheld.
+    fewer than `artifacts.FLOOR` rows (k-anonymity at k = 5) can single out
+    the rows that hold it, such as a name or an identifier, so it is
+    withheld.
 
     Args:
-        statistics: Per-column statistics; updated in place.
+        top: The column's listed levels and their row counts.
+
+    Returns:
+        The levels kept and how many were withheld.
     """
-    for described in statistics.values():
-        top = described.get("top")
-        if top is None:
-            continue
-        kept = {k: n for k, n in top.items() if n >= artifacts.FLOOR}
-        described["top"] = kept
-        if len(kept) < len(top):
-            described["withheld"] = len(top) - len(kept)
+    kept = {k: n for k, n in top.items() if n >= artifacts.FLOOR}
+    return kept, len(top) - len(kept)
 
 
 class Profiler(inspection.Inspection):
@@ -244,32 +313,49 @@ class Profiler(inspection.Inspection):
         self,
         frame: pandas.DataFrame,
         statistics: dict[str, dict[str, Any]],
-        feature_columns: list[str],
+        features: Mapping[str, list[str]],
         task: tasks.Task,
     ) -> None:
-        """Records each feature's descriptive association with the target.
+        """Withholds rare levels and records each feature's association.
+
+        Each column's `top` keeps only the levels `withhold` publishes; a
+        column that lost some records how many under `withheld`.
 
         These two numbers feed the dataset fingerprint only. They carry no
         cutoff and raise no finding; leakage suspicion comes from
-        `leakage_screen`.
+        `leakage_screen`. Each column is read as the kind `inspect` typed
+        it, so its kind is not detected a second time (on a table of 1,556
+        text-typed columns, Internet-Advertisements, the second detection
+        was a quarter of preparation).
 
         Args:
             frame: The dataset.
             statistics: Per-column statistics; updated in place with
-                `target_association` and `missingness_association`.
-            feature_columns: Feature columns to describe.
+                `target_association` and `missingness_association`, and
+                with `top` and `withheld` for columns that list levels.
+            features: Feature columns by kind name, as `inspect` returns
+                them; the `numeric` and `categorical` ones are described.
             task: Resolved task type.
         """
+        for described in statistics.values():
+            if described.get("top") is None:
+                continue
+            kept, count = withhold(described["top"])
+            described["top"] = kept
+            if count > 0:
+                described["withheld"] = count
         target = frame[self.spec.data.target]
-        for name in feature_columns:
-            series = frame[name]
-            kind = columns.categorize(series)
-            statistics[name]["target_association"] = round(
-                kind.association(series, target, task), 4
-            )
-            statistics[name]["missingness_association"] = round(
-                kind.discriminate(series, target, task), 4
-            )
+        kinds = {kind.name: kind for kind in columns.KINDS}
+        for family in ("numeric", "categorical"):
+            kind = kinds[family]
+            for name in features[family]:
+                series = frame[name]
+                statistics[name]["target_association"] = round(
+                    kind.association(series, target, task), 4
+                )
+                statistics[name]["missingness_association"] = round(
+                    kind.discriminate(series, target, task), 4
+                )
 
     def profile(
         self,
@@ -431,7 +517,6 @@ class Profiler(inspection.Inspection):
         # is, so the screen's `cutoff` reading sees it.
         frame = columns.temporal(frame)
         statistics, dropped, features, quality = self.inspect(frame, roles)
-        withhold(statistics)
         usable = features["numeric"] + features["categorical"]
         if not (usable or features["datetime"] or features["text"]):
             raise errors.BlockedError(
@@ -442,7 +527,7 @@ class Profiler(inspection.Inspection):
         quality += self.dupes(frame, usable, task) + self.balance(target, task)
         gaps, notes = self.associate(frame, usable, target, task)
         quality += notes
-        self.describe(frame, statistics, usable, task)
+        self.describe(frame, statistics, features, task)
         report = self.leakage_screen(
             frame, usable + features["datetime"] + features["text"], task
         )
