@@ -15,6 +15,7 @@ from scmle.api.estimation import persist
 from scmle.api.estimation import REFUSALS
 from scmle.api.estimation import refuse
 from scmle.api.estimation import restore
+from scmle.api.non_tabular import consent
 from scmle.api.non_tabular import vet
 from scmle.artifacts import reproducibility
 from scmle.artifacts import results
@@ -29,6 +30,8 @@ from scmle.evaluation import parameter_estimation
 from scmle.pipeline import modality_lifecycle
 from scmle.pipeline import policies
 from scmle.pipeline import products
+from scmle.pipeline.kinds import prepared
+from scmle.pipeline.kinds import rows
 import scmle.pipeline.orchestrator
 import scmle.pipeline.recommendations
 from scmle.pipeline.stages import planning
@@ -482,12 +485,7 @@ class Project(keywords.Compatibility, Definition):
             try:
                 estimation = self.estimate()
             except REFUSALS as error:
-                refuse(
-                    self.directory,
-                    self.estimand,
-                    self.policy,
-                    error,
-                )
+                refuse(self.directory, self.estimand, self.policy, error)
                 raise
         declaration = declare(self.estimand, self.policy)
         result = self.orchestrator.run(
@@ -536,12 +534,7 @@ class Project(keywords.Compatibility, Definition):
             )
         except REFUSALS as error:
             if artifact_directory is not None:
-                refuse(
-                    artifact_directory,
-                    self.estimand,
-                    self.policy,
-                    error,
-                )
+                refuse(artifact_directory, self.estimand, self.policy, error)
             raise
 
     @classmethod
@@ -576,10 +569,7 @@ class Project(keywords.Compatibility, Definition):
         orchestrator = scmle.pipeline.orchestrator.Orchestrator.reload(
             run_path, frame=data, checkpoints=checkpoints
         )
-        estimand, policy = restore(
-            run_path,
-            orchestrator.spec.digest(),
-        )
+        estimand, policy = restore(run_path, orchestrator.spec.digest())
         estimation = None
         if estimand is not None and policy is not None:
             estimation = estimate(orchestrator, estimand, policy)
@@ -610,10 +600,7 @@ class Project(keywords.Compatibility, Definition):
         orchestrator = scmle.pipeline.orchestrator.Orchestrator.reload(
             original, frame=data
         )
-        estimand, policy = restore(
-            original,
-            orchestrator.spec.digest(),
-        )
+        estimand, policy = restore(original, orchestrator.spec.digest())
         estimation = None
         declaration = declare(estimand, policy)
         if estimand is not None and policy is not None:
@@ -637,25 +624,21 @@ class Project(keywords.Compatibility, Definition):
 class Modality:
     """Runs a typed non-tabular dataset through the shared lifecycle.
 
-    ``Project`` remains the supported tabular beta surface. This project
-    surface accepts a concrete ``Preparer`` for experimental text,
-    document, image, audio, video, graph, geospatial-vector, or raster data. It
-    gives those datasets the same curation, explainability, packaging,
-    inference, monitoring, documentation, and recovery evidence without
-    pretending that a tabular estimator can decode arbitrary raw bytes.
+    It takes a ``Preparer`` of experimental non-tabular data and, like
+    `non_tabular.Modeler`, needs ``experimental_opt_in=True``. `run` gives it
+    the lifecycle's evidence; `train` runs it on the shared engine instead.
 
     Attributes:
         adapter: The adapter holding the samples.
-        signing_key: Key that authenticates the package.
-        output_dir: Directory for the package and the lifecycle report.
+        key: Key that authenticates the package.
+        directory: Directory for the package and the lifecycle report.
         seed: Seed of the split and the model.
-        observed_adapter: Shifted dataset for monitoring, if any.
-        performance_budget: Declared performance budget, if any.
-        performance_baseline: Comparable-run baseline, if any.
+        observed: Shifted dataset for monitoring, if any.
+        budget: Declared performance budget, if any.
+        baseline: Comparable-run baseline, if any.
         manifest: Identity and governance contract, if any.
-        require_independent_ground_truth: Whether an independent explanation
-            reference suite is required before packaging.
-        checkpoint_path: Recovery checkpoint path, if any.
+        independent: Whether independent explanation ground truth is needed.
+        checkpoint: Recovery checkpoint path, if any.
         resume: Whether to resume from the checkpoint.
         cancellation: Cooperative cancellation signal.
         lifecycle: The lifecycle that executes the run.
@@ -667,6 +650,7 @@ class Modality:
         adapter: modality_lifecycle.Preparer,
         key: str | bytes,
         *,
+        experimental_opt_in: bool = False,
         directory: str | pathlib.Path = "runs",
         seed: int = 42,
         observed: modality_lifecycle.Preparer | None = None,
@@ -683,6 +667,8 @@ class Modality:
         Args:
             adapter: Typed adapter that owns modality validation and features.
             key: Non-empty key used to authenticate the package.
+            experimental_opt_in: Must be True to acknowledge the
+                experimental status (`non_tabular.consent`).
             directory: Directory for the package (in its `model` subdirectory,
                 which must not already exist) and the lifecycle report
                 (`modality_lifecycle.json`).
@@ -691,30 +677,25 @@ class Modality:
             budget: Optional declared performance budget.
             baseline: Optional comparable-run baseline.
             manifest: Optional identity and governance contract.
-            independent: Require a complete independent
-                explanation reference suite before packaging.
-            cancellation: Optional thread-safe signal for cooperative
-                cancellation at lifecycle checkpoints.
-            checkpoint: Optional signed checkpoint file for durable
-                modality recovery. It must differ from the report path the
-                project uses (`modality_lifecycle.json` in `directory`).
-            resume: Resume from ``checkpoint`` after verifying its
-                signature, identity, and deterministic replay of the completed
-                work.
+            independent: Require a complete independent explanation
+                reference suite before packaging.
+            cancellation: Optional signal checked at lifecycle checkpoints.
+            checkpoint: Optional signed recovery checkpoint file; not the
+                report path (`modality_lifecycle.json` in `directory`).
+            resume: Resume from ``checkpoint`` after verifying its signature,
+                identity and deterministic replay.
 
         Raises:
-            TypeError: If an object is not a modality adapter, a flag or the
+            UnsupportedError: If the opt-in is not given.
+            KindError: If an object is not a modality adapter, a flag or the
                 seed has the wrong type, or the cancellation is not a
                 cancellation signal.
-            ValueError: If the signing key is empty.
+            InputError: If the signing key is empty.
         """
         if not isinstance(adapter, modality_lifecycle.Preparer):
             raise errors.KindError("adapter must be a Preparer")
-        vet(key, seed, independent, resume)
-        if cancellation is not None and not isinstance(
-            cancellation, modality_lifecycle.Cancellation
-        ):
-            raise errors.KindError("cancellation must be a Cancellation")
+        consent(experimental_opt_in, modalities.serialise(adapter.modality))
+        vet(key, seed, independent, resume, cancellation)
         if observed is not None and not isinstance(
             observed, modality_lifecycle.Preparer
         ):
@@ -767,6 +748,31 @@ class Modality:
             resume=self.resume,
         )
         return self.report
+
+    def train(self, budget: int = 60) -> results.Run:
+        """Trains the adapter's rows on the shared engine (`prepared`).
+
+        Args:
+            budget: Wall-clock budget in seconds.
+
+        Returns:
+            The run, declared under the kind of the adapter's modality.
+
+        Raises:
+            UnsupportedError: If no kind is registered for the modality.
+        """
+        modality = prepared.resolve(self.adapter.modality)
+        frame = prepared.tabulate(self.adapter)
+        return Project(
+            data=frame,
+            target=prepared.TARGET,
+            budget=budget,
+            modality=modality,
+            group=rows.KEY,
+            models=prepared.admit(frame),
+            seed=self.seed,
+            directory=self.directory / "engine",
+        ).run()
 
     def cancel(self) -> None:
         """Requests cooperative cancellation of the active lifecycle run."""

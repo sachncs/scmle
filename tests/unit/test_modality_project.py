@@ -40,7 +40,10 @@ def test_modality_project_runs_and_persists_all_stages(tmp_path):
     """The public project surface preserves the complete lifecycle contract."""
     # Enforces docs/BREADTH.md:50.
     project = scmle.api.project.Modality(
-        text_adapter(), "test-signing-key", directory=tmp_path / "run"
+        text_adapter(),
+        "test-signing-key",
+        experimental_opt_in=True,
+        directory=tmp_path / "run",
     )
 
     report = project.run()
@@ -66,7 +69,10 @@ def test_built_in_modality_states_why_it_stays_experimental(tmp_path):
     Also enforces website/src/learn/breadth.html:27.
     """
     project = scmle.api.project.Modality(
-        text_adapter(), "test-signing-key", directory=tmp_path / "run"
+        text_adapter(),
+        "test-signing-key",
+        experimental_opt_in=True,
+        directory=tmp_path / "run",
     )
     project.run()
 
@@ -83,13 +89,19 @@ def test_modality_project_rejects_invalid_configuration(tmp_path):
         scmle.api.project.Modality(
             cast("modality_lifecycle.Preparer", object()),
             "key",
+            experimental_opt_in=True,
             directory=tmp_path,
         )
     with pytest.raises(ValueError, match="signing_key"):
-        scmle.api.project.Modality(text_adapter(), "", directory=tmp_path)
+        scmle.api.project.Modality(
+            text_adapter(), "", experimental_opt_in=True, directory=tmp_path
+        )
 
     project = scmle.api.project.Modality(
-        text_adapter(), "key", directory=tmp_path / "run"
+        text_adapter(),
+        "key",
+        experimental_opt_in=True,
+        directory=tmp_path / "run",
     )
     with pytest.raises(RuntimeError, match="run must complete"):
         project.declaration()
@@ -98,7 +110,10 @@ def test_modality_project_rejects_invalid_configuration(tmp_path):
 def test_modality_project_can_cancel_before_publication(tmp_path):
     """Cancellation prevents a modality package and report from appearing."""
     project = scmle.api.project.Modality(
-        text_adapter(), "key", directory=tmp_path / "cancelled"
+        text_adapter(),
+        "key",
+        experimental_opt_in=True,
+        directory=tmp_path / "cancelled",
     )
 
     project.cancel()
@@ -120,6 +135,7 @@ def test_modality_project_can_require_independent_explanation_ground_truth(
     project = scmle.api.project.Modality(
         text_adapter(),
         "key",
+        experimental_opt_in=True,
         directory=tmp_path / "run",
         independent=True,
     )
@@ -139,7 +155,7 @@ def test_modality_project_rejects_file_output(tmp_path):
     output = Path(tmp_path) / "output"
     output.write_text("occupied", encoding="utf-8")
     project = scmle.api.project.Modality(
-        text_adapter(), "key", directory=output
+        text_adapter(), "key", experimental_opt_in=True, directory=output
     )
 
     with pytest.raises(ValueError, match="output_dir"):
@@ -154,6 +170,7 @@ def test_modality_project_preserves_extension_identity_and_status(tmp_path):
     project = scmle.api.project.Modality(
         ExtensionTextAdapter(text_adapter().dataset),
         "test-signing-key",
+        experimental_opt_in=True,
         directory=tmp_path / "extension-run",
     )
 

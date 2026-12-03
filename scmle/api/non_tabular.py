@@ -451,6 +451,7 @@ def vet(
     seed: int,
     require_independent_ground_truth: bool,
     resume: bool,
+    cancellation: modality_lifecycle.Cancellation | None = None,
 ) -> None:
     """Checks the run arguments every modality lifecycle surface shares.
 
@@ -460,11 +461,12 @@ def vet(
         require_independent_ground_truth: Whether an independent explanation
             reference suite is required.
         resume: Whether to resume from the checkpoint.
+        cancellation: The cancellation signal, or None for a new one.
 
     Raises:
-        ValueError: If the signing key is empty.
-        TypeError: If the seed is not an integer (a bool is refused) or a
-            flag is not a bool.
+        InputError: If the signing key is empty.
+        KindError: If the seed is not an integer (a bool is refused), a
+            flag is not a bool, or the cancellation is not a `Cancellation`.
     """
     if not signing_key:
         raise errors.InputError("signing_key must not be empty")
@@ -474,14 +476,20 @@ def vet(
         raise errors.KindError("require_independent_ground_truth must be bool")
     if not isinstance(resume, bool):
         raise errors.KindError("resume must be bool")
+    if cancellation is not None and not isinstance(
+        cancellation, modality_lifecycle.Cancellation
+    ):
+        raise errors.KindError("cancellation must be a Cancellation")
 
 
-def consent(experimental_opt_in: bool, capability: Scope) -> None:
+def consent(experimental_opt_in: bool, modality: str) -> None:
     """Checks that the caller acknowledged the experimental status.
+
+    `Modeler` and `project.Modality` both refuse a run without it.
 
     Args:
         experimental_opt_in: The caller's acknowledgement.
-        capability: The capability the run would be built under.
+        modality: The modality the run would be built under, by name.
 
     Raises:
         TypeError: If the acknowledgement is not a bool.
@@ -493,7 +501,7 @@ def consent(experimental_opt_in: bool, capability: Scope) -> None:
         raise UnsupportedError(
             "non-tabular modelling is experimental; set "
             "experimental_opt_in=True explicitly",
-            {"modality": capability.modality, "status": capability.status},
+            {"modality": modality, "status": "experimental"},
         )
 
 
@@ -573,14 +581,10 @@ class Modeler:
             ValueError: If the signing key is empty.
         """
         self.capability = entitle(adapter)
-        consent(experimental_opt_in, self.capability)
-        vet(key, seed, independent, resume)
+        consent(experimental_opt_in, self.capability.modality)
+        vet(key, seed, independent, resume, cancellation)
         if observed is not None:
             conform(adapter, observed, self.capability)
-        if cancellation is not None and not isinstance(
-            cancellation, modality_lifecycle.Cancellation
-        ):
-            raise errors.KindError("cancellation must be a Cancellation")
         self.adapter = adapter
         self.key = key
         self.directory = Path(directory)
