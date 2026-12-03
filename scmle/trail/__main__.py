@@ -75,6 +75,7 @@ def main(arguments: list[str] | None = None) -> int:
             )
             record, passed = rebuilt.dump(), rebuilt.reproduced
     except (errors.InputError, errors.ArtifactError) as error:
+        # handled: printed to stderr with exit code 2
         sys.stderr.write(f"error: {error}\n")
         return 2
     sys.stdout.write(json.dumps(record, indent=2, sort_keys=True) + "\n")

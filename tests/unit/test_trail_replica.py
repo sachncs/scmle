@@ -3,7 +3,7 @@
 The end-to-end test rebuilds the shared real run of `test_trail_origin` in
 a new virtual environment built from its manifest alone and retrains it. It
 installs from PyPI (marked ``rebuild``) and checks out HEAD, so it runs only
-when the tracked files match HEAD.
+when the tree matches HEAD as the build records it (untracked files count).
 """
 
 import json
@@ -14,6 +14,7 @@ import sys
 
 import pytest
 
+from scmle.artifacts.bundle import environment
 from scmle.contracts import errors
 from scmle.trail import __main__
 from scmle.trail import origin
@@ -22,11 +23,32 @@ from tests.unit import test_trail_origin
 
 
 def dirty():
-    """Whether tracked files differ from HEAD, which a rebuild checks out."""
-    status = origin.git(
-        test_trail_origin.ROOT, "status", "--porcelain", "--untracked-files=no"
-    )
-    return status.returncode != 0 or bool(status.stdout.strip())
+    """Whether the tree is not clean as a build records it (`state`)."""
+    return environment.state(test_trail_origin.ROOT) != environment.CLEAN
+
+
+def repository(folder):
+    """A two-commit git repository in `folder`; returns its first commit."""
+    git = shutil.which("git")
+    folder.mkdir()
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+
+    def run(*arguments):
+        return subprocess.run(
+            [git, "-C", str(folder), *identity, *arguments],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    run("init", "--quiet")
+    (folder / "f.txt").write_text("one", encoding="utf-8")
+    run("add", "f.txt")
+    run("commit", "--quiet", "-m", "one")
+    first = run("rev-parse", "HEAD")
+    (folder / "f.txt").write_text("two", encoding="utf-8")
+    run("commit", "--quiet", "-am", "two")
+    return first
 
 
 @pytest.fixture(scope="module")
@@ -142,34 +164,23 @@ def test_stage_keeps_an_absolute_source_that_is_the_verified_file(tmp_path):
 
 
 def test_checkout_clones_the_commit_and_leaves_the_repository(tmp_path):
-    git = shutil.which("git")
     source = tmp_path / "source"
-    source.mkdir()
-    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
-
-    def run(*arguments):
-        return subprocess.run(
-            [git, "-C", str(source), *identity, *arguments],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-
-    run("init", "--quiet")
-    (source / "f.txt").write_text("one", encoding="utf-8")
-    run("add", "f.txt")
-    run("commit", "--quiet", "-m", "one")
-    first = run("rev-parse", "HEAD")
-    (source / "f.txt").write_text("two", encoding="utf-8")
-    run("commit", "--quiet", "-am", "two")
+    first = repository(source)
     target = replica.checkout(first, source, tmp_path / "clone")
     assert (target / "f.txt").read_text("utf-8") == "one"
     assert (source / "f.txt").read_text("utf-8") == "two"
 
 
 def test_checkout_of_an_unknown_commit_fails(tmp_path):
+    repository(tmp_path / "source")
     with pytest.raises(errors.ArtifactError, match="checking out"):
-        replica.checkout("0" * 40, test_trail_origin.ROOT, tmp_path / "clone")
+        replica.checkout("0" * 40, tmp_path / "source", tmp_path / "clone")
+
+
+def test_checkout_of_a_folder_that_is_not_a_repository_fails(tmp_path):
+    (tmp_path / "plain").mkdir()
+    with pytest.raises(errors.ArtifactError, match="cloning the repository"):
+        replica.checkout("0" * 40, tmp_path / "plain", tmp_path / "clone")
 
 
 def test_compare_names_nested_members_and_extras(tmp_path):
@@ -215,6 +226,12 @@ def test_an_untraced_bundle_is_not_rebuilt(tmp_path):
 )
 def test_a_real_bundle_rebuilds_byte_identical(trained, tmp_path):
     bundle = next((trained / "runs").glob("run_*")) / "model"
+    tree = origin.load(bundle).get("tree")
+    if tree != environment.CLEAN:
+        pytest.skip(
+            f"the tree changed while the bundle trained (recorded {tree!r}), "
+            "so no commit holds the code that ran"
+        )
     result = replica.rebuild(
         bundle,
         repository=test_trail_origin.ROOT,

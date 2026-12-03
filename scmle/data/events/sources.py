@@ -102,6 +102,7 @@ def decode(line: str) -> Mapping[str, object] | str:
     try:
         found = json.loads(line)
     except json.JSONDecodeError as error:
+        # handled: returned as the reason the line is not an event
         return f"not JSON ({error.msg})"
     if not isinstance(found, dict):
         return "not a JSON object"
@@ -257,6 +258,7 @@ class Tail(Source):
                 try:
                     text = raw.decode("utf-8")
                 except UnicodeDecodeError:
+                    # handled: yielded as the line's rejection reason
                     yield self.line, "not UTF-8 text"
                     continue
                 if text.strip():

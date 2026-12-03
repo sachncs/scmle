@@ -379,6 +379,7 @@ def main(arguments: Iterable[str] | None = None) -> int:
     try:
         return actions[options.action](options, columns)
     except errors.DataError as error:
+        # handled: printed as a JSON error record with the input exit code
         emit(json.dumps({"error": str(error)}), error=True)
         return EXIT_INPUT
 

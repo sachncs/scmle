@@ -27,9 +27,6 @@ from scmle.data.splitting.splitters import splitter
 LOGGER = logging.getLogger(__name__)
 
 
-TEMPORAL = splitter.TIMED
-
-
 @dataclasses.dataclass(slots=True)
 class Outcome:
     """Everything custody produced for a run.
@@ -237,7 +234,7 @@ class Development:
         )
         times = (
             frame[data.time].iloc[ids].to_numpy()
-            if old.strategy in TEMPORAL and data.time
+            if old.strategy in splitter.TIMED and data.time
             else None
         )
         columns = splitters.Splitter(spec, task).select(frame)

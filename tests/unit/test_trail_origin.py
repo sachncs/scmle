@@ -26,8 +26,35 @@ KEY = "origin-test-key"
 FIELDS = ["data hash", "configuration", "commit", "environment"]
 
 
+def checkout():
+    """Whether `ROOT` is a git checkout with a commit, which tracing needs."""
+    return origin.git(ROOT, "rev-parse", "--verify", "HEAD").returncode == 0
+
+
+def environment():
+    """The training process's environment, importing scmle from `ROOT`.
+
+    The process runs in a scratch folder, so without `ROOT` first on its path
+    it imports whichever scmle the interpreter has installed (an editable
+    install of another checkout), and the bundle records that checkout's
+    commit and tree instead of the one under test.
+    """
+    paths = [str(ROOT), os.environ.get("PYTHONPATH", "")]
+    return {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(path for path in paths if path),
+        "SCMLE_SIGNING_KEY": KEY,
+        "OMP_NUM_THREADS": "1",
+    }
+
+
 def train(folder):
     """Trains a small binary task with the command line inside `folder`."""
+    if not checkout():
+        pytest.skip(
+            f"{ROOT} is not a git checkout (git rev-parse HEAD fails), so a "
+            "bundle built from it records no commit to trace"
+        )
     rng = numpy.random.default_rng(3)
     frame = pandas.DataFrame(
         {"a": rng.normal(size=300), "b": rng.normal(size=300)}
@@ -56,7 +83,7 @@ def train(folder):
             "runs",
         ],
         cwd=folder,
-        env={**os.environ, "SCMLE_SIGNING_KEY": KEY, "OMP_NUM_THREADS": "1"},
+        env=environment(),
         capture_output=True,
         text=True,
         check=False,
@@ -103,6 +130,18 @@ def resign(path, manifest):
     signature = json.loads((path / seal.SIGNATURE_FILE).read_text("utf-8"))
     signature["signature"] = seal.sign(target.read_bytes(), KEY.encode())
     (path / seal.SIGNATURE_FILE).write_text(json.dumps(signature), "utf-8")
+
+
+def test_training_imports_the_scmle_under_test(tmp_path):
+    done = subprocess.run(
+        [sys.executable, "-c", "import scmle; print(scmle.__file__)"],
+        cwd=tmp_path,
+        env=environment(),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert pathlib.Path(done.stdout.strip()).parent == ROOT / "scmle"
 
 
 def failed(report):

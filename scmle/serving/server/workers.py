@@ -107,7 +107,8 @@ class Crew(concurrent.futures.ThreadPoolExecutor):
             if future.set_running_or_notify_cancel():
                 try:
                     result = call()
-                except BaseException as error:  # noqa: BLE001 -- the future carries it
+                except BaseException as error:  # noqa: BLE001
+                    # handled: set on the future; its result() raises it
                     future.set_exception(error)
                 else:
                     future.set_result(result)
@@ -131,6 +132,7 @@ class Crew(concurrent.futures.ThreadPoolExecutor):
                 try:
                     job = self.jobs.get_nowait()
                 except queue.Empty:
+                    # handled: an empty queue ends the cancellation sweep
                     break
                 if job is not None:
                     waiting.append(job)

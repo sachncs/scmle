@@ -265,6 +265,7 @@ class Data(Link):
             try:
                 parsed = tabular.data_hash(tabular.read(path))
             except errors.DataError as error:
+                # handled: returned as a data-hash problem in the report
                 return [*problems, f"{path} cannot be read: {error}"]
             if parsed != recorded:
                 problems.append(
@@ -323,6 +324,7 @@ class Configuration(Link):
         try:
             rehashed = tasks.Config.model_validate(stored).digest()
         except (pydantic.ValidationError, errors.ConfigError) as error:
+            # handled: returned as a configuration problem in the report
             return [f"{CONFIG} is not a valid configuration: {error}"]
         problems = []
         if rehashed != recorded:
@@ -368,6 +370,7 @@ class Commit(Link):
         try:
             declared = tomllib.loads(shown.stdout)["project"]["version"]
         except (tomllib.TOMLDecodeError, KeyError) as error:
+            # handled: returned as a commit problem in the report
             return [f"commit {commit} declares no version: {error}"]
         built = records.manifest.get("scmle", "")
         if declared != built:
@@ -557,6 +560,7 @@ def inspect(
     try:
         signed = seal.verify(bundle, key)
     except errors.ArtifactError as error:
+        # handled: recorded as an integrity problem; the bundle is unsigned
         problems.append(str(error))
         signed = False
     return problems, signed

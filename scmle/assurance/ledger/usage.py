@@ -288,7 +288,7 @@ class Register:
         """
         for path in self.copies:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
+            path.write_text(text, encoding="utf-8", newline="\n")
 
     def append(self) -> None:
         """Adds this key to the register's append-only journal."""

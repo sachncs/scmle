@@ -211,7 +211,11 @@ def provision(
     )
     python = interpreter(environment)
     pins = directory / "requirements.txt"
-    pins.write_text("\n".join(requirements(manifest)) + "\n", encoding="utf-8")
+    pins.write_text(
+        "\n".join(requirements(manifest)) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     execute(
         [
             uv,
