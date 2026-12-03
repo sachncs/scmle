@@ -1,6 +1,10 @@
 # Probes of the C12 link audit (benchmarks/evidence/enforcement.py).
 # One per sampled link: edits that make the documented statement false.
 # Drawn once with SEED = 12 from 1457 links; frozen here.
+# After the first run (44 of 59 enforcing), 14 links whose test did not
+# notice the falsified statement were repointed to a test that names the
+# same statement and checks it; each keeps its doc, quote and edits, and
+# says which test it was repointed from. The draw is unchanged.
 
 [[probe]]
 doc = "README.md"
@@ -149,7 +153,8 @@ new = '''    "fail_at_or_above": "CRITICAL",'''
 doc = "docs/BREADTH.md"
 line = 85
 quote = "the held-out test interval resamples rows, not spatial blocks"
-test = "tests/docs/test_doc_breadth.py::test_an_experimental_kind_without_the_opt_in_is_refused"
+test = "tests/docs/test_doc_breadth.py::test_the_test_interval_of_a_block_split_resamples_rows"
+# Repointed from tests/docs/test_doc_breadth.py::test_an_experimental_kind_without_the_opt_in_is_refused, which did not enforce this statement.
 falsifies = "a block split hands the test-interval bootstrap a grouping, so it resamples blocks, not rows"
 [[probe.edit]]
 path = "scmle/pipeline/stages/summary.py"
@@ -274,7 +279,8 @@ new = '''                200,
 doc = "docs/TENANT_ISOLATION.md"
 line = 118
 quote = "without a key source refuses to start"
-test = "tests/unit/test_security_service.py::test_the_generated_image_does_not_turn_authentication_off"
+test = "tests/unit/test_security_service.py::test_no_unauthenticated_server_can_listen_beyond_loopback"
+# Repointed from tests/unit/test_security_service.py::test_the_generated_image_does_not_turn_authentication_off, which did not enforce this statement.
 falsifies = "a server binds beyond loopback without a gateway"
 [[probe.edit]]
 path = "scmle/security/access.py"
@@ -310,7 +316,8 @@ new = '''            "C8 Controls resist bypass",'''
 doc = "docs/preregistration/c2.md"
 line = 48
 quote = "Holm is over the four stage-D Clopper-Pearson rows"
-test = "tests/benchmarks/test_preregistration_rules.py::test_fewer_trials_than_the_minimum_cannot_pass"
+test = "tests/benchmarks/test_evidence_leakage.py::test_holm_steps_down_over_the_four_stage_d_rows"
+# Repointed from tests/benchmarks/test_preregistration_rules.py::test_fewer_trials_than_the_minimum_cannot_pass, which did not enforce this statement.
 falsifies = "the stage-D Holm family has two rows"
 [[probe.edit]]
 path = "benchmarks/evidence/leakage.py"
@@ -371,7 +378,8 @@ new = '''        report = self.report(frame)
 doc = "website/src/learn/leakage.html"
 line = 70
 quote = "recorded at tier `attested`, never `confirmed`"
-test = "tests/unit/test_leakage_screen.py::test_a_table_where_every_plant_is_found_gates_every_mechanism"
+test = "tests/unit/test_link_leakage.py::test_an_attested_suspect_is_recorded_attested_never_confirmed"
+# Repointed from tests/unit/test_leakage_screen.py::test_a_table_where_every_plant_is_found_gates_every_mechanism, which did not enforce this statement.
 falsifies = "an attested leakage suspect is recorded at tier confirmed"
 [[probe.edit]]
 path = "scmle/assurance/admissibility/qualify.py"
@@ -450,7 +458,8 @@ new = '''        if False:
 doc = "website/src/pages/docs/api.astro"
 line = 157
 quote = "Image curation also blocks sensitive EXIF metadata"
-test = "tests/unit/test_image_data.py::test_curation_blocks_sensitive_exif_metadata"
+test = "tests/unit/test_link_image.py::test_sensitive_metadata_holds_release_until_a_reviewer_disposes_of_it"
+# Repointed from tests/unit/test_image_data.py::test_curation_blocks_sensitive_exif_metadata, which did not enforce this statement.
 falsifies = "sensitive image metadata is a non-blocking finding"
 [[probe.edit]]
 path = "scmle/data/modalities/image/survey.py"
@@ -499,7 +508,8 @@ new = "    if False:"
 doc = "website/src/pages/docs/artifacts.astro"
 line = 114
 quote = "a `feature_manifest.json`"
-test = "tests/unit/test_ingest_entities.py::test_unlabelled_resolution_is_unverified_and_groups_more_not_less"
+test = "tests/integration/test_ingest_charter_run.py::test_features_come_from_the_database_and_reach_the_ledger"
+# Repointed from tests/unit/test_ingest_entities.py::test_unlabelled_resolution_is_unverified_and_groups_more_not_less, which did not enforce this statement.
 falsifies = "an ingest run writes neither feature_manifest.json nor ingest_field_provenance.json"
 [[probe.edit]]
 path = "scmle/pipeline/ingest_stage.py"
@@ -513,7 +523,8 @@ new = "    documents = {}"
 doc = "website/src/pages/docs/causal-decision.astro"
 line = 52
 quote = "makes the resolved entity the split"
-test = "tests/integration/test_ingest_charter_run.py::test_a_total_the_extract_does_not_reproduce_stops_the_run"
+test = "tests/integration/test_ingest_charter_run.py::test_the_resolved_entity_keeps_duplicates_on_one_side"
+# Repointed from tests/integration/test_ingest_charter_run.py::test_a_total_the_extract_does_not_reproduce_stops_the_run, which did not enforce this statement.
 falsifies = "the resolved entity is not made the split's group column"
 [[probe.edit]]
 path = "scmle/pipeline/stages/screening.py"
@@ -559,7 +570,8 @@ new = "            return value"
 doc = "website/src/pages/docs/data.astro"
 line = 278
 quote = "Spatial-block splitting keeps nearby features together"
-test = "tests/unit/test_media_modalities.py::test_geospatial_spatial_split_keeps_blocks_together"
+test = "tests/unit/test_link_geospatial.py::test_nearby_features_share_a_block_and_a_partition"
+# Repointed from tests/unit/test_media_modalities.py::test_geospatial_spatial_split_keeps_blocks_together, which did not enforce this statement.
 falsifies = "every feature gets a block of its own, so nearby features can be split apart"
 [[probe.edit]]
 path = "scmle/data/modalities/geospatial/splits.py"
@@ -592,7 +604,8 @@ new = "class Model:"
 doc = "website/src/pages/docs/modalities.astro"
 line = 42
 quote = "Use groups, time, topology, or spatial blocks"
-test = "tests/unit/test_media_modalities.py::test_geospatial_spatial_split_keeps_blocks_together"
+test = "tests/unit/test_link_geospatial.py::test_nearby_features_share_a_block_and_a_partition"
+# Repointed from tests/unit/test_media_modalities.py::test_geospatial_spatial_split_keeps_blocks_together, which did not enforce this statement.
 falsifies = "every feature gets a block of its own, so proximity can leak across partitions"
 [[probe.edit]]
 path = "scmle/data/modalities/geospatial/splits.py"
@@ -668,7 +681,8 @@ new = '''                and True
 doc = "website/src/pages/docs/service.astro"
 line = 7
 quote = "leaves the service alive and never ready"
-test = "tests/unit/test_serving_contract.py::test_readiness_follows_verify_then_load_then_warm_up"
+test = "tests/unit/test_link_service.py::test_a_failed_verification_cannot_be_started_again"
+# Repointed from tests/unit/test_serving_contract.py::test_readiness_follows_verify_then_load_then_warm_up, which did not enforce this statement.
 falsifies = "a failed service may begin its steps again and become ready"
 [[probe.edit]]
 path = "scmle/inference/guard.py"
@@ -716,7 +730,8 @@ new = '''        if False:
 doc = "website/src/pages/docs/threat-model.astro"
 line = 6
 quote = "Loading is refused unless authentic"
-test = "tests/unit/test_bundle.py::test_a_signed_bundle_with_no_key_is_refused_even_when_trusted"
+test = "tests/unit/test_link_bundle.py::test_loading_is_refused_unless_signed_or_vouched_for"
+# Repointed from tests/unit/test_bundle.py::test_a_signed_bundle_with_no_key_is_refused_even_when_trusted, which did not enforce this statement.
 falsifies = "an unsigned, untrusted bundle loads"
 [[probe.edit]]
 path = "scmle/artifacts/bundle/archive.py"
@@ -727,7 +742,8 @@ new = "    if False:"
 doc = "website/src/pages/docs/threat-model.astro"
 line = 16
 quote = "the service checks the bundle signature"
-test = "tests/unit/test_service_hardening.py::test_a_wrong_key_is_refused"
+test = "tests/unit/test_link_service.py::test_the_service_checks_the_bundle_signature_itself"
+# Repointed from tests/unit/test_service_hardening.py::test_a_wrong_key_is_refused, which did not enforce this statement.
 falsifies = "a bundle signature that does not match is accepted"
 [[probe.edit]]
 path = "scmle/artifacts/bundle/seal.py"
@@ -738,7 +754,8 @@ new = "    if False:"
 doc = "website/src/pages/docs/threat-model.astro"
 line = 19
 quote = "The HTTP adapters refuse to listen beyond loopback without a gateway"
-test = "tests/unit/test_security_service.py::test_the_shipped_compose_file_publishes_no_port_and_secures_the_apis"
+test = "tests/unit/test_security_service.py::test_no_unauthenticated_server_can_listen_beyond_loopback"
+# Repointed from tests/unit/test_security_service.py::test_the_shipped_compose_file_publishes_no_port_and_secures_the_apis, which did not enforce this statement.
 falsifies = "a server binds beyond loopback without a gateway"
 [[probe.edit]]
 path = "scmle/security/access.py"
@@ -749,7 +766,8 @@ new = "    if False:"
 doc = "website/src/pages/docs/threat-model.astro"
 line = 32
 quote = "the vault refuses a release for any other pair"
-test = "tests/docs/test_site_custody.py::test_the_confirmation_stage_binds_the_release_before_it_opens_c"
+test = "tests/unit/test_vault.py::test_a_bound_vault_refuses_a_release_for_another_selection"
+# Repointed from tests/docs/test_site_custody.py::test_the_confirmation_stage_binds_the_release_before_it_opens_c, which did not enforce this statement.
 falsifies = "the vault releases the rows for a claims and ledger pair other than the bound one"
 [[probe.edit]]
 path = "scmle/assurance/custody/vault.py"

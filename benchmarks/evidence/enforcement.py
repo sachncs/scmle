@@ -14,7 +14,10 @@ registration fixes the seed in the commit that adds the audit, so the sample
 is drawn once and frozen: `PROBES_PATH` holds one probe per drawn link,
 with the line it had when drawn. A later edit to the docs or tests does not
 redraw it; a sampled link that is gone from the current measurement is
-`lost`, never replaced.
+`lost`, never replaced. A probe whose test was found not to enforce its
+statement may be repointed to another test linked to the same statement;
+it keeps its doc, quote and edits and records the test it replaced, so the
+first result stays the one to report against the draw.
 
 The audit of one link (a probe in `PROBES_PATH`): one or more edits that
 make the documented statement false in the product (a deleted refusal, a
