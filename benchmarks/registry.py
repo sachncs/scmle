@@ -155,16 +155,58 @@ def load(path: pathlib.Path = PATH) -> dict[str, Gate]:
     return found
 
 
-def raised(node: ast.Raise) -> str:
-    """The name of the error a `raise` statement raises, or ''."""
-    target = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+def called(node: ast.expr | None) -> str:
+    """The name a `raise` statement's error is built by or bound to, or ''."""
+    target = node.func if isinstance(node, ast.Call) else node
     if isinstance(target, ast.Attribute):
         return target.attr
     return target.id if isinstance(target, ast.Name) else ""
 
 
+def builders(tree: ast.AST) -> dict[str, str]:
+    """The functions of one module that return a blocking error.
+
+    A gate may build its error in a helper (`raise self.refuse(...)`); the
+    helper's return annotation names the error, so the raise is a gate.
+
+    Args:
+        tree: The parsed module.
+
+    Returns:
+        Helper name to the error its return annotation names.
+    """
+    found: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            error = called(node.returns)
+            if error in ERRORS:
+                found[node.name] = error
+    return found
+
+
+def raised(node: ast.Raise, helpers: dict[str, str] | None = None) -> str:
+    """The blocking error a `raise` statement raises, or ''.
+
+    Args:
+        node: The statement.
+        helpers: Names of the module's functions that build a blocking
+            error (`builders`), with the error each builds.
+
+    Returns:
+        The error's name when it is one of `ERRORS`, directly or through a
+        helper; otherwise the name raised (which is not a blocking error).
+    """
+    name = called(node.exc)
+    if isinstance(node.exc, ast.Call) and name in (helpers or {}):
+        return (helpers or {})[name]
+    return name
+
+
 def scan(package: pathlib.Path = PACKAGE) -> dict[str, str]:
     """Finds every function in the package that raises a blocking error.
+
+    A raise counts when it names a blocking error or calls a function of
+    the same module whose return annotation is one (`builders`).
 
     Args:
         package: The package folder.
@@ -177,9 +219,9 @@ def scan(package: pathlib.Path = PACKAGE) -> dict[str, str]:
         module = ".".join(
             path.relative_to(package.parent).with_suffix("").parts
         )
-        stack: list[tuple[ast.AST, str]] = [
-            (ast.parse(path.read_text(encoding="utf-8")), "")
-        ]
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        helpers = builders(tree)
+        stack: list[tuple[ast.AST, str]] = [(tree, "")]
         while stack:
             node, scope = stack.pop()
             for child in ast.iter_child_nodes(node):
@@ -188,8 +230,10 @@ def scan(package: pathlib.Path = PACKAGE) -> dict[str, str]:
                     child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
                 ):
                     inner = f"{scope}.{child.name}" if scope else child.name
-                elif isinstance(child, ast.Raise) and raised(child) in ERRORS:
-                    found.setdefault(f"{module}:{scope}", raised(child))
+                elif isinstance(child, ast.Raise):
+                    error = raised(child, helpers)
+                    if error in ERRORS:
+                        found.setdefault(f"{module}:{scope}", error)
                 stack.append((child, inner))
     return found
 

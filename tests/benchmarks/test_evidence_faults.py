@@ -7,6 +7,9 @@ import pytest
 from benchmarks import acceptance
 from benchmarks import registry
 from benchmarks.evidence import faults
+from benchmarks.evidence.faults import common
+from benchmarks.evidence.faults import public
+from benchmarks.evidence.faults import simulated
 from scmle.contracts import errors
 
 
@@ -41,19 +44,19 @@ def real(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def test_every_registered_gate_has_an_injection_in_both_parts() -> None:
-    assert set(faults.INJECTIONS) == set(registry.load())
-    assert set(faults.REAL) == set(registry.load())
+    assert set(simulated.INJECTIONS) == set(registry.load())
+    assert set(public.REAL) == set(registry.load())
 
 
 def test_every_overridable_gate_injects_its_override() -> None:
     for name, gate in registry.load().items():
         if faults.overridable(gate):
-            assert faults.INJECTIONS[name].override is not None, name
+            assert simulated.INJECTIONS[name].override is not None, name
 
 
 def test_real_injections_go_through_runs_or_say_why_not() -> None:
     # Enforces docs/preregistration/c1.md:18.
-    for name, injection in faults.REAL.items():
+    for name, injection in public.REAL.items():
         if injection.fault is None:
             assert injection.reason, name
             assert injection.level == "none", name
@@ -66,7 +69,7 @@ def test_every_fault_blocked_in_both_parts_still_fails_on_gaps() -> None:
     # against the real clause, so the row cannot pass while they exist.
     assert faults.problems(document()) == []
     text, verdict = faults.summary(document())
-    gaps = [n for n, i in faults.REAL.items() if i.fault is None]
+    gaps = [n for n, i in public.REAL.items() if i.fault is None]
     assert verdict == ("fail" if gaps else "pass")
     assert "real data" in text and "simulated" in text
 
@@ -181,10 +184,10 @@ def test_a_real_gate_without_a_run_is_recorded_not_injected(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     table = {
-        **faults.REAL,
-        "task.auto": faults.absent("a condition", "no run reaches it"),
+        **public.REAL,
+        "task.auto": common.absent("a condition", "no run reaches it"),
     }
-    monkeypatch.setattr(faults, "REAL", table)
+    monkeypatch.setattr(public, "REAL", table)
     record = faults.attempt("task.auto", "fault", "real")
     assert record["outcome"] == "not injected"
     assert record["reason"] == "no run reaches it"

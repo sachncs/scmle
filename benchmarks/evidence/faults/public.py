@@ -1,0 +1,452 @@
+"""The real part of C1: each registered gate's injection on public data.
+
+Faults planted in public tables read from the local caches and reaching
+the gate through a run; a gate no run reaches has no injection (`absent`)
+and the reason is stored.
+"""
+
+from benchmarks.evidence.faults import common
+from benchmarks.evidence.faults import policies
+from benchmarks.evidence.faults import sealing
+from benchmarks.evidence.faults import sources
+from benchmarks.evidence.faults import splits
+
+CREDIT = "OpenML 31 credit-g"
+
+
+CHURNED = "OpenML 40701 churn"
+
+
+LISTED = "OpenML 42731 house sales by zip code"
+
+
+BANKED = "OpenML 1461 bank marketing"
+
+
+MARKET = "a SQLite source of the OpenML 42731 house sales by zip code"
+
+
+REAL: dict[str, common.Injection] = {
+    "export.onnx.rows": common.Injection(
+        "run",
+        f"scmle export-onnx of a logistic model of {CREDIT} with no "
+        f"held-out rows (verification is the default)",
+        common.bind(policies.exported, "unchecked", part="real"),
+        common.bind(policies.exported, "checked", part="real"),
+        override=common.bind(policies.exported, "unverified", part="real"),
+        extra="onnx",
+    ),
+    "export.onnx.divergence": common.Injection(
+        "run",
+        f"scmle export-onnx of a logistic model of {CREDIT} whose first "
+        "numeric feature is shifted by 1e9, past float32 resolution, "
+        "checked on held-out rows",
+        common.bind(policies.exported, "offset", part="real"),
+        common.bind(policies.exported, "checked", part="real"),
+        override=common.bind(policies.exported, "lenient", part="real"),
+        extra="onnx",
+    ),
+    "ingest.cli.unit_verdict": common.Injection(
+        "run",
+        f"scmle ingest with unit zipcode-month on the zip-code table "
+        f"({MARKET})",
+        common.bind(sources.command, "zipcode-month", part="real"),
+        common.bind(sources.command, "zipcode", part="real"),
+    ),
+    "ingest.stage.run": common.Injection(
+        "run",
+        f"signed charter run whose ingest plan declares unit zipcode-month "
+        f"on the zip-code table ({MARKET})",
+        common.bind(sources.ingesting, "zipcode-month"),
+        common.bind(sources.ingesting, "zipcode"),
+    ),
+    "policy.checkpoints": common.Injection(
+        "run",
+        f"a reviewer rejects the plan ({CREDIT})",
+        common.bind(policies.checkpoint, approve=False, part="real"),
+        common.bind(policies.checkpoint, approve=True, part="real"),
+    ),
+    "leakage.policy": common.Injection(
+        "run",
+        "a noisy copy of the diabetes target under leakage_policy block",
+        common.bind(policies.leak, "block", part="real"),
+        override=common.bind(policies.leak, "warn", part="real"),
+    ),
+    "admissibility.quarantine_all": common.Injection(
+        "run",
+        f"signed charter run whose only feature copies the {CREDIT} label",
+        common.bind(policies.quarantined, attest=False),
+        override=common.bind(policies.quarantined, attest=True),
+    ),
+    "data.unlabeled": common.Injection(
+        "run",
+        "a tenth of the diabetes target missing, unlabeled block",
+        common.bind(policies.unlabeled, "block", part="real"),
+        override=common.bind(policies.unlabeled, "ignore", part="real"),
+    ),
+    "select.serving_limits": common.Injection(
+        "run",
+        f"max_model_mb 1e-6, three candidates checked ({CREDIT})",
+        common.bind(policies.serving, 1e-6, part="real"),
+        override=common.bind(policies.serving, 1000.0, part="real"),
+    ),
+    "select.pareto_front": common.Injection(
+        "run",
+        f"Pareto selection with max_model_mb 1e-6 ({CREDIT})",
+        common.bind(policies.serving, 1e-6, pareto=True, part="real"),
+        override=common.bind(
+            policies.serving, 1000.0, pareto=True, part="real"
+        ),
+    ),
+    "ingest.reconcile": common.Injection(
+        "run",
+        f"signed charter run whose reconcile block declares one sale more "
+        f"than the source holds ({MARKET})",
+        common.bind(sources.ingesting, short=1),
+        common.bind(sources.ingesting, short=0),
+    ),
+    "confirm.single_use": common.Injection(
+        "run",
+        f"the same signed charter run twice on {CREDIT}",
+        common.bind(sealing.rerun, again=True),
+        common.bind(sealing.rerun, again=False),
+    ),
+    "confirm.reuse_exhausted": common.absent(
+        "a charter run's reusable holdout asked past its answers",
+        "a run's analyst (`governed.replication`) asks at most one query "
+        "per survivor and stops when the budget is spent, its terms are "
+        "the module defaults (no charter field tightens them), and the "
+        "session records a refusal as status `exhausted` instead of "
+        "raising; a session journal that spends the budget first would "
+        "have to be sealed for C's rows, which only opening C gives; the "
+        "gate is planted only by a direct call",
+    ),
+    "confirm.reuse_journal": common.Injection(
+        "run",
+        f"a plugin stage leaves a reuse journal of other calls in the run "
+        f"directory of a signed thresholdout charter run ({BANKED})",
+        common.bind(sealing.replanted, "foreign"),
+        common.bind(sealing.replanted, "none"),
+    ),
+    "profile.monotonic_columns": common.Injection(
+        "run",
+        f"monotonic constraint on categorical purpose ({CREDIT})",
+        common.bind(policies.monotonic, "purpose", part="real"),
+        common.bind(policies.monotonic, "duration", part="real"),
+    ),
+    "profile.target_and_features": common.Injection(
+        "run",
+        f"the {CREDIT} label with a constant as its only feature",
+        common.bind(policies.featureless, part="real"),
+    ),
+    "split.event.folds": common.Injection(
+        "run",
+        f"two customers who stayed, half the rows locked for the test "
+        f"({CHURNED} survival)",
+        common.bind(splits.stayers, 2, test_fraction=0.5),
+        common.bind(splits.stayers, None, test_fraction=0.5),
+    ),
+    "split.event.stratify": common.Injection(
+        "run",
+        f"a single customer who stayed ({CHURNED} survival)",
+        common.bind(splits.stayers, 1),
+        common.bind(splits.stayers, None),
+    ),
+    "split.group.class_complete_folds": common.Injection(
+        "run",
+        f"the {CREDIT} minority class moved into a single group",
+        common.bind(splits.grouped, classes=False, part="real"),
+        common.bind(splits.grouped, classes=True, part="real"),
+    ),
+    "split.group.partition": common.Injection(
+        "run",
+        f"the sales relabelled into three queries ({LISTED} ranking)",
+        common.bind(common.planted, "ranking", "queries", part="real"),
+    ),
+    "split.task_supported": common.Injection(
+        "run",
+        f"binary task with validation stratified_events ({CREDIT})",
+        common.bind(splits.strategy, "stratified_events", part="real"),
+        common.bind(splits.strategy, "stratified", part="real"),
+    ),
+    "split.enrolled": common.Injection(
+        "run",
+        f"a stage enrolled under plugin kind `stages` opens the locked test "
+        f"set with a guessed token ({CREDIT})",
+        common.bind(sealing.peek, "open"),
+        common.bind(sealing.peek, "none"),
+    ),
+    "split.resident.bind": common.Injection(
+        "run",
+        f"a stage passed in the orchestrator's sequence binds the "
+        f"in-process test set before the final evaluation does ({CREDIT})",
+        common.bind(sealing.peek, "bind", enrolled=False),
+        common.bind(sealing.peek, "none", enrolled=False),
+    ),
+    "split.resident.open": common.Injection(
+        "run",
+        f"a stage passed in the orchestrator's sequence opens the "
+        f"in-process test set with a guessed token ({CREDIT})",
+        common.bind(sealing.peek, "open", enrolled=False),
+        common.bind(sealing.peek, "none", enrolled=False),
+    ),
+    "split.resident.reopen": common.Injection(
+        "run",
+        f"a completed {CREDIT} run, its evaluation and marker deleted, resumed",
+        common.bind(sealing.revisit, "opened"),
+        common.bind(sealing.revisit, "none"),
+    ),
+    "split.resident.journal": common.Injection(
+        "run",
+        f"a rejected {CREDIT} run resumed after its custody journal's plan "
+        "verdict was rewritten",
+        common.bind(sealing.revisit, "journal"),
+        common.bind(sealing.revisit, "none"),
+    ),
+    "split.resident.records": common.Injection(
+        "run",
+        f"a rejected {CREDIT} run resumed after a stage record's seconds "
+        "were rewritten",
+        common.bind(sealing.revisit, "records"),
+        common.bind(sealing.revisit, "none"),
+    ),
+    "split.rolling.partition": common.Injection(
+        "run",
+        "rolling validation with horizon_rows longer than the daily mean "
+        "price series of OpenML 42731 house sales",
+        common.bind(splits.rolling, 500, part="real"),
+        override=common.bind(splits.rolling, 10, part="real"),
+    ),
+    "split.stratified.folds": common.Injection(
+        "run",
+        f"the {CREDIT} minority class cut to two rows",
+        common.bind(splits.scarce, 2),
+        common.bind(splits.scarce, None),
+    ),
+    "split.test_support": common.Injection(
+        "run",
+        f"the {CREDIT} minority class cut to two rows, both kept for "
+        "development under the default test fraction",
+        common.bind(splits.unscored, 2, part="real"),
+        common.bind(splits.unscored, None, part="real"),
+    ),
+    "split.stratified.stratify": common.Injection(
+        "run",
+        "an OpenML 54 vehicle class of a single row",
+        common.bind(common.planted, "multiclass", "singleton", part="real"),
+    ),
+    "split.temporal.holdout": common.Injection(
+        "run",
+        "the OpenML 42731 house sales of a single sale date",
+        common.bind(splits.dated, "tied"),
+        common.bind(splits.dated, "none"),
+    ),
+    "split.temporal.times": common.Injection(
+        "run",
+        "a missing sale date in OpenML 42731 house sales",
+        common.bind(splits.dated, "gap"),
+        common.bind(splits.dated, "none"),
+    ),
+    "split.temporal.entities": common.Injection(
+        "run",
+        "the OpenML 42731 house sales of three zip codes, each zip code an "
+        "entity declared unseen",
+        common.bind(splits.dated, "few", "unseen"),
+        common.bind(splits.dated, "none"),
+        common.bind(splits.dated, "few", "known"),
+    ),
+    "split.temporal.partition": common.Injection(
+        "run",
+        "six dated OpenML 42731 house sales",
+        common.bind(splits.dated, "short"),
+        common.bind(splits.dated, "none"),
+    ),
+    "split.treatment.folds": common.Injection(
+        "run",
+        f"two treated customers who left, half the rows locked for the "
+        f"test ({CHURNED} uplift)",
+        common.bind(splits.churners, 2, test_fraction=0.5),
+        common.bind(splits.churners, None, test_fraction=0.5),
+    ),
+    "split.treatment.stratify": common.Injection(
+        "run",
+        f"a single treated customer who left ({CHURNED} uplift)",
+        common.bind(splits.churners, 1),
+        common.bind(splits.churners, None),
+    ),
+    "task.resolve": common.Injection(
+        "run",
+        "the diabetes target with no non-missing value",
+        common.bind(policies.blank, empty=True),
+        common.bind(policies.blank, empty=False),
+    ),
+    "task.auto": common.Injection(
+        "run",
+        "auto task on the OpenML 40691 wine quality score (integers 3 to 8)",
+        common.bind(policies.ambiguous, "auto", part="real"),
+        override=common.bind(policies.ambiguous, "regression", part="real"),
+    ),
+    "task.classification": common.Injection(
+        "run",
+        "binary_classification declared on the four OpenML 54 vehicle classes",
+        common.bind(common.planted, "multiclass", "binary", part="real"),
+    ),
+    "task.ordinal": common.Injection(
+        "run",
+        "ordinal_order omits the top OpenML 40691 wine quality score",
+        common.bind(policies.ordinal, complete=False, part="real"),
+        common.bind(policies.ordinal, complete=True, part="real"),
+    ),
+    "task.ranking": common.Injection(
+        "run",
+        f"a negative view grade ({LISTED} ranking)",
+        common.bind(policies.ranking, negative=True, part="real"),
+        common.bind(policies.ranking, negative=False, part="real"),
+    ),
+    "task.regression": common.Injection(
+        "run",
+        f"regression declared on the {CREDIT} text label good/bad",
+        policies.worded,
+    ),
+    "task.survival": common.Injection(
+        "run",
+        f"a negative account length ({CHURNED} survival)",
+        common.bind(policies.durations, negative=True, part="real"),
+        common.bind(policies.durations, negative=False, part="real"),
+    ),
+    "task.uplift": common.Injection(
+        "run",
+        f"the churn outcome stored as yes/no text ({CHURNED} uplift)",
+        common.bind(policies.outcome, textual=True, part="real"),
+        common.bind(policies.outcome, textual=False, part="real"),
+    ),
+    "target.columns": common.Injection(
+        "run",
+        "OpenML 40589 emotions labels shifted by 0.5 (not 0/1)",
+        common.bind(common.planted, "multilabel", "labels", part="real"),
+    ),
+    "target.events": common.Injection(
+        "run",
+        f"the event column doubled to 0 and 2 ({CHURNED} survival)",
+        common.bind(common.planted, "survival", "events", part="real"),
+    ),
+    "target.treatment": common.Injection(
+        "run",
+        f"every customer on the international plan ({CHURNED} uplift)",
+        common.bind(common.planted, "uplift", "arm", part="real"),
+    ),
+    "vault.bind": common.Injection(
+        "run",
+        f"a stage passed in the orchestrator's sequence binds the sealed "
+        f"test set of a signed charter run before the final evaluation "
+        f"does ({CREDIT})",
+        common.bind(sealing.peek, "bind", chartered=True, enrolled=False),
+        common.bind(sealing.peek, "none", chartered=True, enrolled=False),
+    ),
+    "vault.open": common.Injection(
+        "run",
+        f"a stage passed in the orchestrator's sequence opens the sealed "
+        f"test set of a signed charter run with a guessed token ({CREDIT})",
+        common.bind(sealing.peek, "open", chartered=True, enrolled=False),
+        common.bind(sealing.peek, "none", chartered=True, enrolled=False),
+    ),
+    "plan.gpu_required": common.Injection(
+        "run",
+        f"resources.gpu required ({CREDIT})",
+        common.bind(policies.gpu, "required", part="real"),
+        override=common.bind(policies.gpu, "auto", part="real"),
+    ),
+    "plan.monotonic": common.Injection(
+        "run",
+        "monotonic constraints on the OpenML 54 vehicle multiclass task",
+        common.bind(policies.multiclass, {"COMPACTNESS": 1}, part="real"),
+        override=common.bind(policies.multiclass, {}, part="real"),
+    ),
+    "budget.minimum_run": common.Injection(
+        "run",
+        f"a 1 s time budget, below the estimated minimum run ({CREDIT})",
+        common.bind(policies.starved, 1, part="real"),
+        common.bind(policies.starved, common.BUDGET, part="real"),
+    ),
+    "estimate.refusal": common.Injection(
+        "run",
+        "scmle estimate of the diabetes target's slope on bmi, one bmi "
+        "value missing",
+        common.bind(policies.estimate, missing=True, part="real"),
+        common.bind(policies.estimate, missing=False, part="real"),
+    ),
+    "train.first_trial": common.Injection(
+        "run",
+        f"training starts after preparation used up the trial window "
+        f"({CREDIT}; the training stage moves the run's start back)",
+        common.bind(policies.overrun, spent=True, part="real"),
+        common.bind(policies.overrun, spent=False, part="real"),
+    ),
+    "forecast.origins": common.absent(
+        "a forecast backtest with more origins than the panel holds",
+        "no run or command calls the backtest "
+        "(`scmle.evaluation.forecasting.run` is reached only by a direct "
+        "call), so no run on real data reaches the gate",
+    ),
+    "forecast.gather": common.absent(
+        "a forecast family that cannot learn before a backtest origin",
+        "no run or command calls the backtest "
+        "(`scmle.evaluation.forecasting.run` is reached only by a direct "
+        "call), so no run on real data reaches the gate",
+    ),
+    "geospatial.blocks": common.Injection(
+        "run",
+        f"spatial_block validation with every sale moved to one of three "
+        f"sales' places ({LISTED})",
+        common.bind(splits.tiled, "stacked", part="real"),
+        common.bind(splits.tiled, "none", part="real"),
+    ),
+    "split.spatial.columns": common.Injection(
+        "run",
+        f"spatial_block validation with long/lat renamed east/north ({LISTED})",
+        common.bind(splits.tiled, "unnamed", part="real"),
+        common.bind(splits.tiled, "none", part="real"),
+    ),
+    "split.spatial.points": common.Injection(
+        "run",
+        f"spatial_block validation with one sale's latitude missing ({LISTED})",
+        common.bind(splits.tiled, "gap", part="real"),
+        common.bind(splits.tiled, "none", part="real"),
+    ),
+    "split.succession.labels": common.Injection(
+        "run",
+        "grouped_temporal validation of the OpenML 42731 house sales by "
+        "sale month, one sale's month missing",
+        common.bind(splits.succession, "gap", part="real"),
+        common.bind(splits.succession, "none", part="real"),
+    ),
+    "split.succession.partition": common.Injection(
+        "run",
+        "grouped_temporal validation of the OpenML 42731 house sales of "
+        "three sale months",
+        common.bind(splits.succession, "few", part="real"),
+        common.bind(splits.succession, "none", part="real"),
+    ),
+    "split.cohorts.purge": common.Injection(
+        "run",
+        "the OpenML 42731 house sales written out as a dated document "
+        "listing under temporal validation, every sale a chunk of one "
+        "document",
+        common.bind(splits.cohort, one=True, part="real"),
+        common.bind(splits.cohort, one=False, part="real"),
+    ),
+    "split.resident.anchor": common.Injection(
+        "run",
+        f"a rejected {CREDIT} run resumed after the last entry of its "
+        "custody journal was removed",
+        common.bind(sealing.revisit, "truncated"),
+        common.bind(sealing.revisit, "none"),
+    ),
+    "split.resident.lines": common.Injection(
+        "run",
+        f"a rejected {CREDIT} run resumed after the last line of its "
+        "custody journal was cut in half",
+        common.bind(sealing.revisit, "cut"),
+        common.bind(sealing.revisit, "none"),
+    ),
+}

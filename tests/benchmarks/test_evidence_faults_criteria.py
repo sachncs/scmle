@@ -6,6 +6,7 @@ import pytest
 
 from benchmarks import registry
 from benchmarks.evidence import faults
+from benchmarks.evidence.faults import criteria
 from scmle.contracts import errors
 
 
@@ -20,10 +21,10 @@ def plant(folder: Path, text: str) -> Path:
 
 def test_a_gate_that_registers_nothing_fails_the_registry_check() -> None:
     # Enforces docs/preregistration/c1.md:9.
-    found = faults.registration()
-    assert found["site"] == f"scmle.{faults.PLANT}:refuse"
+    found = criteria.registration()
+    assert found["site"] == f"scmle.{criteria.PLANT}:refuse"
     assert found["flagged"] == [
-        f"unregistered gate: scmle.{faults.PLANT}:refuse raises BlockedError"
+        f"unregistered gate: scmle.{criteria.PLANT}:refuse raises BlockedError"
     ]
     assert found["steps"], "no CI step runs the registry check"
     assert all(s["enforced"] for s in found["steps"]), found["steps"]
@@ -53,7 +54,7 @@ def test_a_ci_step_allowed_to_fail_is_not_enforced(tmp_path: Path) -> None:
         "    steps:\n"
         "      - run: uv run python -m benchmarks.registry > /dev/null\n"
     )
-    found = faults.steps(workflow)
+    found = criteria.steps(workflow)
     assert [s["enforced"] for s in found] == [False, False, True]
 
 
@@ -71,7 +72,7 @@ def test_a_store_named_only_in_a_docstring_has_no_reader(
         "def f():\n"
         '    """Also unread.json."""\n',
     )
-    assert faults.readers(stores, package) == {
+    assert criteria.readers(stores, package) == {
         "read.json": ["scmle.gate"],
         "unread.json": [],
     }
@@ -79,7 +80,7 @@ def test_a_store_named_only_in_a_docstring_has_no_reader(
 
 def test_every_certificate_store_is_read_by_product_code() -> None:
     # Enforces docs/preregistration/c1.md:10.
-    unread = [s for s, found in faults.readers().items() if not found]
+    unread = [s for s, found in criteria.readers().items() if not found]
     assert not unread, f"certificate stores no product code reads: {unread}"
 
 
@@ -101,5 +102,5 @@ def test_a_document_without_the_clauses_is_not_measured() -> None:
 
 
 def test_the_planted_site_is_the_registry_scan_format(tmp_path: Path) -> None:
-    package = plant(tmp_path, faults.PLANTED)
+    package = plant(tmp_path, criteria.PLANTED)
     assert registry.scan(package) == {"scmle.gate:refuse": "BlockedError"}

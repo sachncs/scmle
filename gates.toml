@@ -14,7 +14,7 @@ override = "none; the verdict is only computed when --unit is given, so omitting
 variables = ["--unit", "--target-table", "--eps-key", "--eps-null", "--max-key-size", "--max-queries", "--max-rows-scanned", "--max-seconds"]
 
 [ingest.stage.run]
-site = "scmle.pipeline.ingest_stage:run"
+site = "scmle.pipeline.ingest_stage:synthesis"
 error = "BlockedError"
 claim = "C5, C7"
 passes = "The unit verdict is None, match or finer, and, when the charter has a reconcile block, every declared and source-queried total is reproduced by the extract."
@@ -226,8 +226,8 @@ variables = []
 site = "scmle.assurance.custody.journal:Journal.read"
 error = "BlockedError"
 claim = "C2, C8"
-passes = "There is no journal, or every entry's previous digest and own digest match the hash chain."
-blocks = "An entry was edited, removed or reordered, so its digest or link to the previous entry no longer matches."
+passes = "There is no journal, or every entry's previous digest and own digest, keyed with the configured signing key, match the hash chain."
+blocks = "An entry was edited, removed or reordered, or the journal was written under another signing key, so an entry's digest or link to the previous entry no longer matches (raised through Journal.refuse)."
 override = "none"
 variables = []
 
@@ -488,6 +488,105 @@ site = "scmle.inference.onnx_export:verify"
 error = "BlockedError"
 claim = "C1"
 passes = "At least ROWS (299) held-out rows; the largest probability difference (regression: scaled difference) is at most the tolerance (gamma_1024 for float32, about 6.1e-5); no label differs on a row whose native margin exceeds twice the tolerance."
-blocks = "No held-out rows (Bundle.export_onnx and scmle export-onnx verify by default) or fewer than ROWS; a difference above the tolerance or NaN; a label disagreement beyond the margin. The blocked graph is removed."
-override = "Pass a larger tolerance (Bundle.export_onnx(path, check=rows, tolerance=...), or --tolerance); or skip the check with unverified=True (--unverified), which the export manifest records as verified false."
+blocks = "With at least ROWS held-out rows (fewer are refused first by export.onnx.rows): a difference above the tolerance or NaN; a label disagreement beyond the margin. The blocked graph is removed."
+override = "Pass a larger tolerance (Bundle.export(path, check=rows, tolerance=...), or --tolerance), which the export manifest records; or skip the check with unverified=True (--unverified), which the export manifest records as verified false."
 variables = ["tolerance", "check", "unverified", "OPERATIONS", "RATE", "CONFIDENCE"]
+
+[export.onnx.rows]
+site = "scmle.inference.onnx_export:enough"
+error = "BlockedError"
+claim = "C1"
+passes = "At least ROWS held-out rows are given to check the graph against: ROWS = ceil(log(1 - CONFIDENCE) / log(1 - RATE)) = 299, the fewest rows with which no divergence among them rules out a divergence rate of RATE (1%) at CONFIDENCE (95%) by the exact one-sided binomial bound."
+blocks = "No held-out rows (Bundle.export and scmle export-onnx verify by default) or fewer than ROWS; it runs before the converter is imported, so no graph is written."
+override = "Skip the check with unverified=True (--unverified), which the export manifest records as verified false."
+variables = ["check", "unverified", "ROWS", "RATE", "CONFIDENCE"]
+
+[forecast.origins]
+site = "scmle.evaluation.forecasting:origins"
+error = "BlockedError"
+claim = "C5"
+passes = "The panel has at least horizon + (count - 1) * stride + HISTORY time points, so every origin has HISTORY (2) earlier points for a naive scale and horizon later points to score."
+blocks = "The panel is shorter than that for the requested origins (validation.folds), stride (validation.horizon_rows divided by the series) and horizon (data.horizon)."
+override = "none; use fewer origins (validation.folds), a shorter horizon or a longer panel."
+variables = ["data.horizon", "validation.folds", "validation.horizon", "HISTORY"]
+
+[forecast.gather]
+site = "scmle.evaluation.forecasting:gather"
+error = "BlockedError"
+claim = "C5"
+passes = "Every forecast family fits on the history before every origin."
+blocks = "A family's fit raises DataError on the history before an origin (for example too few rows for the boosted family's lags and windows): the panel is too short to backtest that family."
+override = "none; shorten data.lags or data.windows, use fewer origins or a longer panel."
+variables = ["data.lags", "data.windows", "data.period", "validation.folds", "validation.seed"]
+
+[geospatial.blocks]
+site = "scmle.data.modalities.geospatial.blocks:design"
+error = "BlockedError"
+claim = "C5"
+passes = "At least `needed` distinct finite places exist (validation.folds + 1 for the spatial_block split, validation.folds + 2 for the geospatial kind's group split), the label has a positive practical range, and a block side on the 1-2-5 series within STEPS steps down from that range gives `needed` blocks."
+blocks = "Fewer distinct places than blocks needed, a label with no spatial range, or no side within STEPS steps gives enough blocks; a block split could not keep a test block and a block per fold apart."
+override = "none; add data over more places or lower validation.folds."
+variables = ["validation.folds", "validation.seed", "data.target", "STEPS"]
+
+[split.cohorts.purge]
+site = "scmle.pipeline.kinds.rows:purge"
+error = "BlockedError"
+claim = "C2, C5"
+passes = "Under a time-ordered split of a non-tabular kind's rows, dropping the development rows whose cohort (copies, near-copies, chunks of one document, a declared group with validation.entities unseen) has a held-out row leaves development rows and leaves every fold a training and a validation row."
+blocks = "Purging the cohorts of the held-out rows empties the development rows or a fold's training or validation part: no time-ordered split keeps every cohort on one side."
+override = "none; provide more distinct rows or documents, or fewer validation.folds."
+variables = ["validation.strategy", "validation.folds", "validation.entities", "data.time", "data.group"]
+
+[split.resident.anchor]
+site = "scmle.assurance.custody.journal:Journal.anchor"
+error = "BlockedError"
+claim = "C2, C8"
+passes = "The journal's sealed head exists, parses, is sealed under the configured signing key, and the chain reaches the digest it names at the count it names (lines past the head are allowed)."
+blocks = "The head is missing, unreadable, malformed or forged, or the chain is shorter than the head or does not reach its digest: entries were removed from the end or the chain was recomputed (raised through Journal.refuse)."
+override = "none; start a new run."
+variables = []
+
+[split.resident.lines]
+site = "scmle.assurance.custody.journal:Journal.parse"
+error = "BlockedError"
+claim = "C2, C8"
+passes = "Every line of the custody journal ends in a newline and is a JSON object naming its kind."
+blocks = "A line was cut (no newline ends it), is not JSON, or is not an entry (raised through Journal.refuse)."
+override = "none; start a new run."
+variables = []
+
+[split.spatial.columns]
+site = "scmle.data.splitting.splitters.spatial:Tiling.columns"
+error = "BlockedError"
+claim = "C5"
+passes = "The table holds a coordinate pair named in NAMES (x/y, longitude/latitude, lon/lat, lng/lat, long/lat, easting/northing; case ignored) that is not a role column."
+blocks = "validation.strategy is spatial_block and no such pair is found, so no spatial block can be drawn."
+override = "none; name the coordinate columns one of the NAMES pairs."
+variables = ["validation.strategy", "data.target", "data.group", "data.time", "NAMES"]
+
+[split.spatial.points]
+site = "scmle.data.splitting.splitters.spatial:Tiling.points"
+error = "BlockedError"
+claim = "C5"
+passes = "Every value of both coordinate columns is a finite number."
+blocks = "A coordinate is missing or not a number, so its row has no block."
+override = "none; clean or drop the rows without coordinates."
+variables = ["validation.strategy", "NAMES"]
+
+[split.succession.labels]
+site = "scmle.data.splitting.splitters.temporal:Succession.labels"
+error = "BlockedError"
+claim = "C5"
+passes = "data.group and data.time are declared and the group column has no missing value."
+blocks = "validation.strategy is grouped_temporal and the group or time column is not declared, or a group value is missing, so a row belongs to no group."
+override = "none; declare data.group and data.time and fill the group column."
+variables = ["validation.strategy", "data.group", "data.time"]
+
+[split.succession.partition]
+site = "scmle.data.splitting.splitters.temporal:Succession.partition"
+error = "BlockedError"
+claim = "C5"
+passes = "There are at least round(groups * validation.test) + validation.folds + 1 groups, and at least MIN_FOLDS folds keep a training row earlier than their validation groups."
+blocks = "Fewer groups than that (one run per fold, one to train first and the test groups), or the groups overlap in time so fewer than MIN_FOLDS folds keep an earlier training row."
+override = "none; add groups or lower validation.folds; series that run side by side take temporal with validation.entities unseen."
+variables = ["validation.folds", "validation.test", "validation.embargo", "data.horizon", "data.group", "data.time", "MIN_FOLDS"]
