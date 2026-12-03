@@ -556,7 +556,7 @@ def test_the_shipped_certificates_are_current_for_every_kind():
 
 def test_a_table_where_every_plant_is_found_gates_every_mechanism():
     # Enforces docs/LEAKAGE.md:243.
-    # Enforces website/src/learn/leakage.html:69-70.
+    # Enforces website/src/learn/leakage.html:69.
     report = probed(world(20))
     assert report.probe == dict.fromkeys(plants.KINDS, True)
     assert set(report.gates) == set(screen.MECHANISM_DEFECTS)

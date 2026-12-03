@@ -295,7 +295,6 @@ def test_an_unsigned_bundle_never_verifies_in_production(
 
 def test_a_wrong_key_is_refused(signed_service):
     # Enforces docs/SECURITY.md:35.
-    # Enforces website/src/pages/docs/threat-model.astro:16.
     with pytest.raises(errors.ArtifactError, match="signature is invalid"):
         verify.inspect(
             signed_service,

@@ -340,6 +340,19 @@ release: an old `Project` keyword or attribute (also those lane `rest`
 renamed, `scmle.api.keywords.FORMER`) and an old configuration field,
 keyword or attribute still work with a `DeprecationWarning`.
 
+## Non-tabular opt-in
+
+Breaking: `scmle.api.project.Modality` now requires the keyword-only
+`experimental_opt_in=True`, as `Modeler` already did; without it the
+constructor raises `non_tabular.UnsupportedError`. `Modality` also gains
+`Modality.train(budget)`. `non_tabular.consent(experimental_opt_in,
+modality: str)` replaces `consent(experimental_opt_in, capability: Scope)`:
+it takes the serialised modality name instead of the scope.
+`non_tabular.vet` gains an optional `cancellation` argument (default `None`,
+so existing calls are unchanged). `tests/fixtures/public_api.json` was
+regenerated for the `Modality` entry, together with
+`scmle.evaluation.sequential.Config`, which gained the `trimming` field.
+
 ## Training runners
 
 `scmle.runners` (`base`, `local`, `roles`, `checkpoint`,

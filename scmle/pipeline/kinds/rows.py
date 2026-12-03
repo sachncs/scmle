@@ -74,9 +74,6 @@ LIFECYCLE = (
 guard (`tests/unit/test_breadth.py`) keeps `supported` to tabular library
 inference."""
 
-TIMED = splitter.TIMED
-"""Strategies that hold out the latest rows."""
-
 
 def unite(
     size: int, pairs: Iterable[tuple[int, int]], *keys: Sequence[Any]
@@ -320,7 +317,7 @@ class Cohorts(splitters.Splitter):
             return spec, []
         notes = []
         validation = spec.validation
-        if validation.strategy not in TIMED:
+        if validation.strategy not in splitter.TIMED:
             notes.append(
                 f"{validation.strategy} split replaced by the temporal "
                 "split: the latest rows are held out"
@@ -350,7 +347,7 @@ class Cohorts(splitters.Splitter):
         spec, notes = self.order(frame)
         data = spec.data
         strategy = spec.validation.strategy
-        timed = strategy in TIMED or (strategy == "auto" and data.time)
+        timed = strategy in splitter.TIMED or (strategy == "auto" and data.time)
         keys: list[Sequence[Any]] = []
         if KEY in frame.columns and data.time != KEY:
             keys.append(frame[KEY].tolist())
@@ -410,7 +407,7 @@ class Cohorts(splitters.Splitter):
         )
         marked = frame.assign(**{KEY: labels})
         part = Strata(grouped, self.task).partition(marked)
-        splitters.Splitter(grouped, self.task).support(marked, part)
+        thin = splitters.Splitter(grouped, self.task).support(marked, part)
         manifest = splitters.Manifest(
             strategy=Strata.name,
             seed=validation.seed,
@@ -420,7 +417,7 @@ class Cohorts(splitters.Splitter):
                 (splitters.tuplify(fit), splitters.tuplify(held))
                 for fit, held in part.folds
             ),
-            notes=tuple(part.notes),
+            notes=(*part.notes, *thin),
         )
         target = marked[data.target]
         features = marked.drop(columns=[data.target, KEY])

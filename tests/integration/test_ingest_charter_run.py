@@ -319,7 +319,6 @@ def test_the_extract_is_reconciled_to_the_declared_totals(tmp_path):
 
 def test_a_total_the_extract_does_not_reproduce_stops_the_run(tmp_path):
     # Enforces website/src/pages/docs/artifacts.astro:114.
-    # Enforces website/src/pages/docs/causal-decision.astro:52.
     # Enforces website/src/pages/docs/qualification.astro:70.
     with pytest.raises(errors.BlockedError, match=r"orders\.row_count"):
         run_reconciled(tmp_path, 1)

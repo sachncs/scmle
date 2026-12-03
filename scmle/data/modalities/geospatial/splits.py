@@ -177,7 +177,7 @@ class Splits(Survey):
             grouped, validation_fraction, test_fraction, seed
         )
 
-        def features_for(selected: set[str]) -> tuple[Placemark, ...]:
+        def gather(selected: set[str]) -> tuple[Placemark, ...]:
             return tuple(
                 feature
                 for feature in self.features
@@ -186,9 +186,9 @@ class Splits(Survey):
 
         training = set(blocks) - test_blocks - validation_blocks
         return Partition(
-            train=features_for(training),
-            validation=features_for(validation_blocks),
-            test=features_for(test_blocks),
+            train=gather(training),
+            validation=gather(validation_blocks),
+            test=gather(test_blocks),
             block_size=block_size,
             blocks={
                 "train": tuple(sorted(training)),

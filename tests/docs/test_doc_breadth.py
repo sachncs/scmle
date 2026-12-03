@@ -333,8 +333,7 @@ def test_a_video_is_decoded_through_a_pipe_never_whole(tmp_path):
 def test_an_experimental_kind_without_the_opt_in_is_refused(tmp_path):
     """Enforces docs/BREADTH.md:83-85.
 
-    Also enforces website/src/learn/breadth.html:31 and
-    website/src/pages/docs/modalities.astro:154.
+    Also enforces website/src/pages/docs/modalities.astro:154.
     """
     manifest = test_kind_audio.collection(tmp_path, count=30)
     declared = project.Project(
@@ -349,7 +348,7 @@ def test_an_experimental_kind_without_the_opt_in_is_refused(tmp_path):
 
 
 def test_geospatial_declares_its_two_further_reasons_on_every_record():
-    """Enforces docs/BREADTH.md:85-88.
+    """Enforces docs/BREADTH.md:86-88.
 
     Also enforces website/src/learn/breadth.html:31 and
     website/src/pages/docs/modalities.astro:154.
@@ -366,7 +365,7 @@ def test_geospatial_declares_its_two_further_reasons_on_every_record():
 def test_the_test_interval_of_a_block_split_resamples_rows(monkeypatch):
     """Enforces docs/WHAT_SCMLE_CANNOT_DO.md:257-259.
 
-    Also enforces docs/BREADTH.md:85-88,
+    Also enforces docs/BREADTH.md:86-88,
     website/src/learn/breadth.html:31 and
     website/src/pages/docs/modalities.astro:154.
     """

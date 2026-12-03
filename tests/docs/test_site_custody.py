@@ -40,7 +40,6 @@ def test_the_callers_frame_and_file_keep_every_row_after_sealing(tmp_path):
 def test_the_confirmation_stage_binds_the_release_before_it_opens_c():
     """The stage commits `C` to the frozen claims and ledger head first.
 
-    Also enforces website/src/pages/docs/threat-model.astro:32.
     Also enforces docs/SECURITY.md:71.
     """
     ledger = explored()

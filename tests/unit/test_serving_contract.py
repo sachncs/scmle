@@ -529,7 +529,6 @@ def test_an_abandoned_call_knows_before_it_mutates_anything():
 
 def test_readiness_follows_verify_then_load_then_warm_up(golden, bundle):
     # Enforces docs/SERVICE_SLO.md:15.
-    # Enforces website/src/pages/docs/service.astro:7.
     order = []
 
     def loader(readiness):

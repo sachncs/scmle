@@ -181,10 +181,10 @@ variables = ["validation.strategy", "task"]
 site = "scmle.data.splitting.splitters.splitter:Splitter.support"
 error = "BlockedError"
 claim = "C1, C3"
-passes = "The task is not binary or multiclass, or every class of the target has at least MIN_TEST_CLASS_ROWS test rows (5: with fewer, even a perfect score on the class has an exact upper bound of its error rate at EVIDENCE_ALPHA above one half). The stratified strategy reserves that many test rows for every class with MIN_TEST_CLASS_ROWS + MIN_STRATUM_ROWS rows."
-blocks = "A class of a binary or multiclass target has fewer than MIN_TEST_CLASS_ROWS test rows, none included (ROC AUC undefined, F1 scored on one class); details name each class and its count."
+passes = "The task is not binary or multiclass; or every class with at least MIN_SCORED_ROWS rows has at least MIN_TEST_CLASS_ROWS test rows, at least MIN_SCORED_CLASSES classes reach that count, and every thinner class has THIN_TEST_ROWS test rows, a row in every validation fold and MIN_STRATUM_ROWS rows in every training fold; thin classes are disclosed in a manifest note as unscored. The stratified strategy gives a class of MIN_CLASS_ROWS to MIN_SCORED_ROWS - 1 rows exactly THIN_TEST_ROWS test rows and keeps the rest for its folds."
+blocks = "A class with at least MIN_SCORED_ROWS rows has fewer than MIN_TEST_CLASS_ROWS test rows; fewer than MIN_SCORED_CLASSES classes reach it (for example a binary target whose minority class has fewer than MIN_SCORED_ROWS rows); or a thin class is missing from the test rows or a validation fold, or has fewer than MIN_STRATUM_ROWS rows in a training fold. details hold short, thin and absent (the parts too thin in each thin class)."
 override = "none; a class with fewer test rows cannot be scored. Provide more rows of it, or, under a random, group, temporal or preset split, raise validation.test or use the stratified strategy, as the error message says."
-variables = ["MIN_TEST_CLASS_ROWS", "EVIDENCE_ALPHA", "MIN_STRATUM_ROWS", "validation.test", "validation.strategy", "data.target"]
+variables = ["MIN_TEST_CLASS_ROWS", "EVIDENCE_ALPHA", "MIN_STRATUM_ROWS", "MIN_SCORED_ROWS", "MIN_SCORED_CLASSES", "THIN_TEST_ROWS", "MIN_CLASS_ROWS", "validation.test", "validation.strategy", "data.target"]
 
 [split.resident.bind]
 site = "scmle.data.splitting.splitters.lockbox:Resident.bind"

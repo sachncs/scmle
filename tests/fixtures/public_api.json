@@ -77,7 +77,7 @@
       },
       "Modality": {
         "kind": "class",
-        "signature_sha256": "e117bc465692875520e8fa69962b42dadd305afd285eda5bbf3321de21c8047d"
+        "signature_sha256": "b4f662d7e5e681a62b5d1ebf16d3b7727da7ddf3b4faee4a0be9bb20e2915a86"
       },
       "Project": {
         "kind": "class",
@@ -587,7 +587,7 @@
     "scmle.evaluation.sequential": {
       "Config": {
         "kind": "class",
-        "signature_sha256": "9f67ed5e0f5ca3d71179bb70abe7b46e93708572a091cf9eea57e398d69be970"
+        "signature_sha256": "81cef76c5b8b0b78f0be73888f7e8590aeacb2319b33dfb5a94e88a83b5191ba"
       },
       "Diagnostics": {
         "kind": "class",

@@ -111,10 +111,14 @@ def compound(name: str) -> bool:
     """Whether a name joins several words (snake_case or CamelCase).
 
     The `Error` suffix Google style requires on exception names is a marker,
-    not a word of the name, so `ConflictError` counts as one word.
+    not a word of the name, so `ConflictError` counts as one word. An
+    all-caps name (a constant or an enum member, such as `KEYS`) has no
+    case boundaries, so only an inner underscore joins its words.
     """
     if name.startswith("__") and name.endswith("__"):
         return False
+    if name.isupper():
+        return "_" in name.strip("_")
     if "_" in name.strip("_"):
         return True
     return len(CAPITALS.findall(name.removesuffix("Error") or name)) > 1

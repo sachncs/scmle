@@ -39,6 +39,7 @@ from scmle.cli.maintenance import Records
 from scmle.cli.rollout import Deployment
 from scmle.cli.rollout import Operation
 from scmle.cli.storage import Storage
+from scmle.cli.training import Backtest
 from scmle.cli.training import Estimation
 from scmle.cli.training import Plan
 from scmle.cli.training import ProjectCommand
@@ -56,6 +57,7 @@ __all__ = [
     "EXIT_OK",
     "EXIT_USAGE",
     "LOGGER",
+    "Backtest",
     "Batch",
     "Cataloging",
     "Charter",
@@ -97,6 +99,7 @@ COMMANDS: tuple[Command, ...] = (
     Run(),
     Resumption(),
     Estimation(),
+    Backtest(),
     Cataloging(),
     Prediction(),
     Batch(),

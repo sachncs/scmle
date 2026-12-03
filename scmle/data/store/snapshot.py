@@ -416,7 +416,7 @@ def adapt(store: objectstore.Depot) -> Callable[[str], bytes]:
     """
     root = urlsplit(store.location).path.strip("/")
 
-    def read_bytes(source_uri: str) -> bytes:
+    def fetch(source_uri: str) -> bytes:
         """Reads the object that a URI under the store names.
 
         Args:
@@ -429,4 +429,4 @@ def adapt(store: objectstore.Depot) -> Callable[[str], bytes]:
         key = path.removeprefix(root + "/") if root else path
         return store.get(key)[0]
 
-    return read_bytes
+    return fetch

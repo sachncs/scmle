@@ -1,4 +1,4 @@
-"""The planner prices a small boosted classifier as its whole committee."""
+"""The planner prices a small, short boosted classifier as its committee."""
 
 import pytest
 
@@ -13,16 +13,16 @@ def test_the_boosted_cost_scales_with_the_fits_per_model():
 
 
 def test_a_small_classification_table_fits_a_committee():
-    assert rules.committee(1000, 2) == classical.MEMBERS
+    assert rules.committee(1000, 10, 2) == classical.MEMBERS
 
 
 def test_a_regression_table_fits_one_model():
-    assert rules.committee(1000, 0) == 1
+    assert rules.committee(1000, 10, 0) == 1
 
 
 def test_folds_above_the_committee_rows_fit_one_model():
     # Each fold's fit sees (FOLDS - 1) / FOLDS of the rows; the committee
     # forms only when those labels are at most `COMMITTEE_ROWS`.
     largest = classical.COMMITTEE_ROWS * budget.FOLDS // (budget.FOLDS - 1)
-    assert rules.committee(largest, 2) == classical.MEMBERS
-    assert rules.committee(largest + budget.FOLDS, 2) == 1
+    assert rules.committee(largest, 1, 2) == classical.MEMBERS
+    assert rules.committee(largest + budget.FOLDS, 1, 2) == 1

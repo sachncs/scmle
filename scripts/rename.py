@@ -1098,7 +1098,9 @@ def candidates(index: Index, chosen: list[Target]) -> dict[str, str]:
             continue
         try:
             text = (index.root / name).read_text(encoding="utf-8")
-        except UnicodeDecodeError:
+        except (FileNotFoundError, UnicodeDecodeError):
+            # handled: a binary file, or one deleted since it was listed,
+            # holds no reference to rewrite
             continue
         if words.search(text):
             found[name] = text

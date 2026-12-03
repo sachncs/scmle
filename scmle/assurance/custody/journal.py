@@ -242,6 +242,7 @@ class Counter:
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+            # handled: returned as the reason the rollback counter fails
             return f"has an unreadable rollback counter at {path} ({error})"
         count = record.get("count") if isinstance(record, dict) else None
         if not isinstance(count, int) or isinstance(count, bool) or count < 1:

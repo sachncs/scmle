@@ -74,6 +74,7 @@ adapter = Plaintext(Dataset((
 project = Modality(
     adapter,
     key="load-this-from-your-secret-manager",
+    experimental_opt_in=True,
     directory="runs/text-baseline",
 )
 report = project.run()
@@ -121,6 +122,7 @@ class PointCloudAdapter(modality_lifecycle.Preparer):
 report = Modality(
     PointCloudAdapter(...),
     key="load-this-from-your-secret-manager",
+    experimental_opt_in=True,
 ).run()
 assert report.documentation["status"] == "extension-only"`}</code></pre>
   <p>For raw or unlabeled data, start with <code>Curator</code>. It produces signed curation and dataset-card evidence without forcing a modelling stage; use <code>Modality</code> only when the curation decision supports a supervised lifecycle.</p>

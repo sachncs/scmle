@@ -269,10 +269,7 @@ class Impounding(exploration.Exploration):
                     "the charter's unit_of_prediction is known_entity_future, "
                     f"which needs data.{role} (the entity and the time order)"
                 )
-        if (
-            split.manifest.strategy
-            not in scmle.assurance.custody.pipeline.TEMPORAL
-        ):
+        if split.manifest.strategy not in splitters.splitter.TIMED:
             raise errors.ConfigError(
                 "known_entity_future needs time-ordered validation "
                 "(temporal or rolling), not "

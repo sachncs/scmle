@@ -705,8 +705,8 @@ def backtest(fault: str) -> Any:
     """Backtests the forecast families on a simulated panel of three stores.
 
     `scmle.evaluation.forecasting.run` is the backtest's public entry
-    point; no run or command calls it, so the gates are reached by calling
-    it directly.
+    point; the simulated part calls it directly; the real part goes through
+    `scmle backtest` (`public.backtested`).
 
     Args:
         fault: `short` (10 days, fewer than the five origins four days

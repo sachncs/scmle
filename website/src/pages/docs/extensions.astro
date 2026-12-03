@@ -141,6 +141,7 @@ from scmle.api.project import Modality
 project = Modality(
     PointCloudAdapter(scans()),
     key="load-this-from-your-secret-manager",
+    experimental_opt_in=True,
     directory="runs/point-cloud",
 )
 report = project.run()

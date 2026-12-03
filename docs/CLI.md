@@ -20,6 +20,7 @@ server; the generated service writes JSON when `SCMLE_LOG_JSON` is set).
 | --- | --- |
 | `scmle plan DATA --target COL` | Profile and print the proposed plan. Trains nothing. |
 | `scmle run DATA --target COL` | Execute the full workflow and write `runs/run_*`. |
+| `scmle backtest DATA --target COL --time COL --horizon N` | Compare seasonal naive, exponential smoothing and lag boosting on a series by rolling-origin backtest (`--group`, `--period`, `--folds`, `--rolling-horizon`, `--lags`, `--windows`, `--seed`; `--output FILE` writes the JSON). Exit 2 when the series is too short for the origins or a family cannot learn before one. Trains nothing for later use. |
 | `scmle resume RUN_DIR` | Continue a cancelled, failed or crashed run, reusing finished trials. A run whose test set was opened, or whose custody journal (`runs/custody/<run>.jsonl`, outside the run directory) is missing or edited, is refused; deleting `evaluation.json` does not change that. |
 | `scmle catalog INPUT` | Catalog a local table (or raw bytes) into a JSON artifact. |
 | `scmle predict BUNDLE DATA` | Score a file with a saved bundle. |

@@ -229,7 +229,7 @@ def merge(*runners: Docket | None) -> Docket | None:
     if len(set(names)) != len(names):
         raise errors.InputError("claim ids must be unique across runners")
 
-    def run_all(features: pandas.DataFrame, target: pandas.Series) -> Output:
+    def sweep(features: pandas.DataFrame, target: pandas.Series) -> Output:
         statuses: dict[str, str] = {}
         documents: dict[str, Mapping[str, Any]] = {}
         for runner in chosen:
@@ -252,7 +252,7 @@ def merge(*runners: Docket | None) -> Docket | None:
             documents.update(found.documents)
         return Output(statuses, documents)
 
-    return Docket(registered, run_all)
+    return Docket(registered, sweep)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

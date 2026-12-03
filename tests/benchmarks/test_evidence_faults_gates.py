@@ -161,12 +161,3 @@ def test_the_real_fault_is_blocked_by_its_gate_through_a_run(
         gate,
         "run",
     ), record
-
-
-@pytest.mark.parametrize("gate", ["forecast.gather", "forecast.origins"])
-def test_a_gate_no_run_reaches_is_recorded_not_injected_on_real_data(
-    gate: str,
-) -> None:
-    record = faults.attempt(gate, "fault", "real")
-    assert record["outcome"] == "not injected"
-    assert "run" in record["reason"]

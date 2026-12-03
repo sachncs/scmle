@@ -340,7 +340,6 @@ def test_authentication_settings_need_an_issuer_and_audience():
 def test_the_shipped_compose_file_publishes_no_port_and_secures_the_apis():
     # Enforces docs/TENANT_ISOLATION.md:118.
     # Enforces website/src/pages/docs/tenant-isolation.astro:42.
-    # Enforces website/src/pages/docs/threat-model.astro:19.
     text = (ROOT / "compose.yaml").read_text(encoding="utf-8")
     assert not re.search(r"^\s*ports:", text, re.MULTILINE)
     demo = (ROOT / "deploy" / "local" / "demo.env").read_text()
@@ -355,7 +354,6 @@ def test_the_shipped_compose_file_publishes_no_port_and_secures_the_apis():
 def test_the_generated_image_does_not_turn_authentication_off(
     reference, tmp_path
 ):
-    # Enforces docs/TENANT_ISOLATION.md:118.
     # Enforces website/src/pages/docs/tenant-isolation.astro:55.
     folder = tmp_path / "svc"
     packaging.scaffold(reference, folder, signing_key=KEY)

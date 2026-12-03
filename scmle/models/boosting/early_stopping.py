@@ -20,6 +20,12 @@ from sklearn import preprocessing
 DEFAULT_ROUNDS = 25
 DEFAULT_FRACTION = 0.15
 MIN_ROWS = 60
+# A stratified split leaves at least one row of every class of at least this
+# many rows in training (sklearn allocates each class's held-out rows by
+# rounding its share down, and gives at most one extra row to a class). A
+# class below it, one row, could only be stratified by holding out all of it,
+# so its rows stay in training and the booster learns every class the
+# cross-validation scorer expects.
 MIN_CLASS_COUNT_TO_STRATIFY = 2
 
 
@@ -80,22 +86,10 @@ class Holdout(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
         if len(target) < MIN_ROWS:
             self.estimator_.fit(features, target, **fit_params)
             return self
-        stratify = (
-            target
-            if base.is_classifier(self.estimator)
-            and numpy.min(numpy.unique(target, return_counts=True)[1])
-            >= MIN_CLASS_COUNT_TO_STRATIFY
-            else None
-        )
-        train, held = cast(
-            "tuple[numpy.ndarray, numpy.ndarray]",
-            model_selection.train_test_split(
-                numpy.arange(len(target)),
-                test_size=self.fraction,
-                random_state=self.random_state,
-                stratify=None if stratify is None else numpy.asarray(stratify),
-            ),
-        )
+        train, held = self.carve(numpy.asarray(target))
+        if not len(held):
+            self.estimator_.fit(features, target, **fit_params)
+            return self
         arguments = self.arm(features, target, held)
         self.estimator_.fit(
             features[train]
@@ -107,6 +101,45 @@ class Holdout(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
         )
         self.best_iteration_ = self.recall()
         return self
+
+    def carve(
+        self, target: numpy.ndarray
+    ) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """Splits the rows into training and the stopping holdout.
+
+        A classifier's holdout is stratified on its classes; the rows of a
+        class of fewer than `MIN_CLASS_COUNT_TO_STRATIFY` rows stay in
+        training, so no class is lost to the holdout.
+
+        Args:
+            target: Encoded training labels or values.
+
+        Returns:
+            Integer positions of the training rows and of the held-out rows;
+            no held-out rows when every class is below that count.
+        """
+        rows = numpy.arange(len(target))
+        kept = numpy.zeros(len(target), dtype=bool)
+        if base.is_classifier(self.estimator):
+            labels, counts = numpy.unique(target, return_counts=True)
+            kept = numpy.isin(
+                target, labels[counts < MIN_CLASS_COUNT_TO_STRATIFY]
+            )
+        if kept.all():
+            return rows, rows[:0]
+        pool = rows[~kept]
+        train, held = cast(
+            "tuple[numpy.ndarray, numpy.ndarray]",
+            model_selection.train_test_split(
+                pool,
+                test_size=self.fraction,
+                random_state=self.random_state,
+                stratify=target[pool]
+                if base.is_classifier(self.estimator)
+                else None,
+            ),
+        )
+        return numpy.concatenate([train, rows[kept]]), held
 
     @staticmethod
     def take(features: Any, rows: numpy.ndarray) -> Any:

@@ -960,9 +960,7 @@ def test_geospatial_spatial_split_keeps_blocks_together():
 
     Also enforces website/src/pages/docs/api.astro:372.
     Also enforces website/src/pages/docs/capabilities.astro:22.
-    Also enforces website/src/pages/docs/data.astro:278.
     Also enforces website/src/pages/docs/data.astro:349.
-    Also enforces website/src/pages/docs/modalities.astro:42.
     """
     features = tuple(
         geospatial.Placemark(
