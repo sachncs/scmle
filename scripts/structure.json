@@ -2,14 +2,14 @@
   "modules_over": 0,
   "classes_over": 0,
   "functions_over": 0,
-  "compound_functions": 639,
-  "compound_classes": 27,
-  "compound_attributes": 663,
+  "compound_functions": 627,
+  "compound_classes": 24,
+  "compound_attributes": 653,
   "private_names": 0,
   "loose_dicts": 1125,
   "largest_module": 793,
   "bare_raises": 0,
   "value_catches": 165,
   "import_aliases": 0,
-  "external_names": 11
+  "external_names": 9
 }

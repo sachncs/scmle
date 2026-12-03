@@ -1,12 +1,10 @@
 {
   "file_digest": "hashlib",
-  "format_version": "pickle",
   "from_dict": "pandas",
   "from_records": "pandas",
   "is_available": "pyarrow",
   "is_loopback": "ipaddress",
   "mean_absolute_error": "sklearn.metrics",
-  "read_bytes": "importlib.metadata",
   "to_dict": "pandas",
   "to_json": "opentelemetry.exporter.otlp.proto.http.trace_exporter",
   "write_text": "lightgbm"
