@@ -80,7 +80,7 @@ def test_survival_curves_fall_over_time_and_start_near_one(result):
 
 
 def test_survival_needs_an_event_column(tmp_path):
-    with pytest.raises(ValueError, match="event_column"):
+    with pytest.raises(ValueError, match=r"data\.event"):
         support.make_project(
             censored_frame(100), "time", task="survival", directory=tmp_path
         )

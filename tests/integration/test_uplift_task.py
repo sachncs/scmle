@@ -86,9 +86,9 @@ def test_a_non_binary_treatment_is_refused(tmp_path):
 
 def test_uplift_needs_a_treatment_column_and_others_forbid_one(tmp_path):
     frame = trial(200)[0]
-    with pytest.raises(ValueError, match="treatment_column"):
+    with pytest.raises(ValueError, match=r"data\.treatment"):
         support.make_project(frame, "bought", task="uplift", directory=tmp_path)
-    with pytest.raises(ValueError, match="treatment_column"):
+    with pytest.raises(ValueError, match=r"data\.treatment"):
         support.make_project(
             frame,
             "bought",

@@ -328,12 +328,12 @@ def test_l186_l194_explicit_versioned_serializable_hashable_saved_spec(run):
 
 def test_l192_cross_field_validation():
     """Group needs a group column; temporal needs a time column; binary metrics need binary targets."""
-    with pytest.raises(ValueError, match="group_column"):
+    with pytest.raises(ValueError, match=r"data\.group"):
         tasks.Config(
             data=tasks.Dataset(uri="x", target="y"),
             validation=tasks.Validation(strategy="group"),
         )
-    with pytest.raises(ValueError, match="time_column"):
+    with pytest.raises(ValueError, match=r"data\.time"):
         tasks.Config(
             data=tasks.Dataset(uri="x", target="y"),
             validation=tasks.Validation(strategy="temporal"),
