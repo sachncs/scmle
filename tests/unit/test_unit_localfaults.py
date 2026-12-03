@@ -293,7 +293,7 @@ def test_execute_refuses_a_value_that_is_not_a_scenario(runner):
         runner.execute("timeout")
 
 
-def test_a_handler_failure_is_reported_as_a_runtime_error(tmp_path):
+def test_a_handler_failure_is_reported_as_a_reliability_error(tmp_path):
     class Broken(executor.Executor):
         __slots__ = ()
 
@@ -301,7 +301,7 @@ def test_a_handler_failure_is_reported_as_a_runtime_error(tmp_path):
             raise OSError("boom")
 
     with pytest.raises(
-        RuntimeError, match="local fault scenario failed: timeout"
+        errors.ReliabilityError, match="local fault scenario failed: timeout"
     ):
         Broken(tmp_path).execute(reliability.Contingency.TIMEOUT)
 
@@ -313,7 +313,9 @@ def test_evidence_other_than_the_plan_is_refused(tmp_path):
         def expire(self):
             return super().expire()[:2]
 
-    with pytest.raises(ValueError, match="scenario timeout returned evidence"):
+    with pytest.raises(
+        errors.ReliabilityError, match="scenario timeout returned evidence"
+    ):
         Short(tmp_path).execute(reliability.Contingency.TIMEOUT)
 
 
@@ -325,5 +327,5 @@ def test_repeated_evidence_is_refused(tmp_path):
             found = super().expire()
             return (*found, found[0])
 
-    with pytest.raises(ValueError, match="expected"):
+    with pytest.raises(errors.ReliabilityError, match="expected"):
         Twice(tmp_path).execute(reliability.Contingency.TIMEOUT)
