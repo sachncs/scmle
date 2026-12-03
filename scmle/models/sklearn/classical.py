@@ -20,6 +20,7 @@ import types
 from typing import Any
 
 import numpy
+from sklearn import base
 from sklearn import dummy
 from sklearn import ensemble
 from sklearn import linear_model
@@ -69,6 +70,31 @@ STOPPING: Mapping[str, Any] = {
 }
 # A stratified stopping split puts one row of each class on both sides.
 STRATIFIED = 2
+# The boosted classifier averages `MEMBERS` fits whose seeds, and so whose
+# held-out stopping tenths, differ. With members' predictions of variance
+# s^2 and correlation r, the average's variance is s^2 (r + (1 - r) / k):
+# k = 4 removes 75 percent of the seed-dependent part, k = 8 only 12.5
+# points more at twice the cost. Measured on the five binary validation
+# tasks of `benchmarks.evidence.quality` (never the acceptance ones): one
+# fit's test ROC AUC moves with the seed by sd 0.002 to 0.012, and the
+# average of four beats the mean single fit on all five, by 0.001 to 0.016.
+# Log loss is convex in the probabilities, so the average's log loss is never
+# above its members' mean (Jensen's inequality).
+MEMBERS = 4
+# Only tables of at most `COMMITTEE_ROWS` training rows get a committee. The
+# stopping tenth then holds at most 1,000 rows; the standard error of its
+# mean loss shrinks as 1 / sqrt(rows), so above that the stopping point, and
+# with it the seed's effect, is already settled to within about 3 percent
+# of the per-row loss spread, while the `MEMBERS - 1` extra fits would
+# cost time linear in the rows out of a fixed budget.
+COMMITTEE_ROWS = 10_000
+# Seeds are drawn from NumPy's 32-bit seed range.
+SEEDS = 2**32
+# A committee's raw score is the log of its mean probabilities, each first
+# raised to `FLOOR`, the smallest positive normal double: a probability that
+# underflowed to zero then scores about -708 rather than minus infinity, and
+# every probability a double can represent normally keeps its exact log.
+FLOOR = float(numpy.finfo(numpy.float64).tiny)
 
 
 class Learner(models.Model):
@@ -243,11 +269,21 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
     configured `early_stopping` is left as it was, and whether this fit
     was allowed to stop on held-out rows is recorded as `stopped_`.
 
+    A fit that stops on held-out rows of a table of at most `COMMITTEE_ROWS`
+    rows also fits `MEMBERS - 1` copies with other seeds, which hold out
+    other rows, and predicts the mean of all of them (`MEMBERS`). Its raw
+    score (`decision_function`) is the log of that mean, as log odds for two
+    classes, so a scorer or calibrator that prefers raw scores ranks rows
+    exactly as the shipped probabilities do. Fitted attributes such as
+    `n_iter_` and `feature_importances_` are the first fit's.
+
     Attributes:
         stopped_: Whether the last fit was allowed to stop early.
+        members_: The other fits of the committee; empty for a single fit.
     """
 
     stopped_: bool
+    members_: list["Boosted"]
 
     def fit(  # pyright: ignore[reportIncompatibleMethodOverride]  # the base names these parameters X and y; scikit-learn passes them positionally
         self,
@@ -256,7 +292,7 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
         sample_weight: Any = None,
         **params: Any,
     ) -> "Boosted":
-        """Fits, stopping early only when every class has `STRATIFIED` rows.
+        """Fits this model and, on a small table, the rest of its committee.
 
         Args:
             features: Training features.
@@ -266,6 +302,99 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
 
         Returns:
             This fitted classifier.
+        """
+        self.grow(features, labels, sample_weight, **params)
+        self.members_ = []
+        if not self.stopped_ or numpy.shape(labels)[0] > COMMITTEE_ROWS:
+            return self
+        for offset in range(1, MEMBERS):
+            member = base.clone(self)
+            member.set_params(random_state=shift(self.random_state, offset))
+            member.grow(features, labels, sample_weight, **params)
+            member.members_ = []
+            self.members_.append(member)
+        return self
+
+    def committee(self) -> list["Boosted"]:
+        """This fit and its other members.
+
+        Returns:
+            The fits whose predictions are averaged; a model pickled before
+            committees existed is a committee of one.
+        """
+        return [self, *getattr(self, "members_", [])]
+
+    def estimate(self, features: Any) -> numpy.ndarray:
+        """This fit's own class probabilities, without the other members.
+
+        Args:
+            features: Rows to predict.
+
+        Returns:
+            Array of shape (rows, classes) in `classes_` order.
+        """
+        return numpy.asarray(super().predict_proba(features))
+
+    def predict_proba(self, features: Any) -> numpy.ndarray:  # pyright: ignore[reportIncompatibleMethodOverride]  # the base names this parameter X
+        """The committee's mean class probabilities.
+
+        Args:
+            features: Rows to predict.
+
+        Returns:
+            Array of shape (rows, classes) in `classes_` order.
+        """
+        return numpy.mean([m.estimate(features) for m in self.committee()], 0)
+
+    def predict(self, features: Any) -> numpy.ndarray:  # pyright: ignore[reportIncompatibleMethodOverride]  # the base names this parameter X
+        """The class the committee finds most probable.
+
+        Args:
+            features: Rows to predict.
+
+        Returns:
+            One class label per row.
+        """
+        return numpy.asarray(
+            self.classes_[self.predict_proba(features).argmax(axis=1)]
+        )
+
+    def decision_function(self, features: Any) -> numpy.ndarray:  # pyright: ignore[reportIncompatibleMethodOverride]  # the base names this parameter X
+        """The committee's raw score, consistent with `predict_proba`.
+
+        scikit-learn's ROC AUC and average precision scorers, and sigmoid
+        calibration, read this score before the probabilities. A single fit
+        keeps scikit-learn's own score.
+
+        Args:
+            features: Rows to score.
+
+        Returns:
+            For two classes, the log odds of the second class, one per row;
+            otherwise the log of each class's mean probability, of shape
+            (rows, classes), whose softmax is `predict_proba`.
+        """
+        if not getattr(self, "members_", []):
+            return numpy.asarray(super().decision_function(features))
+        logs = numpy.log(numpy.maximum(self.predict_proba(features), FLOOR))
+        if logs.shape[1] == 2:
+            return numpy.asarray(logs[:, 1] - logs[:, 0])
+        return numpy.asarray(logs)
+
+    def grow(
+        self,
+        features: Any,
+        labels: Any,
+        sample_weight: Any = None,
+        **params: Any,
+    ) -> None:
+        """Fits one model, stopping early only with `STRATIFIED` rows a class.
+
+        Args:
+            features: Training features.
+            labels: Training labels.
+            sample_weight: Optional row weights.
+            **params: Passed to scikit-learn's `fit`.
         """
         configured: Any = self.get_params()["early_stopping"]
         counts = numpy.unique(numpy.asarray(labels), return_counts=True)[1]
@@ -277,7 +406,25 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
             super().fit(features, labels, sample_weight, **params)
         finally:
             self.early_stopping = configured
-        return self
+
+
+def shift(state: Any, offset: int) -> Any:
+    """The seed of a committee member.
+
+    Args:
+        state: The first fit's `random_state`: None, an integer or a NumPy
+            `RandomState`.
+        offset: The member's position in the committee, from 1.
+
+    Returns:
+        None for None (fresh randomness, as the first fit has); otherwise
+        an integer seed, `offset` past an integer seed, modulo `SEEDS`.
+    """
+    if state is None:
+        return None
+    if isinstance(state, numpy.random.RandomState):
+        return int(state.randint(SEEDS))
+    return (int(state) + offset) % SEEDS
 
 
 class Histogram(Learner):
