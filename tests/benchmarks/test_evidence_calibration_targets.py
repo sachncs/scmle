@@ -13,6 +13,7 @@ from benchmarks.evidence.calibration import targets
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.evaluation import bootstrap
+from scmle.evaluation import concordance
 from scmle.evaluation import metrics
 
 # Rows of the Monte Carlo checks of the world shares below. A share near
@@ -55,7 +56,9 @@ def test_entity_intercepts_correlate_the_rows_of_an_entity() -> None:
 
 def test_the_temporal_multiclass_world_has_every_class() -> None:
     rng = numpy.random.default_rng(2)
-    _, target, groups = resampling.simulate("temporal_multiclass", rng, DRAWS)
+    ignored, target, groups = resampling.simulate(
+        "temporal_multiclass", rng, DRAWS
+    )
     assert groups is None
     shares = numpy.bincount(target) / DRAWS
     assert len(shares) == resampling.LOADINGS.shape[1]
@@ -144,23 +147,27 @@ def test_the_truth_is_the_chunk_mean_of_the_metric() -> None:
     rng = numpy.random.default_rng(4)
     model = targets.Predictor(task)
     values = []
-    for _ in range(targets.CHUNKS):
-        features, target = targets.simulate(task, rng, targets.CHUNK)
+    for ignored in range(targets.CHUNKS):
+        features, target = targets.simulate(
+            task, rng, concordance.MAX_CONCORDANCE_ROWS
+        )
         values.append(float((model.predict(features) == target).mean()))
     assert found == pytest.approx(numpy.mean(values))
-    assert targets.CHUNKS * targets.CHUNK == coverage.FRESH_ROWS
+    assert (
+        targets.CHUNKS * concordance.MAX_CONCORDANCE_ROWS == coverage.FRESH_ROWS
+    )
 
 
 def test_the_world_shares_are_the_stated_ones() -> None:
     rng = numpy.random.default_rng(5)
-    features, _ = targets.simulate(tasks.Task.SURVIVAL, rng, DRAWS)
+    features, ignored = targets.simulate(tasks.Task.SURVIVAL, rng, DRAWS)
     assert 1 - features[targets.EVENT].mean() == pytest.approx(
         0.38, abs=SHARE_TOLERANCE
     )
-    _, levels = targets.simulate(tasks.Task.ORDINAL, rng, DRAWS)
+    ignored, levels = targets.simulate(tasks.Task.ORDINAL, rng, DRAWS)
     shares = numpy.bincount(levels, minlength=targets.LEVELS) / DRAWS
     assert shares == pytest.approx([0.25] * targets.LEVELS, abs=SHARE_TOLERANCE)
-    _, grades = targets.simulate(tasks.Task.RANKING, rng, DRAWS)
+    ignored, grades = targets.simulate(tasks.Task.RANKING, rng, DRAWS)
     shares = numpy.bincount(grades) / DRAWS
     assert shares == pytest.approx([0.4, 0.4, 0.2], abs=SHARE_TOLERANCE)
 

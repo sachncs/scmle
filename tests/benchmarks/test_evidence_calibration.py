@@ -563,14 +563,14 @@ def test_every_bootstrap_metric_of_the_row_tasks_has_a_scenario() -> None:
     # metric of the binary, multiclass and regression tasks has a world.
     measured = {
         (resampling.WORLDS[world].task, name)
-        for world, name in scenarios.METRICS
+        for world, name in resampling.METRICS
     }
     measured |= {
         (tasks.Task.BINARY, "roc_auc"),
         (tasks.Task.REGRESSION, "rmse"),
     }
     names = {s.name for s in scenarios.SCENARIOS}
-    for world, name in scenarios.METRICS:
+    for world, name in resampling.METRICS:
         assert f"bootstrap.{world}.{name}" in names
     for task in (
         tasks.Task.BINARY,
@@ -592,7 +592,7 @@ def test_every_row_task_metric_is_calibrated_under_every_unit(
 ) -> None:
     measured = {
         (resampling.WORLDS[world].task, name)
-        for world, name in scenarios.METRICS
+        for world, name in resampling.METRICS
         if resampling.WORLDS[world].unit == unit
     } | {
         (resampling.WORLDS[world].task, name)

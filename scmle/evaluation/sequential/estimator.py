@@ -213,7 +213,7 @@ def restrict(
     outside = numpy.zeros(len(subjects), dtype=bool)
     thresholds = []
     for index in range(len(periods)):
-        fitted, _ = regress(
+        fitted, ignored = regress(
             confound(matrices, index), matrices["treatment"][:, index], policy
         )
         threshold = trim(fitted)

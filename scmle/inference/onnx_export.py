@@ -335,9 +335,9 @@ def masks(model: Any) -> list[tuple[anonymity.Mask, list[str]]]:
                 "first step of a column block"
             )
         if isinstance(node, pipeline.Pipeline):
-            stack.extend(step for _, step in node.steps)
+            stack.extend(step for ignored, step in node.steps)
             continue
-        for _, step, cols in getattr(node, "transformers_", ()):
+        for ignored, step, cols in getattr(node, "transformers_", ()):
             mask = leading(step)
             if isinstance(step, str):
                 continue
@@ -347,8 +347,8 @@ def masks(model: Any) -> list[tuple[anonymity.Mask, list[str]]]:
                 continue
             found.append((mask, named(cols)))
             if isinstance(step, pipeline.Pipeline):
-                stack.extend(s for _, s in step.steps[1:])
-    shared = plain.intersection(c for _, names in found for c in names)
+                stack.extend(s for ignored, s in step.steps[1:])
+    shared = plain.intersection(c for ignored, names in found for c in names)
     if shared:
         raise errors.ArtifactError(
             "ONNX export cannot feed both masked and unmasked text to "

@@ -373,7 +373,7 @@ def test_the_scanner_uses_the_anonymity_floor_without_a_copy():
     assert not hasattr(leaks, "FLOOR")
     counts = {"common": artifacts.FLOOR, "rare": artifacts.FLOOR - 1}
     frame = pandas.DataFrame(
-        {"colour": [k for k, n in counts.items() for _ in range(n)]}
+        {"colour": [k for k, n in counts.items() for ignored in range(n)]}
     )
 
     found = {p.text for p in leaks.probes(frame, {"colour": list(counts)})}

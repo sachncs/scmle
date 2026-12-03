@@ -29,9 +29,9 @@ failure as the report's `error`):
   blocks.
 
 Evaluation rows are `coverage.TEST_ROWS`. The truth is the mean of the
-metric over `CHUNKS` fresh draws of `CHUNK` rows each (the most the
-concordance index scores unthinned, `concordance.MAX_CONCORDANCE_ROWS`);
-it is computed only when the product gave an interval.
+metric over `CHUNKS` fresh draws of `concordance.MAX_CONCORDANCE_ROWS`
+rows each (the most the concordance index scores unthinned); it is
+computed only when the product gave an interval.
 """
 
 from collections.abc import Callable
@@ -83,9 +83,8 @@ EFFECT = 0.5
 ASSIGNED = 0.5
 MEAN = 5.0
 HORIZON = 2
-CHUNK = concordance.MAX_CONCORDANCE_ROWS
 # 25 chunks of 4,000 rows: the 100,000 fresh rows of `coverage.FRESH_ROWS`.
-CHUNKS = coverage.FRESH_ROWS // CHUNK
+CHUNKS = coverage.FRESH_ROWS // concordance.MAX_CONCORDANCE_ROWS
 # Role columns the product's scorers read from the features.
 EVENT = "event"
 QUERY = "query"
@@ -319,7 +318,7 @@ def truth(task: tasks.Task, metric: Any, rng: numpy.random.Generator) -> float:
     model = Predictor(task)
     found = []
     for _ in range(CHUNKS):
-        fresh, target = simulate(task, rng, CHUNK)
+        fresh, target = simulate(task, rng, concordance.MAX_CONCORDANCE_ROWS)
         found.append(float(metric.score(model, fresh, target, None)))
     return float(numpy.mean(found))
 

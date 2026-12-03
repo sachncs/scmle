@@ -10,10 +10,10 @@ import pytest
 from scipy import stats
 
 from benchmarks import acceptance
-from benchmarks.evidence import budget as compliance
 from benchmarks.evidence import custody
 from benchmarks.evidence import quality
 from benchmarks.evidence import refusal
+import benchmarks.evidence.budget
 from scmle.assurance.admissibility import screen
 from scmle.contracts import artifacts
 from scmle.contracts import errors
@@ -126,7 +126,7 @@ def fit(table):
     )
     seconds = numpy.array([row[4] for row in table])
     weights = 1.0 / seconds
-    found, *_ = numpy.linalg.lstsq(
+    found, *ignored = numpy.linalg.lstsq(
         design * weights[:, None], seconds * weights, rcond=None
     )
     return found, design, seconds
@@ -139,7 +139,7 @@ def test_the_fit_covers_the_wide_validation_tables():
 
 
 def test_the_rest_coefficients_are_the_relative_least_squares_fit():
-    found, *_ = fit(MEASURED)
+    found, *ignored = fit(MEASURED)
     stated = (
         profiler.REST_BASE,
         profiler.REST_ROW,
@@ -186,7 +186,7 @@ def test_the_rest_bounds_four_of_the_five_wide_validation_tables():
     validation = set(WIDE) | {"isolet"}
     missed = sorted(
         name
-        for name, rows, columns, _, wall, *_ in MEASURED
+        for name, rows, columns, ignored, wall, *ignored in MEASURED
         if name in validation and profiler.rest(rows, columns) < wall
     )
     assert missed == ["isolet"]
@@ -200,7 +200,7 @@ def test_kept_is_the_least_share_of_columns_inspection_kept():
 
 
 def test_a_sure_decline_is_a_measured_decline_within_its_price():
-    for name, rows, columns, classes, *_, declined, seconds in MEASURED:
+    for name, rows, columns, classes, *ignored, declined, seconds in MEASURED:
         price = profiler.sift(rows, columns, classes, 30)
         if price == screen.SCAN_SECONDS:
             assert declined, name
@@ -227,7 +227,7 @@ def test_a_screen_that_may_run_is_priced_at_its_share():
 
 
 def test_the_baselines_skip_exactly_when_gauge_would_at_every_kept_width():
-    for name, rows, columns, classes, *_ in MEASURED:
+    for name, rows, columns, classes, *ignored in MEASURED:
         price = profiler.gauge(rows, columns, classes, 30)
         if price:
             assert price <= 30 * fingerprint.SHARE + 1e-9, name
@@ -246,9 +246,7 @@ def test_preparation_is_smaller_where_its_parts_surely_stop():
     capped = (
         profiler.rest(rows, columns)
         + min(screen.bound(rows, columns, classes), 30 * screen.SCREEN_SHARE)
-        + min(
-            fingerprint.cost(rows, columns, classes), 30 * fingerprint.SHARE
-        )
+        + min(fingerprint.cost(rows, columns, classes), 30 * fingerprint.SHARE)
         + profiler.noise(rows, columns, classes, 30)
     )
     assert profiler.estimate(rows, columns, classes, 30) < capped
@@ -365,7 +363,7 @@ def test_withhold_reads_the_seal_not_the_stored_record(monkeypatch):
         refusal, "CUSTODY", pathlib.Path("/nonexistent/custody.json")
     )
     assert refusal.splits() == {}
-    _, held = refusal.withhold(list(refusal.catalog()))
+    ignored, held = refusal.withhold(list(refusal.catalog()))
     assert set(held) == live()
 
 
@@ -398,20 +396,24 @@ def test_the_budget_docs_state_the_table_counts_of_the_code():
     # counts the docs state are those left of each source.
     tasks_count = sum(len(ids) for ids in quality.TASKS.values())
     extra = len(refusal.EXTRA)
-    found = compliance.tables()
+    found = benchmarks.evidence.budget.tables()
     total = len(found)
     kept = {s: sum(t[0] == s for t in found) for s in ("quality", "refusal")}
     assert total == kept["quality"] + kept["refusal"]
     assert kept["quality"] <= tasks_count and kept["refusal"] <= extra
     sealed = custody.sealed()
-    assert not [t for t in found if compliance.locate(*t) in sealed]
-    text = " ".join(compliance.__doc__.split())
+    assert not [
+        t for t in found if benchmarks.evidence.budget.locate(*t) in sealed
+    ]
+    text = " ".join(benchmarks.evidence.budget.__doc__.split())
     assert (
         f"{kept['quality']} of {tasks_count} and {kept['refusal']} of "
         f"{extra}, {total} in all"
     ) in text
     source = " ".join(
-        pathlib.Path(compliance.__file__).read_text(encoding="utf-8").split()
+        pathlib.Path(benchmarks.evidence.budget.__file__)
+        .read_text(encoding="utf-8")
+        .split()
     )
     alpha = acceptance.load()["alpha"].value
     least = acceptance.floor("budget_compliance_min").minimum(alpha)
@@ -421,7 +423,7 @@ def test_the_budget_docs_state_the_table_counts_of_the_code():
         f"left out); the floor needs {least} runs, so ceil({least} / "
         f"{total}) = {passes} full passes"
     ) in source.replace("# ", "")
-    assert passes <= compliance.PASSES
+    assert passes <= benchmarks.evidence.budget.PASSES
 
 
 def test_settling_on_a_preparation_overrun_shrinks_only_the_elastic_parts():

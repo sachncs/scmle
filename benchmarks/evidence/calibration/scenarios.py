@@ -43,10 +43,8 @@ SCREEN = "scmle/assurance/admissibility/screen/"
 # The bootstrap interval beyond `coverage.run`'s task defaults: every other
 # (world, metric) pair of the binary, multiclass and regression tasks under
 # rows, groups and blocks (`resampling.METRICS`).
-METRICS = resampling.METRICS
 # Every (task, metric) pair of the other tasks, each on its world's one
 # resampling unit (`targets.unit`).
-TARGETS = targets.METRICS
 # Task types the bootstrap interval runs for (`diagnostics.EVERYTHING`)
 # that no world of `resampling` or `targets` simulates.
 UNBOOTSTRAPPED = tuple(
@@ -373,7 +371,7 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
             functools.partial(resampling.measure, world=world, name=name),
             (checks.Rate("covered", checks.LEVEL, -1),),
         )
-        for world, name in METRICS
+        for world, name in resampling.METRICS
     ),
     *(
         checks.Scenario(
@@ -382,7 +380,7 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
             functools.partial(targets.measure, task=task, name=name),
             (checks.Rate("covered", checks.LEVEL, -1),),
         )
-        for task, name in TARGETS
+        for task, name in targets.METRICS
     ),
     checks.Scenario(
         "did.study",

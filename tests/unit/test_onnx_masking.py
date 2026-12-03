@@ -68,7 +68,7 @@ def test_the_fitted_pipeline_hides_rare_levels():
     found = onnx_export.masks(onnx_export.unwrap(bundle.pipeline))
 
     assert found
-    hidden = {h for mask, _ in found for h in mask.hidden.get("cat", [])}
+    hidden = {h for mask, ignored in found for h in mask.hidden.get("cat", [])}
     assert len(hidden) == len(RARE)
 
 
