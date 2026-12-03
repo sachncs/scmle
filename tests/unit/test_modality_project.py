@@ -191,7 +191,7 @@ def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
 ):
     """Curation remains available when a classification baseline is invalid.
 
-    Also enforces website/src/pages/docs/extensions.astro:154.
+    Also enforces website/src/pages/docs/extensions.astro:155.
     """
     samples = tuple(
         document.Sample(
@@ -348,7 +348,7 @@ def test_extension_curation_adapter_accepts_arbitrary_records_without_model_hook
 def test_extension_curation_adapter_rejects_detached_report():
     """A curation callback cannot publish evidence for another snapshot.
 
-    Also enforces website/src/pages/docs/extensions.astro:167.
+    Also enforces website/src/pages/docs/extensions.astro:168.
     """
     extension = modalities.Bespoke("acme/point-cloud")
     report = curation.Curation(
@@ -389,7 +389,7 @@ def test_extension_curation_adapter_rejects_non_digest_identity():
 def test_extension_curation_adapter_accepts_empty_raw_snapshot(tmp_path):
     """Empty snapshots remain valid curation evidence without modelling.
 
-    Also enforces website/src/pages/docs/extensions.astro:154.
+    Also enforces website/src/pages/docs/extensions.astro:155.
     """
     extension = modalities.Bespoke("acme/empty-stream")
     dataset_hash = hashlib.sha256(b"empty-snapshot").hexdigest()

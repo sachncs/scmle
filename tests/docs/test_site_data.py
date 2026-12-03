@@ -47,7 +47,7 @@ def test_the_lifecycle_refuses_a_manifest_that_does_not_match_the_adapter(
     """A mismatched manifest stops the run before any package is written.
 
     Also enforces website/src/pages/docs/data.astro:199.
-    Also enforces website/src/pages/docs/extensions.astro:151.
+    Also enforces website/src/pages/docs/extensions.astro:152.
     """
     adapter = document_adapter()
     target = tmp_path / "package"

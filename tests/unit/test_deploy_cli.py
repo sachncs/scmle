@@ -90,7 +90,7 @@ def gate(root, stage="certify", *extra):
 def test_a_complete_release_is_certified_and_the_record_verifies(
     release, capsys
 ):
-    # Enforces docs/CLI.md:241.
+    # Enforces docs/CLI.md:242.
     # Enforces docs/GLOSSARY.md:698.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:21.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:828.
@@ -137,7 +137,7 @@ def test_a_complete_release_is_certified_and_the_record_verifies(
 def test_evidence_that_is_not_supplied_blocks_the_release(
     release, capsys, drop
 ):
-    # Enforces docs/CLI.md:241.
+    # Enforces docs/CLI.md:242.
     # Enforces docs/GLOSSARY.md:698-700.
     # Enforces website/src/learn/glossary.html:349.
     # Enforces website/src/pages/docs/cli.astro:141.

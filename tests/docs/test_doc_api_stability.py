@@ -166,7 +166,7 @@ def saved(tmp_path_factory):
 def test_a_bundle_of_every_earlier_format_is_refused_with_retrain(
     saved, tmp_path, earlier
 ):
-    """Enforces docs/API_STABILITY.md:395-400."""
+    """Enforces docs/API_STABILITY.md:408-413."""
     assert scmle.artifacts.bundle.BUNDLE_FORMAT == 7
     directory = tmp_path / "earlier"
     shutil.copytree(saved[1], directory)
@@ -184,7 +184,7 @@ def test_a_bundle_of_every_earlier_format_is_refused_with_retrain(
 def test_a_member_naming_a_missing_class_is_refused_as_an_artifact_error(
     saved, tmp_path, monkeypatch
 ):
-    """Enforces docs/API_STABILITY.md:400-402."""
+    """Enforces docs/API_STABILITY.md:413-415."""
     bundle = saved[0]
     home = types.ModuleType("scmlehome")
     home.Thing = type("Thing", (), {"__module__": "scmlehome"})

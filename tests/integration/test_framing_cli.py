@@ -62,7 +62,7 @@ def run(tmp_path, *extra):
 
 
 def test_frame_writes_artifacts_and_an_unsigned_charter(tmp_path):
-    # Enforces docs/CLI.md:32.
+    # Enforces docs/CLI.md:33.
     # Enforces docs/ARTIFACTS.md:69.
     # Enforces website/src/pages/docs/artifacts.astro:46.
     # Enforces website/src/pages/docs/causal-decision.astro:44.
@@ -85,7 +85,7 @@ def test_frame_writes_artifacts_and_an_unsigned_charter(tmp_path):
 
 
 def test_frame_refuses_a_request_naming_a_missing_column(tmp_path):
-    # Enforces docs/CLI.md:32.
+    # Enforces docs/CLI.md:33.
     # Enforces docs/ARTIFACTS.md:69.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:22.
     # Enforces website/src/learn/when-things-go-wrong.html:11.

@@ -532,7 +532,7 @@ def test_a_charter_without_rules_is_reported_as_not_chartered(
 
 
 def test_a_specification_that_contradicts_the_chartered_rule_is_refused():
-    # Enforces docs/CLI.md:146.
+    # Enforces docs/CLI.md:147.
     # Enforces website/src/pages/docs/cli.astro:110.
     from scmle.pipeline import stages
 

@@ -51,7 +51,7 @@ def rehash(run):
 def test_deleting_the_evaluation_does_not_reopen_the_test_set(
     binary_frame, tmp_path
 ):
-    # Enforces docs/CLI.md:23.
+    # Enforces docs/CLI.md:24.
     run = completed(binary_frame, tmp_path).directory
     uncomplete(run)
     with pytest.raises(errors.BlockedError, match="already opened"):

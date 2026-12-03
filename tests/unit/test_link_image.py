@@ -31,7 +31,7 @@ def reviewed(report, disposition):
 
 
 def test_sensitive_metadata_holds_release_until_a_reviewer_disposes_of_it():
-    # Enforces website/src/pages/docs/api.astro:157.
+    # Enforces website/src/pages/docs/api.astro:159.
     # Needs no Pillow: the decision on fields the decoder found. Reading
     # the fields from EXIF is the next test, which needs Pillow.
     report = curation.Curation(

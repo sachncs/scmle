@@ -694,7 +694,7 @@ def write_custody(folder, events, key=KEY):
 
 
 def test_custody_findings_are_exact_for_hand_made_logs(tmp_path):
-    # Enforces docs/CLI.md:177.
+    # Enforces docs/CLI.md:178.
     # Enforces website/src/pages/docs/cli.astro:131.
     document = {"outcome": confirm.CONFIRMED, "digests": {"survivors": "s"}}
     assert claims_audit.custodial(tmp_path, document, KEY) == finding(

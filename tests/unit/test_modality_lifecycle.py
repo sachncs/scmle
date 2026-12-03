@@ -1144,7 +1144,7 @@ def test_geospatial_lifecycle_emits_crs_bound_explanation(tmp_path: Path):
 def test_geospatial_curation_records_boundary_leakage_warning():
     """The adapter carries envelope-crossing evidence into curation.
 
-    Also enforces website/src/pages/docs/api.astro:408.
+    Also enforces website/src/pages/docs/api.astro:410.
     Also enforces website/src/pages/docs/data.astro:278.
     """
     adapter = modality_lifecycle.Geospatial(
