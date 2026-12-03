@@ -13,6 +13,7 @@ import json
 import pytest
 
 from scmle.assurance.custody import journal
+from scmle.assurance.ledger import usage
 from scmle.contracts import errors
 from scmle.contracts import signing
 
@@ -20,10 +21,11 @@ KEY = "journal-test-key"
 
 
 @pytest.fixture(autouse=True)
-def keyless(monkeypatch):
-    """No signing key of the caller's shell reaches a test."""
+def keyless(tmp_path, monkeypatch):
+    """No signing key, nor rollback counter, of the caller's shell is used."""
     monkeypatch.delenv(signing.SIGNING_KEY_ENV, raising=False)
     monkeypatch.delenv(signing.SIGNING_KEY_FILE_ENV, raising=False)
+    monkeypatch.setenv(journal.STORE, str(tmp_path / "state" / "custody"))
 
 
 def make(tmp_path, name="run1"):
@@ -187,3 +189,121 @@ def test_a_later_approval_does_not_forget_a_rejection(tmp_path):
     book.decide("plan", approved=True, reviewer="attacker", reason="")
     book.decide("data", approved=True, reviewer="bob", reason="ok")
     assert book.rejected() == {"plan": "ann"}
+
+
+def snapshot(book):
+    return book.path.read_bytes(), book.head.read_bytes()
+
+
+def restore(book, saved):
+    book.path.write_bytes(saved[0])
+    book.head.write_bytes(saved[1])
+
+
+def counters(tmp_path):
+    return sorted((tmp_path / "state" / "custody").glob("*.json"))
+
+
+@pytest.mark.parametrize("keyed", [True, False])
+def test_a_rolled_back_journal_and_head_are_refused(
+    tmp_path, monkeypatch, keyed
+):
+    if keyed:
+        monkeypatch.setenv(signing.SIGNING_KEY_ENV, KEY)
+    book = make(tmp_path)
+    book.start("cfg")
+    saved = snapshot(book)
+    book.witness()
+    restore(book, saved)
+    with pytest.raises(errors.BlockedError, match="rolled back"):
+        book.read()
+    with pytest.raises(errors.BlockedError, match="rolled back"):
+        make(tmp_path).admit()
+
+
+def test_the_counter_is_kept_outside_the_runs_folder(tmp_path):
+    book = make(tmp_path)
+    book.start("cfg")
+    book.witness()
+    (kept,) = counters(tmp_path)
+    assert tmp_path / "runs" not in kept.parents
+    assert json.loads(kept.read_text(encoding="utf-8"))["count"] == 2
+
+
+def test_the_counter_folder_follows_the_state_directory(tmp_path):
+    named = {journal.STORE: str(tmp_path / "named")}
+    assert journal.store(named) == tmp_path / "named"
+    state = {usage.STATE: str(tmp_path / "state")}
+    assert journal.store(state) == tmp_path / "state" / journal.FOLDER
+    xdg = {"XDG_STATE_HOME": str(tmp_path / "xdg")}
+    assert journal.store(xdg) == tmp_path / "xdg" / "scmle" / journal.FOLDER
+
+
+def test_with_a_key_a_missing_counter_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setenv(signing.SIGNING_KEY_ENV, KEY)
+    book = make(tmp_path)
+    book.start("cfg")
+    for path in counters(tmp_path):
+        path.unlink()
+    with pytest.raises(errors.BlockedError, match="no rollback counter"):
+        book.read()
+
+
+def test_without_a_key_a_missing_counter_is_the_weaker_guarantee(tmp_path):
+    book = make(tmp_path)
+    book.start("cfg")
+    for path in counters(tmp_path):
+        path.unlink()
+    assert [e["kind"] for e in book.read()] == ["started"]
+    book.admit()
+    book.witness()
+    assert json.loads(counters(tmp_path)[0].read_text())["count"] == 2
+
+
+def test_with_a_key_a_forged_counter_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setenv(signing.SIGNING_KEY_ENV, KEY)
+    book = make(tmp_path)
+    book.start("cfg")
+    saved = snapshot(book)
+    book.witness()
+    restore(book, saved)
+    (kept,) = counters(tmp_path)
+    record = json.loads(kept.read_text(encoding="utf-8"))
+    record["count"] = 1
+    record["digest"] = json.loads(lines(book)[0])["digest"]
+    body = {k: v for k, v in record.items() if k != "seal"}
+    record["seal"] = journal.digest(body)
+    kept.write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(errors.BlockedError, match="forged counter"):
+        book.read()
+
+
+def test_an_unreadable_counter_is_refused(tmp_path):
+    book = make(tmp_path)
+    book.start("cfg")
+    (kept,) = counters(tmp_path)
+    kept.write_text("{", encoding="utf-8")
+    with pytest.raises(errors.BlockedError, match="unreadable rollback"):
+        book.read()
+
+
+def test_a_crash_before_the_counter_moves_is_kept(tmp_path, monkeypatch):
+    monkeypatch.setenv(signing.SIGNING_KEY_ENV, KEY)
+    book = make(tmp_path)
+    book.start("cfg")
+    (kept,) = counters(tmp_path)
+    counter = kept.read_bytes()
+    book.witness()
+    kept.write_bytes(counter)
+    assert [e["kind"] for e in book.read()] == ["started", "opened"]
+
+
+def test_a_moved_runs_folder_keeps_its_counter(tmp_path, monkeypatch):
+    monkeypatch.setenv(signing.SIGNING_KEY_ENV, KEY)
+    book = make(tmp_path)
+    book.start("cfg")
+    (tmp_path / "runs").rename(tmp_path / "moved")
+    moved = journal.Journal.locate(tmp_path / "moved" / "run1")
+    moved.admit()
+    moved.witness()
+    assert len(counters(tmp_path)) == 1
