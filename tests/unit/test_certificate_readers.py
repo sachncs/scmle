@@ -1,0 +1,355 @@
+"""Every shipped certificate store is read by the gate it justifies (C1).
+
+A missing or stale certificate must block the certified action of its gate:
+the extract reconciliation cannot block as certified, the baseline claim is
+not issued, the decision threshold is not `attested`, and an L1 alarm does
+not retrain. A current, passing certificate lets the gate act.
+"""
+
+import datetime
+import json
+import types
+
+import numpy
+import pandas
+import pytest
+
+from benchmarks.evidence.faults import criteria
+from scmle.assurance.admissibility import reconciliation
+from scmle.assurance.detectors import certificates
+from scmle.assurance.framing import baseline
+from scmle.assurance.framing import costs
+from scmle.assurance.ingest import reconcile
+import scmle.certificates
+from scmle.contracts import qualification
+from scmle.decision import threshold
+from scmle.governance import deployment_ledger
+from scmle.governance.loop import cycle
+from scmle.governance.loop import terms
+import scmle.governance.loop.warrant
+
+STALE = "c" * 64
+CORPUS = "b" * 64
+HUMAN_KEY = "human-key"
+
+
+@pytest.fixture(name="shelf")
+def fixture_shelf(tmp_path, monkeypatch):
+    """An empty certificate folder in place of the shipped stores."""
+    folder = tmp_path / "certificates"
+    folder.mkdir()
+    monkeypatch.setattr(scmle.certificates, "DIRECTORY", folder)
+    return folder
+
+
+def store(folder, name, detectors):
+    """Writes a detector store: detector -> (code digest, defect types)."""
+    items = []
+    for detector, (digest, defects) in detectors.items():
+        results = [
+            qualification.Certificate(
+                detector, defect, 200, 200, 1000, 0, (0, "t", 0)
+            )
+            for defect in defects
+        ]
+        items.append(
+            certificates.certify(
+                detector,
+                digest,
+                CORPUS,
+                [0],
+                results,
+                certificates.Standard(0.9, 0.05, 0.95),
+            )
+        )
+    certificates.Store(items).save(folder / name)
+
+
+def gates(folder, name, entries):
+    """Writes a gate store: key -> (method hash or None, passed)."""
+    document = {"version": 1, "gates": {}}
+    for key, (method, passed) in entries.items():
+        entry = {"code_hash": STALE, "passed": passed}
+        if method is not None:
+            entry["method_hash"] = method
+        document["gates"][key] = entry
+    (folder / name).write_text(json.dumps(document), encoding="utf-8")
+
+
+def test_every_certificate_store_has_a_product_reader():
+    unread = [s for s, found in criteria.readers().items() if not found]
+    assert not unread
+
+
+# ---- ingest and f4: the extract reconciliation ----------------------------
+
+
+def reconciled(folder, ingest_digest, f4_digest):
+    store(
+        folder,
+        reconcile.STORE,
+        {reconcile.DETECTOR_ID: (ingest_digest, reconcile.DEFECT_TYPES)},
+    )
+    store(
+        folder,
+        reconcile.F4_STORE,
+        {
+            reconciliation.DETECTOR_ID: (
+                f4_digest,
+                (reconciliation.DEFECT_TYPE,),
+            )
+        },
+    )
+
+
+class Source:
+    """A source whose row count disagrees with the extract."""
+
+    def scalar(self, ignored):
+        return 12
+
+
+def decisions():
+    report = reconcile.crosscheck(Source(), pandas.DataFrame({"x": range(10)}), "t")
+    return [c.decision for c in report.result.checks]
+
+
+def test_reconciliation_without_certificates_cannot_block(shelf):
+    warrant = reconcile.authority()
+    assert warrant.status is certificates.Authority.DESCRIPTIVE
+    assert reconcile.STORE in warrant.reason
+    assert decisions() == [qualification.Decision.WARN]
+
+
+def test_a_stale_reconciliation_certificate_cannot_block(shelf):
+    reconciled(shelf, STALE, certificates.fingerprint(reconciliation))
+    warrant = reconcile.authority()
+    assert warrant.status is certificates.Authority.DESCRIPTIVE
+    assert "stale" in warrant.reason
+    assert decisions() == [qualification.Decision.WARN]
+    reconciled(shelf, reconcile.fingerprint(), STALE)
+    assert "stale" in reconcile.authority().reason
+
+
+def test_current_reconciliation_certificates_let_a_gap_block(shelf):
+    reconciled(
+        shelf, reconcile.fingerprint(), certificates.fingerprint(reconciliation)
+    )
+    assert reconcile.authority().status is certificates.Authority.GATING
+    assert decisions() == [qualification.Decision.BLOCK]
+
+
+# ---- framing: the baseline claim -------------------------------------------
+
+
+def tariff():
+    return costs.Tariff(
+        0.0,
+        100.0,
+        5.0,
+        0.0,
+        0.02,
+        0.15,
+        (costs.Basis.HUMAN,) * 4,
+        costs.Basis.HUMAN,
+    )
+
+
+def claim():
+    rng = numpy.random.default_rng(0)
+    n = 4000
+    y = (rng.random(n) < 0.2).astype(float)
+    b = (rng.random(n) < 0.5).astype(float)
+    a = y.copy()
+    clusters = numpy.arange(n) % 200
+    rule = {"name": "oracle"}
+    model = tariff()
+    guard = baseline.Evaluator(baseline.register(model, rule, 0.05))
+    return guard.evaluate(y, a, b, clusters, rule=rule, model=model)
+
+
+def test_a_baseline_claim_without_a_certificate_is_not_issued(shelf):
+    outcome = claim()
+    assert outcome.status == "not_issued"
+    assert not outcome.issued
+    assert any(baseline.STORE in r for r in outcome.reasons)
+
+
+def test_a_stale_baseline_certificate_blocks_the_claim(shelf):
+    store(
+        shelf,
+        baseline.STORE,
+        {baseline.DETECTOR_ID: (STALE, (baseline.DEFECT_TYPE,))},
+    )
+    outcome = claim()
+    assert outcome.status == "not_issued"
+    assert any("stale" in r for r in outcome.reasons)
+
+
+def test_a_current_baseline_certificate_lets_the_claim_issue(shelf):
+    store(
+        shelf,
+        baseline.STORE,
+        {
+            baseline.DETECTOR_ID: (
+                certificates.fingerprint(baseline.screen),
+                (baseline.DEFECT_TYPE,),
+            )
+        },
+    )
+    outcome = claim()
+    assert outcome.status == "issued"
+    assert outcome.issued
+
+
+# ---- f11: the decision threshold -------------------------------------------
+
+
+def calibrated():
+    rng = numpy.random.default_rng(1)
+    p = rng.beta(1, 6, 6000)
+    y = (rng.random(6000) < p).astype(float)
+    return p, y
+
+
+def test_a_threshold_without_a_certificate_is_unverified(shelf):
+    p, y = calibrated()
+    decision = threshold.operate(p, y, tariff(), seed=1)
+    assert decision.rule.path == "bayes"
+    assert decision.tier == "unverified"
+    record = decision.to_dict()["certificate"]
+    assert record["status"] == "descriptive"
+    assert threshold.STORE in record["reason"]
+
+
+@pytest.mark.parametrize(
+    ("method", "passed", "word"),
+    [(None, True, "stale"), (STALE, True, "stale"), ("current", False, "floor")],
+)
+def test_a_stale_or_failed_threshold_certificate_is_unverified(
+    shelf, method, passed, word
+):
+    current = threshold.fingerprint()
+    gates(
+        shelf,
+        threshold.STORE,
+        {
+            key: (current[key] if method == "current" else method, passed)
+            for key in threshold.GATES
+        },
+    )
+    p, y = calibrated()
+    decision = threshold.operate(p, y, tariff(), seed=1)
+    assert decision.tier == "unverified"
+    assert word in decision.to_dict()["certificate"]["reason"]
+
+
+def test_a_current_threshold_certificate_keeps_the_tier(shelf):
+    current = threshold.fingerprint()
+    gates(
+        shelf,
+        threshold.STORE,
+        {key: (current[key], True) for key in threshold.GATES},
+    )
+    p, y = calibrated()
+    decision = threshold.operate(p, y, tariff(), seed=1)
+    assert decision.tier == "attested"
+    assert decision.to_dict()["certificate"]["status"] == "gating"
+
+
+# ---- loop: an L1 alarm may retrain only when certified ---------------------
+
+
+def loop(tmp_path, retrained):
+    policy = terms.Preregistration(
+        reference=0.10,
+        tolerance=0.05,
+        scope="model-v1:stream-a",
+        tau=0.5,
+        matured=3,
+        target=0.6,
+        maturity=0,
+        timeout=2,
+        retrain=True,
+    )
+    opened = cycle.Loop.open(
+        tmp_path / "deploy",
+        types.SimpleNamespace(charter_hash="a" * 64),
+        policy,
+        hooks=terms.Hooks(retrain=lambda: retrained.append("c9") or "c9"),
+        verification_keys={deployment_ledger.thumbprint(HUMAN_KEY): HUMAN_KEY},
+        system_keys=["system-key"],
+        today=lambda: datetime.date(2026, 11, 4),
+    )
+    opened.alarm = types.SimpleNamespace(
+        test=types.SimpleNamespace(crossed=True, e_value=40.0), to_dict=dict
+    )
+    return opened
+
+
+def certify_loop(folder, passed=True, inputs=None):
+    current = scmle.governance.loop.warrant.fingerprint()
+    document = {
+        "version": 1,
+        "charter_inputs": inputs
+        or {"reference_risk": 0.10, "tolerance": 0.05, "alpha_alarm": 0.05},
+        "gates": {
+            key: {"code_hash": STALE, "method_hash": current, "passed": passed}
+            for key in scmle.governance.loop.warrant.GATES
+        },
+    }
+    (folder / scmle.governance.loop.warrant.STORE).write_text(
+        json.dumps(document), encoding="utf-8"
+    )
+
+
+def test_an_uncertified_alarm_escalates_instead_of_retraining(tmp_path, shelf):
+    retrained = []
+    opened = loop(tmp_path, retrained)
+    newest = opened.alert(2, verified=True)
+    assert newest.question["action"] == "l1_alarm_investigate"
+    assert scmle.governance.loop.warrant.STORE in newest.question["detail"]["reason"]
+    assert retrained == []
+
+
+@pytest.mark.parametrize(
+    ("passed", "inputs", "word"),
+    [
+        (False, None, "floor"),
+        (
+            True,
+            {"reference_risk": 0.2, "tolerance": 0.05, "alpha_alarm": 0.05},
+            "settings",
+        ),
+    ],
+)
+def test_a_failed_or_other_loop_certificate_does_not_retrain(
+    tmp_path, shelf, passed, inputs, word
+):
+    certify_loop(shelf, passed, inputs)
+    retrained = []
+    newest = loop(tmp_path, retrained).alert(2, verified=True)
+    assert newest.question["action"] == "l1_alarm_investigate"
+    assert word in newest.question["detail"]["reason"]
+    assert retrained == []
+
+
+def test_a_certified_alarm_retrains(tmp_path, shelf):
+    certify_loop(shelf)
+    retrained = []
+    opened = loop(tmp_path, retrained)
+    assert opened.alert(2, verified=True) is None
+    assert retrained == ["c9"]
+
+
+def test_charter_inputs_keep_only_numbers(shelf):
+    document = {
+        "gates": {},
+        "charter_inputs": {"tolerance": 0.05, "flag": True, "name": "x", "n": 3},
+    }
+    (shelf / "loop_certificates.json").write_text(
+        json.dumps(document), encoding="utf-8"
+    )
+    found = scmle.certificates.inputs("loop_certificates.json")
+    assert found == {"tolerance": 0.05, "n": 3.0}
+    assert scmle.certificates.inputs("absent.json") == {}

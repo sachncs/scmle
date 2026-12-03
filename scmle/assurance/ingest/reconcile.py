@@ -14,10 +14,17 @@ Four kinds of quantity are compared:
 Agreement is about aggregates, not rows: offsetting row-level errors pass. A
 source whose total is zero cannot form a gap ratio and is listed as
 `not_reconciled` rather than passed.
+
+A gap blocks only when the reconciliation is certified (`authority`): the
+`ingest-reconcile` certificate in `ingest_certificates.json` for this
+module and the `f4-reconciliation` certificate in `f4_certificates.json`
+for the verdict logic of `admissibility.reconciliation`, both current and
+passed for every defect type. Without them a gap is a warning.
 """
 
 from collections.abc import Sequence
 import dataclasses
+from pathlib import Path
 import sys
 from typing import Any
 from typing import ClassVar
@@ -27,6 +34,7 @@ import pandas
 from scmle.assurance.admissibility import reconciliation
 from scmle.assurance.detectors import certificates
 from scmle.assurance.ingest import profile
+import scmle.certificates
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
@@ -37,6 +45,8 @@ DEFECT_DROPPED = "dropped_rows"
 DEFECT_TORN = "torn_read"
 DEFECT_TYPES = (DEFECT_FANOUT, DEFECT_DROPPED, DEFECT_TORN)
 SOURCE_NAME = "source query at read time"
+STORE = "ingest_certificates.json"
+F4_STORE = "f4_certificates.json"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -116,7 +126,7 @@ def crosscheck(
     joins: Sequence[Cardinality] = (),
     feature_totals: Sequence[Sum] = (),
     tolerance: float = 0.0,
-    gate: certificates.Authority = certificates.Authority.DESCRIPTIVE,
+    gate: certificates.Authority | None = None,
 ) -> Report:
     """Compares an assembled table with the source it came from.
 
@@ -129,7 +139,8 @@ def crosscheck(
         joins: Row counts around each join.
         feature_totals: End-of-data totals of count and sum features.
         tolerance: Relative gap that needs no explanation.
-        gate: Whether this detector has a current certificate.
+        gate: Whether this detector has a current certificate; None reads
+            the shipped certificates (`authority`).
 
     Returns:
         The reconciliation and the quantities that could not be formed.
@@ -182,6 +193,8 @@ def crosscheck(
         raise errors.InputError(
             "nothing could be reconciled: all source totals zero"
         )
+    if gate is None:
+        gate = authority().status
     result = reconciliation.reconcile(items, tolerance, gate)
     return Report(result, tuple(skipped))
 
@@ -193,6 +206,37 @@ def fingerprint() -> str:
         The code hash computed by `certificates.fingerprint`.
     """
     return certificates.fingerprint(sys.modules[__name__])
+
+
+def authority(
+    directory: Path | None = None,
+) -> scmle.certificates.Warrant:
+    """Whether a reconciliation gap may block, from the certificates.
+
+    Args:
+        directory: Folder of the certificate stores; the shipped stores
+            when None.
+
+    Returns:
+        `gating` only when both certificates are current and passed; a
+        missing store, a stale hash or a missed floor is `descriptive`.
+    """
+    own = scmle.certificates.review(
+        STORE, {DETECTOR_ID: (fingerprint(), DEFECT_TYPES)}, directory
+    )
+    if not own.gating:
+        return own
+    verdict = scmle.certificates.review(
+        F4_STORE,
+        {
+            reconciliation.DETECTOR_ID: (
+                certificates.fingerprint(reconciliation),
+                (reconciliation.DEFECT_TYPE,),
+            )
+        },
+        directory,
+    )
+    return verdict if not verdict.gating else own
 
 
 def blocks(report: Report) -> bool:

@@ -13,8 +13,11 @@ of freedom because the probabilities are out of fold). If the check rejects,
 a Platt recalibration fitted on development data is tried and re-checked on
 cross-fitted recalibrated probabilities; if that also fails the grid search of
 `scmle.models.thresholds` runs and the result is `unverified`. The false-alarm
-rate of the check is measured by the certificates. Nothing here reads the
-final evaluation set.
+rate of the check (gate A1c) and the excess cost of the rule (gate A1) are
+measured by the certificates in `f11_certificates.json`; the rule is
+`attested` only while both are current for this code and passed
+(`fingerprint`), and is `unverified` otherwise, with the reason recorded.
+Nothing here reads the final evaluation set.
 """
 
 from collections.abc import Callable
@@ -31,7 +34,9 @@ from scipy import optimize
 from scipy import stats
 
 from scmle.assurance.charter import contracts
+from scmle.assurance.detectors import certificates
 from scmle.assurance.framing import costs
+import scmle.certificates
 from scmle.contracts import errors
 from scmle.contracts import models
 from scmle.contracts import qualification
@@ -48,6 +53,8 @@ BINS = 10
 FOLDS = 5
 CLIP = 1e-6
 PATHS = ("bayes", "recalibrated", "grid")
+STORE = "f11_certificates.json"
+GATES = ("A1", "A1c")
 
 
 def breakeven(c_fp: float, c_fn: float) -> float:
@@ -320,6 +327,8 @@ class Thresholding:
         stable: First and last value of the longest run of grid points
             of `t` inside the chartered range at which the rule's development
             net benefit beats treating all and treating none, or None.
+        warrant: Whether the certificates of gates A1 and A1c let the
+            rule be `attested`, and why; None when not read.
     """
 
     rule: Threshold
@@ -329,6 +338,7 @@ class Thresholding:
     cost: float
     interval: tuple[float, float]
     stable: tuple[float, float] | None
+    warrant: scmle.certificates.Warrant | None = None
 
     KEYS: ClassVar[records.Migration] = records.Migration(
         renames={
@@ -344,7 +354,8 @@ class Thresholding:
 
         Returns:
             The threshold, path, rule hash, tier, both checks, expected
-            cost, cost interval and stable range, with tuples as lists.
+            cost, cost interval, stable range and the certificate warrant,
+            with tuples as lists.
         """
         return self.KEYS.upgrade(
             {
@@ -362,6 +373,11 @@ class Thresholding:
                 "cost_interval": list(self.interval),
                 "stable_range": (
                     None if self.stable is None else list(self.stable)
+                ),
+                "certificate": (
+                    None
+                    if self.warrant is None
+                    else dataclasses.asdict(self.warrant)
                 ),
             }
         )
@@ -461,7 +477,8 @@ def operate(
     threshold of the cost model. Otherwise the probabilities are recalibrated
     with Platt scaling when a cross-fitted recheck passes and the slope is
     positive; failing that, the threshold is the cost-minimising cut found
-    on a grid. A grid rule, or a cost model with unverified entries, is
+    on a grid. A grid rule, a cost model with unverified entries, or gates
+    A1 and A1c without a current, passing certificate (`fingerprint`) is
     labelled `unverified`; otherwise the tier is `attested`.
 
     Args:
@@ -498,9 +515,10 @@ def operate(
             )[0]
             rule = Threshold(cut, "grid")
     acts = rule.act(risk)
+    warrant = scmle.certificates.examine(STORE, fingerprint())
     tier = (
         "attested"
-        if rule.path != "grid" and not model.unreviewed
+        if rule.path != "grid" and not model.unreviewed and warrant.gating
         else "unverified"
     )
     return Thresholding(
@@ -511,7 +529,25 @@ def operate(
         cost=costs.price(labels, acts, model),
         interval=bound(labels, acts, model, clusters, replicates, seed),
         stable=span(risk, labels, rule, model),
+        warrant=warrant,
     )
+
+
+def fingerprint() -> dict[str, str]:
+    """Hashes the package code each certified gate of the rule rests on.
+
+    The harness must store these as each gate's `method_hash` in
+    `f11_certificates.json` for the certificate to be read as current.
+
+    Returns:
+        Gate key (`GATES`) to the code hash of its package functions.
+    """
+    return {
+        "A1": certificates.fingerprint(
+            operate, hosmer, calibrator, crossfit, Threshold, breakeven
+        ),
+        "A1c": certificates.fingerprint(hosmer),
+    }
 
 
 def freeze(

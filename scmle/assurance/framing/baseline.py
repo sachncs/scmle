@@ -20,7 +20,10 @@ smallest count at which the measured size met its bound
 issued.
 
 The comparison is valid only if outcomes are observed independently of the
-baseline's decision. `screen` tests that. The hypothesis ledger is not
+baseline's decision. `screen` tests that, and a screen that finds nothing
+is relied on only while its certificate (`framing_certificates.json`) is
+current and passed (`authority`); otherwise the claim is not issued. The
+hypothesis ledger is not
 used here: its hypotheses are single-feature bivariate statistics. Instead a
 `Evaluator` registers the cost model and the frozen rule by hash before
 `C` is read and refuses a second evaluation.
@@ -29,6 +32,7 @@ used here: its hypotheses are single-feature bivariate statistics. Instead a
 from collections.abc import Mapping
 import dataclasses
 import hashlib
+from pathlib import Path
 from typing import Any
 from typing import ClassVar
 
@@ -37,7 +41,9 @@ from numpy.typing import ArrayLike
 from numpy.typing import NDArray
 from scipy import stats
 
+from scmle.assurance.detectors import certificates
 from scmle.assurance.framing import costs
+import scmle.certificates
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
@@ -45,6 +51,7 @@ from scmle.contracts import signing
 
 DETECTOR_ID = "framing-selective-labels"
 DEFECT_TYPE = "selective_labels"
+STORE = "framing_certificates.json"
 LABEL_TOLERANCE = 0.2
 LABEL_ALPHA = 0.01
 MIN_ARM_ROWS = 5
@@ -282,6 +289,25 @@ def screen(observed: ArrayLike, b: ArrayLike) -> Selectivity:
     flagged = abs(difference) >= LABEL_TOLERANCE and p_value <= LABEL_ALPHA
     return Selectivity(
         flagged, rate0, rate1, difference, p_value, LABEL_TOLERANCE, LABEL_ALPHA
+    )
+
+
+def authority(directory: Path | None = None) -> scmle.certificates.Warrant:
+    """Whether `screen` finding nothing may be relied on.
+
+    Args:
+        directory: Folder of the certificate stores; the shipped stores
+            when None.
+
+    Returns:
+        `gating` when the selective-labels certificate is current for the
+        code of `screen` and passed; otherwise `descriptive`, and the claim
+        is not issued.
+    """
+    return scmle.certificates.review(
+        STORE,
+        {DETECTOR_ID: (certificates.fingerprint(screen), (DEFECT_TYPE,))},
+        directory,
     )
 
 
@@ -589,6 +615,14 @@ class Evaluator:
                 "outcomes are observed depending on the baseline decision "
                 "(selective labels); the naive comparison is biased"
             )
+        else:
+            warrant = authority()
+            if not warrant.gating:
+                reasons.append(
+                    "the selective-labels screen is not certified ("
+                    f"{warrant.reason}), so finding no selection does not "
+                    "show outcomes are observed independently of the baseline"
+                )
         n_clusters = int(numpy.unique(labels[mask]).size) if mask.any() else 0
         if n_clusters < MIN_CLUSTERS:
             reasons.append(

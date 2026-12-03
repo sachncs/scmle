@@ -3,6 +3,7 @@
 from scmle.governance import deployment_ledger
 from scmle.governance.loop import contest
 from scmle.governance.loop import terms
+from scmle.governance.loop import warrant
 from scmle.monitoring import sequential_tests
 
 
@@ -13,8 +14,9 @@ class Alarms(contest.Contest):
         """Acts on the loss alarms (L1, naive) and the selective-risk alarm.
 
         A naive alarm under an unverified mechanism halts and escalates; an
-        L1 alarm writes an alarm row, then an investigation escalation or a
-        retrain request, by ``retrain``; a selective-risk alarm
+        L1 alarm writes an alarm row, then a retrain request if
+        `warrant.refusal` finds none, else an investigation escalation with
+        its reason; a selective-risk alarm
         halts and escalates. Each crossed alarm is replaced by a fresh one.
 
         Args:
@@ -54,11 +56,12 @@ class Alarms(contest.Contest):
                     "mechanism": self.mechanism.value,
                 },
             )
-            if not self.policy.retrain:
+            reason = warrant.refusal(self.policy)
+            if reason:
                 newest = (
                     self.escalate(
                         "l1_alarm_investigate",
-                        {"batch": batch, "reason": "alarm is not certified"},
+                        {"batch": batch, "reason": reason},
                     )
                     or newest
                 )
