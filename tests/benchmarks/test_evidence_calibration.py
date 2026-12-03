@@ -12,21 +12,29 @@ import sklearn
 
 from benchmarks import acceptance
 from benchmarks.evidence import calibration
+from benchmarks.evidence.calibration import checks
+from benchmarks.evidence.calibration import effects
+from benchmarks.evidence.calibration import intervals
+from benchmarks.evidence.calibration import resampling
+from benchmarks.evidence.calibration import scenarios
 from scmle.assurance.admissibility import leakage
 from scmle.contracts import errors
+from scmle.contracts import tasks
+from scmle.evaluation import bootstrap
 from scmle.evaluation import conformal
 from scmle.evaluation import coverage
+from scmle.evaluation import metrics
 
-ROOT = pathlib.Path(calibration.__file__).resolve().parents[2]
+ROOT = pathlib.Path(calibration.__file__).resolve().parents[3]
 
 
 def document(trials: dict[str, int] | None = None) -> dict[str, Any]:
     """A current document whose checks are all at their nominal rate."""
     level = calibration.level()
-    scenarios = []
-    for scenario in calibration.SCENARIOS:
+    stored = []
+    for scenario in scenarios.SCENARIOS:
         count = (trials or {}).get(scenario.name, calibration.planned(scenario))
-        scenarios.append(
+        stored.append(
             {
                 "name": scenario.name,
                 "trials": count,
@@ -40,7 +48,7 @@ def document(trials: dict[str, int] | None = None) -> dict[str, Any]:
         "code": calibration.digest(),
         "family": calibration.family(),
         "level": level,
-        "scenarios": scenarios,
+        "scenarios": stored,
         "miscalibrated": [],
     }
 
@@ -48,9 +56,9 @@ def document(trials: dict[str, int] | None = None) -> dict[str, Any]:
 def test_scenario_names_are_unique_and_every_check_reads_its_own_field() -> (
     None
 ):
-    names = [s.name for s in calibration.SCENARIOS]
+    names = [s.name for s in scenarios.SCENARIOS]
     assert len(names) == len(set(names))
-    for scenario in calibration.SCENARIOS:
+    for scenario in scenarios.SCENARIOS:
         fields = [c.field for c in scenario.checks]
         assert len(fields) == len(set(fields))
         assert scenario.location.startswith("scmle/")
@@ -61,8 +69,8 @@ def test_the_named_product_surfaces_are_all_calibrated() -> None:
     # The clause names bootstrap, conformal, rd/did/causal intervals,
     # subgroup tests and the leakage permutation tests.
     locations = " ".join(
-        [s.location for s in calibration.SCENARIOS]
-        + [c.location for s in calibration.SCENARIOS for c in s.checks]
+        [s.location for s in scenarios.SCENARIOS]
+        + [c.location for s in scenarios.SCENARIOS for c in s.checks]
     )
     for part in (
         "evaluation/bootstrap.py:Uncertainty.compute",
@@ -93,13 +101,13 @@ def test_the_named_product_surfaces_are_all_calibrated() -> None:
 
 def test_the_family_level_is_alpha_over_every_check() -> None:
     alpha = acceptance.load()["alpha"].value
-    count = sum(len(s.checks) for s in calibration.SCENARIOS)
+    count = sum(len(s.checks) for s in scenarios.SCENARIOS)
     assert calibration.family() == count
     assert calibration.level() == pytest.approx(alpha / count)
 
 
 def test_a_rate_inside_its_exact_bounds_is_nominal() -> None:
-    check = calibration.Rate("covered", 0.9, -1)
+    check = checks.Rate("covered", 0.9, -1)
     found = check.judge([1.0] * 90 + [0.0] * 10, 0.05)
     assert found["count"] == 90
     assert found["trials"] == 100
@@ -112,32 +120,32 @@ def test_a_rate_inside_its_exact_bounds_is_nominal() -> None:
 
 
 def test_undercoverage_is_liberal_and_overcoverage_conservative() -> None:
-    check = calibration.Rate("covered", 0.95, -1)
+    check = checks.Rate("covered", 0.95, -1)
     assert check.judge([1.0] * 80 + [0.0] * 20, 0.05)["state"] == "liberal"
     assert check.judge([1.0] * 1000, 0.05)["state"] == "conservative"
 
 
 def test_oversize_is_liberal_and_undersize_conservative() -> None:
-    check = calibration.Rate("rejected", 0.05, 1)
+    check = checks.Rate("rejected", 0.05, 1)
     assert check.kind == "size"
     assert check.judge([1.0] * 20 + [0.0] * 80, 0.05)["state"] == "liberal"
     assert check.judge([0.0] * 1000, 0.05)["state"] == "conservative"
 
 
 def test_an_errored_trial_counts_against_the_product() -> None:
-    covering = calibration.Rate("covered", 0.9, -1)
+    covering = checks.Rate("covered", 0.9, -1)
     found = covering.judge([1.0] * 9 + [None], 0.05)
     assert (found["count"], found["errors"]) == (9, 1)
-    size = calibration.Rate("rejected", 0.05, 1)
+    size = checks.Rate("rejected", 0.05, 1)
     found = size.judge([0.0] * 9 + [None], 0.05)
     assert (found["count"], found["errors"]) == (1, 1)
 
 
 def test_ranks_fill_bins_and_a_lopsided_spread_is_nonuniform() -> None:
-    check = calibration.Uniform("rank")
+    check = checks.Uniform("rank")
     even = [(i + 0.5) / 1000 for i in range(1000)]
     found = check.judge(even, 0.05)
-    assert found["bins"] == [100] * calibration.BINS
+    assert found["bins"] == [100] * checks.BINS
     assert found["state"] == "nominal"
     assert found["kind"] == "rank"
     lopsided = [0.05] * 300 + even[:700]
@@ -154,47 +162,43 @@ def test_the_exact_power_matches_a_direct_sum() -> None:
         low, high = coverage.clopper_pearson(k, trials, 1 - level)
         if high < null or low > null:
             total += stats.binom.pmf(k, trials, truth)
-    assert calibration.chance(null, truth, trials, level) == pytest.approx(
-        total
-    )
+    assert checks.chance(null, truth, trials, level) == pytest.approx(total)
 
 
 def test_the_planned_count_reaches_the_power_and_halving_it_does_not() -> None:
     power = acceptance.load()["power"].value
     level = calibration.level()
     for check in (
-        calibration.Rate("covered", 0.95, -1),
-        calibration.Rate("rejected", 0.05, 1),
+        checks.Rate("covered", 0.95, -1),
+        checks.Rate("rejected", 0.05, 1),
     ):
         count = check.plan(level)
-        truth = check.nominal + check.liberal * calibration.DELTA
-        assert calibration.chance(check.nominal, truth, count, level) >= power
-        assert (
-            calibration.chance(check.nominal, truth, count // 2, level) < power
-        )
-    rank = calibration.Uniform("rank")
-    share = 1 / calibration.BINS
+        truth = check.nominal + check.liberal * checks.DELTA
+        assert checks.chance(check.nominal, truth, count, level) >= power
+        assert checks.chance(check.nominal, truth, count // 2, level) < power
+    rank = checks.Uniform("rank")
+    share = 1 / checks.BINS
     count = rank.plan(level)
-    truth, bin_level = share + calibration.DELTA, level / calibration.BINS
-    assert calibration.chance(share, truth, count, bin_level) >= power
-    assert calibration.chance(share, truth, count // 2, bin_level) < power
+    truth, bin_level = share + checks.DELTA, level / checks.BINS
+    assert checks.chance(share, truth, count, bin_level) >= power
+    assert checks.chance(share, truth, count // 2, bin_level) < power
 
 
 def test_attained_conformal_coverage_is_the_finite_sample_rank() -> None:
-    assert calibration.attained(199, 0.9) == 0.9
-    assert calibration.attained(40, 0.9) == pytest.approx(37 / 41)
-    assert calibration.attained(5, 0.9) == 1.0
-    assert calibration.attained(0, 0.9) == 1.0
+    assert intervals.attained(199, 0.9) == 0.9
+    assert intervals.attained(40, 0.9) == pytest.approx(37 / 41)
+    assert intervals.attained(5, 0.9) == 1.0
+    assert intervals.attained(0, 0.9) == 1.0
 
 
 def test_the_mondrian_nominal_is_the_class_size_mixture() -> None:
     total = 0.0
-    for share in calibration.SHARES:
-        for rows in range(calibration.CALIBRATION + 1):
-            weight = stats.binom.pmf(rows, calibration.CALIBRATION, share)
-            total += share * weight * calibration.attained(rows, 0.9)
-    assert calibration.mondrian() == pytest.approx(total)
-    assert 0.9 < calibration.mondrian() < 0.91
+    for share in intervals.SHARES:
+        for rows in range(intervals.CALIBRATION + 1):
+            weight = stats.binom.pmf(rows, intervals.CALIBRATION, share)
+            total += share * weight * intervals.attained(rows, 0.9)
+    assert intervals.mondrian() == pytest.approx(total)
+    assert 0.9 < intervals.mondrian() < 0.91
 
 
 def test_the_holm_nominal_is_the_chance_any_exact_test_rejects() -> None:
@@ -205,24 +209,24 @@ def test_the_holm_nominal_is_the_chance_any_exact_test_rejects() -> None:
         for k in range(rows + 1)
         if stats.binom.cdf(k, rows, null) <= cut
     )
-    assert calibration.holm(rows, null, tests) == pytest.approx(
+    assert intervals.holm(rows, null, tests) == pytest.approx(
         1 - (1 - reject) ** tests
     )
 
 
 def test_the_validation_truth_is_the_expected_ols_risk() -> None:
     # E[(y - x'b)^2] = sigma^2 (1 + p / (n - p - 1)) for Gaussian rows.
-    rows = calibration.VALIDATION_ROWS * (calibration.FOLDS - 1)
-    rows //= calibration.FOLDS
-    expected = 1 + calibration.FEATURES / (rows - calibration.FEATURES - 1)
-    assert calibration.risk() == pytest.approx(expected)
+    rows = intervals.VALIDATION_ROWS * (intervals.FOLDS - 1)
+    rows //= intervals.FOLDS
+    expected = 1 + intervals.FEATURES / (rows - intervals.FEATURES - 1)
+    assert intervals.risk() == pytest.approx(expected)
 
 
 @pytest.mark.parametrize(
     "name",
     [
         s.name
-        for s in calibration.SCENARIOS
+        for s in scenarios.SCENARIOS
         if not s.name.startswith("bootstrap.")
     ],
 )
@@ -233,7 +237,7 @@ def test_every_scenario_draws_every_field_it_is_judged_on(name: str) -> None:
     for check in scenario.checks:
         value = found[check.field]
         assert 0.0 <= value <= 1.0
-        if isinstance(check, calibration.Rate):
+        if isinstance(check, checks.Rate):
             assert value in (0.0, 1.0)
         else:
             assert value < 1.0
@@ -256,10 +260,10 @@ def test_a_typed_failure_is_recorded_not_raised(
         raise errors.InputError("too few rows")
 
     scenario = calibration.lookup("conformal.regression")
-    broken = calibration.Scenario(
+    broken = checks.Scenario(
         scenario.name, scenario.location, fail, scenario.checks
     )
-    monkeypatch.setattr(calibration, "SCENARIOS", (broken,))
+    monkeypatch.setattr(scenarios, "SCENARIOS", (broken,))
     assert calibration.run(scenario.name, 0) == {
         "error": "InputError: too few rows"
     }
@@ -283,7 +287,7 @@ def test_measure_builds_a_document_from_a_few_trials() -> None:
     for scenario in found["scenarios"]:
         assert scenario["trials"] == 4
         for check in scenario["checks"]:
-            assert check["state"] in calibration.STATES
+            assert check["state"] in checks.STATES
     assert found["code"] == calibration.digest()
     json.dumps(found)
 
@@ -295,7 +299,7 @@ def test_a_full_nominal_document_is_partial_while_surfaces_are_unmeasured() -> (
     text, verdict = calibration.summary(document())
     assert verdict == "partial"
     total = calibration.family()
-    left = len(calibration.NOT_MEASURED)
+    left = len(scenarios.NOT_MEASURED)
     assert text == (
         f"{total}/{total} checks nominal; {left} product intervals and "
         "tests not measured"
@@ -305,7 +309,7 @@ def test_a_full_nominal_document_is_partial_while_surfaces_are_unmeasured() -> (
 def test_a_full_nominal_document_passes_once_nothing_is_unmeasured(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(calibration, "NOT_MEASURED", ())
+    monkeypatch.setattr(scenarios, "NOT_MEASURED", ())
     text, verdict = calibration.summary(document())
     assert verdict == "pass"
     total = calibration.family()
@@ -313,8 +317,8 @@ def test_a_full_nominal_document_passes_once_nothing_is_unmeasured(
 
 
 def test_every_unmeasured_surface_names_an_existing_definition() -> None:
-    assert calibration.NOT_MEASURED
-    for location, what in calibration.NOT_MEASURED:
+    assert scenarios.NOT_MEASURED
+    for location, what in scenarios.NOT_MEASURED:
         assert what
         path, name = location.split(":")
         source = (ROOT / path).read_text(encoding="utf-8")
@@ -340,7 +344,7 @@ def test_a_miscalibrated_check_fails_and_is_named() -> None:
     assert verdict == "fail"
     total = calibration.family()
     field = first["checks"][0]["field"]
-    left = len(calibration.NOT_MEASURED)
+    left = len(scenarios.NOT_MEASURED)
     assert text == (
         f"{total - 1}/{total} checks nominal; miscalibrated: "
         f"{first['name']}.{field} (liberal); {left} product intervals and "
@@ -351,9 +355,9 @@ def test_a_miscalibrated_check_fails_and_is_named() -> None:
 def test_too_few_trials_stale_code_or_a_missing_scenario_decide_nothing() -> (
     None
 ):
-    name = calibration.SCENARIOS[0].name
+    name = scenarios.SCENARIOS[0].name
     few = document({name: 3})
-    least = calibration.planned(calibration.SCENARIOS[0])
+    least = calibration.planned(scenarios.SCENARIOS[0])
     assert calibration.problems(few) == [
         f"calibration: {name} has 3 trials, fewer than the {least} planned"
     ]
@@ -384,30 +388,30 @@ def test_check_reports_a_missing_file(
 def test_every_check_reaches_the_power_at_its_scenario_planned_count() -> None:
     power = acceptance.load()["power"].value
     level = calibration.level()
-    share = 1 / calibration.BINS
-    for scenario in calibration.SCENARIOS:
+    share = 1 / checks.BINS
+    for scenario in scenarios.SCENARIOS:
         count = calibration.planned(scenario)
         for check in scenario.checks:
-            if isinstance(check, calibration.Rate):
-                truth = check.nominal + check.liberal * calibration.DELTA
-                found = calibration.chance(check.nominal, truth, count, level)
+            if isinstance(check, checks.Rate):
+                truth = check.nominal + check.liberal * checks.DELTA
+                found = checks.chance(check.nominal, truth, count, level)
             else:
-                found = calibration.chance(
+                found = checks.chance(
                     share,
-                    share + calibration.DELTA,
+                    share + checks.DELTA,
                     count,
-                    level / calibration.BINS,
+                    level / checks.BINS,
                 )
             assert found >= power, (scenario.name, check.field)
             assert check.chance(count, level) == found
 
 
 def test_a_field_a_trial_did_not_report_counts_against_the_product() -> None:
-    scenario = calibration.Scenario(
+    scenario = checks.Scenario(
         "absent",
         "scmle/x.py:y",
-        calibration.conform,
-        (calibration.Rate("rejected", 0.05, 1),),
+        intervals.conform,
+        (checks.Rate("rejected", 0.05, 1),),
     )
     found = calibration.tally(scenario, [{}, {"rejected": 0.0}])
     assert found["errors"] == 1
@@ -424,13 +428,11 @@ def test_a_field_a_trial_did_not_report_counts_against_the_product() -> None:
 
 def test_a_placebo_rank_grid_fills_its_bins_evenly() -> None:
     # 1 - 16/20 rounds to 0.19999999999999996; it still belongs to bin 2.
-    donors = calibration.DONORS
-    ranks = [
-        calibration.rank((1 + k) / (donors + 1)) for k in range(donors + 1)
-    ]
-    found = calibration.Uniform("rank").judge(ranks, 0.05)
-    per = (donors + 1) // calibration.BINS
-    assert found["bins"] == [per] * calibration.BINS
+    donors = effects.DONORS
+    ranks = [checks.rank((1 + k) / (donors + 1)) for k in range(donors + 1)]
+    found = checks.Uniform("rank").judge(ranks, 0.05)
+    per = (donors + 1) // checks.BINS
+    assert found["bins"] == [per] * checks.BINS
 
 
 def test_the_pool_gives_the_records_of_one_process() -> None:
@@ -465,17 +467,17 @@ def test_write_stores_the_document_and_check_reads_it(
 def test_the_conformal_rank_grid_fills_whole_bins() -> None:
     # A discrete rank is uniform on n + 1 values; bins are exact only when
     # the grid divides into them.
-    assert (calibration.CALIBRATION + 1) % calibration.BINS == 0
-    assert (leakage.CERTIFIED.permutations + 1) % calibration.BINS == 0
-    assert conformal.MIN_CALIBRATION_ROWS <= calibration.CALIBRATION
+    assert (intervals.CALIBRATION + 1) % checks.BINS == 0
+    assert (leakage.CERTIFIED.permutations + 1) % checks.BINS == 0
+    assert conformal.MIN_CALIBRATION_ROWS <= intervals.CALIBRATION
 
 
 # Surfaces once listed in NOT_MEASURED, each now run by a scenario.
 CALIBRATED = (
-    "evaluation/bootstrap.py:Uncertainty.compute (mae)",
-    "evaluation/bootstrap.py:Uncertainty.compute (r2)",
-    "evaluation/bootstrap.py:Uncertainty.compute (log_loss)",
-    "evaluation/bootstrap.py:Uncertainty.compute (accuracy)",
+    "evaluation/bootstrap.py:Uncertainty.compute (mae, regression_rows)",
+    "evaluation/bootstrap.py:Uncertainty.compute (r2, regression_rows)",
+    "evaluation/bootstrap.py:Uncertainty.compute (log_loss, binary_rows)",
+    "evaluation/bootstrap.py:Uncertainty.compute (accuracy, binary_rows)",
     "causal/identification/did.py:study",
     "causal/identification/did.py:Estimate.sensitivity",
     "causal/identification/rd.py:falsify",
@@ -497,35 +499,35 @@ CALIBRATED = (
 
 
 def test_each_formerly_unmeasured_surface_has_a_scenario() -> None:
-    locations = [s.location for s in calibration.SCENARIOS] + [
-        c.location for s in calibration.SCENARIOS for c in s.checks
+    locations = [s.location for s in scenarios.SCENARIOS] + [
+        c.location for s in scenarios.SCENARIOS for c in s.checks
     ]
-    unmeasured = [location for location, _ in calibration.NOT_MEASURED]
+    unmeasured = [entry[0] for entry in scenarios.NOT_MEASURED]
     for part in CALIBRATED:
         assert any(part in location for location in locations), part
         if "bootstrap.py" in part:
-            # Other metrics and block resampling stay listed.
+            # The metrics of the other task types stay listed.
             continue
         assert not any(location.endswith(part) for location in unmeasured), part
 
 
 def test_a_bound_promise_accepts_a_conservative_rate_only() -> None:
-    bound = calibration.Rate("rejected", 0.05, 1, exact=False)
-    exact = calibration.Rate("rejected", 0.05, 1)
+    bound = checks.Rate("rejected", 0.05, 1, exact=False)
+    exact = checks.Rate("rejected", 0.05, 1)
     quiet = [0.0] * 1000
     found = bound.judge(quiet, 0.05)
     assert (found["state"], found["promise"]) == ("conservative", "bound")
-    assert calibration.accepted(found)
-    assert not calibration.accepted(exact.judge(quiet, 0.05))
+    assert checks.accepted(found)
+    assert not checks.accepted(exact.judge(quiet, 0.05))
     loud = bound.judge([1.0] * 20 + [0.0] * 80, 0.05)
     assert loud["state"] == "liberal"
-    assert not calibration.accepted(loud)
+    assert not checks.accepted(loud)
 
 
 def test_a_conservative_bound_passes_and_is_counted_apart(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(calibration, "NOT_MEASURED", ())
+    monkeypatch.setattr(scenarios, "NOT_MEASURED", ())
     found = document()
     first = found["scenarios"][0]
     first["checks"][0].update(state="conservative", promise="bound")
@@ -536,3 +538,116 @@ def test_a_conservative_bound_passes_and_is_counted_apart(
         f"{total - 1}/{total} checks nominal, 1 conservative within its "
         "promised bound"
     )
+
+
+# Lag-one autocorrelation and variance of `resampling.series` on DRAWS rows.
+# The sample autocorrelation of an AR(1) has standard error about
+# sqrt((1 - PHI^2) / DRAWS) = 0.0019 and the sample variance about
+# sqrt(2 (1 + PHI^2) / (1 - PHI^2) / DRAWS) = 0.0041; each tolerance is
+# four of them, so a correct series fails with chance below 1e-4.
+DRAWS = 200_000
+LAG_TOLERANCE = 0.008
+VARIANCE_TOLERANCE = 0.017
+
+
+def test_the_package_modules_are_within_the_module_line_limit() -> None:
+    limit = acceptance.load()["module_lines_max"].value
+    folder = pathlib.Path(calibration.__file__).parent
+    for path in sorted(folder.glob("*.py")):
+        lines = len(path.read_text(encoding="utf-8").splitlines())
+        assert lines <= limit, (path.name, lines)
+
+
+def test_every_bootstrap_metric_of_the_row_tasks_has_a_scenario() -> None:
+    # Defaults run through `coverage.run` (bootstrap.<family>); every other
+    # metric of the binary, multiclass and regression tasks has a world.
+    measured = {
+        (resampling.WORLDS[world].task, name)
+        for world, name in scenarios.METRICS
+    }
+    measured |= {
+        (tasks.Task.BINARY, "roc_auc"),
+        (tasks.Task.REGRESSION, "rmse"),
+    }
+    names = {s.name for s in scenarios.SCENARIOS}
+    for world, name in scenarios.METRICS:
+        assert f"bootstrap.{world}.{name}" in names
+    for task in (
+        tasks.Task.BINARY,
+        tasks.Task.MULTICLASS,
+        tasks.Task.REGRESSION,
+    ):
+        for name, metric in metrics.CATALOG.metrics.items():
+            if task in metric.tasks:
+                assert (task, name) in measured, (task, name)
+    assert (tasks.Task.MULTICLASS, "log_loss") in measured
+
+
+def test_block_resampling_is_calibrated_for_regression_and_binary() -> None:
+    temporal = {
+        resampling.WORLDS[world].task
+        for world in dict(scenarios.METRICS)
+        if resampling.WORLDS[world].temporal
+    }
+    assert temporal == {tasks.Task.REGRESSION, tasks.Task.BINARY}
+
+
+def test_not_measured_no_longer_lists_multiclass() -> None:
+    text = " ".join(entry[1] for entry in scenarios.NOT_MEASURED).lower()
+    for gone in ("multiclass", "log loss"):
+        assert gone not in text, gone
+    for task in scenarios.UNBOOTSTRAPPED:
+        assert task.value in text
+        assert all(
+            resampling.WORLDS[w].task is not task for w in resampling.WORLDS
+        )
+
+
+def test_not_measured_lists_every_metric_not_run_under_blocks() -> None:
+    text = " ".join(entry[1] for entry in scenarios.NOT_MEASURED).lower()
+    assert "block resampling for any metric but rmse and binary roc_auc" in text
+    blocked = {
+        (resampling.WORLDS[world].task, metric)
+        for world, metric in scenarios.METRICS
+        if resampling.WORLDS[world].temporal
+    }
+    assert blocked == {
+        (tasks.Task.REGRESSION, "rmse"),
+        (tasks.Task.BINARY, "roc_auc"),
+    }
+
+
+def test_the_autoregressive_series_is_stationary_at_its_correlation() -> None:
+    rng = numpy.random.default_rng(11)
+    values = resampling.series(rng, DRAWS, 1)[:, 0]
+    lag = float(numpy.corrcoef(values[:-1], values[1:])[0, 1])
+    assert lag == pytest.approx(resampling.PHI, abs=LAG_TOLERANCE)
+    assert float(values.var()) == pytest.approx(1.0, abs=VARIANCE_TOLERANCE)
+    assert abs(float(values[:1000].mean())) < 4 * 3 / numpy.sqrt(1000)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "bootstrap.multiclass_rows.log_loss",
+        "bootstrap.temporal_regression.rmse",
+    ],
+)
+def test_a_new_bootstrap_trial_reports_its_coverage(name: str) -> None:
+    before = sklearn.get_config()
+    found = calibration.run(name, 0)
+    assert set(found) == {"covered"}, found
+    assert found["covered"] in (0.0, 1.0)
+    assert sklearn.get_config() == before
+
+
+def test_a_temporal_trial_that_resamples_rows_stops_the_measurement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def compute(self: Any, inputs: Any) -> dict[str, Any]:
+        return {"ci_95": [0.0, 1.0], "resampling_unit": "rows"}
+
+    monkeypatch.setattr(bootstrap.Uncertainty, "compute", compute)
+    rng = numpy.random.default_rng(0)
+    with pytest.raises(errors.BlockedError, match="blocks"):
+        resampling.measure(rng, "temporal_regression", "rmse")

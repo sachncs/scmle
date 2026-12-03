@@ -1,16 +1,17 @@
 """Simulated worlds of the C3 calibration scenarios added after the first set.
 
-Each function is one trial of a `calibration.Scenario`: it simulates data
-from a known truth, calls one product surface as a user would, and returns
-0/1 records (or ranks in [0, 1)) that `calibration` judges. Nothing here
-judges; the scenarios, their checks and the nominal levels live in
-`calibration`, which imports this module.
+Each function is one trial of a `calibration.checks.Scenario`: it simulates
+data from a known truth, calls one product surface as a user would, and
+returns 0/1 records (or ranks in [0, 1)) that `calibration` judges. Nothing
+here judges; the scenarios, their checks and the nominal levels live in
+`calibration.scenarios`, which imports this module. The bootstrap worlds
+live in `calibration.resampling`.
 
 The worlds are pre-registered here, before any measurement:
 
-* `effects` and `drift`: the staggered panel of `calibration.adopt`,
+* `effects` and `drift`: the staggered panel of `calibration.effects.adopt`,
   optionally with a linear differential trend on the treated cohorts.
-* `bandwidths`: the sharp RD world of `calibration.jump`.
+* `bandwidths`: the sharp RD world of `calibration.effects.jump`.
 * `nest`, `dose`, `sustain`: hierarchical, continuous-treatment and
   sequential-IPW worlds whose target parameter is known in closed form.
 * `discover`: an online stream of hypotheses, a share of them non-null.
@@ -21,20 +22,16 @@ The worlds are pre-registered here, before any measurement:
 * `condition`, `temper`, `purity`: the leakage conditional test and the
   screen's two lower bounds; `temper`'s truth is the population skill of
   the fold fits it bootstraps (`skill`), not the oracle R^2.
-* `measure`: the bootstrap metric interval for a non-default metric.
 """
 
 import dataclasses
 from fractions import Fraction
 import math
-from typing import Any
 
 import numpy
 import pandas
 from scipy import stats
-import sklearn
 
-from benchmarks.evidence import coverage
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility.screen import association
 from scmle.assurance.admissibility.screen import fitting
@@ -44,22 +41,16 @@ from scmle.assurance.ledger.online_fdr import tester
 from scmle.causal.identification import did
 from scmle.causal.identification import rd
 from scmle.contracts import errors
-from scmle.contracts import tasks
 from scmle.decision import anytime
-from scmle.evaluation import bootstrap
-from scmle.evaluation import diagnostics
-from scmle.evaluation import metrics
 from scmle.evaluation import parameter_estimation
 from scmle.evaluation import sequential
-from scmle.models import registry
 from scmle.monitoring import sequential_tests
-from scmle.preparation import preprocessing
 
 LEVEL = 0.95
 EFFECT = 1.0
 # The staggered panel: two adopting cohorts and one never-treated cohort
-# of COHORT units over PERIODS periods (as in `calibration.adopt`), so the
-# earlier cohort has two pre-periods and the later three.
+# of COHORT units over PERIODS periods (as in `calibration.effects.adopt`),
+# so the earlier cohort has two pre-periods and the later three.
 COHORT = 20
 PERIODS = 6
 STARTS = (3.0, 4.0)
@@ -119,7 +110,7 @@ TRUTH = 0.3
 LOOKS = (25, 50, 100, 200, 400, STEPS)
 # Paired-loss batches for the promotion e-process: 20 cases each.
 BATCH = 20
-# Leakage and screen worlds (as in `calibration`).
+# Leakage and screen worlds (as in `calibration.intervals`).
 SCREEN_ROWS = 300
 PROBE_ROWS = 200
 PREVALENCE = 0.4
@@ -137,9 +128,6 @@ GRID = 20_000
 # class-0 rows with 0.2; class 1 is then 2 / 3 of the recorded rows, well
 # clear of class 0 so the bound's choice of class is stable.
 RECORDED = (0.2, 0.6)
-# Bootstrap trials reuse `coverage.simulate`; seeds from OFFSET up never
-# meet that module's development trials (as `calibration.OFFSET`).
-OFFSET = 2**20
 
 
 def rank(p: float) -> float:
@@ -293,18 +281,30 @@ def dose(rng: numpy.random.Generator) -> dict[str, float]:
     return {"covered": float(low <= SLOPE <= high)}
 
 
-def sustain(rng: numpy.random.Generator) -> dict[str, float]:
-    """Two periods of treatment confounded by a time-varying covariate.
+def regimes(
+    rng: numpy.random.Generator,
+) -> tuple[pandas.DataFrame, numpy.ndarray]:
+    """The sequential-IPW panel of `sustain` and its true propensities.
 
     The covariate is drawn afresh each period and does not depend on past
     treatment, so the regime means differ by `2 * STEP` exactly; treatment
     depends on the covariate and on the previous treatment.
+
+    Args:
+        rng: Source of randomness.
+
+    Returns:
+        The long panel (`id`, `t`, `a`, `y`, `b`, `l`) and, subjects by
+        periods, the true chance of treatment in each period.
     """
     base = rng.standard_normal(SUBJECTS)
     varying = rng.standard_normal((SUBJECTS, 2))
-    first = rng.uniform(size=SUBJECTS) < 1 / (1 + numpy.exp(-varying[:, 0]))
+    chances = numpy.empty((SUBJECTS, 2))
+    chances[:, 0] = 1 / (1 + numpy.exp(-varying[:, 0]))
+    first = rng.uniform(size=SUBJECTS) < chances[:, 0]
     pull = varying[:, 1] + 1.0 * first - 0.5
-    second = rng.uniform(size=SUBJECTS) < 1 / (1 + numpy.exp(-pull))
+    chances[:, 1] = 1 / (1 + numpy.exp(-pull))
+    second = rng.uniform(size=SUBJECTS) < chances[:, 1]
     treated = numpy.column_stack([first, second]).astype(float)
     outcome = (
         STEP * treated.sum(axis=1)
@@ -322,6 +322,20 @@ def sustain(rng: numpy.random.Generator) -> dict[str, float]:
             "l": varying.ravel(),
         }
     )
+    return frame, chances
+
+
+def sustain(rng: numpy.random.Generator) -> dict[str, float]:
+    """Two periods of treatment confounded by a time-varying covariate.
+
+    The panel is `regimes`'. A trial the product refuses for positivity
+    counts against it. Of trials 0..399, 27 were refused; in 25 every true
+    propensity lies inside the declared support and only the fitted ones,
+    at the extreme covariates, leave it: the product's check on fitted
+    propensities refuses, not the world
+    (`test_evidence_worlds.test_a_positivity_refusal_is_the_fit_not_the_world`).
+    """
+    frame, _ = regimes(rng)
     estimand = sequential.Estimand(
         name="sustained",
         subject="id",
@@ -517,41 +531,3 @@ def purity(rng: numpy.random.Generator) -> dict[str, float]:
     )
     low = association.dominance(recorded, classes, leakage.CERTIFIED, None)
     return {"covered": float(low <= truth)}
-
-
-def measure(
-    rng: numpy.random.Generator, family: str, name: str
-) -> dict[str, Any]:
-    """The bootstrap interval of a non-default metric, as `coverage.run`.
-
-    It runs under `coverage.prepare`'s scikit-learn settings inside a
-    context that restores the caller's.
-    """
-    seed = int(rng.integers(OFFSET, 2**31))
-    task = (
-        tasks.Task.REGRESSION
-        if family == "regression_rows"
-        else tasks.Task.BINARY
-    )
-    with sklearn.config_context():
-        coverage.prepare()
-        adapter = registry.Catalog.stock().get(
-            "ridge" if task is tasks.Task.REGRESSION else "logistic_regression"
-        )
-        features, target, _ = coverage.simulate(
-            family, rng, coverage.TRAIN_ROWS
-        )
-        model = preprocessing.instantiate(coverage.PLAN, adapter, task, seed)
-        model.fit(features, target)
-        features, target, _ = coverage.simulate(family, rng, coverage.TEST_ROWS)
-        metric = metrics.CATALOG.resolve(name, task)
-        inputs = diagnostics.Input(
-            model, features, target, task, metric, coverage.PLAN, seed
-        )
-        report = bootstrap.Uncertainty().compute(inputs)
-        interval = report[f"ci_{bootstrap.Uncertainty.confidence}"]
-        fresh, truth, _ = coverage.simulate(family, rng, coverage.FRESH_ROWS)
-        value = float(metric.score(model, fresh, truth, inputs.positive))
-    if interval is None:
-        return {}
-    return {"covered": float(interval[0] <= value <= interval[1])}

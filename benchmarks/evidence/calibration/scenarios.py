@@ -1,0 +1,495 @@
+"""The registry of C3 calibration scenarios and what it leaves out.
+
+`SCENARIOS` pairs every simulated world (`intervals`, `effects`,
+`resampling`, `worlds`) with the product surface it calls and the checks
+that judge its records. `NOT_MEASURED` names, by path, the product
+intervals and tests no scenario calibrates; while it names any, the row is
+`partial`. `LIMITS` names what is not a product surface.
+"""
+
+import functools
+
+from benchmarks.evidence import coverage
+from benchmarks.evidence import worlds
+from benchmarks.evidence.calibration import checks
+from benchmarks.evidence.calibration import effects
+from benchmarks.evidence.calibration import intervals
+from benchmarks.evidence.calibration import resampling
+from scmle.assurance.admissibility import leakage
+from scmle.causal.identification import rd
+from scmle.contracts import tasks
+from scmle.evaluation import confidence
+from scmle.evaluation import conformal
+from scmle.evaluation import parameter_estimation
+import scmle.evaluation.coverage
+
+EVALUATION = "scmle/evaluation/"
+CONFORMAL = EVALUATION + "conformal.py:ConformalCalibrator."
+ESTIMATION = EVALUATION + "parameter_estimation/estimate.py:infer"
+RD = "scmle/causal/identification/rd.py:estimate"
+SLICED = EVALUATION + "coverage.py:"
+IDENTIFICATION = "scmle/causal/identification/"
+OVERID = IDENTIFICATION + "overid.py:"
+LEAKAGE = "scmle/assurance/admissibility/leakage/"
+FLOOR = conformal.DEFAULT_COVERAGE - scmle.evaluation.coverage.SLICE_MARGIN
+HOLM = 1 - (1 - (1 - checks.LEVEL) / len(effects.GROUPS)) ** len(effects.GROUPS)
+BOOTSTRAP = EVALUATION + "bootstrap.py:Uncertainty.compute"
+DID = IDENTIFICATION + "did.py:"
+ESTIMATION_ROOT = EVALUATION + "parameter_estimation/"
+FDR = "scmle/assurance/ledger/online_fdr/rules.py:"
+MONITORS = "scmle/monitoring/sequential_tests.py:"
+SCREEN = "scmle/assurance/admissibility/screen/"
+# The bootstrap interval beyond `coverage.run`'s task defaults (binary ROC
+# AUC, RMSE): every other metric of the binary and regression tasks, every
+# multiclass metric (log loss is its default) and block resampling, as
+# (`resampling.WORLDS` key, metric name).
+METRICS = (
+    ("regression_rows", "mae"),
+    ("regression_rows", "r2"),
+    ("binary_rows", "log_loss"),
+    ("binary_rows", "accuracy"),
+    ("binary_rows", "pr_auc"),
+    ("binary_rows", "f1"),
+    ("binary_rows", "f1_macro"),
+    ("binary_rows", "balanced_accuracy"),
+    ("multiclass_rows", "log_loss"),
+    ("multiclass_rows", "roc_auc_ovr"),
+    ("multiclass_rows", "accuracy"),
+    ("multiclass_rows", "balanced_accuracy"),
+    ("multiclass_rows", "f1_macro"),
+    ("temporal_regression", "rmse"),
+    ("temporal_binary", "roc_auc"),
+)
+# Task types the bootstrap interval runs for (`diagnostics.EVERYTHING`)
+# that no `resampling.World` simulates.
+UNBOOTSTRAPPED = tuple(
+    task
+    for task in tasks.Task
+    if all(world.task is not task for world in resampling.WORLDS.values())
+)
+# The (task, metric) pairs a block-resampled world calibrates; the
+# percentile interval's coverage is metric-dependent, so every other metric
+# under blocks stays unmeasured.
+BLOCKED = tuple(
+    f"{'binary ' if resampling.WORLDS[world].task is tasks.Task.BINARY else ''}"
+    + metric
+    for world, metric in METRICS
+    if resampling.WORLDS[world].temporal
+)
+# Product intervals and tests no scenario calibrates, `path:name` and what;
+# while any is listed the row is `partial`, never `pass`.
+NOT_MEASURED: tuple[tuple[str, str], ...] = (
+    (
+        "scmle/evaluation/bootstrap.py:Uncertainty.compute",
+        (
+            "the metrics of the "
+            + ", ".join(task.value for task in UNBOOTSTRAPPED)
+            + " tasks; group resampling for any metric but binary roc_auc"
+            + "; block resampling for any metric but "
+            + " and ".join(BLOCKED)
+        ),
+    ),
+)
+# Not a product surface, so it never makes the row partial.
+LIMITS = ("real data: every scenario is simulated",)
+RULES = (
+    ("lond", "e-lond", "Lond"),
+    ("lord", "lord++", "Lord"),
+    ("saffron", "saffron", "Saffron"),
+)
+ANYTIME = 1 - worlds.ALPHA
+PROPENSITY: tuple[parameter_estimation.EstimatorKind, ...] = (
+    "ipw_ate",
+    "aipw_ate",
+)
+REGRESSION: tuple[parameter_estimation.EstimatorKind, ...] = (
+    "linear",
+    "logistic",
+)
+
+
+def judged(
+    name: str, nominal: float, location: str = ""
+) -> tuple[checks.Check, ...]:
+    """The size and rank checks of one reported p-value."""
+    return (
+        checks.Rate(f"{name}.rejected", nominal, 1, location),
+        checks.Uniform(f"{name}.rank", location),
+    )
+
+
+def null(nominal: float) -> tuple[checks.Check, ...]:
+    """The size and rank checks of a scenario's single test."""
+    return (checks.Rate("rejected", nominal, 1), checks.Uniform("rank"))
+
+
+SCENARIOS: tuple[checks.Scenario, ...] = (
+    *(
+        checks.Scenario(
+            f"bootstrap.{family}",
+            EVALUATION + "bootstrap.py:Uncertainty.compute",
+            functools.partial(resampling.resample, family=family),
+            (checks.Rate("covered", checks.LEVEL, -1),),
+        )
+        for family in coverage.FAMILIES
+    ),
+    checks.Scenario(
+        "conformal.regression",
+        CONFORMAL + "interval",
+        intervals.conform,
+        (
+            checks.Rate(
+                "covered",
+                intervals.attained(
+                    intervals.CALIBRATION, conformal.DEFAULT_COVERAGE
+                ),
+                -1,
+            ),
+            checks.Uniform("rank"),
+        ),
+    ),
+    checks.Scenario(
+        "conformal.sets",
+        CONFORMAL + "sets",
+        intervals.classify,
+        (
+            checks.Rate(
+                "covered",
+                intervals.attained(
+                    intervals.CALIBRATION, conformal.DEFAULT_COVERAGE
+                ),
+                -1,
+            ),
+            checks.Rate(
+                "conditional",
+                intervals.mondrian(),
+                -1,
+                CONFORMAL + "class_margins",
+            ),
+            checks.Uniform("rank"),
+        ),
+    ),
+    checks.Scenario(
+        "conformal.weighted",
+        CONFORMAL + "reweight",
+        intervals.reweight,
+        (checks.Rate("covered", conformal.DEFAULT_COVERAGE, -1),),
+    ),
+    checks.Scenario(
+        "conformal.cvplus",
+        EVALUATION + "cv_plus.py:Ensemble.interval",
+        intervals.crossfit,
+        (checks.Rate("covered", conformal.DEFAULT_COVERAGE, -1),),
+    ),
+    checks.Scenario(
+        "validation.interval",
+        EVALUATION + "confidence.py:bound",
+        intervals.validate,
+        (checks.Rate("covered", confidence.LEVEL, -1),),
+    ),
+    checks.Scenario(
+        "rd.effect",
+        RD,
+        effects.jump,
+        (
+            checks.Rate("covered", checks.LEVEL, -1),
+            *judged(
+                "balance", 1 - checks.LEVEL, RD + " (balance, discontinuity)"
+            ),
+            *judged("left", 1 - checks.LEVEL, RD + " (placebos, falsify)"),
+            *judged("right", 1 - checks.LEVEL, RD + " (placebos, falsify)"),
+            *judged(
+                "density", 1 - checks.LEVEL, RD + " (density_p, binomtest)"
+            ),
+        ),
+    ),
+    checks.Scenario(
+        "did.effect",
+        "scmle/causal/identification/did.py:estimate",
+        effects.adopt,
+        (
+            checks.Rate("covered", checks.LEVEL, -1),
+            *judged(
+                "pretrend",
+                1 - checks.LEVEL,
+                "scmle/causal/identification/did.py:pretest",
+            ),
+        ),
+    ),
+    checks.Scenario(
+        "aipw.frozen",
+        IDENTIFICATION + "aipw.py:estimate",
+        effects.augment,
+        (
+            checks.Rate("covered", checks.LEVEL, -1),
+            checks.Rate("treated.covered", checks.LEVEL, -1),
+        ),
+    ),
+    checks.Scenario(
+        "iv.strong",
+        IDENTIFICATION + "iv.py:estimate",
+        functools.partial(effects.identify, strength=effects.STRONG),
+        (
+            checks.Rate("covered", checks.LEVEL, -1),
+            checks.Rate("wald.covered", checks.LEVEL, -1),
+            checks.Rate(
+                "anderson.covered",
+                checks.LEVEL,
+                -1,
+                IDENTIFICATION + "iv.py:anderson_rubin",
+            ),
+        ),
+    ),
+    checks.Scenario(
+        "iv.weak",
+        IDENTIFICATION + "iv.py:estimate",
+        functools.partial(effects.identify, strength=effects.WEAK),
+        (
+            checks.Rate("covered", checks.LEVEL, -1),
+            checks.Rate(
+                "anderson.covered",
+                checks.LEVEL,
+                -1,
+                IDENTIFICATION + "iv.py:anderson_rubin",
+            ),
+        ),
+    ),
+    checks.Scenario(
+        "overid.valid",
+        OVERID + "sargan",
+        effects.overidentify,
+        (
+            *judged("sargan", 1 - checks.LEVEL, OVERID + "sargan"),
+            *judged("hansen", 1 - checks.LEVEL, OVERID + "hansen_j"),
+        ),
+    ),
+    checks.Scenario(
+        "synth.placebo",
+        IDENTIFICATION + "synth.py:estimate",
+        effects.donate,
+        null(1 - checks.LEVEL),
+    ),
+    checks.Scenario(
+        "randomized.effect",
+        "scmle/causal/identification/run/adjustment.py:Experiment.estimate",
+        effects.randomize,
+        (checks.Rate("covered", checks.LEVEL, -1),),
+    ),
+    checks.Scenario(
+        "subgroups.null",
+        "scmle/causal/identification/run/strata.py:stratify",
+        effects.divide,
+        (
+            checks.Rate("rejected", HOLM, 1),
+            checks.Rate("covered", checks.LEVEL, -1),
+            checks.Uniform("rank"),
+        ),
+    ),
+    *(
+        checks.Scenario(
+            f"{kind.removesuffix('_ate')}.effect",
+            f"{ESTIMATION} ({kind})",
+            functools.partial(
+                effects.weigh, estimator=kind, effect=effects.EFFECT
+            ),
+            (checks.Rate("covered", checks.LEVEL, -1),),
+        )
+        for kind in PROPENSITY
+    ),
+    *(
+        checks.Scenario(
+            f"{kind.removesuffix('_ate')}.null",
+            f"{ESTIMATION} ({kind})",
+            functools.partial(effects.weigh, estimator=kind, effect=0.0),
+            null(1 - checks.LEVEL),
+        )
+        for kind in PROPENSITY
+    ),
+    *(
+        checks.Scenario(
+            f"{kind}.slopes",
+            f"{ESTIMATION} ({kind})",
+            functools.partial(effects.fit, estimator=kind),
+            (checks.Rate("covered", checks.LEVEL, -1), *null(1 - checks.LEVEL)),
+        )
+        for kind in REGRESSION
+    ),
+    checks.Scenario(
+        "bayesian.prior",
+        f"{ESTIMATION} (bayesian_linear)",
+        effects.sample,
+        (checks.Rate("covered", checks.LEVEL, -1),),
+    ),
+    checks.Scenario(
+        "leakage.skill",
+        LEAKAGE + "__init__.py:probe",
+        functools.partial(intervals.probe, grouped=False),
+        null(leakage.CERTIFIED.alpha),
+    ),
+    checks.Scenario(
+        "leakage.grouped",
+        LEAKAGE + "__init__.py:probe",
+        functools.partial(intervals.probe, grouped=True),
+        null(leakage.CERTIFIED.alpha),
+    ),
+    checks.Scenario(
+        "leakage.missingness",
+        LEAKAGE + "missingness.py:missingness_test",
+        intervals.gap,
+        null(leakage.CERTIFIED.alpha),
+    ),
+    checks.Scenario(
+        "screen.null",
+        "scmle/assurance/admissibility/screen/__init__.py:screen",
+        intervals.scan,
+        (checks.Rate("rejected", leakage.CERTIFIED.alpha, 1),),
+    ),
+    *(
+        checks.Scenario(
+            f"slices.{name}",
+            SLICED + "stratify",
+            functools.partial(
+                intervals.partition, conformed=name == "conformal"
+            ),
+            (
+                checks.Rate(
+                    "coverage.flagged",
+                    intervals.holm(
+                        intervals.SLICE_ROWS,
+                        conformal.DEFAULT_COVERAGE,
+                        intervals.SLICES,
+                    ),
+                    1,
+                ),
+                checks.Rate(
+                    "floor.flagged",
+                    intervals.holm(
+                        intervals.SLICE_ROWS, FLOOR, intervals.SLICES
+                    ),
+                    1,
+                    SLICED + "undercovered",
+                ),
+            ),
+        )
+        for name in ("boundary", "conformal")
+    ),
+    *(
+        checks.Scenario(
+            f"bootstrap.{world}.{name}",
+            f"{BOOTSTRAP} ({name}, {world})",
+            functools.partial(resampling.measure, world=world, name=name),
+            (checks.Rate("covered", checks.LEVEL, -1),),
+        )
+        for world, name in METRICS
+    ),
+    checks.Scenario(
+        "did.study",
+        DID + "study",
+        worlds.effects,
+        (
+            checks.Rate("event.covered", checks.LEVEL, -1),
+            *judged("joint", 1 - checks.LEVEL),
+        ),
+    ),
+    checks.Scenario(
+        "did.magnitudes",
+        DID + "Estimate.sensitivity",
+        worlds.drift,
+        (checks.Rate("covered", checks.LEVEL, -1, exact=False),),
+    ),
+    checks.Scenario(
+        "rd.bandwidths",
+        IDENTIFICATION + "rd.py:falsify",
+        worlds.bandwidths,
+        tuple(
+            checks.Rate(f"{multiple}.covered", checks.LEVEL, -1)
+            for multiple in rd.SENSITIVITY_MULTIPLES
+        ),
+    ),
+    checks.Scenario(
+        "hierarchical.slopes",
+        ESTIMATION_ROOT + "hierarchical.py:nest",
+        worlds.nest,
+        (checks.Rate("covered", checks.LEVEL, -1), *null(1 - checks.LEVEL)),
+    ),
+    checks.Scenario(
+        "continuous.dose",
+        ESTIMATION_ROOT + "continuous.py:reweight",
+        worlds.dose,
+        (checks.Rate("covered", checks.LEVEL, -1),),
+    ),
+    checks.Scenario(
+        "sequential.contrast",
+        EVALUATION + "sequential/estimator.py:Estimator",
+        worlds.sustain,
+        (checks.Rate("covered", checks.LEVEL, -1),),
+    ),
+    *(
+        checks.Scenario(
+            f"fdr.{name}",
+            FDR + kind,
+            functools.partial(worlds.discover, rule=rule),
+            (
+                checks.Rate(
+                    "false",
+                    float(worlds.RATE),
+                    1,
+                    exact=False,
+                ),
+            ),
+        )
+        for name, rule, kind in RULES
+    ),
+    checks.Scenario(
+        "monitor.betting",
+        MONITORS + "Betting",
+        worlds.bet,
+        (checks.Rate("rejected", worlds.ALPHA, 1, exact=False),),
+    ),
+    checks.Scenario(
+        "monitor.mixture",
+        MONITORS + "Mixture",
+        worlds.mix,
+        (checks.Rate("rejected", worlds.ALPHA, 1, exact=False),),
+    ),
+    checks.Scenario(
+        "monitor.sequence",
+        MONITORS + "Confidence",
+        worlds.sequence,
+        (checks.Rate("covered", ANYTIME, -1, exact=False),),
+    ),
+    checks.Scenario(
+        "monitor.comparison",
+        MONITORS + "Comparison",
+        worlds.compare,
+        (checks.Rate("rejected", worlds.ALPHA, 1, exact=False),),
+    ),
+    checks.Scenario(
+        "anytime.bound",
+        "scmle/decision/anytime.py:bound",
+        worlds.bound,
+        (checks.Rate("covered", ANYTIME, -1, exact=False),),
+    ),
+    checks.Scenario(
+        "leakage.conditional",
+        LEAKAGE + "__init__.py:condition",
+        worlds.condition,
+        null(leakage.CERTIFIED.alpha),
+    ),
+    checks.Scenario(
+        "screen.skill",
+        SCREEN + "fitting.py:temper",
+        worlds.temper,
+        (checks.Rate("covered", leakage.CERTIFIED.confidence, -1),),
+    ),
+    checks.Scenario(
+        "screen.purity",
+        SCREEN + "association.py:dominance",
+        worlds.purity,
+        (
+            checks.Rate(
+                "covered", leakage.CERTIFIED.confidence, -1, exact=False
+            ),
+        ),
+    ),
+)

@@ -1,14 +1,18 @@
 """The simulated worlds of the C3 calibration scenarios."""
 
+import zlib
+
 import numpy
 import pandas
 import pytest
 
+from benchmarks.evidence import calibration
 from benchmarks.evidence import worlds
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility.screen import fitting
 from scmle.assurance.admissibility.screen import settings
 from scmle.contracts import errors
+from scmle.evaluation import sequential
 
 # Fresh rows of the Monte Carlo check of `worlds.skill`. The squared error
 # of a row has standard deviation about sqrt(2) (unit Gaussian noise
@@ -91,3 +95,28 @@ def test_a_changed_screen_basis_stops_the_skill_truth(
     )
     with pytest.raises(errors.BlockedError):
         worlds.skill(problem, x)
+
+
+# A trial of `sequential.contrast` the product refuses for positivity
+# (found among trials 0..399, of which 27 were refused).
+REFUSED = 37
+
+
+def test_a_positivity_refusal_is_the_fit_not_the_world() -> None:
+    # The product refuses the trial on its fitted propensities ...
+    found = calibration.run("sequential.contrast", REFUSED)
+    assert "violates declared positivity support" in found["error"]
+    # ... while every true propensity of that world lies well inside the
+    # declared support [clip, 1 - clip].
+    clip = sequential.Config().clip
+    seed = [REFUSED, zlib.crc32(b"sequential.contrast"), calibration.STREAM]
+    chances = worlds.regimes(numpy.random.default_rng(seed))[1]
+    assert chances.min() > 2 * clip
+    assert chances.max() < 1 - 2 * clip
+
+
+def test_the_regimes_panel_is_the_sustained_world() -> None:
+    frame, chances = worlds.regimes(numpy.random.default_rng(0))
+    assert len(frame) == 2 * worlds.SUBJECTS
+    assert chances.shape == (worlds.SUBJECTS, 2)
+    assert set(frame["a"].unique()) <= {0.0, 1.0}
