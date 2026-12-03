@@ -1,0 +1,298 @@
+# Rename map, phase 6 close (plan/stage_b/waves.md 3.6), lane "pipeline":
+# scmle/pipeline, scmle/runtime, scmle/workflow, scmle/operations,
+# scmle/monitoring.
+#
+# One `dotted.old.name = "new"` entry per definition; a method or
+# attribute is listed once for its overriding family (rename.py
+# renames every override). Previewed, never applied here, with
+#     uv run python scripts/rename.py close_lanepipeline --dry-run
+# The [review] table lists the compound names this lane keeps, with
+# candidates and the reason; rename.py reads only the top-level
+# entries (read() drops [review]). A candidate equal to the old name
+# means keeping it. The trailing comment block lists the names that
+# are not mapped because no single word would lower a count, or a
+# record layer owns them.
+#
+# This map re-examines every name scripts/renames/pipeline.toml (lane
+# 3.3) held back. Lane 3.3 kept every dataclass field as "a stored
+# key"; a field is kept here only when its name really is written or
+# read by spelling (dataclasses.asdict, a TypedDict key, a KEYS
+# migration, getattr over a string list, a monkeypatch by name). A
+# field written through an explicit dict (`"local_limits":
+# f.local_limits`) is renamed: the written key stays, only the
+# attribute changes.
+#
+# Hand edits the apply needs (sites rename.py cannot resolve, all in
+# string literals):
+# - tests/unit/test_continuous_evaluation.py:155,159,160 pass
+#   `policy={"min_outcomes": ...}` / `{"max_age_days": ...}` through
+#   `Policy(**...)`: spell them `outcomes` / `staleness`.
+# - scmle/operations/continuous/policies.py:59,62 error messages name
+#   `min_outcomes`, `cooldown_batches`, `max_age_days`: respell them.
+# - tests/unit/test_unit_stagemade.py:267 monkeypatches
+#   `"enforce_leakage_policy"` by name: spell it `"enforce"`.
+# - gates.toml:35 `site = "...screening:Screening.enforce_leakage_policy"`
+#   is a `module:name` string rename.py rewrites; confirm the gate
+#   check still resolves the site after the apply.
+# - scmle/operations/spool.py: rename.py rewrites the constructor
+#   keyword `batch_size=` to `size=` at every call
+#   (scmle/rehearsal/faults/outages.py:132,139,
+#   tests/unit/test_fault_catalogue.py:178,186,204,226) but not the
+#   `__init__` parameter itself: rename the parameter `batch_size` to
+#   `size` in `Spool.__init__` (lines 46, 56, 61, 62, 65) in the same
+#   commit, or every call raises TypeError.
+# - tests/unit/test_lifecycle_extras.py:169,187,188,205 read
+#   `outcome.rolled_back` / `outcome.restored_version` on a receiver
+#   mypy cannot type (review lines of the dry run): spell them
+#   `reverted` / `restored`.
+# - scmle/monitoring/monitor.py:53 becomes "`high` at or above `high`":
+#   reword it ("at or above the `high` threshold").
+# - unresolved docstring citations to respell by hand:
+#   scmle/monitoring/monitor.py:233 (`high_drift_feature_share`),
+#   :308 (`unseen_category_rate`), :479 (`min_labeled_rows`,
+#   `performance_tolerance`), :543 (`performance_tolerance`);
+#   scmle/operations/signals.py:148 (`psi_high`, `unseen_category_rate`);
+#   scmle/pipeline/profiler.py:319 and docs/LEAKAGE.md
+#   (`leakage_screen`); benchmarks/evidence/leakage.py:1
+#   (`Profiler.leakage_screen`, `Profiling.enforce_leakage_policy`);
+#   docs/API_STABILITY.md and scmle/assurance/coverage_confirm.py:1
+#   (`coverage_on_confirmation`); scmle/workflow/schedule.py:1-9 and
+#   docs/ORCHESTRATION.md (`start_epoch`, `catch_up`, `max_catch_up`)
+#   and the message at scmle/workflow/definition.py:227. The written
+#   schedule keys (`interval_seconds` ... in `Workflow.layout`) stay.
+#   The `min_rows` citations the dry run
+#   lists outside scmle/operations/lifecycle.py, and the
+#   `coverage_on_confirmation` key in docs/RECORD_KEYS.md and
+#   scmle/assurance/charter/uncertainty.py:49, name other definitions
+#   or a stored key and stay.
+# - tests/fixtures/public_api.json: regenerate the signature hashes of
+#   the classes whose fields change (Schedule, Thresholds, Policy,
+#   Cadence, Trigger, Outcome, Verdict, Fault, Plan, Spool) and the
+#   renamed public functions.
+
+"scmle.monitoring.labels.is_matured" = "matured"
+"scmle.monitoring.monitor.Thresholds.high_drift_feature_share" = "breadth"
+"scmle.monitoring.monitor.Thresholds.min_labeled_rows" = "labels"
+"scmle.monitoring.monitor.Thresholds.performance_tolerance" = "tolerance"
+"scmle.monitoring.monitor.Thresholds.psi_high" = "high"
+"scmle.monitoring.monitor.Thresholds.psi_moderate" = "moderate"
+"scmle.monitoring.monitor.Thresholds.unseen_category_rate" = "unseen"
+"scmle.operations.continuous.policies.Policy.cooldown_batches" = "cooldown"
+"scmle.operations.continuous.policies.Policy.max_age_days" = "staleness"
+"scmle.operations.continuous.policies.Policy.min_outcomes" = "outcomes"
+"scmle.operations.lifecycle.Cadence.cooldown_rows" = "cooldown"
+"scmle.operations.lifecycle.Cadence.min_rows" = "rows"
+"scmle.operations.lifecycle.Outcome.restored_version" = "restored"
+"scmle.operations.lifecycle.Outcome.rolled_back" = "reverted"
+"scmle.operations.lifecycle.Trigger.min_rows" = "rows"
+"scmle.operations.lifecycle.Verdict.promoted_version" = "promoted"
+"scmle.operations.recovery.Fault.cloud_needs" = "requirements"
+"scmle.operations.recovery.Fault.local_limits" = "caveats"
+"scmle.operations.spool.Spool.batch_size" = "size"
+"scmle.pipeline.inspection.Inspection.leakage_screen" = "screen"
+"scmle.pipeline.kinds.experimental_tabular_capability" = "preview"
+"scmle.pipeline.modality_lifecycle.containers.Cancellation.is_cancelled" = "cancelled"
+"scmle.pipeline.modality_lifecycle.plans.Plan.package_target" = "package"
+"scmle.pipeline.modality_lifecycle.plans.Plan.report_target" = "report"
+"scmle.pipeline.stages.exploration.coverage_on_confirmation" = "confirmatory"
+"scmle.pipeline.stages.screening.Screening.enforce_leakage_policy" = "enforce"
+"scmle.runtime.resource_observation.observe_memory_gb" = "memory"
+"scmle.workflow.definition.Schedule.catch_up" = "backfill"
+"scmle.workflow.definition.Schedule.interval_seconds" = "interval"
+"scmle.workflow.definition.Schedule.max_catch_up" = "burst"
+"scmle.workflow.definition.Schedule.start_epoch" = "start"
+
+[review]
+"scmle.monitoring.abtest.Comparison.control_rows" = ["rows", "control_rows"]  # written through `KEYS.upgrade(dataclasses.asdict(self))`: the KEYS migration maps the field name `control_rows` to `rows.control`; renaming the field needs the migration's string keys changed with it
+"scmle.monitoring.abtest.Comparison.control_score" = ["score", "control_score"]  # written through `KEYS.upgrade(dataclasses.asdict(self))`: the KEYS migration maps the field name to `scores.control`; renaming the field needs the migration's string keys changed with it
+"scmle.monitoring.abtest.Comparison.treatment_rows" = ["rows", "treatment_rows"]  # written through `KEYS.upgrade(dataclasses.asdict(self))`: the KEYS migration maps the field name to `rows.treatment`; renaming the field needs the migration's string keys changed with it
+"scmle.monitoring.abtest.Comparison.treatment_score" = ["score", "treatment_score"]  # written through `KEYS.upgrade(dataclasses.asdict(self))`: the KEYS migration maps the field name to `scores.treatment`; renaming the field needs the migration's string keys changed with it
+"scmle.monitoring.events.Outcome.event_id" = ["event", "event_id"]  # the prediction log appends `dataclasses.asdict(event)` (events.py:382): the field name is the written key, and old logs are read by it
+"scmle.monitoring.events.Served.event_id" = ["identifier", "event_id"]  # the prediction log appends `dataclasses.asdict(event)` (events.py:235): the field name is the written key, and old logs are read by it
+"scmle.monitoring.events.Served.model_version" = ["version", "model_version"]  # the prediction log appends `dataclasses.asdict(event)` (events.py:235): the field name is the written key, and old logs are read by it
+"scmle.monitoring.labels.Mechanism.AUDIT_SLICE" = ["AUDIT", "AUDIT_SLICE"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+"scmle.monitoring.labels.Mechanism.LOGGED_PROPENSITY" = ["LOGGED", "LOGGED_PROPENSITY"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+"scmle.monitoring.labels.Uniformity.p_value" = ["value", "p_value"]  # `p_value` is the statistical symbol, kept like the stored `p_value` key (docs/RECORD_KEYS.md); no one word names it
+"scmle.monitoring.monitor.Drift.output_psi" = ["psi", "output_psi"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key; one word also collides with the per-feature `psi` once nested
+"scmle.monitoring.monitor.Drift.output_raw_psi" = ["raw", "output_raw_psi"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
+"scmle.monitoring.monitor.Drift.output_status" = ["status", "output_status"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
+"scmle.monitoring.monitor.FeatureDrift" = ["Shift", "FeatureDrift"]  # one of a parallel pair in one module (`Drift` for the batch, `FeatureDrift` per column); `Shift` reads as a synonym of `Drift`, so one word loses which is which without a module split
+"scmle.monitoring.monitor.FeatureDrift.missing_rate" = ["missing", "missing_rate"]  # written by `Assessment.to_dict` through `dataclasses.asdict`; also a current/reference pair with `reference_missing_rate`
+"scmle.monitoring.monitor.FeatureDrift.raw_psi" = ["raw", "raw_psi"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
+"scmle.monitoring.monitor.FeatureDrift.reference_missing_rate" = ["reference", "reference_missing_rate"]  # written by `Assessment.to_dict` through `dataclasses.asdict`; also a current/reference pair with `missing_rate`
+"scmle.monitoring.monitor.FeatureDrift.unseen_rate" = ["unseen", "unseen_rate"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
+"scmle.monitoring.monitor.Performance.labeled_fraction" = ["coverage", "labeled_fraction"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
+"scmle.monitoring.monitor.Performance.labeled_rows" = ["labeled", "labeled_rows"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
+"scmle.monitoring.monitor.Performance.reference_metrics" = ["baseline", "reference_metrics"]  # written by `Assessment.to_dict` through `dataclasses.asdict`: the field name is the written key
+"scmle.monitoring.sequential_tests.Betting.e_value" = ["evidence", "e_value"]  # an e-value; e-values keep their statistical symbol like the stored `p_value` key (docs/RECORD_KEYS.md)
+"scmle.monitoring.sequential_tests.Comparison.e_value" = ["evidence", "e_value"]  # an e-value; e-values keep their statistical symbol like the stored `p_value` key (docs/RECORD_KEYS.md)
+"scmle.monitoring.sequential_tests.Mixture.e_value" = ["evidence", "e_value"]  # an e-value; e-values keep their statistical symbol like the stored `p_value` key (docs/RECORD_KEYS.md)
+"scmle.monitoring.slo.Status.INSUFFICIENT_DATA" = ["INSUFFICIENT", "INSUFFICIENT_DATA"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+"scmle.operations.classify.Verdict.DATA_QUALITY" = ["QUALITY", "DATA_QUALITY"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+"scmle.operations.classify.Verdict.MODEL_PERFORMANCE" = ["PERFORMANCE", "MODEL_PERFORMANCE"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+"scmle.operations.cost.Rates.gib_second" = ["memory", "gib_second"]  # written through `dataclasses.asdict(rates)` (cost.py:193) and validated by `getattr(self, name)` over a string tuple (cost.py:50)
+"scmle.operations.cost.Rates.per_gb_egress" = ["egress", "per_gb_egress"]  # written through `dataclasses.asdict(rates)` (cost.py:193) and validated by `getattr(self, name)` over a string tuple (cost.py:50)
+"scmle.operations.cost.Rates.per_thousand_requests" = ["requests", "per_thousand_requests"]  # written through `dataclasses.asdict(rates)` (cost.py:193) and validated by `getattr(self, name)` over a string tuple (cost.py:50)
+"scmle.operations.cost.Rates.vcpu_second" = ["cpu", "vcpu_second"]  # written through `dataclasses.asdict(rates)` (cost.py:193) and validated by `getattr(self, name)` over a string tuple (cost.py:50)
+"scmle.operations.cost.Usage.egress_gb" = ["egress", "egress_gb"]  # validated by `getattr(self, name)` over a string tuple (cost.py:91), which rename.py cannot follow; renames with that tuple by hand
+"scmle.operations.cost.Usage.gib_seconds" = ["memory", "gib_seconds"]  # validated by `getattr(self, name)` over a string tuple (cost.py:91), which rename.py cannot follow; renames with that tuple by hand
+"scmle.operations.cost.Usage.vcpu_seconds" = ["cpu", "vcpu_seconds"]  # validated by `getattr(self, name)` over a string tuple (cost.py:91), which rename.py cannot follow; renames with that tuple by hand
+"scmle.operations.recovery.Objective.rpo_lost" = ["lost", "rpo_lost"]  # written through `dataclasses.asdict(o)` (recovery.py:636); RPO and RTO are standard acronyms and one word loses which objective it is
+"scmle.operations.recovery.Objective.rpo_unit" = ["unit", "rpo_unit"]  # written through `dataclasses.asdict(o)` (recovery.py:636); RPO and RTO are standard acronyms and one word loses which objective it is
+"scmle.operations.recovery.Objective.rto_seconds" = ["rto", "rto_seconds"]  # written through `dataclasses.asdict(o)` (recovery.py:636); RPO and RTO are standard acronyms and one word loses which objective it is
+"scmle.operations.signals.Category.DATA_QUALITY" = ["QUALITY", "DATA_QUALITY"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+"scmle.operations.signals.Category.MODEL_PERFORMANCE" = ["PERFORMANCE", "MODEL_PERFORMANCE"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+"scmle.operations.signals.Status.INSUFFICIENT_DATA" = ["INSUFFICIENT", "INSUFFICIENT_DATA"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+"scmle.pipeline.journal.Journal.write_text" = ["text", "write_text"]  # the text twin of `write` (JSON); one word collides with it or loses the format
+"scmle.pipeline.modality_lifecycle.checkpoints.Checkpoint.schema_version" = ["version", "schema_version"]  # stored key `schema_version` kept its name on purpose (docs/RECORD_KEYS.md); the attribute follows it
+"scmle.pipeline.modality_lifecycle.containers.Batch.feature_names" = ["names", "feature_names"]  # set by string in `object.__setattr__(self, "feature_names", ...)` on a slots dataclass (containers.py:94), which rename.py cannot follow; renaming without that edit raises AttributeError
+"scmle.pipeline.modality_lifecycle.containers.Batch.sample_ids" = ["identifiers", "sample_ids"]  # set by string in `object.__setattr__(self, "sample_ids", ...)` on a slots dataclass (containers.py:93), and `sample_ids` is a written key in steps.py:377
+"scmle.pipeline.modality_lifecycle.containers.Package.model_sha256" = ["sha256", "model_sha256"]  # stored as the nested key `digests.model` through the KEYS migration (docs/RECORD_KEYS.md); the migration's string keys must change with it
+"scmle.pipeline.modality_lifecycle.containers.Package.schema_version" = ["version", "schema_version"]  # stored key `schema_version` kept its name on purpose (docs/RECORD_KEYS.md); the attribute follows it
+"scmle.pipeline.modality_lifecycle.curators.Curation.schema_version" = ["version", "schema_version"]  # stored key `schema_version` kept its name on purpose (docs/RECORD_KEYS.md); the attribute follows it
+"scmle.pipeline.modality_lifecycle.plans.Plan.report_preexisting" = ["existed", "report_preexisting"]  # the report half of a preexisting pair (`preexisting` is the package's); one word loses which output it is about
+"scmle.pipeline.modality_lifecycle.preparers.audio.Span.end_seconds" = ["end", "end_seconds"]  # a TypedDict key: the attribute is the written explanation key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.audio.Span.frames_observed" = ["observed", "frames_observed"]  # a TypedDict key: the attribute is the written explanation key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.audio.Span.score_delta_from_full" = ["delta", "score_delta_from_full"]  # a TypedDict key shared by the audio, video, graph, geospatial and document explanation records; the attribute is the written key
+"scmle.pipeline.modality_lifecycle.preparers.audio.Span.start_frame" = ["frame", "start_frame"]  # a TypedDict key: the attribute is the written explanation key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.audio.Span.start_seconds" = ["start", "start_seconds"]  # a TypedDict key: the attribute is the written explanation key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.raster.Nodata.declared_values" = ["declared", "declared_values"]  # a TypedDict key of the raster survey: the attribute is the written key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.raster.Nodata.fraction_max" = ["highest", "fraction_max"]  # a TypedDict key of the raster survey: the attribute is the written key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.raster.Nodata.fraction_min" = ["lowest", "fraction_min"]  # a TypedDict key of the raster survey: the attribute is the written key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.raster.Pixels.max_pixels" = ["limit", "max_pixels"]  # a TypedDict key of the raster survey: the attribute is the written key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.raster.Pixels.measured_nodata_fraction" = ["nodata", "measured_nodata_fraction"]  # a TypedDict key of the raster survey: the attribute is the written key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.raster.Survey.label_counts" = ["labels", "label_counts"]  # a TypedDict key of the raster survey: the attribute is the written key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.raster.Survey.total_bytes" = ["size", "total_bytes"]  # a TypedDict key of the raster survey: the attribute is the written key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.raster.Survey.transform_lengths" = ["transforms", "transform_lengths"]  # a TypedDict key of the raster survey: the attribute is the written key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.raster.Window.pixel_window" = ["pixels", "pixel_window"]  # a TypedDict key: the attribute is the written explanation key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.raster.Window.score_delta" = ["delta", "score_delta"]  # a TypedDict key: the attribute is the written explanation key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.raster.Window.spatial_bounds" = ["bounds", "spatial_bounds"]  # a TypedDict key: the attribute is the written explanation key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.video.Blank.frame_index" = ["frame", "frame_index"]  # a TypedDict key: the attribute is the written explanation key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.video.Blank.score_delta_from_full" = ["delta", "score_delta_from_full"]  # a TypedDict key shared by the audio, video, graph, geospatial and document explanation records; the attribute is the written key
+"scmle.pipeline.modality_lifecycle.preparers.video.Blank.time_seconds" = ["moment", "time_seconds"]  # a TypedDict key: the attribute is the written explanation key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.video.Slot.frame_index" = ["frame", "frame_index"]  # a TypedDict key: the attribute is the written explanation key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.video.Slot.score_delta" = ["delta", "score_delta"]  # a TypedDict key: the attribute is the written explanation key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.preparers.video.Slot.time_seconds" = ["moment", "time_seconds"]  # a TypedDict key: the attribute is the written explanation key, built from string literals rename.py does not rewrite
+"scmle.pipeline.modality_lifecycle.reporting.Record.schema_version" = ["version", "schema_version"]  # stored key `schema_version` kept its name on purpose (docs/RECORD_KEYS.md); the attribute follows it
+"scmle.runtime.limits.ps_table" = ["table", "ps_table"]  # process tables by tool (`ps`, `psutil`, `tabulate` for /proc); the tool name is the distinction, and one word loses which source it reads
+"scmle.runtime.limits.psutil_table" = ["table", "psutil_table"]  # process tables by tool (`ps`, `psutil`, `tabulate` for /proc); the tool name is the distinction and `psutil` is a library name
+"scmle.runtime.resource_observation.observe_windows_memory_gb" = ["memory", "observe_windows_memory_gb"]  # the Windows fallback of `observe_memory_gb` (mapped to `memory` here); no single word tells the platform apart from its POSIX twin
+"scmle.runtime.retry.Retries.base_delay_seconds" = ["base", "base_delay_seconds"]  # stored as the nested key `delays.base` through the KEYS migration (docs/RECORD_KEYS.md); the migration's string keys must change with it
+"scmle.runtime.retry.Retries.max_delay_seconds" = ["cap", "max_delay_seconds"]  # stored as the nested key `delays.cap` through the KEYS migration (docs/RECORD_KEYS.md); the migration's string keys must change with it
+"scmle.workflow.definition.Backfill.LATEST_ONLY" = ["LATEST", "LATEST_ONLY"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+"scmle.workflow.definition.Backfill.RUN_ALL" = ["ALL", "RUN_ALL"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+"scmle.workflow.definition.Kind.BATCH_PREDICT" = ["BATCH", "BATCH_PREDICT"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+"scmle.workflow.executor.status.Progress.BUDGET_STOPPED" = ["STOPPED", "BUDGET_STOPPED"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+"scmle.workflow.executor.status.Progress.WAITING_APPROVAL" = ["WAITING", "WAITING_APPROVAL"]  # all-caps enum member: structure.compound counts every all-caps name as compound, so a one-word caps name lowers no count
+
+# Not mapped: no one-word spelling lowers a count, or a record layer owns it.
+# scmle.monitoring.abtest.Comparison.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.alerts.Alert.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.alerts.Delivery.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.incidents.Incident.from_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.incidents.Incident.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.monitor.Assessment.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.observability.Evaluation.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.sequential_tests.Betting.from_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.sequential_tests.Betting.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.sequential_tests.Comparison.from_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.sequential_tests.Comparison.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.sequential_tests.Mixture.from_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.sequential_tests.Mixture.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.sequential_tests.Tripwire.from_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.sequential_tests.Tripwire.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.slo.Assessment.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.slo.Slo.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.operations.classify.Classification.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.operations.continuous.evaluation.Replacement.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.operations.continuous.policies.Decision.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.operations.controller.Tick.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.operations.notify.Delivery.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.operations.recovery.Measurement.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.operations.recovery.Outcome.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.operations.respond.Response.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.operations.signals.Signal.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.pipeline.modality_lifecycle.checkpoints.Checkpoint.from_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.pipeline.modality_lifecycle.checkpoints.Checkpoint.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.pipeline.modality_lifecycle.containers.Package.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.pipeline.modality_lifecycle.curators.Curation.from_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.pipeline.modality_lifecycle.curators.Curation.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.pipeline.modality_lifecycle.reporting.Record.from_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.pipeline.modality_lifecycle.reporting.Record.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.pipeline.recommendations.Recommendation.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.runtime.resource_observation.Observation.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.runtime.retry.Retries.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.workflow.definition.Step.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.workflow.definition.Workflow.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.workflow.schedule.Tick.to_dict: record layer: phase 5 replaces it (phase6_seams 1.8)
+# scmle.monitoring.abtest.Comparison.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.alerts.Alert.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.alerts.Delivery.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.incidents.Phase.ACKNOWLEDGED: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.incidents.Phase.OPEN: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.incidents.Phase.RESOLVED: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.labels.Mechanism.COMPLETE: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.labels.Mechanism.UNVERIFIED: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.observability.Evaluation.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.slo.Assessment.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.slo.Slo.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.slo.Status.BREACHED: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.slo.Status.INVALID: one word: structure.compound counts every all-caps name as compound
+# scmle.monitoring.slo.Status.PASS: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.classify.Verdict.INDETERMINATE: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.classify.Verdict.INFRASTRUCTURE: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.classify.Verdict.MIXED: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.classify.Verdict.NONE: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.continuous.policies.Decision.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.metrics.Instrumentation.CPU: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.metrics.Instrumentation.DURATION: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.metrics.Instrumentation.MEMORY: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.metrics.Instrumentation.REQUESTS: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.notify.Delivery.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.recovery.Measurement.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.recovery.Outcome.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.respond.Response.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.signals.Category.INFRASTRUCTURE: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.signals.Status.BREACHED: one word: structure.compound counts every all-caps name as compound
+# scmle.operations.signals.Status.OK: one word: structure.compound counts every all-caps name as compound
+# scmle.pipeline.modality_lifecycle.containers.Package.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.plugins.Kind.DETECTORS: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.plugins.Kind.ESTIMATORS: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.plugins.Kind.METRICS: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.plugins.Kind.READERS: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.plugins.Kind.STAGES: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.plugins.Kind.TRANSFORMERS: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.retry.Retries.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.state.Progress.BLOCKED: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.state.Progress.CANCELLED: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.state.Progress.COMPLETED: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.state.Progress.CREATED: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.state.Progress.FAILED: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.state.Progress.PACKAGING: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.state.Progress.PLANNING: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.state.Progress.PROFILING: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.state.Progress.SELECTING: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.state.Progress.TESTING: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.state.Progress.TRAINING: one word: structure.compound counts every all-caps name as compound
+# scmle.runtime.state.Progress.VALIDATING: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.definition.Backfill.SKIP: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.definition.Kind.APPROVAL: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.definition.Kind.EVALUATE: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.definition.Kind.INGEST: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.definition.Kind.MONITOR: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.definition.Kind.TRAIN: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.definition.Step.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.definition.Workflow.KEYS: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Phase.EXPIRED: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Phase.FAILED: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Phase.PENDING: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Phase.REJECTED: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Phase.RUNNING: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Phase.SKIPPED: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Phase.SUCCEEDED: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Phase.WAITING: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Progress.EXPIRED: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Progress.FAILED: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Progress.REJECTED: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Progress.RUNNING: one word: structure.compound counts every all-caps name as compound
+# scmle.workflow.executor.status.Progress.SUCCEEDED: one word: structure.compound counts every all-caps name as compound
