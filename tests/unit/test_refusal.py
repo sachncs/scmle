@@ -13,6 +13,7 @@ from benchmarks import acceptance
 from benchmarks.evidence import budget as compliance
 from benchmarks.evidence import quality
 from benchmarks.evidence import refusal
+from scmle.contracts import artifacts
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data.readers import tabular
@@ -111,7 +112,7 @@ def test_the_profile_withholds_levels_rarer_than_the_anonymity_floor():
 
     for column in ("name", "region"):
         top = statistics[column]["top"]
-        assert all(count >= leaks.FLOOR for count in top.values())
+        assert all(count >= artifacts.FLOOR for count in top.values())
     assert "person 0000 zq" not in written
     assert "hamlet rarely seen" not in written
     assert set(statistics["region"]["top"]) == {"north", "south"}

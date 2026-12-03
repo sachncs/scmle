@@ -3,7 +3,8 @@
 The exported graph reproduces the pipeline's preprocessing and model for
 inputs prepared the same way the framework prepares them: numeric columns as
 float32 with unparseable and infinite values missing, categorical columns as
-strings. Models or preprocessing steps the converter cannot express are
+strings, rare levels as the tokens the pipeline's `anonymity.Mask` gives
+them. Models or preprocessing steps the converter cannot express are
 refused with a message naming them, never exported approximately. `verify`
 is the gate: it blocks a graph whose predictions on held-out rows differ from
 the native model beyond the float32 rounding bound.
@@ -28,6 +29,7 @@ from scmle.contracts import errors
 from scmle.data.validation import columns
 from scmle.models.boosting import early_stopping
 from scmle.models.sklearn import trees
+from scmle.preparation import anonymity
 from scmle.preparation import resampling
 from scmle.preparation import weighting
 from scmle.preparation import wrappers
@@ -228,9 +230,11 @@ def casts(step: Any) -> bool:
 def uncast(model: Any) -> Any:
     """Copies a model, replacing its type casts and text imputers by identities.
 
-    Casting columns to float (infinite values to missing) or to objects, and
-    filling missing text with the missing token, happen before the graph runs
-    (see `feed`), because the converter cannot express them. Only pipelines
+    Casting columns to float (infinite values to missing) or to objects,
+    filling missing text with the missing token, and replacing rare levels
+    by their keyed tokens (`anonymity.Mask`, an HMAC no ONNX operator
+    computes) happen before the graph runs (see `feed`), because the
+    converter cannot express them. Only pipelines
     and column transformers (found through `transformers_`) are searched,
     nested to any depth.
 
@@ -238,29 +242,147 @@ def uncast(model: Any) -> Any:
         model: A fitted pipeline.
 
     Returns:
-        A deep copy in which every cast and constant text imputer is an
-        identity; `model` is not modified.
+        A deep copy in which every cast, constant text imputer and `Mask` is
+        an identity; `model` is not modified.
 
     Raises:
-        ArtifactError: For any other function transformer (see `casts`).
+        ArtifactError: For any other function transformer (see `casts`), or
+            for masks `feed` cannot apply (see `masks` and `agree`).
     """
+    agree(masks(model))
     clone = copy.deepcopy(model)
     stack: list[Any] = [clone]
     while stack:
         node = stack.pop()
         if isinstance(node, pipeline.Pipeline):
             for index, (name, step) in enumerate(node.steps):
-                if casts(step):
+                if isinstance(step, anonymity.Mask) or casts(step):
                     node.steps[index] = (name, passthrough())
                 else:
                     stack.append(step)
         elif hasattr(node, "transformers_"):
             for index, (name, step, cols) in enumerate(node.transformers_):
-                if casts(step):
+                if isinstance(step, anonymity.Mask) or casts(step):
                     node.transformers_[index] = (name, passthrough(), cols)
                 elif not isinstance(step, str):
                     stack.append(step)
     return clone
+
+
+def leading(step: Any) -> anonymity.Mask | None:
+    """Finds the `Mask` a column block starts with.
+
+    Args:
+        step: A column transformer's block.
+
+    Returns:
+        The block when it is a `Mask`, the first step of a pipeline block
+        when that is a `Mask`, else None.
+    """
+    if isinstance(step, pipeline.Pipeline):
+        step = step.steps[0][1]
+    return step if isinstance(step, anonymity.Mask) else None
+
+
+def named(cols: Any) -> list[str]:
+    """Reads a masked block's columns as names.
+
+    Args:
+        cols: The block's fitted column selection.
+
+    Returns:
+        The column names.
+
+    Raises:
+        ArtifactError: When the block selects columns other than by name.
+    """
+    names = list(cols)
+    if not all(isinstance(c, str) for c in names):
+        raise errors.ArtifactError(
+            f"ONNX export needs the masked columns by name; got {names!r}"
+        )
+    return names
+
+
+def masks(model: Any) -> list[tuple[anonymity.Mask, list[str]]]:
+    """Finds every `Mask` and the input columns it covers.
+
+    A `Mask` is expressible only as the first step of a column transformer's
+    block (or as the block itself) over named columns: `feed` then applies
+    it to those input columns before the graph runs. Pipelines and column
+    transformers are searched, nested to any depth.
+
+    Args:
+        model: A fitted pipeline.
+
+    Returns:
+        Each fitted `Mask` with the column names of its block, in the order
+        found.
+
+    Raises:
+        ArtifactError: For a `Mask` anywhere else, over unnamed columns, or
+            over a column that another block reads unmasked; the graph would
+            receive the wrong text there.
+    """
+    found: list[tuple[anonymity.Mask, list[str]]] = []
+    plain: set[str] = set()
+    stack: list[Any] = [model]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, anonymity.Mask):
+            raise errors.ArtifactError(
+                "ONNX export cannot place a categorical Mask that is not the "
+                "first step of a column block"
+            )
+        if isinstance(node, pipeline.Pipeline):
+            stack.extend(step for _, step in node.steps)
+            continue
+        for _, step, cols in getattr(node, "transformers_", ()):
+            mask = leading(step)
+            if isinstance(step, str):
+                continue
+            if mask is None:
+                plain.update(c for c in list(cols) if isinstance(c, str))
+                stack.append(step)
+                continue
+            found.append((mask, named(cols)))
+            if isinstance(step, pipeline.Pipeline):
+                stack.extend(s for _, s in step.steps[1:])
+    shared = plain.intersection(c for _, names in found for c in names)
+    if shared:
+        raise errors.ArtifactError(
+            "ONNX export cannot feed both masked and unmasked text to "
+            f"columns {sorted(shared)}"
+        )
+    return found
+
+
+def agree(found: list[tuple[anonymity.Mask, list[str]]]) -> None:
+    """Blocks a column that two masks would map differently.
+
+    The graph has one input per column, so every `Mask` over a column must
+    give each of its levels the same text.
+
+    Args:
+        found: What `masks` returned.
+
+    Raises:
+        ArtifactError: Naming the column, when two masks over it differ in
+            key, hidden levels or named levels.
+    """
+    seen: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {}
+    for mask, names in found:
+        for column, key in zip(names, mask.feature_names_in_, strict=True):
+            mapping = (
+                mask.salt,
+                tuple(mask.hidden[str(key)]),
+                tuple(mask.named[str(key)]),
+            )
+            if seen.setdefault(column, mapping) != mapping:
+                raise errors.ArtifactError(
+                    f"ONNX export cannot feed column '{column}': two "
+                    "categorical masks map its levels differently"
+                )
 
 
 def export(bundle: Any, path: str | pathlib.Path) -> pathlib.Path:
@@ -377,10 +499,21 @@ def feed(bundle: Any, frame: pandas.DataFrame) -> dict[str, numpy.ndarray]:
         One column array of shape (rows, 1) per input, keyed by column name:
         float32 for numeric columns (values that are not numbers and
         infinite values become NaN, as `columns.floating` does in the
-        pipeline) and strings for categorical ones, with missing categories
-        replaced by the missing token.
+        pipeline) and strings for categorical ones, with rare levels
+        replaced by their tokens (as the pipeline's `anonymity.Mask` does)
+        and missing categories by the missing token.
+
+    Raises:
+        ArtifactError: When the pipeline's masks cannot be applied before
+            the graph (see `masks` and `agree`).
     """
-    prepared = bundle.prepare(frame)
+    prepared = bundle.prepare(frame).copy()
+    found = masks(unwrap(bundle.pipeline))
+    agree(found)
+    for mask, names in found:
+        covered = mask.transform(prepared[names])
+        for column, key in zip(names, covered.columns, strict=True):
+            prepared[column] = covered[key]
     schema = bundle.schema
     inputs = {
         c: columns.scrub(prepared[c]).to_numpy(numpy.float32).reshape(-1, 1)

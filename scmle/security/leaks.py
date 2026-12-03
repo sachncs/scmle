@@ -10,10 +10,12 @@ What must not appear:
 * `row`: every string cell of a column the bundle schema does not declare
   categorical (names, identifiers, free text), and every string cell of a
   declared column that is not a declared level;
-* `category`: every level of a declared column seen in fewer than `FLOOR`
-  rows, declared or not. A level shared by at least `FLOOR` rows says no
-  more about any one person than a k-anonymous release with k = `FLOOR`;
-  one seen fewer times singles people out, so it may not be stored;
+* `category`: every level of a declared column seen in fewer than
+  `artifacts.FLOOR` rows, declared or not, the same floor below which
+  `anonymity.Mask` stores a level only as its token. A level shared by at
+  least that many rows says no more about any one person than a k-anonymous
+  release with k = `artifacts.FLOOR`; one seen fewer times singles people
+  out, so it may not be stored;
 * `secret`: the values given, and the value of every environment variable
   whose name says it holds a key, token, secret or password;
 * `cell`: every numeric cell with at least `PRECISION` significant digits,
@@ -72,6 +74,7 @@ import pandas
 import pyarrow
 import pyarrow.parquet
 
+from scmle.contracts import artifacts
 from scmle.contracts import errors
 
 ROW = "row"
@@ -80,10 +83,6 @@ SECRET = "secret"  # noqa: S105  # nosec B105 -- a kind name, not a password
 CELL = "cell"
 KINDS = (ROW, CATEGORY, SECRET, CELL)
 LEAKS = (ROW, CATEGORY, SECRET)
-# k-anonymity: a level shared by at least k rows identifies any one of them
-# with probability at most 1/k; k = 5 (1/k = 20%) is the usual floor for
-# released microdata (El Emam and Dankar 2008).
-FLOOR = 5
 # A random string of n characters over 36 symbols matches by chance in an
 # M-byte file with probability about M / 36^n; n = 6 keeps that under 1% for
 # a 16 MiB artifact (16 * 2^20 / 36^6 = 0.0076).
@@ -339,7 +338,7 @@ def probes(
     frame: pandas.DataFrame,
     declared: Mapping[str, Iterable[str]],
     secrets: Iterable[str] = (),
-    floor: int = FLOOR,
+    floor: int = artifacts.FLOOR,
 ) -> list[Probe]:
     """Every value of a table that no artifact may hold.
 
@@ -709,7 +708,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--schema", type=pathlib.Path)
     parser.add_argument("--secret", action="append", default=[])
     parser.add_argument("--secret-env", action="append", default=[])
-    parser.add_argument("--floor", type=int, default=FLOOR)
+    parser.add_argument("--floor", type=int, default=artifacts.FLOOR)
     options = parser.parse_args(arguments)
     if options.data.suffix == ".parquet":
         frame = pandas.read_parquet(options.data)

@@ -1,0 +1,127 @@
+"""ONNX export reproduces a pipeline whose encoders sit behind `Mask`."""
+
+import importlib.util
+
+import numpy
+import pandas
+import pytest
+
+import scmle.artifacts.bundle
+from scmle.contracts import artifacts
+from scmle.contracts import data
+from scmle.contracts import errors
+from scmle.contracts import tasks
+from scmle.inference import onnx_export
+from scmle.models import registry
+from scmle.preparation import anonymity
+from scmle.preparation import preprocessing
+
+pytestmark = pytest.mark.skipif(
+    importlib.util.find_spec("skl2onnx") is None
+    or importlib.util.find_spec("onnxruntime") is None,
+    reason="the onnx extra is not installed",
+)
+
+PLAN = data.Blueprint(("num",), ("cat", "kind"))
+REGISTRY = registry.Catalog.stock()
+COMMON = ("a", "b", "c")
+RARE = tuple(f"r{n}" for n in range(12))
+
+
+def frame(rows=600, seed=0):
+    """Rows whose `cat` column has levels seen fewer than FLOOR times."""
+    rng = numpy.random.default_rng(seed)
+    cat = rng.choice(COMMON, rows).astype(object)
+    # Each rare level appears in fewer rows than the anonymity floor.
+    for index, level in enumerate(RARE):
+        cat[index * 7 : index * 7 + artifacts.FLOOR - 1] = level
+    cat[::31] = None
+    return pandas.DataFrame(
+        {
+            "num": rng.normal(size=rows),
+            "cat": cat,
+            "kind": rng.choice(["x", "y"], rows),
+        }
+    )
+
+
+def make_bundle(name, task, features):
+    rare = features.cat.isin(RARE)
+    if task is tasks.Task.REGRESSION:
+        target = features.num + rare * 4.0 + (features.kind == "x")
+    else:
+        target = pandas.Series(
+            numpy.where(features.num + rare * 3 > 0.5, "yes", "no")
+        )
+    fitted = preprocessing.instantiate(PLAN, REGISTRY.get(name), task, 0).fit(
+        features, target
+    )
+    return scmle.artifacts.bundle.Bundle.create(
+        fitted, PLAN, features, "y", task.value, "roc_auc", name
+    )
+
+
+def test_the_fitted_pipeline_hides_rare_levels():
+    features = frame()
+    bundle = make_bundle("logistic_regression", tasks.Task.BINARY, features)
+
+    found = onnx_export.masks(onnx_export.unwrap(bundle.pipeline))
+
+    assert found
+    hidden = {h for mask, _ in found for h in mask.hidden.get("cat", [])}
+    assert len(hidden) == len(RARE)
+
+
+@pytest.mark.parametrize(
+    "name", ["logistic_regression", "random_forest", "decision_tree"]
+)
+def test_classifiers_with_rare_levels_match_within_tolerance(name, tmp_path):
+    features = frame()
+    bundle = make_bundle(name, tasks.Task.BINARY, features)
+    held = frame(seed=1)
+
+    path = bundle.export(tmp_path / "m.onnx", check=held)
+    report = onnx_export.verify(bundle, path, held)
+
+    assert report["max_difference"] <= onnx_export.DEFAULT_TOLERANCE
+    assert report["label_agreement"] >= 0.99
+
+
+def test_a_regressor_with_rare_levels_matches_within_tolerance(tmp_path):
+    features = frame()
+    bundle = make_bundle("ridge", tasks.Task.REGRESSION, features)
+    held = frame(seed=2)
+
+    path = bundle.export(tmp_path / "m.onnx", check=held)
+    report = onnx_export.verify(bundle, path, held)
+
+    assert report["max_difference"] <= onnx_export.DEFAULT_TOLERANCE
+
+
+def test_rare_and_unseen_levels_reach_the_graph_masked():
+    features = frame()
+    bundle = make_bundle("logistic_regression", tasks.Task.BINARY, features)
+    rows = pandas.DataFrame(
+        {"num": [0.0, 0.0, 0.0], "cat": ["r3", "never", "a"], "kind": "x"}
+    )
+
+    fed = onnx_export.feed(bundle, rows)["cat"].ravel()
+
+    found = onnx_export.masks(onnx_export.unwrap(bundle.pipeline))
+    mask = next(m for m, names in found if "cat" in names)
+    assert fed[0] == artifacts.token("r3", mask.salt)
+    assert fed[0] in mask.hidden["cat"]
+    assert fed[1] == "never"
+    assert fed[2] == "a"
+
+
+def test_a_column_under_two_different_masks_is_refused():
+    features = frame()
+    bundle = make_bundle("logistic_regression", tasks.Task.BINARY, features)
+    fitted = onnx_export.unwrap(bundle.pipeline)
+    other = anonymity.Mask(floor=artifacts.FLOOR + 50).fit(features[["cat"]])
+    first, names = onnx_export.masks(fitted)[0]
+    assert "cat" in names
+
+    with pytest.raises(errors.ArtifactError, match="cat"):
+        onnx_export.agree([(first, names), (other, ["cat"])])

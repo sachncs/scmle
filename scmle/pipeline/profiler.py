@@ -15,6 +15,7 @@ import pandas
 import threadpoolctl
 
 from scmle.assurance.admissibility import screen
+from scmle.contracts import artifacts
 from scmle.contracts import errors
 from scmle.contracts import tasks
 import scmle.contracts.data
@@ -23,7 +24,6 @@ from scmle.data.profiling import missingness
 from scmle.data.validation import columns
 from scmle.pipeline import fingerprint
 from scmle.pipeline import inspection
-from scmle.security import leaks
 
 SEVERE_IMBALANCE = 10.0
 
@@ -182,7 +182,7 @@ def withhold(statistics: Mapping[str, dict[str, Any]]) -> None:
     """Drops from each column's `top` the levels too rare to publish.
 
     The statistics are written to `dataset_profile.json`. A level shared by
-    fewer than `leaks.FLOOR` rows (k-anonymity at k = 5) can single out the
+    fewer than `artifacts.FLOOR` rows (k-anonymity at k = 5) can single out the
     rows that hold it, such as a name or an identifier, so it is withheld;
     the column then records how many of its listed levels were withheld.
 
@@ -193,7 +193,7 @@ def withhold(statistics: Mapping[str, dict[str, Any]]) -> None:
         top = described.get("top")
         if top is None:
             continue
-        kept = {k: n for k, n in top.items() if n >= leaks.FLOOR}
+        kept = {k: n for k, n in top.items() if n >= artifacts.FLOOR}
         described["top"] = kept
         if len(kept) < len(top):
             described["withheld"] = len(top) - len(kept)

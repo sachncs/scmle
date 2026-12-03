@@ -19,6 +19,7 @@ import pandas
 import pytest
 
 from scmle import envelope
+from scmle.contracts import artifacts
 from scmle.contracts import errors
 from scmle.security import leaks
 
@@ -364,3 +365,18 @@ def test_the_command_exits_one_on_a_leak_and_prints_no_value(
     clean.mkdir()
     (clean / "ok.json").write_text("{}", encoding="utf-8")
     assert leaks.main([str(clean), "--data", str(data)]) == 0
+
+
+def test_the_scanner_uses_the_anonymity_floor_without_a_copy():
+    # One floor decides both what `Mask` hides and what the scanner flags;
+    # a second constant could drift from it.
+    assert not hasattr(leaks, "FLOOR")
+    counts = {"common": artifacts.FLOOR, "rare": artifacts.FLOOR - 1}
+    frame = pandas.DataFrame(
+        {"colour": [k for k, n in counts.items() for _ in range(n)]}
+    )
+
+    found = {p.text for p in leaks.probes(frame, {"colour": list(counts)})}
+
+    assert "rare" in found
+    assert "common" not in found
