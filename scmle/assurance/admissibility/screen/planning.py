@@ -1,6 +1,7 @@
 """Row choice, scan demand, the certificate store and run wiring of a screen."""
 
 from collections.abc import Hashable
+from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
 import functools
@@ -23,8 +24,11 @@ from scmle.assurance.admissibility.screen.permutation import resamples
 from scmle.assurance.admissibility.screen.records import candidates
 from scmle.assurance.admissibility.screen.records import duplication
 from scmle.assurance.admissibility.screen.records import encodings
+from scmle.assurance.admissibility.screen.report import exceed
 from scmle.assurance.admissibility.screen.report import halt
 from scmle.assurance.admissibility.screen.report import Screen
+from scmle.assurance.admissibility.screen.report import settle
+from scmle.assurance.admissibility.screen.report import throttle
 from scmle.assurance.admissibility.screen.settings import BINARY_CLASSES
 from scmle.assurance.admissibility.screen.settings import cost
 from scmle.assurance.admissibility.screen.settings import HYPOTHESES
@@ -38,6 +42,7 @@ from scmle.assurance.admissibility.screen.settings import SCREEN_SHARE
 from scmle.assurance.admissibility.screen.settings import SKILL
 from scmle.assurance.admissibility.screen.settings import STORE_PATH
 from scmle.assurance.admissibility.screen.settings import TIME_BLOCKS
+from scmle.assurance.admissibility.screen.settings import weighing
 from scmle.assurance.detectors import certificates
 from scmle.assurance.ledger import budget
 from scmle.contracts import errors
@@ -228,6 +233,114 @@ def confine(
     if limit is None or demand.seconds <= limit:
         return None
     return decline(cfg, demand, limit, limit / SCREEN_SHARE)
+
+
+def ration(
+    pending: list[Pending],
+    problem: Problem,
+    frame: pandas.DataFrame,
+    names: Sequence[Hashable],
+    classes: tuple[numpy.ndarray, numpy.ndarray],
+    cfg: leakage.Config,
+    groups: numpy.ndarray | None,
+    gates: Mapping[str, certificates.Authority],
+    size: tuple[int, int, int],
+    seconds: tuple[float | None, float | None],
+    most: int,
+    apart: Sequence[Hashable] = (),
+) -> tuple[Demand, Screen | None, tuple[str, ...]]:
+    """Counts a scan's work and declines it only when settling cannot fit it.
+
+    Each hypothesis that cannot pass its ceiling is stopped first (`sift`);
+    a scan that still has one to draw for and needs more than `most`
+    permutations is declined (`report.exceed`). The demand is that of
+    every hypothesis left (`reckon`). When
+    it is over the budget's cap (`throttle`) or the limit (`confine`), the
+    hypotheses that cannot be suspects are stopped before drawing
+    (`report.settle`), the weighing charged as `foreweigh` predicts, and the
+    scan is counted again; it is declined only if it still does not fit.
+    Settling is not attempted when its predicted seconds alone would pass
+    the limit, so such a scan is declined as quickly as before. A scan
+    within its limit is left as it was.
+
+    Args:
+        pending: The family, after `sift`; changed in place when settled.
+        problem: The encoded outcome with its folds.
+        frame: The chosen rows.
+        names: Candidate columns.
+        classes: Class code of the binned outcome per row, and rows per
+            class.
+        cfg: Settings.
+        groups: Group label per row, or None.
+        gates: Gate status per mechanism.
+        size: Rows, hypotheses and permutations of the scan.
+        seconds: The declared time budget and the scan's limit, each None
+            for no cap.
+        most: The most permutations a scan may draw (`MAX_PERMUTATIONS`).
+        apart: Columns left out of every other column's rest.
+
+    Returns:
+        The demand, the declined report (None when the scan may draw), and
+        a note naming the settled hypotheses (empty when none was).
+    """
+    budget_seconds, limit = seconds
+    declined = tested(pending, names)
+    live = sift(pending, cfg)
+    demand = reckon(pending, problem, frame, names, cfg)
+    if live and size[2] > most:
+        return demand, exceed(cfg, gates, size, most, declined), ()
+    overrun = throttle(
+        cfg, gates, size, pending, problem, declined, budget_seconds
+    ) or confine(cfg, demand, limit)
+    charged = foreweigh(pending, problem, frame)
+    upfront = SCAN_SECONDS + prepare(
+        len(names),
+        ways(problem),
+        len(frame) * len(candidates(frame, names, problem)) * len(names),
+    )
+    if overrun is None or (limit is not None and upfront + charged > limit):
+        return demand, overrun, ()
+    stopped = settle(pending, problem, frame, classes, cfg, groups, apart)
+    if not stopped:
+        return demand, overrun, ()
+    demand = reckon(pending, problem, frame, names, cfg)
+    demand = dataclasses.replace(demand, seconds=demand.seconds + charged)
+    overrun = throttle(
+        cfg, gates, size, pending, problem, declined, budget_seconds
+    ) or confine(cfg, demand, limit)
+    note = (
+        f"{len(stopped)} hypotheses over their ceiling cannot be suspects "
+        "(bound at or below the ceiling, or matched by the rest of the "
+        "table) and drew no permutations, to fit the time limit: "
+        f"{', '.join(dict.fromkeys(stopped))}"
+    )
+    return demand, overrun, (note,)
+
+
+def foreweigh(
+    pending: Sequence[Pending], problem: Problem, frame: pandas.DataFrame
+) -> float:
+    """Predicts the seconds of settling the live hypotheses (`weighing`).
+
+    Args:
+        pending: The family, after `sift`.
+        problem: The encoded outcome.
+        frame: The chosen rows.
+
+    Returns:
+        The predicted seconds: each live hypothesis weighed, and each skill
+        one's rest refitted from every other single-column skill design
+        once per scored class.
+    """
+    live = [h for h in pending if h.statistic is not None and h.active]
+    designs = sum(
+        1
+        for p in pending
+        if p.mechanism == SKILL and p.data is not None and len(p.columns) == 1
+    )
+    skill = sum(1 for h in live if h.mechanism == SKILL and h.data is not None)
+    fits = skill * designs * ways(problem)
+    return weighing(len(frame), len(live), fits)
 
 
 def forgo(

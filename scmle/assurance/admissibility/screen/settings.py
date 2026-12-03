@@ -244,6 +244,26 @@ READ_SECONDS = 1.4e-9
 BOUND_SECONDS = 1.9e-4
 
 
+# Settling (`report.settle`, asked only of a scan over its limit) weighs each
+# live hypothesis before any permutation: its bound and margin bootstraps,
+# WEIGH_SECONDS a row per hypothesis, and for a skill hypothesis the rest of
+# its table (`hypotheses.rival`), which refits every other single-column
+# skill design once per scored class, RIVAL_SECONDS a row per such fit.
+# Measured 2026-12-03 in CPU seconds with OMP_NUM_THREADS=1 on five tables:
+# 64 near copies of a ten-class code (600 rows, 40,960 rival fits, 91.2 s),
+# 40 noisy readings of a binary latent (600 rows, 1,600 fits, 6.0 s),
+# APSFailure (2,000 rows, 33 live, 5,610 fits, 5.8 s), breast cancer and
+# sylvine. The line through the two slowest (1.08e-4 s a row-hypothesis,
+# 3.54e-6 s a row-fit) is above every table, and a quarter more is
+# 1.35e-4 and 4.4e-6. Settling is attempted only when its predicted
+# seconds fit the limit, so a table it cannot help is declined as quickly
+# as before.
+WEIGH_SECONDS = 1.35e-4
+
+
+RIVAL_SECONDS = 4.4e-6
+
+
 # Most hypotheses one column can raise: skill, record purity, missingness,
 # echo, target mean, and one pair's skill on average (pairs are capped at
 # the number of candidate columns). The table adds one duplication
@@ -382,3 +402,18 @@ def prepare(columns: int, ways: int, cells: int) -> float:
     return columns * (COLUMN_SECONDS + WAY_SECONDS * ways) + (
         RECORD_SECONDS * cells
     )
+
+
+def weighing(rows: int, weighed: int, fits: int) -> float:
+    """Predicts an upper bound on the seconds of settling a scan.
+
+    Args:
+        rows: Rows the scan sees.
+        weighed: Live hypotheses weighed (`report.settle`).
+        fits: Single-column fits of the skill hypotheses' rests
+            (`hypotheses.rival`): other skill columns x scored classes, summed.
+
+    Returns:
+        `rows x (WEIGH_SECONDS x weighed + RIVAL_SECONDS x fits)`.
+    """
+    return rows * (WEIGH_SECONDS * weighed + RIVAL_SECONDS * fits)

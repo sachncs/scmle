@@ -12,6 +12,8 @@ import numpy
 import pandas
 
 from scmle.assurance.admissibility import leakage
+from scmle.assurance.admissibility.screen.fitting import encode
+from scmle.assurance.admissibility.screen.fitting import enough
 from scmle.assurance.admissibility.screen.fitting import margin
 from scmle.assurance.admissibility.screen.fitting import Problem
 from scmle.assurance.admissibility.screen.hypotheses import caps
@@ -244,6 +246,45 @@ class Screen:
                 if f.significant or f.suspect
             ],
         }
+
+
+def pose(
+    frame: pandas.DataFrame,
+    target: str,
+    task: str,
+    cfg: leakage.Config,
+    groups: numpy.ndarray | None,
+    block_size: int | None,
+    gates: Mapping[str, certificates.Authority],
+    names: Sequence[Hashable],
+) -> Problem | Screen:
+    """Encodes the outcome of a scan, or says why it cannot be screened.
+
+    Args:
+        frame: The chosen rows, including the target.
+        target: Target column.
+        task: `classification` or `regression`.
+        cfg: Settings.
+        groups: Group label per row, or None.
+        block_size: Consecutive rows per time block, or None.
+        gates: Gate status per mechanism.
+        names: Candidate columns, unchecked when the scan cannot run.
+
+    Returns:
+        The encoded outcome; a report that tested nothing (`abstain`) for an
+        invalid outcome or too few rows of a class.
+    """
+    rows = len(frame)
+    try:
+        problem = encode(frame[target], task, cfg, groups, block_size)
+    except ValueError as error:
+        # handled: returned as failed finding/problem/refusal with error text
+        return abstain(cfg, gates, rows, f"screen not run: {error}", names)
+    if not enough(problem.y, task):
+        return abstain(
+            cfg, gates, rows, "screen not run: too few rows of a class", names
+        )
+    return problem
 
 
 def abstain(
@@ -546,6 +587,53 @@ def weigh(
         mine = reading(h, h.data, frame, problem)
         suspect = margin(problem, mine, rest, cfg, groups, rng) >= 0
     return bound, suspect
+
+
+def settle(
+    pending: Sequence[Pending],
+    problem: Problem,
+    frame: pandas.DataFrame,
+    classes: tuple[numpy.ndarray, numpy.ndarray],
+    cfg: leakage.Config,
+    groups: numpy.ndarray | None,
+    apart: Sequence[Hashable] = (),
+) -> tuple[str, ...]:
+    """Stops, before any permutation, each hypothesis that cannot be a suspect.
+
+    A scan over its time limit would be declined whole, every column left
+    unchecked, though its cost may sit in hypotheses that cannot block: a
+    strong column matched by the rest of its table (APSFailure, 29 columns
+    above the skill ceiling, every one with company, asked for two million
+    fits). `weigh` reads no permutation, so it answers before the draw as
+    after it; a hypothesis it rules out is stopped, as `sift` stops one at
+    or below its ceiling. Its p-value is then read as 1, which is valid
+    (`p' >= p`), so the Benjamini-Yekutieli control holds and only power
+    over the others can be lost. `scan` asks it only of a scan that would
+    otherwise be declined, so a scan within its limit is unchanged.
+
+    Args:
+        pending: The hypotheses of the family, after `sift`; changed in
+            place.
+        problem: The encoded outcome with its folds.
+        frame: The chosen rows.
+        classes: Class code of the binned outcome per row, and rows per
+            class.
+        cfg: Settings.
+        groups: Group label per row, or None.
+        apart: Columns left out of every other column's rest.
+
+    Returns:
+        The features of the stopped hypotheses, in family order.
+    """
+    stopped = []
+    for h in pending:
+        if h.statistic is None or not h.active:
+            continue
+        weighed = weigh(h, pending, problem, frame, classes, cfg, groups, apart)
+        if not weighed[1]:
+            h.active = False
+            stopped.append(h.feature)
+    return tuple(stopped)
 
 
 def faint(rows: int, cfg: leakage.Config) -> tuple[str, ...]:

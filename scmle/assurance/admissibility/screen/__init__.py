@@ -170,6 +170,7 @@ from scmle.assurance.admissibility.screen.planning import foresee
 from scmle.assurance.admissibility.screen.planning import forgo
 from scmle.assurance.admissibility.screen.planning import load
 from scmle.assurance.admissibility.screen.planning import measure
+from scmle.assurance.admissibility.screen.planning import ration
 from scmle.assurance.admissibility.screen.planning import ready
 from scmle.assurance.admissibility.screen.planning import reckon
 from scmle.assurance.admissibility.screen.planning import subsample
@@ -183,6 +184,7 @@ from scmle.assurance.admissibility.screen.report import exceed
 from scmle.assurance.admissibility.screen.report import faint
 from scmle.assurance.admissibility.screen.report import Finding
 from scmle.assurance.admissibility.screen.report import halt
+from scmle.assurance.admissibility.screen.report import pose
 from scmle.assurance.admissibility.screen.report import Screen
 from scmle.assurance.admissibility.screen.report import tally
 from scmle.assurance.admissibility.screen.report import throttle
@@ -644,15 +646,9 @@ def scan(
         column to test, a limit) says why and lists `unchecked` columns.
     """
     n = len(frame)
-    try:
-        problem = encode(frame[target], task, cfg, groups, block_size)
-    except ValueError as error:
-        # handled: returned as failed finding/problem/refusal with error text
-        return abstain(cfg, gates, n, f"screen not run: {error}", names)
-    if not enough(problem.y, task):
-        return abstain(
-            cfg, gates, n, "screen not run: too few rows of a class", names
-        )
+    problem = pose(frame, target, task, cfg, groups, block_size, gates, names)
+    if isinstance(problem, Screen):
+        return problem
     alpha = budget.exact(cfg.alpha, "alpha")
     labels = tally(frame[target], task)
     structured = groups is not None or block_size is not None
@@ -667,13 +663,21 @@ def scan(
             cfg, gates, n, "screen not run: no column could be tested", names
         )
     total = max(cfg.permutations, resamples(family, alpha))
-    declined, size = tested(pending, names), (n, family, total)
-    if sift(pending, cfg) and total > MAX_PERMUTATIONS:
-        return exceed(cfg, gates, size, MAX_PERMUTATIONS, declined)
-    demand = reckon(pending, problem, frame, names, cfg)
-    overrun = throttle(
-        cfg, gates, size, pending, problem, declined, time_budget_seconds
-    ) or confine(cfg, demand, limit)
+    size = (n, family, total)
+    demand, overrun, settled = ration(
+        pending,
+        problem,
+        frame,
+        names,
+        labels,
+        cfg,
+        groups,
+        gates,
+        size,
+        (time_budget_seconds, limit),
+        MAX_PERMUTATIONS,
+        apart,
+    )
     if overrun is not None:
         return overrun
     strata = stratify(n, groups, block_size)
@@ -682,7 +686,7 @@ def scan(
     findings = conclude(
         pending, plan, problem, frame, labels, cfg, groups, gates, apart
     )
-    notes = (*notes, *faint(n, cfg))
+    notes = (*notes, *settled, *faint(n, cfg))
     report = Screen(
         tuple(findings), n, family, total, cfg.alpha, gates, caps(cfg), notes
     )
