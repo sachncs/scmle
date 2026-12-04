@@ -3,7 +3,10 @@
 The core package does not guess how an arbitrary document, image, audio file,
 video container, graph, or geospatial object should be decoded. A caller-owned
 ``Decoder`` makes that trust boundary explicit while this module
-provides the same bounded, inspectable HTTP surface as tabular serving.
+provides the same bounded, inspectable HTTP surface as tabular serving. The
+decoder turns a request's raw payload (file contents carried in JSON) into
+samples, and a `Scorer` scores them: the kinds path's `kinds.package.Model`,
+which featurises them through the preparer it was trained from.
 """
 
 from __future__ import annotations
@@ -15,26 +18,66 @@ import json
 import re
 import threading
 from typing import Any
+from typing import Protocol
 from typing import TYPE_CHECKING
 import uuid
 
 import numpy
 
 from scmle.contracts import errors
-from scmle.contracts import modalities
 from scmle.contracts import serving
 from scmle.inference import guard
 from scmle.security import access
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-
-    from scmle.pipeline import modality_lifecycle
+    from collections.abc import Sequence
 
 MAX_MODALITY_REQUEST_BYTES = 16 * 1024 * 1024
 MAX_MODALITY_REQUEST_SAMPLES = 10_000
 MAX_REQUEST_ID_LENGTH = 128
 REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+
+
+class Scorer(Protocol):
+    """A verified modality package that predicts from decoded samples.
+
+    The kinds path's `kinds.package.Model` is one: it turns samples into
+    feature rows through the preparer it was trained from and scores them
+    with the signed bundle.
+    """
+
+    @property
+    def report(self) -> str | None:
+        """Digest of a verified report of the run, or None."""
+        ...
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        """The feature names the package reads."""
+        ...
+
+    @property
+    def modality(self) -> str:
+        """The serialized modality of the package."""
+        ...
+
+    @property
+    def digest(self) -> str:
+        """The SHA-256 digest that identifies the package."""
+        ...
+
+    def predict(self, samples: Sequence[Any]) -> Any:
+        """Predicts a label per sample."""
+        ...
+
+    def predict_proba(self, samples: Sequence[Any]) -> Any:
+        """Predicts class probabilities per sample."""
+        ...
+
+    def health(self) -> Mapping[str, object]:
+        """Machine-readable evidence that the package is verified."""
+        ...
 
 
 class Decoder(abc.ABC):
@@ -79,7 +122,7 @@ class Service:
 
     def __init__(
         self,
-        predictor: modality_lifecycle.Predictor,
+        predictor: Scorer,
         decoder: Decoder,
         host: str = "127.0.0.1",
         port: int = 0,
@@ -95,7 +138,7 @@ class Service:
         refuses a non-loopback ``host`` without one.
 
         Args:
-            predictor: The verified modality predictor.
+            predictor: The verified modality package (`Scorer`).
             decoder: Caller-owned decoder for request payloads.
             host: Interface to bind.
             port: Port to bind; 0 picks a free port.
@@ -161,7 +204,7 @@ class Service:
     @property
     def digest(self) -> str:
         """The `sha256:` digest of the verified model package."""
-        return "sha256:" + self.predictor.package.model_sha256
+        return "sha256:" + self.predictor.digest
 
     def response(self, payload: object) -> dict[str, object]:
         """Decodes samples and returns predictions with their probabilities.
@@ -195,7 +238,7 @@ class Service:
             "schema_version": serving.SCHEMA_VERSION,
             "model_version": self.digest,
             "artifact_digest": self.digest,
-            "modality": modalities.serialise(self.predictor.adapter.modality),
+            "modality": self.predictor.modality,
             "predictions": numpy.asarray(predictions).tolist(),
             "probabilities": numpy.asarray(probabilities).tolist(),
             "sample_count": len(samples),
@@ -460,9 +503,7 @@ class Responder(server.BaseHTTPRequestHandler):
                 200,
                 {
                     "schema_version": serving.SCHEMA_VERSION,
-                    "modality": (
-                        modalities.serialise(adapter.predictor.adapter.modality)
-                    ),
+                    "modality": adapter.predictor.modality,
                     "decoder": adapter.decoder.schema(),
                     "feature_names": list(adapter.predictor.names),
                 },
@@ -601,4 +642,4 @@ class Responder(server.BaseHTTPRequestHandler):
         """
 
 
-__all__ = ["Decoder", "Service"]
+__all__ = ["Decoder", "Scorer", "Service"]

@@ -37,6 +37,7 @@ from scmle.pipeline.kinds import geospatial
 from scmle.pipeline.kinds import graph
 from scmle.pipeline.kinds import image
 from scmle.pipeline.kinds import raster
+from scmle.pipeline.kinds import text
 from scmle.pipeline.kinds import video
 from scmle.preparation import preprocessing
 
@@ -584,6 +585,7 @@ KINDS: Mapping[str, Kind] = {
     for kind in (
         TABULAR,
         document.DOCUMENT,
+        text.TEXT,
         graph.GRAPH,
         image.IMAGE,
         video.VIDEO,

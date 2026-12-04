@@ -13,6 +13,7 @@ from scmle.contracts import modalities
 from scmle.data.modalities import curation
 from scmle.data.modalities import document
 from scmle.pipeline import modality_lifecycle
+from scmle.pipeline.kinds import dossier
 import scmle.pipeline.modality_lifecycle
 
 
@@ -215,7 +216,7 @@ def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
     assert result.card["manifest"]["task"] == "not_declared"
     assert Path(result.path).is_file()
 
-    restored = scmle.pipeline.modality_lifecycle.Curation.load(
+    restored = dossier.Curation.load(
         result.path, "test-signing-key"
     )
     assert restored == result
@@ -229,7 +230,7 @@ def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
         ValueError,
         match=r"signature does not verify|digest does not match evidence",
     ):
-        scmle.pipeline.modality_lifecycle.Curation.load(
+        dossier.Curation.load(
             result.path, "test-signing-key"
         )
     with pytest.raises(
@@ -325,7 +326,7 @@ def test_extension_curation_adapter_accepts_arbitrary_records_without_model_hook
         samples=len(records),
         profile={"record_type": "point", "dimensions": 2},
     )
-    adapter = scmle.pipeline.modality_lifecycle.Extension(
+    adapter = dossier.Extension(
         extension=extension,
         records=records,
         identity=dataset_hash,
@@ -357,7 +358,7 @@ def test_extension_curation_adapter_rejects_detached_report():
         samples=1,
         profile={},
     )
-    adapter = scmle.pipeline.modality_lifecycle.Extension(
+    adapter = dossier.Extension(
         extension=extension,
         records=({"x": 1},),
         identity=hashlib.sha256(b"declared-snapshot").hexdigest(),
@@ -377,7 +378,7 @@ def test_extension_curation_adapter_rejects_non_digest_identity():
     """
     extension = modalities.Bespoke("acme/point-cloud")
     with pytest.raises(ValueError, match="SHA-256 hex digest"):
-        scmle.pipeline.modality_lifecycle.Extension(
+        dossier.Extension(
             extension=extension,
             records=({"x": 1},),
             identity="sha256-of-the-immutable-snapshot",
@@ -393,7 +394,7 @@ def test_extension_curation_adapter_accepts_empty_raw_snapshot(tmp_path):
     """
     extension = modalities.Bespoke("acme/empty-stream")
     dataset_hash = hashlib.sha256(b"empty-snapshot").hexdigest()
-    adapter = scmle.pipeline.modality_lifecycle.Extension(
+    adapter = dossier.Extension(
         extension=extension,
         records=(),
         identity=dataset_hash,

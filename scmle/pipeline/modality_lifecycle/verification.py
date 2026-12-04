@@ -16,8 +16,8 @@ from sklearn.linear_model import LogisticRegression
 from scmle import envelope
 from scmle.contracts import errors
 from scmle.contracts import signing
+from scmle.pipeline.kinds import dossier
 from scmle.pipeline.modality_lifecycle import constants
-from scmle.pipeline.modality_lifecycle import containers
 
 
 def digest(path: Path) -> str:
@@ -122,9 +122,7 @@ def inspect(
         raise errors.InputError("modality package dataset_hash is invalid")
     feature_names = validate(unsigned.get("feature_names"))
     model_digest = unsigned.get("model_sha256")
-    if not isinstance(model_digest, str) or not containers.hashlike(
-        model_digest
-    ):
+    if not isinstance(model_digest, str) or not dossier.hashlike(model_digest):
         raise errors.InputError("modality package model_sha256 is invalid")
     if not isinstance(unsigned.get("evaluation"), Mapping):
         raise errors.InputError("modality package evaluation is invalid")

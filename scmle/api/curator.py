@@ -15,7 +15,7 @@ from scmle.contracts import signing
 import scmle.contracts.data
 from scmle.data.modalities import curation
 from scmle.data.modalities import document
-from scmle.pipeline import modality_lifecycle
+from scmle.pipeline.kinds import dossier
 
 
 def emplace(path: pathlib.Path, content: bytes) -> None:
@@ -77,8 +77,8 @@ def conform(
 def verify(
     path: pathlib.Path,
     signing_key: str | bytes,
-    candidate: modality_lifecycle.Curation,
-) -> modality_lifecycle.Curation:
+    candidate: dossier.Curation,
+) -> dossier.Curation:
     """Verifies an existing curation artifact against a new candidate.
 
     Args:
@@ -94,7 +94,7 @@ def verify(
             differs from the candidate in modality, dataset hash, sample count
             or canonical content.
     """
-    existing = modality_lifecycle.Curation.load(path, signing_key)
+    existing = dossier.Curation.load(path, signing_key)
     if existing.modality != candidate.modality:
         raise errors.InputError(
             "existing curation modality does not match current adapter"
@@ -132,7 +132,7 @@ class Curator:
 
     def __init__(
         self,
-        adapter: modality_lifecycle.Curator,
+        adapter: dossier.Curator,
         key: str | bytes,
         *,
         directory: str | pathlib.Path = "runs",
@@ -150,7 +150,7 @@ class Curator:
             TypeError: If the adapter or manifest has the wrong type.
             ValueError: If the signing key is empty.
         """
-        if not isinstance(adapter, modality_lifecycle.Curator):
+        if not isinstance(adapter, dossier.Curator):
             raise errors.KindError("adapter must be a Curator")
         if not key:
             raise errors.InputError("signing_key must not be empty")
@@ -197,7 +197,7 @@ class Curator:
             raise errors.InputError("curation sample_count must match adapter")
         return curation_payload
 
-    def run(self) -> modality_lifecycle.Curation:
+    def run(self) -> dossier.Curation:
         """Persists signed curation evidence without entering modelling.
 
         If an artifact already exists it is verified and reused when it matches
@@ -231,7 +231,7 @@ class Curator:
             task="not_declared",
         )
         unsigned: dict[str, object] = {
-            "schema_version": modality_lifecycle.CURATION_SCHEMA_VERSION,
+            "schema_version": dossier.SCHEMA,
             "record_type": "modality_curation",
             "modality": modality,
             "digests": {"dataset": dataset_hash},
@@ -242,7 +242,7 @@ class Curator:
         signature = signing.mac(unsigned, self.key)
         self.directory.mkdir(parents=True, exist_ok=True)
         path = self.directory / "modality_curation.json"
-        candidate = modality_lifecycle.Curation(
+        candidate = dossier.Curation(
             modality=modality,
             digests={"dataset": dataset_hash},
             samples=sample_count,

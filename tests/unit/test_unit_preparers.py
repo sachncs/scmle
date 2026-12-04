@@ -18,6 +18,7 @@ from sklearn.linear_model import LogisticRegression
 from scmle.contracts import errors
 from scmle.contracts import signing
 from scmle.data import modalities
+from scmle.pipeline.kinds import dossier
 from scmle.pipeline.modality_lifecycle import constants
 from scmle.pipeline.modality_lifecycle import scoring
 from scmle.pipeline.modality_lifecycle import verification
@@ -240,7 +241,7 @@ def test_a_preparer_has_a_stable_identity_and_states_its_limits(name):
 
 
 def containers_hashlike(value):
-    return len(value) == constants.SHA256_LENGTH and all(
+    return len(value) == dossier.SHA256 and all(
         c in "0123456789abcdef" for c in value
     )
 

@@ -12,6 +12,7 @@ import scmle.api.non_tabular
 import scmle.api.project
 from scmle.contracts import capabilities
 from scmle.contracts import errors
+from scmle.contracts import modalities
 from scmle.data.modalities import document
 from scmle.pipeline import modality_lifecycle
 from scmle.pipeline.kinds import prepared
@@ -88,11 +89,12 @@ def test_tabulate_refuses_a_feature_named_like_a_reserved_column():
 
 
 def test_a_modality_without_a_kind_is_refused_by_name():
-    """Text has no registered kind, so it cannot train on the shared engine."""
+    """A caller's extension has no registered kind, so it cannot train."""
+    extension = modalities.Bespoke("acme/point-cloud")
     with pytest.raises(capabilities.UnsupportedError) as caught:
-        prepared.resolve(modality_lifecycle.Plaintext.modality)
-    assert caught.value.details["modality"] == "text"
-    assert "text" not in caught.value.details["kinds"]
+        prepared.resolve(modalities.serialise(extension))
+    assert caught.value.details["modality"] == "extension:acme/point-cloud"
+    assert "text" in caught.value.details["kinds"]
 
 
 def test_admit_lists_experimental_candidates_for_the_label_task():

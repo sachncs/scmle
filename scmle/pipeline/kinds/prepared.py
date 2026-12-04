@@ -10,7 +10,7 @@ which keeps every cohort on one side of the locked split and of every fold.
 
 The run is declared under the kind of the preparer's modality (`resolve`),
 so it crosses the capability registry with that kind's experimental
-records; a modality with no registered kind (text, or a caller's own
+records; a modality with no registered kind (a caller's own
 extension) is refused by name rather than run under another kind. Those
 records are experimental, so the run lists its candidate models in
 `models.experimental` (`admit`), which the caller's explicit opt-in on

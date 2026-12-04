@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 import dataclasses
-import json
 import threading
 from typing import Any
 from typing import ClassVar
@@ -13,6 +11,7 @@ import numpy
 
 from scmle.contracts import errors
 from scmle.contracts import records
+from scmle.pipeline.kinds import dossier
 from scmle.pipeline.modality_lifecycle import constants
 
 
@@ -158,7 +157,9 @@ class Package:
         signature: object = self.signature
         if not isinstance(path, str) or not path.strip():
             raise errors.InputError("package path must be non-empty")
-        if not isinstance(model_sha256, str) or not hashlike(model_sha256):
+        if not isinstance(model_sha256, str) or not dossier.hashlike(
+            model_sha256
+        ):
             raise errors.InputError(
                 "package model_sha256 must be a SHA-256 digest"
             )
@@ -177,45 +178,3 @@ class Package:
             under `digests.model`.
         """
         return self.KEYS.upgrade(dataclasses.asdict(self))
-
-
-def hashlike(value: str) -> bool:
-    """Checks for a canonical lowercase SHA-256 digest.
-
-    Args:
-        value: Text to check.
-
-    Returns:
-        True if `value` is 64 lowercase hexadecimal characters, else False.
-    """
-    return len(value) == constants.SHA256_LENGTH and all(
-        character in "0123456789abcdef" for character in value
-    )
-
-
-def normalise(value: Mapping[str, object], name: str) -> dict[str, object]:
-    """Normalizes a finite JSON object or rejects the evidence boundary.
-
-    Args:
-        value: Mapping to normalize.
-        name: Field name used in error messages.
-
-    Returns:
-        A new dictionary of JSON-native values with sorted keys.
-
-    Raises:
-        TypeError: If `value` is not a mapping.
-        ValueError: If `value` is not JSON-native, has non-finite numbers, or
-            does not serialize to an object.
-    """
-    if not isinstance(value, Mapping):
-        raise errors.KindError(f"{name} must be a mapping")
-    try:
-        normalized = json.loads(
-            json.dumps(dict(value), allow_nan=False, sort_keys=True)
-        )
-    except (TypeError, ValueError) as error:
-        raise errors.InputError(f"{name} must be JSON-native") from error
-    if not isinstance(normalized, dict):
-        raise errors.InputError(f"{name} must serialize to an object")
-    return normalized

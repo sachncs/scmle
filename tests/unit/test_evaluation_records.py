@@ -26,8 +26,8 @@ from scmle.evaluation import longitudinal
 from scmle.evaluation import parameter_estimation
 from scmle.evaluation import sequential
 from scmle.pipeline import modality_lifecycle
+from scmle.pipeline.kinds import dossier
 from scmle.pipeline.modality_lifecycle import checkpoints
-from scmle.pipeline.modality_lifecycle import curators
 from scmle.pipeline.modality_lifecycle import reporting
 
 OLD = pathlib.Path(__file__).parents[1] / "fixtures" / "records" / "v1"
@@ -200,7 +200,7 @@ def test_a_checkpoint_survives_a_round_trip(seed, independent, version):
 
 def test_an_old_curation_still_verifies_and_keeps_its_content_digest():
     old = stored("curation")
-    curation = modality_lifecycle.Curation.load(OLD / "curation.json", KEY)
+    curation = dossier.Curation.load(OLD / "curation.json", KEY)
     assert curation.schema_version == 1
     assert curation.digests == {"dataset": old["dataset_hash"]}
     assert curation.samples == old["sample_count"]
@@ -208,7 +208,7 @@ def test_an_old_curation_still_verifies_and_keeps_its_content_digest():
     assert curation.to_dict() == old
     assert curation.digest == old["content_digest"]
     current = dataclasses.replace(
-        curation, schema_version=curators.VERSIONS[-1]
+        curation, schema_version=dossier.VERSIONS[-1]
     )
     assert current.digest == old["content_digest"]
     assert "samples" in current.to_dict()
@@ -217,10 +217,10 @@ def test_an_old_curation_still_verifies_and_keeps_its_content_digest():
 @hypothesis.settings(max_examples=25)
 @hypothesis.given(
     samples=strategies.integers(0, 10_000),
-    version=strategies.sampled_from(curators.VERSIONS),
+    version=strategies.sampled_from(dossier.VERSIONS),
 )
 def test_a_curation_survives_a_round_trip(samples, version):
-    base = modality_lifecycle.Curation.from_dict(stored("curation"))
+    base = dossier.Curation.from_dict(stored("curation"))
     draft = dataclasses.replace(
         base,
         samples=samples,
@@ -232,7 +232,7 @@ def test_a_curation_survives_a_round_trip(samples, version):
         draft, signature=signing.mac(draft.preimage(), KEY)
     )
     record = json.loads(json.dumps(curation.to_dict()))
-    again = modality_lifecycle.Curation.from_dict(record)
+    again = dossier.Curation.from_dict(record)
     assert again == curation
     assert again.verify(KEY)
 

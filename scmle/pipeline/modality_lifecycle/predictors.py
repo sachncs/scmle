@@ -151,6 +151,16 @@ class Predictor:
             report=report_digest,
         )
 
+    @property
+    def modality(self) -> str:
+        """The serialized modality of the adapter."""
+        return modalities.serialise(self.adapter.modality)
+
+    @property
+    def digest(self) -> str:
+        """The SHA-256 digest of the packaged model."""
+        return self.package.model_sha256
+
     def featurize(self, samples: Sequence[Any]) -> containers.Batch:
         """Prepares and validates features for new modality samples.
 

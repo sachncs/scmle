@@ -10,7 +10,6 @@ integrity, not for claiming state-of-the-art representation quality.
 
 from scmle.pipeline.modality_lifecycle.checkpoints import Checkpoint
 from scmle.pipeline.modality_lifecycle.constants import CHANNELED_PIXEL_RANK
-from scmle.pipeline.modality_lifecycle.constants import CURATION_SCHEMA_VERSION
 from scmle.pipeline.modality_lifecycle.constants import MATRIX_RANK
 from scmle.pipeline.modality_lifecycle.constants import MAX_GRAPH_CONTEXT_EDGES
 from scmle.pipeline.modality_lifecycle.constants import MAX_GRAPH_CONTEXT_NODES
@@ -27,17 +26,11 @@ from scmle.pipeline.modality_lifecycle.constants import (
 from scmle.pipeline.modality_lifecycle.constants import PACKAGE_SCHEMA_VERSION
 from scmle.pipeline.modality_lifecycle.constants import REPORT_SCHEMA_VERSION
 from scmle.pipeline.modality_lifecycle.constants import RGB_CHANNEL_COUNT
-from scmle.pipeline.modality_lifecycle.constants import SHA256_LENGTH
 from scmle.pipeline.modality_lifecycle.containers import AbortedError
 from scmle.pipeline.modality_lifecycle.containers import Batch
 from scmle.pipeline.modality_lifecycle.containers import Cancellation
-from scmle.pipeline.modality_lifecycle.containers import hashlike
-from scmle.pipeline.modality_lifecycle.containers import normalise
 from scmle.pipeline.modality_lifecycle.containers import Package
 from scmle.pipeline.modality_lifecycle.containers import Partitions
-from scmle.pipeline.modality_lifecycle.curators import Curation
-from scmle.pipeline.modality_lifecycle.curators import Curator
-from scmle.pipeline.modality_lifecycle.curators import Extension
 from scmle.pipeline.modality_lifecycle.curators import Preparer
 from scmle.pipeline.modality_lifecycle.explanation import ablate
 from scmle.pipeline.modality_lifecycle.explanation import Explainability
@@ -88,7 +81,6 @@ from scmle.pipeline.modality_lifecycle.verification import vet
 
 __all__ = [
     "CHANNELED_PIXEL_RANK",
-    "CURATION_SCHEMA_VERSION",
     "MATRIX_RANK",
     "MAX_GRAPH_CONTEXT_EDGES",
     "MAX_GRAPH_CONTEXT_NODES",
@@ -101,7 +93,6 @@ __all__ = [
     "PACKAGE_SCHEMA_VERSION",
     "REPORT_SCHEMA_VERSION",
     "RGB_CHANNEL_COUNT",
-    "SHA256_LENGTH",
     "AbortedError",
     "Audio",
     "Batch",
@@ -110,13 +101,10 @@ __all__ = [
     "Checkpoint",
     "Composition",
     "Curating",
-    "Curation",
-    "Curator",
     "Document",
     "Documentation",
     "Evaluation",
     "Explainability",
-    "Extension",
     "Footage",
     "Geospatial",
     "Graph",
@@ -146,10 +134,8 @@ __all__ = [
     "authenticate",
     "coherent",
     "digest",
-    "hashlike",
     "inspect",
     "load",
-    "normalise",
     "perturb",
     "rehydrate",
     "replicate",

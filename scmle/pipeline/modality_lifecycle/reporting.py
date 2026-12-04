@@ -22,6 +22,7 @@ from scmle.contracts import modalities
 from scmle.contracts import records
 from scmle.contracts import signing
 from scmle.evaluation import envelope
+from scmle.pipeline.kinds import dossier
 from scmle.pipeline.modality_lifecycle import constants
 from scmle.pipeline.modality_lifecycle import containers
 
@@ -254,11 +255,9 @@ class Record:
             object.__setattr__(
                 self,
                 field_name,
-                containers.normalise(getattr(self, field_name), field_name),
+                dossier.normalise(getattr(self, field_name), field_name),
             )
-        if self.signature is not None and not containers.hashlike(
-            self.signature
-        ):
+        if self.signature is not None and not dossier.hashlike(self.signature):
             raise errors.InputError("signature must be a SHA-256 digest")
 
     def order(self) -> None:
