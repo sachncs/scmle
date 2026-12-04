@@ -1,0 +1,135 @@
+"""A forecasting run backtests the forecast families from rolling origins.
+
+`scmle backtest` and `Project.run` with task forecast report the same
+rolling-origin comparison (`scmle.evaluation.forecasting.run`), and a run
+on a panel too short for it is blocked by the same gates
+(`forecast.origins`, `forecast.gather`).
+"""
+
+import json
+
+import numpy
+import pandas
+import pytest
+import support
+
+from scmle.assurance.custody import journal
+from scmle.contracts import errors
+from scmle.contracts import tasks
+from scmle.evaluation import forecasting
+
+HORIZON = 4
+PERIOD = 7
+FOLDS = 3
+
+
+def series(rows, seed=0):
+    rng = numpy.random.default_rng(seed)
+    steps = numpy.arange(rows)
+    value = (
+        20
+        + 0.03 * steps
+        + 4 * numpy.sin(2 * numpy.pi * steps / PERIOD)
+        + rng.normal(0, 0.4, rows)
+    )
+    return pandas.DataFrame(
+        {
+            "date": pandas.date_range("2022-01-01", periods=rows, freq="D"),
+            "sales": value,
+        }
+    )
+
+
+def project(tmp_path, frame, **kwargs):
+    kwargs.setdefault("folds", FOLDS)
+    return support.make_project(
+        frame,
+        "sales",
+        task="forecast",
+        horizon=HORIZON,
+        timestamp="date",
+        period=PERIOD,
+        budget=300,
+        directory=tmp_path,
+        **kwargs,
+    )
+
+
+@pytest.fixture(scope="module")
+def result(tmp_path_factory):
+    return project(tmp_path_factory.mktemp("rolling"), series(400)).run()
+
+
+def test_a_run_reports_the_rolling_origin_backtest_of_the_families(result):
+    rolling = result.evaluation["rolling"]
+
+    assert rolling["horizon"] == HORIZON
+    assert len(rolling["origins"]) == FOLDS
+    assert [s["name"] for s in rolling["scores"]] == [
+        "seasonal_naive",
+        "exponential_smoothing",
+        "lag_boosting",
+    ]
+    assert rolling["baseline"] == "seasonal_naive"
+    for score in rolling["scores"]:
+        assert len(score["mae"]) == HORIZON
+        assert len(score["mase"]) == HORIZON
+    assert rolling["best"] in {s["name"] for s in rolling["scores"]}
+
+
+def test_the_run_and_the_backtest_command_agree(result):
+    spec = tasks.Config(
+        data=tasks.Dataset(
+            uri="memory",
+            target="sales",
+            time="date",
+            horizon=HORIZON,
+            period=PERIOD,
+        ),
+        validation=tasks.Validation(folds=FOLDS),
+        task="forecast",
+    )
+    alone = json.loads(forecasting.run(spec, series(400)).serialize())
+
+    assert result.evaluation["rolling"] == alone
+
+
+def test_the_backtest_is_written_with_the_run(result):
+    stored = json.loads((result.directory / "evaluation.json").read_text())
+    path = result.directory / "diagnostics" / "rolling_backtest.json"
+
+    assert stored["rolling"] == result.evaluation["rolling"]
+    assert json.loads(path.read_text()) == result.evaluation["rolling"]
+
+
+def opened(directory):
+    """The custody entries under a folder that record the test set opened."""
+    kinds = []
+    for path in directory.rglob(f"{journal.FOLDER}/*.jsonl"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            kinds.append(json.loads(line)["kind"])
+    return [kind for kind in kinds if kind == "opened"]
+
+
+def test_a_panel_too_short_for_the_origins_blocks_the_run(tmp_path):
+    # 15 origins 4 apart with a horizon of 4 need 4 + 14 * 4 + 2 = 62 time
+    # points; the panel has 60.
+    with pytest.raises(errors.BlockedError, match="origins 4 apart"):
+        project(tmp_path, series(60), folds=15).run()
+
+    assert opened(tmp_path) == []
+
+
+def test_a_family_that_cannot_learn_before_an_origin_blocks_the_run(tmp_path):
+    # 14 origins need 58 of the 60 time points, so the oldest leaves the
+    # boosted family 3 rows, below the 40 of two leaves.
+    with pytest.raises(errors.BlockedError, match="at origin .*lag_boosting"):
+        project(tmp_path, series(60), folds=14).run()
+
+    assert opened(tmp_path) == []
+
+
+def test_a_completed_run_records_the_test_set_opened_once(result):
+    # The check above is only meaningful if a run that does open the test
+    # set leaves an `opened` entry where `opened` looks.
+    assert opened(result.directory.parent) != []

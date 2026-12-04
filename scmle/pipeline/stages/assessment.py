@@ -116,12 +116,13 @@ class Assessment(summary.Summary):
     def execute(self, board: engine.Board) -> Exam:
         """Refits on all development data and evaluates on the test set.
 
-        Reuses the refit made during selection if there is one. Applies
-        pseudo-labeling, streamed training, the decision threshold and the
-        fairness mitigation, registers the coverage claim, then opens the
-        locked rows once, after the selection is frozen. The bundle's model
-        is the choice refit on every row (`ship`). The locked rows are first
-        wrapped so that opening them is recorded in the run's custody
+        A forecast is first backtested (`Examination.backtest`), blocking a
+        short panel before the test set is opened. Reuses the selection's
+        refit if there is one. Applies pseudo-labeling, streamed training,
+        the decision threshold and the fairness mitigation, registers the
+        coverage claim, then opens the locked rows once, after the selection
+        is frozen. The bundle's model is the choice refit on every row
+        (`ship`). Opening the locked rows is recorded in the run's custody
         journal (`journal.Custodian`).
 
         Args:
@@ -132,6 +133,7 @@ class Assessment(summary.Summary):
             pseudo-labels, the remedy, the decision and the readings.
         """
         board.services.check()
+        rolling = self.backtest(board)
         partition = board.get(profiling.Partition)
         split = partition.split
         if not isinstance(split.test, journal.Custodian):
@@ -172,6 +174,7 @@ class Assessment(summary.Summary):
             "resource_limits": board.services.governor.report(),
             "skipped_for_time": board.journal.skipped,
             "test_set_opened": locked.opened,
+            "rolling": rolling,
             "shipped": refit,
             "diagnostics": sorted(readings.diagnostics),
             "elapsed_seconds": board.services.elapsed(),

@@ -7,6 +7,7 @@ the board holds each part by its type once the exam is applied.
 """
 
 import dataclasses
+import json
 from typing import Any
 from typing import cast
 from typing import TYPE_CHECKING
@@ -19,6 +20,7 @@ from scmle.contracts import records
 from scmle.contracts import tasks
 from scmle.data.readers import streaming
 from scmle.evaluation import fit_health
+from scmle.evaluation import forecasting
 from scmle.evaluation import mitigation
 from scmle.evaluation import replay
 from scmle.evaluation import uplift
@@ -229,6 +231,43 @@ class Examination(interface.Stage):
             "of_total": totals.rows,
             "metrics": metrics,
         }
+
+    def backtest(self, board: engine.Board) -> records.Layout | None:
+        """The rolling-origin backtest of the forecast families of a run.
+
+        The same comparison `scmle backtest` makes
+        (`forecasting.run`): every family of `forecasting.contenders` is
+        refitted at `validation.folds` origins and scored on the
+        `data.horizon` rows after each. It runs on the raw rows, before the
+        future-value targets cut the last horizon off: the frame given in
+        memory, else the source read again through the data's kind. It is
+        evidence on the families, never used to select the model. It is
+        taken once the selection is frozen but before the locked test set
+        is opened, and reads neither the test set nor the selection, so a
+        panel it blocks leaves the test set sealed and the run resumable.
+
+        Args:
+            board: The run's board, holding the specification and intake.
+
+        Returns:
+            The backtest as its JSON record (`forecasting.Backtest.serialize`)
+            for a forecast, else None.
+
+        Raises:
+            BlockedError: If the panel is too short for the origins
+                (`forecast.origins`) or a family cannot learn from the
+                history before an origin (`forecast.gather`).
+        """
+        if board.get(profiling.Partition).task is not tasks.Task.FORECAST:
+            return None
+        spec = board.services.spec
+        frame = board.services.frame
+        if frame is None:
+            frame = board.get(ingestion.Intake).kind.read(spec)[0]
+        found = forecasting.run(spec, frame)
+        record: records.Layout = json.loads(found.serialize())
+        board.journal.write("diagnostics/rolling_backtest.json", record)
+        return record
 
     def report(
         self,
