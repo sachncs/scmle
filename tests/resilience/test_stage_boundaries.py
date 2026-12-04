@@ -180,7 +180,10 @@ def test_a_completed_run_is_not_resumed(reference):
         orchestrator.resume(directory)
 
 
-def test_an_edited_stage_record_is_refused(tmp_path):
+def test_an_edited_stage_record_is_refused(tmp_path, monkeypatch):
+    # The custody journal is keyed: read without the child's key it reads
+    # as edited itself, which would hide what refused the resume.
+    monkeypatch.setenv(signing.SIGNING_KEY_ENV, KEY)
     child = run_child(tmp_path, 3, "before")
     assert child.returncode == -signal.SIGKILL, child.stderr[-2000:]
     directory = run_directory(tmp_path)
@@ -191,6 +194,8 @@ def test_an_edited_stage_record_is_refused(tmp_path):
     orchestrator = scmle.pipeline.orchestrator.Orchestrator.reload(
         directory, frame=stage_child.frame()
     )
-    with pytest.raises(errors.BlockedError, match="was edited"):
+    with pytest.raises(
+        errors.BlockedError, match=r"stage record .* was edited"
+    ):
         orchestrator.resume(directory)
     assert openings(directory) == 0

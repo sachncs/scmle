@@ -246,8 +246,11 @@ def test_deleting_a_project_keeps_custody_and_foreign_files(world):
 
     assert not (project / "experiments.sqlite").exists()
     assert note.is_file()
+    # each run's custody journal stays with its sealed head beside it
     assert sorted(p.name for p in (project / "custody").iterdir()) == sorted(
-        [f"{people.name}.jsonl", f"{other.name}.jsonl"]
+        f"{run.name}{suffix}"
+        for run in (people, other)
+        for suffix in (".jsonl", ".head")
     )
     for run in (people, other):
         assert not (run / "leaderboard.parquet").exists()

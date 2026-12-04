@@ -17,9 +17,11 @@ Four subjects, each a real use of the product run in child processes:
 * `Executor`: the workflow executor (`workflow.executor.Executor`) running
   a four-step workflow on a local object store, continued by starting the
   same trigger again after its lease expired. Its kill points are every
-  lease write and release (a store `put` or `delete` of the run's `lock`,
-  a lease operation) and every fenced record write (a store `put` of a
-  `.json` record, the executor's journal).
+  lease write (a store `put` of the run's `lock`, a lease operation), the
+  release (`Leases.relinquish`, which stores the lease expired with its
+  fence kept, itself one more `lock` write inside it) and every fenced
+  record write (a store `put` of a `.json` record, the executor's
+  journal).
 * `Batch`: the batch scorer (`Batcher.score_file`) scoring a file chunk by
   chunk with the run's model, continued by scoring it again. Its kill
   points are every chunk appended to the partial output, every progress
@@ -64,7 +66,9 @@ volatile outputs are listed in the document. An output a subject names
 leaderboard, the trial records, the predictions, the receipt) must not be
 volatile and may have masked only timing fields (a pointer whose last
 token ends in one of `TIMINGS`), or the subject fails. Children freeze
-`events.stamp` at `STAMP`.
+`events.stamp` at `STAMP`, and each run folder's children keep the scmle
+state folder (`$SCMLE_STATE`: custody rollback counters, the confirmation
+register) beside it (`counters`), shared by its kill and its resume only.
 
 No lost or duplicated record: lost records show as missing or changed
 outputs. A duplicated record is one durable at the kill and written again
@@ -125,6 +129,7 @@ from typing import ClassVar
 
 from benchmarks import evidence
 from benchmarks import reliability
+from scmle.assurance.ledger import usage
 from scmle.contracts import errors
 from scmle.contracts import events
 
@@ -726,15 +731,48 @@ def table(path: Path, content: bytes) -> bytes:
     return frame.to_json(orient="records").encode()
 
 
+def rebuilt(content: bytes) -> Any:
+    """A kept product written as JSON, made again as `Kept.revive` does.
+
+    A run with no signing key writes a kept product that has a JSON form as
+    that JSON (`products.Kept.save`); it is parsed and rebuilt by the class
+    of the default stage that makes it, nothing unpickled.
+
+    Args:
+        content: The file's bytes.
+
+    Returns:
+        The product, or None when no default stage makes the named one or
+        its record does not rebuild.
+
+    Raises:
+        ValueError: If the bytes are not JSON (`json.JSONDecodeError`).
+    """
+    import scmle.pipeline.stages
+
+    stored = json.loads(content)
+    if not isinstance(stored, dict):
+        return None
+    kinds = {
+        stage.makes.__name__: stage.makes
+        for stage in scmle.pipeline.stages.sequence()
+        if stage.makes is not None
+    }
+    kind = kinds.get(stored.get("product"))
+    return None if kind is None else kind.rebuild(stored.get("record"))
+
+
 def product(path: Path, content: bytes) -> bytes:
     """A kept stage product as canonical JSON, timing attributes dropped.
 
-    Unseals it as `products.Kept.load` does, vouching for it (this
-    measurement's own children wrote it), and unpickles its fields.
+    An envelope is unsealed as `products.Kept.load` does, vouching for it
+    (this measurement's own children wrote it), and its fields unpickled; a
+    product written as JSON (no signing key) is rebuilt (`rebuilt`), its
+    digest computed as the product names it (`Kept.identify`).
 
     Args:
-        path: The product envelope.
-        content: Its bytes, returned when it does not unseal.
+        path: The product file.
+        content: Its bytes, returned when it does not unseal or rebuild.
 
     Returns:
         `{"meta": ..., "fields": ...}` as sorted JSON (`plain`), or
@@ -743,17 +781,33 @@ def product(path: Path, content: bytes) -> bytes:
     import joblib
 
     from scmle import envelope
+    from scmle.pipeline import products
 
     try:
-        meta, payload = envelope.read(path, trusted=True)
-        fields = joblib.load(io.BytesIO(payload))  # nosec B301 -- own child's
+        if content.startswith(products.JSON):
+            made = rebuilt(content)
+            text = None if made is None else made.text()
+            if made is None or text is None:
+                return content
+            meta = {
+                "product": type(made).__name__,
+                "digest": made.identify(text),
+            }
+            fields = {
+                field.name: getattr(made, field.name)
+                for field in dataclasses.fields(made)
+            }
+        else:
+            meta, payload = envelope.read(path, trusted=True)
+            fields = joblib.load(io.BytesIO(payload))  # nosec B301 -- own
     except (
         OSError,
         EOFError,
+        KeyError,
+        TypeError,
         ValueError,
         pickle.UnpicklingError,
-        errors.InputError,
-        errors.ArtifactError,
+        errors.ScmleError,
     ):
         # handled: unreadable bytes compare as they are
         return content
@@ -761,13 +815,44 @@ def product(path: Path, content: bytes) -> bytes:
     return json.dumps(document, sort_keys=True).encode()
 
 
+def named(kept: Path) -> str | None:
+    """The digest a kept product's own content gives it.
+
+    For a product written as JSON, the digest `Kept.identify` computes for
+    the rebuilt product; for an envelope, the digest it carries (its
+    authenticated `digest` field), else that of its payload.
+
+    Args:
+        kept: The product file.
+
+    Returns:
+        The digest, or None when the file cannot be read or rebuilt.
+    """
+    from scmle import envelope
+    from scmle.pipeline import products
+
+    try:
+        content = kept.read_bytes()
+        if content.startswith(products.JSON):
+            made = rebuilt(content)
+            text = None if made is None else made.text()
+            return None if text is None else made.identify(text)
+        meta, payload = envelope.read(kept, trusted=True)
+    except (OSError, KeyError, TypeError, ValueError, errors.ScmleError):
+        # handled: an unreadable product does not hold
+        return None
+    stated = meta.get("digest")
+    return stated if isinstance(stated, str) else products.digest(payload)
+
+
 def attest(path: Path, content: bytes) -> bytes:
     """A stage record with each digest replaced by whether it holds.
 
     Its `digest` by whether it hashes the rest of the record
     (`archive.digest`); its `product`, when a kept product lies beside it,
-    by whether it hashes that product's payload; and each of its `needs`
-    by whether it equals the `product` the needed stage's record names.
+    by whether it is the digest that product's content gives (`named`);
+    and each of its `needs` by whether it equals the `product` the needed
+    stage's record names.
     A digest covers timings, so it cannot equal another run's, but what it
     covers is compared field by field and that it holds is compared here.
 
@@ -778,9 +863,7 @@ def attest(path: Path, content: bytes) -> bytes:
     Returns:
         The record as sorted JSON, or `content`.
     """
-    from scmle import envelope
     from scmle.pipeline import archive
-    from scmle.pipeline import products
 
     try:
         body = json.loads(content)
@@ -798,13 +881,9 @@ def attest(path: Path, content: bytes) -> bytes:
     body["digest"] = {"holds": archive.digest(body) == stated}
     kept = path.with_suffix(archive.SUFFIX)
     if kept.is_file():
-        try:
-            payload = envelope.read(kept, trusted=True)[1]
-        except (OSError, errors.InputError, errors.ArtifactError):
-            # handled: an unreadable product does not hold
-            payload = b""
+        found = named(kept)
         body["product"] = {
-            "holds": products.digest(payload) == body.get("product")
+            "holds": found is not None and found == body.get("product")
         }
     needs = body.get("needs")
     if isinstance(needs, dict):
@@ -857,6 +936,7 @@ class Subject(abc.ABC):
             folder: The run's folder; replaced if it exists.
         """
         shutil.rmtree(folder, ignore_errors=True)
+        shutil.rmtree(counters(folder), ignore_errors=True)
         folder.mkdir(parents=True)
 
     @abc.abstractmethod
@@ -1120,7 +1200,12 @@ class Executor(Subject):
     STORE = "scmle.storage.objectstore:Disk"
     operations = (
         Operation("lease", LEASE, STORE, "put", "/lock"),
-        Operation("release", LEASE, STORE, "delete", "/lock"),
+        Operation(
+            "release",
+            LEASE,
+            "scmle.workflow.executor.leases:Leases",
+            "relinquish",
+        ),
         Operation("record", APPEND, STORE, "put", ".json"),
     )
     essential = ("workflows/crashes/runs/",)
@@ -1549,6 +1634,26 @@ class Exit:
         return self.code == -signal.SIGKILL and not self.stalled
 
 
+def counters(folder: Path) -> Path:
+    """The scmle state folder of a run's children, beside its folder.
+
+    The custody rollback counters and the confirmation register live in
+    the per-user state folder, filed by content: the reference, every
+    control and every trial of a subject start the same deterministic run,
+    whose journal's first line is the same, so one shared state folder
+    would refuse every run after the first as rolled back. Each run folder
+    gets its own, which its kill and its resume share; it is kept outside
+    the folder so no subject compares it as an output.
+
+    Args:
+        folder: The run's folder.
+
+    Returns:
+        `<folder>.state` beside it.
+    """
+    return folder.with_name(folder.name + ".state")
+
+
 def spawn(
     name: str,
     role: str,
@@ -1573,6 +1678,7 @@ def spawn(
         [str(ROOT), environment.get("PYTHONPATH", "")]
     )
     environment["OMP_NUM_THREADS"] = "1"
+    environment[usage.STATE] = str(counters(folder))
     command = [sys.executable, "-m", MODULE, "--child", name, role]
     command += [str(folder)]
     if armed is not None:

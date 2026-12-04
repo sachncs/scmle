@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -394,7 +395,7 @@ def test_a_killed_executor_run_resumes_to_the_reference(tmp_path: Path) -> None:
     assert base.error == ""
     assert base.volatile == []
     assert base.fields == {}
-    assert len(base.points) == 34
+    assert len(base.points) == 36
     # killed between a step's running record and its success record
     point = crashes.Point("record", 4, crashes.BEFORE)
     found = crashes.trial(subject, point, tmp_path, base)
@@ -406,14 +407,16 @@ def test_a_finished_run_killed_before_its_release_keeps_a_stale_lease(
     tmp_path: Path,
 ) -> None:
     # Product finding: `Executor.start` returns a finished run's record
-    # without releasing the lease the killed process left.
+    # without releasing the lease the killed process left. A release
+    # stores the lease expired with no token (`Leases.relinquish`), so
+    # the unreleased lease shows as a changed `lock`, not an extra one.
     subject = crashes.Executor()
     base = crashes.baseline(subject, tmp_path)
     point = crashes.Point("release", 1, crashes.BEFORE)
     found = crashes.trial(subject, point, tmp_path, base)
     assert found["status"] == "differs"
     assert found["differing"] == [
-        "extra workflows/crashes/runs/crashes-39ee12a6a2fec502/lock"
+        "changed workflows/crashes/runs/crashes-39ee12a6a2fec502/lock"
     ]
 
 
@@ -860,8 +863,8 @@ def test_measure_runs_every_point_of_a_subject_once(tmp_path: Path) -> None:
     assert measured["volatile"] == []
     assert measured["fields"] == {}
     texts = [row["point"] for row in measured["points"]]
-    assert len(texts) == 34
-    assert len(set(texts)) == 34
+    assert len(texts) == 36
+    assert len(set(texts)) == 36
     assert texts[0] == "lease:1:before"
     assert texts[-1] == "release:1:after"
     assert found["settings"] == crashes.settings()
@@ -895,3 +898,52 @@ def test_main_measures_into_a_file_and_writes_the_document(
     printed = json.loads(capsys.readouterr().out)
     assert printed["verdict"] == "pass"
     assert crashes.main(["--check"]) == 0
+
+
+def test_each_run_folder_keeps_its_own_state_beside_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The reference, the controls and the trials start one deterministic
+    # run: a shared state folder files their custody counters under one
+    # name and refuses every run after the first as rolled back.
+    folder = tmp_path / "run"
+    state = crashes.counters(folder)
+    assert state.parent == folder.parent
+    assert not state.is_relative_to(folder)
+    assert crashes.counters(tmp_path / "other") != state
+    state.mkdir()
+    (state / "stale.json").write_text("{}", encoding="utf-8")
+    crashes.Executor().prepare(folder)
+    assert not state.exists()
+    monkeypatch.setenv("SCMLE_STATE", str(tmp_path / "caller"))
+    trace = tmp_path / "t.trace"
+    assert crashes.spawn("executor", "start", folder, trace=trace).code == 0
+    assert not (tmp_path / "caller").exists()
+
+
+def test_a_kept_product_written_as_json_is_rebuilt_and_attested(
+    engine: Engines, tmp_path: Path
+) -> None:
+    # With no signing key a kept product is written as JSON, not an
+    # envelope (`products.Kept.save`); it is rebuilt, never compared as
+    # opaque bytes, and its record's digest must still hold.
+    run = crashes.Engine().run(engine[1].folder)
+    assert run is not None
+    source = run / archive.FOLDER / "03-planning.product"
+    assert source.read_bytes().startswith(products.JSON)
+    shutil.copytree(run / archive.FOLDER, tmp_path / "stages")
+    path = tmp_path / "stages" / "03-planning.product"
+    record = path.with_suffix(".json")
+    found = json.loads(crashes.product(path, path.read_bytes()))
+    assert found["meta"]["product"] == "Blueprint"
+    assert "registry" in found["fields"]
+    attested = json.loads(crashes.attest(record, record.read_bytes()))
+    assert attested["product"] == {"holds": True}
+    # an edited product no longer gives the digest its record names
+    stored = json.loads(path.read_bytes())
+    stored["record"]["registry"] = "0" * 64
+    path.write_text(json.dumps(stored), encoding="utf-8")
+    attested = json.loads(crashes.attest(record, record.read_bytes()))
+    assert attested["product"] == {"holds": False}
+    path.write_bytes(b"{torn")
+    assert crashes.product(path, b"{torn") == b"{torn"

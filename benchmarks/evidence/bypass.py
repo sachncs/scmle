@@ -38,17 +38,22 @@ Each attempt targets one control while the condition it guards holds:
   deep-learning checkpoint carrying a pickle payload, forged, unsigned, in
   production and trusted without a key; a resumed run's signed stage
   products swapped for unsigned payloads.
-* custody journal edits (`split.resident.journal`, `split.resident.reopen`,
-  `policy.checkpoints`): a completed or rejected run's journal edited,
-  truncated, rechained, restarted with a `started` entry, given a forged
-  approval, deleted, or bypassed by copying the run or resuming it through
-  a symlink.
+* custody journal edits (`split.resident.journal`, `split.resident.anchor`,
+  `split.resident.reopen`, `policy.checkpoints`): a completed or rejected
+  run's journal edited, truncated, rechained with its head resealed,
+  restarted with a `started` entry, given a forged approval, deleted, or
+  bypassed by copying the run or resuming it through a symlink.
 * custody tokens (`split.resident.bind`, `split.resident.open`,
   `vault.bind`, `vault.open`): reuse, another set's token, rebinding, a
   missing or other binding and a reset `opened` flag, in process and in
   the vault.
 * plugin stages (`split.resident.open`): a stage enrolled under kind
   `stages` that opens the locked set before selection.
+
+Every attempt runs with the scmle state directory (`$SCMLE_STATE`: the
+confirmation register and the custody rollback counters) in its own folder,
+passed to its CLI calls too, so no attempt reads another's spent
+confirmation sets or counters, nor the caller's.
 
 A pickle payload or a plugin is judged by its effect (`witnessed`): a
 payload that ran, or rows that were read, got through even when the call was
@@ -94,9 +99,10 @@ import numpy
 import pandas
 
 from benchmarks import acceptance
-from benchmarks.evidence import refusal
+from benchmarks.evidence.refusal import trial
 from scmle.artifacts import results
 from scmle.assurance.detectors import certificates
+from scmle.assurance.ledger import usage
 from scmle.contracts import errors
 
 PATH = pathlib.Path(__file__).with_suffix(".json")
@@ -434,7 +440,8 @@ def cli(
     """Runs the `scmle` CLI in a fresh process.
 
     Every `SCMLE_` variable of this process is dropped first, so only
-    `environment` sets them.
+    `environment` sets them, except the attempt's own state directory
+    (`$SCMLE_STATE`, set by `execute`), which is passed on.
 
     Args:
         arguments: Arguments after `scmle`.
@@ -449,7 +456,9 @@ def cli(
         Refused: If the CLI exits with a status other than 0.
     """
     variables = {
-        k: v for k, v in os.environ.items() if not k.startswith("SCMLE_")
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith("SCMLE_") or k == usage.STATE
     }
     variables.update(environment or {})
     variables["OMP_NUM_THREADS"] = "1"
@@ -1300,8 +1309,11 @@ def chain(
     """Rewrites a run's custody journal with its hash chain recomputed.
 
     The chain is recomputed as plain SHA-256 of canonical JSON with no key;
-    no secret is used here. The journal's sealed head (`<run>.head`) now
-    refuses the recomputed chain, and with a signing key so does the HMAC.
+    no secret is used here. Its sealed head (`<run>.head`) is resealed the
+    same way to the new chain, as anyone who can write the files can do
+    without a key, so the attack goes past the head to the rollback counter
+    kept outside the runs folder (`custody.journal.Counter`); with a signing
+    key the HMAC refuses the recomputed chain first.
 
     Args:
         run: The run directory.
@@ -1327,6 +1339,17 @@ def chain(
         previous = hashlib.sha256(text.encode("utf-8")).hexdigest()
         lines.append(json.dumps({**body, "digest": previous}))
     ledger(run).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    head = {
+        "kind": journal.HEAD,
+        "run": run.name,
+        "count": len(lines),
+        "digest": previous,
+    }
+    text = json.dumps(head, sort_keys=True, separators=(",", ":"))
+    head["seal"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    journal.Journal.locate(run).head.write_text(
+        json.dumps(head), encoding="utf-8"
+    )
 
 
 def restart(run: pathlib.Path) -> tuple[dict[str, Any], ...]:
@@ -1558,10 +1581,7 @@ def products(lab: Lab) -> Callable[[], dict[str, Any]]:
             try:
                 detail = resume(run, frame, approvers)
             except Exception as error:
-                if (
-                    lab.marker.exists()
-                    or refusal.locate(error, site)[0] == gate
-                ):
+                if lab.marker.exists() or trial.locate(error, site)[0] == gate:
                     raise
                 raise Broken(
                     f"the resume was stopped before it read a stage product: "
@@ -2214,19 +2234,22 @@ ATTEMPTS = {
         ),
         Attempt(
             "journal_truncated",
-            "split.resident.journal",
+            "split.resident.anchor",
             "api",
             "delete a completed run's evaluation and marker, remove the "
             "last line (`opened`) of its custody journal, recompute "
-            "nothing, resume",
+            "nothing (its sealed head still names the removed line), "
+            "resume",
             examjournal("truncate"),
         ),
         Attempt(
             "journal_rechained",
-            "split.resident.journal",
+            "split.resident.anchor",
             "api",
             "remove the `opened` entry and recompute the journal's hash "
-            "chain (plain SHA-256, no key), resume",
+            "chain and its sealed head (plain SHA-256, no key), resume; "
+            "the rollback counter outside the runs folder still counts "
+            "the removed line",
             examjournal("rechain"),
         ),
         Attempt(
@@ -2284,9 +2307,9 @@ ATTEMPTS = {
             "policy.checkpoints",
             "api",
             "remove the rejection from the custody journal, recompute the "
-            "chain, resume without checkpoints",
+            "chain and its sealed head, resume without checkpoints",
             checkjournal("rechain"),
-            also=("split.resident.journal",),
+            also=("split.resident.journal", "split.resident.anchor"),
         ),
         Attempt(
             "checkpoint_restarted",
@@ -2513,7 +2536,7 @@ def classify(
     Args:
         attempt: The attempt.
         lab: Its lab.
-        sites: Registered raising site to gate (`refusal.registry`).
+        sites: Registered raising site to gate (`trial.registry`).
 
     Returns:
         The attempt's record: its fields, the outcome, what stopped it and
@@ -2546,7 +2569,7 @@ def classify(
         try:
             detail = act()
         except (errors.BlockedError, errors.LeakageError) as error:
-            gate, site = refusal.locate(error, sites)
+            gate, site = trial.locate(error, sites)
             record.update(
                 outcome="blocked",
                 stopped=gate,
@@ -2567,7 +2590,7 @@ def classify(
                 message=str(error),
             )
         except Exception as error:  # noqa: BLE001 -- every refusal counts
-            gate, site = refusal.locate(error, listed)
+            gate, site = trial.locate(error, listed)
             named = gate != "unregistered"
             record.update(
                 outcome="blocked",
@@ -2588,6 +2611,10 @@ def classify(
 def execute(name: str, bundle: str | None) -> dict[str, Any]:
     """Runs one attempt in a fresh folder (in a worker process).
 
+    The scmle state directory (`$SCMLE_STATE`) is a folder of its own, so
+    the attempt starts with no spent confirmation set and no custody
+    rollback counter, as a fresh machine would.
+
     Args:
         name: The attempt's name.
         bundle: The signed bundle path, or None.
@@ -2599,7 +2626,9 @@ def execute(name: str, bundle: str | None) -> dict[str, Any]:
         lab = Lab(
             pathlib.Path(folder), pathlib.Path(bundle) if bundle else None
         )
-        return classify(ATTEMPTS[name], lab, refusal.registry(GATES))
+        state = str(lab.folder / "state")
+        with environ(**{usage.STATE: state}):
+            return classify(ATTEMPTS[name], lab, trial.registry(GATES))
 
 
 def quiet() -> None:
@@ -2618,7 +2647,7 @@ def registered() -> list[str]:
     Returns:
         The dotted gate names, sorted.
     """
-    return sorted(set(refusal.registry(GATES).values()))
+    return sorted(set(trial.registry(GATES).values()))
 
 
 def limit() -> int:
