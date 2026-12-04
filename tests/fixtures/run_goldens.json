@@ -1883,6 +1883,7 @@
      "size": "float",
      "timed": "int"
     },
+    "rolling": "NoneType",
     "rows": {
      "development": "int",
      "test": "int"
@@ -5380,6 +5381,7 @@
      "size": "float",
      "timed": "int"
     },
+    "rolling": "NoneType",
     "rows": {
      "development": "int",
      "test": "int"
@@ -8746,6 +8748,7 @@
      "size": "float",
      "timed": "int"
     },
+    "rolling": "NoneType",
     "rows": {
      "development": "int",
      "test": "int"
