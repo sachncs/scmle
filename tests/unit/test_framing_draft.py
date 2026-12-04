@@ -59,7 +59,7 @@ def test_deterministic_draft_assembles_an_unsigned_charter():
 
 
 def test_missing_named_column_refuses_and_lists_it():
-    # Enforces docs/ARTIFACTS.md:80.
+    # Enforces docs/ARTIFACTS.md:82.
     # Enforces website/src/pages/docs/artifacts.astro:51.
     # Enforces website/src/pages/docs/causal-decision.astro:33.
     frame = table()
@@ -70,7 +70,7 @@ def test_missing_named_column_refuses_and_lists_it():
 
 
 def test_unfillable_critical_slot_refuses_with_a_closed_question():
-    # Enforces docs/ARTIFACTS.md:80.
+    # Enforces docs/ARTIFACTS.md:82.
     # Enforces website/src/pages/docs/artifacts.astro:51.
     # Enforces website/src/pages/docs/causal-decision.astro:33.
     frame = table().drop(columns=["as_of", "resolved_at"])
@@ -80,7 +80,7 @@ def test_unfillable_critical_slot_refuses_with_a_closed_question():
 
 
 def test_moment_after_target_time_is_a_blocking_check():
-    # Enforces docs/ARTIFACTS.md:80.
+    # Enforces docs/ARTIFACTS.md:82.
     # Enforces website/src/pages/docs/artifacts.astro:51.
     frame = table()
     frame["resolved_at"] = frame["as_of"] - pandas.Timedelta(days=1)
@@ -125,7 +125,7 @@ def test_cost_question_is_raised_only_when_it_changes_the_verdict():
 
 
 def test_artifacts_are_written(tmp_path):
-    # Enforces docs/ARTIFACTS.md:80.
+    # Enforces docs/ARTIFACTS.md:82.
     # Enforces website/src/pages/docs/artifacts.astro:51.
     frame = table()
     result = draft.frame(
@@ -145,7 +145,7 @@ def test_artifacts_are_written(tmp_path):
 
 
 def test_link_report_is_descriptive():
-    # Enforces docs/ARTIFACTS.md:46.
+    # Enforces docs/ARTIFACTS.md:48.
     frame = table()
     result = draft.frame(request(frame), frame)
     link = draft.linkage(result.charter, list(frame.columns))
@@ -199,7 +199,7 @@ def test_llm_path_fills_slots_as_llm_and_replay_is_hash_identical(monkeypatch):
 
 
 def test_disagreement_or_missing_tau_refuses():
-    # Enforces docs/ARTIFACTS.md:80 and docs/ARTIFACTS.md:82.
+    # Enforces docs/ARTIFACTS.md:82 and docs/ARTIFACTS.md:84.
     # Enforces website/src/pages/docs/artifacts.astro:119.
     # Enforces website/src/pages/docs/artifacts.astro:51.
     # Enforces website/src/pages/docs/causal-decision.astro:33.

@@ -63,7 +63,7 @@ def run(tmp_path, *extra):
 
 def test_frame_writes_artifacts_and_an_unsigned_charter(tmp_path):
     # Enforces docs/CLI.md:33.
-    # Enforces docs/ARTIFACTS.md:69.
+    # Enforces docs/ARTIFACTS.md:71.
     # Enforces website/src/pages/docs/artifacts.astro:46.
     # Enforces website/src/pages/docs/causal-decision.astro:44.
     # Enforces website/src/pages/docs/cli.astro:17.
@@ -86,7 +86,7 @@ def test_frame_writes_artifacts_and_an_unsigned_charter(tmp_path):
 
 def test_frame_refuses_a_request_naming_a_missing_column(tmp_path):
     # Enforces docs/CLI.md:33.
-    # Enforces docs/ARTIFACTS.md:69.
+    # Enforces docs/ARTIFACTS.md:71.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:22.
     # Enforces website/src/learn/when-things-go-wrong.html:11.
     # Enforces website/src/pages/docs/artifacts.astro:46.
@@ -104,7 +104,7 @@ def test_frame_refuses_a_request_naming_a_missing_column(tmp_path):
 
 
 def test_frame_replay_without_tau_is_refused(tmp_path):
-    # Enforces docs/ARTIFACTS.md:82.
+    # Enforces docs/ARTIFACTS.md:84.
     # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:266.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:356.
     # Enforces website/src/learn/what-scmle-cannot-do.html:70-71.

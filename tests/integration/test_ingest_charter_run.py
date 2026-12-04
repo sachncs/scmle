@@ -144,7 +144,7 @@ def read(result, name):
 
 def test_features_come_from_the_database_and_reach_the_ledger(tmp_path):
     # Enforces docs/ARCHITECTURE.md:111.
-    # Enforces docs/ARTIFACTS.md:73.
+    # Enforces docs/ARTIFACTS.md:75.
     # Enforces website/src/pages/docs/artifacts.astro:114.
     # Enforces website/src/pages/docs/causal-decision.astro:52.
     result = run(tmp_path)
@@ -304,7 +304,7 @@ def run_reconciled(tmp_path, rows_off):
 
 
 def test_the_extract_is_reconciled_to_the_declared_totals(tmp_path):
-    # Enforces docs/ARTIFACTS.md:60.
+    # Enforces docs/ARTIFACTS.md:62.
     # Enforces website/src/pages/docs/artifacts.astro:114.
     # Enforces website/src/pages/docs/causal-decision.astro:52.
     result = run_reconciled(tmp_path, 0)
@@ -354,7 +354,7 @@ def test_a_corrupted_extract_is_named_by_the_source_queries(
 
 
 def test_a_faithful_extract_passes_the_source_queries(tmp_path):
-    # Enforces docs/ARTIFACTS.md:60.
+    # Enforces docs/ARTIFACTS.md:62.
     # Enforces website/src/pages/docs/artifacts.astro:114.
     # Enforces website/src/pages/docs/causal-decision.astro:52.
     result = run_reconciled(tmp_path, 0)

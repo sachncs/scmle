@@ -134,7 +134,7 @@ def test_with_a_checked_dag_and_certificates_the_claim_is_confirmed():
 
 
 def test_uncertified_gates_keep_the_claim_at_attested():
-    # Enforces docs/ARTIFACTS.md:47.
+    # Enforces docs/ARTIFACTS.md:49.
     out = go(
         block(), observational(2000, 5), observational(3000, 6), certified=()
     )

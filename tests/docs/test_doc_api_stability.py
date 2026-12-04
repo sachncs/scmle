@@ -119,7 +119,7 @@ def test_a_portrait_has_an_empty_leakage_field_and_writes_its_key():
 
 
 def test_a_multiclass_copy_of_the_target_blocks_in_a_run_screen():
-    """Enforces docs/API_STABILITY.md:54 and docs/ARTIFACTS.md:32.
+    """Enforces docs/API_STABILITY.md:54 and docs/ARTIFACTS.md:34.
 
     The screen a run uses lets every mechanism gate, so a suspect blocks for
     a three-class target too, not only for a binary one.
@@ -166,7 +166,7 @@ def saved(tmp_path_factory):
 def test_a_bundle_of_every_earlier_format_is_refused_with_retrain(
     saved, tmp_path, earlier
 ):
-    """Enforces docs/API_STABILITY.md:423-429."""
+    """Enforces docs/API_STABILITY.md:432-438."""
     assert scmle.artifacts.bundle.BUNDLE_FORMAT == 10
     directory = tmp_path / "earlier"
     shutil.copytree(saved[1], directory)
@@ -184,7 +184,7 @@ def test_a_bundle_of_every_earlier_format_is_refused_with_retrain(
 def test_a_member_naming_a_missing_class_is_refused_as_an_artifact_error(
     saved, tmp_path, monkeypatch
 ):
-    """Enforces docs/API_STABILITY.md:429-431."""
+    """Enforces docs/API_STABILITY.md:438-440."""
     bundle = saved[0]
     home = types.ModuleType("scmlehome")
     home.Thing = type("Thing", (), {"__module__": "scmlehome"})

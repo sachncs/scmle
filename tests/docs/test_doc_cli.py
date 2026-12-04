@@ -168,7 +168,7 @@ def test_a_declaration_the_data_cannot_support_is_refused_on_record(
 ):
     """Enforces docs/CLI.md:392-396.
 
-    Also enforces docs/ARTIFACTS.md:160.
+    Also enforces docs/ARTIFACTS.md:162.
     """
     code, out = estimation(tmp_path, table(), **options)
     assert code == cli.EXIT_BLOCKED == 2
@@ -243,7 +243,7 @@ def test_retire_refuses_a_bundle_and_retires_a_registered_version(
 ):
     """Enforces docs/CLI.md:462-465.
 
-    Also enforces docs/ARTIFACTS.md:181.
+    Also enforces docs/ARTIFACTS.md:183.
     """
     monkeypatch.setenv("SCMLE_SIGNING_KEY", "cli-doc-retire-key")
     folder = tmp_path / "model"

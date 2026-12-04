@@ -88,7 +88,7 @@ def test_a_subgroup_too_small_to_estimate_counts_in_the_family_unrejected():
 
 
 def test_subgroups_do_not_change_the_primary_estimate_or_the_tier():
-    # Enforces docs/ARTIFACTS.md:47.
+    # Enforces docs/ARTIFACTS.md:49.
     # Enforces website/src/pages/docs/causal-decision.astro:65.
     # Enforces website/src/pages/docs/qualification.astro:71.
     effects = {"g1": 2.0, "g2": 0.0}

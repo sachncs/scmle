@@ -372,7 +372,7 @@ RICH_MULTIVERSE = (
 def test_a_charter_run_writes_valid_stability_and_shift_reports(
     binary_frame, tmp_path
 ):
-    # Enforces docs/ARTIFACTS.md:43.
+    # Enforces docs/ARTIFACTS.md:45.
     # Enforces website/src/pages/docs/artifacts.astro:27.
     import scmle.assurance.robustness.report
 
@@ -423,7 +423,7 @@ def test_survivors_are_rerun_over_the_declared_multiverse(
 def test_a_reference_sample_gives_a_pass_or_fail_never_unverifiable(
     binary_frame, tmp_path
 ):
-    # Enforces docs/ARTIFACTS.md:43.
+    # Enforces docs/ARTIFACTS.md:45.
     # Enforces website/src/pages/docs/artifacts.astro:27.
     reference = tmp_path / "reference.csv"
     binary_frame.drop(columns="y").head(200).to_csv(reference, index=False)

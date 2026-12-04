@@ -71,7 +71,7 @@ def test_the_folder_has_every_hardening_file(signed_service):
 
 
 def test_the_dockerfile_pins_locks_and_drops_privileges(signed_service):
-    # Enforces docs/ARTIFACTS.md:136.
+    # Enforces docs/ARTIFACTS.md:138.
     # Enforces website/src/pages/docs/artifacts.astro:82.
     text = (signed_service / "Dockerfile").read_text(encoding="utf-8")
     assert f"@{PLACEHOLDER}" in text and "-slim@sha256:" in text
@@ -91,7 +91,7 @@ def test_no_generated_text_documents_the_trusted_escape_hatch(signed_service):
 
 
 def test_the_placeholder_digest_stops_the_build(signed_service):
-    # Enforces docs/ARTIFACTS.md:136.
+    # Enforces docs/ARTIFACTS.md:138.
     # Enforces website/src/pages/docs/artifacts.astro:82.
     text = (signed_service / "Dockerfile").read_text(encoding="utf-8")
     block = text[text.index("RUN case") : text.index("ENV PYTHON")]
@@ -370,7 +370,7 @@ def test_the_build_context_holds_no_secret(signed_service):
 
 
 def test_the_context_scan_finds_planted_secrets(signed_service, tmp_path):
-    # Enforces docs/ARTIFACTS.md:136.
+    # Enforces docs/ARTIFACTS.md:138.
     # Enforces website/src/pages/docs/artifacts.astro:82.
     folder = copy_of(signed_service, tmp_path)
     (folder / ".env").write_text("TOKEN=abc")
@@ -583,7 +583,7 @@ def test_the_framework_may_be_unscanned_only_while_its_exception_lives(
     signed_service,
 ):
     # Enforces docs/SERVICE_SLO.md:148.
-    # Enforces docs/ARTIFACTS.md:140.
+    # Enforces docs/ARTIFACTS.md:142.
     # Enforces website/src/pages/docs/service.astro:86.
     # Enforces website/src/pages/docs/artifacts.astro:86.
     document = json.loads((signed_service / "sbom.cdx.json").read_text())

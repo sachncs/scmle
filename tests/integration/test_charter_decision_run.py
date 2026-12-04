@@ -45,7 +45,7 @@ def evaluation(result):
 def test_the_charter_cost_model_sets_the_threshold(binary_frame, tmp_path):
     # Enforces docs/API_STABILITY.md:190.
     # Enforces docs/API_STABILITY.md:190.
-    # Enforces docs/ARTIFACTS.md:45.
+    # Enforces docs/ARTIFACTS.md:47.
     # Enforces website/src/pages/docs/api-stability.astro:75.
     # Enforces website/src/pages/docs/artifacts.astro:33.
     # Enforces website/src/pages/docs/causal-decision.astro:69.

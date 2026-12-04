@@ -93,7 +93,7 @@ def test_the_decision_log_holds_included_rejected_and_deferred_choices(folder):
 
 
 def test_without_criteria_the_release_evaluation_blocks(folder):
-    """Enforces docs/ARTIFACTS.md:125.
+    """Enforces docs/ARTIFACTS.md:127.
 
     Also enforces website/src/pages/docs/artifacts.astro:74.
     Also enforces website/src/pages/docs/evidence.astro:82.
@@ -105,7 +105,7 @@ def test_without_criteria_the_release_evaluation_blocks(folder):
 
 
 def test_the_model_folder_is_checksummed_and_unsigned_needs_trust(folder):
-    """Enforces docs/ARTIFACTS.md:108.
+    """Enforces docs/ARTIFACTS.md:110.
 
     Also enforces website/src/pages/docs/artifacts.astro:130.
     """
@@ -120,7 +120,7 @@ def test_the_model_folder_is_checksummed_and_unsigned_needs_trust(folder):
 
 
 def test_the_custody_log_records_seal_issue_open_and_refusal():
-    """Enforces docs/ARTIFACTS.md:38.
+    """Enforces docs/ARTIFACTS.md:40.
 
     Also enforces website/src/pages/docs/artifacts.astro:23.
     Also enforces website/src/pages/docs/qualification.astro:80.
@@ -146,7 +146,7 @@ def test_the_custody_log_records_seal_issue_open_and_refusal():
 
 
 def test_build_sh_scans_resolves_builds_scans_and_attests_in_order(service):
-    """Enforces docs/ARTIFACTS.md:136.
+    """Enforces docs/ARTIFACTS.md:138.
 
     Also enforces website/src/pages/docs/artifacts.astro:82.
     """
@@ -159,7 +159,7 @@ def test_build_sh_scans_resolves_builds_scans_and_attests_in_order(service):
 
 
 def test_the_shipped_gate_policy_blocks_high_with_one_dated_waiver(service):
-    """Enforces docs/ARTIFACTS.md:140.
+    """Enforces docs/ARTIFACTS.md:142.
 
     Also enforces website/src/pages/docs/artifacts.astro:86.
     """
@@ -245,7 +245,7 @@ def test_the_test_score_is_of_the_fit_that_never_saw_the_test_rows(watched):
 
 
 def test_the_records_an_erasure_keeps_hold_no_row_value(watched):
-    """Enforces docs/ARTIFACTS.md:188-189."""
+    """Enforces docs/ARTIFACTS.md:190-191."""
     run = watched[0]
     kept = [run / name for name in sorted(holdings.CUSTODY)]
     kept += sorted((run.parent / "custody").glob("*.jsonl"))

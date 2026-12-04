@@ -139,7 +139,7 @@ def test_invalid_bundles(tmp_path, trained):
 def test_a_bundle_from_before_the_class_renames_is_refused_with_a_reason(
     tmp_path, trained
 ):
-    # Enforces docs/API_STABILITY.md:426.
+    # Enforces docs/API_STABILITY.md:435.
     directory = trained[0].save(tmp_path / "earlier")
     path = directory / scmle.artifacts.bundle.MANIFEST_FILE
     manifest = json.loads(path.read_text())
@@ -156,7 +156,7 @@ def test_a_bundle_from_before_the_class_renames_is_refused_with_a_reason(
 
 
 def test_a_member_naming_a_missing_module_is_refused(tmp_path, trained):
-    # Enforces docs/API_STABILITY.md:429.
+    # Enforces docs/API_STABILITY.md:438.
     vanished = types.ModuleType("vanished")
     vanished.Thing = type("Thing", (), {"__module__": "vanished"})
     sys.modules["vanished"] = vanished
@@ -176,7 +176,7 @@ def test_a_member_naming_a_missing_module_is_refused(tmp_path, trained):
 
 
 def test_legacy_bundle_requires_opt_in_and_can_be_migrated(tmp_path, trained):
-    # Enforces docs/API_STABILITY.md:426.
+    # Enforces docs/API_STABILITY.md:435.
     # Enforces website/src/pages/docs/api-stability.astro:83.
     # Enforces website/src/pages/docs/api.astro:491.
     directory = trained[0].save(tmp_path / "legacy")
@@ -296,7 +296,7 @@ def test_unsigned_bundles_are_refused_unless_trusted(
     trained, tmp_path, monkeypatch
 ):
     # Enforces docs/GLOSSARY.md:603.
-    # Enforces docs/ARTIFACTS.md:108.
+    # Enforces docs/ARTIFACTS.md:110.
     # Enforces README.md:154 and docs/START_HERE.md:436.
     # Enforces docs/BEGINNER_FINDINGS.md:37.
     # Enforces website/src/learn/beginner-findings.html:22.
@@ -327,7 +327,7 @@ def test_unsigned_bundles_are_refused_unless_trusted(
 def test_signed_bundles_load_without_trust_and_detect_tampering(
     trained, tmp_path, monkeypatch
 ):
-    # Enforces docs/ARTIFACTS.md:108.
+    # Enforces docs/ARTIFACTS.md:110.
     # Enforces docs/BENCHMARKS.md:18.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:458.
     # Enforces README.md:154.
