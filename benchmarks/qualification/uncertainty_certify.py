@@ -326,8 +326,8 @@ def gate_g3(replicates: int, base: int = 0) -> dict[str, Any]:
     rows = []
     for index in range(replicates):
         rng = numpy.random.default_rng(base + index)
-        xf, yf, _ = draw(rng, n_fit)
-        xc, yc, _ = draw(rng, n_cal)
+        xf, yf, ignored = draw(rng, n_fit)
+        xc, yc, ignored = draw(rng, n_cal)
         xt, yt, sdt = draw(rng, n_test)
         kw = {"n_estimators": 40, "max_depth": 2, "random_state": index}
         lo = ensemble.GradientBoostingRegressor(
@@ -613,7 +613,7 @@ def gate_g6(replicates: int, base: int = 0) -> dict[str, Any]:
             xt, et = world(rng, 3000, shift=True)
             score = numpy.abs(ec)
             if estimated:
-                unlabeled, _ = world(rng, 1000, shift=True)
+                unlabeled, ignored = world(rng, 1000, shift=True)
                 est = shift_weights.weigh(xc, unlabeled)
                 wc = est.calibration
                 wt = est.ratio(xt)
@@ -743,14 +743,16 @@ def gate_g11i(replicates: int, base: int = 0) -> dict[str, Any]:
         errors, the mean floored share and `passed`.
     """
     rng = numpy.random.default_rng(999_999)
-    _, risk, full, _, _ = survival_world(rng, 6000, censor=False)
+    ignored, risk, full, ignored, ignored = survival_world(
+        rng, 6000, censor=False
+    )
     tau = float(numpy.quantile(full, 0.7))
     flat = ipcw.Censoring(numpy.ones(len(full)), 0.05, 0, dependent=False)
     truth = ipcw.uno(full, numpy.ones(len(full)), risk, tau, flat)
     cox, marginal, share = [], [], []
     for index in range(replicates):
         rng = numpy.random.default_rng(base + index)
-        x, risk, _, time, event = survival_world(rng, 1500, censor=True)
+        x, risk, ignored, time, event = survival_world(rng, 1500, censor=True)
         wc = ipcw.reweight(time, event, x)
         wm = ipcw.reweight(time, event, None)
         cox.append(ipcw.uno(time, event, risk, tau, wc))

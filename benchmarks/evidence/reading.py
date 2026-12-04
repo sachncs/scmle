@@ -289,7 +289,7 @@ def generated(group: str, index: int) -> Case:
         count = int(rng.integers(1, width))
         empty[rng.choice(width, count, replace=False)] = True
     rows = []
-    for _ in range(height):
+    for ignored in range(height):
         row: list[Any] = []
         for column in range(width):
             if empty[column]:
@@ -1067,7 +1067,7 @@ def problems(document: dict[str, Any] | None = None) -> list[str]:
         issues.append("reading: split criterion not measured")
     else:
         done = {r.get("table") for r in found["splits"]}
-        unsplit = [t for t, _ in tables() if t not in done]
+        unsplit = [t for t, ignored in tables() if t not in done]
         if unsplit:
             issues.append(f"reading: tables not split: {unsplit}")
     count = found.get("point_in_time", {}).get("worlds", 0)

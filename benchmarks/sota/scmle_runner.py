@@ -131,7 +131,7 @@ def load_task(
 
     task: Any = openml.tasks.get_task(task_id, download_splits=True)
     target_name: str = task.target_name
-    features, target, _, _ = task.get_dataset().get_data(
+    features, target, ignored, ignored = task.get_dataset().get_data(
         target=target_name, dataset_format="dataframe"
     )
     frame = features.assign(**{target_name: target})

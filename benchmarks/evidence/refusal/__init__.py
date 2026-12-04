@@ -589,7 +589,7 @@ def main(arguments: list[str] | None = None) -> int:
     if options.task:
         if options.out is None:
             raise errors.InputError("--task needs --out")
-        _, sealed = withhold([options.task], options.acceptance)
+        ignored, sealed = withhold([options.task], options.acceptance)
         if sealed:
             raise errors.InputError(
                 f"{options.task} is in the sealed {ACCEPTANCE} split; it "

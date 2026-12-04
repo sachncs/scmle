@@ -202,7 +202,7 @@ def panel(
     rows = []
     uid = 0
     for g, count in groups:
-        for _ in range(count):
+        for ignored in range(count):
             level = rng.normal()
             for t in range(periods):
                 y = level + 0.3 * t + rng.normal(scale=0.7)

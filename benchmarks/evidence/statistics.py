@@ -1087,7 +1087,7 @@ def exact(covered: int, rows: int, level: float) -> tuple[float, float]:
 
     def solve(target: Callable[[float], float]) -> float:
         low, high = 0.0, 1.0
-        for _ in range(200):
+        for ignored in range(200):
             middle = (low + high) / 2
             if target(middle) < 0:
                 low = middle
@@ -1685,7 +1685,7 @@ def bound(
     rng = randomness.spawn(cfg.seed, path, 0)
     replicate = resampler(h, sample, problem, codes, flavour)
     values = []
-    for _ in range(cfg.bootstrap):
+    for ignored in range(cfg.bootstrap):
         value = replicate(rng.integers(0, n, size=n))
         if value is not None:
             values.append(value)

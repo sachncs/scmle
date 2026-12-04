@@ -270,10 +270,10 @@ def test_config_file_and_flags_reach_the_full_specification(
     config.write_text(
         json.dumps(
             {
-                "selection": {"tie_breaker": "lower_variance"},
+                "selection": {"tiebreaker": "lower_variance"},
                 "ensemble": {"size": 0},
-                "strategies": {"top_models": 0},
-                "search": {"top_models": 0},
+                "strategies": {"leaders": 0},
+                "search": {"leaders": 0},
             }
         )
     )

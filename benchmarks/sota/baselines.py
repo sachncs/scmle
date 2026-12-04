@@ -320,7 +320,7 @@ def execute(
         start_new_session=True,
     )
     try:
-        output, _ = process.communicate(timeout=limit)
+        output, ignored = process.communicate(timeout=limit)
     except subprocess.TimeoutExpired:
         kill_group(process)
         process.communicate()
@@ -468,7 +468,7 @@ def load_split(task_id: int, fold: int, repeat: int) -> Any:
     # Not `utils.get_task_data`: its cached-pickle shortcut fails to load
     # categorical columns written by another pandas major version.
     dataset = task.get_dataset(download_data=True)
-    features, target, _, _ = dataset.get_data(task.target_name)
+    features, target, ignored, ignored = dataset.get_data(task.target_name)
     train, test = task.get_train_test_split_indices(fold=fold, repeat=repeat)
     return task, features, target, train, test
 

@@ -37,7 +37,7 @@ def reuse(asked: int) -> None:
     labels = pandas.Series(rng.integers(0, 2, size), name="y")
     terms = thresholdout.Terms(size, queries=allowed, budget=2)
     guard = thresholdout.Thresholdout((rows, labels), (rows, labels), terms)
-    for _ in range(asked):
+    for ignored in range(asked):
         guard.query(
             lambda frame, target: ((frame["x"] > 0) == (target > 0)).astype(
                 float
@@ -279,7 +279,7 @@ def confirmation(times: int) -> None:
     rows, labels = world(500, 2)
     locked = splitters.lockbox.Resident(rows, labels, tuple(range(len(rows))))
     source = sealed.Locker("C", locked, sealed.Journal())
-    for _ in range(times):
+    for ignored in range(times):
         confirm.confirm(ledger, source, alpha_confirm=alpha)
 
 

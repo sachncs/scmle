@@ -1,7 +1,8 @@
 """Enforces the project conventions: naming, aliases and the run board.
 
 Dunder names (`__init__`, `__all__`, ...) are language protocol and exempt.
-Everything else, in the package and in the tests, must be a public name.
+Everything else, in the package, the tests and the benchmarks, must be a
+public name.
 
 The owner rules beyond these (multi-word names, broad handlers, stub
 bodies, docstrings, `print`) live in `scripts/rules.py`, which pre-commit
@@ -23,8 +24,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 TYPE_ALIAS_NODES = (ast.TypeAlias,) if hasattr(ast, "TypeAlias") else ()
 SOURCES = sorted(
     path
-    for folder in ("scmle", "tests")
+    for folder in ("scmle", "tests", "benchmarks")
     for path in (ROOT / folder).rglob("*.py")
+    if "mutants" not in path.parts
 )
 
 

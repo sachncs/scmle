@@ -317,7 +317,7 @@ def truth(task: tasks.Task, metric: Any, rng: numpy.random.Generator) -> float:
     """The predictor's metric, the mean over `CHUNKS` fresh draws."""
     model = Predictor(task)
     found = []
-    for _ in range(CHUNKS):
+    for ignored in range(CHUNKS):
         fresh, target = simulate(task, rng, concordance.MAX_CONCORDANCE_ROWS)
         found.append(float(metric.score(model, fresh, target, None)))
     return float(numpy.mean(found))

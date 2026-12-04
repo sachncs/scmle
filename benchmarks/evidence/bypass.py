@@ -871,7 +871,7 @@ def reopened(
 def examdone(lab: Lab) -> Callable[[], dict[str, Any]]:
     """Resumes a completed run as it is."""
     frame = table()
-    run, _ = finished(lab, frame)
+    run, ignored = finished(lab, frame)
     return lambda: resume(run, frame)
 
 

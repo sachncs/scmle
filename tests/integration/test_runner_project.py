@@ -21,8 +21,8 @@ from tests import budget
 # honest refusal names (`tests.budget.attempt`).
 BUDGET_SECONDS = 20
 OPTIONS = {
-    "search": {"top_models": 0},
-    "models": {"exclude_families": ["boosting", "deep_learning"]},
+    "search": {"leaders": 0},
+    "models": {"exclude": {"families": ["boosting", "deep_learning"]}},
 }
 
 
@@ -62,7 +62,7 @@ def spec_of(seconds, run_id="churn-1"):
         project={
             "data": "data/train.csv",
             "target": "y",
-            "options": {**OPTIONS, "time_budget": seconds},
+            "options": {**OPTIONS, "budget": seconds},
         },
         identity="arn:train",
         retries=retry.Retries(3, 0.1, 1.0, 1.0),

@@ -361,7 +361,7 @@ def gather(group: dict[str, Any]) -> list[dict[str, Any]]:
                 "start": strings[0][0],
                 "end": strings[-1][0],
                 "kind": "row",
-                "text": "| " + " | ".join(v for _, v in strings) + " |",
+                "text": "| " + " | ".join(v for ignored, v in strings) + " |",
             }
         ]
     return [

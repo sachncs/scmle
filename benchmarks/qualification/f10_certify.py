@@ -1210,7 +1210,7 @@ def terms() -> dict[str, Any]:
         "synth_size_ceiling": SYNTH_SIZE.bound,
         "alpha_falsify": ALPHA_FALSIFY,
         "mean_z_tolerance": MEAN_Z_TOLERANCE,
-        "replicates": {name: runs for name, (_, runs) in RUNNERS.items()},
+        "replicates": {name: runs for name, (ignored, runs) in RUNNERS.items()},
         "boosted_replicates": BOOSTED_REPLICATES,
         "staggered_replicates": STAGGERED_REPLICATES,
         "power_replicates": POWER_REPLICATES,

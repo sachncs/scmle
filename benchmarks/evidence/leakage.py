@@ -272,7 +272,7 @@ def clean() -> list[Table]:
             task,
             DOCUMENTED.get(source, ()),
         )
-        for source, (_, _, target, task) in {
+        for source, (ignored, ignored, target, task) in {
             **openml.EXTRA,
             **openml.SUITE,
         }.items()

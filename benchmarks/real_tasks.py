@@ -464,7 +464,7 @@ def uplift_case(
         numpy.mean(
             [
                 uplift.qini(y, arm, generator.normal(size=len(y)))
-                for __ in range(50)
+                for ignored in range(50)
             ]
         )
     )

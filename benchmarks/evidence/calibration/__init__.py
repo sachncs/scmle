@@ -271,7 +271,12 @@ def measure(
             done = list(pool.map(run, *zip(*jobs, strict=True), chunksize=4))
     tallied = [
         tally(
-            s, [o for (n, _), o in zip(jobs, done, strict=True) if n == s.name]
+            s,
+            [
+                o
+                for (n, ignored), o in zip(jobs, done, strict=True)
+                if n == s.name
+            ],
         )
         for s in chosen
     ]
@@ -383,7 +388,7 @@ def summary(document: dict[str, Any] | None = None) -> tuple[str, str]:
     bad = [
         f"{name} ({c['state']})" for name, c in judged if not checks.accepted(c)
     ]
-    kept = sum(c["state"] == "nominal" for _, c in judged)
+    kept = sum(c["state"] == "nominal" for ignored, c in judged)
     text = f"{kept}/{len(judged)} checks nominal"
     if kept + len(bad) < len(judged):
         text += (

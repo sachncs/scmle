@@ -5,7 +5,7 @@ The project specification is a JSON mapping::
     {
         "data": "data/train.csv",  # a key in the store
         "target": "churn",
-        "options": {"time_budget": 600},
+        "options": {"budget": 600},
     }  # keyword arguments of Project
 
 The data object is copied from the store to local scratch space, the project

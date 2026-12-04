@@ -196,7 +196,7 @@ def gate_h1(replicates: int, base: int = 0) -> dict[str, Any]:
             ALPHA_ALARM,
         )
         fixed = numpy.zeros(replicates, dtype=bool)
-        for _ in range(T_FALSE_ALARM):
+        for ignored in range(T_FALSE_ALARM):
             values = batch_means(rng, risk, replicates)
             monitor.update(values)
             fixed |= fixed_rule(values)

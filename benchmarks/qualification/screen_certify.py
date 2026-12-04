@@ -620,7 +620,9 @@ def certify_screen(workers: int = 1) -> tuple[list[Any], dict[str, Any]]:
     """
     found = {kind: measure(kind, workers) for kind in KINDS}
     found["dated"] = measure_dated()
-    return [c for c, _ in found.values()], {k: m for k, (_, m) in found.items()}
+    return [c for c, ignored in found.values()], {
+        k: m for k, (ignored, m) in found.items()
+    }
 
 
 def problems(store: certificates.Store) -> list[str]:

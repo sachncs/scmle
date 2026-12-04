@@ -199,7 +199,7 @@ def load(source: str, ident: int) -> tuple[Any, str, dict[str, Any]]:
         InputError: For an unknown source.
     """
     if source == "quality":
-        frame, _, target = quality.load(ident)
+        frame, ignored, target = quality.load(ident)
         name = quality.kind(ident)
         options = {
             "task": "regression" if name == "regression" else "classification",
@@ -207,7 +207,7 @@ def load(source: str, ident: int) -> tuple[Any, str, dict[str, Any]]:
         }
         return frame, target, options
     if source == "refusal":
-        _, _, column, task = openml.EXTRA[ident]
+        ignored, ignored, column, task = openml.EXTRA[ident]
         frame, target, options = cache.table(ident, column, task)()
         return frame, target, options
     raise errors.InputError(f"unknown table source {source!r}")
@@ -224,7 +224,7 @@ def size(source: str, ident: int) -> tuple[int, int]:
     Returns:
         Training rows, and rows times feature columns.
     """
-    frame, _, _ = load(source, ident)
+    frame, ignored, ignored = load(source, ident)
     return len(frame), len(frame) * (frame.shape[1] - 1)
 
 
@@ -362,7 +362,7 @@ def realistic(scratch: Path) -> dict[str, Any]:
         a started pass that did not fit.
     """
     order = [(n, *t) for n in range(PASSES) for t in tables()]
-    for _, source, ident in order[: len(tables())]:
+    for ignored, source, ident in order[: len(tables())]:
         size(source, ident)
     end = time.monotonic() + REAL_SECONDS
     with futures.ThreadPoolExecutor(WORKERS) as pool:

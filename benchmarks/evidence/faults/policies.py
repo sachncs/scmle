@@ -488,7 +488,7 @@ def estimate(missing: bool, part: str = "simulated") -> Any:
     """
     from scmle import cli
 
-    frame, target, _ = common.clean("regression", part)
+    frame, target, ignored = common.clean("regression", part)
     feature = "x1" if part == "simulated" else "bmi"
     frame = frame[[feature, target]].copy()
     if missing:
@@ -628,11 +628,11 @@ def exported(fault: str, part: str = "simulated") -> Any:
     from scmle.preparation import preprocessing
 
     if part == "simulated":
-        frame, target, _ = simulation.simulate(
+        frame, target, ignored = simulation.simulate(
             "binary", common.ROWS + HELD_OUT, common.SEED
         )
     else:
-        frame, target, _ = common.clean("binary", part)
+        frame, target, ignored = common.clean("binary", part)
     features = frame.drop(columns=[target])
     numeric = tuple(features.select_dtypes("number").columns)
     if fault in ("offset", "lenient"):

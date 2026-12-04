@@ -574,10 +574,10 @@ def call(work: Path, command: list[str], limit: float) -> tuple[int, str]:
         start_new_session=True,
     ) as process:
         try:
-            output, _ = process.communicate(timeout=max(limit, 1.0))
+            output, ignored = process.communicate(timeout=max(limit, 1.0))
         except subprocess.TimeoutExpired:
             os.killpg(process.pid, signal.SIGKILL)
-            output, _ = process.communicate()
+            output, ignored = process.communicate()
             return -1, output[-2000:]
     return process.returncode, output[-2000:]
 

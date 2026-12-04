@@ -229,7 +229,7 @@ def permuted(
     """
     out = values.copy()
     if groups is not None:
-        for _, positions in sorted(
+        for ignored, positions in sorted(
             groups.groupby(groups.to_numpy(), sort=True).indices.items()
         ):
             out[positions] = values[rng.permutation(positions)]
@@ -515,7 +515,7 @@ def coefficient_pvalues(world: World) -> pandas.Series:
         raise ValueError("coefficient tests need more rows than columns + 1")
     design = numpy.column_stack([numpy.ones(rows), z])
     outcome = world.outcome.to_numpy(dtype=float)
-    solution, *_ = numpy.linalg.lstsq(design, outcome, rcond=None)
+    solution, *ignored = numpy.linalg.lstsq(design, outcome, rcond=None)
     residual = outcome - design @ solution
     freedom = rows - columns - 1
     variance = float(residual @ residual) / freedom

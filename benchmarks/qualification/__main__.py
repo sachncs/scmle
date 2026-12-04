@@ -127,7 +127,9 @@ def check_certificates() -> int:
                 "uncertified": list(report.uncertified),
                 "gating_detectors": len(GATING),
                 "f5_problems": f5_problems,
-                "f5_gating": [f"{d}/{t}" for d, _, t in f5.gating(f5_store)],
+                "f5_gating": [
+                    f"{d}/{t}" for d, ignored, t in f5.gating(f5_store)
+                ],
                 "f5_corpora_stale": corpora_stale,
                 "uncertainty_problems": uncertainty_problems,
                 "uncertainty_descriptive_only": (

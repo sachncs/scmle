@@ -431,7 +431,9 @@ def cohort(one: bool, part: str = "simulated") -> Any:
     if part == "simulated":
         generator = numpy.random.default_rng(common.SEED)
         words = [f"term{n}" for n in range(500)]
-        texts = [" ".join(generator.choice(words, 60)) for _ in range(200)]
+        texts = [
+            " ".join(generator.choice(words, 60)) for ignored in range(200)
+        ]
         rows = pandas.DataFrame(
             {
                 "text": texts,

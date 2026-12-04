@@ -389,7 +389,7 @@ def check_fdr(runs: int, seed: int) -> list[Finding]:
     for rule in online_fdr.RULE_NAMES:
         config = online_fdr.Settings(rule, FRACTION_ALPHA)
         for world in worlds:
-            mean, _any_rate, rejected = empirical_fdr(config, world, runs)
+            mean, ignored, rejected = empirical_fdr(config, world, runs)
             held = rule == online_fdr.ELOND or world.independent
             ok = mean <= limit if held else True
             status = (
@@ -513,7 +513,7 @@ def check_uniformity(seed: int) -> list[Finding]:
     rng = randomness.spawn(seed, "ledger_checks.uniform", 0)
     draws = [
         bivariate.spearman(rng.normal(size=60), rng.normal(size=60)).p
-        for _ in range(KS_DRAWS)
+        for ignored in range(KS_DRAWS)
     ]
     result = stats.kstest(draws, "uniform")
     share = float(numpy.mean(numpy.array(draws) <= UNIFORM_TAIL))
@@ -693,7 +693,7 @@ def check_controls(repeats: int, seed: int) -> list[Finding]:
         return grouped_world(rng, groups=20, per_group=15, columns=15)
 
     findings = []
-    null_rate, _ = control_exceed_rate(null, "global", repeats, seed)
+    null_rate, ignored = control_exceed_rate(null, "global", repeats, seed)
     findings.append(
         Finding(
             "control is rarely exceeded on null worlds",
@@ -716,10 +716,12 @@ def check_controls(repeats: int, seed: int) -> list[Finding]:
     )
     for label, make in (("grouped", grouped), ("drifting", drift_world_make)):
         within, obs = control_exceed_rate(make, "strata", repeats, seed)
-        global_rate, _ = control_exceed_rate(make, "global", repeats, seed)
+        global_rate, ignored = control_exceed_rate(
+            make, "global", repeats, seed
+        )
         extra: dict[str, Any] = {}
         if label == "drifting":
-            coarse, _ = control_exceed_rate(
+            coarse, ignored = control_exceed_rate(
                 coarse_drift_world_make, "strata", repeats, seed
             )
             extra["coarse_10_blocks_rate"] = coarse

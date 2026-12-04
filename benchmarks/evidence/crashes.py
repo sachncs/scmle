@@ -305,7 +305,7 @@ class Operation:
         Returns:
             The imported class or module.
         """
-        module, _, name = self.owner.partition(":")
+        module, ignored, name = self.owner.partition(":")
         found: Any = importlib.import_module(module)
         return getattr(found, name) if name else found
 
@@ -1849,9 +1849,11 @@ def baseline(subject: Subject, scratch: Path) -> Baseline:
             controls = [control(i) for i in indices]
         else:
             controls = [job.result() for job in ran]
-    ends = [first, *(ended for ended, _ in controls)]
+    ends = [first, *(ended for ended, ignored in controls)]
     failures = [e.error or f"exit {e.code}" for e in ends if e.code]
-    volatile, fields = volatility(reference, *(found for _, found in controls))
+    volatile, fields = volatility(
+        reference, *(found for ignored, found in controls)
+    )
     return Baseline(
         kept,
         reference,

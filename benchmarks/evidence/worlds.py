@@ -137,7 +137,9 @@ def rank(p: float) -> float:
 
 def panel(rng: numpy.random.Generator, trend: float) -> pandas.DataFrame:
     """The staggered panel, with `trend` per period on the treated cohorts."""
-    starts = [s for s in STARTS for _ in range(COHORT)] + [math.nan] * COHORT
+    starts = [s for s in STARTS for ignored in range(COHORT)] + [
+        math.nan
+    ] * COHORT
     level = rng.standard_normal(len(starts))
     rows = [
         {
@@ -349,7 +351,7 @@ def sustain(
     truth does not move. In the pilot of 1,786 trials the trimmed scenario
     refused none (97 before the later-period rule).
     """
-    frame, _ = regimes(rng)
+    frame, ignored = regimes(rng)
     estimand = sequential.Estimand(
         name="sustained",
         subject="id",
@@ -421,7 +423,7 @@ def compare(rng: numpy.random.Generator) -> dict[str, float]:
     """
     process = sequential_tests.Comparison(0.0, ALPHA)
     crossed = False
-    for _ in range(STEPS // BATCH):
+    for ignored in range(STEPS // BATCH):
         champion = (rng.uniform(size=BATCH) < TRUTH).astype(float)
         other = (rng.uniform(size=BATCH) < TRUTH).astype(float)
         crossed = process.update(champion, other) or crossed

@@ -405,7 +405,7 @@ def calibrated_probabilities(
         intercept `b` found by bisection so that the mean is `rate`.
     """
     low, high = -LOGIT_BRACKET, LOGIT_BRACKET
-    for _ in range(BISECTION_STEPS):
+    for ignored in range(BISECTION_STEPS):
         middle = (low + high) / 2.0
         mean = float(
             numpy.mean(1.0 / (1.0 + numpy.exp(-(strength * z + middle))))

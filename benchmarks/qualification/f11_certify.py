@@ -407,7 +407,7 @@ def gate_a1(runs: int, base: int = 0) -> dict[str, Any]:
     passed = True
     for skew in (1.0, 0.6, 1.6):
         fresh_rng = rng_for(base, "a1.fresh", int(skew * 10))
-        _, p_fresh, _ = f11_generators.calibration_world(
+        ignored, p_fresh, ignored = f11_generators.calibration_world(
             fresh_rng, 400_000, 1.0
         )
         oracle = f11_generators.beta_cost(
@@ -417,7 +417,9 @@ def gate_a1(runs: int, base: int = 0) -> dict[str, Any]:
         paths: dict[str, int] = {}
         for index in range(runs):
             rng = rng_for(base, f"a1.{skew}", index)
-            score, _, y = f11_generators.calibration_world(rng, 5000, skew)
+            score, ignored, y = f11_generators.calibration_world(
+                rng, 5000, skew
+            )
             decision = threshold.operate(
                 score, y, model, seed=base + index, replicates=50
             )
@@ -457,7 +459,9 @@ def gate_a1c(runs: int, base: int = 0) -> dict[str, Any]:
     for index in range(runs):
         for skew in rejects:
             rng = rng_for(base, f"a1c.{skew}", index)
-            score, _, y = f11_generators.calibration_world(rng, 5000, skew)
+            score, ignored, y = f11_generators.calibration_world(
+                rng, 5000, skew
+            )
             check = threshold.hosmer(score, y, level)
             rejects[skew] += int(not check.calibrated)
     size = rejects[1.0] / runs
@@ -489,7 +493,7 @@ def gate_a2(runs: int, base: int = 0) -> dict[str, Any]:
     """
     worst = 0.0
     rng = rng_for(base, "a2.tables", 0)
-    for _ in range(1000):
+    for ignored in range(1000):
         n = 300
         y = (rng.random(n) < rng.uniform(0.1, 0.6)).astype(float)
         a = (rng.random(n) < RANDOM_TABLE_ACT_SHARE).astype(float)
@@ -508,7 +512,7 @@ def gate_a2(runs: int, base: int = 0) -> dict[str, Any]:
     )
     values = []
     for index in range(runs):
-        score, y, _ = f11_generators.binormal(
+        score, y, ignored = f11_generators.binormal(
             rng_for(base, "a2.world", index), 20000, prevalence, delta
         )
         values.append(costs.net_benefit(y, (score >= cut).astype(float), t))
@@ -698,7 +702,7 @@ def gate_a4(runs: int, base: int = 0) -> dict[str, Any]:
     for delta in (0.25, 0.5, 1.0, 1.5):
         hits = 0
         for index in range(300):
-            score, y, _ = f11_generators.binormal(
+            score, y, ignored = f11_generators.binormal(
                 rng_for(base, f"a4.power.{delta}", index),
                 2000,
                 PREVALENCE,
@@ -1063,7 +1067,9 @@ def gate_b7(runs: int, base: int = 0) -> dict[str, Any]:
     for start in range(0, runs, chunk):
         size = min(chunk, runs - start)
         rng = rng_for(base, "b7", start)
-        y = numpy.stack([rng.permutation(y_all)[:n_max] for _ in range(size)])
+        y = numpy.stack(
+            [rng.permutation(y_all)[:n_max] for ignored in range(size)]
+        )
         arm = (rng.random((size, n_max)) < ARM_SHARE).astype(float)
         paths = peeking_paths(arm, y, 0.5, delta_min)
         hits += int((paths.max(axis=1) >= -math.log(ALPHA_PROMOTE)).sum())
@@ -1698,7 +1704,7 @@ def gate_b5(runs: int, base: int = 0) -> dict[str, Any]:
     """
     rng = rng_for(base, "b5", 0)
     violations = 0
-    for _ in range(runs):
+    for ignored in range(runs):
         alpha = scmle.assurance.ledger.budget.exact(
             float(rng.integers(1, 100)) / 1000, "a"
         )
@@ -2221,7 +2227,7 @@ def battery_digest(base: int) -> str:
         rollout run, serialised.
     """
     rng = rng_for(base, "b10", 0)
-    score, _, y = f11_generators.calibration_world(rng, 3000, 0.7)
+    score, ignored, y = f11_generators.calibration_world(rng, 3000, 0.7)
     decision = threshold.operate(score, y, cost_model(), seed=1, replicates=50)
     sample, outcome, groups = f11_generators.binormal(
         rng, 2000, 0.2, 1.5, 10, 0.5

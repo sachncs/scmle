@@ -449,7 +449,7 @@ def judge(snippet: extraction.Snippet, trapped: str) -> list[str]:
     offset = PREAMBLE.count("\n")
     found = []
     for record in trapped.splitlines():
-        number, _, status = record.partition(" ")
+        number, ignored, status = record.partition(" ")
         line = int(number) - offset
         if not extraction.deliberate(snippet.text, line):
             found.append(f"line {line} exited {status}")

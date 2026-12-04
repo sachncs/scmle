@@ -155,7 +155,7 @@ def series(
     """
     start = rng.standard_normal((1, columns))
     shocks = math.sqrt(1 - PHI**2) * rng.standard_normal((rows, columns))
-    found, _ = signal.lfilter(
+    found, ignored = signal.lfilter(
         [1.0], [1.0, -PHI], shocks, axis=0, zi=PHI * start
     )
     return numpy.asarray(found)
@@ -301,7 +301,7 @@ def measure(
         adapter = registry.Catalog.stock().get(
             "ridge" if regression else "logistic_regression"
         )
-        features, target, _ = simulate(world, rng, coverage.TRAIN_ROWS)
+        features, target, ignored = simulate(world, rng, coverage.TRAIN_ROWS)
         model = preprocessing.instantiate(
             coverage.PLAN, adapter, shape.task, seed
         )
@@ -326,7 +326,7 @@ def measure(
                 f"the {world} world resampled {unit}, not {shape.unit}"
             )
         interval = report[f"ci_{bootstrap.Uncertainty.confidence}"]
-        fresh, truth, _ = simulate(world, rng, coverage.FRESH_ROWS)
+        fresh, truth, ignored = simulate(world, rng, coverage.FRESH_ROWS)
         value = float(metric.score(model, fresh, truth, inputs.positive))
     if interval is None:
         return {}

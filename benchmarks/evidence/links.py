@@ -173,7 +173,7 @@ def resolve(root: Path, cited: set[str]) -> set[str]:
     """
     found = set()
     for citation in cited:
-        path, _, name = citation.partition("::")
+        path, ignored, name = citation.partition("::")
         target = root / path
         if not name:
             if target.exists():

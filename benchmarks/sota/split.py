@@ -77,7 +77,7 @@ def assign(
         groups.setdefault(task["problem_type"], []).append(task["task_id"])
     development: list[int] = []
     holdout: list[int] = []
-    for _, ids in sorted(groups.items()):
+    for ignored, ids in sorted(groups.items()):
         ordered = sorted(ids, key=lambda task_id: rank(seed, task_id))
         cut = math.ceil(len(ordered) * share)
         development.extend(int(task_id) for task_id in ordered[:cut])

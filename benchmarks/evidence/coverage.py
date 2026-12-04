@@ -171,7 +171,7 @@ def run(family: str, trial: int) -> dict[str, Any]:
     adapter = registry.Catalog.stock().get(
         "ridge" if task is tasks.Task.REGRESSION else "logistic_regression"
     )
-    features, target, _ = simulate(family, rng, TRAIN_ROWS)
+    features, target, ignored = simulate(family, rng, TRAIN_ROWS)
     model = preprocessing.instantiate(PLAN, adapter, task, trial)
     model.fit(features, target)
     rows = GROUPS * GROUP_ROWS if family == "binary_groups" else TEST_ROWS
@@ -182,7 +182,7 @@ def run(family: str, trial: int) -> dict[str, Any]:
     )
     report = bootstrap.Uncertainty().compute(inputs)
     interval = report[f"ci_{bootstrap.Uncertainty.confidence}"]
-    fresh, truth, _ = simulate(family, rng, FRESH_ROWS)
+    fresh, truth, ignored = simulate(family, rng, FRESH_ROWS)
     value = float(metric.score(model, fresh, truth, inputs.positive))
     hit = interval is not None and interval[0] <= value <= interval[1]
     return {"interval": interval, "truth": value, "hit": bool(hit)}
@@ -328,7 +328,9 @@ def measure(trials: int = TRIALS, workers: int | None = None) -> dict[str, Any]:
     ) as pool:
         done = list(pool.map(run, *zip(*jobs, strict=True), chunksize=8))
     families = [
-        tally(f, [o for (g, _), o in zip(jobs, done, strict=True) if g == f])
+        tally(
+            f, [o for (g, ignored), o in zip(jobs, done, strict=True) if g == f]
+        )
         for f in FAMILIES
     ]
     hits = sum(f["hits"] for f in families)
