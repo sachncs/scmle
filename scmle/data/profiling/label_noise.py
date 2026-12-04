@@ -31,7 +31,8 @@ MAX_ROWS = 5000
 NOTE_RATE = 0.05
 BINARY_CLASSES = 2
 # Cost model of `contradict` (seconds, one thread):
-#   seconds = BASE + CLASS x C' + CELL x rows x columns x C',
+#   seconds = BASE + CLASS x C' + COLUMN x columns
+#             + CELL x rows x columns x C',
 # C' the classes above two, else 1: the boosted model grows one tree per
 # class above two in every round, so the cell term grows with C' too.
 # BASE and CLASS were fitted 2026-11-17 on narrow evidence tables, where
@@ -57,12 +58,28 @@ BINARY_CLASSES = 2
 BASE_SECONDS = 0.05
 CLASS_SECONDS = 0.12
 CELL_SECONDS = 3.6e-6
+# Each fold bins every column before it grows a tree, whatever the rows:
+# a fixed cost per column the cell term misses on a short, wide table.
+# Measured 2026-12-04 (CPU seconds, one thread, `contradict` on the first
+# 80 rows of arcene at 250, 500, 1,000, 1,776, 4,000 and 10,000 of its
+# columns: 0.16, 0.27, 0.53, 0.93, 2.17 and 5.37 s) the cost rose 5.34e-4
+# s per column, of which the cell term prices 80 x CELL = 2.88e-4; the
+# rest, 2.46e-4, rounded up, is COLUMN. Without it the prediction fell
+# below the measurement from 1,776 columns on (ratio 1.09 there, 1.41 at
+# 10,000); with it the largest ratio on those six widths is 0.77, on 348
+# rows of Bioresponse and 500 of christine (250-1,776 columns) 0.89, and
+# on 300 rows of amazon_commerce_reviews (10 classes, 250-10,000 columns)
+# 0.70. A table of 30 columns gains 0.0094 s, so the rows a narrow table
+# checks do not change unless its allowance binds within that.
+COLUMN_SECONDS = 2.5e-4
 MARGIN = 1.25
 # Share of the time budget the check may take. The costliest table of the
 # 2026-11-17 fit (1132 rows, 111 columns, 8 classes: 1.16 s) is predicted
 # at 5.8 s, past the 3 s this share gives a 60 s budget, so B = 60 checks
 # 434 of its rows; a shorter budget checks fewer, and a wide table below
-# `MIN_ROWS` affordable rows is skipped on record.
+# `MIN_ROWS` affordable rows of every column is checked on a seeded
+# sample of the columns that fits (`plan`), and skipped on record only
+# when `MIN_ROWS` rows of one column do not fit.
 SHARE = 0.05
 
 
@@ -109,6 +126,7 @@ class Noise:
         rows_checked: int,
         seed: int,
         sample_limit: int,
+        columns: tuple[int, int],
     ) -> dict[str, object]:
         """Returns reproducible evidence for this label-noise check.
 
@@ -117,10 +135,12 @@ class Noise:
             rows_checked: Rows actually used by the check.
             seed: Seed controlling sampling, folds, and the estimator.
             sample_limit: Maximum rows permitted by the check.
+            columns: Columns given and columns checked.
 
         Returns:
             JSON-native quality evidence.
         """
+        given, checked = columns
         return {
             "observation": "label_noise",
             "status": "flagged" if self.rate >= NOTE_RATE else "clear",
@@ -136,7 +156,9 @@ class Noise:
                 "input_rows": input_rows,
                 "rows_checked": rows_checked,
                 "maximum_rows": sample_limit,
-                "sampled": input_rows > rows_checked,
+                "input_columns": given,
+                "columns_checked": checked,
+                "sampled": input_rows > rows_checked or given > checked,
             },
             "seed": seed,
             "metrics": {
@@ -176,11 +198,13 @@ def cost(rows: int, columns: int, classes: int) -> float:
         classes: Classes of the target.
 
     Returns:
-        `MARGIN x (BASE + CLASS x C' + CELL x rows x columns x C')`.
+        `MARGIN x (BASE + CLASS x C' + COLUMN x columns + CELL x rows x
+        columns x C')`.
     """
     return MARGIN * (
         BASE_SECONDS
         + CLASS_SECONDS * ways(classes)
+        + COLUMN_SECONDS * columns
         + CELL_SECONDS * rows * columns * ways(classes)
     )
 
@@ -196,13 +220,47 @@ def affordable(columns: int, classes: int, allowance: float) -> int:
     Returns:
         The rows, 0 when not even the fixed cost fits.
     """
-    spare = allowance / MARGIN - BASE_SECONDS - CLASS_SECONDS * ways(classes)
+    spare = (
+        allowance / MARGIN
+        - BASE_SECONDS
+        - CLASS_SECONDS * ways(classes)
+        - COLUMN_SECONDS * columns
+    )
     if spare <= 0:
         return 0
     # The relative nudge keeps an allowance computed by `cost` for some rows
     # from losing one row to rounding.
     per = CELL_SECONDS * max(columns, 1) * ways(classes)
     return int(spare / per * (1 + 1e-9))
+
+
+def plan(columns: int, classes: int, allowance: float) -> tuple[int, int]:
+    """Chooses the rows and columns the check can afford.
+
+    Every column is kept while `MIN_ROWS` rows of them fit. On a table too
+    wide for that, the per-column binning alone can exhaust the allowance
+    (arcene, 10,000 columns: 2.5 s of a 3 s allowance), so the columns are
+    narrowed to the most whose `MIN_ROWS` rows fit, rather than the check
+    being skipped; the rows are then what that width affords.
+
+    Args:
+        columns: Feature columns.
+        classes: Classes of the target.
+        allowance: Seconds the check may take.
+
+    Returns:
+        The most rows (at most `MAX_ROWS`) and columns to check, or (0, 0)
+        when `MIN_ROWS` rows of a single column do not fit.
+    """
+    rows = affordable(columns, classes, allowance)
+    if rows >= MIN_ROWS:
+        return min(MAX_ROWS, rows), columns
+    spare = allowance / MARGIN - BASE_SECONDS - CLASS_SECONDS * ways(classes)
+    per = COLUMN_SECONDS + CELL_SECONDS * MIN_ROWS * ways(classes)
+    width = min(columns, int(spare / per * (1 + 1e-9))) if spare > 0 else 0
+    if width < 1:
+        return 0, 0
+    return min(MAX_ROWS, affordable(width, classes, allowance)), width
 
 
 def contradict(
@@ -284,6 +342,7 @@ def unevaluated(
     why: str,
     seed: int,
     rows: tuple[int, int, int],
+    columns: tuple[int, int],
 ) -> data.Observation:
     """Builds the observation of a check that did not run.
 
@@ -294,11 +353,13 @@ def unevaluated(
         why: The limitation sentence.
         seed: Seed of the check.
         rows: Rows given, rows used and the most rows the check could use.
+        columns: Columns given and columns used.
 
     Returns:
         The observation, with JSON-native quality evidence.
     """
     given, checked, limit = rows
+    width, used = columns
     key = "reason" if status == "skipped" else "error"
     return data.Observation(
         note=note,
@@ -316,12 +377,46 @@ def unevaluated(
                 "input_rows": given,
                 "rows_checked": checked,
                 "maximum_rows": limit,
-                "sampled": given > checked,
+                "input_columns": width,
+                "columns_checked": used,
+                "sampled": given > checked or width > used,
             },
             "seed": seed,
             "metrics": {key: reason},
             "limitations": [why],
         },
+    )
+
+
+def skip(
+    classes: int, allowance: float, seed: int, shape: tuple[int, int]
+) -> data.Observation:
+    """Records a check whose single column of `MIN_ROWS` rows did not fit.
+
+    Args:
+        classes: Classes of the target.
+        allowance: Seconds the check could take.
+        seed: Seed of the check.
+        shape: Rows and columns given.
+
+    Returns:
+        The skipped observation, its reason in the note and evidence.
+    """
+    rows, columns = shape
+    reason = (
+        f"{MIN_ROWS} rows of one column need about "
+        f"{cost(MIN_ROWS, 1, classes):.2f} s; the allowance is "
+        f"{allowance:.2f} s ({SHARE:.0%} of the time budget)"
+    )
+    return unevaluated(
+        f"label noise not checked: {reason}",
+        "skipped",
+        reason,
+        "The check was skipped because it did not fit its share of the "
+        "time budget.",
+        seed,
+        (rows, 0, 0),
+        (columns, 0),
     )
 
 
@@ -338,10 +433,12 @@ def inspect(
         features: Numeric feature frame.
         labels: Class labels aligned with the features.
         seed: Seed for bounded sampling, folds, and the model.
-        allowance: Seconds the check may take by `cost`; the rows are
-            sampled down to what fits, and the check is skipped, with the
-            reason in its evidence and note, when `MIN_ROWS` rows do not
-            fit. None bounds the rows by `MAX_ROWS` only.
+        allowance: Seconds the check may take by `cost`; the rows, and
+            on a table too wide for `MIN_ROWS` rows of every column the
+            columns, are sampled down to what fits (`plan`), and the check
+            is skipped, with the reason in its evidence and note, when
+            `MIN_ROWS` rows of one column do not fit. None bounds the rows
+            by `MAX_ROWS` only.
         threads: Math-library threads the model may use (the run's
             `cpu_limit`); None leaves the libraries' default.
 
@@ -349,27 +446,17 @@ def inspect(
         A quality observation even when the check cannot be evaluated.
     """
     input_rows = len(features)
-    limit = MAX_ROWS
+    width = features.shape[1]
+    limit, used = MAX_ROWS, width
     if allowance is not None:
-        width = features.shape[1]
         classes = int(labels.nunique())
-        fits = affordable(width, classes, allowance)
-        if fits < MIN_ROWS:
-            reason = (
-                f"{MIN_ROWS} rows need about "
-                f"{cost(MIN_ROWS, width, classes):.2f} s; the allowance is "
-                f"{allowance:.2f} s ({SHARE:.0%} of the time budget)"
-            )
-            return unevaluated(
-                f"label noise not checked: {reason}",
-                "skipped",
-                reason,
-                "The check was skipped because it did not fit its share of "
-                "the time budget.",
-                seed,
-                (input_rows, 0, fits),
-            )
-        limit = min(MAX_ROWS, fits)
+        limit, used = plan(width, classes, allowance)
+        if used == 0:
+            return skip(classes, allowance, seed, (input_rows, width))
+    if used < width:
+        generator = numpy.random.default_rng(seed)
+        kept = numpy.sort(generator.choice(width, used, replace=False))
+        features = features.iloc[:, kept]
     if input_rows > limit:
         rows = features.sample(limit, random_state=seed).index
         features, labels = features.loc[rows], labels.loc[rows]
@@ -387,6 +474,7 @@ def inspect(
             "met.",
             seed,
             (input_rows, rows_checked, limit),
+            (width, used),
         )
     note = None
     if report.rate >= NOTE_RATE:
@@ -398,5 +486,7 @@ def inspect(
         )
     return data.Observation(
         note=note,
-        evidence=report.attest(input_rows, rows_checked, seed, limit),
+        evidence=report.attest(
+            input_rows, rows_checked, seed, limit, (width, used)
+        ),
     )

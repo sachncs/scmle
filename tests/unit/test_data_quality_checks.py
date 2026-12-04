@@ -66,6 +66,8 @@ def test_label_noise_observation_retains_reproducible_evidence():
         "input_rows": 600,
         "rows_checked": 600,
         "maximum_rows": label_noise.MAX_ROWS,
+        "input_columns": features.shape[1],
+        "columns_checked": features.shape[1],
         "sampled": False,
     }
     assert observation.evidence["metrics"]["suspect_rate"] >= 0.05

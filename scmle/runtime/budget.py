@@ -442,13 +442,14 @@ class Reserve:
         Parts of preparation and of the reserve are shares of the budget, so
         the budget is searched: the smallest whole number of seconds whose
         minimum run fits in it. Measured preparation grows with the budget
-        as its share-capped parts do, so it is scaled to each budget tried
-        by the estimate's growth from this budget (the measured-to-estimated
-        ratio, the machine's speed on this table, is held fixed; it is
-        never scaled below what was measured), and taken
+        as its share-capped parts do, so it is shifted, not scaled, to each
+        budget tried by the estimate's growth from this budget (the seconds
+        the estimate adds, never below what was measured), and taken
         `RETRY_MARGIN` times slower, so a retry at this budget whose
         preparation varies within the measured spread still fits; the
         estimate is already an upper prediction bound and is taken as is.
+        The estimate rises at most 0.25 s per budget second and
+        `0.25 x RETRY_MARGIN` is under one, so the search always ends.
 
         Args:
             prepared: Seconds preparation actually took, or None to use the
@@ -465,8 +466,7 @@ class Reserve:
             if prepared is None:
                 done = estimated
             else:
-                growth = max(estimated / base, 1.0) if base > 0 else 1.0
-                done = RETRY_MARGIN * prepared * growth
+                done = RETRY_MARGIN * (prepared + max(estimated - base, 0.0))
             reserve = sum(floor(rows, columns, classes, budget).values())
             return done + cheapest(rows, columns) + reserve <= budget
 

@@ -967,6 +967,8 @@
       },
       "observation": "str",
       "sample_bounds": {
+       "columns_checked": "int",
+       "input_columns": "int",
        "input_rows": "int",
        "maximum_rows": "int",
        "rows_checked": "int",
@@ -4563,6 +4565,8 @@
       },
       "observation": "str",
       "sample_bounds": {
+       "columns_checked": "int",
+       "input_columns": "int",
        "input_rows": "int",
        "maximum_rows": "int",
        "rows_checked": "int",

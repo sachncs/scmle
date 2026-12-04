@@ -17,13 +17,13 @@ from pandas.api import types
 from sklearn import impute
 from sklearn import pipeline
 from sklearn import preprocessing
-import sklearn.tree
 
 from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data import embedding
 from scmle.data import transformers
+from scmle.data.profiling import purity
 from scmle.data.validation import dates
 
 MISSING_TOKEN = "__missing__"  # nosec B105  # noqa: S105 -- a category placeholder, not a secret
@@ -36,7 +36,6 @@ TEXT_UNIQUE_RATIO = 0.5
 TEXT_SAMPLE = 2000
 TEXT_TERMS = 200
 MAX_DIRECT_VALUES = 20
-TREE_LEAVES = 20
 MIN_ASSOCIATION_ROWS = 10
 MIN_MISSING_RATE = 0.05
 MIN_PRESENT_ROWS = 20
@@ -140,54 +139,6 @@ def objectify(values: Any) -> numpy.ndarray:
     """
     frame = pandas.DataFrame(values).astype(object)
     return frame.where(frame.notna(), numpy.nan).to_numpy()
-
-
-def determinacy(key: pandas.Series, target: pandas.Series) -> float:
-    """Measures how well `key` groups determine the target class.
-
-    Args:
-        key: Grouping of rows (category values or numeric bins).
-        target: Class labels.
-
-    Returns:
-        A score in [0, 1]; 1 means every group maps to a single class,
-        0 means no improvement over predicting the majority class.
-    """
-    majority = target.value_counts().iloc[0]
-    if len(target) == majority:
-        return 0.0
-    group_majority = target.groupby(key, observed=True).agg(
-        lambda labels: labels.value_counts().iloc[0]
-    )
-    return float((group_majority.sum() - majority) / (len(target) - majority))
-
-
-def stump(values: pandas.Series, labels: pandas.Series) -> float:
-    """Class-separation gain of a small decision tree on one numeric feature.
-
-    Fixed-width or quantile bins blur a sharp threshold (the bin that
-    straddles it is impure), so a feature that separates the classes
-    perfectly could score below the leakage cut-off. A depth-limited tree
-    places its splits where the classes change, so a threshold rule scores
-    1.0 while noise stays low (leaves must hold several rows).
-
-    Args:
-        values: Numeric feature values.
-        labels: Class labels.
-
-    Returns:
-        In-sample accuracy gain over predicting the majority class, in [0, 1].
-    """
-    majority = labels.value_counts(normalize=True).iloc[0]
-    if majority >= 1.0:
-        return 0.0
-    tree = sklearn.tree.DecisionTreeClassifier(
-        max_leaf_nodes=TREE_LEAVES,
-        min_samples_leaf=max(3, len(values) // 100),
-        random_state=0,
-    ).fit(values.to_numpy().reshape(-1, 1), labels)
-    accuracy = float(tree.score(values.to_numpy().reshape(-1, 1), labels))
-    return max(0.0, (accuracy - majority) / (1.0 - majority))
 
 
 def temporal(frame: pandas.DataFrame) -> pandas.DataFrame:
@@ -331,7 +282,7 @@ class Family(abc.ABC):
                 target.astype(float), method="spearman"
             )
             return 0.0 if numpy.isnan(corr) else float(abs(corr))
-        gain = determinacy(indicator, target)
+        gain = purity.determinacy(indicator, target)
         one_sided = (
             target[~indicator].nunique() == 1  # noqa: PD101 -- counts distinct non-missing labels; an equality check would treat missing labels as different
             and target[indicator].nunique() > 1  # noqa: PD101 -- counts distinct non-missing labels; an equality check would treat missing labels as different
@@ -353,12 +304,14 @@ class Family(abc.ABC):
             rows remain or the feature has fewer than two distinct values.
         """
         mask = series.notna() & target.notna()
+        if not mask.all():
+            series, target = series[mask], target[mask]
         if (
-            mask.sum() < MIN_ASSOCIATION_ROWS
-            or series[mask].nunique() < MIN_DISTINCT_VALUES
+            len(series) < MIN_ASSOCIATION_ROWS
+            or series.nunique() < MIN_DISTINCT_VALUES
         ):
             return None
-        return series[mask], target[mask]
+        return series, target
 
 
 class Quantitative(Family):
@@ -393,11 +346,13 @@ class Quantitative(Family):
         stats = super().statistics(series)
         if not pandas.api.types.is_bool_dtype(series):
             finite = scrub(series)
-            names = ["skew", "mean", "std", "min", "max"]
-            moments = finite.agg(names).to_dict()
-            stats |= {
-                str(k): float(numpy.nan_to_num(v)) for k, v in moments.items()
-            }
+            # Each moment called directly, as `agg` calls it, without the
+            # list `agg`'s per-call frame (a third of `inspect` when wide).
+            names = ("skew", "mean", "std", "min", "max")
+            moments = numpy.nan_to_num(
+                numpy.array([getattr(finite, k)() for k in names], float)
+            )
+            stats |= {k: float(v) for k, v in zip(names, moments, strict=True)}
             stats["outlier_rate"] = rate(finite)
         return stats
 
@@ -503,8 +458,8 @@ class Quantitative(Family):
             )
             return 0.0 if numpy.isnan(corr) else float(abs(corr))
         if values.nunique() <= MAX_DIRECT_VALUES:
-            return determinacy(values, labels)
-        return stump(values.astype(float), labels)
+            return purity.determinacy(values, labels)
+        return purity.stump(values.astype(float), labels)
 
 
 class Datetime(Family):
@@ -765,7 +720,7 @@ class Categorical(Family):
         values, labels = rows
         if values.nunique() > len(values) / 2:
             return 0.0  # Near-unique keys are trivially pure; see id rule.
-        return determinacy(values, labels)
+        return purity.determinacy(values, labels)
 
 
 KINDS: tuple[Family, ...] = (

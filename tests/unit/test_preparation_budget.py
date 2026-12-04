@@ -25,6 +25,7 @@ def test_label_noise_cost_follows_the_fitted_model():
     expected = label_noise.MARGIN * (
         label_noise.BASE_SECONDS
         + label_noise.CLASS_SECONDS
+        + label_noise.COLUMN_SECONDS * 10
         + label_noise.CELL_SECONDS * 1000 * 10
     )
     assert label_noise.cost(1000, 10, 2) == pytest.approx(expected)
@@ -63,6 +64,8 @@ def test_inspect_bounds_the_rows_by_the_allowance():
         "input_rows": 2000,
         "rows_checked": 400,
         "maximum_rows": 400,
+        "input_columns": 2,
+        "columns_checked": 2,
         "sampled": True,
     }
 

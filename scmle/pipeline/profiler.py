@@ -159,13 +159,15 @@ def sift(rows: int, columns: int, classes: int, budget: float) -> float:
     """Predicts the seconds of the leakage screen as it will run.
 
     The screen declines a scan before proposing anything when its shape
-    predicts more than its share (`planning.foresee`): `SCAN_SECONDS` plus
-    each screened column's `COLUMN_SECONDS + WAY_SECONDS x ways` plus a
-    record term. Counting at least `KEPT` of the columns, one way and no
-    record term gives a lower bound on that prediction; when even it is
-    over the share, the scan surely declines and costs its fixed work,
-    bounded by `SCAN_SECONDS` (declines took 0.01-0.40 s on the 35 tables
-    of `rest`, at load average 108). Otherwise it may run its whole share.
+    predicts more than its share (`planning.foresee`): at least
+    `screen.undercut` of the columns it gets (each proposed at the cheapest
+    kind's rate; a column left out of the family is neither fitted nor
+    bounded, and the record test may count nothing). Counting at least
+    `KEPT` of the columns gives a lower bound on that prediction; when even
+    it is over the share, the scan surely declines and costs its fixed
+    work, bounded by `SCAN_SECONDS` (declines took 0.01-0.40 s on the 35
+    tables of `rest`, at load average 108). Otherwise it may run its whole
+    share.
 
     Args:
         rows: Development rows.
@@ -178,9 +180,7 @@ def sift(rows: int, columns: int, classes: int, budget: float) -> float:
         `screen.bound` and the screen's share of the budget.
     """
     limit = budget * screen.SCREEN_SHARE
-    least = screen.SCAN_SECONDS + math.ceil(KEPT * columns) * (
-        screen.COLUMN_SECONDS + screen.WAY_SECONDS
-    )
+    least = screen.undercut(math.ceil(KEPT * columns))
     if least > limit:
         return screen.SCAN_SECONDS
     return min(screen.bound(rows, columns, classes), limit)
@@ -218,10 +218,12 @@ def gauge(rows: int, columns: int, classes: int, budget: float) -> float:
 def noise(rows: int, columns: int, classes: int, budget: float) -> float:
     """Predicts the seconds of the label-noise check as it will run.
 
-    The check samples the rows its allowance (`label_noise.SHARE` of the
-    budget) admits by `label_noise.cost` and skips below
-    `label_noise.MIN_ROWS`; those rows are priced by that same cost model,
-    the single one the admission and this estimate share.
+    The check samples the rows, and on a table too wide for
+    `label_noise.MIN_ROWS` rows of every column the columns, that its
+    allowance (`label_noise.SHARE` of the budget) admits
+    (`label_noise.plan`), and skips when one column does not fit; those
+    rows and columns are priced by `label_noise.cost`, the single cost
+    model the admission and this estimate share.
 
     Args:
         rows: Development rows.
@@ -230,16 +232,15 @@ def noise(rows: int, columns: int, classes: int, budget: float) -> float:
         budget: The run's time budget in seconds.
 
     Returns:
-        `label_noise.cost` of the rows checked, or 0.0 when the check will
-        be skipped.
+        `label_noise.cost` of the rows and columns checked, or 0.0 when the
+        check will be skipped.
     """
-    admitted = label_noise.affordable(
+    limit, width = label_noise.plan(
         columns, classes, budget * label_noise.SHARE
     )
-    if admitted < label_noise.MIN_ROWS:
+    if width == 0:
         return 0.0
-    checked = min(rows, label_noise.MAX_ROWS, admitted)
-    return label_noise.cost(checked, columns, classes)
+    return label_noise.cost(min(rows, limit), width, classes)
 
 
 def estimate(rows: int, columns: int, classes: int, budget: float) -> float:
