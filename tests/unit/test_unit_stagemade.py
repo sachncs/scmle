@@ -21,6 +21,7 @@ from scmle.evaluation import metrics
 from scmle.evaluation import selection
 import scmle.models.registry
 from scmle.pipeline import engine
+from scmle.pipeline import kinds
 from scmle.pipeline import products
 from scmle.pipeline import services
 from scmle.pipeline.stages import admission
@@ -121,13 +122,11 @@ def test_the_intake_digest_is_that_of_its_old_summary():
 
 
 def test_a_file_backed_modality_without_an_adapter_is_refused():
-    board = start(spec=config(modality="text"))
-    board = dataclasses.replace(
-        board,
-        services=dataclasses.replace(board.services, frame=None),
-    )
+    # Every modality the config accepts now has a kind, so the refusal is
+    # reached only by a data block naming a modality no kind registers.
+    data = types.SimpleNamespace(modality="bespoke", uri="memory.csv")
     with pytest.raises(errors.ScmleError, match="ingestion adapter"):
-        ingestion.Ingest().execute(board)
+        kinds.pick(data)
 
 
 def test_the_reservation_returns_the_reserve_with_its_old_digest():
