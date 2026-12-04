@@ -2,8 +2,10 @@
 
 import functools
 import json
+import logging
 import os
 import pathlib
+import queue
 import re
 import signal
 import socket
@@ -26,6 +28,7 @@ from scmle.operations import signals
 from scmle.serving import runtime
 from scmle.serving import server
 from scmle.serving.server import handler
+from scmle.serving.server import web
 from tests import support_ops
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -33,6 +36,55 @@ GOLDEN = ROOT / "deploy" / "local" / "golden"
 POSIX = pytest.mark.skipif(
     not hasattr(signal, "SIGHUP"), reason="SIGHUP is POSIX only"
 )
+# Seconds to wait for a spawned `scmle serve` to log its address. Spawn to
+# the address line for the golden service, CLI import included: 10 runs on
+# a 12-core arm64 Mac shared with other agents, at 1-minute load average 64
+# to 72, took 1.59 s to 1.73 s (the maximum is used). It was not measured
+# on an idle machine. The time is scaled once to the worst load average
+# seen while these tests ran (150 / 64), and four times that keeps a slow
+# start from failing while a service that never announces itself fails
+# instead of hanging the test.
+ANNOUNCE_SECONDS = 1.73
+MEASURED_LOAD = 64.0
+WORST_LOAD = 150.0
+LISTEN_SECONDS = 4 * ANNOUNCE_SECONDS * WORST_LOAD / MEASURED_LOAD
+
+
+def announced(process, seconds):
+    """Reads a spawned server's stderr until it logs where it listens.
+
+    The lines are read on a daemon thread, so a server that stays silent
+    cannot block the test past `seconds`.
+
+    Returns:
+        The address the server logged, and the queue the rest of its stderr
+        lines arrive on (None after the last).
+    """
+    lines = queue.SimpleQueue()
+
+    def pump():
+        for line in process.stderr:
+            lines.put(line)
+        lines.put(None)
+
+    threading.Thread(target=pump, daemon=True).start()
+    seen = []
+    deadline = time.monotonic() + seconds
+    while (left := deadline - time.monotonic()) > 0:
+        try:
+            line = lines.get(timeout=left)
+        except queue.Empty:
+            break
+        if line is None:
+            break
+        seen.append(line)
+        found = re.search(r"listening on (http://\S+)", line)
+        if found:
+            return found.group(1), lines
+    pytest.fail(
+        f"the server did not log its address in {seconds:.0f} s; "
+        f"exit code {process.poll()}; stderr so far:\n{''.join(seen)[-2000:]}"
+    )
 
 
 @pytest.fixture(scope="module")
@@ -200,7 +252,10 @@ def test_stop_gives_up_on_a_request_after_the_grace(
     try:
         assert entered.wait(20)
         started = time.monotonic()
-        adapter.stop(grace=0.3)
+        # Another test may leave `logging.disable` on (as `refusal.main`
+        # with `--task` did); `at_level` re-enables WARNING for this logger.
+        with caplog.at_level(logging.WARNING, logger=web.LOGGER.name):
+            adapter.stop(grace=0.3)
         assert 0.3 <= time.monotonic() - started < 5
         assert "1 request(s) still in flight after 0.3 s" in caplog.text
     finally:
@@ -448,13 +503,7 @@ def test_the_serve_command_reloads_and_drains_as_a_process(
         cwd=ROOT,
     )
     try:
-        address = None
-        for line in process.stderr:
-            found = re.search(r"listening on (http://\S+)", line)
-            if found:
-                address = found.group(1)
-                break
-        assert address is not None
+        address, lines = announced(process, LISTEN_SECONDS)
         status, body = call(
             f"{address}/predict", {"records": golden.records[:2]}
         )
@@ -472,7 +521,7 @@ def test_the_serve_command_reloads_and_drains_as_a_process(
         assert version == "golden-2"
         process.send_signal(signal.SIGTERM)
         assert process.wait(60) == cli.EXIT_OK
-        rest = process.stderr.read()
+        rest = "".join(iter(functools.partial(lines.get, timeout=20), None))
         assert "stopping: draining the requests in flight" in rest
         assert written.read_text(encoding="utf-8").count("\n") >= 1
     finally:

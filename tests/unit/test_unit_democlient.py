@@ -28,6 +28,25 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 GOLDEN = ROOT / "deploy" / "local" / "golden"
 DATA = ROOT / "deploy" / "local" / "data"
 ROW = {"age": 52.0, "balance": 2300.0, "plan": "pro"}
+# Seconds `client.halt` may take: 15 s for a terminated service to exit,
+# then 15 s more after a kill.
+HALT_SECONDS = 30.0
+# The two tests below that spawn services took 5.57 s together (3.63 s and
+# 1.94 s, pytest --durations) on a 12-core arm64 Mac shared with other
+# agents, at 1-minute load average 83. They were not measured on an idle
+# machine. The time is scaled once to the worst load average seen while
+# these tests ran (150 / 83), and four times that is the allowance, so a
+# slow run under load passes while a hang fails.
+MEASURED_SECONDS = 5.57
+MEASURED_LOAD = 83.0
+WORST_LOAD = 150.0
+SERVING_SECONDS = 4 * MEASURED_SECONDS * WORST_LOAD / MEASURED_LOAD
+# Hang guard for a test that spawns services: the readiness the client may
+# wait out, the halts, and the work at worst load. A test past it fails with
+# the services' stderr instead of hanging the suite.
+SPAWNED_SECONDS = int(
+    fixture.READY_TIMEOUT_SECONDS + HALT_SECONDS + SERVING_SECONDS
+)
 
 
 @pytest.fixture(scope="module")
@@ -70,6 +89,25 @@ def sink(tmp_path):
     made.stop()
 
 
+def reap(processes):
+    """Stops spawned services and prints the tail of each one's stderr.
+
+    Printed output shows in the report of a failing test, so a service that
+    never answered leaves its reason there. Each wait is bounded.
+    """
+    for item in processes:
+        if item.poll() is None:
+            item.terminate()
+        try:
+            output = item.communicate(timeout=HALT_SECONDS / 2)[1]
+        except subprocess.TimeoutExpired:
+            # handled: a service deaf to SIGTERM is killed
+            item.kill()
+            output = item.communicate(timeout=HALT_SECONDS / 2)[1]
+        tail = (output or b"").decode(errors="replace")[-2000:]
+        print(f"service {item.pid} exited {item.returncode}; stderr:\n{tail}")
+
+
 # ---- journal ---------------------------------------------------------------
 
 
@@ -105,7 +143,7 @@ def test_fixture_constants_are_the_published_demo_values():
     assert fixture.EXPECTED_SAMPLES == 4
     assert fixture.PROMOTED_VERSION == 2
     assert fixture.FAST_OPTIONS["seed"] == 7
-    assert fixture.FAST_OPTIONS["search"].top_models == 0
+    assert fixture.FAST_OPTIONS["search"].leaders == 0
 
 
 def test_now_is_an_iso_utc_second():
@@ -302,6 +340,7 @@ def test_mirror_round_trips_a_service_folder(service, depot, tmp_path):
     assert log.steps[1].ok is True
 
 
+@pytest.mark.timeout(SPAWNED_SECONDS)
 def test_serve_score_and_instrument_a_service(service, sink, tmp_path):
     log = journal.Transcript()
     processes = []
@@ -332,8 +371,7 @@ def test_serve_score_and_instrument_a_service(service, sink, tmp_path):
         assert measured.detail["samples_in_sink"] == 4
         assert sink.samples()[-1]["value"] == 1.0
     finally:
-        for item in processes:
-            client.halt(item)
+        reap(processes)
 
 
 def test_reject_sees_damaged_copies_never_ready(service, tmp_path):
@@ -348,14 +386,14 @@ def test_reject_sees_damaged_copies_never_ready(service, tmp_path):
         assert step.detail[label]["reason"]
 
 
+@pytest.mark.timeout(SPAWNED_SECONDS)
 def test_corroborate_checks_golden_parity(service):
     log = journal.Transcript()
     processes = []
     try:
         stages.corroborate(log, service, processes)
     finally:
-        for item in processes:
-            client.halt(item)
+        reap(processes)
     assert len(processes) == 1
     assert log.steps[0].name == "golden-record parity"
     assert log.steps[0].ok is True

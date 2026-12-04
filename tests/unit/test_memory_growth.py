@@ -27,6 +27,16 @@ SMALL_ROWS = 4000
 LARGE_ROWS = 20000
 CEILING_TABLE_MULTIPLE = 22
 KILOBYTE = 1024
+# The probe's run is held to this many seconds by its own time budget
+# (cooperative enforcement stops starting work once it is spent).
+BUDGET_SECONDS = 600
+# Seconds one probe process may take. Its run stops starting work after the
+# budget; the imports, the table build and the last step started inside the
+# budget come on top. Under the suite's worst observed load (load average 90
+# on 12 cores) the two probes took 361 s together, so the fixed 300 s per
+# probe before, shorter than the run's own budget, was about to expire.
+# Twice the budget covers the overrun without hiding a hung probe.
+PROBE_TIMEOUT_SECONDS = 2 * BUDGET_SECONDS
 PROBE = """
 import json, resource, sys, tempfile
 import numpy, pandas
@@ -62,14 +72,14 @@ with tempfile.TemporaryDirectory() as directory:
         "y",
         output_dir=directory,
         folds=3,
-        search=tasks.Search(top_models=0),
-        strategies=tasks.Strategies(top_models=0, names=[]),
+        search=tasks.Search(leaders=0),
+        strategies=tasks.Strategies(leaders=0, names=[]),
         ensemble=tasks.Stacking(size=0),
         models=tasks.Candidates(
-            exclude_models=sorted(registry.builtin_names() - kept)
+            exclude_models=sorted(registry.inventory() - kept)
         ),
         enforcement="cooperative",
-        time_budget=600,
+        time_budget=int(sys.argv[2]),
         seed=7,
         metric="roc_auc",
     ).run()
@@ -93,18 +103,22 @@ def probe(rows):
         The process's peak resident set in bytes and the table's size in bytes.
     """
     done = subprocess.run(
-        [sys.executable, "-c", PROBE, str(rows)],
+        [sys.executable, "-c", PROBE, str(rows), str(BUDGET_SECONDS)],
         capture_output=True,
-        check=True,
+        check=False,
         cwd=ROOT,
         text=True,
-        timeout=300,
+        timeout=PROBE_TIMEOUT_SECONDS,
+    )
+    assert done.returncode == 0, (
+        f"the {rows}-row probe exited {done.returncode}:\n{done.stderr[-3000:]}"
     )
     reported = json.loads(done.stdout.strip().splitlines()[-1])
     unit = 1 if sys.platform == "darwin" else KILOBYTE
     return reported["peak"] * unit, reported["table"]
 
 
+@pytest.mark.timeout(2 * PROBE_TIMEOUT_SECONDS + 60)
 @pytest.mark.skipif(
     sys.platform == "win32",
     reason="the probe reads resource.getrusage, which Windows does not have",
