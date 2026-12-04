@@ -372,6 +372,53 @@ def quantify(problem: Problem, phi: numpy.ndarray) -> Statistic:
     return compute
 
 
+def reach(series: pandas.Series, problem: Problem) -> float:
+    """Bounds from above the classification skill of any score of one column.
+
+    Inside a held-out fold every row of one value gets one prediction from
+    any fit of the column (its basis row, and so the fold's fitted score,
+    is the same), so a positive and a negative row sharing a value can only
+    tie, which counts one half (`concordance`). The fold's AUC is at most
+    the share of its pairs that are not tied plus half the tied ones,
+    whatever the fit; pooled over folds and averaged over the scored
+    classes as `quantify` averages them, that bounds the skill. Values are
+    compared as given (a missing value is a value of its own), so levels
+    the basis pools only add ties and the bound stays above. No threshold
+    is involved: the bound is exact arithmetic on the fold counts.
+
+    Args:
+        series: One candidate column (or a pair spelled as one).
+        problem: The outcome, task and folds.
+
+    Returns:
+        The bound; infinity for a regression (no tie bound is formed) and
+        NaN when some scored class has no pair in any fold, as `aucs`.
+    """
+    if problem.task == "regression":
+        return math.inf
+    codes = pandas.factorize(series, use_na_sentinel=False)[0]
+    levels = int(codes.max()) + 1 if len(codes) else 0
+    classes = problem.classes
+    labels = problem.y.astype("int64")
+    wanted = [1] if classes == BINARY_CLASSES else list(range(classes))
+    wins = numpy.zeros(len(wanted))
+    pairs = numpy.zeros(len(wanted))
+    for split in problem.splits:
+        test = split[1]
+        cells = codes[test] * classes + labels[test]
+        counts = numpy.bincount(cells, minlength=levels * classes)
+        counts = counts.reshape(levels, classes)[:, wanted].astype("float64")
+        sizes = numpy.bincount(codes[test], minlength=levels).astype("float64")
+        positives = counts.sum(axis=0)
+        formed = positives * (len(test) - positives)
+        ties = (counts * (sizes[:, None] - counts)).sum(axis=0)
+        wins += formed - ties / 2.0
+        pairs += formed
+    with numpy.errstate(invalid="ignore", divide="ignore"):
+        shares = wins / pairs
+    return float(numpy.mean(shares))
+
+
 def predict(problem: Problem, phi: numpy.ndarray) -> list[numpy.ndarray]:
     """Out-of-fold predictions of the observed outcome.
 

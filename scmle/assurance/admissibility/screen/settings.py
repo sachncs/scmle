@@ -229,6 +229,25 @@ FIT_SECONDS: Mapping[str, float] = {
 COLUMN_SECONDS = 2.4e-3
 
 
+# A column's tie bound (`fitting.reach`, which lets `hypotheses.gauge` skip
+# the skill fit of a column that cannot pass the skill ceiling) counts the
+# rows of each value and class in each fold: work in rows, plus a table of
+# values x classes. Measured 2026-12-04 in CPU seconds with
+# OMP_NUM_THREADS=1 on a column of distinct values (the most bins) at
+# 2,000 rows with 2, 10, 50 and 100 classes and at 500 rows with 50: the
+# line through the 2- and 100-class columns is 3.8e-8 s a row plus 9.0e-9
+# s a row per class, and a quarter more, 4.8e-8 and 1.1e-8, is above every
+# measurement (500 rows with 50 classes, the most overhead per row, took
+# 2.9e-4 s against 3.0e-4 predicted). Columns that skip their fits spend
+# COLUMN_SECONDS (measured with every fit) and no WAY_SECONDS: OpenML 1457
+# (1,200 rows, 50 classes) proposed 1,000 of its sparse columns in 1.75 s,
+# 1.75 ms a column, 1,131 of its 1,136 skills capped.
+TIE_SECONDS = 4.8e-8
+
+
+TIE_WAY_SECONDS = 1.1e-8
+
+
 WAY_SECONDS = 9.7e-4
 
 
@@ -386,22 +405,40 @@ def cost(
     )
 
 
-def prepare(columns: int, ways: int, cells: int) -> float:
+def prepare(columns: int, fitted: int, ways: int, cells: int) -> float:
     """Predicts an upper bound on the seconds before any permutation.
 
     Args:
         columns: Candidate columns, each proposed.
+        fitted: Those whose skill is fitted, its tie bound above the skill
+            ceiling (`hypotheses.gauge`); at most `columns`.
         ways: Classes of the target when more than two, else 1.
         cells: Rows x candidate columns of the record test x orders each
             is grouped along (`records.runs`).
 
     Returns:
-        `columns x (COLUMN_SECONDS + WAY_SECONDS x ways)` plus
+        `columns x COLUMN_SECONDS + fitted x WAY_SECONDS x ways` plus
         `RECORD_SECONDS x cells`.
     """
-    return columns * (COLUMN_SECONDS + WAY_SECONDS * ways) + (
-        RECORD_SECONDS * cells
+    return (
+        columns * COLUMN_SECONDS
+        + fitted * WAY_SECONDS * ways
+        + RECORD_SECONDS * cells
     )
+
+
+def tying(rows: int, columns: int, classes: int) -> float:
+    """Predicts an upper bound on the seconds of the columns' tie bounds.
+
+    Args:
+        rows: Rows the scan sees.
+        columns: Columns bounded (`fitting.reach`).
+        classes: Classes of the target.
+
+    Returns:
+        `rows x columns x (TIE_SECONDS + TIE_WAY_SECONDS x classes)`.
+    """
+    return rows * columns * (TIE_SECONDS + TIE_WAY_SECONDS * classes)
 
 
 def weighing(rows: int, weighed: int, fits: int) -> float:

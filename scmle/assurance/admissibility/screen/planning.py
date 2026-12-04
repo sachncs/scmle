@@ -16,6 +16,7 @@ from scmle.assurance.admissibility import plants
 from scmle.assurance.admissibility.screen.fitting import encode
 from scmle.assurance.admissibility.screen.fitting import enough
 from scmle.assurance.admissibility.screen.fitting import Problem
+from scmle.assurance.admissibility.screen.fitting import reach
 from scmle.assurance.admissibility.screen.hypotheses import Pending
 from scmle.assurance.admissibility.screen.hypotheses import propose
 from scmle.assurance.admissibility.screen.hypotheses import sift
@@ -42,6 +43,7 @@ from scmle.assurance.admissibility.screen.settings import SCREEN_SHARE
 from scmle.assurance.admissibility.screen.settings import SKILL
 from scmle.assurance.admissibility.screen.settings import STORE_PATH
 from scmle.assurance.admissibility.screen.settings import TIME_BLOCKS
+from scmle.assurance.admissibility.screen.settings import tying
 from scmle.assurance.admissibility.screen.settings import weighing
 from scmle.assurance.detectors import certificates
 from scmle.assurance.ledger import budget
@@ -293,11 +295,7 @@ def ration(
         cfg, gates, size, pending, problem, declined, budget_seconds
     ) or confine(cfg, demand, limit)
     charged = foreweigh(pending, problem, frame)
-    upfront = SCAN_SECONDS + prepare(
-        len(names),
-        ways(problem),
-        len(frame) * len(candidates(frame, names, problem)) * len(names),
-    )
+    upfront = SCAN_SECONDS + ahead(pending, problem, frame, names)
     if overrun is None or (limit is not None and upfront + charged > limit):
         return demand, overrun, ()
     stopped = settle(pending, problem, frame, classes, cfg, groups, apart)
@@ -485,7 +483,9 @@ def bound(rows: int, columns: int, classes: int) -> float:
         )
         live = (HYPOTHESES - 1) * width
         levels = max(classes, leakage.TARGET_BINS)
-        total += prepare(width, split, seen * width * width) + cost(
+        ties = tying(seen, width, classes) if task != "regression" else 0.0
+        total += ties + prepare(width, width, split, seen * width * width)
+        total += cost(
             task,
             seen,
             draws * width * split,
@@ -555,9 +555,12 @@ def foresee(
 ) -> float | None:
     """Predicts the seconds of a scan before its first statistic.
 
-    Read from the table's shape alone (`prepare`): proposing every column
-    and the target-mean test, the work a scan does whatever its
-    permutations, so a scan that cannot fit is declined before any of it.
+    Read from the table's shape (`prepare`) and each column's tie bound
+    (`fitting.reach`), cheap arithmetic on counts: proposing every column,
+    fitting the skill of those whose bound passes the skill ceiling, and
+    the target-mean test, the work a scan does whatever its permutations,
+    so a scan that cannot fit is declined before any of it. The bounds are
+    charged twice (`tying`), here and again when the scan proposes.
 
     Args:
         frame: Rows to screen, with the target.
@@ -569,16 +572,68 @@ def foresee(
         block_size: Rows per time block, or None.
 
     Returns:
-        `SCAN_SECONDS` plus the proposing and record seconds; None when the
-        scan stops before proposing (`ready`), which costs no more than
-        `SCAN_SECONDS`.
+        `SCAN_SECONDS` plus the bounding, proposing and record seconds;
+        None when the scan stops before proposing (`ready`), which costs no
+        more than `SCAN_SECONDS`.
     """
     found = ready(frame, target, task, cfg, names, groups, block_size)
     if found is None:
         return None
     sample, problem = found[0], found[3]
     cells = len(sample) * len(candidates(sample, names, problem)) * len(names)
-    return SCAN_SECONDS + prepare(len(names), ways(problem), cells)
+    fitted = sum(1 for n in names if not reach(sample[n], problem) <= cfg.skill)
+    ties = 2 * tying(len(sample), bounded(problem, names), problem.classes)
+    return (
+        SCAN_SECONDS + ties + prepare(len(names), fitted, ways(problem), cells)
+    )
+
+
+def bounded(problem: Problem, names: Sequence[Hashable]) -> int:
+    """Columns whose tie bound is counted: all of them for classes."""
+    return 0 if problem.task == "regression" else len(names)
+
+
+def ahead(
+    pending: Sequence[Pending],
+    problem: Problem,
+    frame: pandas.DataFrame,
+    names: Sequence[Hashable],
+) -> float:
+    """Predicts the seconds of a proposed scan before any permutation.
+
+    Args:
+        pending: The family.
+        problem: The encoded outcome.
+        frame: The chosen rows.
+        names: Candidate columns.
+
+    Returns:
+        The tie bounds (`tying`), proposing and records (`prepare`).
+    """
+    cells = len(frame) * len(candidates(frame, names, problem)) * len(names)
+    fitted = uncapped(pending, names)
+    return prepare(len(names), fitted, ways(problem), cells) + tying(
+        len(frame), bounded(problem, names), problem.classes
+    )
+
+
+def uncapped(pending: Sequence[Pending], names: Sequence[Hashable]) -> int:
+    """Candidate columns whose skill is fitted: all but the capped ones.
+
+    Args:
+        pending: The family.
+        names: Candidate columns.
+
+    Returns:
+        How many of `names` have no capped single-column skill hypothesis
+        (`hypotheses.gauge`).
+    """
+    capped = {
+        h.feature
+        for h in pending
+        if h.mechanism == SKILL and h.capped and len(h.columns) == 1
+    }
+    return len(names) - len(capped)
 
 
 def ways(problem: Problem) -> int:
@@ -618,8 +673,7 @@ def reckon(
         draws * (len(live) - skill) * max(problem.classes, leakage.TARGET_BINS)
     )
     rows = len(frame)
-    cells = rows * len(candidates(frame, names, problem)) * len(names)
-    seconds = prepare(len(names), ways(problem), cells) + cost(
+    seconds = ahead(pending, problem, frame, names) + cost(
         problem.task, rows, work, draws, reads, len(live)
     )
     columns = tested(pending, names)

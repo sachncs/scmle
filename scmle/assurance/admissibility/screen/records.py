@@ -295,7 +295,14 @@ def candidates(
 
     A mean of the outcome cannot leave the outcomes' range, so a candidate
     is a numeric column whose recorded values (at least `PAIR`) lie inside
-    it.
+    it. For classes the outcomes are indicators, and a column holding only
+    their two ends (a 0/1 flag, a sparse count of at most one) cannot pass
+    the precision ceiling (`NATURAL`): the groups are constant in the
+    column, a group whose value is its pure mean adds nothing to `S` or
+    `V` (`precision`), any other adds `n (m / n)^2` to `S` against
+    `n / (n - 1) (m / n) (1 - m / n)` to `V` for `m >= 1` rows against its
+    value, and `(n - 1) m >= n - m`, so `R >= 1` on every grouping and
+    outcome. It is left out, as a column it would not test.
 
     Args:
         frame: The chosen rows.
@@ -317,7 +324,10 @@ def candidates(
         values = values[~numpy.isnan(values)]
         if len(values) < PAIR:
             continue
-        if values.min() >= low and values.max() <= high:
+        if values.min() < low or values.max() > high:
+            continue
+        ends = numpy.isin(values, (low, high)).all()
+        if problem.task == "regression" or not ends:
             found.append(index)
     return found
 

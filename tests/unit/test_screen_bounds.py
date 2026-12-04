@@ -11,6 +11,7 @@ from scmle.assurance.admissibility import plants
 from scmle.assurance.admissibility import screen
 from scmle.assurance.admissibility.screen import planning
 from scmle.assurance.admissibility.screen import records
+from scmle.assurance.admissibility.screen import settings
 
 
 def noise(rows=200, seed=0):
@@ -124,10 +125,13 @@ def test_a_target_mean_with_gaps_is_tested_where_it_is_recorded():
     assert found.bound > screen.NATURAL
 
 
-def binary_table(rows=2000, columns=300, seed=0):
+def ternary(rows=2000, columns=300, seed=0):
+    # Three levels inside the class indicators' range: each column is a
+    # target-mean candidate (a 0/1 flag is not, `records.candidates`), and
+    # its skill, near chance, is bounded under the ceiling (`fitting.reach`).
     rng = numpy.random.default_rng(seed)
     frame = pandas.DataFrame(
-        rng.integers(0, 2, (rows, columns)),
+        rng.integers(0, 3, (rows, columns)) / 2.0,
         columns=[f"b{j}" for j in range(columns)],
     )
     frame["y"] = rng.integers(0, 2, rows)
@@ -135,16 +139,19 @@ def binary_table(rows=2000, columns=300, seed=0):
 
 
 def test_proposing_and_records_are_priced_from_the_shape_alone():
-    frame = binary_table()
+    frame = ternary()
     names = [c for c in frame.columns if c != "y"]
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=0)
     before = planning.foresee(
         frame, "y", "classification", cfg, names, None, None
     )
-    proposing = 300 * (screen.COLUMN_SECONDS + screen.WAY_SECONDS)
+    # No column's tie bound passes the ceiling, so none is fitted; the
+    # bounds are charged twice, in `foresee` and again when proposing.
+    proposing = 300 * screen.COLUMN_SECONDS
+    ties = 2 * settings.tying(2000, 300, 2)
     records_part = screen.RECORD_SECONDS * 2000 * 300 * 300
     assert before == pytest.approx(
-        screen.SCAN_SECONDS + proposing + records_part
+        screen.SCAN_SECONDS + ties + proposing + records_part
     )
     assert (
         planning.foresee(
@@ -159,7 +166,7 @@ def test_a_wide_table_is_declined_before_proposing_with_the_reason(monkeypatch):
         raise AssertionError("proposed although the scan cannot fit")
 
     monkeypatch.setattr(screen, "propose", refuse)
-    frame = binary_table()
+    frame = ternary()
     names = [c for c in frame.columns if c != "y"]
     report = screen.vet(
         frame, "y", "classification", names, 0, time_budget_seconds=30

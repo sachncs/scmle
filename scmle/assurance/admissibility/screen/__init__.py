@@ -60,6 +60,11 @@ Procedure, for every candidate column `j` (the family has `m` members):
    a suspect (step 4), so it draws no permutations and enters the step with
    p = 1 (`sift`): a larger p-value is still valid, so the control below is
    kept, and a wide table without a strong column needs no permutation work.
+   For classes a column's skill is first bounded by its ties (`reach`: a
+   positive and a negative row of one value in one fold can only tie), and
+   a column bounded at or below the skill ceiling is not fitted at all; it
+   enters the step as `sift` would leave it, so a wide table of sparse
+   columns with many classes is proposed within its time share.
 4. Suspect. A column is a *suspect* only when its test is rejected by step 3
    AND the one-sided lower confidence bound of its effect size is above the
    pre-registered ceiling (`skill_ceiling` or `association_ceiling`). The

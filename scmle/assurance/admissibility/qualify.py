@@ -174,7 +174,9 @@ def screened(
         suspect from a certified mechanism (demoted to a warning
         otherwise) and `pass` for a non-suspect. Its statistic is 0 when the
         finding's statistic is not finite, and its p-value is clipped to
-        [0, 1].
+        [0, 1]. A skill that was not fitted (`cap`) has no statistic: it
+        records 0 and its null names the tie bound, which is an upper
+        bound and never an observed effect.
     """
     if finding.suspect:
         decision = certificates.demote(
@@ -183,12 +185,18 @@ def screened(
     else:
         decision = qualification.Decision.PASS
     statistic = finding.statistic if math.isfinite(finding.statistic) else 0.0
+    null = (
+        f"'{finding.feature}' has no {screen.WORDS[finding.mechanism]} "
+        "with the target"
+    )
+    if finding.cap is not None:
+        null += (
+            f" (not fitted: its ties bound it at {finding.cap:.3f}, at or "
+            "below the ceiling)"
+        )
     return qualification.Check(
         identifier=f"leakage.screen.{finding.mechanism}:{finding.feature}",
-        null=(
-            f"'{finding.feature}' has no {screen.WORDS[finding.mechanism]} "
-            "with the target"
-        ),
+        null=null,
         statistic=statistic,
         p_value=min(max(finding.p_value, 0.0), 1.0),
         interval=None,

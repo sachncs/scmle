@@ -42,7 +42,8 @@ class Finding:
         mechanism: `skill` (cross-fitted AUC or R^2), `missingness`
             (Cramer's V) or `record_purity` (share of the commonest class
             among recorded values).
-        statistic: Observed effect size.
+        statistic: Observed effect size; NaN when it was not computed
+            because `cap` bounds it at or below its ceiling.
         p_value: Permutation (or analytic) p-value. When `complete` is False
             the run stopped early and this is the estimate from the
             permutations drawn so far, which lies above the largest
@@ -57,6 +58,10 @@ class Finding:
         complete: Whether all permutations were drawn.
         gate: Whether this suspicion may block: `gating` in a run's screen
             (`vet`), `descriptive` when the caller gave no gates.
+        cap: For a skill that was not fitted, the exact upper bound of any
+            fitted skill set by the column's ties (`fitting.reach`), at or
+            below the ceiling; None when the statistic was computed. It is
+            a bound, not an observed effect, so `statistic` is NaN then.
     """
 
     feature: str
@@ -69,6 +74,7 @@ class Finding:
     suspect: bool
     complete: bool
     gate: certificates.Authority
+    cap: float | None = None
 
     @property
     def blocking(self) -> bool:
@@ -505,7 +511,9 @@ def conclude(
 
     Returns:
         One finding per hypothesis, in order. A hypothesis that stopped
-        early keeps its estimated p-value and an adjusted p-value of 1.
+        early keeps its estimated p-value and an adjusted p-value of 1. A
+        capped skill (`Pending.capped`) reports its tie bound as `cap` and
+        a NaN statistic, since nothing was fitted.
     """
     total, alpha = plan
     ps = [
@@ -530,7 +538,7 @@ def conclude(
             Finding(
                 h.feature,
                 h.mechanism,
-                h.observed,
+                math.nan if h.capped else h.observed,
                 ps[k],
                 adjustment.adjusted[k] if complete[k] else 1.0,
                 significant,
@@ -538,6 +546,7 @@ def conclude(
                 suspect,
                 complete[k],
                 gates[h.mechanism],
+                cap=h.observed if h.capped else None,
             )
         )
     return findings

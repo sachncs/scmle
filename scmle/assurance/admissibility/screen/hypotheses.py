@@ -27,6 +27,7 @@ from scmle.assurance.admissibility.screen.fitting import pairs
 from scmle.assurance.admissibility.screen.fitting import predict
 from scmle.assurance.admissibility.screen.fitting import Problem
 from scmle.assurance.admissibility.screen.fitting import quantify
+from scmle.assurance.admissibility.screen.fitting import reach
 from scmle.assurance.admissibility.screen.fitting import temper
 from scmle.assurance.admissibility.screen.settings import BINARY_CLASSES
 from scmle.assurance.admissibility.screen.settings import DUPLICATION
@@ -63,6 +64,9 @@ class Pending:
             a pair; empty otherwise.
         bound: The lower confidence bound of an analytic hypothesis whose
             bound comes with its test (`records`); None otherwise.
+        capped: Whether `observed` is only the tie bound of a skill
+            (`fitting.reach`) at or below its ceiling, so nothing was fitted
+            and the hypothesis cannot be a suspect.
     """
 
     feature: str
@@ -77,6 +81,7 @@ class Pending:
     data: numpy.ndarray | None = None
     columns: tuple[str, ...] = ()
     bound: float | None = None
+    capped: bool = False
 
 
 def spell(values: pandas.Series) -> pandas.Series:
@@ -241,23 +246,36 @@ def gauge(
     phi: numpy.ndarray,
     problem: Problem,
     columns: tuple[str, ...] = (),
+    most: float = math.inf,
+    ceiling: float = -math.inf,
 ) -> list[Pending]:
     """Builds the skill hypothesis of one design, when it can carry any.
+
+    A design whose skill is bounded at or below its ceiling (`most`, from
+    `fitting.reach`) cannot be a suspect: `sift` would stop it before any
+    permutation. It keeps its bound in place of its statistic (`capped`;
+    `report.conclude` publishes it as `Finding.cap`, never as the
+    observed statistic) and is not fitted, so it still counts in the
+    family, as it did when fitted, and every decision is the one the
+    fitted statistic gives.
 
     Args:
         name: Column or pair name.
         phi: The design.
         problem: The encoded target.
         columns: The columns the design reads; `(name,)` when empty.
+        most: An upper bound of its skill; infinity for none.
+        ceiling: The skill ceiling; minus infinity to fit every design.
 
     Returns:
-        The hypothesis with its observed skill, or nothing for a design of
-        one column.
+        The hypothesis with its observed skill (or its bound when capped),
+        or nothing for a design of one column.
     """
     if phi.shape[1] <= 1:
         return []
     statistic = quantify(problem, phi)
-    observed = float(statistic(problem.y[None, :])[0])
+    capped = most <= ceiling
+    observed = most if capped else float(statistic(problem.y[None, :])[0])
     return [
         Pending(
             name,
@@ -267,8 +285,32 @@ def gauge(
             binned=False,
             data=phi,
             columns=columns or (name,),
+            capped=capped,
         )
     ]
+
+
+def rate(
+    name: str,
+    series: pandas.Series,
+    problem: Problem,
+    ceiling: float,
+    columns: tuple[str, ...] = (),
+) -> list[Pending]:
+    """Builds the skill hypothesis of one column, capped by its tie bound.
+
+    Args:
+        name: Column or pair name.
+        series: The column (a pair spelled as one).
+        problem: The encoded target.
+        ceiling: The skill ceiling.
+        columns: The columns it reads; `(name,)` when empty.
+
+    Returns:
+        What `gauge` returns for its basis and its bound (`fitting.reach`).
+    """
+    most = reach(series, problem)
+    return gauge(name, basis(series), problem, columns, most, ceiling)
 
 
 def propose(
@@ -286,7 +328,10 @@ def propose(
 
     Per column: skill, record purity and missingness (`hypothesize`) and
     echo (`forecast`); then the joint skill of each pair of two-level
-    columns, while there are no more pairs than candidate columns.
+    columns, while there are no more pairs than candidate columns. A skill
+    whose tie bound (`fitting.reach`) is at or below the skill ceiling is
+    not fitted (`gauge`), which keeps a wide table of sparse columns with
+    many classes inside its time share.
 
     Args:
         frame: The chosen rows, including the target.
@@ -303,10 +348,11 @@ def propose(
         pairs were too many to screen.
     """
     ceiling = caps(cfg)[ECHO]
+    skill = caps(cfg)[SKILL]
     pending: list[Pending] = []
     for name in names:
         series = frame[name]
-        pending.extend(gauge(str(name), basis(series), problem))
+        pending.extend(rate(str(name), series, problem, skill))
         pending.extend(
             hypothesize(
                 str(name),
@@ -344,7 +390,7 @@ def propose(
     for first, second in found:
         joint = frame[first].astype(str) + " & " + frame[second].astype(str)
         both = (str(first), str(second))
-        pending.extend(gauge(pair(*both), basis(joint), problem, both))
+        pending.extend(rate(pair(*both), joint, problem, skill, both))
     return pending, ()
 
 
@@ -421,7 +467,7 @@ def rival(
     """
     left = {str(c) for c in apart} | set(h.columns)
     others = [
-        (p.observed, p.data)
+        (p.observed, p.data, p.capped)
         for p in pending
         if p.mechanism == SKILL
         and p.data is not None
@@ -452,10 +498,39 @@ def rival(
             scores.append(1.0 - squares / problem.total)
         else:
             scores.append(float(aucs(fitted, row > 0, tests)[0]))
-    skill, design = max(others, key=lambda part: part[0])
+    skill, design = best(others, problem)
     if skill > float(numpy.mean(scores)):
         return predict(problem, design)
     return stacked
+
+
+def best(
+    others: Sequence[tuple[float, numpy.ndarray, bool]], problem: Problem
+) -> tuple[float, numpy.ndarray]:
+    """The other column of highest skill, with its design.
+
+    A capped column's statistic is only its tie bound (`gauge`), so its
+    skill is fitted here when the bound could beat the best fitted skill
+    so far; the choice is the one every fitted statistic gives.
+
+    Args:
+        others: Observed statistic, design and whether it is capped.
+        problem: The encoded outcome with its folds.
+
+    Returns:
+        The highest skill and its design.
+    """
+    ranked = sorted(others, key=lambda part: part[0], reverse=True)
+    top, design = -math.inf, ranked[0][1]
+    for observed, phi, capped in ranked:
+        if observed <= top:
+            break
+        skill = observed
+        if capped:
+            skill = float(quantify(problem, phi)(problem.y[None, :])[0])
+        if skill > top:
+            top, design = skill, phi
+    return top, design
 
 
 def reading(
