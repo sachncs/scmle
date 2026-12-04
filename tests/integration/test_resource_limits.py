@@ -55,7 +55,7 @@ def test_memory_limit_stops_new_trials_but_keeps_the_first(
 
 
 def test_required_gpu_blocks_with_an_explanation(binary_frame, tmp_path):
-    # Enforces README.md:293.
+    # Enforces README.md:296.
     # Enforces website/src/pages/docs/architecture.astro:103.
     with pytest.raises(errors.BlockedError, match="gpu"):
         run_with(binary_frame, tmp_path, budget=600, gpu="required")

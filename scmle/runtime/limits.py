@@ -7,7 +7,10 @@
   No trial starts after the window, and a running trial still going when it
   closes is killed and recorded as failed, whatever code it is executing.
   A run whose minimum (preparation, one cheapest trial and the reserve)
-  cannot fit is refused before any work (`budget.Reserve.admit`).
+  cannot fit is refused before any work (`budget.Reserve.admit`). After
+  the trials, each diagnostic of the final evaluation runs in a served
+  process that is killed once it is stuck past its share or the suite's
+  end (`deadline.Server`, `summary.sweep`).
 * Memory: no new trial starts above the limit, and a trial whose resident
   memory exceeds the limit is killed and recorded as failed. Resident memory
   (the trial and every process it started) is sampled while it runs, so a
@@ -299,6 +302,22 @@ def execute(
         channel.close()
 
 
+def prepare() -> Any:
+    """The multiprocessing context every supervised process starts from.
+
+    `spawn` on Windows; elsewhere the forkserver, preloading
+    `PRELOAD_MODULES` so a process starts without importing them again.
+
+    Returns:
+        The context.
+    """
+    if WINDOWS:
+        return multiprocessing.get_context("spawn")
+    context = multiprocessing.get_context("forkserver")
+    context.set_forkserver_preload(PRELOAD_MODULES)
+    return context
+
+
 @dataclasses.dataclass(frozen=True)
 class Supervisor:
     """Runs one call in a separate process under hard limits.
@@ -329,12 +348,7 @@ class Supervisor:
                 sending a result, or raised (the message is then
                 `ErrorType: message` of the child's exception).
         """
-        context: Any
-        if WINDOWS:
-            context = multiprocessing.get_context("spawn")
-        else:
-            context = multiprocessing.get_context("forkserver")
-            context.set_forkserver_preload(PRELOAD_MODULES)
+        context = prepare()
         receiver, sender = context.Pipe(duplex=False)
         process = context.Process(
             target=execute, args=(sender, function, argument)

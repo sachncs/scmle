@@ -90,8 +90,12 @@ store (`workflow.executor.records.Bucket`).
 * **Resource governor** applies CPU / time / memory limits and reports, per
   limit, how it was enforced and what was observed. Under the default
   `enforcement="hard"` every trial runs supervised in its own process and is
-  killed at a hard time ceiling or memory limit; `enforcement="cooperative"`
-  only stops new trials from starting.
+  killed at a hard time ceiling or memory limit; after the trials, each
+  diagnostic of the final evaluation runs in a served process
+  (`scmle.runtime.deadline.Server`) that is killed once it has run
+  `diagnostics.MARGIN` times its share plus `summary.STALL_SECONDS`, or at
+  the suite's end, and reports `skipped` saying so;
+  `enforcement="cooperative"` only stops new trials from starting.
 * **Replay verification** (`Project.verify`) classifies a rerun as
   `exact`, `comparable` or `different`.
 

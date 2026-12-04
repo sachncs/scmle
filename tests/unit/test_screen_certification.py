@@ -37,7 +37,7 @@ def build(tmp_path, policy, frame):
 def test_block_stops_a_flagged_column_even_with_a_stale_certificate(
     monkeypatch, tmp_path
 ):
-    # Enforces docs/ARCHITECTURE.md:165.
+    # Enforces docs/ARCHITECTURE.md:169.
     # Enforces docs/API_STABILITY.md:54 and docs/ARTIFACTS.md:34.
     # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:164.
     # Enforces website/src/learn/what-scmle-cannot-do.html:36-37.

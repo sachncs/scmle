@@ -84,7 +84,7 @@ def test_the_plan_gives_a_reason_for_every_technique():
 
 
 def test_the_reliability_benchmark_checks_the_nine_named_properties():
-    """Enforces README.md:167."""
+    """Enforces README.md:170."""
     assert list(reliability.CHECKS) == [
         "determinism",
         "replay",
@@ -102,7 +102,7 @@ def test_the_reliability_benchmark_checks_the_nine_named_properties():
 
 
 def test_titanic_boat_and_body_are_flagged_by_the_documented_mechanisms():
-    """Enforces README.md:199.
+    """Enforces README.md:202.
 
     Also enforces website/src/pages/docs/benchmarks.astro:773.
     """
@@ -126,7 +126,7 @@ def test_titanic_boat_and_body_are_flagged_by_the_documented_mechanisms():
 def test_an_entry_point_adapter_is_registered_only_if_it_complies(
     monkeypatch,
 ):
-    """Enforces README.md:247.
+    """Enforces README.md:250.
 
     Also enforces website/src/pages/docs/architecture.astro:95.
     """

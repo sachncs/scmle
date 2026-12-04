@@ -28,7 +28,7 @@ def test_pure_noise_is_not_inflated_by_the_pipeline(tmp_path):
 
 
 def test_leaked_feature_is_flagged_and_can_block(binary_frame, tmp_path):
-    # Enforces README.md:112 and README.md:199.
+    # Enforces README.md:112 and README.md:202.
     # Enforces docs/BENCHMARKS.md:16 and docs/LEAKAGE.md:238.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:110.
     # Enforces website/src/learn/leakage.html:69-70.

@@ -71,7 +71,7 @@ def recorded(monkeypatch):
 def test_table_statistics_are_aggregate_queries_run_in_the_source(
     monkeypatch,
 ):
-    """Enforces docs/ARCHITECTURE.md:101.
+    """Enforces docs/ARCHITECTURE.md:105.
 
     Counts, distinct counts, keys and inclusion all come back as one row of
     aggregates computed by the database; no query returns the table's rows.
@@ -129,7 +129,7 @@ class Entry:
 
 
 def test_a_plugin_that_fails_conformance_is_not_registered(monkeypatch):
-    """Enforces docs/ARCHITECTURE.md:217 (the entry-point half)."""
+    """Enforces docs/ARCHITECTURE.md:221 (the entry-point half)."""
     monkeypatch.setattr(
         plugins.metadata, "entry_points", lambda group: [Entry()]
     )
@@ -145,7 +145,7 @@ def score(truth, predicted):
 
 
 def test_readers_keep_their_snapshot_while_registrations_change():
-    """Enforces docs/ARCHITECTURE.md:237."""
+    """Enforces docs/ARCHITECTURE.md:241."""
     custom.register("doc_snapshot", classifier=naive_bayes.GaussianNB)
     try:
         before = registry.Catalog.stock()
@@ -197,7 +197,7 @@ class Probing(naive_bayes.GaussianNB):
 
 
 def test_the_registry_lock_is_free_while_a_user_estimator_fits():
-    """Enforces docs/ARCHITECTURE.md:267 (the registry half)."""
+    """Enforces docs/ARCHITECTURE.md:271 (the registry half)."""
     SEEN.clear()
     try:
         custom.register("doc_probing", classifier=Probing)
@@ -207,7 +207,7 @@ def test_the_registry_lock_is_free_while_a_user_estimator_fits():
 
 
 def test_review_holds_the_state_lock_for_the_whole_retrain(tmp_path):
-    """Enforces docs/ARCHITECTURE.md:267 (the `Maintainer.review` half).
+    """Enforces docs/ARCHITECTURE.md:271 (the `Maintainer.review` half).
 
     The retrain runs inside `locked`; while it runs no other thread can take
     the state file's lock.

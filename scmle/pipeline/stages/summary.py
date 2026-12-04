@@ -1,6 +1,8 @@
 """The test scores, diagnostics and evaluation record of the final model."""
 
+from collections.abc import Callable
 from typing import Any
+from typing import cast
 
 import numpy
 import pandas
@@ -20,8 +22,185 @@ from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import reporting
 from scmle.pipeline.stages import scoring
 from scmle.pipeline.stages import selecting
+from scmle.runtime import deadline
 
 BASELINE = "dummy"
+# Seconds past `diagnostics.MARGIN` times its share before a served
+# diagnostic is cut off (`Remote`): a fresh process pays first-call costs
+# (lazy imports, warm-up) the in-process cost models never saw, which
+# matter for shares of a few milliseconds. Over 45 diagnostics that ended
+# by themselves (philippine and semeion at a 30 s budget, idle and under
+# 24 busy processes on 12 cores, macOS arm64, 2026-12-04), the largest time
+# past the margin was 0.215 s (robustness, under load); this is about three
+# times that, as `limits.KILL_SECONDS` is for its measurement.
+STALL_SECONDS = 0.65
+
+
+class Remote:
+    """Stands in for a diagnostic whose report is computed by a `Server`.
+
+    `suite.run` schedules it as it would the diagnostic, by its name, tasks
+    and cost model; only `compute` runs in the served process, killed once
+    the diagnostic has run `diagnostics.MARGIN` times its share plus
+    `STALL_SECONDS`. The margin covers the largest measured-over-predicted
+    ratio of the cost models (1.46); a diagnostic further past its share is
+    not slow but stuck in one unit of work it cannot leave. The kill never
+    comes after the suite's end.
+
+    Attributes:
+        server: The process holding the evaluation data and diagnostics.
+        position: The diagnostic's position in the server's `targets`.
+        end: Monotonic time the suite must end by (None = no limit).
+    """
+
+    def __init__(
+        self,
+        server: deadline.Server,
+        position: int,
+        end: float | None,
+    ) -> None:
+        """Keeps the server, the diagnostic's position and the suite's end.
+
+        Args:
+            server: The process holding the evaluation data and diagnostics.
+            position: The diagnostic's position in the server's `targets`.
+            end: Monotonic time the suite must end by (None = no limit).
+        """
+        self.server = server
+        self.position = position
+        self.end = end
+
+    @property
+    def diagnostic(self) -> diagnostics.Diagnostic:
+        """The diagnostic it stands in for."""
+        return cast(
+            "diagnostics.Diagnostic", self.server.targets[self.position]
+        )
+
+    @property
+    def name(self) -> str:
+        """The diagnostic's name."""
+        return self.diagnostic.name
+
+    @property
+    def tasks(self) -> frozenset[tasks.Task]:
+        """The tasks the diagnostic applies to."""
+        return self.diagnostic.tasks
+
+    def estimate(self, inputs: diagnostics.Input) -> float:
+        """The diagnostic's predicted seconds (`Diagnostic.estimate`).
+
+        Args:
+            inputs: The evaluation data.
+
+        Returns:
+            The prediction.
+        """
+        return self.diagnostic.estimate(inputs)
+
+    def least(self, inputs: diagnostics.Input) -> float:
+        """The diagnostic's smallest useful seconds (`Diagnostic.least`).
+
+        Args:
+            inputs: The evaluation data.
+
+        Returns:
+            The prediction.
+        """
+        return self.diagnostic.least(inputs)
+
+    def compute(self, inputs: diagnostics.Input) -> records.Layout:
+        """The report, computed in the served process under a hard deadline.
+
+        Args:
+            inputs: The evaluation data with its share's deadline and pace.
+
+        Returns:
+            The diagnostic's report; `skipped`, saying why, when it was cut
+            off or its process was lost. Computed here, under its
+            cooperative deadline only, when the data could not be served.
+        """
+        if self.server.refused is not None:
+            return self.diagnostic.compute(inputs)
+        due = self.end
+        if inputs.deadline is not None:
+            now = diagnostics.clock()
+            share = max(inputs.deadline - now, 0.0)
+            stuck = now + diagnostics.MARGIN * share + STALL_SECONDS
+            due = stuck if due is None else min(due, stuck)
+        try:
+            return cast(
+                "records.Layout",
+                self.server.call(
+                    self.position,
+                    "compute",
+                    {"deadline": inputs.deadline, "pace": inputs.pace},
+                    due,
+                ),
+            )
+        except deadline.CutError as error:
+            # handled: the report says it was cut off; `examine` records it
+            return diagnostics.skipped(str(error))
+
+
+def sweep(
+    inputs: diagnostics.Input,
+    lineup: tuple[diagnostics.Diagnostic, ...],
+    limit: tuple[float | None, float | None],
+    resources: tasks.Resources,
+    forgo: Callable[[str, str], None],
+) -> dict[str, records.Layout]:
+    """Runs the diagnostic suite, each diagnostic under a hard deadline.
+
+    Under hard enforcement the evaluation data is sent once to a served
+    process (`deadline.Server`) and every diagnostic's `compute` runs there
+    (`Remote`), killed past its deadline, so the suite ends by its end plus
+    `limits.SLACK_SECONDS` whatever a diagnostic does. When the data cannot
+    be served, or under cooperative enforcement, the suite runs in this
+    process under cooperative deadlines only; the former is recorded.
+
+    Args:
+        inputs: The fitted model and the evaluation data.
+        lineup: The diagnostics to run.
+        limit: The suite's allowance in seconds and the monotonic time it
+            must end by (either None = no limit), as `suite.run` takes them.
+        resources: The run's resource limits (enforcement, memory, CPUs).
+        forgo: Records work reduced or skipped (`Journal.forgo`).
+
+    Returns:
+        The reports by name, as `suite.run` returns them.
+    """
+    total, finish = limit
+    if resources.enforcement != "hard":
+        return suite.run(inputs, lineup, total, finish)
+    ends = [
+        bound
+        for bound in (
+            None if total is None else diagnostics.clock() + total,
+            finish,
+        )
+        if bound is not None
+    ]
+    end = min(ends) if ends else None
+    server = deadline.Server(inputs, lineup, resources.memory, resources.cpu)
+    try:
+        if (end is None or diagnostics.clock() < end) and server.ready(
+            end
+        ) is not None:
+            forgo(
+                "hard deadline of the diagnostics",
+                f"{server.refused}; they ran in this process, under "
+                "cooperative deadlines only",
+            )
+        remote = tuple(Remote(server, at, end) for at in range(len(lineup)))
+        return suite.run(
+            inputs,
+            cast("tuple[diagnostics.Diagnostic, ...]", remote),
+            total,
+            finish,
+        )
+    finally:
+        server.stop()
 
 
 class Summary(reporting.Reporting):
@@ -76,6 +255,9 @@ class Summary(reporting.Reporting):
     ) -> examination.Readings:
         """Runs the diagnostic suite on the test rows and writes its reports.
 
+        Each diagnostic runs under a hard deadline (`sweep`); one cut off
+        there, or skipped for time, is recorded with `forgo`.
+
         Args:
             board: The run's board.
             pipeline: The final pipeline.
@@ -91,7 +273,8 @@ class Summary(reporting.Reporting):
         data = board.services.spec.data
         custody = board.find(exploration.Custody)
         clustered = custody is not None and custody.column is not None
-        reports = suite.run(
+        governor = board.services.governor
+        reports = sweep(
             diagnostics.Input(
                 pipeline,
                 features,
@@ -111,9 +294,14 @@ class Summary(reporting.Reporting):
                 sensitive=tuple(data.sensitive),
             ),
             suite.lineup(),
-            self.ration(board),
-            board.services.governor.until("finish")
-            - board.services.governor.reserve.parts.get("package", 0.0),
+            (
+                self.ration(board),
+                governor.until("finish")
+                - governor.reserve.parts.get("package", 0.0),
+            ),
+            board.services.spec.resources,
+            # The journal is looked up only when a note is recorded.
+            lambda work, reason: board.journal.forgo(work, reason),  # noqa: PLW0108
         )
         for name, report_body in reports.items():
             board.journal.write(f"diagnostics/{name}.json", report_body)

@@ -210,7 +210,7 @@ def test_an_incomplete_screen_is_in_summary_report_log_and_plan(tmp_path):
 
 
 def test_block_refuses_an_unchecked_screen_and_warn_proceeds(tmp_path):
-    # Enforces docs/ARCHITECTURE.md:165.
+    # Enforces docs/ARCHITECTURE.md:169.
     # Enforces docs/LEAKAGE.md:194.
     # Enforces website/src/learn/leakage.html:58.
     # Enforces website/src/pages/index.astro:149.

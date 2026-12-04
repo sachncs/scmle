@@ -158,8 +158,11 @@ The hosted documentation is available at
   first trial always runs, so a result exists, and no later trial starts past
   the time budget or the memory limit; under the default hard enforcement
   every trial runs in a supervised process that is killed at a hard time
-  ceiling or when its resident memory exceeds the limit. Each run reports how
-  every limit was applied and what was observed; reruns are classified
+  ceiling or when its resident memory exceeds the limit. The diagnostics
+  after the final evaluation run the same way, each killed once it is stuck
+  past its share, so the run ends within its budget plus 0.2 s
+  (`limits.SLACK_SECONDS`). Each run reports how every limit was applied and
+  what was observed; reruns are classified
   `exact`, `comparable` or `different`.
 
 ## Does it keep its promises?
