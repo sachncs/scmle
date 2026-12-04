@@ -11,10 +11,56 @@ from benchmarks.qualification import f6_certify
 from scmle.assurance.detectors import certificates
 from scmle.assurance.robustness import shift
 from scmle.assurance.robustness import stability
+from scmle.contracts import qualification
 
 
 def stored():
     return certificates.Store.load(f6_certify.STORE_PATH)
+
+
+def issued(failing=()):
+    """A store certified for the current code, built without the shipped file.
+
+    Every required defect type is measured under its stated policy and null
+    count; the types in `failing` detect nothing, so they miss the recall
+    floor. Logic tests use it so that a stale shipped store (checked on its
+    own by the tests that load it) does not decide their outcome.
+    """
+    stated = {
+        shift.C2ST_ID: (f6_certify.SHIFT_POLICY, f6_certify.SHIFT_PLANTED),
+        shift.MMD_ID: (f6_certify.SHIFT_POLICY, f6_certify.SHIFT_PLANTED),
+        stability.DETECTOR_ID: (
+            f6_certify.STABILITY_POLICY,
+            f6_certify.PLANT_REPS,
+        ),
+    }
+    clean = {
+        shift.C2ST_ID: f6_certify.SHIFT_NULL,
+        shift.MMD_ID: f6_certify.SHIFT_NULL,
+        stability.DETECTOR_ID: f6_certify.STABLE_REPS,
+    }
+    digests = f6_certify.current_digests()
+    store = certificates.Store()
+    for detector, defects in f6_certify.required_defects().items():
+        policy, planted = stated[detector]
+        results = [
+            qualification.Certificate(
+                detector=detector,
+                defect=defect,
+                planted=planted,
+                detected=0 if defect in failing else planted,
+                clean=clean[detector],
+                alarms=0,
+                seeds=(0,),
+            )
+            for defect in defects
+        ]
+        store.add(
+            certificates.certify(
+                detector, digests[detector], "0" * 64, (0,), results, policy
+            )
+        )
+    return store
 
 
 def measurements():
@@ -92,8 +138,10 @@ def test_both_shift_tests_are_decided_on_the_stated_null_count():
 
 
 def test_a_certificate_under_another_policy_is_reported():
-    store = stored()
-    (cert,) = store.current(shift.MMD_ID, shift.fingerprint())
+    store = issued()
+    assert f6_certify.problems(store) == []
+    digests = f6_certify.current_digests()
+    (cert,) = store.current(shift.MMD_ID, digests[shift.MMD_ID])
     old = certificates.Standard(0.80, 0.075, 0.95)
     store.add(
         certificates.certify(
@@ -155,9 +203,13 @@ def test_the_size_by_p_value_alone_is_in_the_99_percent_band():
 
 
 def test_an_uncertified_check_is_descriptive_not_an_error():
-    store = stored()
+    store = issued(failing=(stability.DEFECT_OUTLIER,))
     labels = f6_certify.audit_labels(store)
     assert labels["missing"] == [] and labels["stale"] == []
+    assert labels["uncertified"] == [
+        f"{stability.DETECTOR_ID}/{stability.DEFECT_OUTLIER}"
+    ]
+    assert f6_certify.problems(store) == []
     for item in labels["uncertified"]:
         detector, defect = item.split("/")
         status = store.status(

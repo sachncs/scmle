@@ -728,6 +728,7 @@ def good_document(**changes):
         "power": {"attainable": True, "meets_floor": True},
         "feasibility": {"meets_floor": True},
         "planted_omission": {"meets_floor": True},
+        "code": framing_certify.fingerprint(),
     }
     document.update(changes)
     return document
@@ -763,6 +764,17 @@ def test_a_current_store_with_a_consistent_document_has_no_problems(stored):
     assert framing_certify.problems(stored, good_document()) == []
     assert framing_certify.problems(stored, None) == [
         "framing_measurements.json missing"
+    ]
+
+
+def test_measurements_of_other_code_are_reported(stored):
+    assert framing_certify.problems(stored, good_document(code="0" * 64)) == [
+        "framing_measurements.json: measured other code"
+    ]
+    document = good_document()
+    del document["code"]
+    assert framing_certify.problems(stored, document) == [
+        "framing_measurements.json: measured other code"
     ]
 
 

@@ -7,6 +7,7 @@ from scmle.assurance.robustness import prefilter
 from scmle.assurance.robustness import stability
 from scmle.contracts import qualification
 from scmle.runtime import randomness
+from tests.unit.test_robustness_prefilter import gating
 from tests.unit.test_robustness_prefilter import run
 
 
@@ -60,8 +61,10 @@ def test_feature_checks_are_capped():
     assert len(checks) == prefilter.MAX_FEATURE_ROWS
 
 
-def test_the_applied_stage_records_every_field_and_the_fragile_reason():
-    result, stage = run(True)
+def test_the_applied_stage_records_every_field_and_the_fragile_reason(
+    tmp_path,
+):
+    result, stage = run(True, directory=gating(tmp_path))
 
     record = result.confirmation.second["rule"]
     found = stage.found

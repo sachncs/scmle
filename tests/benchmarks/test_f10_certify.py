@@ -14,6 +14,18 @@ def stored() -> dict:
     return json.loads(f10_certify.STORE_PATH.read_text(encoding="utf-8"))
 
 
+def current() -> dict:
+    """The stored document with every gate stamped with the current hashes.
+
+    The logic tests below check how `problems` reports one defect; stamping
+    keeps a stale shipped file (checked on its own above) from adding more.
+    """
+    document = stored()
+    for name, digests in f10_certify.current_digests().items():
+        document["gates"][name].update(digests)
+    return document
+
+
 def test_certificates_match_the_current_code():
     assert f10_certify.problems() == []
 
@@ -22,7 +34,7 @@ def test_missing_and_stale_certificates_are_reported():
     assert f10_certify.problems({"gates": {}}) == [
         f"{name}: no certificate" for name in f10_certify.GATES
     ]
-    document = stored()
+    document = current()
     document["gates"]["selector"]["code_hash"] = "0" * 64
     assert f10_certify.problems(document) == [
         "selector: stale (code changed since measurement)"
@@ -122,13 +134,14 @@ def test_the_stored_verdicts_follow_from_the_stored_counts():
 
 
 def test_a_verdict_that_does_not_follow_from_its_counts_is_reported():
-    document = stored()
+    document = current()
+    assert f10_certify.problems(document) == []
     entry = document["gates"]["battery_rd"]
     entry["passed"] = not entry["passed"]
     assert f10_certify.problems(document) == [
         "battery_rd: passed does not follow from its counts"
     ]
-    document = stored()
+    document = current()
     document["terms"] = {**document["terms"], "alpha": 0.1}
     assert f10_certify.problems(document) == [
         "terms: rule or replicate counts changed since measurement"

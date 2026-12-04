@@ -15,6 +15,22 @@ def stored() -> dict:
     return json.loads(subgroup_certify.STORE_PATH.read_text(encoding="utf-8"))
 
 
+def current() -> dict:
+    """The stored document stamped with the current hashes and terms.
+
+    Logic tests start from it so that a stale shipped certificate (checked
+    on its own above) adds no message of its own to the one under test.
+    """
+    document = stored()
+    gate = scmle.causal.identification.certified.SUBGROUP_GATE
+    document["gates"][gate].update(
+        method_hash=subgroup_certify.current_method_hash(),
+        code_hash=subgroup_certify.gate_hash(),
+        terms=subgroup_certify.terms(),
+    )
+    return document
+
+
 def test_the_certificate_matches_the_current_code():
     assert subgroup_certify.problems() == []
 
@@ -23,7 +39,8 @@ def test_a_missing_or_stale_certificate_is_reported():
     assert subgroup_certify.problems({"gates": {}}) == [
         f"{scmle.causal.identification.certified.SUBGROUP_GATE}: no certificate"
     ]
-    document = stored()
+    document = current()
+    assert subgroup_certify.problems(document) == []
     document["gates"][scmle.causal.identification.certified.SUBGROUP_GATE][
         "method_hash"
     ] = "0" * 64
@@ -52,7 +69,12 @@ def test_a_missed_floor_is_listed_as_descriptive():
     ]
 
 
-def test_the_default_check_includes_the_subgroup_certificate(capsys):
+def test_the_default_check_includes_the_subgroup_certificate(
+    capsys, tmp_path, monkeypatch
+):
+    path = tmp_path / "subgroup_certificates.json"
+    path.write_text(json.dumps(current()), encoding="utf-8")
+    monkeypatch.setattr(subgroup_certify, "STORE_PATH", path)
     __main__.check_certificates()
     report = json.loads(capsys.readouterr().out)
     assert report["subgroup_problems"] == []
@@ -104,7 +126,7 @@ def test_the_stored_verdict_follows_from_the_stored_counts():
 
 
 def test_changed_terms_make_the_certificate_stale():
-    document = stored()
+    document = current()
     entry = document["gates"][
         scmle.causal.identification.certified.SUBGROUP_GATE
     ]

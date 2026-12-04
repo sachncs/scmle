@@ -10,6 +10,7 @@ from scmle.assurance.admissibility import asof
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import reconciliation
 from scmle.assurance.detectors import certificates
+from scmle.contracts import qualification
 
 
 def stored():
@@ -172,6 +173,63 @@ def test_the_measured_verdicts_are_the_ones_the_gates_rely_on():
     for detector in (asof.DETECTOR_ID, reconciliation.DETECTOR_ID):
         (other,) = store.current(detector, digests[detector])
         assert all(o.passed for o in other.outcomes)
+    assert f4_certify.problems(store) == []
+    assert f4_certify.audit_labels(store)["uncertified"] == [
+        "f4-leakage-skill/leak_noisy_copy"
+    ]
+
+
+def issued(failing=()):
+    """A store certified for the current code, built without the shipped file.
+
+    Every required defect type is measured on the planned replicate counts
+    and detected every time, except the types in `failing`, which detect
+    nothing and so miss the recall floor.
+    """
+    digests = f4_certify.current_digests()
+    store = certificates.Store()
+    for detector, defects in f4_certify.required_defects().items():
+        results = [
+            qualification.Certificate(
+                detector=detector,
+                defect=defect,
+                planted=f4_certify.PLANT_REPLICATES,
+                detected=(
+                    0 if defect in failing else f4_certify.PLANT_REPLICATES
+                ),
+                clean=f4_certify.NULL_REPLICATES,
+                alarms=0,
+                seeds=(0,),
+            )
+            for defect in defects
+        ]
+        store.add(
+            certificates.certify(
+                detector,
+                digests[detector],
+                "0" * 64,
+                f4_certify.SEEDS,
+                results,
+                f4_certify.LEAK_POLICY,
+            )
+        )
+    return store
+
+
+def test_one_uncertified_leak_type_keeps_the_skill_test_descriptive():
+    """The gate logic of the test above, on a store built for this code."""
+    store = issued()
+    assert f4_certify.problems(store) == []
+    assert f4_certify.audit_labels(store)["uncertified"] == []
+    assert (
+        leakage.adjudication(store, leakage.CERTIFIED)
+        is certificates.Authority.GATING
+    )
+    store = issued(failing=("leak_noisy_copy",))
+    assert (
+        leakage.adjudication(store, leakage.CERTIFIED)
+        is certificates.Authority.DESCRIPTIVE
+    )
     assert f4_certify.problems(store) == []
     assert f4_certify.audit_labels(store)["uncertified"] == [
         "f4-leakage-skill/leak_noisy_copy"

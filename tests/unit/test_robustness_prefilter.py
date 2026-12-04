@@ -15,6 +15,7 @@ from scmle.assurance.robustness import stability
 from tests.unit.test_charter_contracts import make_charter
 from tests.unit.test_ledger_governed import locate
 from tests.unit.test_robustness_qualify import RICH
+from tests.unit.test_robustness_qualify_mutants import certified_store
 
 SEED = 1
 
@@ -51,10 +52,11 @@ def stage_for(features, target, requested, reference=None, rule=None, **extra):
     return prefilter.Prefilter(compute, requested, len(features), SEED)
 
 
-def run(requested, tmp_path=None, reference=None, rule=None):
+def run(requested, tmp_path=None, reference=None, rule=None, directory=None):
     features, target = world(SEED)
     cfeatures, ctarget = world(100 + SEED)
-    stage = stage_for(features, target, requested, reference, rule)
+    extra = {} if directory is None else {"directory": directory}
+    stage = stage_for(features, target, requested, reference, rule, **extra)
     result = governed.govern(
         charter=make_charter(),
         features=features,
@@ -74,8 +76,20 @@ def tiers(result):
     }
 
 
+def gating(tmp_path):
+    """A folder holding a stability certificate current for this code.
+
+    Built here, not read from the shipped store, so a stale shipped file
+    (checked by the certification tests) cannot turn the gate descriptive.
+    """
+    directory = tmp_path / "certificates"
+    directory.mkdir()
+    certified_store(directory, shift_too=False)
+    return directory
+
+
 def test_a_fragile_planted_effect_is_not_tested_on_c(tmp_path):
-    result, stage = run(True, tmp_path)
+    result, stage = run(True, tmp_path, directory=gating(tmp_path))
 
     assert stage.found.gate is certificates.Authority.GATING
     assert {f.name: f.status for f in stage.found.findings} == {
@@ -85,9 +99,7 @@ def test_a_fragile_planted_effect_is_not_tested_on_c(tmp_path):
     assert tiers(result) == {"s": "confirmed", "o": "unverified"}
     tested = {c.identifier.split(":")[0] for c in result.confirmation.checks}
     fragile_id = next(
-        h.hypothesis_id
-        for h in result.ledger.survivors()
-        if h.spec.column == "o"
+        h.identifier for h in result.ledger.survivors() if h.spec.column == "o"
     )
     assert fragile_id not in tested
     stage_two = result.confirmation.second
