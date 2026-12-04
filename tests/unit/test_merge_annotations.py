@@ -14,7 +14,7 @@ PACKAGE = ROOT / "scmle"
 # Open, owned outside this change: `Diagnostic.tasks` is annotated
 # `ClassVar[frozenset[tasks.Task]]` with the default `EVERYTHING`, so the
 # module fails to import on Python 3.11 to 3.13. Remove it once fixed.
-OPEN = ["scmle/evaluation/diagnostics.py:167 tasks"]
+OPEN = ["scmle/evaluation/diagnostics.py:177 tasks"]
 
 
 def roots(node: ast.AST) -> set[str]:
