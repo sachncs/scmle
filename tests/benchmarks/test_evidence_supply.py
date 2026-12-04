@@ -392,7 +392,19 @@ def test_the_deserialisation_verdict():
 
 def test_the_deserialisation_clause_measures_the_real_package():
     record = supply.Deserialisation().measure()
-    assert len(record["sites"]) == 8
+    # Every joblib.load in scmle/, by grep. d8b7aae6 deleted the eighth,
+    # scmle.pipeline.modality_lifecycle.verification.load; a kinds package
+    # now unpickles through bundle.Bundle.load (the archive's unpickle).
+    assert {s["key"].split(":")[0] for s in record["sites"]} == {
+        "scmle.artifacts.bundle.archive",
+        "scmle.models.conformance",
+        "scmle.models.deeplearning.estimators",
+        "scmle.models.deeplearning.jepa",
+        "scmle.models.documents.archive",
+        "scmle.models.images.archive",
+        "scmle.pipeline.products",
+    }
+    assert len(record["sites"]) == 7
     verdicts = {s["key"]: s["verdict"] for s in record["sites"]}
     assert verdicts["scmle.models.conformance:smoke"] == "roundtrip"
     assert {
