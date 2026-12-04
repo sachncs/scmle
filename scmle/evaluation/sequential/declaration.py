@@ -191,12 +191,12 @@ class Config:
             as agreement; a larger difference is recorded in the reference
             record and does not raise.
         trimming: A rule of `TRIMMING`. "none" (the default) analyses every
-            subject; "crump" first drops the subjects whose fitted
-            first-period denominator propensity lies outside the Crump et
-            al. (2009) band `[a, 1 - a]` (`weighting.trim`) and then fits on
-            the rest, so the contrast is that of a population defined by
-            pre-treatment covariates, as the estimation's limitations
-            state. Later periods are not trimmed (`estimator.select`).
+            subject; "crump" first drops the subjects whose fitted chance
+            of continuing either regime, in some period, lies outside that
+            period's Crump et al. (2009) band `[a, 1 - a]`
+            (`weighting.trim`, `estimator.select`) and then fits on the
+            rest, so the contrast is that of a population defined by the
+            covariate history, as the estimation's limitations state.
         migrations: The written layout's version steps, oldest first;
             version 2 writes `confidence`, `clip`, `weight`, `iterations`,
             `reference` and `minimums.{subjects, arm, ess}`.

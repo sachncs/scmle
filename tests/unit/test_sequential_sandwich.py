@@ -23,15 +23,14 @@ SPREAD = 3.0 / math.sqrt(2.0 * (TRIALS - 1))
 # The positivity bound of the simulations: below every fitted propensity of
 # the world, so the measurement is of the estimator alone and no panel is
 # refused. The product's default bound, 0.01, refuses about 7% of the
-# panels, trimmed (20 of these 300) or not, since trimming acts on the
-# first period only and the refusals are of the second;
-# `calibration` counts those against the product.
+# untrimmed panels; `calibration` counts those against the product.
 CLIP = 1e-4
 # The mean of TRIALS contrasts has a standard error of about 0.27 /
 # sqrt(TRIALS) = 0.016 (the contrast's spread over `worlds.regimes`
 # panels); three of those (0.047) bound the bias of an unbiased estimator.
-# Trimming on the second period's propensity, which depends on first-period
-# treatment, averaged 0.80 against the truth 1.0.
+# Trimming on the second period's propensity at the observed first-period
+# treatment averaged 0.80 against the truth 1.0; `estimator.select`
+# evaluates it at each regime's history instead.
 BIAS = 3.0 * 0.27 / math.sqrt(TRIALS)
 
 
@@ -69,7 +68,7 @@ def contrast(
     """The contrast and its standard error, as `Estimator.fit` reports."""
     periods = matrices["treatment"].shape[1]
     if policy.trimming == "crump":
-        outside, ignored = estimator.select(matrices, policy)
+        outside, ignored = estimator.select(matrices, policy, (1, 0))
         matrices = {key: value[~outside] for key, value in matrices.items()}
     cumulative, ignored, ignored, fits = estimator.accumulate(
         matrices, list(range(periods)), len(matrices["treatment"]), policy

@@ -22,15 +22,18 @@ from scmle.evaluation.sequential.report import Estimate
 from scmle.evaluation.sequential.report import Estimation
 from scmle.evaluation.sequential.report import Trimming
 from scmle.evaluation.sequential.sandwich import Fit
-from scmle.evaluation.sequential.sandwich import propagate
+from scmle.evaluation.sequential.sandwich import jackknife
+from scmle.evaluation.sequential.sandwich import Stack
 from scmle.evaluation.sequential.weighting import average
 from scmle.evaluation.sequential.weighting import CRUMP
 from scmle.evaluation.sequential.weighting import imprint
 from scmle.evaluation.sequential.weighting import kish
 from scmle.evaluation.sequential.weighting import overlap
 from scmle.evaluation.sequential.weighting import periodize
+from scmle.evaluation.sequential.weighting import predict
 from scmle.evaluation.sequential.weighting import referee
 from scmle.evaluation.sequential.weighting import regress
+from scmle.evaluation.sequential.weighting import solve
 from scmle.evaluation.sequential.weighting import trim
 
 # The contrast of the two regime means, target minus comparator: its
@@ -198,15 +201,17 @@ def restrict(
 ) -> tuple[pandas.DataFrame, Trimming | None]:
     """Drops the subjects a trimming rule puts outside the overlap band.
 
-    Under `trimming="crump"` the first period's denominator propensity is
-    fitted on every subject, as `accumulate` fits it, and a subject whose
-    fitted propensity lies outside the band `[a, 1 - a]`
-    (`weighting.trim`) is dropped before the estimation fits again. Only
-    the first period is trimmed (`select`).
+    Under `trimming="crump"` every period's denominator propensity is
+    fitted on every subject, as `accumulate` fits it, and a subject is
+    dropped when, in some period, the fitted chance of the treatment
+    either regime prescribes, given that regime's earlier treatment and
+    the subject's covariates, lies outside the period's band `[a, 1 - a]`
+    (`weighting.trim`, `select`). The estimation then fits again on the
+    rest.
 
     Args:
         prepared: The prepared panel.
-        estimand: Names the columns.
+        estimand: Names the columns and the two regimes.
         policy: Supplies the rule and the fit and subject minimums.
 
     Returns:
@@ -214,13 +219,17 @@ def restrict(
         panel unchanged and None.
 
     Raises:
-        ValueError: If fewer than `minimum_subjects` subjects are kept; the
+        InputError: If fewer than `minimum_subjects` subjects are kept; the
             propensity fits raise their own.
     """
     if policy.trimming == "none":
         return prepared, None
     ignored, subjects, matrices = arrange(prepared, estimand)
-    outside, thresholds = select(matrices, policy)
+    outside, thresholds = select(
+        matrices,
+        policy,
+        (estimand.target_treatment, estimand.comparator_treatment),
+    )
     dropped = {subjects[i] for i in numpy.flatnonzero(outside)}
     if len(subjects) - len(dropped) < policy.minimum_subjects:
         raise errors.InputError("propensity trimming left too few subjects")
@@ -235,35 +244,59 @@ def restrict(
 
 
 def select(
-    matrices: dict[str, numpy.ndarray], policy: Config
+    matrices: dict[str, numpy.ndarray],
+    policy: Config,
+    regimes: tuple[int, int],
 ) -> tuple[numpy.ndarray, tuple[float, ...]]:
-    """The subjects outside the Crump band of the first period.
+    """The subjects outside the Crump band of some period's regime chance.
 
-    Only the first period's propensity is a function of pre-treatment data
-    alone (baseline and first-period covariates), so only a band on it
-    keeps a population defined before treatment, whose regime contrast is
-    the full population's when the effect does not vary with those
-    covariates. A later period's propensity depends on earlier treatment:
-    a band on it keeps treated and untreated subjects with different
-    covariates and biases the contrast (on `worlds.regimes` panels, 0.80
-    against the truth 1.0). Positivity failures of later periods are left
-    to the weight cap and the `clip` refusal.
+    In each period the denominator propensity is fitted on every subject
+    and the period's band `[a, 1 - a]` is Crump's (`weighting.trim`) on
+    those fitted chances. The kept subjects are those whose chance of
+    continuing each regime, the fitted propensity with the treatment
+    history set to that regime's, lies inside every period's band; the
+    product of a regime's chances, the inverse of its unstabilized
+    weight, is then at least the product of the bands' `a` (or of their
+    `1 - a` complements) over the periods.
+
+    Evaluating the chances at the regimes' histories, not the observed
+    one, keeps the rule from reading the subject's own earlier
+    treatment: a band on the observed later propensity keeps treated and
+    untreated subjects with different covariates and biases the
+    contrast (on `worlds.regimes` panels, 0.80 against the truth 1.0).
+    The kept population is defined by the covariate history alone. When
+    earlier treatment does not move the time-varying covariates, as on
+    `worlds.regimes` panels, it is a population fixed before treatment
+    and the contrast is its causal contrast, equal to the full
+    population's when the effect does not vary with those covariates.
+    When earlier treatment does move them, the selection reads
+    post-treatment covariates and the kept contrast is not that of a
+    population fixed before treatment; the limitations say so.
 
     Args:
         matrices: The panel as arrays, from `tabulate`.
         policy: Supplies the fit bounds.
+        regimes: The target and comparator treatment values.
 
     Returns:
-        A flag per subject, true when its fitted first-period denominator
-        propensity lies outside the band `[a, 1 - a]`, and the band's `a`
-        (`weighting.trim`) as a one-entry tuple.
+        A flag per subject, true when some period's regime chance lies
+        outside that period's band, and the band's `a` of each period in
+        time order.
     """
-    fitted, ignored = regress(
-        confound(matrices, 0), matrices["treatment"][:, 0], policy
-    )
-    threshold = trim(fitted)
-    outside = (fitted < threshold) | (fitted > 1.0 - threshold)
-    return outside, (threshold,)
+    treatment = matrices["treatment"]
+    outside = numpy.zeros(len(treatment), dtype=bool)
+    thresholds = []
+    for index in range(treatment.shape[1]):
+        covariates = confound(matrices, index)
+        coefficients, ignored = solve(covariates, treatment[:, index], policy)
+        threshold = trim(predict(covariates, coefficients))
+        thresholds.append(threshold)
+        for value in regimes:
+            history = covariates.copy()
+            history[:, :index] = float(value)
+            chance = predict(history, coefficients)
+            outside |= (chance < threshold) | (chance > 1.0 - threshold)
+    return outside, tuple(thresholds)
 
 
 def record(
@@ -333,7 +366,7 @@ def accumulate(
         The untruncated cumulative weight per subject, the diagnostics of
         each period, the numerator and denominator fit iterations of the
         final period, and every period's two fitted models (for
-        `sandwich.propagate`).
+        `sandwich.jackknife`).
 
     Raises:
         ValueError: If a period has fewer than `minimum_arm_rows` subjects in
@@ -409,9 +442,10 @@ def compare(
         critical_value: Normal quantile of the confidence level.
 
     Returns:
-        The target and comparator regime estimates, the 2 by 2 sandwich
-        covariance of their means (`sandwich.propagate`, propensity
-        estimation included), and the independent recomputation.
+        The target and comparator regime estimates, the 2 by 2 covariance
+        of their means (`sandwich.jackknife`: the sandwich with propensity
+        estimation included, corrected for small samples), and the
+        independent recomputation.
     """
     cumulative, fits = weighting
     treatment = matrices["treatment"]
@@ -437,13 +471,9 @@ def compare(
             strict=True,
         )
     )
-    influence = propagate(
-        fits,
-        masks,
-        cumulative,
-        policy.weight,
-        outcome,
-        tuple(regime.estimate for regime in regimes),
+    means = (regimes[0].estimate, regimes[1].estimate)
+    influence = jackknife(
+        Stack(fits, masks, cumulative, policy.weight, outcome, means)
     )
     covariance = influence.T @ influence
     target, comparator = (
@@ -554,8 +584,10 @@ def qualify(
         "uncertainty": (
             "Intervals are M-estimation sandwich intervals that propagate "
             "the estimation of every numerator and denominator propensity "
-            "model (Lunceford and Davidian 2004); the weight cap and any "
-            "trimming rule's kept subjects are treated as fixed."
+            "model (Lunceford and Davidian 2004), with the HC3 "
+            "small-sample correction (the one-step jackknife of the "
+            "estimating equations); the weight cap and any trimming "
+            "rule's kept subjects are treated as fixed."
         ),
         "unsupported": (
             "Dynamic regimes, intermittent follow-up, continuous "
@@ -567,14 +599,15 @@ def qualify(
     }
     if trimmed is not None:
         stated["trimming"] = (
-            f"{trimmed.subjects} subjects outside the {trimmed.rule} "
-            "overlap band of the first period's propensity were dropped; "
-            "the contrast is that of the remaining population, defined by "
-            "pre-treatment covariates, which equals the full population's "
-            "only when the effect does not vary with those covariates. "
-            "Later periods are not trimmed, since their propensities "
-            "depend on earlier treatment; their positivity is left to the "
-            "weight cap and the clip refusal, and the trimming selection "
-            "is treated as fixed in the intervals."
+            f"{trimmed.subjects} subjects were dropped whose fitted chance "
+            "of continuing either regime, in some period, lay outside the "
+            f"{trimmed.rule} overlap band of that period's propensity; the "
+            "contrast is that of the remaining population, defined by the "
+            "covariate history. It is the causal contrast of a population "
+            "fixed before treatment only when earlier treatment does not "
+            "affect the time-varying covariates, and equals the full "
+            "population's only when the effect does not vary with the "
+            "covariates. The trimming selection is treated as fixed in the "
+            "intervals."
         )
     return stated

@@ -41,10 +41,50 @@ def regress(
         the number of iterations used.
 
     Raises:
-        ValueError: If `covariates` is not two-dimensional, its rows do not
+        InputError: As `solve` raises.
+    """
+    coefficients, iterations = solve(covariates, treatment, policy)
+    return predict(covariates, coefficients), iterations
+
+
+def predict(
+    covariates: numpy.ndarray, coefficients: numpy.ndarray
+) -> numpy.ndarray:
+    """The chance of treatment a fitted propensity model gives each row.
+
+    Args:
+        covariates: Subjects by features, without the intercept column.
+        coefficients: The intercept followed by one coefficient per
+            feature, from `solve`.
+
+    Returns:
+        The fitted probability per subject.
+    """
+    design = numpy.column_stack((numpy.ones(len(covariates)), covariates))
+    return special.expit(design @ coefficients)
+
+
+def solve(
+    covariates: numpy.ndarray,
+    treatment: numpy.ndarray,
+    policy: Config,
+) -> tuple[numpy.ndarray, int]:
+    """The coefficients of the ridge-logistic propensity, by Newton steps.
+
+    Args:
+        covariates: Two-dimensional matrix, subjects by features, without an
+            intercept column; one is added.
+        treatment: Treatment indicator per subject (0 or 1).
+        policy: Supplies the iteration limit and convergence tolerance.
+
+    Returns:
+        The intercept and feature coefficients, and the iterations used.
+
+    Raises:
+        InputError: If `covariates` is not two-dimensional, its rows do not
             match `treatment`, the Hessian is singular, a step is not
             finite, or the fit does not converge within
-            `policy.max_iterations`.
+            `policy.iterations`.
     """
     if covariates.ndim != MATRIX_NDIM:
         raise errors.InputError("covariates must be a two-dimensional matrix")
@@ -72,7 +112,7 @@ def regress(
             )
         coefficients -= step
         if float(numpy.max(numpy.abs(step))) <= policy.tolerance:
-            return special.expit(design @ coefficients), iteration
+            return coefficients, iteration
     raise errors.InputError(
         "propensity model did not converge within policy bound"
     )
