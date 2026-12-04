@@ -47,6 +47,11 @@ def document(root: pathlib.Path) -> tuple[pathlib.Path, str]:
     return test_kind_document.folders(root / "corpus"), "label"
 
 
+def text(root: pathlib.Path) -> tuple[pathlib.Path, str]:
+    """Class folders of plain-text and Markdown files."""
+    return test_kind_document.folders(root / "notes"), "label"
+
+
 def graph(root: pathlib.Path) -> tuple[pathlib.Path, str]:
     """An untimed graph whose node label follows its feature."""
     folder = root / "graph"
@@ -94,6 +99,7 @@ def geospatial(root: pathlib.Path) -> tuple[pathlib.Path, str]:
 SOURCES = {
     "tabular": tabular,
     "document": document,
+    "text": text,
     "graph": graph,
     "image": image,
     "video": video,

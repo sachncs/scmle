@@ -77,5 +77,5 @@ def test_without_the_field_calibration_stays_row_wise(tmp_path):
 
 def test_a_new_entity_charter_without_a_group_column_is_refused(tmp_path):
     path = charter_file(tmp_path, purpose=contracts.NEW_ENTITY)
-    with pytest.raises(errors.ConfigError, match="group_column"):
+    with pytest.raises(errors.ConfigError, match=r"data\.group\b"):
         run(tmp_path, path)
