@@ -90,6 +90,23 @@ REFIT_SHARE = 0.1
 # clock first, so the share only has to cover the first fold fits.
 PACKAGE_SHARE = 0.05
 BINARY_CLASSES = 2
+# A refusal after preparation (`scmle.pipeline.stages.training`) suggests a
+# budget from the seconds that preparation took; a retry prepares again, a
+# second draw of the same time. On the 35
+# measured tables of `scmle.pipeline.profiler.rest`
+# (`tests/unit/test_refusal.py` holds them), the log of measured to fitted
+# preparation has standard deviation s = 0.192; the log ratio of two
+# independent preparations of one table then has standard deviation
+# s x sqrt(2), and its one-sided 1 - RETRY_ALPHA upper prediction bound is
+# exp(t(1 - RETRY_ALPHA, n - 1) x s x sqrt(2)) = exp(1.691 x 0.192 x 1.414)
+# = 1.58 for n = 35. The spread between tables includes the model's misfit,
+# so it bounds the run-to-run spread of one table from above. It widens
+# only the suggestion (`Reserve.smallest` given measured seconds), never
+# admission. A suggestion from the estimate gets none: the estimate is
+# already a 1 - REST_ALPHA prediction bound for a single new run
+# (`profiler.REST_MARGIN`), and the retry is that run.
+RETRY_ALPHA = 0.05
+RETRY_MARGIN = 1.58
 
 
 def factor(classes: int) -> int:
@@ -370,7 +387,14 @@ class Reserve:
 
         Parts of preparation and of the reserve are shares of the budget, so
         the budget is searched: the smallest whole number of seconds whose
-        minimum run fits in it.
+        minimum run fits in it. Measured preparation grows with the budget
+        as its share-capped parts do, so it is scaled to each budget tried
+        by the estimate's growth from this budget (the measured-to-estimated
+        ratio, the machine's speed on this table, is held fixed; it is
+        never scaled below what was measured), and taken
+        `RETRY_MARGIN` times slower, so a retry at this budget whose
+        preparation varies within the measured spread still fits; the
+        estimate is already an upper prediction bound and is taken as is.
 
         Args:
             prepared: Seconds preparation actually took, or None to use the
@@ -380,13 +404,15 @@ class Reserve:
             The budget in whole seconds.
         """
         rows, columns, classes = self.measured()
+        base = self.estimate(rows, columns, classes, self.budget)
 
         def fits(budget: int) -> bool:
-            done = (
-                self.estimate(rows, columns, classes, budget)
-                if prepared is None
-                else prepared
-            )
+            estimated = self.estimate(rows, columns, classes, budget)
+            if prepared is None:
+                done = estimated
+            else:
+                growth = max(estimated / base, 1.0) if base > 0 else 1.0
+                done = RETRY_MARGIN * prepared * growth
             reserve = sum(floor(rows, columns, classes, budget).values())
             return done + cheapest(rows, columns) + reserve <= budget
 

@@ -440,3 +440,100 @@ def test_settling_on_a_preparation_overrun_shrinks_only_the_elastic_parts():
     assert reserve.total < planned
     reserve.settle(estimated + 30.0)
     assert reserve.total == pytest.approx(least)
+
+
+def test_the_retry_margin_is_the_upper_prediction_bound_of_a_rerun():
+    # Two preparations of one table are two draws of the log ratio whose
+    # spread the 35 measured tables give: their difference has standard
+    # deviation s x sqrt(2), so the one-sided 1 - REST_ALPHA bound on how
+    # much slower a retry prepares is exp(t x s x sqrt(2)).
+    seconds = fit(MEASURED)[2]
+    plain = numpy.array(
+        [
+            profiler.rest(row[1], row[2]) / profiler.REST_MARGIN
+            for row in MEASURED
+        ]
+    )
+    logs = numpy.log(seconds / plain)
+    bound = math.exp(
+        stats.t.ppf(1 - budget.RETRY_ALPHA, len(logs) - 1)
+        * logs.std(ddof=1)
+        * math.sqrt(2)
+    )
+    assert budget.RETRY_ALPHA == profiler.REST_ALPHA
+    assert bound == pytest.approx(budget.RETRY_MARGIN, rel=0.01)
+
+
+@pytest.mark.parametrize(
+    ("rows", "columns", "classes", "seconds"),
+    [(3153, 970, 2, 10), (1500, 10000, 50, 30), (200, 4, 2, 1), (500, 3, 2, 1)],
+)
+def test_a_retry_at_the_suggested_budget_survives_a_slower_preparation(
+    rows, columns, classes, seconds
+):
+    # A run whose preparation took longer than the budget allows suggests a
+    # budget a retry preparing up to RETRY_MARGIN times slower still fits:
+    # admitted, and with the trial window its first trial needs.
+    reserve = budget.Reserve(seconds)
+    reserve.provision(rows, columns, classes, profiler.estimate)
+    measured = profiler.estimate(rows, columns, classes, seconds) + seconds
+    with pytest.raises(errors.BlockedError) as caught:
+        reserve.admit(measured)
+    suggested = caught.value.details["smallest_budget_seconds"]
+    assert suggested == reserve.smallest(measured)
+    for slower in (1.0, 1.2, budget.RETRY_MARGIN):
+        retry = budget.Reserve(suggested)
+        retry.provision(rows, columns, classes, profiler.estimate)
+        retry.admit(slower * measured)
+        retry.settle(slower * measured)
+        window = suggested - slower * measured - retry.total
+        assert window >= budget.cheapest(rows, columns) - 1e-9
+
+
+def test_without_the_margin_a_slower_retry_is_refused_again():
+    # The defect the margin removes: the least budget the measured
+    # preparation fits in refuses a retry that prepares slower.
+    rows, columns, classes = (500, 3, 2)
+    reserve = budget.Reserve(1)
+    reserve.provision(rows, columns, classes, profiler.estimate)
+    measured = 6.0
+    plain = next(
+        b
+        for b in range(1, 100)
+        if measured
+        + budget.cheapest(rows, columns)
+        + sum(budget.floor(rows, columns, classes, b).values())
+        <= b
+    )
+    retry = budget.Reserve(plain)
+    retry.provision(rows, columns, classes, profiler.estimate)
+    with pytest.raises(errors.BlockedError):
+        retry.admit(budget.RETRY_MARGIN * measured)
+    assert reserve.smallest(measured) > plain
+
+
+def test_the_margin_widens_the_suggestion_not_the_admission():
+    rows, columns, classes = (500, 3, 2)
+    measured = 6.0
+    suggested = budget.Reserve(1)
+    suggested.provision(rows, columns, classes, profiler.estimate)
+    least = next(
+        b
+        for b in range(1, 100)
+        if measured
+        + budget.cheapest(rows, columns)
+        + sum(budget.floor(rows, columns, classes, b).values())
+        <= b
+    )
+    assert least < suggested.smallest(measured)
+    # Admission keeps the plain measurement: the least budget it fits in
+    # is admitted though it is below the suggestion.
+    tight = budget.Reserve(least)
+    tight.provision(rows, columns, classes, profiler.estimate)
+    tight.admit(measured)
+    # A suggestion from the estimate takes it as is: it is already an
+    # upper prediction bound, and admission at it uses the same estimate.
+    assert suggested.minimum() > 1
+    roomy = budget.Reserve(suggested.smallest())
+    roomy.provision(rows, columns, classes, profiler.estimate)
+    roomy.admit()
