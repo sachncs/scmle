@@ -18,8 +18,10 @@ Two populations (docs/preregistration/c3.md):
   generator of its own, so it is independent of the features by
   construction (the same seed gives the same target in every world).
 
-Seeds come from the registered validation stream `STREAM`, never drawn
-before this module.
+Seeds come from the development stream `STREAM` (docs/preregistration/c3.md,
+clarification of 2026-12-04): every run before stage D is development
+evidence and decides nothing. The registered validation stream is drawn
+only by the stage D entry point, which no code before stage D names.
 
 The product's skill claim. A run says its model beats its baseline (the
 `dummy` model, the prior or the mean, which every run trains) in either of
@@ -110,7 +112,7 @@ PACKAGE = Path(__file__).resolve().parents[2] / "scmle"
 VARIABLE = "null_skill_max"
 COUNT = "null_tasks_min"
 MARGIN = "size_margin"
-STREAM = "coverage.null.validation"
+STREAM = "coverage.null.development"
 POPULATIONS = ("real", "simulated")
 KINDS = ("binary", "multiclass", "regression")
 WORLDS = ("gaussian", "mixed", "wide")
@@ -153,7 +155,7 @@ NOT_MEASURED = (
 
 
 def seed(population: str, index: int) -> int:
-    """A task's seed from the registered validation stream.
+    """A task's seed from the development stream.
 
     Args:
         population: `real` or `simulated`.

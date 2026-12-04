@@ -89,8 +89,11 @@ def test_simulated_tasks_cover_every_world_kind_and_size():
     assert len(cells) == len(nulls.WORLDS) * len(nulls.KINDS) * len(nulls.ROWS)
 
 
-def test_a_seed_comes_from_the_registered_validation_stream():
-    assert nulls.STREAM == "coverage.null.validation"
+def test_a_seed_comes_from_the_development_stream_before_stage_d():
+    # docs/preregistration/c3.md, clarification of 2026-12-04: every run
+    # before stage D draws the development stream; the registered
+    # validation stream is drawn only by the stage D entry point.
+    assert nulls.STREAM == "coverage.null.development"
     assert nulls.seed("simulated", 0) == nulls.seed("simulated", 0)
     assert nulls.seed("simulated", 0) != nulls.seed("simulated", 1)
     assert nulls.seed("simulated", 0) != nulls.seed("real", 0)

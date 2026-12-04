@@ -366,7 +366,7 @@ def test_coverage_measures_three_families_and_names_the_other_two():
 
 
 def test_calibration_and_single_spend_are_policy_clauses(claims):
-    # Enforces docs/preregistration/c3.md:53.
+    # Enforces docs/preregistration/c3.md:62.
     row = claims["C3"]
     spend = clause(row, "spent once per analysis")
     assert spend.verdict == scorecard.UNMEASURED
