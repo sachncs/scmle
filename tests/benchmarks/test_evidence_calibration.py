@@ -93,7 +93,7 @@ def test_the_named_product_surfaces_are_all_calibrated() -> None:
         "causal/identification/iv.py:estimate",
         "causal/identification/iv.py:anderson_rubin",
         "causal/identification/overid.py:sargan",
-        "causal/identification/overid.py:hansen_j",
+        "causal/identification/overid.py:hansen",
         "causal/identification/synth.py:estimate",
     ):
         assert part in locations, part
