@@ -105,7 +105,7 @@ def test_a_small_gap_is_left_alone_and_the_reason_recorded(tmp_path):
 
 
 def test_mitigation_needs_a_sensitive_column(tmp_path):
-    with pytest.raises(ValueError, match="sensitive_columns"):
+    with pytest.raises(ValueError, match=r"data\.sensitive\b"):
         support.make_project(
             biased(200),
             "y",

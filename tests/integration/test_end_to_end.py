@@ -307,7 +307,7 @@ def test_a_plan_for_another_task_or_an_impossible_strategy_is_refused(
     with pytest.raises(errors.ConfigError, match="approved plan is for"):
         project.run(wrong_task)
     impossible = dataclasses.replace(plan, validation="group")
-    with pytest.raises(pydantic.ValidationError, match="group_column"):
+    with pytest.raises(pydantic.ValidationError, match=r"data\.group\b"):
         support.make_project(binary_frame, "y", directory=tmp_path / "x").run(
             impossible
         )

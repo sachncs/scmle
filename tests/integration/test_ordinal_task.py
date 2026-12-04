@@ -74,11 +74,11 @@ def test_an_order_that_lists_an_absent_label_is_refused(tmp_path):
 
 
 def test_ordinal_needs_an_order_and_other_tasks_forbid_one(tmp_path):
-    with pytest.raises(ValueError, match="ordinal_order"):
+    with pytest.raises(ValueError, match=r"data\.order\b"):
         support.make_project(
             frame(), "level", task="ordinal", directory=tmp_path
         )
-    with pytest.raises(ValueError, match="ordinal_order"):
+    with pytest.raises(ValueError, match=r"data\.order\b"):
         support.make_project(
             frame(),
             "level",

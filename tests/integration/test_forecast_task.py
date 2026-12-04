@@ -107,7 +107,7 @@ def test_asking_beyond_the_trained_horizon_is_refused(result):
 
 def test_forecasts_need_a_time_column_and_a_horizon(tmp_path):
     frame = series().drop(columns="shop")
-    with pytest.raises(ValueError, match="time_column"):
+    with pytest.raises(ValueError, match=r"data\.time\b"):
         support.make_project(
             frame, "sales", task="forecast", horizon=3, directory=tmp_path
         )

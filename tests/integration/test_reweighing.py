@@ -96,7 +96,7 @@ def test_the_fairness_option_reweights_development_rows_automatically():
 
 
 def test_reweighing_cannot_be_combined_with_a_weight_column():
-    with pytest.raises(ValueError, match="weight_column"):
+    with pytest.raises(ValueError, match=r"data\.weight\b"):
         scmle.api.project.Project(
             biased().assign(w=1.0),
             "y",

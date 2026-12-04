@@ -96,6 +96,7 @@ def test_commands_are_polymorphic():
         "run",
         "resume",
         "estimate",
+        "backtest",
         "catalog",
         "predict",
         "batch",

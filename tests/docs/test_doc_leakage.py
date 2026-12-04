@@ -1,5 +1,6 @@
 """Guarantees of docs/LEAKAGE.md that no other test enforced."""
 
+import dataclasses
 import inspect
 import json
 
@@ -41,12 +42,14 @@ def test_every_entry_point_defaults_to_the_warn_policy():
 
     Also enforces website/src/learn/leakage.html:68-69.
     """
-    signature = inspect.signature(project.Project)
+    fields = {
+        field.name: field for field in dataclasses.fields(project.Project)
+    }
     parser = cli.build()
     run = parser.parse_args(["run", "data.csv", "--target", "y"])
 
-    assert signature.parameters["leakage"].default == "warn"
-    assert tasks.Config.model_fields["leakage_policy"].default == "warn"
+    assert fields["leakage"].default == "warn"
+    assert tasks.Config.model_fields["leakage"].default == "warn"
     assert run.leakage == "warn"
 
 

@@ -84,11 +84,11 @@ def test_non_integer_relevance_is_refused(tmp_path):
 
 
 def test_ranking_needs_a_query_column_and_others_forbid_one(tmp_path):
-    with pytest.raises(ValueError, match="query_column"):
+    with pytest.raises(ValueError, match=r"data\.query\b"):
         support.make_project(
             corpus(10, 5), "grade", task="ranking", directory=tmp_path
         )
-    with pytest.raises(ValueError, match="query_column"):
+    with pytest.raises(ValueError, match=r"data\.query\b"):
         support.make_project(
             corpus(10, 5),
             "grade",
