@@ -140,19 +140,18 @@ class Pairwise(diagnostics.Diagnostic):
         Returns:
             Per row, the output with both features observed, minus the
             output with each one alone replaced by its median, plus the
-            output with both replaced.
+            output with both replaced. A replaced column is rebuilt whole,
+            so an integer feature becomes float holding the exact median
+            rather than being truncated or refused by pandas.
         """
         left, right = pair
-        both = sample.copy()
-        left_only = sample.copy()
-        right_only = sample.copy()
-        neither = sample.copy()
-        left_only.loc[:, right] = medians[right]
-        right_only.loc[:, left] = medians[left]
-        neither.loc[:, left] = medians[left]
-        neither.loc[:, right] = medians[right]
+        left_only = sample.assign(**{right: medians[right]})
+        right_only = sample.assign(**{left: medians[left]})
+        neither = sample.assign(
+            **{left: medians[left], right: medians[right]}
+        )
         return numpy.asarray(
-            self.score(inputs, both)
+            self.score(inputs, sample)
             - self.score(inputs, left_only)
             - self.score(inputs, right_only)
             + self.score(inputs, neither)
