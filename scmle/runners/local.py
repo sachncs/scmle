@@ -52,6 +52,29 @@ GRACE = 10.0
 TAIL = 300
 ENTRYPOINT = ("-m", "scmle.runners.entrypoint")
 DEFAULT_WORKLOAD = "scmle.runners.project:project"
+# The directory holding this `scmle` package: local.py sits in scmle/runners,
+# two levels below it.
+SOURCE = pathlib.Path(__file__).resolve().parents[2]
+
+
+def anchor(environ: Mapping[str, str]) -> dict[str, str]:
+    """Copies an environment so a child imports this process's `scmle`.
+
+    A job process starts in its own working directory and resolves `scmle`
+    through its own path: an installed copy, or an inherited `PYTHONPATH`
+    that may hold different code from the supervisor. Putting `SOURCE` first
+    on `PYTHONPATH` makes the job run the supervisor's code.
+
+    Args:
+        environ: The environment to copy.
+
+    Returns:
+        A copy of `environ` whose `PYTHONPATH` starts with `SOURCE`; empty
+        entries of the inherited path are dropped.
+    """
+    inherited = environ.get("PYTHONPATH", "")
+    paths = [str(SOURCE), *(p for p in inherited.split(os.pathsep) if p)]
+    return {**environ, "PYTHONPATH": os.pathsep.join(paths)}
 
 
 class PreemptedError(errors.ScmleError):
@@ -417,7 +440,7 @@ class Process(base.Runner):
                 command,
                 stdout=log,
                 stderr=subprocess.STDOUT,
-                env={**os.environ, **self.environment(spec, attempt)},
+                env=anchor({**os.environ, **self.environment(spec, attempt)}),
                 cwd=self.directory,
             )
         except OSError as error:

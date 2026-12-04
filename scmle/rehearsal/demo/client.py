@@ -6,6 +6,7 @@ import http
 import json
 import os
 import pathlib
+import select
 import socket
 import statistics
 import subprocess  # nosec B404 - runs the generated serve.py and ps
@@ -48,6 +49,16 @@ FAILED = "failed"
 # Characters of stderr carried by `unready`'s error: the tail that holds the
 # traceback of a failed load, short enough to read in a transcript.
 TAIL = 800
+# Seconds `drain` keeps reading a stopped service's stderr for an end of file
+# that a descendant still holding the pipe would delay. Everything the dead
+# service wrote already sits in the pipe and reads at once; the wait only
+# lets a child that is itself exiting close its end. Five `/readyz` polls
+# (5 x INTERVAL_SECONDS): a measured startup is 1.27 s, so a reader that
+# stops after 1 s gives up only on a descendant that outlives its parent.
+DRAIN_SECONDS = 5 * INTERVAL_SECONDS
+# Bytes asked of the pipe per read: one 64 KiB pipe buffer (Linux and macOS
+# default), so a full buffer drains in one call.
+CHUNK = 65536
 
 
 def anchor(environ: Mapping[str, str]) -> dict[str, str]:
@@ -494,7 +505,32 @@ def drain(process: subprocess.Popen[bytes]) -> str:
     stop(process)
     if process.stderr is None:
         return ""
-    return process.stderr.read().decode(errors="replace")[-TAIL:]
+    return collect(process.stderr.fileno()).decode(errors="replace")[-TAIL:]
+
+
+def collect(descriptor: int) -> bytes:
+    """Reads a pipe to its end, or for `DRAIN_SECONDS` at most.
+
+    A plain `read` waits for every writer to close the pipe, and a service's
+    descendant (a worker, a helper) may hold it open long after the service
+    is gone. Each read here waits only for what remains of the deadline.
+
+    Args:
+        descriptor: The read end of the pipe.
+
+    Returns:
+        The bytes read before the end of the pipe or the deadline.
+    """
+    chunks = []
+    deadline = time.monotonic() + DRAIN_SECONDS
+    while (remaining := deadline - time.monotonic()) > 0:
+        if not select.select([descriptor], [], [], remaining)[0]:
+            break
+        chunk = os.read(descriptor, CHUNK)
+        if not chunk:
+            break
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def unready(

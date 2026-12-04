@@ -3,6 +3,7 @@
 import json
 import pathlib
 import re
+import select
 import subprocess
 import sys
 import urllib.request
@@ -321,6 +322,38 @@ def test_unready_raises_the_tail_of_stderr():
     assert str(caught.value).startswith("not ready: None; stderr tail: ")
     assert len(str(caught.value).partition("stderr tail: ")[2]) == client.TAIL
     child.stderr.close()
+
+
+# A grandchild that outlives the service and keeps its stderr open: the
+# service's own output must come back within `client.DRAIN_SECONDS` of the
+# stop (the 15 s halt is the only other wait), never after the grandchild.
+ORPHAN_SECONDS = 120
+DRAIN_GUARD_SECONDS = int(HALT_SECONDS + 2 * client.DRAIN_SECONDS + 10)
+
+
+@pytest.mark.timeout(DRAIN_GUARD_SECONDS)
+def test_unready_does_not_wait_for_a_descendant_holding_stderr():
+    script = (
+        "import subprocess, sys, time; "
+        f"subprocess.Popen([sys.executable, '-c', "
+        f"'import time; time.sleep({ORPHAN_SECONDS})']); "
+        "sys.stderr.write('checksum mismatch'); sys.stderr.flush(); "
+        "time.sleep(600)"
+    )
+    child = subprocess.Popen(
+        [sys.executable, "-c", script], stderr=subprocess.PIPE
+    )
+    try:
+        # The service has written once its stderr turns readable.
+        assert select.select([child.stderr], [], [], ORPHAN_SECONDS)[0]
+        with pytest.raises(errors.ArtifactError) as caught:
+            client.unready(child, "load failed")
+    finally:
+        child.kill()
+        child.wait()
+        child.stderr.close()
+    assert str(caught.value).endswith("checksum mismatch")
+    assert child.returncode is not None
 
 
 # ---- stages that need no training ------------------------------------------
