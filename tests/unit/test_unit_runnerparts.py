@@ -360,7 +360,7 @@ def test_configure_builds_the_sections_and_renames_derivation():
 
 def test_summarize_reports_the_run():
     result = types.SimpleNamespace(
-        run_id="r",
+        identifier="r",
         state="complete",
         model="ridge",
         evaluation={
