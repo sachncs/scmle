@@ -2411,6 +2411,7 @@ CUSTODY = (
 )
 SPEND = "compares measured or estimated seconds or bytes with a budget (C1, C7)"
 SUMS = "reproduces declared totals and key uniqueness exactly (C5, C7)"
+REFUSAL = "the estimator's own refusal to fit the declared model"
 PREDICATES: dict[str, str] = {
     "ingest.cli.unit_verdict": SUMS,
     "ingest.stage.run": SUMS,
@@ -2457,7 +2458,19 @@ PREDICATES: dict[str, str] = {
     "target.treatment": COUNT,
     "plan.gpu_required": PRESENCE,
     "plan.monotonic": PRESENCE,
-    "estimate.refusal": "the estimator's own refusal to fit the declared model",
+    "estimate.refusal": REFUSAL,
+    "export.onnx.rows": COUNT,
+    "forecast.gather": REFUSAL,
+    "forecast.origins": COUNT,
+    "geospatial.blocks": COUNT,
+    "split.cohorts.purge": COUNT,
+    "split.enrolled": "checks which stage calls the locked test set's custody",
+    "split.resident.anchor": CUSTODY,
+    "split.resident.lines": CUSTODY,
+    "split.spatial.columns": PRESENCE,
+    "split.spatial.points": PRESENCE,
+    "split.succession.labels": PRESENCE,
+    "split.succession.partition": COUNT,
 }
 RESIDUE = {
     "deciding": [

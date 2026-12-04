@@ -15,7 +15,7 @@ from benchmarks.evidence.faults import sealing
 from benchmarks.evidence.faults import sources
 from benchmarks.evidence.faults import splits
 
-CREDIT = "OpenML 31 credit-g"
+CREDIT = "OpenML 29 credit-approval"
 
 
 CHURNED = "OpenML 40701 churn"
@@ -191,9 +191,9 @@ REAL: dict[str, common.Injection] = {
     ),
     "profile.monotonic_columns": common.Injection(
         "run",
-        f"monotonic constraint on categorical purpose ({CREDIT})",
-        common.bind(policies.monotonic, "purpose", part="real"),
-        common.bind(policies.monotonic, "duration", part="real"),
+        f"monotonic constraint on categorical A6 ({CREDIT})",
+        common.bind(policies.monotonic, "A6", part="real"),
+        common.bind(policies.monotonic, "A8", part="real"),
     ),
     "profile.target_and_features": common.Injection(
         "run",
@@ -366,7 +366,7 @@ REAL: dict[str, common.Injection] = {
     ),
     "task.regression": common.Injection(
         "run",
-        f"regression declared on the {CREDIT} text label good/bad",
+        f"regression declared on the {CREDIT} text label +/-",
         policies.worded,
     ),
     "task.survival": common.Injection(

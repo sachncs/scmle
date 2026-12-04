@@ -15,8 +15,8 @@ from typing import Any
 import numpy
 import pandas
 
-from benchmarks.evidence import refusal
 from benchmarks.evidence.faults import common
+from benchmarks.evidence.refusal import simulation
 from scmle.contracts import data
 from scmle.contracts import tasks
 
@@ -49,10 +49,10 @@ def leak(policy: str, part: str = "simulated") -> str | None:
         The recorded warning under `warn`, or None if nothing names it.
     """
     if part == "simulated":
-        frame, target, options = refusal.plant("binary", 600, "leak")()
+        frame, target, options = simulation.plant("binary", 600, "leak")()
     else:
         frame, target, options = common.clean("regression", part)
-        refusal.spoil(frame, target, "leak")
+        simulation.spoil(frame, target, "leak")
     options["leakage"] = policy
     with common.listening() as heard:
         common.launch(frame, target, **options)
@@ -163,7 +163,7 @@ def unlabeled(policy: str, part: str = "simulated") -> str | None:
         The curation note that records the set-aside rows, or None.
     """
     frame, target, options = common.clean("regression", part)
-    refusal.spoil(frame, target, "unlabeled")
+    simulation.spoil(frame, target, "unlabeled")
     run = common.launch(frame, target, unlabeled=policy, **options)
     if "set aside" not in common.text(run, "curation_report.json"):
         return None
@@ -198,7 +198,7 @@ def monotonic(column: str, part: str = "simulated") -> Any:
 
     Args:
         column: A categorical column (the fault: `region` simulated,
-            `purpose` real) or a numeric one (`x1`, `duration`).
+            `A6` real) or a numeric one (`x1`, `A8`).
         part: Where the table comes from (see `clean`; the simulated table
             has the mixed shape).
 
@@ -206,7 +206,7 @@ def monotonic(column: str, part: str = "simulated") -> Any:
         The completed run.
     """
     if part == "simulated":
-        frame, target, options = refusal.simulate(
+        frame, target, options = simulation.simulate(
             "binary", common.ROWS, common.SEED, "mixed"
         )
     else:
@@ -532,7 +532,7 @@ def quarantined(attest: bool) -> str | None:
     """Runs a signed charter whose only feature copies the real label.
 
     The table keeps the real binary label and one feature, its 0/1 copy
-    with normal noise of scale 0.01 (as `refusal.spoil` plants a leak), so
+    with normal noise of scale 0.01 (as `simulation.spoil` plants a leak), so
     rows are not exact duplicates; the charter is the C8 search's
     (`bypass.charter`).
 
@@ -628,7 +628,7 @@ def exported(fault: str, part: str = "simulated") -> Any:
     from scmle.preparation import preprocessing
 
     if part == "simulated":
-        frame, target, _ = refusal.simulate(
+        frame, target, _ = simulation.simulate(
             "binary", common.ROWS + HELD_OUT, common.SEED
         )
     else:

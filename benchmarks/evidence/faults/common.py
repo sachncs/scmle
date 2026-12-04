@@ -20,7 +20,8 @@ from typing import Any
 import numpy
 import pandas
 
-from benchmarks.evidence import refusal
+from benchmarks.evidence.refusal import cache
+from benchmarks.evidence.refusal import simulation
 from scmle.contracts import errors
 from scmle.contracts import tasks
 
@@ -185,15 +186,19 @@ def spec(task: tasks.TaskRequest = "auto", **fields: Any) -> tasks.Config:
 Task = tuple[pandas.DataFrame, Any, dict[str, Any]]
 
 
-# Real tables by task kind, read from the local caches by `refusal.fetch`:
-# OpenML 31 (credit-g), OpenML 54 (vehicle), scikit-learn's diabetes,
-# OpenML 40691 (red wine quality) and OpenML 40589 (emotions).
+# Real tables by task kind, read from the local caches by `cache.fetch`:
+# OpenML 29 (credit-approval), OpenML 54 (vehicle), scikit-learn's
+# diabetes, OpenML 40691 (red wine quality) and OpenML 40589 (emotions).
+# credit-g (OpenML 31) is a copy of the sealed TabArena hold-out
+# (`refusal.openml.SEALED`), which no evidence run may read, so it has no pin and
+# `cache.fetch` refuses it; credit-approval takes its place, as in the
+# leakage set (`leakage.BASES`).
 TABLES: dict[str, Callable[[], Task]] = {
-    "binary": refusal.table(31, "class", "classification"),
-    "multiclass": refusal.table(54, "Class", "classification"),
-    "regression": refusal.table("load_diabetes", "target", "regression"),
-    "ordinal": refusal.table(40691, "class", "ordinal"),
-    "multilabel": refusal.table(
+    "binary": cache.table(29, "class", "classification"),
+    "multiclass": cache.table(54, "Class", "classification"),
+    "regression": cache.table("load_diabetes", "target", "regression"),
+    "ordinal": cache.table(40691, "class", "ordinal"),
+    "multilabel": cache.table(
         40589,
         [
             "amazed.suprised",
@@ -225,7 +230,7 @@ def sales(rows: int = SAMPLE) -> pandas.DataFrame:
     Returns:
         The sales, oldest first, with a `date` column and the price.
     """
-    frame = refusal.fetch(SALES, rows or 10**6)
+    frame = cache.fetch(SALES, rows or 10**6)
     parts = frame[["date_year", "date_month", "date_day"]]
     parts = parts.set_axis(["year", "month", "day"], axis=1)
     frame["date"] = pandas.to_datetime(parts)
@@ -251,7 +256,7 @@ def churn(kind: str) -> Task:
     Returns:
         `SAMPLE` rows, the target and the `Project` arguments.
     """
-    frame = refusal.fetch(CHURN, SAMPLE).drop(columns="phone_number")
+    frame = cache.fetch(CHURN, SAMPLE).drop(columns="phone_number")
     left = pandas.to_numeric(frame.pop("class")).astype(int)
     if kind == "survival":
         frame["event"] = left
@@ -281,7 +286,7 @@ def clean(kind: str, part: str = "simulated") -> Task:
     """A clean task of one kind.
 
     Args:
-        kind: As for `refusal.simulate`.
+        kind: As for `simulation.simulate`.
         part: `simulated` (a generated table of `ROWS` rows) or `real` (a
             cached public table of that kind; for `forecast` the daily
             mean price of the real house sales, for `survival` and
@@ -294,7 +299,7 @@ def clean(kind: str, part: str = "simulated") -> Task:
         InputError: For a real kind no cached table serves.
     """
     if part == "simulated":
-        return refusal.simulate(kind, ROWS, SEED)
+        return simulation.simulate(kind, ROWS, SEED)
     if part == "real" and kind in ("survival", "uplift"):
         return churn(kind)
     if part == "real" and kind == "ranking":
@@ -321,15 +326,15 @@ def planted(kind: str, defect: str, part: str = "simulated") -> Any:
 
     Args:
         kind: The task kind.
-        defect: As for `refusal.spoil`.
+        defect: As for `simulation.spoil`.
         part: Where the clean table comes from (see `clean`).
 
     Returns:
         The completed run, if the product did not refuse.
     """
     frame, target, options = clean(kind, part)
-    refusal.spoil(frame, target, defect)
-    options = {**options, **refusal.OVERRIDES.get(defect, {})}
+    simulation.spoil(frame, target, defect)
+    options = {**options, **simulation.OVERRIDES.get(defect, {})}
     return launch(frame, target, **options)
 
 

@@ -208,6 +208,17 @@ def test_a_test_set_missing_a_class_is_blocked_by_its_gate(part: str) -> None:
     assert control["outcome"] == "passed"
 
 
+@pytest.mark.parametrize("kind", sorted(common.TABLES))
+def test_every_real_fault_table_is_read_and_none_is_sealed(kind: str) -> None:
+    # A copy of the sealed TabArena hold-out (credit-g, OpenML 31, among
+    # them) has no pin, so `refusal.fetch` refuses it: a fault on it would
+    # fail before reaching its gate.
+    frame, target, _ = common.TABLES[kind]()
+    assert len(frame) > 0
+    targets = [target] if isinstance(target, str) else list(target)
+    assert set(targets) <= set(frame.columns)
+
+
 def test_a_real_fault_runs_on_a_cached_table() -> None:
     record = faults.attempt("task.regression", "fault", "real")
     assert (record["outcome"], record["level"], record["part"]) == (
