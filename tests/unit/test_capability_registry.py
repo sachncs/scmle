@@ -131,7 +131,7 @@ def test_unknown_combination_fails_before_training_with_structured_diagnostic():
 
 
 def test_duplicate_keys_and_incomplete_declarations_are_rejected():
-    # Enforces website/src/pages/docs/capabilities.astro:133.
+    # Enforces website/src/pages/docs/capabilities.astro:134.
     record = make_capability()
     registry = capabilities.Registry((record,))
 

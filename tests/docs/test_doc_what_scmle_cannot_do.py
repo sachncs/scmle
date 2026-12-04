@@ -32,7 +32,7 @@ def options(parser):
 
 
 def test_the_command_line_only_records_replies_and_never_lifts_a_halt():
-    """Enforces docs/WHAT_SCMLE_CANNOT_DO.md:173.
+    """Enforces docs/WHAT_SCMLE_CANNOT_DO.md:181.
 
     A new `loop` or `operate` action fails this test, so that whoever adds a
     command to sign a reply or release a halt also corrects the page.

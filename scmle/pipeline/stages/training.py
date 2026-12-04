@@ -19,7 +19,33 @@ from scmle.pipeline.stages import interface
 from scmle.pipeline.stages import planning
 from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import reservation
+import scmle.runtime.limits
 import scmle.runtime.state
+
+
+def starved(outcomes: list[experiments.Trial]) -> bool:
+    """Whether every trial of a first chunk ended for want of time.
+
+    A trial is starved when it was skipped, or when it failed because the
+    trial window closed before it or it was killed at its hard time
+    ceiling (`limits.CLOSED`, `limits.CEILING`). A trial that failed for
+    any other reason (a crash, a bad input) is not.
+
+    Args:
+        outcomes: The first chunk's trial results, at least one.
+
+    Returns:
+        True when there is an outcome and every one is starved.
+    """
+    markers = (scmle.runtime.limits.CLOSED, scmle.runtime.limits.CEILING)
+    return bool(outcomes) and all(
+        outcome.status is experiments.Termination.SKIPPED
+        or (
+            outcome.status is experiments.Termination.FAILED
+            and any(marker in (outcome.error or "") for marker in markers)
+        )
+        for outcome in outcomes
+    )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -181,9 +207,7 @@ class Training(interface.Stage):
                 for trial_id, name in zip(ids, chunk, strict=True)
             ]
             outcomes = runner.dispatch(jobs, first=start == 0)
-            if start == 0 and all(
-                o.status is experiments.Termination.SKIPPED for o in outcomes
-            ):
+            if start == 0 and starved(outcomes):
                 prepared = board.services.elapsed()
                 smallest = governor.reserve.smallest(prepared)
                 raise errors.BlockedError(

@@ -223,7 +223,7 @@ def test_custom_tracker_is_honoured(binary_frame, tmp_path):
 def test_resume_refuses_checkpoints_computed_on_different_data(
     binary_frame, tmp_path
 ):
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:192.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:193.
     # Enforces website/src/learn/when-things-go-wrong.html:97.
     # Enforces website/src/pages/docs/operations.astro:19.
     # Enforces website/src/pages/docs/operations.astro:8.

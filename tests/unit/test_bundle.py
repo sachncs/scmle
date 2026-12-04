@@ -106,7 +106,7 @@ def test_schema_tampering_is_detected(trained, tmp_path):
 
 def test_version_mismatch_blocks_unless_allowed(trained, tmp_path):
     # Enforces docs/SECURITY.md:27.
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:473.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:474.
     # Enforces website/src/learn/when-things-go-wrong.html:202.
     # Enforces website/src/pages/docs/threat-model.astro:8.
     bundle, features = trained
@@ -139,7 +139,7 @@ def test_invalid_bundles(tmp_path, trained):
 def test_a_bundle_from_before_the_class_renames_is_refused_with_a_reason(
     tmp_path, trained
 ):
-    # Enforces docs/API_STABILITY.md:435.
+    # Enforces docs/API_STABILITY.md:464.
     directory = trained[0].save(tmp_path / "earlier")
     path = directory / scmle.artifacts.bundle.MANIFEST_FILE
     manifest = json.loads(path.read_text())
@@ -156,7 +156,7 @@ def test_a_bundle_from_before_the_class_renames_is_refused_with_a_reason(
 
 
 def test_a_member_naming_a_missing_module_is_refused(tmp_path, trained):
-    # Enforces docs/API_STABILITY.md:438.
+    # Enforces docs/API_STABILITY.md:467.
     vanished = types.ModuleType("vanished")
     vanished.Thing = type("Thing", (), {"__module__": "vanished"})
     sys.modules["vanished"] = vanished
@@ -176,9 +176,9 @@ def test_a_member_naming_a_missing_module_is_refused(tmp_path, trained):
 
 
 def test_legacy_bundle_requires_opt_in_and_can_be_migrated(tmp_path, trained):
-    # Enforces docs/API_STABILITY.md:435.
+    # Enforces docs/API_STABILITY.md:464.
     # Enforces website/src/pages/docs/api-stability.astro:83.
-    # Enforces website/src/pages/docs/api.astro:491.
+    # Enforces website/src/pages/docs/api.astro:495.
     directory = trained[0].save(tmp_path / "legacy")
     manifest_path = directory / scmle.artifacts.bundle.MANIFEST_FILE
     manifest = json.loads(manifest_path.read_text())
@@ -329,7 +329,7 @@ def test_signed_bundles_load_without_trust_and_detect_tampering(
 ):
     # Enforces docs/ARTIFACTS.md:110.
     # Enforces docs/BENCHMARKS.md:18.
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:458.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:459.
     # Enforces README.md:154.
     # Enforces website/src/learn/when-things-go-wrong.html:196.
     # Enforces website/src/pages/docs/benchmarks.astro:719-721.
@@ -433,7 +433,7 @@ def test_resaving_unsigned_removes_a_stale_signature(
 
 def test_default_policy_requires_exact_column_names(trained):
     # Enforces docs/GLOSSARY.md:588.
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:482.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:483.
     # Enforces docs/START_HERE.md:541.
     # Enforces website/src/learn/glossary.html:294.
     # Enforces website/src/learn/start-here.html:279.
@@ -460,7 +460,7 @@ def test_explicit_renames_map_incoming_names(trained):
 
 
 def test_case_and_whitespace_insensitive_matching_is_opt_in(trained):
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:482.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:483.
     # Enforces website/src/learn/when-things-go-wrong.html:204.
     bundle, features = trained
     messy = features.rename(columns={"num": "  NUM ", "cat": "Cat"})

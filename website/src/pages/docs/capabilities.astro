@@ -22,7 +22,7 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
         <tr><th scope="row">Graph and geospatial vectors</th><td><span class="status status-experimental">Experimental</span></td><td><strong>Shared stages:</strong> <code>--modality graph</code> turns labelled nodes into rows whose structural features count only edges known when the node is first seen. <code>--modality geospatial</code> (vector) has two more reasons: served models take the geometry columns, not raw GeoJSON, and the held-out test interval resamples rows, not spatial blocks, so it can be too narrow. <strong>Older lifecycle:</strong> Graph structures, inductive node splits, declared node-feature baselines, bounded deterministic one-hop subgraph context with truncation evidence, GeoJSON geometry validation, CRS-aware spatial blocks with envelope-boundary leakage warnings, explicit caller-owned reprojection with metadata-preserving hash evidence, bounded same-CRS caller-predicate joins with hash-bound evidence, CRS-bound geometry/feature evidence, signed packages, inference parity, caller-decoder reference HTTP serving, drift evidence, and tamper recovery.</td><td>Serving raw files (a served model takes described rows), learned representations, and deployment, monitoring and recovery evidence on the shared path, which is experimental and needs the opt-in <code>models.experimental</code>. Graph-neural-network attribution, indexed geometry engines, production reprojection policy, external resource faults, and independent review.</td></tr>
         <tr><th scope="row">Rasters</th><td><span class="status status-experimental">Experimental</span></td><td><strong>Shared stages:</strong> <code>--modality raster</code> reads <code>.npy</code> tiles or GeoTIFF (with <code>rasterio</code>) in bounded strips and keeps spatial blocks, copies and declared groups on one side of every split and fold. <strong>Older lifecycle:</strong> Metadata-only baselines or caller-decoded, bounded pixel summaries with dimensions, bands, dtype, CRS, transform, named decoder provenance, label sidecars, nodata status, decoded-pixel region occlusion with CRS-bound window envelopes when a decoder is supplied, signed packages, inference parity, reference serving boundaries, drift evidence, and recovery checks.</td><td>Serving raw files (a served model takes described rows), learned representations, and deployment, monitoring and recovery evidence on the shared path, which is experimental and needs the opt-in <code>models.experimental</code>. Production codec governance, reprojection, window sampling, spatial joins, encoded-payload explanations, semantic localization, external resource faults, and independent review.</td></tr>
         <tr><th scope="row">Warehouse and event streams</th><td><span class="status status-extension">Extension-only</span></td><td>Warehouse/lakehouse query callbacks and bounded event-stream callbacks establish transport seams with source identity, retries, schema or event validation, watermarks, late-data policy, deduplication, and resumable checkpoints. File-backed streams additionally have durable batch idempotency keys and acknowledgement retry state.</td><td>Vendor SDK adapters, broker leases and transactions, consumer-group coordination, distributed exactly-once recovery, and transport-specific external evidence.</td></tr>
-        <tr><th scope="row">Caller-defined dataset families</th><td><span class="status status-extension">Extension-only</span></td><td><code>Bespoke</code> gives namespaced families a stable identity and lets a polymorphic adapter run the same 15-stage curation-first lifecycle with signed evidence.</td><td>Domain decoder and representation policy, independent quality and explanation evidence, external fault rehearsal, serving ownership, and review before any supported claim.</td></tr>
+        <tr><th scope="row">Caller-defined dataset families</th><td><span class="status status-extension">Extension-only</span></td><td><code>Bespoke</code> gives namespaced families a stable identity and lets a polymorphic adapter produce signed curation evidence (<code>Curator</code>). It cannot yet be trained: no kind is registered for it, so <code>Modality</code> refuses it with <code>UnsupportedError</code>.</td><td>Domain decoder and representation policy, independent quality and explanation evidence, external fault rehearsal, serving ownership, and review before any supported claim.</td></tr>
       </tbody>
     </table>
   </div>
@@ -62,9 +62,9 @@ except UnsupportedError as refusal:
   <p class="note">The registry does not guess whether an optional extra, GPU, memory budget, or evidence artifact exists. Supply those facts explicitly.</p>
 
   <section class="doc-section">
-    <p class="eyebrow">Experimental lifecycle baseline</p>
+    <p class="eyebrow">Experimental preparers</p>
     <h2>Every modality gets the same safety checkpoints.</h2>
-    <p>The experimental <code>Lifecycle</code> is deliberately separate from the supported tabular <code>Project</code> path. It runs ingestion, validation, profiling, curation, leakage-aware splitting, bounded feature preparation, modelling, evaluation, data and model explanations, signed packaging, verified inference, monitoring, documentation, and recovery checks through one polymorphic runner. Its optional <code>Passport</code> binds source, lineage, privacy, task, and curation evidence to the exact content hash before training. Its explanation gate independently reconstructs the linear decision, checks zero-ablation direction, and measures small feature-space perturbation stability; it does not turn a representation-space result into raw-modality causality.</p>
+    <p>An in-memory preparer (<code>scmle.pipeline.kinds.preparers</code>) trains through <code>project.Modality</code> on the same shared engine as a table, under its kind's <code>experimental</code> capability records, never the supported tabular label. A blocking curation finding stops it before the engine runs (<code>kinds.prepared.screen</code>); its rows then cross the shared ingestion, profiling, leakage-aware splitting, search, evaluation and explanation stages, and the run is sealed as a signed <code>kinds.package</code> that is loaded back verified. Its optional <code>Passport</code> binds source, lineage, privacy, task, and curation evidence to the exact content hash before training. Explanations stay in feature space; they do not turn a representation-space result into raw-modality causality.</p>
     <p>That common contract makes the comparison honest. A WAV baseline reports signal statistics; a video baseline reports probed metadata unless the caller supplies a bounded frame decoder, in which case it reports evenly sampled frame statistics; a graph baseline uses declared node features without cross-partition topology; and a geospatial baseline uses geometry envelopes in the declared CRS. None silently turns a foundation into a production representation model.</p>
     <div class="callout"><p>Use this path to validate data policy, evidence lineage, package integrity, and baseline behaviour. Promote a modality only after its model-specific representation, serving, resource, and independent-review evidence is attached.</p></div>
   </section>
@@ -72,25 +72,26 @@ except UnsupportedError as refusal:
   <section class="doc-section">
     <p class="eyebrow">Reference serving</p>
     <h2>Bring the decoder. Keep the boundary visible.</h2>
-    <p><code>modality.Service</code> exposes a signed <code>Predictor</code> through <code>/health</code>, <code>/schema</code>, and <code>/predict</code>. The core deliberately does not guess how a PDF, image, audio stream, graph, or geospatial object should be decoded. Supply a <code>Decoder</code> that owns that policy, validates its payload, and returns the adapter's sample type.</p>
+    <p><code>modality.Service</code> exposes a verified <code>kinds.package.Model</code> through <code>/health</code>, <code>/schema</code>, and <code>/predict</code>. The core deliberately does not guess how a PDF, image, audio stream, graph, or geospatial object should be decoded. Supply a <code>Decoder</code> that owns that policy, validates its payload, and returns the adapter's sample type.</p>
     <pre><code class="language-python">{`import json
 import urllib.request
 
+from scmle.api.project import Modality
 from scmle.data.modalities.document import Dataset, Sample
-from scmle.pipeline.modality_lifecycle import DocumentPreparer, Lifecycle
-from scmle.pipeline.modality_lifecycle import Predictor
+from scmle.pipeline.kinds.preparers.document import Document
 from scmle.serving.modality import Decoder, Service
 
 # A small signed document package to serve.
-adapter = DocumentPreparer(Dataset(tuple(
+adapter = Document(Dataset(tuple(
     Sample(f"policy-{index}", ("approved " if index % 2 else "review ")
-           * (index + 2), label="approved" if index % 2 else "review")
-    for index in range(12)
+           * ((index % 5) + (12 if index % 2 else 2)),
+           label="approved" if index % 2 else "review")
+    for index in range(80)
 )))
-Lifecycle().run(adapter, "documents", "serving-signing-key")
-predictor = Predictor.from_package(
-    adapter, "documents", "serving-signing-key"
-)
+model = Modality(
+    adapter, "serving-signing-key", experimental_opt_in=True,
+    directory="documents",
+).run()
 
 
 class DocumentDecoder(Decoder):
@@ -103,7 +104,7 @@ class DocumentDecoder(Decoder):
                 "sample_fields": ["document_id", "content"]}
 
 
-serving = Service(predictor, DocumentDecoder())
+serving = Service(model, DocumentDecoder())
 serving.start()
 body = {"samples": [{"document_id": "new-1", "content": "approved terms"}]}
 request = urllib.request.Request(
@@ -113,7 +114,7 @@ request = urllib.request.Request(
 with urllib.request.urlopen(request) as response:
     print(json.loads(response.read()))
 serving.stop()`}</code></pre>
-    <p>The server bounds body size and sample count, verifies the package before prediction, and returns structured request errors. For a release-bound serving process, load the predictor with the signed lifecycle report and set <code>audited=True</code>; health and prediction evidence then include the report digest. It is still a reference transport: put it behind authentication, TLS, request tracing, redaction, and an owned operational gateway before claiming production service coverage.</p>
+    <p>The server bounds body size and sample count, verifies the package before prediction, and returns structured request errors. A release-bound serving process (<code>audited=True</code>) needs a verified run report bound to the package; no <code>kinds.package.Model</code> carries one yet, so audited serving refuses every package for now. It is still a reference transport: put it behind authentication, TLS, request tracing, redaction, and an owned operational gateway before claiming production service coverage.</p>
   </section>
   <p class="meta">* The supported claim is intentionally narrow: the explicitly gated tabular library workflow, not every possible tabular source or model.</p>
 
@@ -136,7 +137,7 @@ serving.stop()`}</code></pre>
   <ol>
     <li>Start from raw fixtures: valid, empty, corrupt, oversized, shifted, duplicated, leaked, and privacy-sensitive inputs.</li>
     <li>Implement the modality-neutral contracts first: snapshot identity, curation findings, split identity, lineage, release evaluation, and explanation metadata.</li>
-    <li>Run the same 15-stage lifecycle: ingestion, validation, profiling, curation, splitting, feature preparation, modelling, evaluation, data explainability, model explainability, packaging, inference, monitoring, documentation, and recovery/resource tests.</li>
+    <li>Register a data kind for the family (<code>scmle.pipeline.kinds.KINDS</code> and <code>tasks.DatasetModality</code>) so it runs the shared stages: ingestion, profiling, curation, splitting, feature preparation, modelling, evaluation, explanation and signed packaging, then add inference, monitoring, documentation, and recovery/resource tests.</li>
     <li>Only then change the capability label, and attach the command, artifact, digest, reviewer, and limitations to the evidence index.</li>
   </ol>
 

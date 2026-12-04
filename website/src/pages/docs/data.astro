@@ -187,7 +187,7 @@ print(len(next_batch.rows), next_batch.has_more)`}</code></pre>
   <h2>What to review before modelling</h2>
   <p>Do not jump from a successful parse to a model score. Review source and profiled row counts, feature decisions, cleaning notes, quality findings, risk findings, duplicate-content label conflicts, and dropped columns. A curation finding is an input to the modelling decision—not noise around it. Blocking findings stop the run until a reviewer resolves, waives, or marks them false-positive.</p>
   <h2>The dataset card</h2>
-  <p>Tabular packaged runs write <code>dataset_card.json</code>. Experimental modality lifecycles carry the equivalent card inside their documentation evidence. In both cases it is the human-facing summary of the snapshot: intended use, explicit exclusions, composition, source ownership, lineage, privacy controls, limitations, and findings that still need review. Its default status is <code>machine_generated_unreviewed</code>; that is deliberate. A generated card is context, not approval.</p>
+  <p>Tabular packaged runs write <code>dataset_card.json</code>. For an experimental modality run through <code>Modality</code>, the engine run under its <code>engine</code> directory writes it the same way. In both cases it is the human-facing summary of the snapshot: intended use, explicit exclusions, composition, source ownership, lineage, privacy controls, limitations, and findings that still need review. Its default status is <code>machine_generated_unreviewed</code>; that is deliberate. A generated card is context, not approval.</p>
   <pre><code class="language-json">{`{
   "use": "Training and evaluation for binary classification...",
   "excluded": ["It is not a release approval..."],
@@ -196,23 +196,22 @@ print(len(next_batch.rows), next_batch.has_more)`}</code></pre>
 }`}</code></pre>
 
   <h2>Bind non-tabular governance before modelling</h2>
-  <p>Non-tabular lifecycles accept a typed <code>Passport</code>. It binds the exact content hash and sample count to the modality, task, source ownership, transformation and label lineage, privacy policy, and curation findings. The lifecycle rejects a manifest that does not match the adapter before it starts training. For unlabeled or unsupervised snapshots, <code>Curator</code> persists the data-understanding evidence without entering modelling.</p>
-  <pre><code class="language-python">{`from scmle.contracts.data import Passport, Confidentiality, Origin
+  <p><code>Modality</code> accepts a typed <code>Passport</code> for a non-tabular preparer. It binds the exact content hash and sample count to the modality, task, source ownership, transformation and label lineage, privacy policy, and curation findings. It rejects a manifest that does not match the adapter before it starts training. For unlabeled or unsupervised snapshots, <code>Curator</code> persists the data-understanding evidence without entering modelling.</p>
+  <pre><code class="language-python">{`from scmle.api.project import Modality
+from scmle.contracts.data import Passport, Confidentiality, Origin
 from scmle.data.modalities.document import Dataset, Sample
-from scmle.pipeline.modality_lifecycle import DocumentPreparer, Lifecycle
+from scmle.pipeline.kinds.preparers.document import Document
 
 dataset = Dataset(tuple(
     Sample(
-        document_id=f"policy-{index}",
+        identifier=f"policy-{index}",
         content=("approved terms " if index % 2 else "review terms ")
-        * (index + 2),
+        * ((index % 5) + (12 if index % 2 else 2)),
         label="approved" if index % 2 else "review",
     )
-    for index in range(12)
+    for index in range(80)
 ))
-adapter = DocumentPreparer(dataset)
-lifecycle = Lifecycle()
-package_path = "artifacts/modality-package"
+adapter = Document(dataset)
 signing_key = "documents-signing-key"
 
 manifest = Passport(
@@ -221,7 +220,7 @@ manifest = Passport(
     modality="document",
     task="binary_classification",
     samples=len(dataset.samples),
-    digests={"content": dataset.content_hash},
+    digests={"content": dataset.digest},
     source=Origin(
         owner="records-team",
         acquisition="approved export",
@@ -236,25 +235,32 @@ manifest = Passport(
     ),
 )
 
-report = lifecycle.run(adapter, package_path, signing_key, manifest=manifest)
-print(report.documentation["dataset_card"]["provenance"]["status"])`}</code></pre>
+model = Modality(
+    adapter,
+    signing_key,
+    experimental_opt_in=True,
+    directory="artifacts/modality-run",
+    manifest=manifest,
+).run()
+print(model.health()["training_dataset_hash"])`}</code></pre>
   <p>The manifest is evidence, not approval. A reviewer still needs to inspect the source, consent, retention, label decisions, and open findings. If metadata is omitted, the generated card says so explicitly instead of implying that provenance or privacy was assessed.</p>
 
   <h2>Verify a modality package before prediction</h2>
-  <p>The experimental lifecycle exposes a library predictor for callers that already own a typed adapter. It verifies the signed package, modality, feature names, and estimator dimension before converting new samples into features. Codec choice and raw transport remain caller-owned.</p>
+  <p><code>kinds.package.Model.load</code> is the library predictor for callers that already own a typed preparer. It verifies the signed package record, modality, feature names, and bundle digest and signature before converting new samples into features. Codec choice and raw transport remain caller-owned.</p>
   <pre><code class="language-python">{`from scmle.data.modalities.document import Dataset, Sample
-from scmle.pipeline.modality_lifecycle import DocumentPreparer, Predictor
+from scmle.pipeline.kinds import package
+from scmle.pipeline.kinds.preparers.document import Document
 
 # The adapter the package above was trained with, built again from the
 # same documents, and two new ones to score.
-adapter = DocumentPreparer(Dataset(tuple(
+adapter = Document(Dataset(tuple(
     Sample(
-        document_id=f"policy-{index}",
+        identifier=f"policy-{index}",
         content=("approved terms " if index % 2 else "review terms ")
-        * (index + 2),
+        * ((index % 5) + (12 if index % 2 else 2)),
         label="approved" if index % 2 else "review",
     )
-    for index in range(12)
+    for index in range(80)
 )))
 signing_key = "documents-signing-key"
 new_samples = (
@@ -262,12 +268,12 @@ new_samples = (
     Sample("policy-new-2", "review terms review terms"),
 )
 
-predictor = Predictor.from_package(
-    adapter, "artifacts/modality-package", signing_key
+model = package.Model.load(
+    adapter, "artifacts/modality-run/model", signing_key
 )
-predictions = predictor.predict(new_samples)
-probabilities = predictor.predict_proba(new_samples)
-print(predictor.health())`}</code></pre>
+predictions = model.predict(new_samples)
+probabilities = model.predict_proba(new_samples)
+print(model.health())`}</code></pre>
   <p>This is a checked library inference surface, not an HTTP server or a claim that the representation is production-ready. Reference serving, external resource-fault evidence, and independent release review remain open for experimental modalities.</p>
 
   <h2>Data boundaries beyond tables</h2>
@@ -334,7 +340,7 @@ assert not video_split.lookahead
 
 # These objects can be profiled and curated. They do not silently opt into
 # tabular modelling or a production support claim.`}</code></pre>
-  <p>Image, document, graph, audio, video, and geospatial foundations now have a complete experimental baseline lifecycle through <code>Lifecycle</code>. Raster adapters can remain metadata-only or accept a caller-owned named decoder for bounded pixel summaries, measured nodata, and decoded-pixel region occlusion, while codec selection and spatial transforms remain outside the core package. That path attaches modelling, evaluation, packaging, inference, monitoring, documentation, and recovery evidence to an explicit experimental declaration. It does not promote those modalities to supported status: the supported release boundary remains the explicitly gated tabular library path. Warehouse, lakehouse, and event-stream boundaries have tested callback contracts; broker leases, transactions, and distributed exactly-once evidence remain transport-owner responsibilities.</p>
+  <p>Image, document, graph, audio, video, and geospatial foundations now have experimental preparers (<code>scmle.pipeline.kinds.preparers</code>) that train through <code>Modality</code> on the shared engine. Raster adapters can remain metadata-only or accept a caller-owned named decoder for bounded pixel summaries, measured nodata, and decoded-pixel region occlusion, while codec selection and spatial transforms remain outside the core package. That path attaches modelling, evaluation, packaging, inference, monitoring, documentation, and recovery evidence to an explicit experimental declaration. It does not promote those modalities to supported status: the supported release boundary remains the explicitly gated tabular library path. Warehouse, lakehouse, and event-stream boundaries have tested callback contracts; broker leases, transactions, and distributed exactly-once evidence remain transport-owner responsibilities.</p>
   <h2>Modality hand-off checklist</h2>
   <p>Use the raw material and its evidence boundary to decide what the next stage is allowed to consume. A successful parser is only the first observation; the hand-off is complete when the dataset identity, curation findings, split policy, and representation limits are all persisted.</p>
   <div class="doc-cards">
@@ -353,7 +359,7 @@ assert not video_split.lookahead
   <p>The core implementation intentionally decodes WAV only. A sample accepted through an explicit FLAC, MP3, or other codec probe can be curated, but signal preparation stops until the caller supplies a versioned decoder adapter. There is no hidden resampling, speaker identification, transcript generation, spectrogram claim, or production audio model behind this API.</p>
   <h2>Video feature boundary</h2>
   <p><code>Dataset.numerize()</code> produces numeric evidence from the probe output: duration, dimensions, pixel count, aspect ratio, frame count and rate, audio-track count, byte size, and bytes per frame. It never decodes or samples frames, so it cannot silently choose a temporal windowing policy or claim that container metadata represents visual content.</p>
-  <p>A caller-owned decoder can now provide bounded frame sampling with a pixel budget, sampled-frame provenance, and temporal frame-statistics occlusion evidence in the experimental lifecycle. If each clip has a timezone-aware <code>observation_time</code>, <code>Dataset.cutover(cutoff)</code> assigns clips at or before the UTC-normalized cutoff to training and later clips to future evaluation. Missing or mixed timestamps are surfaced by curation and rejected by the temporal split; the framework will not invent ordering from filenames or file modification times. Audio/video synchronization, raw saliency or motion attribution, reference serving, and production video modelling remain explicit extension work. The metadata, temporal boundary, and frame-statistics matrices are curation and baseline evidence, not a production video capability.</p>
+  <p>A caller-owned decoder can now provide bounded frame sampling with a pixel budget, sampled-frame provenance, and temporal frame-statistics occlusion evidence in the experimental video preparer. If each clip has a timezone-aware <code>observation_time</code>, <code>Dataset.cutover(cutoff)</code> assigns clips at or before the UTC-normalized cutoff to training and later clips to future evaluation. Missing or mixed timestamps are surfaced by curation and rejected by the temporal split; the framework will not invent ordering from filenames or file modification times. Audio/video synchronization, raw saliency or motion attribution, reference serving, and production video modelling remain explicit extension work. The metadata, temporal boundary, and frame-statistics matrices are curation and baseline evidence, not a production video capability.</p>
   <h2>Image privacy boundary</h2>
   <p>Image samples preserve encoded bytes for lineage, so decoding pixels does not erase metadata risk. Ingestion records the EXIF tags observed in the source and normalizes sensitive tags such as GPS, artist, camera make/model, copyright, software, and original capture time. Curation emits <code>risk.image-sensitive-metadata</code> as a blocking finding; a reviewer must redact, approve, or otherwise document the disposition before training or distribution.</p>
   <h2>Leakage-aware splitting</h2>

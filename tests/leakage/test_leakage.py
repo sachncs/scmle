@@ -139,7 +139,7 @@ def test_groups_never_straddle_the_test_boundary(binary_frame, tmp_path):
 
 
 def test_test_set_is_opened_exactly_once_per_run(binary_frame, tmp_path):
-    # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:61.
+    # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:69.
     # Enforces website/src/learn/what-scmle-cannot-do.html:16-17.
     result = support.make_project(binary_frame, "y", directory=tmp_path).run()
     assert result.evaluation["opened"] is True
@@ -168,7 +168,7 @@ def test_search_is_invariant_to_test_labels_and_test_features(
 
     Also enforces website/src/learn/what-scmle-cannot-do.html:16-17.
     """
-    # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:61.
+    # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:69.
     first = run_default(imbalanced_frame, tmp_path / "a")
     manifest = json.loads(
         (first.directory / "validation_manifest.json").read_text()

@@ -206,7 +206,7 @@ def leaky_frame(binary_frame):
 def test_a_charter_run_writes_the_admissibility_artifacts(
     binary_frame, tmp_path
 ):
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:269.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:270.
     # Enforces website/src/learn/when-things-go-wrong.html:125.
     result = run(binary_frame, tmp_path, inscribe(tmp_path))
     folder = pathlib.Path(result.directory)
@@ -283,7 +283,7 @@ def test_a_stale_certificate_no_longer_keeps_a_suspect_field(
 def test_a_valid_attestation_keeps_a_certified_suspect_and_is_ledgered(
     binary_frame, tmp_path
 ):
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:318.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:319.
     # Enforces website/src/learn/when-things-go-wrong.html:150.
     attestation = {
         "column": "echo",

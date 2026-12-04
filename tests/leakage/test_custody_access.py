@@ -145,7 +145,7 @@ def test_the_open_log_and_manifest_hold_ids_but_never_values():
 
 def test_the_orchestrator_process_keeps_only_the_ids():
     # Enforces docs/GLOSSARY.md:304.
-    # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:130.
+    # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:138.
     # Enforces website/src/learn/glossary.html:155.
     # Enforces website/src/learn/what-scmle-cannot-do.html:28-29.
     # Enforces website/src/pages/docs/qualification.astro:7.

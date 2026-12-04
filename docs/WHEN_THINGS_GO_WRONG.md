@@ -175,8 +175,9 @@ Each is exit code 2 and appears as `blocked: <message>`.
 | `the charter unit '<u>' does not match the grain of the target table` | Your table has a different unit than the charter says | Fix the charter `unit` or the table |
 
 One stop that looks like a block is not one (From the code):
-`unresolved blocking curation findings: [...]` comes from the lifecycle for
-documents, images, audio, video, graphs and maps when the data checks found a blocking issue. It
+`unresolved blocking curation findings: [...]` comes from `project.Modality`
+(`kinds.prepared.screen`) for documents, images, audio, video, graphs and maps
+before the engine runs, when the data checks found a blocking issue. It
 is an input error, not `blocked:`, and nothing is packaged. Read the finding
 ids and fix the data.
 

@@ -5,7 +5,7 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 <DocsLayout title="Extension contracts" description="Bring a new dataset family into the evidence-first lifecycle without bypassing curation." current="extensions">
   <p class="eyebrow"><span></span> For dataset owners</p>
   <h1>Bring the raw data.<br /><em>Keep the proof.</em></h1>
-  <p class="lead">The core cannot know the semantics of every dataset on earth. An extension lets your team bring a new family—point clouds, medical records, telemetry, chemical structures, or something more specific—through the same lifecycle without calling it a supported modality before it has earned that label.</p>
+  <p class="lead">The core cannot know the semantics of every dataset on earth. An extension lets your team bring a new family—point clouds, medical records, telemetry, chemical structures, or something more specific—through the same curation without calling it a supported modality before it has earned that label.</p>
 
   <div class="callout"><p><strong>The contract is an admission boundary.</strong> You own decoding, representation, labels, and domain policy. scmle owns the shared evidence sequence: curation, leakage-aware splitting, packaging, inference parity, monitoring, documentation, and recovery checks.</p></div>
 
@@ -20,9 +20,9 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
       <i class="flow-arrow">→</i>
       <div class="flow-node"><span>02</span><b>Adapter</b><small>identity · curation · features</small></div>
       <i class="flow-arrow">→</i>
-      <div class="flow-node"><span>03</span><b>15 stages</b><small>evidence · limits · failures</small></div>
+      <div class="flow-node"><span>03</span><b>Curation</b><small>evidence · limits · failures</small></div>
       <i class="flow-arrow">→</i>
-      <div class="flow-node"><span>04</span><b>Extension-only</b><small>review before promotion</small></div>
+      <div class="flow-node"><span>04</span><b>Registered kind</b><small>review before training</small></div>
     </div>
     <div class="evidence-rail"><span>source snapshot</span><i></i><span>dataset card</span><i></i><span>model card</span><i></i><span>release decision</span></div>
   </figure>
@@ -37,7 +37,7 @@ print(modality.value)
   <p>Names are identifiers, not display labels. Keep the human explanation in your dataset card and documentation. Changing the identity is a new capability and should be reviewed as a migration, not treated as a cosmetic rename.</p>
 
   <h2>Implement the polymorphic adapter</h2>
-  <p>An extension adapter implements the same narrow interface as the built-in adapters. Each method has one responsibility: source identity, canonical samples, data understanding, leakage-aware partitions, bounded representations, stable sample identity, labels, monitoring, and user-visible limitations. The optional explanation hook is where your domain-specific raw-data explanation belongs; the shared lifecycle never invents one. Save this as <code>pointcloud.py</code>: a minimal adapter, with a small synthetic snapshot (<code>scans</code>) that the two scripts below import.</p>
+  <p>An extension adapter implements the same narrow interface as the built-in adapters. Each method has one responsibility: source identity, canonical samples, data understanding, leakage-aware partitions, bounded representations, stable sample identity, labels, monitoring, and user-visible limitations. The optional explanation hook is where your domain-specific raw-data explanation belongs. Save this as <code>pointcloud.py</code>: a minimal adapter, with a small synthetic snapshot (<code>scans</code>) that the two scripts below import.</p>
   <pre><code class="language-python">{`import hashlib
 import json
 
@@ -45,10 +45,10 @@ import numpy
 
 from scmle.contracts import modalities
 from scmle.data.modalities.curation import Curation
-from scmle.pipeline import modality_lifecycle
+from scmle.pipeline.kinds import prepared
 
 
-class PointCloudAdapter(modality_lifecycle.Preparer):
+class PointCloudAdapter(prepared.Preparer):
     modality = modalities.Bespoke("acme/point-cloud")
 
     def __init__(self, scans):
@@ -70,7 +70,7 @@ class PointCloudAdapter(modality_lifecycle.Preparer):
         return Curation(
             modality=self.modality.value,
             dataset_hash=self.digest,
-            sample_count=len(self.scans),
+            samples=len(self.scans),
             profile={"smallest": min(sizes), "largest": max(sizes)},
         )
 
@@ -79,7 +79,7 @@ class PointCloudAdapter(modality_lifecycle.Preparer):
         train, validation, test = [], [], []
         for index, scan in enumerate(self.scans):
             (train, train, train, validation, test)[index % 5].append(scan)
-        return modality_lifecycle.Partitions(
+        return prepared.Partitions(
             train,
             validation,
             test,
@@ -96,7 +96,7 @@ class PointCloudAdapter(modality_lifecycle.Preparer):
             (len(points), numpy.mean(points, axis=0)[2], numpy.ptp(points))
             for _, points, _ in samples
         ]
-        return modality_lifecycle.Batch(
+        return prepared.Batch(
             tuple(self.sample(sample) for sample in samples),
             ("points", "height", "extent"),
             numpy.asarray(rows, dtype=float),
@@ -133,10 +133,11 @@ def scans(count=60, seed=0):
     return result`}</code></pre>
   <p>This adapter is deliberately small: three summary statistics per scan and a fixed rotation split that keeps each scan whole. A real adapter must implement every abstract method with its domain's policy and test its boundaries against raw fixtures. Keep domain code in the adapter; do not add a generic wrapper that hides missing semantics.</p>
 
-  <h2>Run the lifecycle with explicit governance</h2>
-  <p>Save this as <code>train.py</code> next to the adapter and run <code>python train.py</code>.</p>
+  <h2>An extension can be curated, not yet trained</h2>
+  <p>An extension family has no registered data kind, so <code>Modality</code> cannot train or package it: it refuses the adapter by name with <code>UnsupportedError</code>, before curation runs, rather than training it under another kind's records. Save this as <code>train.py</code> next to the adapter and run <code>python train.py</code> to see the refusal.</p>
   <pre><code class="language-python">{`from pointcloud import PointCloudAdapter, scans
 from scmle.api.project import Modality
+from scmle.contracts import capabilities
 
 project = Modality(
     PointCloudAdapter(scans()),
@@ -144,12 +145,14 @@ project = Modality(
     experimental_opt_in=True,
     directory="runs/point-cloud",
 )
-report = project.run()
-
-assert report.modality == "extension:acme/point-cloud"
-assert report.documentation["status"] == "extension-only"
-assert len(report.evidence) == 15`}</code></pre>
-  <p>When source, lineage, privacy, and task metadata are available, pass a <code>Passport</code>. The lifecycle rejects a manifest whose content hash or sample count does not match the adapter before modelling begins. Missing governance metadata remains visible as a gap in the dataset card.</p>
+try:
+    project.run()
+except capabilities.UnsupportedError as refusal:
+    assert refusal.details["modality"] == "extension:acme/point-cloud"
+else:
+    raise AssertionError("an extension family has no kind to train under")`}</code></pre>
+  <p>What it can do today is curation, below. A built-in modality's preparer (<code>scmle.pipeline.kinds.preparers</code>) trains through the same <code>Modality</code> call on the shared engine and seals a signed package.</p>
+  <p>When source, lineage, privacy, and task metadata are available, pass a <code>Passport</code> to that run. <code>Modality</code> rejects a manifest whose content hash, sample count, or modality does not match the adapter before modelling begins. Missing governance metadata remains visible as a gap in the dataset card.</p>
 
   <h2>Curate without modelling</h2>
   <p>Not every useful dataset is labelled, supervised, or ready for a classifier. Use <code>Curator</code> when the immediate job is to understand the raw snapshot. It writes an atomic, signed curation record and dataset card, accepts empty and unlabeled snapshots, and never invents labels, features, metrics, or a model. Save this as <code>curate.py</code> and run <code>python curate.py</code>.</p>
@@ -165,11 +168,11 @@ curation = Curator(
 print(curation.card["curation"])
 print(curation.path)
 # No modelling stage was run.`}</code></pre>
-  <p>If the family is not ready for a full lifecycle adapter, use <code>Extension</code>. It accepts arbitrary caller-owned records and a curation callback, but deliberately has no split, feature, label, or model hooks. The dataset hash is the SHA-256 hex digest of the snapshot, and the callback must return a report bound to the extension identity, that hash, and the sample count.</p>
+  <p>If the family is not ready for a full <code>Preparer</code>, use <code>Extension</code>. It accepts arbitrary caller-owned records and a curation callback, but deliberately has no split, feature, label, or model hooks. The dataset hash is the SHA-256 hex digest of the snapshot, and the callback must return a report bound to the extension identity, that hash, and the sample count.</p>
   <pre><code class="language-python">{`import hashlib
 import json
 
-from scmle.pipeline.modality_lifecycle import Extension
+from scmle.pipeline.kinds.dossier import Extension
 from scmle.api.project import Curator
 from scmle.contracts import modalities
 from scmle.data.modalities.curation import Curation
@@ -186,7 +189,7 @@ adapter = Extension(
     callback=lambda: Curation(
         modality=extension.value,
         dataset_hash=snapshot,
-        sample_count=len(records),
+        samples=len(records),
         profile={"record_type": "point", "dimensions": 2},
     ),
     limitations=("The caller owns point-cloud validation.",),
@@ -195,16 +198,9 @@ Curator(adapter, key="load-this-from-your-secret-manager", directory="runs/curat
   <p>This is the honest starting point for data curation: make the raw snapshot understandable first. Do not implement modelling methods merely to satisfy a curation-only workflow.</p>
   <p>Move to <code>Modality</code> only after labels, a task, a split policy, a bounded representation, and a modelling decision are justified by the curation evidence. A failed or incomplete curation decision should stop the hand-off.</p>
 
-  <h2>What the lifecycle proves</h2>
-  <ol>
-    <li>Ingestion and validation identify the source and reject invalid or unsafe samples.</li>
-    <li>Profiling and curation produce structured evidence before fitting.</li>
-    <li>Splitting records the grouping or temporal policy that prevents leakage.</li>
-    <li>Feature preparation and modelling use a bounded, named representation.</li>
-    <li>Evaluation, data explanations, and model explanations record limitations and stability evidence.</li>
-    <li>Packaging, inference, monitoring, documentation, and recovery produce signed, reviewable artifacts.</li>
-  </ol>
-  <p>Completing the local lifecycle does not make a new family production-supported. The declaration is intentionally <code>extension-only</code>. That status is a useful result: it says the integration is real, the evidence is inspectable, and the remaining promotion work is explicit.</p>
+  <h2>What training an extension needs</h2>
+  <p>Ingestion and validation identify the source and reject invalid or unsafe samples before any feature is prepared: the built-in foundations refuse empty, corrupt, and oversized payloads and malformed geometry with structured errors. An extension's adapter must do the same for its own raw format.</p>
+  <p>There is no fifteen-stage lifecycle and no extension-only declaration any more. A dataset family trains on the shared stages only as a registered data kind: a <code>kinds/&lt;name&gt;.py</code> added to <code>scmle.pipeline.kinds.KINDS</code>, with its name added to <code>tasks.DatasetModality</code>. That kind then declares its own capability records, which are <code>experimental</code> until the promotion checklist below is met. Until then, curation is the useful result: it says the integration is real, the evidence is inspectable, and the remaining work is explicit.</p>
 
   <h2>Promotion checklist</h2>
   <ul>

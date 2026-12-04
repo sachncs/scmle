@@ -155,7 +155,7 @@ def test_no_model_that_can_enforce_the_monotonic_rule_blocks():
 
 
 def test_an_unverified_feature_is_admitted_not_kept_out():
-    """Enforces docs/WHEN_THINGS_GO_WRONG.md:269.
+    """Enforces docs/WHEN_THINGS_GO_WRONG.md:270.
 
     Also enforces website/src/learn/when-things-go-wrong.html:125.
     """
@@ -187,7 +187,7 @@ def test_an_unverified_feature_is_admitted_not_kept_out():
 
 
 def test_an_attestation_that_expires_before_its_date_is_refused():
-    """Enforces docs/WHEN_THINGS_GO_WRONG.md:316.
+    """Enforces docs/WHEN_THINGS_GO_WRONG.md:317.
 
     Also enforces website/src/learn/leakage.html:128.
     Also enforces website/src/learn/when-things-go-wrong.html:150.
@@ -206,7 +206,7 @@ def test_an_attestation_that_expires_before_its_date_is_refused():
 
 
 def test_the_rollback_tolerance_defaults_to_one_hundredth():
-    """Enforces docs/WHEN_THINGS_GO_WRONG.md:575.
+    """Enforces docs/WHEN_THINGS_GO_WRONG.md:576.
 
     Also enforces website/src/learn/when-things-go-wrong.html:239-240.
     """
@@ -214,7 +214,7 @@ def test_the_rollback_tolerance_defaults_to_one_hundredth():
 
 
 def test_a_second_reply_to_the_same_escalation_is_refused(tmp_path, caplog):
-    """Enforces docs/WHEN_THINGS_GO_WRONG.md:742.
+    """Enforces docs/WHEN_THINGS_GO_WRONG.md:743.
 
     Also enforces website/src/learn/when-things-go-wrong.html:335.
     """
@@ -252,7 +252,7 @@ def test_a_second_reply_to_the_same_escalation_is_refused(tmp_path, caplog):
 
 
 def test_every_one_of_the_eleven_never_list_actions_needs_a_person(tmp_path):
-    """Enforces docs/WHEN_THINGS_GO_WRONG.md:766.
+    """Enforces docs/WHEN_THINGS_GO_WRONG.md:767.
 
     Also enforces website/src/learn/when-things-go-wrong.html:345.
     """
@@ -272,7 +272,7 @@ def test_every_one_of_the_eleven_never_list_actions_needs_a_person(tmp_path):
 
 
 def test_verify_cannot_see_that_the_newest_rows_were_removed(tmp_path, capsys):
-    """Enforces docs/WHEN_THINGS_GO_WRONG.md:770.
+    """Enforces docs/WHEN_THINGS_GO_WRONG.md:771.
 
     Also enforces website/src/learn/when-things-go-wrong.html:347.
     """
@@ -327,7 +327,7 @@ def problems(document=None, **changes):
 
 
 def test_each_live_failure_names_the_documented_problem():
-    """Enforces docs/WHEN_THINGS_GO_WRONG.md:811.
+    """Enforces docs/WHEN_THINGS_GO_WRONG.md:812.
 
     Also enforces website/src/learn/when-things-go-wrong.html:363.
     """
@@ -367,7 +367,7 @@ def test_each_live_failure_names_the_documented_problem():
 
 
 def test_verify_record_of_a_file_that_cannot_be_read_exits_one(tmp_path):
-    """Enforces docs/WHEN_THINGS_GO_WRONG.md:828.
+    """Enforces docs/WHEN_THINGS_GO_WRONG.md:829.
 
     Also enforces website/src/learn/when-things-go-wrong.html:367.
     """

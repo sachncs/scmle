@@ -28,21 +28,29 @@ benchmarks, which are not a head-to-head with people.
 * **A held-out score is an estimate with a band, not a promise.** With 216
   exam rows, our ROC AUC of 0.885 had a 95 percent band of 0.841 to 0.927. The
   band assumes new data looks like the data you tested on.
-* **The 95 percent exam band can still cover less than 95 percent.** For
-  ROC AUC and RMSE the band is now studentized (bootstrap-t): each resample
-  is divided by its own standard error, clustered by group when rows come
-  in groups (DeLong for ROC AUC, the delta method for RMSE). Other metrics
-  keep the plain percentile band. `benchmarks/evidence/coverage.py` fits a
-  model on 400 simulated rows, asks for the band on a fresh exam set, and
+* **The 95 percent exam band can still cover less than 95 percent.** For ROC
+  AUC, RMSE, accuracy, balanced accuracy, F1 and macro F1 the band is now
+  studentized (bootstrap-t): each resample is divided by its own standard
+  error, clustered by group when rows come in groups (DeLong for ROC AUC, the
+  delta method for the others). The remaining metrics, such as log loss and PR
+  AUC, keep the plain percentile band. `benchmarks/evidence/coverage.py` fits
+  a model on 400 simulated rows, asks for the band on a fresh exam set, and
   checks it against the same model's score on 100,000 fresh rows, 882 times
   per setting. The numbers below come from the re-measurement with the
-  studentized band. ROC AUC on 300 independent rows: 845 of 882
-  (95.8 percent). RMSE on 300 rows: 827 of 882 (93.8 percent, lower bound
-  92.3 percent, still below the 93 percent floor). ROC AUC on 60 groups of
-  5 rows, resampled by group: 836 of 882 (94.8 percent). Before, with the
-  percentile band, these were 848, 818 and 816 of 882; bias-corrected and
-  accelerated (BCa) intervals were also tried and did not close the gap.
-  Treat a regression error band as possibly somewhat too narrow.
+  studentized band. ROC AUC on 300 independent rows: 845 of 882 (95.8
+  percent). RMSE on 300 rows: 827 of 882 (93.8 percent, lower bound 92.3
+  percent, still below the 93 percent floor). ROC AUC on 60 groups of 5 rows,
+  resampled by group: 836 of 882 (94.8 percent). Before, with the percentile
+  band, these were 848, 818 and 816 of 882; bias-corrected and accelerated
+  (BCa) intervals were also tried and did not close the gap. Treat a
+  regression error band as possibly somewhat too narrow. In paired 400-trial
+  pilots of the C3 calibration claim
+  ([preregistration](preregistration/c3.md)) the studentized band raised
+  binary_rows macro F1 from 376 to 383 of 400, and at the planned 1,786 trials
+  it is nominal (1,704 covered). A band whose every resample scores a metric's
+  best value had zero width; it is now widened to the exact zero-failure
+  bound, which took ranking MRR from 35 to 200 of 200 (now conservative rather
+  than too narrow).
 * **Choosing the best of many models is slightly optimistic.** The more models
   tried, the more the winner's practice score flatters it. The exam score is
   the one to trust ([`README.md`](../README.md) says the same).

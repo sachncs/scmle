@@ -337,14 +337,15 @@ def sustain(
     propensities refuses, not the world
     (`test_evidence_worlds.test_a_positivity_refusal_is_the_fit_not_the_world`).
 
-    Under `trimming="crump"` the product first drops the subjects outside
-    the Crump et al. (2009) overlap band (`sequential.Config.trimming`).
-    The effect is `STEP` per treated period for every subject, so the
-    overlap population's contrast is the same `2 * STEP` and the truth
-    does not move. That holds because trimming acts on the first period's
-    propensity alone, which depends on no earlier treatment; it does not
-    rescue the first period's positivity refusals, so `sequential.trimmed`
-    still refuses some trials (97 of 1,786 in the pilot, all in period 1).
+    Under `trimming="crump"` the product first drops the subjects whose
+    fitted chance of continuing either regime, in some period, lies
+    outside that period's Crump et al. (2009) band
+    (`sequential.Config.trimming`, `estimator.select`). The covariates
+    here are not moved by earlier treatment, so the kept population is
+    fixed before treatment, and since the effect is `STEP` per treated
+    period for every subject its contrast is the same `2 * STEP`; the
+    truth does not move. In the pilot of 1,786 trials the trimmed scenario
+    refused none (97 before the later-period rule).
     """
     frame, _ = regimes(rng)
     estimand = sequential.Estimand(

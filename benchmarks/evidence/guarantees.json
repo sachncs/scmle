@@ -4566,7 +4566,7 @@
       "missing": [],
       "section": "other-blocks-from-the-code",
       "tests": [
-        "tests/unit/test_modality_lifecycle.py::test_blocking_geospatial_curation_stops_before_packaging"
+        "tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging"
       ],
       "text": "One stop that looks like a block is not one (From the code): `unresolved blocking curation findings: [...]` comes from the lifecycle for documents, images, audio, video, graphs and maps when the data checks found a blocking issue.",
       "vague": [],
@@ -7446,7 +7446,7 @@
       "missing": [],
       "section": "other-blocks-from-the-code",
       "tests": [
-        "tests/unit/test_modality_lifecycle.py::test_blocking_geospatial_curation_stops_before_packaging"
+        "tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging"
       ],
       "text": "One stop that looks like a block is not one (From the code): `unresolved blocking curation findings: [...]` comes from the lifecycle for documents, images, audio, video, graphs and maps when the data checks found a blocking issue.",
       "vague": [],
@@ -8396,7 +8396,7 @@
       "section": "experimental-spatial-splitting",
       "tests": [
         "tests/unit/test_media_modalities.py::test_geospatial_boundary_leakage_reports_conservative_envelope_crossings",
-        "tests/unit/test_modality_lifecycle.py::test_geospatial_curation_records_boundary_leakage_warning",
+        "tests/unit/test_preparer_evidence.py::test_geospatial_curation_records_boundary_leakage_warning",
         "tests/unit/test_unit_geospatial.py::test_envelop_and_straddle_count_blocks",
         "tests/unit/test_unit_geospatial.py::test_tile_keeps_each_block_in_one_partition"
       ],
@@ -8415,7 +8415,7 @@
       "section": "experimental-spatial-splitting",
       "tests": [
         "tests/unit/test_media_modalities.py::test_geospatial_boundary_leakage_reports_conservative_envelope_crossings",
-        "tests/unit/test_modality_lifecycle.py::test_geospatial_curation_records_boundary_leakage_warning",
+        "tests/unit/test_preparer_evidence.py::test_geospatial_curation_records_boundary_leakage_warning",
         "tests/unit/test_unit_geospatial.py::test_envelop_and_straddle_count_blocks",
         "tests/unit/test_unit_geospatial.py::test_tile_keeps_each_block_in_one_partition"
       ],
@@ -8434,7 +8434,7 @@
       "section": "experimental-spatial-splitting",
       "tests": [
         "tests/unit/test_media_modalities.py::test_geospatial_boundary_leakage_reports_conservative_envelope_crossings",
-        "tests/unit/test_modality_lifecycle.py::test_geospatial_curation_records_boundary_leakage_warning",
+        "tests/unit/test_preparer_evidence.py::test_geospatial_curation_records_boundary_leakage_warning",
         "tests/unit/test_unit_geospatial.py::test_envelop_and_straddle_count_blocks",
         "tests/unit/test_unit_geospatial.py::test_tile_keeps_each_block_in_one_partition"
       ],
@@ -9121,7 +9121,7 @@
         "tests/unit/test_media_modalities.py::test_geospatial_reprojection_records_source_and_target_identity",
         "tests/unit/test_media_modalities.py::test_geospatial_spatial_join_records_bounded_same_crs_evidence",
         "tests/unit/test_media_modalities.py::test_geospatial_spatial_split_keeps_blocks_together",
-        "tests/unit/test_modality_lifecycle.py::test_graph_subgraph_context_is_bounded_and_deterministic"
+        "tests/unit/test_preparer_evidence.py::test_graph_subgraph_context_is_bounded_and_deterministic"
       ],
       "text": "Graph and geospatial vectors | Experimental | Graph structures, inductive node splits, declared node-feature baselines, bounded deterministic one-hop subgraph context with truncation evidence, GeoJSON geometry validation, CRS-aware spatial blocks with envelope-boundary leakage warnings, explicit caller-owned reprojection with metadata-preserving hash evidence, bounded same-CRS caller-predicate joins with hash-bound evidence, CRS-bound geometry/feature evidence, signed packages, inference parity, caller-decoder reference HTTP serving, drift evidence, and tamper recovery. | Graph-neural-network attribution, indexed geometry engines, production reprojection policy, raster support, external resource faults, and independent review.",
       "vague": [],
@@ -9155,7 +9155,7 @@
       "missing": [],
       "section": "dataset-card-what-went-into-the-run",
       "tests": [
-        "tests/unit/test_modality_lifecycle.py::test_blocking_geospatial_curation_stops_before_packaging"
+        "tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging"
       ],
       "text": "An unresolved blocking finding must stop the run before fitting.",
       "vague": [],
@@ -9828,7 +9828,7 @@
       "missing": [],
       "section": "what-to-review-before-modelling",
       "tests": [
-        "tests/unit/test_modality_lifecycle.py::test_blocking_geospatial_curation_stops_before_packaging",
+        "tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging",
         "tests/unit/test_unit_dataprofiles.py::test_blocking_findings_without_a_safe_disposition_hold_release"
       ],
       "text": "Blocking findings stop the run until a reviewer resolves, waives, or marks them false-positive.",
@@ -9938,7 +9938,7 @@
       "tests": [
         "tests/unit/test_media_modalities.py::test_geospatial_boundary_leakage_reports_conservative_envelope_crossings",
         "tests/unit/test_media_modalities.py::test_geospatial_spatial_split_keeps_blocks_together",
-        "tests/unit/test_modality_lifecycle.py::test_geospatial_curation_records_boundary_leakage_warning"
+        "tests/unit/test_preparer_evidence.py::test_geospatial_curation_records_boundary_leakage_warning"
       ],
       "text": "Spatial-block splitting keeps nearby features together in CRS units, and envelope crossings are surfaced as a review warning before modelling.",
       "vague": [],
@@ -10165,8 +10165,7 @@
       "missing": [],
       "section": "how-the-gates-work",
       "tests": [
-        "tests/integration/test_capability_gate.py::test_unimplemented_contract_dimensions_are_not_promoted",
-        "tests/unit/test_modality_lifecycle.py::test_lifecycle_report_rejects_a_signed_incomplete_stage_record"
+        "tests/integration/test_capability_gate.py::test_unimplemented_contract_dimensions_are_not_promoted"
       ],
       "text": "Promote or demote: accept the capability, block the release, or mark it extension-only.",
       "vague": [],
@@ -10182,8 +10181,7 @@
       "missing": [],
       "section": "how-the-gates-work",
       "tests": [
-        "tests/integration/test_capability_gate.py::test_unimplemented_contract_dimensions_are_not_promoted",
-        "tests/unit/test_modality_lifecycle.py::test_lifecycle_report_rejects_a_signed_incomplete_stage_record"
+        "tests/integration/test_capability_gate.py::test_unimplemented_contract_dimensions_are_not_promoted"
       ],
       "text": "Never hide an incomplete stage.",
       "vague": [],
@@ -10346,7 +10344,7 @@
       "missing": [],
       "section": "implement-the-polymorphic-adapter",
       "tests": [
-        "tests/unit/test_modality_lifecycle.py::test_metadata_only_raster_explanation_is_explicitly_unavailable"
+        "tests/unit/test_preparer_evidence.py::test_metadata_only_raster_explanation_is_explicitly_unavailable"
       ],
       "text": "The optional explanation hook is where your domain-specific raw-data explanation belongs; the shared lifecycle never invents one.",
       "vague": [],
@@ -10730,7 +10728,7 @@
       "section": "read-the-evidence-not-only-the-score",
       "tests": [
         "tests/docs/test_site_data.py::test_image_evidence_says_it_is_not_saliency_or_localization",
-        "tests/unit/test_modality_lifecycle.py::test_blocking_geospatial_curation_stops_before_packaging",
+        "tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging",
         "tests/unit/test_modality_project.py::test_built_in_modality_states_why_it_stays_experimental",
         "tests/unit/test_modality_project.py::test_modality_project_preserves_extension_identity_and_status"
       ],
@@ -10750,7 +10748,7 @@
       "section": "read-the-evidence-not-only-the-score",
       "tests": [
         "tests/docs/test_site_data.py::test_image_evidence_says_it_is_not_saliency_or_localization",
-        "tests/unit/test_modality_lifecycle.py::test_blocking_geospatial_curation_stops_before_packaging",
+        "tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging",
         "tests/unit/test_modality_project.py::test_built_in_modality_states_why_it_stays_experimental",
         "tests/unit/test_modality_project.py::test_modality_project_preserves_extension_identity_and_status"
       ],
@@ -10769,7 +10767,7 @@
       "section": "read-the-evidence-not-only-the-score",
       "tests": [
         "tests/docs/test_site_data.py::test_image_evidence_says_it_is_not_saliency_or_localization",
-        "tests/unit/test_modality_lifecycle.py::test_blocking_geospatial_curation_stops_before_packaging",
+        "tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging",
         "tests/unit/test_modality_project.py::test_built_in_modality_states_why_it_stays_experimental",
         "tests/unit/test_modality_project.py::test_modality_project_preserves_extension_identity_and_status"
       ],
@@ -10851,7 +10849,7 @@
       "section": "the-decision-path",
       "tests": [
         "tests/integration/test_end_to_end.py::test_blocked_run_records_terminal_state",
-        "tests/unit/test_modality_lifecycle.py::test_blocking_geospatial_curation_stops_before_packaging"
+        "tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging"
       ],
       "text": "MODEL SELECTIONA larger model never repairs an untrusted dataset.",
       "vague": [],
@@ -11113,7 +11111,7 @@
       "section": "measure-observeevaluate-evolve",
       "tests": [
         "tests/leakage/test_leakage.py::test_leaked_feature_is_flagged_and_can_block",
-        "tests/unit/test_modality_lifecycle.py::test_blocking_geospatial_curation_stops_before_packaging",
+        "tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging",
         "tests/unit/test_release_evaluation.py::test_release_evidence_gate_requires_a_verified_signature"
       ],
       "text": "The project works from four kinds of evidence, and a green model score never overrides a curation, leakage, reproducibility or security failure.",
@@ -11310,7 +11308,7 @@
       "missing": [],
       "section": "stop-before-fit",
       "tests": [
-        "tests/unit/test_modality_lifecycle.py::test_blocking_geospatial_curation_stops_before_packaging",
+        "tests/unit/test_preparer_evidence.py::test_blocking_geospatial_curation_stops_before_packaging",
         "tests/unit/test_unit_localfaults.py::test_a_changed_snapshot_is_rejected",
         "tests/unit/test_unit_localfaults.py::test_a_duplicate_event_is_committed_once"
       ],

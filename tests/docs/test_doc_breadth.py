@@ -111,11 +111,11 @@ def tiles(tmp_path):
 
 
 def test_copies_groups_and_blocks_stay_on_one_side_of_every_split(tmp_path):
-    """Enforces docs/BREADTH.md:66-67.
+    """Enforces docs/BREADTH.md:68-68.
 
     Also enforces website/src/learn/breadth.html:30,
-    website/src/pages/docs/modalities.astro:143,
-    website/src/pages/docs/modalities.astro:151 and
+    website/src/pages/docs/modalities.astro:148,
+    website/src/pages/docs/modalities.astro:156 and
     website/src/pages/docs/capabilities.astro:23.
     """
     manifest, listed = tiles(tmp_path)
@@ -148,10 +148,10 @@ def test_copies_groups_and_blocks_stay_on_one_side_of_every_split(tmp_path):
 
 
 def test_rows_tied_by_a_cohort_are_purged_from_a_time_ordered_split():
-    """Enforces docs/BREADTH.md:67-71.
+    """Enforces docs/BREADTH.md:69-72.
 
     Also enforces website/src/learn/breadth.html:30 and
-    website/src/pages/docs/modalities.astro:143.
+    website/src/pages/docs/modalities.astro:148.
     """
     frame, parents = test_media_split_properties.draw(11, 30, 20, 50)
     spec = tasks.Config(
@@ -165,7 +165,7 @@ def test_rows_tied_by_a_cohort_are_purged_from_a_time_ordered_split():
 
 
 def test_a_missing_group_ties_nothing_and_without_cohorts_the_protocol_holds():
-    """Enforces docs/BREADTH.md:67-71.
+    """Enforces docs/BREADTH.md:69-72.
 
     Also enforces website/src/learn/breadth.html:30.
     """
@@ -194,7 +194,7 @@ def test_a_missing_group_ties_nothing_and_without_cohorts_the_protocol_holds():
 
 
 def test_grouped_temporal_orders_whole_groups_by_their_first_timestamp():
-    """Enforces docs/BREADTH.md:73-77."""
+    """Enforces docs/BREADTH.md:75-78."""
     start = pandas.Timestamp("2024-01-01")
     frames = []
     for index in range(12):
@@ -239,7 +239,7 @@ def field(scale, rows=600, seed=0):
 
 
 def test_spatial_blocks_are_square_and_sized_by_the_label():
-    """Enforces docs/BREADTH.md:73-77."""
+    """Enforces docs/BREADTH.md:75-78."""
     settings = tasks.Config(
         data=tasks.Dataset(uri="m", target="y"),
         validation=tasks.Validation(folds=4, seed=7),
@@ -259,7 +259,7 @@ def test_spatial_blocks_are_square_and_sized_by_the_label():
 
 
 def test_a_geospatial_block_side_follows_the_labels_spatial_range():
-    """Enforces website/src/pages/docs/modalities.astro:152.
+    """Enforces website/src/pages/docs/modalities.astro:157.
 
     Also enforces docs/BREADTH.md:43 and
     website/src/learn/breadth.html:21.
@@ -285,7 +285,7 @@ def test_a_geospatial_block_side_follows_the_labels_spatial_range():
 
 
 def test_a_raster_tile_is_read_in_bounded_strips(tmp_path):
-    """Enforces website/src/pages/docs/modalities.astro:151.
+    """Enforces website/src/pages/docs/modalities.astro:156.
 
     Also enforces docs/BREADTH.md:43 and
     website/src/learn/breadth.html:21.
@@ -331,9 +331,9 @@ def test_a_video_is_decoded_through_a_pipe_never_whole(tmp_path):
 
 
 def test_an_experimental_kind_without_the_opt_in_is_refused(tmp_path):
-    """Enforces docs/BREADTH.md:83-85.
+    """Enforces docs/BREADTH.md:85-86.
 
-    Also enforces website/src/pages/docs/modalities.astro:154.
+    Also enforces website/src/pages/docs/modalities.astro:159.
     """
     manifest = test_kind_audio.collection(tmp_path, count=30)
     declared = project.Project(
@@ -348,10 +348,10 @@ def test_an_experimental_kind_without_the_opt_in_is_refused(tmp_path):
 
 
 def test_geospatial_declares_its_two_further_reasons_on_every_record():
-    """Enforces docs/BREADTH.md:86-88.
+    """Enforces docs/BREADTH.md:88-89.
 
     Also enforces website/src/learn/breadth.html:31 and
-    website/src/pages/docs/modalities.astro:154.
+    website/src/pages/docs/modalities.astro:159.
     """
     declared = geospatial.GEOSPATIAL.declare()
     assert declared
@@ -363,11 +363,11 @@ def test_geospatial_declares_its_two_further_reasons_on_every_record():
 
 
 def test_the_test_interval_of_a_block_split_resamples_rows(monkeypatch):
-    """Enforces docs/WHAT_SCMLE_CANNOT_DO.md:257-259.
+    """Enforces docs/WHAT_SCMLE_CANNOT_DO.md:265-267.
 
-    Also enforces docs/BREADTH.md:86-88,
+    Also enforces docs/BREADTH.md:88-89,
     website/src/learn/breadth.html:31 and
-    website/src/pages/docs/modalities.astro:154.
+    website/src/pages/docs/modalities.astro:159.
     """
     frame = field(400.0).rename(
         columns={"easting": "geo_x", "northing": "geo_y"}

@@ -7,9 +7,9 @@
   "built": "experimental_lifecycle",
   "evidence_in_repo": [
     "scmle/data/modalities/audio",
-    "scmle/pipeline/modality_lifecycle/preparers/audio.py",
+    "scmle/pipeline/kinds/preparers/audio.py",
     "tests/unit/test_media_modalities.py",
-    "tests/unit/test_modality_lifecycle.py"
+    "tests/unit/test_preparer_evidence.py"
   ],
   "deployment_requirement": {
     "statement": "An audio source, a decision that rests on its label and the cost of an error, declared by the owner.",

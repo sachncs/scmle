@@ -134,7 +134,7 @@ def test_a_finding_converts_raw_enum_values_and_round_trips():
     ],
 )
 def test_a_finding_refuses_blank_or_impossible_fields(changes, message):
-    # Enforces website/src/pages/docs/extensions.astro:212.
+    # Enforces website/src/pages/docs/extensions.astro:208.
     with pytest.raises(errors.InputError, match=message):
         finding(**changes)
 
@@ -254,9 +254,9 @@ def test_a_portrait_normalises_evidence_and_dumps_single_words():
 
 
 def test_blocking_findings_without_a_safe_disposition_hold_release():
-    # Enforces website/src/pages/docs/api.astro:300.
+    # Enforces website/src/pages/docs/api.astro:304.
     # Enforces website/src/pages/docs/data.astro:188.
-    # Enforces website/src/pages/docs/extensions.astro:212.
+    # Enforces website/src/pages/docs/extensions.astro:208.
     # Enforces website/src/pages/docs/modalities.astro:41.
     report = curation()
     assert [f.identifier for f in report.blockers] == ["q.a"]

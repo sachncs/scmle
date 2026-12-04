@@ -572,7 +572,7 @@ def test_few_rows_are_screened_and_say_what_the_screen_would_miss():
 
 
 def test_a_missed_plant_is_reported_and_a_suspect_still_blocks(monkeypatch):
-    # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:158.
+    # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:166.
     # Enforces website/src/learn/what-scmle-cannot-do.html:36-37.
     found = {**dict.fromkeys(plants.KINDS, True), "leak_threshold": False}
     monkeypatch.setattr(screen, "probe", lambda *a, **k: found)

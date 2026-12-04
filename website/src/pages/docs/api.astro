@@ -55,21 +55,20 @@ project = Project(
     modality="tabular",
 )`}</code></pre>
 
-  <h2>Run a non-tabular lifecycle explicitly</h2>
-  <p><code>Modality</code> is the public entry point for typed experimental adapters. It accepts the built-in document, image, audio, video, graph, geospatial-vector, and raster families, or a caller-defined <code>Bespoke</code>, through the same fifteen-stage lifecycle. The adapter owns decoding and representation policy; the project owns signed packaging, evidence persistence, inference parity, monitoring, documentation, and recovery checks. <code>Predictor</code>, <code>modality.Service</code>, and <code>Decoder</code> are also exported for verified library inference and explicit reference serving.</p>
+  <h2>Train a non-tabular preparer explicitly</h2>
+  <p><code>Modality</code> is the public entry point for typed experimental preparers (<code>scmle.pipeline.kinds.preparers</code>). It accepts the built-in document, text, image, audio, video, graph, geospatial-vector, and raster families and trains their rows on the shared engine under their kind's experimental records, then seals a signed <code>kinds.package</code> and loads it back verified. The preparer owns decoding and representation policy. A caller-defined <code>Bespoke</code> family has no registered kind, so <code>Modality</code> refuses it with <code>UnsupportedError</code>. To load a sealed package later, call <code>kinds.package.Model.load(adapter, directory / "model", key)</code>.</p>
   <pre><code class="language-python">from scmle.api.project import Modality
 from scmle.data.modalities.document import Dataset, Sample
-from scmle.pipeline.modality_lifecycle import Plaintext
+from scmle.pipeline.kinds.preparers.document import Plaintext
 
-adapter = Plaintext(Dataset((
-    Sample("a", "red apple", label="fruit"),
-    Sample("b", "blue ocean", label="water"),
-    Sample("c", "red orchard", label="fruit"),
-    Sample("d", "blue lake", label="water"),
-    Sample("e", "sweet fruit", label="fruit"),
-    Sample("f", "deep water", label="water"),
-    Sample("g", "orange crop", label="fruit"),
-    Sample("h", "lake vessel", label="water"),
+adapter = Plaintext(Dataset(tuple(
+    Sample(
+        f"text-{index}",
+        ("long signal " if index % 2 else "short signal ")
+        * ((index % 5) + (12 if index % 2 else 2)),
+        label="long" if index % 2 else "short",
+    )
+    for index in range(80)
 )))
 project = Modality(
     adapter,
@@ -77,25 +76,25 @@ project = Modality(
     experimental_opt_in=True,
     directory="runs/text-baseline",
 )
-report = project.run()
-print(report.documentation["status"])  # experimental</code></pre>
-  <p>This surface does not promote the modality to supported production status. The report says <code>experimental</code> until decoder ownership, modality-specific fidelity, external serving and fault evidence, and independent review are complete. For verified package inference, use the exported <code>Predictor</code> with the same typed adapter. Do not pass raw bytes to <code>Project</code> and expect a tabular estimator to infer their semantics.</p>
+model = project.run()
+print(model.modality)  # text
+print(model.predict(adapter.samples[:2]))</code></pre>
+  <p>This surface does not promote the modality to supported production status. The kind's capability records say <code>experimental</code> until decoder ownership, modality-specific fidelity, external serving and fault evidence, and independent review are complete. For verified package inference, load the package with <code>kinds.package.Model.load</code> and the same typed preparer. Do not pass raw bytes to <code>Project</code> and expect a tabular estimator to infer their semantics.</p>
 
   <h2>Use the bounded non-tabular model API</h2>
   <p><code>Modeler</code> is the narrower modelling boundary for applications that need a durable package around an existing built-in representation. It allowlists the exact document, text, image, audio, video, graph, geospatial, and raster adapter types; it does not discover codecs, accept arbitrary adapter subclasses, infer semantics from raw bytes, or claim Transformer, JEPA, GNN, OCR, layout, or foundation-model support. Video and raster metadata-only paths remain metadata representations, not visual modelling.</p>
   <pre><code class="language-python">{`from scmle.api.non_tabular import Modeler
 from scmle.data.modalities.document import Dataset, Sample
-from scmle.pipeline.modality_lifecycle import Plaintext
+from scmle.pipeline.kinds.preparers.document import Plaintext
 
-adapter = Plaintext(Dataset((
-    Sample("a", "red apple", label="fruit"),
-    Sample("b", "blue ocean", label="water"),
-    Sample("c", "red orchard", label="fruit"),
-    Sample("d", "blue lake", label="water"),
-    Sample("e", "sweet fruit", label="fruit"),
-    Sample("f", "deep water", label="water"),
-    Sample("g", "orange crop", label="fruit"),
-    Sample("h", "lake vessel", label="water"),
+adapter = Plaintext(Dataset(tuple(
+    Sample(
+        f"text-{index}",
+        ("long signal " if index % 2 else "short signal ")
+        * ((index % 5) + (12 if index % 2 else 2)),
+        label="long" if index % 2 else "short",
+    )
+    for index in range(80)
 )))
 project = Modeler(
     adapter,
@@ -107,25 +106,30 @@ result = project.run()
 assert result.health()["support_status"] == "experimental"
 print(result.capability.representation)
 print(result.predict(adapter.samples[:2]))`}</code></pre>
-  <p>The explicit opt-in is required because these are bounded, production-oriented artifacts—not supported production capabilities. The result verifies the signed lifecycle report and package, preserves the exact feature schema and dataset identity, and exposes prediction health. Custom adapter subclasses and curation-only extension adapters fail before fitting; use <code>Modality</code> for broader experimental extension work.</p>
+  <p>The explicit opt-in is required because these are bounded, production-oriented artifacts—not supported production capabilities. The result verifies the signed package, preserves the exact feature schema and dataset identity, and exposes prediction health. Custom adapter subclasses and curation-only extension adapters fail before fitting.</p>
 
   <h2>Bring a new dataset family</h2>
-  <p>Use <code>Bespoke</code> when your dataset does not fit a built-in identity. It gives the family a stable serialized name and keeps the declaration <code>extension-only</code> even when all fifteen local stages have evidence. For raw records that are not ready for modelling, <code>Extension</code> supplies only source identity, sample ownership, and a caller-owned curation callback; it does not force unused split or feature methods. Read the <a href={`${base}/docs/extensions/`}>extension contract guide</a> for the raw-fixture, curation, adapter, and promotion requirements.</p>
+  <p>Use <code>Bespoke</code> when your dataset does not fit a built-in identity. It gives the family a stable serialized name. Such a family can be curated but not yet trained: no kind is registered for it, so <code>Modality</code> refuses it with <code>UnsupportedError</code> before curation runs. For raw records that are not ready for modelling, <code>Extension</code> supplies only source identity, sample ownership, and a caller-owned curation callback; it does not force unused split or feature methods. Read the <a href={`${base}/docs/extensions/`}>extension contract guide</a> for the raw-fixture, curation, adapter, and promotion requirements.</p>
   <pre><code class="language-python" data-snippet="synopsis">{`from scmle.api.project import Modality
 from scmle.contracts import modalities
-from scmle.pipeline import modality_lifecycle
+from scmle.contracts import capabilities
+from scmle.pipeline.kinds import prepared
 
-class PointCloudAdapter(modality_lifecycle.Preparer):
+class PointCloudAdapter(prepared.Preparer):
     modality = modalities.Bespoke("acme/point-cloud")
     # Implement the complete adapter contract for your raw source.
 
-report = Modality(
+project = Modality(
     PointCloudAdapter(...),
     key="load-this-from-your-secret-manager",
     experimental_opt_in=True,
-).run()
-assert report.documentation["status"] == "extension-only"`}</code></pre>
-  <p>For raw or unlabeled data, start with <code>Curator</code>. It produces signed curation and dataset-card evidence without forcing a modelling stage; use <code>Modality</code> only when the curation decision supports a supervised lifecycle.</p>
+)
+try:
+    project.run()
+except capabilities.UnsupportedError as refusal:
+    # No kind is registered for an extension family yet.
+    assert refusal.details["modality"] == "extension:acme/point-cloud"`}</code></pre>
+  <p>For raw or unlabeled data, start with <code>Curator</code>. It produces signed curation and dataset-card evidence without forcing a modelling stage; move a family to training only once a kind is registered for it and the curation decision supports a supervised run.</p>
 
   <h2>Connect a warehouse without hiding its boundary</h2>
   <p><code>Lakehouse</code> is a transport-neutral contract for a caller-owned warehouse or lakehouse engine. Inject callbacks for schema and bounded batches; the connector records the query in source identity, validates row shape, retries engine failures, and returns a resumable checkpoint. It does not pretend that a callback is a broker, a distributed transaction, or an exactly-once guarantee.</p>

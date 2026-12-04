@@ -167,7 +167,7 @@ def test_the_checks_are_exploration_checks_with_the_documented_fields():
 
 def test_a_descriptive_test_never_blocks_and_a_gating_one_does_what_asked():
     # Enforces docs/GLOSSARY.md:425-426.
-    # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:146.
+    # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:154.
     # Enforces website/src/learn/glossary.html:207.
     # Enforces website/src/learn/what-scmle-cannot-do.html:33.
     # Enforces website/src/pages/docs/qualification.astro:106.
@@ -264,7 +264,7 @@ def test_a_column_with_one_level_and_an_empty_column_have_p_one():
 
 def test_no_reference_is_unverifiable_never_pass():
     # Enforces docs/READING_RESULTS.md:396.
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:253-255.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:254-256.
     # Enforces website/src/learn/reading-results.html:206-207.
     # Enforces website/src/learn/when-things-go-wrong.html:121.
     # Enforces website/src/pages/docs/artifacts.astro:27.
@@ -276,7 +276,7 @@ def test_no_reference_is_unverifiable_never_pass():
 
 
 def test_a_reference_without_shared_columns_or_rows_is_unverifiable():
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:253-255.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:254-256.
     # Enforces website/src/learn/when-things-go-wrong.html:121.
     left, right = frames()
     other = right.rename(columns=lambda name: "z" + name)

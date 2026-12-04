@@ -270,7 +270,7 @@ Phase 6 lane `pipeline` renamed these pinned names, with no alias:
 | `signals.SignalThresholds` | `signals.Thresholds` |
 | `spool.MetricsSpool` | `spool.Spool` |
 | `modality_lifecycle.ExtensionCurator` | `kinds.dossier.Extension` |
-| `modality_lifecycle.LifecycleCancelledError` | `modality_lifecycle.AbortedError` |
+| `modality_lifecycle.LifecycleCancelledError` | removed with the lifecycle (below) |
 | `definition.CatchUp` | `definition.Backfill` |
 | `definition.StepKind` | `definition.Kind` |
 | `definition.standard_workflow` | `definition.scaffold` |
@@ -318,7 +318,7 @@ Phase 6 lane `rest` renamed these pinned names, with no alias:
 | `roles.check_distinct` | `roles.check` |
 | `roles.check_separation` | `roles.separate` |
 | `checkpoint.CheckpointStore` | `checkpoint.Store` |
-| `non_tabular.UnsupportedNonTabularModelError` | `non_tabular.UnsupportedError` |
+| `non_tabular.UnsupportedNonTabularModelError` | `capabilities.UnsupportedError` |
 | `predict.load_model` | `predict.load` |
 | `project.ModalityProject` | `project.Modality` |
 
@@ -362,7 +362,8 @@ keyword or attribute still work with a `DeprecationWarning`.
 
 Breaking: `scmle.api.project.Modality` now requires the keyword-only
 `experimental_opt_in=True`, as `Modeler` already did; without it the
-constructor raises `non_tabular.UnsupportedError`. `Modality` also gains
+constructor raises `capabilities.UnsupportedError` (it raised
+`non_tabular.UnsupportedError`, now removed). `Modality` also gains
 `Modality.train(budget)`. `non_tabular.consent(experimental_opt_in,
 modality: str)` replaces `consent(experimental_opt_in, capability: Scope)`:
 it takes the serialised modality name instead of the scope.
@@ -371,14 +372,42 @@ so existing calls are unchanged). `tests/fixtures/public_api.json` was
 regenerated for the `Modality` entry, together with
 `scmle.evaluation.sequential.Config`, which gained the `trimming` field.
 
+Breaking: `scmle.pipeline.modality_lifecycle` is removed, with no alias.
+Its preparers moved to the kinds path and its lifecycle is gone:
+
+| Old name | New name |
+|---|---|
+| `modality_lifecycle.<Preparer>` (for example `DocumentPreparer`) | `kinds.preparers.<module>.<Class>` (for example `kinds.preparers.document.Document`) |
+| `modality_lifecycle.Preparer`, `Batch`, `Partitions` | `kinds.prepared.Preparer`, `Batch`, `Partitions` |
+| `modality_lifecycle.Extension` | `kinds.dossier.Extension` |
+| `non_tabular.UnsupportedError` | `capabilities.UnsupportedError` |
+| `Lifecycle`, `Predictor`, `Record`, `Checkpoint`, `Cancellation`, `AbortedError` | removed |
+| `Modality.declaration` | removed |
+
+`Modality.run` now returns a verified `kinds.package.Model`, which
+`kinds.package.Model.load(adapter, directory / "model", key)` loads again.
+An extension (`modalities.Bespoke`) preparer can no longer be trained:
+`Modality` refuses it with `capabilities.UnsupportedError` because no kind
+is registered for it; `Curator` still curates it. See
+changelog.d/lifecycle.md.
+
 ## Sequential estimation
 
 Breaking: in `scmle.evaluation.sequential`, `estimator.select(matrices,
-policy)` loses its `periods` argument, since `trimming="crump"` now trims
-on the first period's propensity alone; `Trimming.thresholds` therefore
-has one entry (the first period); and `estimator.compare` takes
-`(cumulative, fits)`, the fitted propensity models its sandwich variance
-needs. See changelog.d/propensity.md.
+policy)` lost its `periods` argument, since `trimming="crump"` then
+trimmed on the first period's propensity alone, with one entry in
+`Trimming.thresholds` (the first period); that rule was superseded, as
+the next paragraph says. `estimator.compare` takes `(cumulative, fits)`,
+the fitted propensity models its sandwich variance needs. See
+changelog.d/propensity.md.
+
+Breaking: `estimator.select(matrices, policy, regimes)` takes the target
+and comparator treatments, and `trimming="crump"` trims every period on
+the regimes' propensities, so `Trimming.thresholds` has one entry per
+period. The regime and contrast covariance is now
+`sandwich.jackknife(sandwich.Stack(...))`, the HC3 one-step jackknife;
+`sandwich.propagate` remains the uncorrected influence. `weighting.solve`
+and `weighting.predict` are new. See changelog.d/propensity.md.
 
 ## Training runners
 

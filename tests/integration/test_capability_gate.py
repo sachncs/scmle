@@ -8,6 +8,7 @@ import pandas
 import pytest
 
 from scmle.contracts import capabilities
+from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.models.deeplearning import networks
 import scmle.models.registry
@@ -190,7 +191,7 @@ def test_extension_only_foundation_adapter_cannot_break_auto_planning(
 def test_unimplemented_contract_dimensions_are_not_promoted():
     """Missing modality, uncertainty, and explanation paths fail closed.
 
-    Also enforces website/src/pages/docs/capabilities.astro:133.
+    Also enforces website/src/pages/docs/capabilities.astro:134.
     Also enforces website/src/pages/docs/evidence.astro:32.
     """
     registry = roster.enrol()
@@ -257,15 +258,22 @@ def test_declared_non_tabular_modality_fails_closed_before_model_fitting():
     assert board.get(ingestion.Intake).manifest.modality == "image"
 
 
-def test_file_backed_non_tabular_modality_fails_before_tabular_reader(
+def test_file_backed_text_declaration_refuses_a_pdf_before_reading(
     tmp_path,
 ):
-    """Unsupported file-backed data returns a structured boundary error.
+    """A text declaration refuses a PDF by name before any file is read.
+
+    Every declared modality now has a registered kind, so the boundary a
+    file-backed text source meets is the text kind's own refusal, not the
+    tabular reader: it names the PDF and the document modality that reads
+    one.
 
     Also enforces website/src/pages/docs/data.astro:25.
     """
-    source = tmp_path / "notes.txt"
-    source.write_text("a note\n")
+    source = tmp_path / "notes"
+    (source / "a").mkdir(parents=True)
+    (source / "a" / "one.txt").write_text("a note\n")
+    (source / "a" / "two.pdf").write_bytes(b"%PDF-1.4\n")
     spec = tasks.Config(
         data=tasks.Dataset(uri=str(source), target="label", modality="text"),
         search=tasks.Search(leaders=0),
@@ -275,17 +283,15 @@ def test_file_backed_non_tabular_modality_fails_before_tabular_reader(
     project = orchestrator.Orchestrator(spec, None)
 
     with pytest.raises(
-        capabilities.UnsupportedError,
-        match="file-backed modality has no registered ingestion adapter",
+        errors.DataError,
+        match="declare the document modality",
     ) as failure:
         stages.Ingest().execute(project.start())
 
+    assert kinds.pick(spec.data) is kinds.KINDS["text"]
     assert failure.value.details == {
-        "status": "unsupported",
-        "reason": "file-backed modality has no ingestion adapter",
-        "modality": "text",
         "uri": str(source),
-        "supported_modalities": sorted(kinds.KINDS),
+        "files": [str(source / "a" / "two.pdf")],
     }
 
 

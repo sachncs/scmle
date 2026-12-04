@@ -68,6 +68,10 @@ KILL_SIGNAL = signal.SIGTERM if WINDOWS else signal.SIGKILL  # type: ignore[attr
 BYTES_PER_GB = 1024**3
 KILOBYTES = 1024
 POLL_SECONDS = 0.1
+CLOSED = "trial window closed"
+"""How a trial refused for want of time begins its message (`Governor`)."""
+CEILING = "hard time ceiling"
+"""What a trial killed at its time limit names (`Supervisor.violation`)."""
 # Enforcement slack: a trial past its ceiling is noticed at the next poll
 # (at most POLL_SECONDS later) and then killed and joined. Kill plus join
 # measured 0.028-0.032 s over 12 kills of a spinning trial (macOS arm64,
@@ -350,7 +354,12 @@ class Supervisor:
                     )
             succeeded, value = receiver.recv()
         except EOFError as error:
-            raise TrialError("trial process died unexpectedly") from error
+            # The pipe closes as the child dies; reap it to read its code,
+            # so a kill (-9) and a crash (-11) can be told apart.
+            process.join(KILL_SECONDS)
+            raise TrialError(
+                f"trial process died (exit code {process.exitcode})"
+            ) from error
         finally:
             if process.is_alive():
                 if process.pid is not None:
@@ -405,8 +414,8 @@ class Supervisor:
         """
         if self.ceiling is not None and elapsed > self.ceiling:
             return (
-                f"trial exceeded its {self.ceiling:.1f}s hard time "
-                "ceiling and was killed"
+                f"trial exceeded its {self.ceiling:.1f}s {CEILING} "
+                "and was killed"
             )
         if self.memory is not None and process.pid is not None:
             used = residency(process.pid) / BYTES_PER_GB
@@ -583,7 +592,7 @@ class Governor:
         left = self.left("trials")
         if left < budget.START_SECONDS:
             return (
-                f"trial window closed: {max(left, 0.0):.1f} s left before "
+                f"{CLOSED}: {max(left, 0.0):.1f} s left before "
                 f"the {self.reserve.total:.1f} s reserved for the final "
                 "refit, diagnostics and packaging"
             )

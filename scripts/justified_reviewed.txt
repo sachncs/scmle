@@ -31,7 +31,6 @@ scmle/serving/modality.py ModalitySampleDecoder lone-interface test double, in _
 scmle/serving/server/web.py Observer lone-interface test doubles in test_service_signals
 scmle/models/deeplearning/jepa_engine.py load_state_dict passthrough mirrors the torch module interface the engines call
 scmle/models/ensembles.py predict_proba passthrough public API or scikit-learn estimator interface
-scmle/pipeline/modality_lifecycle/curators.py remarks getter adapter hook documented on the website extensions page
 scmle/rehearsal/faults/catalogue.py run_all passthrough shown in docs/OPERATIONS.md and the website observability page
 scmle/runners/base/runner.py Runner lone-interface local.Runner implements it; pinned in the public API
 scmle/preparation/synthesis.py Synthesizer lone-interface Copula and a test double; documented in docs/ARCHITECTURE.md
@@ -41,7 +40,6 @@ scmle/runtime/logs.py degrade single-use the logging convention's one entry poin
 scmle/api/erasure/steps.py read passthrough implements Table.read for Parquet; the erasure steps read every table through the Table interface
 scmle/pipeline/engine.py Regulator lone-interface names what the engine needs of a thread cap; limits.Governor satisfies it on both the run context and the modality lifecycle board, which the name-based check does not see
 scmle/pipeline/engine.py Board lone-interface names what the engine needs of a run context; Context and modality_lifecycle.state.Board both satisfy it, which the name-based check does not see
-scmle/pipeline/modality_lifecycle/state.py summary getter implements products.Product.summary, which the checkpoint digests; a Proof's summary is its evidence
 scmle/pipeline/services.py Random lone-method the run's randomness service, an object on Services so a test can replace it (the services module docstring), as Clock is
 scmle/pipeline/services.py generator passthrough the one method of the replaceable Random service; it keys every stream by seed, component and index
 scmle/pipeline/context.py require passthrough kept while about 40 stage, search and test modules still call it on the context; products.require is the definition, and this goes with context.py once they read products by type

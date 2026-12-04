@@ -386,7 +386,7 @@ def test_warehouse_connector_reads_bounded_batches_through_injected_engine(
 def test_warehouse_connector_retries_and_rejects_invalid_callback_rows(frame):
     """Engine failures retry, while unsafe callback results fail closed.
 
-    Also enforces website/src/pages/docs/api.astro:131.
+    Also enforces website/src/pages/docs/api.astro:135.
     """
     attempts = []
 

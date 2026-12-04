@@ -93,7 +93,7 @@ def test_a_complete_release_is_certified_and_the_record_verifies(
     # Enforces docs/CLI.md:242.
     # Enforces docs/GLOSSARY.md:698.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:21.
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:828.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:829.
     # Enforces website/src/learn/glossary.html:349.
     # Enforces website/src/learn/when-things-go-wrong.html:10.
     # Enforces website/src/learn/when-things-go-wrong.html:367.
@@ -240,7 +240,7 @@ def test_production_with_the_staging_record_is_certified(release, capsys):
 def test_live_writes_results_and_fails_when_a_check_fails(
     release, monkeypatch, capsys
 ):
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:811.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:812.
     # Enforces website/src/learn/when-things-go-wrong.html:363.
     root, ignored, digest = release
     (root / "token").write_text("good-token\n", encoding="utf-8")

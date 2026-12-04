@@ -137,7 +137,7 @@ SEEDED = {
 
 @pytest.mark.parametrize("name", sorted(SEEDED))
 def test_each_seeded_live_failure_fails_its_check_only(name):
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:811.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:812.
     # Enforces website/src/learn/when-things-go-wrong.html:363.
     document, failing = SEEDED[name]
     results = named(support_release.run_live(document))
@@ -311,7 +311,7 @@ SCAN_FAILURES = {
 @pytest.mark.parametrize("name", sorted(SCAN_FAILURES))
 def test_missing_or_failed_pre_deploy_evidence_is_refused(name):
     # Enforces docs/DECISIONS.md:201.
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:794.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:795.
     # Enforces website/src/learn/decisions.html:73.
     # Enforces website/src/learn/when-things-go-wrong.html:356-357.
     changes, expected = SCAN_FAILURES[name]

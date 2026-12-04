@@ -6,10 +6,10 @@
   "modality": "document",
   "built": "experimental_lifecycle",
   "evidence_in_repo": [
-    "scmle/pipeline/modality_lifecycle/preparers/document.py",
+    "scmle/pipeline/kinds/preparers/document.py",
     "scmle/data/modalities/document",
     "scmle/models/documents/",
-    "tests/unit/test_modality_lifecycle.py"
+    "tests/unit/test_preparer_evidence.py"
   ],
   "deployment_requirement": {
     "statement": "A document type, a decision that rests on it and the cost of a wrong reading, declared by its owner.",

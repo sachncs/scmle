@@ -91,7 +91,7 @@ def summarize_run(run_dir: pathlib.Path) -> dict[str, Any]:
         "seconds_events": round(elapsed, 2),
         "fraction_used": round(elapsed / budget, 3),
         "trials": {status: counts.get(status, 0) for status in STATUSES},
-        "fit_seconds": round(float(board["fit"].sum()), 2),
+        "fit_seconds": round(float(board["seconds"].sum()), 2),
         "skipped_stages": [
             {"event": e["kind"], "reason": e["data"].get("reason", "")}
             for e in events

@@ -39,7 +39,7 @@ def test_block_stops_a_flagged_column_even_with_a_stale_certificate(
 ):
     # Enforces docs/ARCHITECTURE.md:165.
     # Enforces docs/API_STABILITY.md:54 and docs/ARTIFACTS.md:34.
-    # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:156.
+    # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:164.
     # Enforces website/src/learn/what-scmle-cannot-do.html:36-37.
     # Enforces website/src/pages/docs/api-stability.astro:64.
     # Enforces website/src/pages/docs/artifacts.astro:15.

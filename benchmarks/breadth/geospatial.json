@@ -7,7 +7,7 @@
   "built": "experimental_lifecycle",
   "evidence_in_repo": [
     "scmle/data/modalities/geospatial",
-    "tests/unit/test_modality_lifecycle.py"
+    "tests/unit/test_preparer_evidence.py"
   ],
   "deployment_requirement": {
     "statement": "A region, a decision that rests on a spatial prediction and a tolerance, declared by its owner.",

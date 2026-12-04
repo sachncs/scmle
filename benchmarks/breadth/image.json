@@ -9,7 +9,7 @@
     "scmle/models/images/",
     "scmle/data/modalities/image",
     "tests/unit/test_media_modalities.py",
-    "tests/unit/test_modality_lifecycle.py"
+    "tests/unit/test_preparer_evidence.py"
   ],
   "deployment_requirement": {
     "statement": "An image source, a decision that rests on its label and the cost of an error, declared by the owner.",

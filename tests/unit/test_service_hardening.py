@@ -238,7 +238,7 @@ def test_trusted_is_refused_in_production_everywhere(
 ):
     # Enforces docs/CLI.md:266.
     # Enforces docs/GLOSSARY.md:612.
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:463.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:464.
     # Enforces website/src/learn/glossary.html:306.
     # Enforces website/src/learn/when-things-go-wrong.html:198.
     # Enforces website/src/pages/docs/cli.astro:144.

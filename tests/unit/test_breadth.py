@@ -191,7 +191,7 @@ def test_an_extension_adapter_never_inherits_supported():
 
 
 def test_only_the_contract_module_can_name_a_supported_modality():
-    # Enforces docs/BREADTH.md:50.
+    # Enforces docs/BREADTH.md:54.
     # Enforces website/src/pages/docs/migrations.astro:25.
     # Enforces website/src/learn/breadth.html:27.
     named = []

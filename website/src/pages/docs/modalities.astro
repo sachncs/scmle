@@ -64,25 +64,24 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   </div>
 
   <h2>Use the typed manifest as the hand-off</h2>
-  <p>The manifest is the boundary between raw material and an experimental lifecycle. It binds the exact snapshot to the modality, task, owner, label lineage, privacy policy, and content hash. It does not guess missing governance information. The first lines build a small labelled document corpus for the manifest to bind.</p>
-  <pre><code class="language-python">{`from scmle.contracts.data import Passport, Confidentiality, Origin
+  <p>The manifest is the boundary between raw material and an experimental modality run. It binds the exact snapshot to the modality, task, owner, label lineage, privacy policy, and content hash. It does not guess missing governance information. The first lines build a small labelled document corpus for the manifest to bind.</p>
+  <pre><code class="language-python">{`from scmle.api.project import Modality
+from scmle.contracts.data import Passport, Confidentiality, Origin
 from scmle.data.modalities.document import Dataset, Sample
-from scmle.pipeline.modality_lifecycle import DocumentPreparer, Lifecycle
+from scmle.pipeline.kinds.preparers.document import Document
 
 dataset = Dataset(
     tuple(
         Sample(
-            document_id=f"case-{index}",
+            identifier=f"case-{index}",
             content=("approved claim " if index % 2 else "denied claim ")
-            * (index + 2),
+            * ((index % 5) + (12 if index % 2 else 2)),
             label="approved" if index % 2 else "denied",
         )
-        for index in range(12)
+        for index in range(80)
     )
 )
-adapter = DocumentPreparer(dataset)
-lifecycle = Lifecycle()
-package_path = "runs/documents/model"
+adapter = Document(dataset)
 signing_key = "load-this-from-your-secret-manager"
 
 manifest = Passport(
@@ -91,7 +90,7 @@ manifest = Passport(
     modality="document",
     task="binary_classification",
     samples=len(dataset.samples),
-    digests={"content": dataset.content_hash},
+    digests={"content": dataset.digest},
     source=Origin(
         owner="records-team",
         acquisition="approved export",
@@ -106,8 +105,14 @@ manifest = Passport(
     ),
 )
 
-report = lifecycle.run(adapter, package_path, signing_key, manifest=manifest)`}</code></pre>
-  <p>If the adapter, sample count, content hash, or declared modality does not agree with the manifest, the lifecycle fails before modelling. That failure is valuable: it prevents a valid-looking model from being attached to the wrong source.</p>
+model = Modality(
+    adapter,
+    signing_key,
+    experimental_opt_in=True,
+    directory="runs/documents",
+    manifest=manifest,
+).run()`}</code></pre>
+  <p>If the adapter, sample count, content hash, or declared modality does not agree with the manifest, <code>Modality</code> fails before modelling. That failure is valuable: it prevents a valid-looking model from being attached to the wrong source.</p>
 
   <h2>Read the evidence, not only the score</h2>
   <figure class="diagram">
@@ -125,7 +130,7 @@ report = lifecycle.run(adapter, package_path, signing_key, manifest=manifest)`}<
   <h2>Experimental versus supported</h2>
   <div class="split-cards">
     <div class="mini-card"><span class="mini-label">SUPPORTED BETA</span><h3>Tabular library path</h3><p>The release boundary is explicit: declared tabular inputs, stable project and bundle contracts, release evaluation, portable evidence, verification, and the local reliability gates recorded in the release plan.</p><p class="note">A supported claim needs the full gate set, not only a passing model test.</p></div>
-    <div class="mini-card"><span class="mini-label">EXPERIMENTAL</span><h3>Modality lifecycles</h3><p>The older lifecycle adapters for documents, images, audio, video, graphs, and geospatial data have bounded curation and baseline lifecycle evidence. They still require domain-specific representation, independent explanation fidelity, reference serving, external fault evidence, and review before production support. The data kinds on the shared stages, below, are a separate path and are experimental too.</p><p class="note">Experimental means useful for extension work, not safe to market as a supported feature.</p></div>
+    <div class="mini-card"><span class="mini-label">EXPERIMENTAL</span><h3>Modality preparers</h3><p>The in-memory preparers for documents, images, audio, video, graphs, and geospatial data (<code>scmle.pipeline.kinds.preparers</code>) train through <code>Modality</code> on the shared engine under their kind's experimental records and seal a signed package. They still require domain-specific representation, independent explanation fidelity, reference serving, external fault evidence, and review before production support. The file-backed data kinds on the shared stages, below, are experimental too.</p><p class="note">Experimental means useful for extension work, not safe to market as a supported feature.</p></div>
   </div>
 
   <h2>Contributor checklist</h2>

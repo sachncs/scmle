@@ -58,7 +58,7 @@ def test_tampering_with_any_byte_fails_verification(tmp_path, offset):
 
 def test_editing_a_field_without_resigning_fails(tmp_path):
     # Enforces docs/READING_RESULTS.md:300.
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:399.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:400.
     # Enforces website/src/learn/reading-results.html:160.
     # Enforces website/src/learn/when-things-go-wrong.html:179.
     path = tmp_path / "analysis_charter.json"
@@ -71,7 +71,7 @@ def test_editing_a_field_without_resigning_fails(tmp_path):
 
 
 def test_an_amendment_may_only_tighten_the_budget():
-    # Enforces docs/WHEN_THINGS_GO_WRONG.md:409.
+    # Enforces docs/WHEN_THINGS_GO_WRONG.md:410.
     # Enforces website/src/learn/when-things-go-wrong.html:183-184.
     base = make_charter()
     tighter = make_charter(quota=5)

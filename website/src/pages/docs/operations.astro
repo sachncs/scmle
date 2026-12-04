@@ -237,13 +237,14 @@ print(registry.resolve("customers").version)`}</code></pre>
 
   <h2>Deployment boundary</h2>
   <p>The built-in HTTP adapter is a reference server. Put it behind an authenticating gateway with TLS, request policy, logs, and operational ownership.</p>
-  <p>For experimental modalities, <code>modality.Service</code> has the same deliberate boundary: it serves only a verified <code>Predictor</code> and a caller-owned <code>Decoder</code>. The decoder is where transport-specific limits, privacy checks, codec policy, and raw-payload provenance belong.</p>
+  <p>For experimental modalities, <code>modality.Service</code> has the same deliberate boundary: it serves only a verified <code>kinds.package.Model</code> and a caller-owned <code>Decoder</code>. The decoder is where transport-specific limits, privacy checks, codec policy, and raw-payload provenance belong.</p>
   <p>A complete example, with a small document package and a decoder for <code>&#123;&quot;samples&quot;: [&#123;&quot;document_id&quot;: ..., &quot;content&quot;: ...&#125;]&#125;</code>:</p>
   <pre><code class="language-python">{`import json
 import urllib.request
 
+from scmle.api.project import Modality
 from scmle.data.modalities import document
-from scmle.pipeline import modality_lifecycle
+from scmle.pipeline.kinds.preparers.document import Document
 from scmle.serving.modality import Decoder, Service
 
 
@@ -253,7 +254,7 @@ class Documents(Decoder):
     def decode(self, payload):
         return tuple(
             document.Sample(
-                document_id=str(record["document_id"]),
+                identifier=str(record["document_id"]),
                 content=str(record["content"]),
                 label="unknown",
             )
@@ -266,19 +267,17 @@ class Documents(Decoder):
 
 samples = tuple(
     document.Sample(
-        document_id=f"document-{index}",
-        content=("alpha " if index % 2 else "beta ") * (index + 2),
+        identifier=f"document-{index}",
+        content=("alpha " if index % 2 else "beta ")
+        * ((index % 5) + (12 if index % 2 else 2)),
         label="alpha" if index % 2 else "beta",
     )
-    for index in range(12)
+    for index in range(80)
 )
-reference = modality_lifecycle.DocumentPreparer(document.Dataset(samples))
-report = modality_lifecycle.Lifecycle().run(
-    reference, "package", signing_key="serving-key"
-)
-predictor = modality_lifecycle.Predictor.from_package(
-    reference, report.package.path, "serving-key"
-)
+reference = Document(document.Dataset(samples))
+predictor = Modality(
+    reference, "serving-key", experimental_opt_in=True, directory="package"
+).run()
 decoder = Documents()
 
 server = Service(
