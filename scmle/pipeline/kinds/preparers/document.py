@@ -11,9 +11,8 @@ from scmle.contracts import errors
 from scmle.contracts import modalities
 from scmle.data.modalities import document
 from scmle.models import documents
-from scmle.pipeline.modality_lifecycle import containers
-from scmle.pipeline.modality_lifecycle import curators
-from scmle.pipeline.modality_lifecycle import scoring
+from scmle.pipeline.kinds import prepared
+from scmle.pipeline.kinds.preparers import scoring
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -21,7 +20,7 @@ if TYPE_CHECKING:
     from sklearn.linear_model import LogisticRegression
 
 
-class Document(curators.Preparer):
+class Document(prepared.Preparer):
     """Adapter for UTF-8, Markdown, and caller-decoded document samples.
 
     Attributes:
@@ -56,7 +55,7 @@ class Document(curators.Preparer):
         """
         return self.dataset.curate()
 
-    def split(self, seed: int) -> containers.Partitions:
+    def split(self, seed: int) -> prepared.Partitions:
         """Splits by document identity to prevent chunk leakage.
 
         Args:
@@ -67,7 +66,7 @@ class Document(curators.Preparer):
             of each under `groups`.
         """
         result = self.dataset.split(seed=seed)
-        return containers.Partitions(
+        return prepared.Partitions(
             result.train,
             result.validation,
             result.test,
@@ -84,7 +83,7 @@ class Document(curators.Preparer):
             },
         )
 
-    def features(self, samples: Sequence[document.Sample]) -> containers.Batch:
+    def features(self, samples: Sequence[document.Sample]) -> prepared.Batch:
         """Prepares bounded lexical features without using labels.
 
         Args:
@@ -102,7 +101,7 @@ class Document(curators.Preparer):
             ],
             dtype=numpy.float64,
         )
-        return containers.Batch(
+        return prepared.Batch(
             tuple(self.sample(sample) for sample in samples),
             ("character_count", "token_count"),
             rows,
@@ -268,7 +267,7 @@ class Document(curators.Preparer):
             ],
         }
 
-    def monitor(self, observed: curators.Preparer) -> dict[str, object]:
+    def monitor(self, observed: prepared.Preparer) -> dict[str, object]:
         """Builds the document profile drift report.
 
         Args:

@@ -12,8 +12,7 @@ from scmle.contracts import errors
 from scmle.contracts import modalities
 from scmle.data.modalities import curation
 from scmle.data.modalities import video
-from scmle.pipeline.modality_lifecycle import containers
-from scmle.pipeline.modality_lifecycle import curators
+from scmle.pipeline.kinds import prepared
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -59,7 +58,7 @@ class Blank(TypedDict):
     score_delta_from_full: float
 
 
-class Footage(curators.Preparer):
+class Footage(prepared.Preparer):
     """Adapter for probed video metadata or an explicit frame decoder.
 
     Attributes:
@@ -122,7 +121,7 @@ class Footage(curators.Preparer):
         """
         return self.dataset.curate()
 
-    def split(self, seed: int) -> containers.Partitions:
+    def split(self, seed: int) -> prepared.Partitions:
         """Splits by subject/session/camera group, or by time with a cutoff.
 
         Args:
@@ -134,7 +133,7 @@ class Footage(curators.Preparer):
         """
         if self.cutoff is not None:
             temporal_result = self.dataset.cutover(self.cutoff)
-            return containers.Partitions(
+            return prepared.Partitions(
                 temporal_result.train,
                 (),
                 temporal_result.future,
@@ -145,14 +144,14 @@ class Footage(curators.Preparer):
                 },
             )
         group_result = self.dataset.split(seed=seed)
-        return containers.Partitions(
+        return prepared.Partitions(
             group_result.train,
             group_result.validation,
             group_result.test,
             group_result.cohorts(),
         )
 
-    def features(self, samples: Sequence[video.Sample]) -> containers.Batch:
+    def features(self, samples: Sequence[video.Sample]) -> prepared.Batch:
         """Prepares metadata or explicitly decoded temporal features.
 
         Args:
@@ -163,7 +162,7 @@ class Footage(curators.Preparer):
             frame statistics if a decoder is set, otherwise container metadata.
         """
         dataset = video.Dataset(tuple(samples))
-        prepared = (
+        extracted = (
             dataset.summarize(
                 self.decoder,
                 max_frames=self.frames,
@@ -172,8 +171,8 @@ class Footage(curators.Preparer):
             if self.decoder is not None
             else dataset.numerize()
         )
-        return containers.Batch(
-            tuple(prepared.sources), prepared.names, prepared.materialize()
+        return prepared.Batch(
+            tuple(extracted.sources), extracted.names, extracted.materialize()
         )
 
     def sample(self, sample: video.Sample) -> str:
@@ -198,7 +197,7 @@ class Footage(curators.Preparer):
         """
         return sample.label
 
-    def monitor(self, observed: curators.Preparer) -> dict[str, object]:
+    def monitor(self, observed: prepared.Preparer) -> dict[str, object]:
         """Builds curation identity and metadata drift evidence.
 
         Args:
@@ -215,7 +214,7 @@ class Footage(curators.Preparer):
             raise errors.KindError("observed adapter must be a Footage")
         reference = self.dataset.curate()
         current = observed.dataset.curate()
-        return curators.drift(reference, current)
+        return prepared.drift(reference, current)
 
     def remarks(self) -> tuple[str, ...]:
         """Describes video lifecycle limits.
@@ -265,14 +264,14 @@ class Footage(curators.Preparer):
         if not isinstance(sample, video.Sample):
             raise errors.KindError("sample must be a Sample")
         if self.decoder is None:
-            return curators.unavailable(
+            return prepared.unavailable(
                 "temporal_frame_statistics_occlusion",
                 "an explicit frame decoder is required",
             )
-        prepared = self.features((sample,))
+        extracted = self.features((sample,))
         frame_indices = self.dataset.stride(sample, self.frames)
         full_score, terms = occlusion(
-            sample, model, prepared.values[0], frame_indices
+            sample, model, extracted.values[0], frame_indices
         )
         raw_windows = self.blank(sample, model, full_score)
         return {
@@ -304,7 +303,7 @@ class Footage(curators.Preparer):
             "not_available" if no frame decoder is set.
         """
         if self.decoder is None:
-            return curators.unavailable(
+            return prepared.unavailable(
                 "raw_video_frame_occlusion",
                 "an explicit frame decoder is required",
             )
@@ -421,12 +420,12 @@ def frames(
                 return numpy.zeros_like(frame)
             return frame
 
-        prepared = video.Dataset((sample,)).summarize(
+        extracted = video.Dataset((sample,)).summarize(
             blackout,
             max_frames=preparer.frames,
             max_frame_pixels=preparer.pixels,
         )
-        values = prepared.materialize()[0]
+        values = extracted.materialize()[0]
         score = float(
             numpy.asarray(model.decision_function(values[None])).reshape(-1)[0]
         )

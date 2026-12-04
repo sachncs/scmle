@@ -29,10 +29,10 @@ from scmle.data.modalities.geospatial import tables
 from scmle.data.readers import tabular
 from scmle.data.splitting import splitters
 from scmle.pipeline import kinds
-from scmle.pipeline import modality_lifecycle
 from scmle.pipeline import profiler
 from scmle.pipeline.kinds import geospatial
 from scmle.pipeline.kinds import rows
+import scmle.pipeline.kinds.preparers.geospatial
 
 
 def feature(geometry, identifier=None, **properties):
@@ -455,7 +455,7 @@ def test_the_lifecycle_preparer_derives_its_block_side_by_default():
             zip(points, values, strict=True)
         )
     )
-    preparer = modality_lifecycle.Geospatial(
+    preparer = scmle.pipeline.kinds.preparers.geospatial.Geospatial(
         dataset.Dataset(marks, crs="EPSG:3857")
     )
     assert preparer.side > 1.0

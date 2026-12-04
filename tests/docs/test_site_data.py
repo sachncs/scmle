@@ -2,11 +2,12 @@
 
 import pytest
 
+from scmle.api import project
 from scmle.contracts import data
-from scmle.contracts import modalities
-from scmle.pipeline import modality_lifecycle
-from tests.unit.test_modality_lifecycle import document_adapter
-from tests.unit.test_modality_lifecycle import image_adapter
+from scmle.contracts import errors
+from tests.unit.test_preparer_evidence import document_adapter
+from tests.unit.test_preparer_evidence import explained
+from tests.unit.test_preparer_evidence import image_adapter
 
 
 def passport(adapter, **changes):
@@ -41,41 +42,36 @@ def passport(adapter, **changes):
         ({"samples": 1}, "sample_count must match"),
     ],
 )
-def test_the_lifecycle_refuses_a_manifest_that_does_not_match_the_adapter(
+def test_a_modality_run_refuses_a_manifest_that_does_not_match_the_adapter(
     tmp_path, changes, message
 ):
     """A mismatched manifest stops the run before any package is written.
 
     Also enforces website/src/pages/docs/data.astro:199.
-    Also enforces website/src/pages/docs/extensions.astro:152.
+    Also enforces website/src/pages/docs/extensions.astro:155.
     """
     adapter = document_adapter()
-    target = tmp_path / "package"
-    with pytest.raises(ValueError, match=message):
-        modality_lifecycle.Lifecycle().run(
-            adapter,
-            target,
-            signing_key="test-signing-key",
-            manifest=passport(adapter, **changes),
-        )
-    assert not target.exists()
+    run = project.Modality(
+        adapter,
+        "test-signing-key",
+        experimental_opt_in=True,
+        directory=tmp_path,
+        manifest=passport(adapter, **changes),
+    )
+    with pytest.raises(errors.InputError, match=message):
+        run.run()
+    assert not run.destination.exists()
+    assert not (tmp_path / "engine").exists()
 
 
-def test_image_evidence_says_it_is_not_saliency_or_localization(tmp_path):
+def test_image_evidence_says_it_is_not_saliency_or_localization():
     """The image baseline states that it is neither saliency nor location.
 
-    Also enforces website/src/pages/docs/data.astro:342.
-    Also enforces website/src/pages/docs/modalities.astro:138.
-    Also enforces website/src/pages/docs/modalities.astro:123.
+    Also enforces website/src/pages/docs/data.astro:348.
+    Also enforces website/src/pages/docs/modalities.astro:143.
+    Also enforces website/src/pages/docs/modalities.astro:128.
     """
-    report = modality_lifecycle.Lifecycle().run(
-        image_adapter(),
-        tmp_path / "image-package",
-        signing_key="test-signing-key",
-    )
-    evidence = {item.stage: item.evidence for item in report.evidence}[
-        modalities.Phase.MODEL_EXPLAINABILITY
-    ]
-    limits = " ".join(evidence["modality_specific"]["limitations"])
+    local = explained(image_adapter())
+    limits = " ".join(local["limitations"])
     assert "not object localization or validated saliency" in limits
-    assert evidence["modality_specific"]["feature_space_only"] is True
+    assert local["feature_space_only"] is True

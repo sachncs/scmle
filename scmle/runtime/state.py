@@ -3,9 +3,8 @@
 A `Machine` holds one state and a table, given as data, of the states each
 state may move to; a state with no entry or an empty one is terminal. The
 tabular run (`TABLE`, through `Tracker`, which emits an event per
-transition), the modality lifecycle (`modality_lifecycle.state.TABLE`) and
-the workflow executor (`workflow.executor.status.TABLE`) are three tables
-on this one machine; `chain` builds the forward tables.
+transition) and the workflow executor (`workflow.executor.status.TABLE`)
+are two tables on this one machine; `chain` builds the forward tables.
 """
 
 from collections.abc import Hashable

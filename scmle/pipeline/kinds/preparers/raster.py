@@ -14,10 +14,8 @@ from scmle.contracts import errors
 from scmle.contracts import modalities
 from scmle.data.modalities import curation
 from scmle.data.modalities import geospatial
-from scmle.pipeline.modality_lifecycle import constants
-from scmle.pipeline.modality_lifecycle import containers
-from scmle.pipeline.modality_lifecycle import curators
-from scmle.pipeline.modality_lifecycle import scoring
+from scmle.pipeline.kinds import prepared
+from scmle.pipeline.kinds.preparers import scoring
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -25,6 +23,12 @@ if TYPE_CHECKING:
 
     from sklearn.linear_model import LogisticRegression
 
+
+MATRIX = 2
+"""Rank of a single-band pixel window (rows by columns)."""
+
+CHANNELED = 3
+"""Rank of a multi-band pixel window (rows by columns by bands)."""
 
 METADATA_LIMITATIONS = (
     "Metadata-only rasters cannot produce pixel-region evidence.",
@@ -115,17 +119,14 @@ def summary(pixels: numpy.ndarray, band_count: int) -> tuple[float, ...]:
             declared band count.
     """
     values = numpy.asarray(pixels)
-    if values.ndim == constants.MATRIX_RANK:
+    if values.ndim == MATRIX:
         if band_count != 1:
             raise geospatial.GeometryError(
                 "single-band decoded pixels must declare one band",
                 {"code": "pixel_band_mismatch"},
             )
         channels = values[:, :, None]
-    elif (
-        values.ndim == constants.CHANNELED_PIXEL_RANK
-        and values.shape[2] == band_count
-    ):
+    elif values.ndim == CHANNELED and values.shape[2] == band_count:
         channels = values
     else:
         raise geospatial.GeometryError(
@@ -144,7 +145,7 @@ def summary(pixels: numpy.ndarray, band_count: int) -> tuple[float, ...]:
     )
 
 
-class Imagery(curators.Preparer):
+class Imagery(prepared.Preparer):
     """Adapter for labelled raster metadata or bounded decoded pixels.
 
     Attributes:
@@ -230,7 +231,7 @@ class Imagery(curators.Preparer):
             findings=quality_findings,
         )
 
-    def split(self, seed: int) -> containers.Partitions:
+    def split(self, seed: int) -> prepared.Partitions:
         """Splits by source identity because the core lacks raster decoding.
 
         Args:
@@ -243,7 +244,7 @@ class Imagery(curators.Preparer):
         """
         return partition(self.dataset, seed)
 
-    def features(self, samples: Sequence[geospatial.Tile]) -> containers.Batch:
+    def features(self, samples: Sequence[geospatial.Tile]) -> prepared.Batch:
         """Prepares raster metadata or bounded decoded pixel features.
 
         Args:
@@ -273,7 +274,7 @@ class Imagery(curators.Preparer):
         for sample in samples:
             pixels = sample.decode(self.decoder, max_pixels=self.pixels)
             rows.append(self.summarise(pixels, band_count))
-        return containers.Batch(
+        return prepared.Batch(
             tuple(sample.source for sample in samples),
             names,
             numpy.asarray(rows, dtype=numpy.float64),
@@ -393,7 +394,7 @@ class Imagery(curators.Preparer):
             "limitations": list(OCCLUSION_LIMITATIONS),
         }
 
-    def monitor(self, observed: curators.Preparer) -> dict[str, object]:
+    def monitor(self, observed: prepared.Preparer) -> dict[str, object]:
         """Builds raster profile drift evidence.
 
         Args:
@@ -623,7 +624,7 @@ def flaws(preparer: Imagery, profile: Survey) -> tuple[data.Finding, ...]:
 
 def partition(
     samples: tuple[geospatial.Tile, ...], seed: int
-) -> containers.Partitions:
+) -> prepared.Partitions:
     """Splits rasters at random by source identity.
 
     Args:
@@ -657,7 +658,7 @@ def partition(
     test = tuple(
         sample for index, sample in enumerate(samples) if index in test_indices
     )
-    return containers.Partitions(
+    return prepared.Partitions(
         train,
         validation,
         test,
@@ -669,7 +670,7 @@ def partition(
     )
 
 
-def metadata(samples: Sequence[geospatial.Tile]) -> containers.Batch:
+def metadata(samples: Sequence[geospatial.Tile]) -> prepared.Batch:
     """Prepares raster metadata features without decoding pixels.
 
     Args:
@@ -692,7 +693,7 @@ def metadata(samples: Sequence[geospatial.Tile]) -> containers.Batch:
                 *transform[:6],
             )
         )
-    return containers.Batch(
+    return prepared.Batch(
         tuple(sample.source for sample in samples),
         METADATA_FEATURES,
         numpy.asarray(rows),
@@ -730,7 +731,7 @@ def regions(
             end_row = min(row + row_step, height)
             end_column = min(column + column_step, width)
             masked_pixels = pixels.copy()
-            if masked_pixels.ndim == constants.MATRIX_RANK:
+            if masked_pixels.ndim == MATRIX:
                 masked_pixels[row:end_row, column:end_column] = 0.0
             else:
                 masked_pixels[row:end_row, column:end_column, :] = 0.0

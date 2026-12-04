@@ -85,6 +85,21 @@ STORED = {
     ("contracts/data/profiles.py Portrait", "dataset_statistics"): "dataset",
 }
 """Rest rows whose field was written under another old key."""
+RETIRED = frozenset(
+    {
+        "models/modality_lifecycle/checkpoints.py Checkpoint",
+        "models/modality_lifecycle/reporting.py Record",
+        "pipeline/modality_lifecycle/containers.py Package",
+        "pipeline/modality_lifecycle/steps.py evaluation",
+    }
+)
+"""Kinds scmle neither writes nor reads any more.
+
+The bounded modality lifecycle wrote them: its signed recovery checkpoint,
+its report (with the evaluation stage record) and its package identity.
+The lifecycle was deleted (plan item 1.J) and a modality run now writes an
+engine run and a `kinds.package` record, so no migration of these is kept.
+"""
 
 PREFACE = """\
 # Stored record keys
@@ -96,8 +111,8 @@ and evaluation members). Each name became one word or a nested object:
 `data_hash` is now `digests.data`, `row_count` is now `rows`, `run_id` is
 `identifier` on the record that is the run and `run` on a record that
 refers to a run. Every renamed record kind has a higher `schema_version`,
-except the few that carry none (a trial checkpoint, the stage records of a
-lifecycle report): scmle tells their two layouts apart by the keys. The
+except the few that carry none (a trial checkpoint): scmle tells their two
+layouts apart by the keys. The
 write-only records (detector certificates, framing and ingest reports,
 robustness and causal reports, decision reports, capability, modality,
 observability and performance contracts, release policies and explanation
@@ -109,7 +124,11 @@ records) were renamed in a second pass and are listed here too.
 folder written by an older scmle loads without any change. Hashes and
 signatures that were anchored at version 1 (the charter hash, the custody
 seal, the ledger chains, HMAC-signed records) are checked on the stored
-bytes before the migration, so old seals keep verifying.
+bytes before the migration, so old seals keep verifying. The one
+exception is the bounded modality lifecycle's checkpoint, report and
+package (`modality_lifecycle.json`, `model/manifest.json`), which scmle no
+longer reads: a modality run now trains on the shared engine and writes a
+`modality_package.json` record, so retrain to serve such a model.
 
 **Update your own scripts** if they read these files directly
 (with `json.load`, `jq`, a dashboard query or a notebook). For each key you
@@ -265,7 +284,9 @@ def main(arguments: list[str]) -> int:
                 kinds.setdefault(kind, {}).update(keys)
             sources.append("plan/stage_b/phase5_vocabulary_rest.md")
         document: dict[str, object] = {"source": ", ".join(sources)}
-        document["kinds"] = kinds
+        document["kinds"] = {
+            kind: keys for kind, keys in kinds.items() if kind not in RETIRED
+        }
         TABLE.write_text(
             json.dumps(document, indent=2) + "\n", encoding="utf-8"
         )

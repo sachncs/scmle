@@ -1,24 +1,38 @@
-"""Tests for the public non-tabular lifecycle project surface."""
+"""Tests for the public non-tabular project surface on the kinds path.
+
+`project.Modality` trains an in-memory preparer's rows on the shared engine
+and seals a signed `kinds.package` it loads back verified; `Curator` signs
+curation without modelling.
+"""
 
 import hashlib
 import json
-import pathlib
 from pathlib import Path
 from typing import cast
 
 import pytest
 
 import scmle.api.project
+from scmle.contracts import capabilities
+from scmle.contracts import errors
 from scmle.contracts import modalities
 from scmle.data.modalities import curation
 from scmle.data.modalities import document
-from scmle.pipeline import modality_lifecycle
+from scmle.pipeline import kinds
 from scmle.pipeline.kinds import dossier
-import scmle.pipeline.modality_lifecycle
+from scmle.pipeline.kinds import package
+from scmle.pipeline.kinds import prepared
+import scmle.pipeline.kinds.preparers.document
+
+KEY = "test-signing-key"
+BUDGET = 300
+"""Engine seconds of a test run: preparation alone took 64 to 90 s on a
+shared, loaded machine, and the engine refuses a budget that leaves no trial
+window, so the run gets room for that load rather than the 60 s default."""
 
 
-def text_adapter() -> modality_lifecycle.Plaintext:
-    """Build a small labelled text corpus for the public API test."""
+def text_adapter() -> scmle.pipeline.kinds.preparers.document.Plaintext:
+    """Build a small labelled text corpus with no duplicate text."""
     samples = tuple(
         document.Sample(
             identifier=f"text-{index}",
@@ -28,88 +42,101 @@ def text_adapter() -> modality_lifecycle.Plaintext:
         )
         for index in range(12)
     )
-    return modality_lifecycle.Plaintext(document.Dataset(samples))
+    return scmle.pipeline.kinds.preparers.document.Plaintext(
+        document.Dataset(samples)
+    )
 
 
-class ExtensionTextAdapter(modality_lifecycle.Plaintext):
+def corpus(size: int) -> scmle.pipeline.kinds.preparers.document.Plaintext:
+    """Build a labelled text corpus whose classes differ clearly in length."""
+    samples = tuple(
+        document.Sample(
+            identifier=f"text-{index}",
+            content=("alpha signal " if index % 2 else "beta signal ")
+            * ((index % 5) + (12 if index % 2 else 2)),
+            label="alpha" if index % 2 else "beta",
+        )
+        for index in range(size)
+    )
+    return scmle.pipeline.kinds.preparers.document.Plaintext(
+        document.Dataset(samples)
+    )
+
+
+class ExtensionTextAdapter(scmle.pipeline.kinds.preparers.document.Plaintext):
     """Test caller-owned adapter for a dataset family outside core enums."""
 
     modality = modalities.Bespoke("acme/point-cloud")
 
 
-def test_modality_project_runs_and_persists_all_stages(tmp_path):
-    """The public project surface preserves the complete lifecycle contract."""
-    # Enforces docs/BREADTH.md:50.
+@pytest.fixture(scope="module")
+def ran(tmp_path_factory):
+    """One opted-in text run on the shared engine, sealed and loaded."""
+    root = tmp_path_factory.mktemp("modality")
     project = scmle.api.project.Modality(
-        text_adapter(),
-        "test-signing-key",
-        experimental_opt_in=True,
-        directory=tmp_path / "run",
+        corpus(80), KEY, experimental_opt_in=True, directory=root
     )
-
-    report = project.run()
-
-    assert report.modality == "text"
-    assert len(report.evidence) == 15
-    assert project.declaration().status.value == "experimental"
-    assert (tmp_path / "run" / "model" / "manifest.json").is_file()
-    assert (tmp_path / "run" / "modality_lifecycle.json").is_file()
-    predictor = scmle.pipeline.modality_lifecycle.Predictor.load(
-        project.adapter,
-        report.package.path,
-        "test-signing-key",
-    )
-    assert predictor.predict(project.adapter.samples[:2]).shape == (2,)
+    return project, project.run(BUDGET)
 
 
-def test_built_in_modality_states_why_it_stays_experimental(tmp_path):
-    """A built-in modality off the shared engine names its parity gap.
+def test_modality_project_trains_seals_and_verifies_a_package(ran):
+    """`run` trains on the engine, seals the package and loads it verified."""
+    project, model = ran
 
+    assert isinstance(model, package.Model)
+    assert model.modality == "text"
+    assert (project.destination / package.RECORD).is_file()
+    assert (project.directory / "engine").is_dir()
+    assert model.package.digests["dataset"] == project.adapter.digest
+    assert model.predict(project.adapter.samples[:2]).shape == (2,)
+    assert package.Model.load(project.adapter, project.destination, KEY)
+    with pytest.raises(errors.InputError, match="exists"):
+        project.run(BUDGET)
+
+
+def test_built_in_modality_stays_experimental(ran):
+    """A built-in modality trains under experimental records only.
+
+    Also enforces docs/BREADTH.md:50.
     Also enforces website/src/pages/docs/migrations.astro:25.
-    Also enforces website/src/pages/docs/modalities.astro:123.
+    Also enforces website/src/pages/docs/modalities.astro:128.
     Also enforces website/src/learn/breadth.html:27.
     """
-    project = scmle.api.project.Modality(
-        text_adapter(),
-        "test-signing-key",
-        experimental_opt_in=True,
-        directory=tmp_path / "run",
-    )
-    project.run()
+    project = ran[0]
+    name = prepared.resolve(modalities.serialise(project.adapter.modality))
+    frame = prepared.tabulate(project.adapter)
 
-    declaration = project.declaration()
-
-    assert declaration.status is modalities.Status.EXPERIMENTAL
-    assert declaration.limitations[-1] == modality_lifecycle.constants.SHORTFALL
-    assert "cross-validation" in declaration.limitations[-1]
+    assert {record.status for record in kinds.KINDS[name].declare()} == {
+        capabilities.Status.EXPERIMENTAL
+    }
+    assert prepared.admit(frame).experimental
 
 
 def test_modality_project_rejects_invalid_configuration(tmp_path):
-    """Configuration errors are explicit before a lifecycle can start."""
-    with pytest.raises(TypeError, match="Preparer"):
+    """Configuration errors are explicit before an engine run can start."""
+    with pytest.raises(errors.KindError, match="Preparer"):
         scmle.api.project.Modality(
-            cast("modality_lifecycle.Preparer", object()),
+            cast("prepared.Preparer", object()),
             "key",
             experimental_opt_in=True,
             directory=tmp_path,
         )
-    with pytest.raises(ValueError, match="signing_key"):
+    with pytest.raises(errors.InputError, match="signing key"):
         scmle.api.project.Modality(
             text_adapter(), "", experimental_opt_in=True, directory=tmp_path
         )
-
-    project = scmle.api.project.Modality(
-        text_adapter(),
-        "key",
-        experimental_opt_in=True,
-        directory=tmp_path / "run",
-    )
-    with pytest.raises(RuntimeError, match="run must complete"):
-        project.declaration()
+    with pytest.raises(errors.KindError, match="seed"):
+        scmle.api.project.Modality(
+            text_adapter(),
+            "key",
+            experimental_opt_in=True,
+            directory=tmp_path,
+            seed=True,
+        )
 
 
 def test_modality_project_can_cancel_before_publication(tmp_path):
-    """Cancellation prevents a modality package and report from appearing."""
+    """Cancellation prevents an engine run and a package from appearing."""
     project = scmle.api.project.Modality(
         text_adapter(),
         "key",
@@ -119,72 +146,53 @@ def test_modality_project_can_cancel_before_publication(tmp_path):
 
     project.cancel()
 
-    with pytest.raises(
-        modality_lifecycle.AbortedError,
-        match="cancelled at a stage boundary",
-    ):
+    with pytest.raises(errors.CancelledError, match="cancelled"):
         project.run()
-    assert project.cancellation.cancelled() is True
-    assert not (tmp_path / "cancelled" / "model").exists()
-    assert not (tmp_path / "cancelled" / "modality_lifecycle.json").exists()
-
-
-def test_modality_project_can_require_independent_explanation_ground_truth(
-    tmp_path,
-):
-    """Production-configured runs fail before publishing an unverified package."""
-    project = scmle.api.project.Modality(
-        text_adapter(),
-        "key",
-        experimental_opt_in=True,
-        directory=tmp_path / "run",
-        independent=True,
-    )
-
-    with pytest.raises(
-        ValueError,
-        match="independent explanation ground-truth suite is required",
-    ):
-        project.run()
-
-    assert not (tmp_path / "run" / "modality_lifecycle.json").exists()
-    assert not (tmp_path / "run" / "model" / "manifest.json").exists()
+    assert project.cancelled is True
+    assert not project.destination.exists()
+    assert not (tmp_path / "cancelled" / "engine").exists()
 
 
 def test_modality_project_rejects_file_output(tmp_path):
-    """A file cannot be used as the lifecycle output directory."""
+    """A file cannot be used as the output directory."""
     output = Path(tmp_path) / "output"
     output.write_text("occupied", encoding="utf-8")
     project = scmle.api.project.Modality(
         text_adapter(), "key", experimental_opt_in=True, directory=output
     )
 
-    with pytest.raises(ValueError, match="output_dir"):
+    with pytest.raises(errors.InputError, match="directory"):
         project.run()
 
 
-def test_modality_project_preserves_extension_identity_and_status(tmp_path):
-    """Arbitrary dataset families use the lifecycle without support inflation.
+def test_modality_project_refuses_an_extension_without_a_kind(
+    tmp_path, monkeypatch
+):
+    """An extension family is refused by name, not run under another kind.
 
-    Also enforces website/src/pages/docs/modalities.astro:123.
+    The refusal comes before curation, so no curation work is spent on a
+    run that cannot train. Also enforces
+    website/src/pages/docs/modalities.astro:128.
     """
+    adapter = ExtensionTextAdapter(text_adapter().dataset)
+    curated = []
+    monkeypatch.setattr(
+        adapter, "curate", lambda: curated.append(True), raising=False
+    )
     project = scmle.api.project.Modality(
-        ExtensionTextAdapter(text_adapter().dataset),
-        "test-signing-key",
+        adapter,
+        KEY,
         experimental_opt_in=True,
         directory=tmp_path / "extension-run",
     )
 
-    report = project.run()
-    declaration = project.declaration()
+    with pytest.raises(capabilities.UnsupportedError) as caught:
+        project.run()
 
-    assert report.modality == "extension:acme/point-cloud"
-    assert report.documentation["status"] == "extension-only"
-    assert declaration.modality == ExtensionTextAdapter.modality
-    assert declaration.status is modalities.Status.EXTENSION_ONLY
-    assert declaration.complete
-    assert modality_lifecycle.constants.SHORTFALL not in declaration.limitations
-    assert pathlib.PurePath(report.package.path).name == "model"
+    assert caught.value.details["modality"] == "extension:acme/point-cloud"
+    assert not curated
+    assert not project.destination.exists()
+    assert not (project.directory / "engine").exists()
 
 
 def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
@@ -192,7 +200,7 @@ def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
 ):
     """Curation remains available when a classification baseline is invalid.
 
-    Also enforces website/src/pages/docs/extensions.astro:155.
+    Also enforces website/src/pages/docs/extensions.astro:158.
     """
     samples = tuple(
         document.Sample(
@@ -201,7 +209,9 @@ def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
         )
         for index in range(3)
     )
-    adapter = modality_lifecycle.Plaintext(document.Dataset(samples))
+    adapter = scmle.pipeline.kinds.preparers.document.Plaintext(
+        document.Dataset(samples)
+    )
 
     result = scmle.api.project.Curator(
         adapter,
@@ -216,9 +226,7 @@ def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
     assert result.card["manifest"]["task"] == "not_declared"
     assert Path(result.path).is_file()
 
-    restored = dossier.Curation.load(
-        result.path, "test-signing-key"
-    )
+    restored = dossier.Curation.load(result.path, "test-signing-key")
     assert restored == result
     assert json.loads(Path(result.path).read_text(encoding="utf-8")) == (
         result.to_dict()
@@ -230,9 +238,7 @@ def test_modality_curation_project_accepts_unlabeled_data_without_modelling(
         ValueError,
         match=r"signature does not verify|digest does not match evidence",
     ):
-        dossier.Curation.load(
-            result.path, "test-signing-key"
-        )
+        dossier.Curation.load(result.path, "test-signing-key")
     with pytest.raises(
         ValueError,
         match=r"signature does not verify|digest does not match evidence",
@@ -277,7 +283,7 @@ def test_modality_curation_project_rejects_identity_conflict_without_overwrite(
         content="different source content",
         label=samples[0].label,
     )
-    changed_adapter = modality_lifecycle.Plaintext(
+    changed_adapter = scmle.pipeline.kinds.preparers.document.Plaintext(
         document.Dataset(tuple(samples))
     )
 
@@ -334,7 +340,7 @@ def test_extension_curation_adapter_accepts_arbitrary_records_without_model_hook
         limitations=("The caller owns point-cloud decoding and validation.",),
     )
 
-    assert not isinstance(adapter, modality_lifecycle.Preparer)
+    assert not isinstance(adapter, prepared.Preparer)
     result = scmle.api.project.Curator(
         adapter,
         "test-signing-key",
@@ -349,7 +355,7 @@ def test_extension_curation_adapter_accepts_arbitrary_records_without_model_hook
 def test_extension_curation_adapter_rejects_detached_report():
     """A curation callback cannot publish evidence for another snapshot.
 
-    Also enforces website/src/pages/docs/extensions.astro:168.
+    Also enforces website/src/pages/docs/extensions.astro:171.
     """
     extension = modalities.Bespoke("acme/point-cloud")
     report = curation.Curation(
@@ -390,7 +396,7 @@ def test_extension_curation_adapter_rejects_non_digest_identity():
 def test_extension_curation_adapter_accepts_empty_raw_snapshot(tmp_path):
     """Empty snapshots remain valid curation evidence without modelling.
 
-    Also enforces website/src/pages/docs/extensions.astro:155.
+    Also enforces website/src/pages/docs/extensions.astro:158.
     """
     extension = modalities.Bespoke("acme/empty-stream")
     dataset_hash = hashlib.sha256(b"empty-snapshot").hexdigest()

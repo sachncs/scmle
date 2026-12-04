@@ -1,15 +1,15 @@
-"""The modality lifecycle raises scmle errors, never bare built-ins."""
+"""The in-memory preparers raise scmle errors, never bare built-ins."""
 
 import ast
 import pathlib
 
-from scmle.pipeline import modality_lifecycle
+from scmle.pipeline.kinds import preparers
 
 BUILTINS = {"ValueError", "TypeError", "RuntimeError"}
 
 
-def test_no_modality_lifecycle_module_raises_a_bare_builtin():
-    folder = pathlib.Path(modality_lifecycle.__file__).parent
+def test_no_preparer_module_raises_a_bare_builtin():
+    folder = pathlib.Path(preparers.__file__).parent
     found = []
     for path in sorted(folder.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))

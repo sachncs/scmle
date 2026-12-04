@@ -1,10 +1,11 @@
 """The text kind: plain-text and Markdown files read into rows.
 
 It is the document kind (`document.Document`) declared under the `text`
-modality, as the lifecycle's `Plaintext` preparer was the document preparer
-under it: a directory of class folders or a listing table, one row per text
-with its character, token and page counts, keyed by its id joined with its
-near-duplicate cluster so the shared splitter keeps copies on one side.
+modality, as the in-memory `preparers.document.Plaintext` is the document
+preparer under it: a directory of class folders or a listing table, one row
+per text with its character, token and page counts, keyed by its id joined
+with its near-duplicate cluster so the shared splitter keeps copies on one
+side.
 Unlike the document kind it reads no PDF: a text source that lists one is
 refused by name rather than read through an optional extra.
 """

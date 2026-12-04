@@ -1,4 +1,4 @@
-"""The modality preparers, their decision scores and the package checks.
+"""The in-memory modality preparers and their decision scores.
 
 Each preparer is driven directly: its identity, partitions, features,
 monitoring and the explanation evidence of a classifier fitted on its own
@@ -7,7 +7,6 @@ features. The fixtures are small, labelled and deterministic.
 
 import hashlib
 import io
-import json
 import pathlib
 import wave
 
@@ -16,19 +15,16 @@ import pytest
 from sklearn.linear_model import LogisticRegression
 
 from scmle.contracts import errors
-from scmle.contracts import signing
 from scmle.data import modalities
 from scmle.pipeline.kinds import dossier
-from scmle.pipeline.modality_lifecycle import constants
-from scmle.pipeline.modality_lifecycle import scoring
-from scmle.pipeline.modality_lifecycle import verification
-from scmle.pipeline.modality_lifecycle.preparers import audio
-from scmle.pipeline.modality_lifecycle.preparers import document
-from scmle.pipeline.modality_lifecycle.preparers import geospatial
-from scmle.pipeline.modality_lifecycle.preparers import graph
-from scmle.pipeline.modality_lifecycle.preparers import image
-from scmle.pipeline.modality_lifecycle.preparers import raster
-from scmle.pipeline.modality_lifecycle.preparers import video
+from scmle.pipeline.kinds.preparers import audio
+from scmle.pipeline.kinds.preparers import document
+from scmle.pipeline.kinds.preparers import geospatial
+from scmle.pipeline.kinds.preparers import graph
+from scmle.pipeline.kinds.preparers import image
+from scmle.pipeline.kinds.preparers import raster
+from scmle.pipeline.kinds.preparers import scoring
+from scmle.pipeline.kinds.preparers import video
 
 
 def label(index):
@@ -375,7 +371,7 @@ def test_video_occlusion_zeroes_five_statistics_per_frame():
 
 
 def test_video_frames_need_a_decoder():
-    # Enforces website/src/pages/docs/data.astro:277.
+    # Enforces website/src/pages/docs/data.astro:283.
     preparer = clips()
     with pytest.raises(errors.OrderError, match="explicit frame decoder"):
         video.frames(preparer, preparer.samples[0], None, [0], 0.0)
@@ -520,108 +516,3 @@ def test_rank_keeps_the_ten_largest_changes_ties_by_name():
         ("t13", 3.0),
     ]
     assert scoring.rank([("b", 1.0), ("a", -1.0)]) == [("a", -1.0), ("b", 1.0)]
-
-
-def test_file_digest_is_the_sha256_of_the_file(tmp_path):
-    path = tmp_path / "f"
-    path.write_bytes(b"abc" * 1000)
-    assert verification.digest(path) == (
-        hashlib.sha256(b"abc" * 1000).hexdigest()
-    )
-
-
-def test_feature_names_must_be_distinct_non_blank_strings():
-    assert verification.validate(["a", "b"]) == ["a", "b"]
-    for bad in ([], ("a",), ["a", "a"], ["a", " "], ["a", 1], None):
-        with pytest.raises(
-            errors.InputError, match="feature_names are invalid"
-        ):
-            verification.validate(bad)
-
-
-KEY = "k" * 32
-
-
-def manifest(**changes):
-    unsigned = {
-        "schema_version": constants.PACKAGE_SCHEMA_VERSION,
-        "modality": "image",
-        "dataset_hash": "d",
-        "feature_names": ["a", "b"],
-        "model_sha256": "0" * 64,
-        "evaluation": {},
-    }
-    unsigned.update(changes)
-    return {
-        **unsigned,
-        "signature": {
-            "algorithm": signing.SIGNATURE_ALGORITHM,
-            "value": signing.mac(unsigned, KEY),
-        },
-    }
-
-
-def test_a_signed_manifest_yields_its_features_and_digest():
-    assert verification.inspect(manifest(), KEY) == (
-        ["a", "b"],
-        "0" * 64,
-    )
-
-
-@pytest.mark.parametrize(
-    ("change", "message"),
-    [
-        ({"schema_version": 2}, "unsupported modality package schema"),
-        ({"schema_version": True}, "unsupported modality package schema"),
-        ({"modality": " "}, "modality is invalid"),
-        ({"dataset_hash": ""}, "dataset_hash is invalid"),
-        ({"model_sha256": "0" * 63}, "model_sha256 is invalid"),
-        ({"model_sha256": "A" * 64}, "model_sha256 is invalid"),
-        ({"evaluation": []}, "evaluation is invalid"),
-    ],
-)
-def test_a_malformed_manifest_names_the_field(change, message):
-    with pytest.raises(errors.InputError, match=message):
-        verification.inspect(manifest(**change), KEY)
-
-
-def test_the_manifest_signature_must_verify():
-    with pytest.raises(errors.InputError, match="must be an object"):
-        verification.inspect([], KEY)
-    forged = manifest()
-    forged["dataset_hash"] = "e"
-    with pytest.raises(errors.InputError, match="does not verify"):
-        verification.inspect(forged, KEY)
-    with pytest.raises(errors.InputError, match="does not verify"):
-        verification.inspect(manifest(), "other" * 8)
-    unsigned = manifest()
-    unsigned["signature"] = {"algorithm": "md5", "value": "x"}
-    with pytest.raises(errors.InputError, match="missing or unsupported"):
-        verification.inspect(unsigned, KEY)
-    unsigned["signature"] = {"algorithm": signing.SIGNATURE_ALGORITHM}
-    with pytest.raises(errors.InputError, match="signature is empty"):
-        verification.inspect(unsigned, KEY)
-
-
-def test_vet_checks_the_classifier_against_the_schema():
-    model = LogisticRegression().fit([[0.0, 1.0], [1.0, 0.0]], [0, 1])
-    verification.vet(model, 2)
-    with pytest.raises(errors.KindError, match="expected classifier"):
-        verification.vet(object(), 2)
-    with pytest.raises(errors.InputError, match="do not match"):
-        verification.vet(model, 3)
-    model.coef_ = model.coef_ * numpy.nan
-    with pytest.raises(errors.InputError, match="non-finite"):
-        verification.vet(model, 2)
-    single = LogisticRegression().fit([[0.0, 1.0], [1.0, 0.0]], [0, 1])
-    single.classes_ = numpy.array([0])
-    with pytest.raises(errors.InputError, match="fewer than two classes"):
-        verification.vet(single, 2)
-
-
-def test_load_package_refuses_an_incomplete_package(tmp_path):
-    with pytest.raises(errors.InputError, match="incomplete"):
-        verification.load(tmp_path, KEY)
-    (tmp_path / "manifest.json").write_text(json.dumps(manifest()))
-    with pytest.raises(errors.InputError, match="incomplete"):
-        verification.load(tmp_path, KEY)

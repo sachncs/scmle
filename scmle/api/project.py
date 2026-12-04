@@ -7,6 +7,7 @@ from typing import Literal
 
 import pandas
 
+from scmle.api import curator
 from scmle.api import keywords
 from scmle.api.curator import Curator
 from scmle.api.estimation import declare
@@ -15,21 +16,18 @@ from scmle.api.estimation import persist
 from scmle.api.estimation import REFUSALS
 from scmle.api.estimation import refuse
 from scmle.api.estimation import restore
-from scmle.api.non_tabular import consent
-from scmle.api.non_tabular import vet
 from scmle.artifacts import reproducibility
 from scmle.artifacts import results
 from scmle.contracts import errors
 from scmle.contracts import experiments
 from scmle.contracts import modalities
-from scmle.contracts import performance
 from scmle.contracts import tasks
 import scmle.contracts.data
 from scmle.data.readers import interchange
 from scmle.evaluation import parameter_estimation
-from scmle.pipeline import modality_lifecycle
 from scmle.pipeline import policies
 from scmle.pipeline import products
+from scmle.pipeline.kinds import package
 from scmle.pipeline.kinds import prepared
 from scmle.pipeline.kinds import rows
 import scmle.pipeline.orchestrator
@@ -622,132 +620,76 @@ class Project(keywords.Compatibility, Definition):
 
 
 class Modality:
-    """Runs a typed non-tabular dataset through the shared lifecycle.
+    """Trains a typed non-tabular dataset on the shared engine and packages it.
 
-    It takes a ``Preparer`` of experimental non-tabular data and, like
-    `non_tabular.Modeler`, needs ``experimental_opt_in=True``. `run` gives it
-    the lifecycle's evidence; `train` runs it on the shared engine instead.
+    It takes an in-memory `kinds.prepared.Preparer` (one of
+    `kinds.preparers`, or a caller's own) and, like `non_tabular.Modeler`,
+    needs ``experimental_opt_in=True``. `train` runs its rows through the
+    shared stages; `run` also seals the run as a signed modality package
+    and loads it back verified. A caller's preparer trains only under a
+    built-in modality with a registered kind: an extension family
+    (`modalities.Bespoke`) has no kind and is refused by name, never run
+    under another kind's records; `Curator` still curates it.
 
     Attributes:
-        adapter: The adapter holding the samples.
-        key: Key that authenticates the package.
-        directory: Directory for the package and the lifecycle report.
+        adapter: The preparer holding the samples.
+        key: Key that signs the package.
+        directory: Directory for the engine run (`engine`) and the package
+            (`model`).
         seed: Seed of the split and the model.
-        observed: Shifted dataset for monitoring, if any.
-        budget: Declared performance budget, if any.
-        baseline: Comparable-run baseline, if any.
-        manifest: Identity and governance contract, if any.
-        independent: Whether independent explanation ground truth is needed.
-        checkpoint: Recovery checkpoint path, if any.
-        resume: Whether to resume from the checkpoint.
-        cancellation: Cooperative cancellation signal.
-        lifecycle: The lifecycle that executes the run.
-        report: The report of the latest run, or None.
+        manifest: The dataset's identity and governance contract, if any.
+        project: The engine project of the latest `train`, or None.
+        cancelled: Whether cancellation was requested.
     """
 
     def __init__(
         self,
-        adapter: modality_lifecycle.Preparer,
+        adapter: prepared.Preparer,
         key: str | bytes,
         *,
         experimental_opt_in: bool = False,
         directory: str | pathlib.Path = "runs",
         seed: int = 42,
-        observed: modality_lifecycle.Preparer | None = None,
-        budget: performance.Budget | None = None,
-        baseline: performance.Baseline | None = None,
         manifest: scmle.contracts.data.Passport | None = None,
-        independent: bool = False,
-        cancellation: modality_lifecycle.Cancellation | None = None,
-        checkpoint: str | pathlib.Path | None = None,
-        resume: bool = False,
     ) -> None:
-        """Defines an experimental lifecycle run.
+        """Defines an experimental modality run.
 
         Args:
-            adapter: Typed adapter that owns modality validation and features.
-            key: Non-empty key used to authenticate the package.
+            adapter: Preparer that owns modality validation and features.
+            key: Non-empty key that signs the package.
             experimental_opt_in: Must be True to acknowledge the
-                experimental status (`non_tabular.consent`).
-            directory: Directory for the package (in its `model` subdirectory,
-                which must not already exist) and the lifecycle report
-                (`modality_lifecycle.json`).
+                experimental status (`kinds.prepared.consent`).
+            directory: Directory for the engine run and the package (its
+                `model` subdirectory, which must not already exist).
             seed: Deterministic split and model seed.
-            observed: Optional shifted dataset for monitoring.
-            budget: Optional declared performance budget.
-            baseline: Optional comparable-run baseline.
-            manifest: Optional identity and governance contract.
-            independent: Require a complete independent explanation
-                reference suite before packaging.
-            cancellation: Optional signal checked at lifecycle checkpoints.
-            checkpoint: Optional signed recovery checkpoint file; not the
-                report path (`modality_lifecycle.json` in `directory`).
-            resume: Resume from ``checkpoint`` after verifying its signature,
-                identity and deterministic replay.
+            manifest: Identity and governance contract of the dataset; a
+                run refuses one whose modality, content digest or sample
+                count is not the adapter's.
 
         Raises:
             UnsupportedError: If the opt-in is not given.
-            KindError: If an object is not a modality adapter, a flag or the
-                seed has the wrong type, or the cancellation is not a
-                cancellation signal.
+            KindError: If the adapter is not a `Preparer` or the seed or
+                opt-in has the wrong type.
             InputError: If the signing key is empty.
         """
-        if not isinstance(adapter, modality_lifecycle.Preparer):
+        if not isinstance(adapter, prepared.Preparer):
             raise errors.KindError("adapter must be a Preparer")
-        consent(experimental_opt_in, modalities.serialise(adapter.modality))
-        vet(key, seed, independent, resume, cancellation)
-        if observed is not None and not isinstance(
-            observed, modality_lifecycle.Preparer
-        ):
-            raise errors.KindError("observed_adapter must be a Preparer")
+        prepared.consent(
+            experimental_opt_in, modalities.serialise(adapter.modality)
+        )
+        prepared.vet(key, seed)
         self.adapter = adapter
         self.key = key
         self.directory = pathlib.Path(directory)
         self.seed = seed
-        self.observed = observed
-        self.budget = budget
-        self.baseline = baseline
         self.manifest = manifest
-        self.independent = independent
-        self.checkpoint = (
-            pathlib.Path(checkpoint) if checkpoint is not None else None
-        )
-        self.resume = resume
-        self.cancellation = cancellation or modality_lifecycle.Cancellation()
-        self.lifecycle = modality_lifecycle.Lifecycle()
-        self.report: modality_lifecycle.Record | None = None
+        self.project: Project | None = None
+        self.cancelled = False
 
-    def run(self) -> modality_lifecycle.Record:
-        """Runs the full lifecycle and writes its package and signed report.
-
-        A cancelled run raises `AbortedError`; other lifecycle
-        failures propagate unchanged.
-
-        Returns:
-            The lifecycle report, also kept as `report`.
-
-        Raises:
-            ValueError: If `directory` exists and is not a directory.
-        """
-        if self.directory.exists() and not self.directory.is_dir():
-            raise errors.InputError("output_dir must be a directory")
-        self.directory.mkdir(parents=True, exist_ok=True)
-        self.report = self.lifecycle.run(
-            self.adapter,
-            self.directory / "model",
-            self.key,
-            seed=self.seed,
-            observed_adapter=self.observed,
-            report_path=self.directory / "modality_lifecycle.json",
-            performance_budget=self.budget,
-            performance_baseline=self.baseline,
-            manifest=self.manifest,
-            require_independent_ground_truth=self.independent,
-            cancellation_check=self.cancellation.cancelled,
-            checkpoint_path=self.checkpoint,
-            resume=self.resume,
-        )
-        return self.report
+    @property
+    def destination(self) -> pathlib.Path:
+        """The signed modality package location (`model`)."""
+        return self.directory / "model"
 
     def train(self, budget: int = 60) -> results.Run:
         """Trains the adapter's rows on the shared engine (`prepared`).
@@ -759,11 +701,28 @@ class Modality:
             The run, declared under the kind of the adapter's modality.
 
         Raises:
-            UnsupportedError: If no kind is registered for the modality.
+            CancelledError: If cancellation was requested before the run.
+            InputError: If the manifest does not describe the adapter's
+                dataset, the adapter's curation has an unresolved blocking
+                finding (`prepared.screen`), or `directory` is a file.
+            UnsupportedError: If no kind is registered for the modality,
+                as for every extension (`modalities.Bespoke`) modality;
+                checked before curation runs.
         """
-        modality = prepared.resolve(self.adapter.modality)
+        self.abort()
+        if self.directory.exists() and not self.directory.is_dir():
+            raise errors.InputError("directory must be a directory")
+        if self.manifest is not None:
+            curator.conform(
+                self.manifest,
+                modalities.serialise(self.adapter.modality),
+                self.adapter.digest,
+                len(self.adapter.samples),
+            )
+        modality = prepared.resolve(modalities.serialise(self.adapter.modality))
+        prepared.screen(self.adapter)
         frame = prepared.tabulate(self.adapter)
-        return Project(
+        self.project = Project(
             data=frame,
             target=prepared.TARGET,
             budget=budget,
@@ -772,21 +731,43 @@ class Modality:
             models=prepared.admit(frame),
             seed=self.seed,
             directory=self.directory / "engine",
-        ).run()
+        )
+        return self.project.run()
 
-    def cancel(self) -> None:
-        """Requests cooperative cancellation of the active lifecycle run."""
-        self.cancellation.cancel()
+    def run(self, budget: int = 60) -> package.Model:
+        """Trains, seals the signed package and loads it back verified.
 
-    def declaration(self) -> modalities.Declaration:
-        """Returns the experimental capability declaration after a run.
+        Args:
+            budget: Wall-clock budget of the engine run in seconds.
 
         Returns:
-            The declaration derived from the latest report.
+            The verified package, which predicts from raw samples.
 
         Raises:
-            RuntimeError: If `run` has not completed.
+            CancelledError: If cancellation was requested before the run
+                or before the package is written.
+            InputError: If `train` refuses the adapter or the package
+                directory already exists.
         """
-        if self.report is None:
-            raise errors.OrderError("run must complete before declaration")
-        return self.lifecycle.declaration(self.report)
+        trained = self.train(budget)
+        self.abort()
+        package.seal(trained, self.adapter, self.destination, self.key)
+        return package.Model.load(self.adapter, self.destination, self.key)
+
+    def abort(self) -> None:
+        """Raises if cancellation was requested.
+
+        Raises:
+            CancelledError: If `cancel` was called.
+        """
+        if self.cancelled:
+            raise errors.CancelledError(
+                "modality run cancelled before publication",
+                {"modality": modalities.serialise(self.adapter.modality)},
+            )
+
+    def cancel(self) -> None:
+        """Requests cancellation of the active engine run and the package."""
+        self.cancelled = True
+        if self.project is not None:
+            self.project.cancel()

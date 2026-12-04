@@ -226,7 +226,9 @@ def explain(
         firsts.append(reports[0])
         stabilities.append(quality.topk(reports, top_k=top))
     stability = float(min(stabilities))
-    uninformative = int(numpy.count_nonzero(~screen(stacked, gradients, centre)))
+    uninformative = int(
+        numpy.count_nonzero(~screen(stacked, gradients, centre))
+    )
     informative = uninformative == 0
     suite = corroborate(model, chosen, firsts, identities)
     if independent:

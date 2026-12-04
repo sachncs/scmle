@@ -12,10 +12,8 @@ from scmle.contracts import modalities
 from scmle.data.modalities import curation
 from scmle.data.modalities import image
 from scmle.models import images
-from scmle.pipeline.modality_lifecycle import constants
-from scmle.pipeline.modality_lifecycle import containers
-from scmle.pipeline.modality_lifecycle import curators
-from scmle.pipeline.modality_lifecycle import scoring
+from scmle.pipeline.kinds import prepared
+from scmle.pipeline.kinds.preparers import scoring
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -23,7 +21,11 @@ if TYPE_CHECKING:
     from sklearn.linear_model import LogisticRegression
 
 
-class Image(curators.Preparer):
+CHANNELS = 3
+"""Channels of a decoded RGB pixel: the only layout occlusion masks."""
+
+
+class Image(prepared.Preparer):
     """Adapter for bounded, decoded image samples.
 
     Attributes:
@@ -58,7 +60,7 @@ class Image(curators.Preparer):
         """
         return self.dataset.curate()
 
-    def split(self, seed: int) -> containers.Partitions:
+    def split(self, seed: int) -> prepared.Partitions:
         """Splits by capture group to prevent identity leakage.
 
         Args:
@@ -69,14 +71,14 @@ class Image(curators.Preparer):
             under `groups`.
         """
         result = self.dataset.split(seed=seed)
-        return containers.Partitions(
+        return prepared.Partitions(
             result.train,
             result.validation,
             result.test,
             result.cohorts(),
         )
 
-    def features(self, samples: Sequence[image.Sample]) -> containers.Batch:
+    def features(self, samples: Sequence[image.Sample]) -> prepared.Batch:
         """Prepares deterministic resized-pixel features.
 
         Args:
@@ -96,7 +98,7 @@ class Image(curators.Preparer):
             for column in range(width)
             for channel in range(channels)
         )
-        return containers.Batch(
+        return prepared.Batch(
             tuple(self.sample(sample) for sample in samples), names, values
         )
 
@@ -227,7 +229,7 @@ class Image(curators.Preparer):
         """
         source_pixels = sample.decode("RGB")
         source_height, source_width, source_channels = source_pixels.shape
-        if source_channels != constants.RGB_CHANNEL_COUNT:
+        if source_channels != CHANNELS:
             raise errors.InputError(
                 "decoded RGB image must have three channels"
             )
@@ -269,7 +271,7 @@ class Image(curators.Preparer):
             ],
         }
 
-    def monitor(self, observed: curators.Preparer) -> dict[str, object]:
+    def monitor(self, observed: prepared.Preparer) -> dict[str, object]:
         """Builds the mean-pixel and duplicate drift evidence.
 
         Args:

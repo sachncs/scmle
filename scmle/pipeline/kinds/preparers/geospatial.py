@@ -15,9 +15,8 @@ from scmle.contracts import modalities
 from scmle.data.modalities import curation
 from scmle.data.modalities import geospatial
 from scmle.data.modalities.geospatial import blocks
-from scmle.pipeline.modality_lifecycle import containers
-from scmle.pipeline.modality_lifecycle import curators
-from scmle.pipeline.modality_lifecycle import scoring
+from scmle.pipeline.kinds import prepared
+from scmle.pipeline.kinds.preparers import scoring
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -53,7 +52,7 @@ LIMITATIONS = (
 )
 
 
-class Geospatial(curators.Preparer):
+class Geospatial(prepared.Preparer):
     """Adapter for CRS-declared vector feature classification.
 
     Attributes:
@@ -154,7 +153,7 @@ class Geospatial(curators.Preparer):
             findings=tuple(quality_findings),
         )
 
-    def split(self, seed: int) -> containers.Partitions:
+    def split(self, seed: int) -> prepared.Partitions:
         """Splits by spatial blocks in declared CRS units.
 
         Args:
@@ -165,7 +164,7 @@ class Geospatial(curators.Preparer):
             under `groups`.
         """
         result = self.dataset.tile(self.side, seed=seed)
-        return containers.Partitions(
+        return prepared.Partitions(
             result.train,
             result.validation,
             result.test,
@@ -174,7 +173,7 @@ class Geospatial(curators.Preparer):
 
     def features(
         self, samples: Sequence[geospatial.Placemark]
-    ) -> containers.Batch:
+    ) -> prepared.Batch:
         """Prepares bounded geometry envelope and centroid features.
 
         The dataset is rebuilt with the adapter's CRS and source; a missing
@@ -190,11 +189,11 @@ class Geospatial(curators.Preparer):
         dataset = geospatial.Dataset(
             tuple(samples), crs=self.dataset.crs, source=self.dataset.source
         )
-        prepared = dataset.prepare()
-        return containers.Batch(
-            tuple(prepared.identifiers),
-            prepared.names,
-            prepared.materialize(),
+        extracted = dataset.prepare()
+        return prepared.Batch(
+            tuple(extracted.identifiers),
+            extracted.names,
+            extracted.materialize(),
         )
 
     def sample(self, sample: geospatial.Placemark) -> str:
@@ -251,9 +250,9 @@ class Geospatial(curators.Preparer):
             for index, item in enumerate(self.dataset.features)
             if item.identifier == sample.identifier
         )
-        prepared = self.dataset.prepare()
+        extracted = self.dataset.prepare()
         values = numpy.asarray(
-            prepared.materialize()[feature_index], dtype=numpy.float64
+            extracted.materialize()[feature_index], dtype=numpy.float64
         )
         decision = numpy.asarray(model.decision_function(values[None]))
         anchored = scoring.anchor(model, values[None], decision)
@@ -283,7 +282,7 @@ class Geospatial(curators.Preparer):
             "limitations": list(LIMITATIONS),
         }
 
-    def monitor(self, observed: curators.Preparer) -> dict[str, object]:
+    def monitor(self, observed: prepared.Preparer) -> dict[str, object]:
         """Builds geospatial identity, CRS, and profile drift evidence.
 
         Args:

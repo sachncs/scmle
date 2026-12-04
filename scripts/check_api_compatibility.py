@@ -325,7 +325,6 @@ ROOT_SURFACES = {
         "Modeler",
         "Predictor",
         "Scope",
-        "UnsupportedError",
     ),
     "scmle.api.predict": (
         "load",
@@ -421,12 +420,22 @@ ROOT_SURFACES = {
         "register",
         "unregister",
     ),
-    "scmle.pipeline.modality_lifecycle": (
-        "AbortedError",
-        "Cancellation",
-        "Checkpoint",
-        "Predictor",
+    "scmle.pipeline.kinds.prepared": (
+        "Batch",
+        "Partitions",
+        "Preparer",
     ),
+    "scmle.pipeline.kinds.package": ("Model",),
+    "scmle.pipeline.kinds.preparers.audio": ("Audio",),
+    "scmle.pipeline.kinds.preparers.document": (
+        "Document",
+        "Plaintext",
+    ),
+    "scmle.pipeline.kinds.preparers.geospatial": ("Geospatial",),
+    "scmle.pipeline.kinds.preparers.graph": ("Graph",),
+    "scmle.pipeline.kinds.preparers.image": ("Image",),
+    "scmle.pipeline.kinds.preparers.raster": ("Imagery",),
+    "scmle.pipeline.kinds.preparers.video": ("Footage",),
     "scmle.pipeline.kinds.dossier": (
         "Curation",
         "Curator",

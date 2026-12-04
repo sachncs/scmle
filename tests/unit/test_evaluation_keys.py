@@ -1,13 +1,13 @@
-"""`evaluation.json` and six write-only kinds write single-word keys (phase 5).
+"""`evaluation.json` and five write-only kinds write single-word keys (phase 5).
 
 `evaluation.json` moves to version 2 (`schema_version` 2); its reader,
 `results.evaluation`, takes a version-1 file (no version key) or a version-2
 one to the version-2 layout, and the step downgrades back. The six F6 kinds
 (the non-tabular `Scope`, the bundle `Manifest`, the claims-audit
-`Verification`, the inference `Link`, the modality `Package` and the retry
-policy `Retries`) route `to_dict` through their `KEYS` migration; the ones
-that are read back accept either layout, and the hashed or signed ones
-(`Link`, `Package` inside a lifecycle report) keep their version-1 anchor.
+`Verification`, the inference `Link` and the retry policy `Retries`; the
+modality lifecycle's `Package` was deleted with it) route `to_dict` through
+their `KEYS` migration; the ones that are read back accept either layout,
+and the hashed one (`Link`) keeps its version-1 anchor.
 """
 
 import json
@@ -21,8 +21,6 @@ from scmle.artifacts.bundle import provenance
 from scmle.artifacts.claims_audit import verdict
 from scmle.contracts import records
 from scmle.inference import evidence
-from scmle.pipeline.modality_lifecycle import containers
-from scmle.pipeline.modality_lifecycle import reporting
 from scmle.runtime import retry
 from scmle.trail import reports
 
@@ -312,37 +310,6 @@ def test_link_node_digest_is_anchored_at_version_one():
         "bundle_digest",
         "timestamp",
     }
-
-
-def test_package_writes_model_digest():
-    written = containers.Package("pkg", DIGEST, "sig").to_dict()
-    assert written == {
-        "path": "pkg",
-        "digests": {"model": DIGEST},
-        "signature": "sig",
-        "schema_version": 1,
-    }
-
-
-@pytest.mark.parametrize(
-    "layout",
-    [
-        {
-            "path": "pkg",
-            "digests": {"model": DIGEST},
-            "signature": "sig",
-            "schema_version": 1,
-        },
-        {
-            "path": "pkg",
-            "model_sha256": DIGEST,
-            "signature": "sig",
-            "schema_version": 1,
-        },
-    ],
-)
-def test_package_unpacks_either_layout(layout):
-    assert reporting.unpack(layout) == containers.Package("pkg", DIGEST, "sig")
 
 
 def test_retries_writes_single_word_keys():

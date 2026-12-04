@@ -19,7 +19,7 @@ from scmle.evaluation import fairness
 from scmle.evaluation import parameter_estimation
 from scmle.governance import keyring
 from scmle.governance import review
-from scmle.pipeline import modality_lifecycle
+from scmle.pipeline.kinds import prepared
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PAGES = ROOT / "website" / "src" / "pages" / "docs"
@@ -95,7 +95,7 @@ def test_a_fairness_flag_comes_with_counts_and_prevalence_and_decides_nothing():
 
 def test_the_core_leaves_a_new_family_semantics_to_its_adapter():
     # Enforces website/src/pages/docs/extensions.astro:8.
-    assert modality_lifecycle.Preparer.__abstractmethods__ == {
+    assert prepared.Preparer.__abstractmethods__ == {
         "curate",
         "digest",
         "features",
@@ -108,7 +108,7 @@ def test_the_core_leaves_a_new_family_semantics_to_its_adapter():
         "split",
     }
     with pytest.raises(TypeError):
-        modality_lifecycle.Preparer()
+        prepared.Preparer()
     family = modalities.Bespoke("acme/point-cloud")
     assert family.value == "extension:acme/point-cloud"
     with pytest.raises(errors.InputError, match="conflicts with a built-in"):

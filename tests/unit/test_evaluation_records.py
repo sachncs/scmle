@@ -2,11 +2,12 @@
 
 Each fixture in `tests/fixtures/records/v1/evaluation` was written by the
 code before the R6 renames: the conformal scores, the three estimation
-envelopes and the modality checkpoint and curation at version 1, and the
-modality report at version 2 (its previous layout). Loading one migrates it
+envelopes and the modality curation at version 1. Loading one migrates it
 to the current field names; the identity digests of the estimations are
 anchored at version 1 and the HMAC signatures cover the layout a record was
-stored in, so every pinned digest and signature still verifies.
+stored in, so every pinned digest and signature still verifies. The
+modality lifecycle's checkpoint and report are not read any more: the
+lifecycle was deleted (plan item 1.J).
 """
 
 import dataclasses
@@ -25,10 +26,7 @@ from scmle.evaluation import envelope
 from scmle.evaluation import longitudinal
 from scmle.evaluation import parameter_estimation
 from scmle.evaluation import sequential
-from scmle.pipeline import modality_lifecycle
 from scmle.pipeline.kinds import dossier
-from scmle.pipeline.modality_lifecycle import checkpoints
-from scmle.pipeline.modality_lifecycle import reporting
 
 OLD = pathlib.Path(__file__).parents[1] / "fixtures" / "records" / "v1"
 OLD = OLD / "evaluation"
@@ -152,52 +150,6 @@ def test_unfold_refuses_unknown_nested_keys():
         )
 
 
-def test_an_old_checkpoint_still_verifies_and_is_not_resigned(tmp_path):
-    old = stored("checkpoint")
-    path = OLD / "checkpoint.json"
-    checkpoint = modality_lifecycle.Checkpoint.load(path, KEY)
-    assert checkpoint.schema_version == 1
-    assert checkpoint.digests.stages == tuple(old["stage_digests"])
-    assert checkpoint.independent is old["require_independent_ground_truth"]
-    assert checkpoint.to_dict() == old
-    tampered = {**old, "seed": old["seed"] + 1}
-    copy = tmp_path / "checkpoint.json"
-    copy.write_text(json.dumps(tampered), encoding="utf-8")
-    with pytest.raises(ValueError, match="signature does not verify"):
-        modality_lifecycle.Checkpoint.load(copy, KEY)
-
-
-def test_a_new_checkpoint_is_signed_in_the_current_layout():
-    old = modality_lifecycle.Checkpoint.from_dict(stored("checkpoint"))
-    current = dataclasses.replace(old, schema_version=checkpoints.VERSION).sign(
-        KEY
-    )
-    record = current.to_dict()
-    assert record[records.KEY] == 2
-    assert record["digests"]["dataset"] == old.digests.dataset
-    assert "dataset_hash" not in record
-    assert modality_lifecycle.Checkpoint.from_dict(record) == current
-    assert current.verify(KEY)
-    assert current.signature != old.signature
-
-
-@hypothesis.settings(max_examples=25)
-@hypothesis.given(
-    seed=strategies.integers(0, 2**31),
-    independent=strategies.booleans(),
-    version=strategies.sampled_from((1, 2)),
-)
-def test_a_checkpoint_survives_a_round_trip(seed, independent, version):
-    base = modality_lifecycle.Checkpoint.from_dict(stored("checkpoint"))
-    checkpoint = dataclasses.replace(
-        base, seed=seed, independent=independent, schema_version=version
-    ).sign(KEY)
-    record = json.loads(json.dumps(checkpoint.to_dict()))
-    again = modality_lifecycle.Checkpoint.from_dict(record)
-    assert again == checkpoint
-    assert again.verify(KEY)
-
-
 def test_an_old_curation_still_verifies_and_keeps_its_content_digest():
     old = stored("curation")
     curation = dossier.Curation.load(OLD / "curation.json", KEY)
@@ -235,29 +187,3 @@ def test_a_curation_survives_a_round_trip(samples, version):
     again = dossier.Curation.from_dict(record)
     assert again == curation
     assert again.verify(KEY)
-
-
-def test_a_previous_version_report_still_verifies():
-    old = stored("report")
-    assert old[records.KEY] == reporting.PREVIOUS
-    report = modality_lifecycle.Record.load(OLD / "report.json", KEY)
-    assert report.digests == {"dataset": old["dataset_hash"]}
-    assert len(report.evidence) == len(old["stage_evidence"])
-    assert report.to_dict() == old
-
-
-@hypothesis.settings(max_examples=25)
-@hypothesis.given(
-    accuracy=strategies.floats(0.0, 1.0),
-    version=strategies.sampled_from((2, 3)),
-)
-def test_a_report_survives_a_round_trip(accuracy, version):
-    base = modality_lifecycle.Record.from_dict(stored("report"))
-    report = dataclasses.replace(
-        base, evaluation={"accuracy": accuracy}, schema_version=version
-    ).sign(KEY)
-    record = json.loads(json.dumps(report.to_dict()))
-    again = modality_lifecycle.Record.from_dict(record)
-    assert again == report
-    assert again.verify(KEY)
-    assert ("evidence" in record) is (version == 3)

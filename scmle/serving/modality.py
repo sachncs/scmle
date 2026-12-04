@@ -145,14 +145,16 @@ class Service:
             payload: Largest accepted request body, in bytes.
             batch: Largest accepted number of samples per request.
             audited: Whether to enable the
-                production-boundary mode, in which the predictor must have
-                been loaded with a verified, identity-matching signed
-                lifecycle report.
+                production-boundary mode, in which the predictor must carry
+                the digest of a verified, identity-matching signed report
+                (`Scorer.report`). The deleted modality lifecycle set one;
+                no `kinds.package.Model` does yet, so audited serving
+                refuses every package until a run report is bound.
 
         Raises:
             ValueError: If a request bound is below 1, or
                 `audited` is set and the predictor carries
-                no lifecycle report digest.
+                no report digest.
         """
         if payload < 1 or batch < 1:
             raise errors.InputError("request bounds must be positive")

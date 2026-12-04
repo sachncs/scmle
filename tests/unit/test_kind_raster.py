@@ -22,12 +22,12 @@ from scmle.contracts import capabilities
 from scmle.contracts import tasks
 from scmle.data.modalities import geospatial
 from scmle.pipeline import kinds
-from scmle.pipeline import modality_lifecycle
 from scmle.pipeline.kinds import raster
 from scmle.pipeline.kinds import rows
+import scmle.pipeline.kinds.preparers.raster
 from tests import support
 from tests.unit import test_kind_audio
-from tests.unit import test_modality_lifecycle
+from tests.unit import test_preparer_evidence
 
 GOLDENS = pathlib.Path(__file__).parents[1] / "fixtures" / "modality" / "raster"
 WRITE = os.environ.get("SCMLE_WRITE_GOLDENS") == "1"
@@ -105,7 +105,7 @@ def registered():
 
 def test_raster_curation_names_the_raster_modality():
     """MM-4: curation reported `geospatial-raster` for a `raster` adapter."""
-    report = test_modality_lifecycle.raster_adapter().curate()
+    report = test_preparer_evidence.raster_adapter().curate()
     assert report.modality == "raster"
 
 
@@ -134,7 +134,7 @@ def test_raster_curation_decodes_each_tile_once():
                 sentinel=0,
             )
         )
-    preparer = modality_lifecycle.Imagery(
+    preparer = scmle.pipeline.kinds.preparers.raster.Imagery(
         tiles,
         {item.source: "a" for item in tiles},
         decoder,

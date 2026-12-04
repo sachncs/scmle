@@ -225,7 +225,7 @@ def test_import_aliases_and_from_imports_are_resolved(tmp_path):
 
 def test_every_site_in_the_package_is_authenticated():
     found = deserialisation.scan(ROOT / "scmle")
-    assert len(found) == 8
+    assert len(found) == 7
     assert [s for s in found if s.verdict == "unauthenticated"] == []
     assert {s.key: s.verdict for s in found} == {
         "scmle.artifacts.bundle.archive:unpickle": "forwarded",
@@ -236,9 +236,6 @@ def test_every_site_in_the_package_is_authenticated():
         "scmle.models.deeplearning.jepa:Embedder.restore": "authenticated",
         "scmle.models.documents.archive:Archive.load": "authenticated",
         "scmle.models.images.archive:Archive.load": "authenticated",
-        "scmle.pipeline.modality_lifecycle.verification:load": (
-            "authenticated"
-        ),
         "scmle.pipeline.products:Kept.load": "authenticated",
     }
 

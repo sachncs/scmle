@@ -1,29 +1,33 @@
-"""Parity of the kinds path with the modality lifecycle (plan item 1.J).
+"""Parity of the kinds path with the deleted modality lifecycle (plan 1.J).
 
-Covers two of the seven gaps the last wave found: training from an
-in-memory `Preparer` on the shared engine, and the experimental opt-in on
-`project.Modality` that `non_tabular.Modeler` already has.
+Covers two of the seven gaps the lifecycle's deletion had to close:
+training from an in-memory `Preparer` on the shared engine, and the
+experimental opt-in `project.Modality` shares with `non_tabular.Modeler`.
 """
 
 import numpy
 import pytest
 
-import scmle.api.non_tabular
 import scmle.api.project
 from scmle.contracts import capabilities
 from scmle.contracts import errors
 from scmle.contracts import modalities
-from scmle.data.modalities import document
-from scmle.pipeline import modality_lifecycle
+import scmle.data.modalities.document
 from scmle.pipeline.kinds import prepared
 from scmle.pipeline.kinds import rows
+from scmle.pipeline.kinds.preparers import document
+from tests import budget
+
+# `Modality.train`'s default budget; a loaded machine may need the larger one
+# an honest refusal names (`tests.budget.attempt`).
+TRAIN_SECONDS = 60
 
 
-def corpus(size: int = 40) -> document.Dataset:
+def corpus(size: int = 40) -> scmle.data.modalities.document.Dataset:
     """A labelled two-class corpus whose classes differ in length."""
-    return document.Dataset(
+    return scmle.data.modalities.document.Dataset(
         tuple(
-            document.Sample(
+            scmle.data.modalities.document.Sample(
                 identifier=f"doc-{index}",
                 content=("alpha signal " if index % 2 else "beta signal ")
                 * (index % 7 + 2 + 6 * (index % 2)),
@@ -36,9 +40,9 @@ def corpus(size: int = 40) -> document.Dataset:
 
 def test_modality_project_refuses_without_the_experimental_opt_in(tmp_path):
     """`project.Modality` needs the opt-in `non_tabular.Modeler` needs."""
-    with pytest.raises(scmle.api.non_tabular.UnsupportedError) as caught:
+    with pytest.raises(capabilities.UnsupportedError) as caught:
         scmle.api.project.Modality(
-            modality_lifecycle.Document(corpus()),
+            document.Document(corpus()),
             "key",
             directory=tmp_path,
         )
@@ -46,7 +50,7 @@ def test_modality_project_refuses_without_the_experimental_opt_in(tmp_path):
     assert caught.value.details["modality"] == "document"
     with pytest.raises(errors.KindError, match="experimental_opt_in"):
         scmle.api.project.Modality(
-            modality_lifecycle.Document(corpus()),
+            document.Document(corpus()),
             "key",
             directory=tmp_path,
             experimental_opt_in=1,  # type: ignore[arg-type]
@@ -55,7 +59,7 @@ def test_modality_project_refuses_without_the_experimental_opt_in(tmp_path):
 
 def test_tabulate_gives_one_row_per_sample_with_label_and_cohort():
     """The preparer's features, labels and cohorts become table rows."""
-    adapter = modality_lifecycle.Document(corpus(10))
+    adapter = document.Document(corpus(10))
     batch = adapter.features(adapter.samples)
 
     frame = prepared.tabulate(adapter)
@@ -75,10 +79,10 @@ def test_tabulate_gives_one_row_per_sample_with_label_and_cohort():
 def test_tabulate_refuses_a_feature_named_like_a_reserved_column():
     """A feature cannot shadow the label or the cohort column."""
 
-    class Shadowing(modality_lifecycle.Document):
+    class Shadowing(document.Document):
         def features(self, samples):
             batch = super().features(samples)
-            return modality_lifecycle.Batch(
+            return prepared.Batch(
                 batch.sample_ids,
                 (rows.KEY, *batch.feature_names[1:]),
                 batch.values,
@@ -99,7 +103,7 @@ def test_a_modality_without_a_kind_is_refused_by_name():
 
 def test_admit_lists_experimental_candidates_for_the_label_task():
     """The opt-in lists every standalone candidate serving the task."""
-    frame = prepared.tabulate(modality_lifecycle.Document(corpus(10)))
+    frame = prepared.tabulate(document.Document(corpus(10)))
 
     models = prepared.admit(frame)
 
@@ -110,13 +114,15 @@ def test_admit_lists_experimental_candidates_for_the_label_task():
 def test_preparer_trains_on_the_shared_engine(tmp_path):
     """An in-memory preparer trains through the kinds path, cohorts held."""
     project = scmle.api.project.Modality(
-        modality_lifecycle.Document(corpus(80)),
+        document.Document(corpus(80)),
         "key",
         directory=tmp_path / "run",
         experimental_opt_in=True,
     )
 
-    run = project.train()
+    run, ignored = budget.attempt(
+        lambda seconds: project.train(budget=seconds), TRAIN_SECONDS
+    )
 
     assert run.evaluation["task"] == "binary_classification"
     assert run.evaluation["metrics"]

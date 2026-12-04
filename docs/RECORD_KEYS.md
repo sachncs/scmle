@@ -7,8 +7,8 @@ and evaluation members). Each name became one word or a nested object:
 `data_hash` is now `digests.data`, `row_count` is now `rows`, `run_id` is
 `identifier` on the record that is the run and `run` on a record that
 refers to a run. Every renamed record kind has a higher `schema_version`,
-except the few that carry none (a trial checkpoint, the stage records of a
-lifecycle report): scmle tells their two layouts apart by the keys. The
+except the few that carry none (a trial checkpoint): scmle tells their two
+layouts apart by the keys. The
 write-only records (detector certificates, framing and ingest reports,
 robustness and causal reports, decision reports, capability, modality,
 observability and performance contracts, release policies and explanation
@@ -20,7 +20,11 @@ records) were renamed in a second pass and are listed here too.
 folder written by an older scmle loads without any change. Hashes and
 signatures that were anchored at version 1 (the charter hash, the custody
 seal, the ledger chains, HMAC-signed records) are checked on the stored
-bytes before the migration, so old seals keep verifying.
+bytes before the migration, so old seals keep verifying. The one
+exception is the bounded modality lifecycle's checkpoint, report and
+package (`modality_lifecycle.json`, `model/manifest.json`), which scmle no
+longer reads: a modality run now trains on the shared engine and writes a
+`modality_package.json` record, so retrain to serve such a model.
 
 **Update your own scripts** if they read these files directly
 (with `json.load`, `jq`, a dashboard query or a notebook). For each key you
@@ -63,7 +67,7 @@ hand.
 
 ## The map
 
-1021 renamed keys on 268 record kinds.
+1009 renamed keys on 264 record kinds.
 
 ### `Confounding` (`data/charter/causal.py`)
 
@@ -836,19 +840,6 @@ hand.
 | `subjects_dropped` | `subjects.dropped` |
 | `raw_input_fingerprint` | `digests.frame` |
 
-### `Checkpoint` (`models/modality_lifecycle/checkpoints.py`)
-
-| Old | New |
-|---|---|
-| `dataset_hash` | `digests.dataset` |
-| `observed_dataset_hash` | `digests.observed` |
-| `package_path` | `package` |
-| `report_path` | `report` |
-| `completed_stages` | `completed` |
-| `stage_digests` | `digests.stages` |
-| `require_independent_ground_truth` | `independent` |
-| `manifest_digest` | `digests.manifest` |
-
 ### `Curation` (`models/modality_lifecycle/curators.py`)
 
 | Old | New |
@@ -856,13 +847,6 @@ hand.
 | `dataset_hash` | `digests.dataset` |
 | `sample_count` | `samples` |
 | `dataset_card` | `card` |
-
-### `Record` (`models/modality_lifecycle/reporting.py`)
-
-| Old | New |
-|---|---|
-| `dataset_hash` | `digests.dataset` |
-| `stage_evidence` | `evidence` |
 
 ### `Verdict` (`assurance/admissibility/reconciliation.py`)
 
@@ -2096,12 +2080,6 @@ hand.
 | `telemetry_digest` | `digests.telemetry` |
 | `audit_head` | `head` |
 
-### `Package` (`pipeline/modality_lifecycle/containers.py`)
-
-| Old | New |
-|---|---|
-| `model_sha256` | `digests.model` |
-
 ### `Job` (`runners/base/job.py`)
 
 | Old | New |
@@ -2394,12 +2372,6 @@ hand.
 | `release_evidence` | `release.evidence` |
 | `explanation_evidence` | `explanations` |
 | `artifact_verification` | `verification` |
-
-### `evaluation` (`pipeline/modality_lifecycle/steps.py`)
-
-| Old | New |
-|---|---|
-| `sample_count` | `samples` |
 
 ### `Source` (`data/catalog/identity.py`)
 

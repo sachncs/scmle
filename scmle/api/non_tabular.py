@@ -1,9 +1,12 @@
-"""Bounded non-tabular modelling through existing adapter representations.
+"""Bounded non-tabular modelling through the built-in preparers.
 
-This module is deliberately narrower than :class:`ModalityProject`. It does
-not discover decoders, select foundation models, or accept arbitrary adapter
-implementations. The public project accepts only the built-in adapters whose
-``features`` method already defines a finite representation. Every accepted
+This module is deliberately narrower than `project.Modality`. It does not
+discover decoders, select foundation models, or accept arbitrary preparer
+implementations: `Modeler` accepts only the exact built-in preparers of
+`kinds.preparers`, whose ``features`` method already defines a finite
+representation, and states the bounded claim of each (`Scope`). The run
+itself is `project.Modality`'s: the shared engine trains the preparer's rows
+and `kinds.package` seals and verifies the signed package. Every accepted
 path remains experimental until the external release gates are satisfied.
 """
 
@@ -17,27 +20,30 @@ from typing import ClassVar
 from typing import Literal
 from typing import TYPE_CHECKING
 
+from scmle.api import project
+from scmle.contracts import capabilities
 from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.contracts import modalities
-from scmle.contracts import performance
 from scmle.contracts import records
-from scmle.pipeline import modality_lifecycle
+from scmle.pipeline.kinds import package
+from scmle.pipeline.kinds import prepared
+from scmle.pipeline.kinds.preparers import audio
+from scmle.pipeline.kinds.preparers import document
+from scmle.pipeline.kinds.preparers import geospatial
+from scmle.pipeline.kinds.preparers import graph
+from scmle.pipeline.kinds.preparers import image
+from scmle.pipeline.kinds.preparers import raster
+from scmle.pipeline.kinds.preparers import video
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from collections.abc import Sequence
 
     import numpy
 
-NON_TABULAR_MODEL_REPORT = "modality_lifecycle.json"
 NON_TABULAR_MODEL_DIRECTORY = "model"
-NON_TABULAR_MODEL_FAMILY = "regularized_linear_classifier"
-
-
-class UnsupportedError(errors.ConfigError):
-    """Raised when a non-tabular model path cannot cross its gate."""
-
-    category = "non_tabular_model"
+NON_TABULAR_MODEL_FAMILY = "shared_engine_experimental_candidates"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -118,32 +124,31 @@ class Scope:
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Predictor:
-    """Verified model, lifecycle evidence, and representation declaration.
+    """A verified modality package and the bounded claim it was built under.
+
+    It is a `serving.modality.Scorer`, so `serving.modality.Service` serves
+    it.
 
     Attributes:
-        report: The verified lifecycle report.
-        predictor: The predictor loaded from the signed package.
+        model: The verified package (`kinds.package.Model`).
         capability: The bounded capability the model was built under.
+        drift: The reference preparer's comparison with the observed one
+            (`Preparer.monitor`), or None without observed samples.
     """
 
-    report: modality_lifecycle.Record
-    predictor: modality_lifecycle.Predictor
+    model: package.Model
     capability: Scope
+    drift: Mapping[str, object] | None = None
 
     def __post_init__(self) -> None:
-        """Validates the result's package and capability identities.
+        """Validates that the package is the capability's modality.
 
         Raises:
-            ValueError: If the report and capability modalities differ, or the
-                predictor was trained on a different dataset than the report.
+            InputError: If the package and capability modalities differ.
         """
-        if self.report.modality != self.capability.modality:
+        if self.model.modality != self.capability.modality:
             raise errors.InputError(
-                "report and capability modalities do not match"
-            )
-        if self.predictor.dataset != self.report.digests["dataset"]:
-            raise errors.InputError(
-                "predictor and report dataset identities differ"
+                "package and capability modalities do not match"
             )
 
     @property
@@ -153,8 +158,23 @@ class Predictor:
 
     @property
     def digest(self) -> str:
+        """The SHA-256 digest of the package's bundle manifest."""
+        return self.model.digest
+
+    @property
+    def dataset(self) -> str:
         """The immutable training snapshot identity."""
-        return self.report.digests["dataset"]
+        return self.model.package.digests["dataset"]
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        """The feature names the package reads."""
+        return self.model.names
+
+    @property
+    def report(self) -> str | None:
+        """Digest of a verified report of the run; the package has none."""
+        return self.model.report
 
     def predict(self, samples: Sequence[Any]) -> numpy.ndarray:
         """Predicts labels after validating the stored representation schema.
@@ -165,7 +185,7 @@ class Predictor:
         Returns:
             The predicted labels, one per sample.
         """
-        return self.predictor.predict(samples)
+        return self.model.predict(samples)
 
     def predict_proba(self, samples: Sequence[Any]) -> numpy.ndarray:
         """Returns probabilities after validating the stored schema.
@@ -176,26 +196,30 @@ class Predictor:
         Returns:
             The class probabilities, one row per sample.
         """
-        return self.predictor.predict_proba(samples)
+        return self.model.predict_proba(samples)
 
     def health(self) -> dict[str, object]:
         """Returns verified inference health and the capability boundary.
 
         Returns:
-            The predictor's health record plus the support status,
-            representation, decoder policy, model family and limitations.
+            The package's health record plus the support status,
+            representation, decoder policy, model family and limitations,
+            and the drift evidence when observed samples were given.
         """
-        return {
-            **self.predictor.health(),
+        health: dict[str, object] = {
+            **self.model.health(),
             "support_status": self.capability.status,
             "representation": self.capability.representation,
             "decoder_policy": self.capability.policy,
             "model_family": self.capability.family,
             "limitations": list(self.capability.limitations),
         }
+        if self.drift is not None:
+            health["drift"] = dict(self.drift)
+        return health
 
 
-def qualify(adapter: modality_lifecycle.Footage) -> Scope:
+def qualify(adapter: video.Footage) -> Scope:
     """Returns the capability of a video adapter.
 
     Args:
@@ -231,7 +255,7 @@ def qualify(adapter: modality_lifecycle.Footage) -> Scope:
     )
 
 
-def delimit(adapter: modality_lifecycle.Imagery) -> Scope:
+def delimit(adapter: raster.Imagery) -> Scope:
     """Returns the capability of a raster adapter.
 
     Args:
@@ -269,7 +293,7 @@ def delimit(adapter: modality_lifecycle.Imagery) -> Scope:
 
 ASSOCIATIONAL = "The model is associational and not a causal explanation."
 SCOPES: dict[type, Scope] = {
-    modality_lifecycle.Image: Scope(
+    image.Image: Scope(
         modality="image",
         representation="decoded_resized_rgb_pixels",
         policy="built-in bounded RGB decoder",
@@ -281,7 +305,7 @@ SCOPES: dict[type, Scope] = {
             ASSOCIATIONAL,
         ),
     ),
-    modality_lifecycle.Audio: Scope(
+    audio.Audio: Scope(
         modality="audio",
         representation="bounded_decoded_wav_signal_statistics",
         policy="built-in WAV decoder; other codecs are rejected",
@@ -293,7 +317,7 @@ SCOPES: dict[type, Scope] = {
             ASSOCIATIONAL,
         ),
     ),
-    modality_lifecycle.Graph: Scope(
+    graph.Graph: Scope(
         modality="graph",
         representation="declared_inductive_node_features",
         policy="caller-declared graph nodes and features",
@@ -305,7 +329,7 @@ SCOPES: dict[type, Scope] = {
             ASSOCIATIONAL,
         ),
     ),
-    modality_lifecycle.Geospatial: Scope(
+    geospatial.Geospatial: Scope(
         modality="geospatial",
         representation="declared_crs_geometry_features",
         policy="caller-declared geometries and CRS",
@@ -322,7 +346,7 @@ SCOPES: dict[type, Scope] = {
 
 
 def invariant(
-    adapter: modality_lifecycle.Preparer,
+    adapter: prepared.Preparer,
 ) -> Scope | None:
     """Returns the capability of an adapter whose scope never varies.
 
@@ -336,8 +360,8 @@ def invariant(
     """
     adapter_type = type(adapter)
     if adapter_type in {
-        modality_lifecycle.Document,
-        modality_lifecycle.Plaintext,
+        document.Document,
+        document.Plaintext,
     }:
         return Scope(
             modality=modalities.serialise(adapter.modality),
@@ -355,14 +379,14 @@ def invariant(
 
 
 def entitle(
-    adapter: modality_lifecycle.Preparer,
+    adapter: prepared.Preparer,
 ) -> Scope:
     """Returns the explicit capability for one built-in adapter.
 
     Exact built-in types are required. A caller-defined subclass can change
     validation, splitting, feature construction, or decoder semantics and is
     therefore rejected by this production-oriented boundary. Such adapters
-    remain usable through the broader experimental lifecycle.
+    remain usable through `project.Modality`.
 
     Args:
         adapter: The adapter to describe.
@@ -377,17 +401,17 @@ def entitle(
         TypeError: If ``adapter`` is not a ``Preparer``.
         UnsupportedError: If its exact type is not allowlisted.
     """
-    if not isinstance(adapter, modality_lifecycle.Preparer):
+    if not isinstance(adapter, prepared.Preparer):
         raise errors.KindError("adapter must be a Preparer")
     adapter_type = type(adapter)
-    if adapter_type is modality_lifecycle.Footage:
-        return qualify(cast("modality_lifecycle.Footage", adapter))
-    if adapter_type is modality_lifecycle.Imagery:
-        return delimit(cast("modality_lifecycle.Imagery", adapter))
+    if adapter_type is video.Footage:
+        return qualify(cast("video.Footage", adapter))
+    if adapter_type is raster.Imagery:
+        return delimit(cast("raster.Imagery", adapter))
     scope = invariant(adapter)
     if scope is not None:
         return scope
-    raise UnsupportedError(
+    raise capabilities.UnsupportedError(
         "adapter type is not allowlisted for bounded non-tabular modelling; "
         "exact built-in Preparer types are required",
         {
@@ -401,8 +425,8 @@ def entitle(
 
 
 def conform(
-    adapter: modality_lifecycle.Preparer,
-    observed_adapter: modality_lifecycle.Preparer,
+    adapter: prepared.Preparer,
+    observed_adapter: prepared.Preparer,
     capability: Scope,
 ) -> None:
     """Checks that an observed adapter matches the reference adapter.
@@ -419,276 +443,159 @@ def conform(
     """
     observed_capability = entitle(observed_adapter)
     if observed_capability != capability:
-        raise UnsupportedError(
+        raise capabilities.UnsupportedError(
             "observed adapter must use the same bounded capability",
             {
                 "reference": capability.to_dict(),
                 "observed": observed_capability.to_dict(),
             },
         )
-    if isinstance(adapter, modality_lifecycle.Footage) and (
-        adapter.decoder
-        is not cast("modality_lifecycle.Footage", observed_adapter).decoder
+    if isinstance(adapter, video.Footage) and (
+        adapter.decoder is not cast("video.Footage", observed_adapter).decoder
     ):
-        raise UnsupportedError(
+        raise capabilities.UnsupportedError(
             "reference and observed video adapters must share the "
             "same frame decoder object",
             {"modality": capability.modality},
         )
-    if isinstance(adapter, modality_lifecycle.Imagery) and (
-        adapter.decoder
-        is not cast("modality_lifecycle.Imagery", observed_adapter).decoder
+    if isinstance(adapter, raster.Imagery) and (
+        adapter.decoder is not cast("raster.Imagery", observed_adapter).decoder
     ):
-        raise UnsupportedError(
+        raise capabilities.UnsupportedError(
             "reference and observed raster adapters must share the "
             "same decoder object",
             {"modality": capability.modality},
         )
 
 
-def vet(
-    signing_key: str | bytes,
-    seed: int,
-    require_independent_ground_truth: bool,
-    resume: bool,
-    cancellation: modality_lifecycle.Cancellation | None = None,
-) -> None:
-    """Checks the run arguments every modality lifecycle surface shares.
-
-    Args:
-        signing_key: Key that authenticates the package.
-        seed: Seed of the split and the model.
-        require_independent_ground_truth: Whether an independent explanation
-            reference suite is required.
-        resume: Whether to resume from the checkpoint.
-        cancellation: The cancellation signal, or None for a new one.
-
-    Raises:
-        InputError: If the signing key is empty.
-        KindError: If the seed is not an integer (a bool is refused), a
-            flag is not a bool, or the cancellation is not a `Cancellation`.
-    """
-    if not signing_key:
-        raise errors.InputError("signing_key must not be empty")
-    if isinstance(seed, bool) or not isinstance(seed, int):
-        raise errors.KindError("seed must be an integer")
-    if not isinstance(require_independent_ground_truth, bool):
-        raise errors.KindError("require_independent_ground_truth must be bool")
-    if not isinstance(resume, bool):
-        raise errors.KindError("resume must be bool")
-    if cancellation is not None and not isinstance(
-        cancellation, modality_lifecycle.Cancellation
-    ):
-        raise errors.KindError("cancellation must be a Cancellation")
-
-
-def consent(experimental_opt_in: bool, modality: str) -> None:
-    """Checks that the caller acknowledged the experimental status.
-
-    `Modeler` and `project.Modality` both refuse a run without it.
-
-    Args:
-        experimental_opt_in: The caller's acknowledgement.
-        modality: The modality the run would be built under, by name.
-
-    Raises:
-        TypeError: If the acknowledgement is not a bool.
-        UnsupportedError: If it is not given.
-    """
-    if not isinstance(experimental_opt_in, bool):
-        raise errors.KindError("experimental_opt_in must be bool")
-    if not experimental_opt_in:
-        raise UnsupportedError(
-            "non-tabular modelling is experimental; set "
-            "experimental_opt_in=True explicitly",
-            {"modality": modality, "status": "experimental"},
-        )
-
-
 class Modeler:
-    """Runs a bounded, explicitly experimental non-tabular model lifecycle.
+    """Runs a bounded, explicitly experimental non-tabular model.
 
     This project is production-oriented in its artifact and failure boundary,
     not production-supported in its model claims. It requires an explicit
     ``experimental_opt_in`` because the repository has not completed the
     independent review, external fault, hosted serving, and modality-specific
-    fidelity gates needed for a supported production declaration.
+    fidelity gates needed for a supported production declaration. The run is
+    `project.Modality`'s: the shared engine trains the preparer's rows and
+    the signed package is sealed under `directory`.
 
     Attributes:
         capability: The bounded capability of the adapter.
         adapter: The adapter holding the training samples.
-        key: HMAC key that signs the package and the report.
-        directory: Directory for the report and the package.
-        seed: Random seed.
+        key: Key that signs the package.
+        directory: Directory for the engine run and the package.
         observed: Adapter holding later observed samples, if any.
-        budget: Performance limits to enforce, if any.
-        baseline: Performance baseline to compare with, if any.
-        manifest: The modality manifest, if any.
-        independent: Whether independent ground truth is
-            required.
-        cancellation: Cancellation signal checked by the lifecycle.
-        checkpoint: Where progress is checkpointed, if anywhere.
-        resume: Whether to resume from the checkpoint.
-        lifecycle: The lifecycle that runs the model.
+        modality: The modality run that trains and packages the adapter.
         result: The latest result run or loaded, or None.
     """
 
     def __init__(
         self,
-        adapter: modality_lifecycle.Preparer,
+        adapter: prepared.Preparer,
         key: str | bytes,
         *,
         experimental_opt_in: bool = False,
         directory: str | Path = "runs",
         seed: int = 42,
-        observed: modality_lifecycle.Preparer | None = None,
-        budget: performance.Budget | None = None,
-        baseline: performance.Baseline | None = None,
+        observed: prepared.Preparer | None = None,
         manifest: data.Passport | None = None,
-        independent: bool = False,
-        cancellation: modality_lifecycle.Cancellation | None = None,
-        checkpoint: str | Path | None = None,
-        resume: bool = False,
     ) -> None:
         """Defines a bounded non-tabular model run.
 
         Args:
             adapter: Exact built-in adapter holding the training samples.
-            key: Non-empty HMAC key that signs the package and report.
+            key: Non-empty key that signs the package.
             experimental_opt_in: Must be True to acknowledge the experimental
                 status.
-            directory: Directory for the report and the package; its `model`
-                subdirectory must not already exist when the lifecycle runs.
+            directory: Directory for the engine run and the package; its
+                `model` subdirectory must not already exist when it runs.
             seed: Random seed (an integer, not a bool).
             observed: Adapter of later observed samples; it must have
                 the same capability and, for video and raster adapters, share
                 the decoder object of `adapter`.
-            budget: Performance limits to enforce.
-            baseline: Performance baseline to compare with.
-            manifest: The modality manifest.
-            independent: Whether independent ground truth
-                is required.
-            cancellation: Cancellation signal; a new one if omitted.
-            checkpoint: Where to checkpoint progress.
-            resume: Whether to resume from the checkpoint.
+            manifest: Identity and governance contract of the dataset,
+                checked against the adapter before the run.
 
         Raises:
             UnsupportedError: If opt-in is absent, the adapter is
                 outside the exact built-in boundary, or the observed adapter
                 differs in capability or decoder.
-            TypeError: If an adapter is not a `Preparer`, or a flag, the
-                seed or the cancellation has the wrong type.
-            ValueError: If the signing key is empty.
+            KindError: If an adapter is not a `Preparer`, or the opt-in or
+                the seed has the wrong type.
+            InputError: If the signing key is empty.
         """
         self.capability = entitle(adapter)
-        consent(experimental_opt_in, self.capability.modality)
-        vet(key, seed, independent, resume, cancellation)
+        self.modality = project.Modality(
+            adapter,
+            key,
+            experimental_opt_in=experimental_opt_in,
+            directory=directory,
+            seed=seed,
+            manifest=manifest,
+        )
         if observed is not None:
             conform(adapter, observed, self.capability)
         self.adapter = adapter
         self.key = key
         self.directory = Path(directory)
-        self.seed = seed
         self.observed = observed
-        self.budget = budget
-        self.baseline = baseline
-        self.manifest = manifest
-        self.independent = independent
-        self.cancellation = cancellation or modality_lifecycle.Cancellation()
-        self.checkpoint = Path(checkpoint) if checkpoint is not None else None
-        self.resume = resume
-        self.lifecycle = modality_lifecycle.Lifecycle()
         self.result: Predictor | None = None
 
     @property
-    def report(self) -> Path:
-        """The signed lifecycle report location."""
-        return self.directory / NON_TABULAR_MODEL_REPORT
-
-    @property
-    def package(self) -> Path:
+    def destination(self) -> Path:
         """The signed model package location."""
         return self.directory / NON_TABULAR_MODEL_DIRECTORY
 
-    def run(self) -> Predictor:
-        """Runs, verifies, and returns the complete bounded lifecycle.
+    def run(self, budget: int = 60) -> Predictor:
+        """Trains, seals and returns the verified bounded model.
 
-        The lifecycle writes the signed report and package under `directory`.
-        Its failures, including cancellation, propagate unchanged.
+        Args:
+            budget: Wall-clock budget of the engine run in seconds.
 
         Returns:
-            The verified result, loaded back from the written report and
-            package.
+            The verified result, loaded back from the written package.
 
         Raises:
-            ValueError: If `directory` exists and is not a directory. Loading
-                the result back raises it too when the report does not match
-                the project.
+            CancelledError: If `cancel` was called before publication.
+            InputError: If `directory` is a file, the adapter's curation is
+                blocked, or the package already exists.
         """
-        if self.directory.exists() and not self.directory.is_dir():
-            raise errors.InputError("output_dir must be a directory")
-        self.directory.mkdir(parents=True, exist_ok=True)
-        self.lifecycle.run(
-            self.adapter,
-            self.package,
-            self.key,
-            seed=self.seed,
-            observed_adapter=self.observed,
-            report_path=self.report,
-            performance_budget=self.budget,
-            performance_baseline=self.baseline,
-            manifest=self.manifest,
-            require_independent_ground_truth=(self.independent),
-            cancellation_check=self.cancellation.cancelled,
-            checkpoint_path=self.checkpoint,
-            resume=self.resume,
-        )
+        self.modality.run(budget)
         return self.recall()
 
     def recall(self) -> Predictor:
-        """Loads and verifies the signed report and package for this project.
+        """Loads and verifies the signed package for this project.
 
         Returns:
             The verified result, which is also kept as `result`.
 
         Raises:
-            ValueError: If the report's modality or dataset does not match the
-                project.
+            InputError: If the package does not verify, is another modality
+                or features, or was trained on another dataset.
         """
-        report = modality_lifecycle.Record.load(self.report, self.key)
-        if report.modality != self.capability.modality:
-            raise errors.InputError(
-                "lifecycle report modality does not match project"
-            )
-        if report.digests["dataset"] != self.adapter.digest:
-            raise errors.InputError(
-                "lifecycle report dataset does not match project"
-            )
-        predictor = modality_lifecycle.Predictor.load(
-            self.adapter,
-            report.package.path,
-            self.key,
-            lifecycle_report_path=self.report,
+        model = package.Model.load(self.adapter, self.destination, self.key)
+        if model.package.digests["dataset"] != self.adapter.digest:
+            raise errors.InputError("package dataset does not match project")
+        drift = (
+            None
+            if self.observed is None
+            else self.adapter.monitor(self.observed)
         )
         self.result = Predictor(
-            report=report,
-            predictor=predictor,
-            capability=self.capability,
+            model=model, capability=self.capability, drift=drift
         )
         return self.result
 
     def cancel(self) -> None:
-        """Requests cancellation at the next lifecycle check."""
-        self.cancellation.cancel()
+        """Requests cancellation of the engine run and the package."""
+        self.modality.cancel()
 
 
 __all__ = [
     "NON_TABULAR_MODEL_DIRECTORY",
     "NON_TABULAR_MODEL_FAMILY",
-    "NON_TABULAR_MODEL_REPORT",
     "Modeler",
     "Predictor",
     "Scope",
-    "UnsupportedError",
     "entitle",
 ]

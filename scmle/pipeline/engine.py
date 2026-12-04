@@ -17,10 +17,10 @@ whether the stage ran or was restored; a stage that declares a product
 (`makes`) and returns another is refused. The tabular run's `Board` holds
 each product by type and later stages read it from there (`Board.get`).
 `Pipeline.advance(until=...)` runs only the stages a given stage needs,
-which is the side-effect-free plan preview. The tabular run and the
-modality lifecycle are two boards and two archives on this one engine: the
-run directory's stage records (`archive.Directory`) and the modality run's
-signed checkpoint (`modality_lifecycle.checkpoints.Replay`).
+which is the side-effect-free plan preview. A modality run
+(`project.Modality`) trains its preparer's rows as a tabular run, so it
+uses the same board and the run directory's stage records
+(`archive.Directory`).
 """
 
 from collections.abc import Callable
@@ -63,8 +63,7 @@ class Regulator(Protocol):
 class Holder(Protocol):
     """What the engine needs of a run's state: cancellation and a thread cap.
 
-    The tabular run's `Board` and the modality lifecycle's board
-    (`modality_lifecycle.state.Board`) are both holders.
+    The tabular run's `Board` is one.
     """
 
     @property
@@ -189,9 +188,8 @@ class Archive(Protocol[MadeT]):
     """Where a run keeps each finished stage and from which it resumes.
 
     It is generic over what a stage makes. `archive.Directory` keeps the
-    tabular run's stage records and the modality lifecycle's signed
-    checkpoint is `modality_lifecycle.checkpoints.Replay`, both over
-    products; the workflow executor's object store is
+    tabular run's stage records, over products; the workflow executor's
+    object store is
     `workflow.executor.records.Bucket`, over a step's outputs.
     """
 

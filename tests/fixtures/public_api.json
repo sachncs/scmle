@@ -45,19 +45,15 @@
     "scmle.api.non_tabular": {
       "Modeler": {
         "kind": "class",
-        "signature_sha256": "fa35631cf1fd7df76b6480c1b7ee1ac6cc816ed2b5975be4e3431dd2824d118e"
+        "signature_sha256": "f11af8fc26582d7d3de1eb6fe85c8d8e0c10281948ec449fb0d759a6ecf0084d"
       },
       "Predictor": {
         "kind": "class",
-        "signature_sha256": "a0a52d2d38b4c41a4dc22999f0055c0d2bc6962b87b861b5fc7ab3a7fdb9ad6b"
+        "signature_sha256": "c9cc14ad6d001dd5a9c9466f15b8872ff203be0c7475ab1b0a0addf0811ae55a"
       },
       "Scope": {
         "kind": "class",
-        "signature_sha256": "9d7f4224f17436ebe40303d38c6a4c2ed243627e4f6a36807c1cb458ab8503fa"
-      },
-      "UnsupportedError": {
-        "kind": "class",
-        "signature_sha256": "ac48ce8e419a9558b2d5a642ab88618a1e3c2e24d2e203a5aabe0c868a664234"
+        "signature_sha256": "f44f29c603277222eac402bc29acd48775ce01ddbaff2829aaca86f7422c9d31"
       }
     },
     "scmle.api.predict": {
@@ -77,7 +73,7 @@
       },
       "Modality": {
         "kind": "class",
-        "signature_sha256": "b4f662d7e5e681a62b5d1ebf16d3b7727da7ddf3b4faee4a0be9bb20e2915a86"
+        "signature_sha256": "b14a7693c2690c5eeb90f611270b25047f84f69242a19e65d80672aba3cc8111"
       },
       "Project": {
         "kind": "class",
@@ -503,7 +499,7 @@
     "scmle.evaluation.forecasting": {
       "Backtest": {
         "kind": "class",
-        "signature_sha256": "43af5259024f7f86bdd418f0ec6b29838f2ebb193879c0dd7cc79254ea81af82"
+        "signature_sha256": "48f4b2d956969e85b63766dee418d1ae2527c17838a3eb982145c18b15aa3e81"
       },
       "Score": {
         "kind": "class",
@@ -511,7 +507,7 @@
       },
       "backtest": {
         "kind": "callable",
-        "signature_sha256": "ca0d4d3c25376efe25e3c817a473b2e762d6f1a5cc946c08a878df97b23531b4"
+        "signature_sha256": "c9183823b1a4c83a455d6f4281e1d59c02b378cf7ab9abde8b6d1d80e98a5378"
       },
       "contenders": {
         "kind": "callable",
@@ -523,7 +519,7 @@
       },
       "run": {
         "kind": "callable",
-        "signature_sha256": "306fc61f7c5a6940266b949f6898ba7fa66c7a4fbd651ad9c65fe43e5ebdca4b"
+        "signature_sha256": "ac5b912cc15bd007316d31a102492a823054d3942792ca5ab0dcc0fc645c0e61"
       },
       "spacing": {
         "kind": "callable",
@@ -838,6 +834,72 @@
         "signature_sha256": "9ec044f0a984a38ab0c4eda6249dd69a133b03645e371b9455e31c37e42a50d2"
       }
     },
+    "scmle.pipeline.kinds.package": {
+      "Model": {
+        "kind": "class",
+        "signature_sha256": "2cbfd099f64406c263cd3c01d3711526a112c923930c85ce18e5edb7d1772ea6"
+      }
+    },
+    "scmle.pipeline.kinds.prepared": {
+      "Batch": {
+        "kind": "class",
+        "signature_sha256": "84b637bbf83244edc2c4bab322927288638429904b6573d9ccf58ee66edf3e68"
+      },
+      "Partitions": {
+        "kind": "class",
+        "signature_sha256": "240f9104b50b2c215d55e1edf2a9dc99d2bbe5139ce92bc9e964d4cdedcd7493"
+      },
+      "Preparer": {
+        "kind": "class",
+        "signature_sha256": "9ec044f0a984a38ab0c4eda6249dd69a133b03645e371b9455e31c37e42a50d2"
+      }
+    },
+    "scmle.pipeline.kinds.preparers.audio": {
+      "Audio": {
+        "kind": "class",
+        "signature_sha256": "3ed861850fc11366e02063660dfdf3f77ab10f19151fd3f7886b820fe884ea5a"
+      }
+    },
+    "scmle.pipeline.kinds.preparers.document": {
+      "Document": {
+        "kind": "class",
+        "signature_sha256": "389d8606642b6340e9b3257d528310a05c130d75638c3ce5b7f60844eaa874b7"
+      },
+      "Plaintext": {
+        "kind": "class",
+        "signature_sha256": "389d8606642b6340e9b3257d528310a05c130d75638c3ce5b7f60844eaa874b7"
+      }
+    },
+    "scmle.pipeline.kinds.preparers.geospatial": {
+      "Geospatial": {
+        "kind": "class",
+        "signature_sha256": "6cb547142f67c375e1378374fc4ff7a039aaff8883ef9ac13cf0e6694717ead5"
+      }
+    },
+    "scmle.pipeline.kinds.preparers.graph": {
+      "Graph": {
+        "kind": "class",
+        "signature_sha256": "ceaaed9ec2068bf465132b8c1c06719b62c5b9e1d3dd2e093affe5b835123ded"
+      }
+    },
+    "scmle.pipeline.kinds.preparers.image": {
+      "Image": {
+        "kind": "class",
+        "signature_sha256": "8e173601db058cb833552fd6a4598c1d60897c8671caf2062b58379e3ebe5151"
+      }
+    },
+    "scmle.pipeline.kinds.preparers.raster": {
+      "Imagery": {
+        "kind": "class",
+        "signature_sha256": "7dd086529daa8eeede38c385b126d4cb3f87eb459e72d7cdf160f52fb426c896"
+      }
+    },
+    "scmle.pipeline.kinds.preparers.video": {
+      "Footage": {
+        "kind": "class",
+        "signature_sha256": "a8ec677208f85d5e7850b2524a98f0e667e46f11718927ac3608741af9967615"
+      }
+    },
     "scmle.pipeline.kinds.raster": {
       "Raster": {
         "kind": "class",
@@ -862,24 +924,6 @@
       "Video": {
         "kind": "class",
         "signature_sha256": "9ec044f0a984a38ab0c4eda6249dd69a133b03645e371b9455e31c37e42a50d2"
-      }
-    },
-    "scmle.pipeline.modality_lifecycle": {
-      "AbortedError": {
-        "kind": "class",
-        "signature_sha256": "5b78ac7b90bb70f10da35d4abb1167104119d557823caf5e7035c50104f25832"
-      },
-      "Cancellation": {
-        "kind": "class",
-        "signature_sha256": "db8e35344392f513210cb6964ec5058b3f7659bccd52411ec4b50b0afda2ad81"
-      },
-      "Checkpoint": {
-        "kind": "class",
-        "signature_sha256": "474e6671e0ef8e48b72bb3f18817489053c40e7810e3b71e8b29ee62ce2bc50a"
-      },
-      "Predictor": {
-        "kind": "class",
-        "signature_sha256": "5e1088b29d6192ace9d0827aba890dd0bead6cdb1ef1f9a66eccf10323906ed0"
       }
     },
     "scmle.runners.base": {

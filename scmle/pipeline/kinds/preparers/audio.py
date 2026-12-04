@@ -15,15 +15,27 @@ from scmle.contracts import errors
 from scmle.contracts import modalities
 from scmle.data.modalities import audio
 from scmle.data.modalities import curation
-from scmle.pipeline.modality_lifecycle import constants
-from scmle.pipeline.modality_lifecycle import containers
-from scmle.pipeline.modality_lifecycle import curators
+from scmle.pipeline.kinds import prepared
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from sklearn.linear_model import LogisticRegression
 
+
+LEVELS = 8
+"""Most signal-to-noise ratios one noise explanation evaluates.
+
+Each level rescores the sample once, so the bound caps a noise explanation
+at eight model calls: a cost bound, not an estimate from data.
+"""
+
+CEILING = 120.0
+"""Highest signal-to-noise ratio accepted, in dB.
+
+16-bit PCM has a dynamic range of about 96 dB; 120 dB (24-bit range less
+a margin) bounds every recording the WAV decoder accepts.
+"""
 
 REMARKS = (
     (
@@ -77,7 +89,7 @@ class Span(TypedDict):
     score_delta_from_full: float
 
 
-class Audio(curators.Preparer):
+class Audio(prepared.Preparer):
     """Adapter for WAV-capable audio samples and explicit codec probes.
 
     Attributes:
@@ -112,7 +124,7 @@ class Audio(curators.Preparer):
         """
         return self.dataset.curate()
 
-    def split(self, seed: int) -> containers.Partitions:
+    def split(self, seed: int) -> prepared.Partitions:
         """Splits by speaker/session group.
 
         Args:
@@ -123,11 +135,11 @@ class Audio(curators.Preparer):
             under `groups`.
         """
         result = self.dataset.split(seed=seed)
-        return containers.Partitions(
+        return prepared.Partitions(
             result.train, result.validation, result.test, result.cohorts()
         )
 
-    def features(self, samples: Sequence[audio.Sample]) -> containers.Batch:
+    def features(self, samples: Sequence[audio.Sample]) -> prepared.Batch:
         """Prepares bounded WAV signal statistics.
 
         Args:
@@ -136,9 +148,9 @@ class Audio(curators.Preparer):
         Returns:
             Batch with one row per sample, identified by its source.
         """
-        prepared = audio.Dataset(tuple(samples)).prepare()
-        return containers.Batch(
-            tuple(prepared.sources), prepared.names, prepared.materialize()
+        extracted = audio.Dataset(tuple(samples)).prepare()
+        return prepared.Batch(
+            tuple(extracted.sources), extracted.names, extracted.materialize()
         )
 
     def sample(self, sample: audio.Sample) -> str:
@@ -163,7 +175,7 @@ class Audio(curators.Preparer):
         """
         return sample.label
 
-    def monitor(self, observed: curators.Preparer) -> dict[str, object]:
+    def monitor(self, observed: prepared.Preparer) -> dict[str, object]:
         """Builds curation identity and profile drift evidence.
 
         Args:
@@ -180,7 +192,7 @@ class Audio(curators.Preparer):
             raise errors.KindError("observed adapter must be an AudioPreparer")
         current = observed.dataset.curate()
         reference = self.dataset.curate()
-        return curators.drift(reference, current)
+        return prepared.drift(reference, current)
 
     def remarks(self) -> tuple[str, ...]:
         """Describes audio lifecycle limits.
@@ -217,7 +229,7 @@ class Audio(curators.Preparer):
         if not isinstance(sample, audio.Sample):
             raise errors.KindError("sample must be an Sample")
         if sample.metadata.format.lower() != "wav":
-            return curators.unavailable(
+            return prepared.unavailable(
                 "time_local_wav_window_score",
                 "an explicit WAV decoder is required",
             )
@@ -270,18 +282,16 @@ class Audio(curators.Preparer):
                 holds a value outside [0, 120].
         """
         if sample.metadata.format.lower() != "wav":
-            return curators.unavailable(
+            return prepared.unavailable(
                 "deterministic_additive_background_noise",
                 "an explicit WAV decoder is required",
             )
-        if not snr_db or len(snr_db) > constants.MAX_SNR_VALUES:
+        if not snr_db or len(snr_db) > LEVELS:
             raise errors.InputError(
                 "snr_db must contain between one and eight values"
             )
         if any(
-            not numpy.isfinite(value)
-            or value < 0.0
-            or value > constants.MAX_SNR_DB
+            not numpy.isfinite(value) or value < 0.0 or value > CEILING
             for value in snr_db
         ):
             raise errors.InputError(
@@ -290,7 +300,7 @@ class Audio(curators.Preparer):
         parameters, values = audio.pcm(sample.encoded, PROBED)
         signal_rms = float(numpy.sqrt(numpy.mean(numpy.square(values))))
         if signal_rms <= 0.0:
-            return curators.unavailable(
+            return prepared.unavailable(
                 "deterministic_additive_background_noise",
                 "source signal is silent",
             )
@@ -335,7 +345,7 @@ class Audio(curators.Preparer):
             status "not_available" if the sample width is unknown.
         """
         if sample.metadata.sample_width is None:
-            return curators.unavailable(
+            return prepared.unavailable(
                 "raw_wav_waveform_window_occlusion",
                 "sample width is required to mask PCM frames",
             )
@@ -402,22 +412,22 @@ def timeline(
     full_score = float(full_decision.reshape(-1)[0])
     windows: list[Span] = []
     for start_frame in range(0, sample.metadata.frame_count, window_frames):
-        prepared = audio.Dataset((sample,)).prepare(
+        extracted = audio.Dataset((sample,)).prepare(
             max_frames=window_frames,
             start_frame=start_frame,
         )
-        values = prepared.materialize()[0]
+        values = extracted.materialize()[0]
         decision = numpy.asarray(model.decision_function(values[None]))
         windows.append(
             {
                 "start_seconds": start_frame / sample.metadata.sample_rate,
                 "end_seconds": min(
                     sample.metadata.frame_count,
-                    start_frame + prepared.observed[0],
+                    start_frame + extracted.observed[0],
                 )
                 / sample.metadata.sample_rate,
                 "start_frame": start_frame,
-                "frames_observed": prepared.observed[0],
+                "frames_observed": extracted.observed[0],
                 "score": float(decision.reshape(-1)[0]),
                 "score_delta_from_full": float(
                     decision.reshape(-1)[0] - full_score

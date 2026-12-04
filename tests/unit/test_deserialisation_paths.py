@@ -42,7 +42,6 @@ from scmle.models import images
 from scmle.models.deeplearning import estimators
 from scmle.models.deeplearning import jepa
 import scmle.models.registry
-from scmle.pipeline import modality_lifecycle
 from scmle.pipeline.stages import training
 from scmle.preparation import preprocessing
 from scmle.security import deserialisation
@@ -163,27 +162,6 @@ def packaged(module):
     return plant
 
 
-def modal(tmp_path: pathlib.Path, key: str | None) -> Callable[[], object]:
-    payload = tmp_path / "model.joblib"
-    payload.write_bytes(tripwire())
-    unsigned = {
-        "schema_version": modality_lifecycle.PACKAGE_SCHEMA_VERSION,
-        "modality": "tabular",
-        "dataset_hash": "d" * 64,
-        "feature_names": ["a"],
-        "model_sha256": modality_lifecycle.digest(payload),
-        "evaluation": {},
-    }
-    manifest: dict[str, object] = dict(unsigned)
-    if key is not None:
-        manifest["signature"] = {
-            "algorithm": signing.SIGNATURE_ALGORITHM,
-            "value": signing.mac(unsigned, key),
-        }
-    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
-    return lambda: modality_lifecycle.load(tmp_path, KEY)
-
-
 def kept(tmp_path: pathlib.Path, key: str | None) -> Callable[[], object]:
     """Plants a tripwire as a kept product, in the envelope `Kept.save` writes.
 
@@ -249,9 +227,6 @@ ATTACKS = {
     ),
     "scmle.models.documents.archive:Archive.load": Attack(packaged(documents)),
     "scmle.models.images.archive:Archive.load": Attack(packaged(images)),
-    "scmle.pipeline.modality_lifecycle.verification:load": Attack(
-        modal, errors.InputError
-    ),
     "scmle.pipeline.products:Kept.load": Attack(kept, None),
 }
 # Sites that read no input: one attack each, and no positive control.

@@ -28,9 +28,9 @@ from scmle.contracts import tasks
 from scmle.data import modalities
 from scmle.data.modalities.audio import spectrum
 from scmle.pipeline import kinds
-from scmle.pipeline import modality_lifecycle
 from scmle.pipeline.kinds import audio
 from scmle.pipeline.kinds import rows
+import scmle.pipeline.kinds.preparers.audio
 from tests import support
 
 RATE = 16_000
@@ -382,7 +382,7 @@ def test_the_noise_probe_decodes_only_the_frames_it_scores(tmp_path):
         source="short",
         label="b",
     )
-    preparer = modality_lifecycle.Audio(
+    preparer = scmle.pipeline.kinds.preparers.audio.Audio(
         modalities.audio.Dataset((sample, other))
     )
     batch = preparer.features((sample, other))

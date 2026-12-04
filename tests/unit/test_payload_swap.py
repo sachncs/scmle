@@ -18,10 +18,8 @@ import pytest
 
 from scmle import envelope
 from scmle.contracts import errors
-from scmle.contracts import signing
 from scmle.models import documents
 from scmle.models import images
-from scmle.pipeline import modality_lifecycle
 
 KEY = "swap-test-key"
 TRIPPED: list[str] = []
@@ -102,27 +100,3 @@ def test_a_package_payload_swapped_after_hashing_never_loads(
         module.Classifier.load(tmp_path, signing_key=KEY)
     assert not TRIPPED
 
-
-def test_a_modality_payload_swapped_after_hashing_never_loads(tmp_path, swap):
-    model = tmp_path / "model.joblib"
-    model.write_bytes(dumped({"not": "a classifier"}))
-    unsigned = {
-        "schema_version": modality_lifecycle.PACKAGE_SCHEMA_VERSION,
-        "modality": "tabular",
-        "dataset_hash": "d" * 64,
-        "feature_names": ["a"],
-        "model_sha256": modality_lifecycle.digest(model),
-        "evaluation": {},
-    }
-    manifest = {
-        **unsigned,
-        "signature": {
-            "algorithm": signing.SIGNATURE_ALGORITHM,
-            "value": signing.mac(unsigned, KEY),
-        },
-    }
-    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
-    swap(model)
-    with pytest.raises(errors.KindError):
-        modality_lifecycle.load(tmp_path, KEY)
-    assert not TRIPPED

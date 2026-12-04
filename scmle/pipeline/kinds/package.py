@@ -53,7 +53,7 @@ class Origin(Protocol):
     """What a package reads of the preparer it binds and predicts through.
 
     It is `prepared.Source` with the modality and dataset identity a
-    lifecycle `Preparer` also declares.
+    `prepared.Preparer` also declares.
     """
 
     @property

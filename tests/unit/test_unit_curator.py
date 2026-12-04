@@ -8,7 +8,7 @@ import pytest
 from scmle.api import curator
 from scmle.contracts import errors
 from scmle.data import modalities
-from scmle.pipeline.modality_lifecycle.preparers import document
+from scmle.pipeline.kinds.preparers import document
 
 KEY = "curation-key"
 
@@ -26,7 +26,7 @@ def adapter(count=6):
 
 
 def test_emplace_publishes_once_and_leaves_no_temporary_file(tmp_path):
-    # Enforces website/src/pages/docs/extensions.astro:155.
+    # Enforces website/src/pages/docs/extensions.astro:158.
     path = tmp_path / "deep" / "artifact.json"
     curator.emplace(path, b"first")
     assert path.read_bytes() == b"first"
@@ -66,7 +66,7 @@ def test_the_curator_checks_its_inputs(tmp_path):
 
 
 def test_a_run_writes_signed_curation_evidence(tmp_path):
-    # Enforces website/src/pages/docs/extensions.astro:155.
+    # Enforces website/src/pages/docs/extensions.astro:158.
     source = adapter()
     result = curator.Curator(source, KEY, directory=tmp_path).run()
     path = tmp_path / "modality_curation.json"
@@ -109,7 +109,7 @@ def test_examine_refuses_a_report_that_is_not_a_curation():
 
 
 def test_examine_refuses_another_hash_or_count():
-    # Enforces website/src/pages/docs/extensions.astro:168.
+    # Enforces website/src/pages/docs/extensions.astro:171.
     made = curator.Curator(adapter(), KEY)
     with pytest.raises(errors.InputError, match="curation dataset_hash"):
         made.examine("document", "0" * 64, 6)

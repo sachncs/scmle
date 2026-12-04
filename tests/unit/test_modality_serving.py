@@ -1,4 +1,8 @@
-"""Reference HTTP serving tests for verified modality packages."""
+"""Reference HTTP serving tests for verified modality packages.
+
+The package is a `kinds.package.Model`: one opted-in document run on the
+shared engine (`project.Modality.run`), sealed once for the module.
+"""
 
 import json
 import re
@@ -10,10 +14,12 @@ import urllib.request
 
 import pytest
 
+from scmle.api import project
 from scmle.contracts import errors
 from scmle.data.modalities import document
 from scmle.inference import guard
-from scmle.pipeline import modality_lifecycle
+from scmle.pipeline.kinds import package
+import scmle.pipeline.kinds.preparers.document
 from scmle.serving import modality
 import scmle.serving.modality
 
@@ -57,17 +63,39 @@ class ExplodingDecoder(DocumentDecoder):
         raise RuntimeError("decoder failed")
 
 
-def adapter() -> modality_lifecycle.Document:
-    """Build a small, labelled document fixture."""
+KEY = "serving-key"
+BUDGET = 300
+"""Engine seconds of the module's run: preparation alone took 64 to 90 s on
+a shared, loaded machine, and the engine refuses a budget that leaves no
+trial window, so the run gets room for that load rather than the 60 s
+default."""
+
+
+def adapter() -> scmle.pipeline.kinds.preparers.document.Document:
+    """Build a labelled document corpus whose classes differ in length."""
     samples = tuple(
         document.Sample(
             identifier=f"document-{index}",
-            content=("alpha " if index % 2 else "beta ") * (index + 2),
+            content=("alpha " if index % 2 else "beta ")
+            * ((index % 5) + (12 if index % 2 else 2)),
             label="alpha" if index % 2 else "beta",
         )
-        for index in range(12)
+        for index in range(80)
     )
-    return modality_lifecycle.Document(document.Dataset(samples))
+    return scmle.pipeline.kinds.preparers.document.Document(
+        document.Dataset(samples)
+    )
+
+
+@pytest.fixture(scope="module")
+def trained(tmp_path_factory):
+    """The sealed package directory of one run of `adapter`'s corpus."""
+    root = tmp_path_factory.mktemp("serving")
+    run = project.Modality(
+        adapter(), KEY, experimental_opt_in=True, directory=root
+    )
+    run.run(BUDGET)
+    return run.destination
 
 
 def request(
@@ -102,22 +130,13 @@ def post(
 
 
 def test_modality_http_serving_verifies_health_schema_and_predictions(
-    tmp_path,
+    trained,
 ):
     """A caller decoder can expose a signed modality package safely."""
     assert scmle.serving.modality.Service is modality.Service
     assert scmle.serving.modality.Decoder is modality.Decoder
     reference = adapter()
-    report = modality_lifecycle.Lifecycle().run(
-        reference,
-        tmp_path / "package",
-        signing_key="serving-key",
-    )
-    predictor = modality_lifecycle.Predictor.load(
-        reference,
-        report.package.path,
-        "serving-key",
-    )
+    predictor = package.Model.load(reference, trained, KEY)
     serving = modality.Service(
         predictor,
         DocumentDecoder(),
@@ -201,46 +220,14 @@ def test_modality_http_serving_verifies_health_schema_and_predictions(
         print(serving.address)
 
 
-def test_release_bound_serving_publishes_verified_lifecycle_identity(tmp_path):
-    """Serving can require the exact signed lifecycle report for its package."""
+def test_release_bound_serving_rejects_unbound_predictor(trained):
+    """The production-boundary mode must not accept package-only loading.
+
+    A `kinds.package.Model` carries no verified run report (`report` is
+    None), so audited serving refuses it.
+    """
     reference = adapter()
-    report_path = tmp_path / "modality_lifecycle.json"
-    report = modality_lifecycle.Lifecycle().run(
-        reference,
-        tmp_path / "package",
-        signing_key="serving-key",
-        report_path=report_path,
-    )
-    predictor = modality_lifecycle.Predictor.load(
-        reference,
-        report.package.path,
-        "serving-key",
-        lifecycle_report_path=report_path,
-    )
-    serving = modality.Service(
-        predictor,
-        DocumentDecoder(),
-        audited=True,
-    )
-
-    health = predictor.health()
-
-    assert health["lifecycle_report_verified"] is True
-    assert isinstance(health["lifecycle_report_digest"], str)
-    assert serving.audited is True
-
-
-def test_release_bound_serving_rejects_unbound_predictor(tmp_path):
-    """The production-boundary mode must not accept package-only loading."""
-    reference = adapter()
-    report = modality_lifecycle.Lifecycle().run(
-        reference,
-        tmp_path / "package",
-        signing_key="serving-key",
-    )
-    predictor = modality_lifecycle.Predictor.load(
-        reference, report.package.path, "serving-key"
-    )
+    predictor = package.Model.load(reference, trained, KEY)
 
     with pytest.raises(ValueError, match="verified lifecycle report"):
         modality.Service(
@@ -250,52 +237,20 @@ def test_release_bound_serving_rejects_unbound_predictor(tmp_path):
         )
 
 
-def test_report_binding_rejects_tampered_lifecycle_evidence(tmp_path):
-    """A changed lifecycle report cannot be used to authorize serving."""
-    reference = adapter()
-    report_path = tmp_path / "modality_lifecycle.json"
-    report = modality_lifecycle.Lifecycle().run(
-        reference,
-        tmp_path / "package",
-        signing_key="serving-key",
-        report_path=report_path,
-    )
-    record = json.loads(report_path.read_text(encoding="utf-8"))
-    record["digests"]["dataset"] = "tampered"
-    report_path.write_text(json.dumps(record), encoding="utf-8")
-
-    with pytest.raises(ValueError, match="signature does not verify"):
-        modality_lifecycle.Predictor.load(
-            reference,
-            report.package.path,
-            "serving-key",
-            lifecycle_report_path=report_path,
-        )
-
-
 def test_modality_http_serving_rejects_invalid_request_bounds():
     """The reference server refuses unsafe zero-sized request limits."""
     with pytest.raises(ValueError, match="request bounds"):
         modality.Service(
-            predictor=cast("modality_lifecycle.Predictor", None),
+            predictor=cast("package.Model", None),
             decoder=DocumentDecoder(),
             payload=0,
         )
 
 
-def test_modality_http_serving_classifies_unexpected_decoder_errors(tmp_path):
+def test_modality_http_serving_classifies_unexpected_decoder_errors(trained):
     """Unexpected decoder errors become a bounded structured response."""
     reference = adapter()
-    report = modality_lifecycle.Lifecycle().run(
-        reference,
-        tmp_path / "package",
-        signing_key="serving-key",
-    )
-    predictor = modality_lifecycle.Predictor.load(
-        reference,
-        report.package.path,
-        "serving-key",
-    )
+    predictor = package.Model.load(reference, trained, KEY)
     serving = modality.Service(
         predictor,
         ExplodingDecoder(),
@@ -316,19 +271,10 @@ def test_modality_http_serving_classifies_unexpected_decoder_errors(tmp_path):
         serving.stop()
 
 
-def test_modality_http_serving_echoes_valid_request_identity(tmp_path):
+def test_modality_http_serving_echoes_valid_request_identity(trained):
     """A valid caller identity is echoed in the body and response header."""
     reference = adapter()
-    report = modality_lifecycle.Lifecycle().run(
-        reference,
-        tmp_path / "package",
-        signing_key="serving-key",
-    )
-    predictor = modality_lifecycle.Predictor.load(
-        reference,
-        report.package.path,
-        "serving-key",
-    )
+    predictor = package.Model.load(reference, trained, KEY)
     serving = modality.Service(predictor, DocumentDecoder())
     serving.start()
     try:
@@ -346,20 +292,11 @@ def test_modality_http_serving_echoes_valid_request_identity(tmp_path):
 
 @pytest.mark.parametrize("request_id", ["", "bad value", "é", "x" * 129])
 def test_modality_http_serving_rejects_unsafe_request_identity(
-    tmp_path, request_id
+    trained, request_id
 ):
     """Unsafe caller identities are rejected without echoing their contents."""
     reference = adapter()
-    report = modality_lifecycle.Lifecycle().run(
-        reference,
-        tmp_path / "package",
-        signing_key="serving-key",
-    )
-    predictor = modality_lifecycle.Predictor.load(
-        reference,
-        report.package.path,
-        "serving-key",
-    )
+    predictor = package.Model.load(reference, trained, KEY)
     serving = modality.Service(predictor, DocumentDecoder())
     serving.start()
     try:
@@ -380,14 +317,9 @@ def test_modality_http_serving_rejects_unsafe_request_identity(
         serving.stop()
 
 
-def started_modality_service(tmp_path, limits=None):
+def started_modality_service(trained, limits=None):
     reference = adapter()
-    report = modality_lifecycle.Lifecycle().run(
-        reference, tmp_path / "package", signing_key="serving-key"
-    )
-    predictor = modality_lifecycle.Predictor.load(
-        reference, report.package.path, "serving-key"
-    )
+    predictor = package.Model.load(reference, trained, KEY)
     service = modality.Service(predictor, DocumentDecoder())
     if limits:
         service.admission.close()
@@ -401,8 +333,8 @@ SAMPLE_PAYLOAD = {
 }
 
 
-def test_modality_service_has_liveness_readiness_and_identity(tmp_path):
-    service, predictor = started_modality_service(tmp_path)
+def test_modality_service_has_liveness_readiness_and_identity(trained):
+    service, predictor = started_modality_service(trained)
     try:
         with urllib.request.urlopen(f"{service.address}/livez") as response:
             assert json.loads(response.read())["status"] == "alive"
@@ -410,7 +342,7 @@ def test_modality_service_has_liveness_readiness_and_identity(tmp_path):
             ready = json.loads(response.read())
         assert ready["ready"] is True
         assert set(ready["completed"]) == {"verifying", "loading", "warming"}
-        digest = "sha256:" + predictor.package.model_sha256
+        digest = "sha256:" + predictor.digest
         assert ready["artifact_digest"] == digest
         status, body = post(f"{service.address}/predict", SAMPLE_PAYLOAD)
         assert status == 200
@@ -421,8 +353,8 @@ def test_modality_service_has_liveness_readiness_and_identity(tmp_path):
         service.stop()
 
 
-def test_modality_service_limits_concurrency_and_time(tmp_path, monkeypatch):
-    service = started_modality_service(tmp_path, (1, 0.3))[0]
+def test_modality_service_limits_concurrency_and_time(trained, monkeypatch):
+    service = started_modality_service(trained, (1, 0.3))[0]
     gate = threading.Event()
     entered = threading.Event()
     original = service.response
@@ -461,20 +393,20 @@ def get(url: str) -> tuple[int, dict[str, object]]:
 
 
 def test_a_hung_modality_call_takes_the_replica_out_of_traffic(
-    tmp_path, monkeypatch
+    trained, monkeypatch
 ):
     # SRV-1: a timed-out call kept its worker while /readyz stayed 200 and
     # /livez was unconditional, so traffic kept arriving behind it.
-    service = started_modality_service(tmp_path, (2, 0.2, 1))[0]
+    service = started_modality_service(trained, (2, 0.2, 1))[0]
     release = threading.Event()
-    original = modality_lifecycle.Predictor.predict
+    original = package.Model.predict
 
     def hung(self, samples):
         if not release.is_set():
             release.wait(20)
         return original(self, samples)
 
-    monkeypatch.setattr(modality_lifecycle.Predictor, "predict", hung)
+    monkeypatch.setattr(package.Model, "predict", hung)
     url = f"{service.address}/predict"
     try:
         assert post(url, SAMPLE_PAYLOAD)[0] == 504
@@ -496,13 +428,13 @@ def test_a_hung_modality_call_takes_the_replica_out_of_traffic(
         service.stop()
 
 
-def test_a_modality_predictor_scores_beside_a_hung_call(tmp_path, monkeypatch):
+def test_a_modality_predictor_scores_beside_a_hung_call(trained, monkeypatch):
     # SRV-1: one lock serialized every call although the predictor is
     # read-only, so one hung call blocked every worker.
-    service = started_modality_service(tmp_path)[0]
+    service = started_modality_service(trained)[0]
     entered = threading.Event()
     release = threading.Event()
-    original = modality_lifecycle.Predictor.predict
+    original = package.Model.predict
 
     def predict(self, samples):
         if threading.current_thread().name == "hung":
@@ -510,7 +442,7 @@ def test_a_modality_predictor_scores_beside_a_hung_call(tmp_path, monkeypatch):
             release.wait(20)
         return original(self, samples)
 
-    monkeypatch.setattr(modality_lifecycle.Predictor, "predict", predict)
+    monkeypatch.setattr(package.Model, "predict", predict)
     hung = threading.Thread(
         target=service.response, args=(SAMPLE_PAYLOAD,), name="hung"
     )

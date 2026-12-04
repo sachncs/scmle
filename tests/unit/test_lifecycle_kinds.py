@@ -1,7 +1,7 @@
-"""Parity of the kinds path with the modality lifecycle (plan item 1.J).
+"""Parity of the kinds path with the deleted modality lifecycle (plan 1.J).
 
 The remaining gaps the kinds path closes here: signed curation records
-(`kinds.dossier`), a `text` kind (the lifecycle's `Plaintext`), a signed
+(`kinds.dossier`), a `text` kind (the in-memory `Plaintext`'s), a signed
 modality package with prediction (`kinds.package`), explanation stability
 per modality with the independent ground-truth option
 (`kinds.explanation`) and serving raw payloads through a caller's decoder
@@ -25,7 +25,6 @@ from scmle.contracts import tasks
 import scmle.data.modalities.document
 from scmle.explainability import quality
 from scmle.pipeline import kinds
-from scmle.pipeline import modality_lifecycle
 from scmle.pipeline.kinds import document
 from scmle.pipeline.kinds import dossier
 from scmle.pipeline.kinds import explanation
@@ -33,9 +32,14 @@ from scmle.pipeline.kinds import package
 from scmle.pipeline.kinds import prepared
 from scmle.pipeline.kinds import rows
 from scmle.pipeline.kinds import text
+import scmle.pipeline.kinds.preparers.document
 from scmle.serving import modality
 
 KEY = "lifecycle-key"
+BUDGET = 300
+"""Engine seconds of a test run: preparation alone took 64 to 90 s on a
+shared, loaded machine, and the engine refuses a budget that leaves no trial
+window, so the run gets room for that load rather than the 60 s default."""
 
 
 def notes(root, count=6):
@@ -111,7 +115,7 @@ def corpus(size=120):
     )
 
 
-class Referenced(modality_lifecycle.Document):
+class Referenced(scmle.pipeline.kinds.preparers.document.Document):
     """A document preparer that holds an independent reference per sample."""
 
     expected = ("character_count",)
@@ -129,10 +133,10 @@ class Referenced(modality_lifecycle.Document):
 def trained(tmp_path_factory):
     """One run of the corpus on the shared engine, sealed as a package."""
     root = tmp_path_factory.mktemp("trained")
-    adapter = modality_lifecycle.Document(corpus())
+    adapter = scmle.pipeline.kinds.preparers.document.Document(corpus())
     run = project.Modality(
         adapter, KEY, directory=root / "run", experimental_opt_in=True
-    ).train()
+    ).train(BUDGET)
     package.seal(run, adapter, root / "package", KEY)
     return run, adapter, root / "package"
 
@@ -162,7 +166,9 @@ def test_a_package_refuses_another_key_modality_or_tampering(trained, tmp_path):
         package.Model.load(adapter, directory, "another-key")
     with pytest.raises(errors.InputError, match="modality"):
         package.Model.load(
-            modality_lifecycle.Plaintext(corpus()), directory, KEY
+            scmle.pipeline.kinds.preparers.document.Plaintext(corpus()),
+            directory,
+            KEY,
         )
     with pytest.raises(errors.InputError, match="exists"):
         package.seal(run, adapter, directory, KEY)
@@ -272,7 +278,7 @@ def test_the_modality_server_serves_raw_payloads_through_the_package(
 
 def test_curation_is_signed_on_the_kinds_path(tmp_path):
     """`api.curator.Curator` writes a `kinds.dossier` record that verifies."""
-    adapter = modality_lifecycle.Document(corpus(10))
+    adapter = scmle.pipeline.kinds.preparers.document.Document(corpus(10))
 
     made = curator.Curator(adapter, KEY, directory=tmp_path).run()
     loaded = dossier.Curation.load(made.path, KEY)

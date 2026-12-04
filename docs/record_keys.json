@@ -511,24 +511,10 @@
       "subjects_dropped": "subjects.dropped",
       "raw_input_fingerprint": "digests.frame"
     },
-    "models/modality_lifecycle/checkpoints.py Checkpoint": {
-      "dataset_hash": "digests.dataset",
-      "observed_dataset_hash": "digests.observed",
-      "package_path": "package",
-      "report_path": "report",
-      "completed_stages": "completed",
-      "stage_digests": "digests.stages",
-      "require_independent_ground_truth": "independent",
-      "manifest_digest": "digests.manifest"
-    },
     "models/modality_lifecycle/curators.py Curation": {
       "dataset_hash": "digests.dataset",
       "sample_count": "samples",
       "dataset_card": "card"
-    },
-    "models/modality_lifecycle/reporting.py Record": {
-      "dataset_hash": "digests.dataset",
-      "stage_evidence": "evidence"
     },
     "assurance/admissibility/reconciliation.py Verdict": {
       "residual_gap": "residual"
@@ -1327,9 +1313,6 @@
       "telemetry_digest": "digests.telemetry",
       "audit_head": "head"
     },
-    "pipeline/modality_lifecycle/containers.py Package": {
-      "model_sha256": "digests.model"
-    },
     "runners/base/job.py Job": {
       "run_id": "identifier",
       "timeout_seconds": "timeout"
@@ -1541,9 +1524,6 @@
       "release_evidence": "release.evidence",
       "explanation_evidence": "explanations",
       "artifact_verification": "verification"
-    },
-    "pipeline/modality_lifecycle/steps.py evaluation": {
-      "sample_count": "samples"
     },
     "data/catalog/identity.py Source": {
       "source_identity": "identity"

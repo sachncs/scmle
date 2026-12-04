@@ -1,4 +1,9 @@
-"""Focused tests for the bounded non-tabular modelling project."""
+"""Focused tests for the bounded non-tabular modelling project.
+
+`Modeler` admits only the exact built-in preparers of `kinds.preparers`,
+states the bounded claim of each (`Scope`) and runs `project.Modality`:
+the shared engine trains the rows and a signed `kinds.package` is sealed.
+"""
 
 import hashlib
 import io
@@ -9,30 +14,48 @@ import numpy
 import pytest
 
 import scmle.api.non_tabular
+from scmle.contracts import capabilities
+from scmle.contracts import errors
 from scmle.data.modalities import audio
 from scmle.data.modalities import document
 from scmle.data.modalities import geospatial
 from scmle.data.modalities import graph
 from scmle.data.modalities import image
 from scmle.data.modalities import video
-from scmle.pipeline import modality_lifecycle
+import scmle.pipeline.kinds.preparers.audio
+import scmle.pipeline.kinds.preparers.document
+import scmle.pipeline.kinds.preparers.geospatial
+import scmle.pipeline.kinds.preparers.graph
+import scmle.pipeline.kinds.preparers.image
+import scmle.pipeline.kinds.preparers.raster
+import scmle.pipeline.kinds.preparers.video
 
 
-def text_adapter() -> modality_lifecycle.Plaintext:
-    """Build a small deterministic labelled text dataset."""
+BUDGET = 300
+"""Engine seconds of a test run: preparation alone took 64 to 90 s on a
+shared, loaded machine, and the engine refuses a budget that leaves no trial
+window, so the run gets room for that load rather than the 60 s default."""
+
+
+def text_adapter(
+    size: int = 12,
+) -> scmle.pipeline.kinds.preparers.document.Plaintext:
+    """Build a deterministic labelled text dataset, classes apart by length."""
     samples = tuple(
         document.Sample(
             identifier=f"document-{index}",
             content=("alpha signal " if index % 2 else "beta signal ")
-            * (index + 2),
+            * ((index % 5) + (12 if index % 2 else 2)),
             label="alpha" if index % 2 else "beta",
         )
-        for index in range(12)
+        for index in range(size)
     )
-    return modality_lifecycle.Plaintext(document.Dataset(samples))
+    return scmle.pipeline.kinds.preparers.document.Plaintext(
+        document.Dataset(samples)
+    )
 
 
-def metadata_video_adapter() -> modality_lifecycle.Footage:
+def metadata_video_adapter() -> scmle.pipeline.kinds.preparers.video.Footage:
     """Build a video adapter that uses its declared metadata representation."""
     samples = tuple(
         video.Sample.decode(
@@ -51,10 +74,10 @@ def metadata_video_adapter() -> modality_lifecycle.Footage:
         )
         for index in range(12)
     )
-    return modality_lifecycle.Footage(video.Dataset(samples))
+    return scmle.pipeline.kinds.preparers.video.Footage(video.Dataset(samples))
 
 
-def image_adapter() -> modality_lifecycle.Image:
+def image_adapter() -> scmle.pipeline.kinds.preparers.image.Image:
     """Build one decoded image representation."""
     image_library = pytest.importorskip("PIL.Image")
     output = io.BytesIO()
@@ -62,10 +85,10 @@ def image_adapter() -> modality_lifecycle.Image:
     sample = image.Sample.parse(
         output.getvalue(), source="image.png", label="alpha", group_id="one"
     )
-    return modality_lifecycle.Image(image.Dataset((sample,)))
+    return scmle.pipeline.kinds.preparers.image.Image(image.Dataset((sample,)))
 
 
-def audio_adapter() -> modality_lifecycle.Audio:
+def audio_adapter() -> scmle.pipeline.kinds.preparers.audio.Audio:
     """Build one WAV signal representation."""
     output = io.BytesIO()
     with wave.open(output, "wb") as opened:
@@ -78,20 +101,22 @@ def audio_adapter() -> modality_lifecycle.Audio:
     sample = audio.Sample.decode(
         output.getvalue(), source="audio.wav", label="alpha", group_id="one"
     )
-    return modality_lifecycle.Audio(audio.Dataset((sample,)))
+    return scmle.pipeline.kinds.preparers.audio.Audio(audio.Dataset((sample,)))
 
 
-def graph_adapter() -> modality_lifecycle.Graph:
+def graph_adapter() -> scmle.pipeline.kinds.preparers.graph.Graph:
     """Build one declared node-feature representation."""
     dataset = graph.Dataset(
         nodes=(graph.Node("node-1", (1.0, 2.0), "alpha"),),
         edges=(),
         features=("x", "y"),
     )
-    return modality_lifecycle.Graph(dataset)
+    return scmle.pipeline.kinds.preparers.graph.Graph(dataset)
 
 
-def geospatial_adapter() -> modality_lifecycle.Geospatial:
+def geospatial_adapter() -> (
+    scmle.pipeline.kinds.preparers.geospatial.Geospatial
+):
     """Build one CRS-bound geometry representation."""
     dataset = geospatial.Dataset(
         features=(
@@ -104,10 +129,10 @@ def geospatial_adapter() -> modality_lifecycle.Geospatial:
         crs="EPSG:4326",
         source="memory://fixture.geojson",
     )
-    return modality_lifecycle.Geospatial(dataset)
+    return scmle.pipeline.kinds.preparers.geospatial.Geospatial(dataset)
 
 
-def raster_adapter() -> modality_lifecycle.Imagery:
+def raster_adapter() -> scmle.pipeline.kinds.preparers.raster.Imagery:
     """Build one metadata-only raster representation."""
     payload = b"raster"
     sample = geospatial.Tile(
@@ -121,13 +146,15 @@ def raster_adapter() -> modality_lifecycle.Imagery:
         crs="EPSG:3857",
         transform=(1.0, 0.0, 0.0, 0.0, -1.0, 0.0),
     )
-    return modality_lifecycle.Imagery((sample,), {sample.source: "alpha"})
+    return scmle.pipeline.kinds.preparers.raster.Imagery(
+        (sample,), {sample.source: "alpha"}
+    )
 
 
 def test_project_requires_explicit_experimental_opt_in(tmp_path: Path):
     """Experimental non-tabular paths never become an implicit default."""
     with pytest.raises(
-        scmle.api.non_tabular.UnsupportedError,
+        capabilities.UnsupportedError,
         match="experimental_opt_in=True",
     ):
         scmle.api.non_tabular.Modeler(
@@ -137,38 +164,46 @@ def test_project_requires_explicit_experimental_opt_in(tmp_path: Path):
 
 def test_project_runs_and_reloads_verified_bounded_result(tmp_path: Path):
     """A run returns a verified package tied to its representation contract."""
-    adapter = text_adapter()
+    adapter = text_adapter(80)
     project = scmle.api.non_tabular.Modeler(
         adapter,
         "test-key",
         experimental_opt_in=True,
         directory=tmp_path / "run",
+        observed=text_adapter(40),
     )
 
-    result = project.run()
+    result = project.run(BUDGET)
 
     assert result.capability.representation == (
         "bounded_character_and_token_counts"
     )
-    assert result.report.documentation["status"] == "experimental"
-    assert result.health()["package_verified"] is True
+    health = result.health()
+    assert health["package_verified"] is True
+    assert health["support_status"] == "experimental"
+    assert health["training_dataset_hash"] == adapter.digest
+    assert health["drift"] == adapter.monitor(text_adapter(40))
+    assert result.dataset == adapter.digest
+    assert result.digest == result.model.digest
     assert result.predict(list(adapter.samples[:2])).shape == (2,)
     assert result.predict_proba(list(adapter.samples[:2])).shape == (2, 2)
 
     loaded = project.recall()
-    assert loaded.report == result.report
-    assert loaded.predictor.health()["lifecycle_report_verified"] is True
+    assert loaded.model.package == result.model.package
+    assert loaded.health() == health
+    with pytest.raises(errors.InputError, match="exists"):
+        project.run(BUDGET)
 
 
 def test_project_rejects_custom_adapter_subclasses(tmp_path: Path):
     """Caller-defined model semantics remain on the broader extension path."""
 
-    class CustomTextAdapter(modality_lifecycle.Plaintext):
+    class CustomTextAdapter(scmle.pipeline.kinds.preparers.document.Plaintext):
         """Adapter subclass intentionally outside the exact allowlist."""
 
     adapter = CustomTextAdapter(text_adapter().dataset)
     with pytest.raises(
-        scmle.api.non_tabular.UnsupportedError,
+        capabilities.UnsupportedError,
         match="exact built-in Preparer types",
     ):
         scmle.api.non_tabular.Modeler(
@@ -210,7 +245,7 @@ def test_capability_allowlist_uses_existing_feature_representations(
 
 def test_capability_rejects_non_modelling_curation_adapter():
     """Curation-only extension adapters cannot cross the modelling boundary."""
-    with pytest.raises(TypeError, match="Preparer"):
+    with pytest.raises(errors.KindError, match="Preparer"):
         scmle.api.non_tabular.entitle(  # type: ignore[arg-type]
             object()
         )
@@ -219,7 +254,7 @@ def test_capability_rejects_non_modelling_curation_adapter():
 def test_project_rejects_mismatched_observed_representation(tmp_path: Path):
     """Monitoring cannot silently compare incompatible feature contracts."""
     with pytest.raises(
-        scmle.api.non_tabular.UnsupportedError,
+        capabilities.UnsupportedError,
         match="same bounded capability",
     ):
         scmle.api.non_tabular.Modeler(
@@ -236,5 +271,5 @@ def test_public_capability_record_is_json_native():
     record = scmle.api.non_tabular.entitle(text_adapter()).to_dict()
 
     assert record["status"] == "experimental"
-    assert record["family"] == "regularized_linear_classifier"
+    assert record["family"] == scmle.api.non_tabular.NON_TABULAR_MODEL_FAMILY
     assert isinstance(record["limitations"], list)

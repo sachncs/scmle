@@ -12,16 +12,37 @@ from scmle.contracts import errors
 from scmle.contracts import modalities
 from scmle.data.modalities import curation
 from scmle.data.modalities import graph
-from scmle.pipeline.modality_lifecycle import constants
-from scmle.pipeline.modality_lifecycle import containers
-from scmle.pipeline.modality_lifecycle import curators
-from scmle.pipeline.modality_lifecycle import scoring
+from scmle.pipeline.kinds import prepared
+from scmle.pipeline.kinds.preparers import scoring
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from sklearn.linear_model import LogisticRegression
 
+
+NODES = 64
+"""Most nodes one sample's one-hop context reports.
+
+A review bound, not an estimate from data: the context is evidence a
+person reads, so it is capped at a size one review can cover. Callers may
+pass another bound to `Graph.neighbourhood`.
+"""
+
+EDGES = 128
+"""Most edges one sample's one-hop context reports: twice `NODES`.
+
+Twice the node bound keeps a neighbourhood of mean degree up to four
+(each edge counted at both ends) whole; denser contexts are truncated and
+say so.
+"""
+
+FEATURES = 64
+"""Most declared node features a knockout explanation masks, one each.
+
+Each knockout scores the model once, so the bound caps an explanation at
+64 model calls; feature sets wider than that keep their first 64 columns.
+"""
 
 REMARKS = (
     (
@@ -51,7 +72,7 @@ LIMITATIONS = (
 )
 
 
-class Graph(curators.Preparer):
+class Graph(prepared.Preparer):
     """Adapter for inductive node classification on graph node features.
 
     Attributes:
@@ -86,7 +107,7 @@ class Graph(curators.Preparer):
         """
         return self.dataset.curate()
 
-    def split(self, seed: int) -> containers.Partitions:
+    def split(self, seed: int) -> prepared.Partitions:
         """Splits nodes inductively and retains partition-local edge evidence.
 
         Args:
@@ -98,7 +119,7 @@ class Graph(curators.Preparer):
         """
         result = graph.induct(self.dataset, seed=seed)
         by_id = {node.identifier: node for node in self.dataset.nodes}
-        return containers.Partitions(
+        return prepared.Partitions(
             tuple(by_id[node_id] for node_id in result.train_nodes),
             tuple(by_id[node_id] for node_id in result.validation_nodes),
             tuple(by_id[node_id] for node_id in result.test_nodes),
@@ -109,7 +130,7 @@ class Graph(curators.Preparer):
             },
         )
 
-    def features(self, samples: Sequence[graph.Node]) -> containers.Batch:
+    def features(self, samples: Sequence[graph.Node]) -> prepared.Batch:
         """Prepares declared node features without cross-partition topology.
 
         Args:
@@ -129,7 +150,7 @@ class Graph(curators.Preparer):
         rows = numpy.asarray(
             [sample.features for sample in samples], dtype=float
         )
-        return containers.Batch(
+        return prepared.Batch(
             tuple(sample.identifier for sample in samples),
             self.dataset.features,
             rows,
@@ -160,8 +181,8 @@ class Graph(curators.Preparer):
     def neighbourhood(
         self,
         node_id: str,
-        max_nodes: int = constants.MAX_GRAPH_CONTEXT_NODES,
-        max_edges: int = constants.MAX_GRAPH_CONTEXT_EDGES,
+        max_nodes: int = NODES,
+        max_edges: int = EDGES,
     ) -> dict[str, object]:
         """Builds bounded, deterministic one-hop topology evidence.
 
@@ -292,13 +313,13 @@ class Graph(curators.Preparer):
                 "features": raw_features,
                 "baseline": "zero replacement in source node features",
                 "feature_space_only": False,
-                "bounded_by": constants.MAX_RAW_GRAPH_FEATURES,
+                "bounded_by": FEATURES,
                 "limitations": list(OCCLUSION_LIMITATIONS),
             },
             "limitations": list(LIMITATIONS),
         }
 
-    def monitor(self, observed: curators.Preparer) -> dict[str, object]:
+    def monitor(self, observed: prepared.Preparer) -> dict[str, object]:
         """Builds graph identity and profile drift evidence.
 
         Args:
@@ -350,13 +371,13 @@ def knockouts(
         anchored: The tracked class and the unmasked node's score for it.
 
     Returns:
-        For each of up to `MAX_RAW_GRAPH_FEATURES` features, its name and
+        For each of up to `FEATURES` features, its name and
         index and the score change (unmasked minus masked).
     """
     selected_class, original_score = anchored
     source_values = tuple(sample.features)
     raw_features: list[dict[str, object]] = []
-    feature_limit = min(len(feature_names), constants.MAX_RAW_GRAPH_FEATURES)
+    feature_limit = min(len(feature_names), FEATURES)
     for index in range(feature_limit):
         masked_values = list(source_values)
         masked_values[index] = 0.0
