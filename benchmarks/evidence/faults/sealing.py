@@ -89,6 +89,20 @@ HELD = 0.2
 SLACK = 1.05
 
 
+# Policy: time budget, in seconds, of the reuse-journal charter run. Its
+# 26214 bank calls (the rows a confirmation set of `thresholdout.minimum`
+# needs) take far longer to prepare than the `common.BUDGET` runs of 400
+# rows: preparation (curation, admissibility, the ledger) was measured at
+# 98 s and 240.5 s on a shared machine (load average about 54), and in the
+# slower run the 180 s budget left no trial window, so the control blocked
+# at `train.first_trial` instead of passing. The product then reported
+# about 2707 s as the smallest budget that fits; the largest such estimate
+# observed, rounded up to the hour, keeps the control's outcome a property
+# of the reuse journal rather than of machine load. A budget is a ceiling:
+# the fast settings end the run once their few candidates are tried.
+JOURNALED = 3600
+
+
 def planter(fault: str, other: common.Task) -> type:
     """A plugin stage that leaves a reuse journal in the run directory.
 
@@ -136,7 +150,7 @@ def planter(fault: str, other: common.Task) -> type:
             """
             if fault != "foreign":
                 return
-            frame, target, _ = other
+            frame, target, ignored = other
             labels = pandas.Series(frame[target] == "2", name=target)
             rows = (frame.drop(columns=[target]), labels)
             terms = thresholdout.Terms(len(frame), queries=1, budget=1)
@@ -156,6 +170,10 @@ def replanted(fault: str) -> Any:
     reuse session `governed.replication` journals in the run directory. The
     run keeps enough calls for a confirmation set of `thresholdout.minimum`
     rows; the calls it leaves out are the other rows of the planted journal.
+    Each call keeps its own register of spent confirmation sets (in its own
+    lab folder): the fault and its control sign the same charter over the
+    same rows, so a shared register would block the control at
+    `confirm.single_use` for the fault run's use of `C`.
 
     Args:
         fault: As for `planter`.
@@ -203,12 +221,16 @@ def replanted(fault: str) -> Any:
         plugins.Kind.STAGES, name, planter(fault, (rest, "Class", {}))
     )
     try:
-        with bypass.environ(SCMLE_SIGNING_KEY=bypass.KEY):
+        with bypass.environ(
+            SCMLE_SIGNING_KEY=bypass.KEY,
+            SCMLE_CONFIRMATIONS=str(lab.folder / "confirmations"),
+        ):
             return common.launch(
                 frame.reset_index(drop=True),
                 "Class",
                 task="classification",
                 charter=path,
+                budget=JOURNALED,
             )
     finally:
         plugins.REGISTRY.withdraw(plugins.Kind.STAGES, name)

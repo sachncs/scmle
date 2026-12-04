@@ -22,4 +22,7 @@ def test_a_foreign_reuse_journal_blocks_a_real_charter_run():
         "run",
     )
     control = faults.attempt("confirm.reuse_journal", "control", "real")
-    assert control["outcome"] == "passed"
+    assert control["outcome"] == "passed", (
+        control.get("by"),
+        control.get("message"),
+    )

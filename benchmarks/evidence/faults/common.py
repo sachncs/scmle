@@ -100,8 +100,8 @@ def launch(
             not take as arguments), or None.
         stages: The orchestrator's stage sequence in place of the default
             (as `Orchestrator(stages=...)` takes it, not confined), or None.
-        **options: Further `Project` arguments; `output_dir` defaults to
-            a new temporary directory.
+        **options: Further `Project` arguments; `directory` defaults to
+            a new temporary directory and `budget` to `BUDGET`.
 
     Returns:
         The completed run; its folder is under a temporary directory that
@@ -114,13 +114,8 @@ def launch(
     import scmle.api.project
 
     folder = tempfile.mkdtemp(prefix="faults-")
-    settings = {"directory": folder, **FAST, **options}
-    project = scmle.api.project.Project(
-        frame,
-        target,
-        budget=BUDGET,
-        **settings,
-    )
+    settings = {"directory": folder, "budget": BUDGET, **FAST, **options}
+    project = scmle.api.project.Project(frame, target, **settings)
     if adjust is not None:
         project.spec = adjust(project.spec)
         project.orchestrator.spec = project.spec
