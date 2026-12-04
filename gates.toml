@@ -470,7 +470,7 @@ site = "scmle.pipeline.stages.training:Training.execute"
 error = "BlockedError"
 claim = "C7, C1"
 passes = "At least one trial of the first chunk of candidates starts: preparation left START_SECONDS or more of the trial window (the budget minus the reserve, counted from the run's start); the memory limit never holds back the first trial."
-blocks = "Every trial of the first chunk was skipped because preparation, longer than its estimate, closed the trial window; the message and details give the preparation seconds and the smallest budget that fits."
+blocks = "Every trial of the first chunk was skipped, or failed because the trial window closed or its hard time ceiling killed it (training.starved), because preparation, longer than its estimate, left too little of the trial window; the message and details give the preparation seconds and the smallest budget that fits."
 override = "none; raise resources.budget (time_budget, --budget) to at least the smallest budget the refusal names."
 variables = ["resources.budget", "START_SECONDS"]
 
