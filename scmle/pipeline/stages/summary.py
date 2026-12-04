@@ -16,6 +16,7 @@ from scmle.evaluation import diagnostics
 from scmle.pipeline import engine
 from scmle.pipeline import products
 from scmle.pipeline import suite
+from scmle.pipeline.stages import cost
 from scmle.pipeline.stages import examination
 from scmle.pipeline.stages import exploration
 from scmle.pipeline.stages import profiling
@@ -296,8 +297,7 @@ class Summary(reporting.Reporting):
             suite.lineup(),
             (
                 self.ration(board),
-                governor.until("finish")
-                - governor.reserve.parts.get("package", 0.0),
+                governor.until("finish") - cost.hold(board),
             ),
             board.services.spec.resources,
             # The journal is looked up only when a note is recorded.

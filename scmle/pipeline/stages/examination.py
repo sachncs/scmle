@@ -177,9 +177,7 @@ class Examination(interface.Stage):
         share = DIAGNOSTIC_BUDGET_SHARE * budget
         allowance = max(DIAGNOSTIC_MIN_SECONDS, share)
         governor = board.services.governor
-        left = governor.left("finish") - governor.reserve.parts.get(
-            "package", 0.0
-        )
+        left = governor.left("finish") - cost.hold(board)
         return max(min(allowance, left), 0.0)
 
     def diagnose(

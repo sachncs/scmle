@@ -76,7 +76,7 @@ class Relabelling(remedy.Remedy):
             lambda: bool(
                 board.services.governor.overdue(
                     cost.foldcost(selected),
-                    board.services.governor.reserve.parts.get("package", 0.0),
+                    cost.hold(board),
                 )
             ),
         )

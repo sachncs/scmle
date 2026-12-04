@@ -4,6 +4,7 @@ from typing import Any
 
 import pandas
 
+from scmle.contracts import errors
 from scmle.contracts import experiments
 from scmle.contracts import tasks
 import scmle.data.validation.target
@@ -25,6 +26,29 @@ FIT_MARGIN = 1.5
 # report) took 0.25-0.6 s on the same runs; held at 1 s so every fit of the
 # packaging stage leaves it room before the run's end.
 TAIL_SECONDS = 1.0
+# The steps of packaging that must complete for the bundle to be whole,
+# whatever the time: building it with its drift reference (one fit per
+# column, `reference.Baseline.build`) before the fits, and after them its
+# novelty model, saving it, certifying it (the round trip validates every
+# column on each of its four predictions) and the report. Each has a fixed
+# part, inside TAIL_SECONDS and the package share, and a part per feature
+# column the seven narrow tasks above never showed. Measured per column
+# (2026-12-04, macOS arm64, OMP_NUM_THREADS=1, 240 s budget), the cost is
+# linear in the columns: on an idle machine building took 2.3e-4 s
+# (synthetic 2,000 x 5,000) and 2.2e-4 s (amazon_commerce_reviews, 1,500 x
+# 10,000), the steps after the fits 8.0e-4 and 7.5e-4 s; on amazon at load
+# average ~30, 5.7e-4 s and 2.1e-3 s (certifying 12.2 s, the novelty
+# model, saving and the report 9 s). Each constant is the largest, under
+# load, rounded up, so the held time covers a loaded machine.
+BUILD_COLUMN = 6e-4
+SEAL_COLUMN = 2.2e-3
+# Measuring the coverage of the bundle's intervals on the test rows
+# (`Bracketing.gauge`) predicts through the bundle, which validates every
+# column: 8.69 s on amazon_commerce_reviews (10,000 columns, idle machine,
+# 2026-12-04). It is evidence, not part of the bundle, so it is skipped on
+# record when it would not end before certification; the per-column cost
+# is the measured one times FIT_MARGIN, rounded up.
+GAUGE_COLUMN = 1.3e-3
 
 
 def foldcost(trial: experiments.Trial) -> float:
@@ -112,6 +136,56 @@ def late(board: engine.Board, trial: experiments.Trial) -> bool:
     return True
 
 
+def width(board: engine.Board) -> int:
+    """The feature columns of the development rows.
+
+    Args:
+        board: The run's board, holding the split.
+
+    Returns:
+        The count; 0 before the split is made or when it holds no feature
+        frame.
+    """
+    try:
+        split = board.get(profiling.Partition).split
+    except errors.OrderError:
+        # handled: no split yet, so no feature columns to price
+        return 0
+    features = getattr(split, "features", None)
+    return 0 if features is None else int(features.shape[1])
+
+
+def seal(board: engine.Board, *, built: bool) -> float:
+    """Seconds packaging needs for the work the bundle cannot do without.
+
+    Args:
+        board: The run's board, holding the split.
+        built: Whether the bundle is already built, so only the steps
+            after the fits remain.
+
+    Returns:
+        `TAIL_SECONDS` plus `SEAL_COLUMN` per feature column, and
+        `BUILD_COLUMN` per column more when the bundle is not yet built.
+    """
+    rate = SEAL_COLUMN if built else SEAL_COLUMN + BUILD_COLUMN
+    return TAIL_SECONDS + rate * width(board)
+
+
+def hold(board: engine.Board) -> float:
+    """Seconds the final evaluation must leave for packaging.
+
+    Args:
+        board: The run's board, holding the governor and the split.
+
+    Returns:
+        The reserve's `package` part, or the packaging work that must
+        complete (`seal`) when that is larger: the part does not yet price
+        the work per column.
+    """
+    part = board.services.governor.reserve.parts.get("package", 0.0)
+    return max(part, seal(board, built=False))
+
+
 def halt(
     board: engine.Board,
     selected: experiments.Trial,
@@ -126,9 +200,12 @@ def halt(
 
     Returns:
         The reason (also recorded with `forgo`), or None if a fold fit ends
-        `TAIL_SECONDS` before the run's end.
+        before the run's end with the packaging that must follow it left
+        (`seal`).
     """
-    reason = board.services.governor.overdue(foldcost(selected), TAIL_SECONDS)
+    reason = board.services.governor.overdue(
+        foldcost(selected), seal(board, built=True)
+    )
     if reason is not None:
         board.journal.forgo(work, reason)
     return reason
@@ -156,7 +233,7 @@ def meter(
     started = board.services.clock.monotonic()
     pipeline.predict(features.head(1))
     single = FIT_MARGIN * (board.services.clock.monotonic() - started)
-    left = governor.left("finish") - governor.reserve.parts.get("package", 0.0)
+    left = governor.left("finish") - hold(board)
     rows = resources.LATENCY_ROWS
     if single * rows > left:
         rows = max(int(left / single), 1) if single > 0 else rows

@@ -19,6 +19,7 @@ from scmle.pipeline.stages import cost
 from scmle.pipeline.stages import examination
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import labelling
+from scmle.pipeline.stages import pacing
 from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import scoring
 from scmle.pipeline.stages import selecting
@@ -121,9 +122,9 @@ class Assessment(summary.Summary):
         refit if there is one. Applies pseudo-labeling, streamed training,
         the decision threshold and the fairness mitigation, registers the
         coverage claim, then opens the locked rows once, after the selection
-        is frozen. The bundle's model is the choice refit on every row
-        (`ship`). Opening the locked rows is recorded in the run's custody
-        journal (`journal.Custodian`).
+        is frozen (`unlock`). The bundle's model is the choice refit on
+        every row (`ship`). Each step is timed; a stage ending past the
+        packaging reserve is noted (`pacing.Watch`).
 
         Args:
             board: The run's board; its journal records events and files.
@@ -133,56 +134,56 @@ class Assessment(summary.Summary):
             pseudo-labels, the remedy, the decision and the readings.
         """
         board.services.check()
-        rolling = self.backtest(board)
+        watch = pacing.begin(
+            board,
+            self.recorded,
+            board.services.governor.until("finish") - cost.hold(board),
+        )
+        rolling = watch.run("backtest", self.backtest, board)
         partition = board.get(profiling.Partition)
-        split = partition.split
-        if not isinstance(split.test, journal.Custodian):
-            split.test = journal.Custodian(
-                split.test,
-                journal.Journal.locate(board.services.workspace.directory),
-            )
+        split, task = partition.split, partition.task
         selected = products.require(
             board.get(selecting.Choice).selected, "selected"
         )
-        task = partition.task
-        pipeline = self.refit(board, selected, task)
-        pipeline, pseudolabels = self.pseudolabel(board, selected, pipeline)
-        pipeline = self.relearn(board, pipeline)
-        pipeline, threshold = scoring.choose(board, pipeline)
+        pipeline = watch.run("refit", self.refit, board, selected, task)
+        pipeline, pseudolabels = watch.run(
+            "pseudolabel", self.pseudolabel, board, selected, pipeline
+        )
+        pipeline = watch.run("relearn", self.relearn, board, pipeline)
+        pipeline, threshold = watch.run(
+            "choose", scoring.choose, board, pipeline
+        )
         unmitigated = pipeline
-        pipeline, remedy = self.mitigate(board, selected, pipeline, threshold)
+        pipeline, remedy = watch.run(
+            "mitigate", self.mitigate, board, selected, pipeline, threshold
+        )
         claim = self.pledge(board)
+        rows = watch.run("unlock", self.unlock, board, threshold)
         locked = split.test
-        rows = self.unlock(board, threshold)
         remedy = self.corroborate(remedy, unmitigated, pipeline, *rows)
-        usage = cost.meter(board, pipeline, split.features)
-        test_metrics = self.measure(board, pipeline, *rows)
-        shipped, refit = self.ship(board, pipeline, rows, pseudolabels)
-        readings = self.examine(board, pipeline, *rows)
-        benefit = scoring.appraise(board, pipeline, *rows, threshold)
+        usage = watch.run("meter", cost.meter, board, pipeline, split.features)
+        scores = watch.run("measure", self.measure, board, pipeline, *rows)
+        shipped, refit = watch.run(
+            "ship", self.ship, board, pipeline, rows, pseudolabels
+        )
+        readings = watch.run("examine", self.examine, board, pipeline, *rows)
+        benefit = watch.run(
+            "appraise", scoring.appraise, board, pipeline, *rows, threshold
+        )
         decision = examination.Decision(threshold, benefit, claim)
-        self.decide(board, pipeline, *rows, decision)
-        evaluation = self.document(
+        watch.run("decide", self.decide, board, pipeline, *rows, decision)
+        evaluation = watch.run(
+            "document",
+            self.document,
             board,
             pipeline,
             rows,
-            test_metrics,
+            scores,
             (pseudolabels, remedy),
             {"decision": threshold, "net_benefit": benefit},
-        ) | {
-            "resources": usage.to_dict(),
-            "resource_limits": board.services.governor.report(),
-            "skipped_for_time": board.journal.skipped,
-            "test_set_opened": locked.opened,
-            "rolling": rolling,
-            "shipped": refit,
-            "diagnostics": sorted(readings.diagnostics),
-            "elapsed_seconds": board.services.elapsed(),
-            "reproducibility": (
-                "same seed/data/environment replays; threaded backends may "
-                "differ"
-            ),
-        }
+        )
+        watch.close()
+        evaluation.update(stamp(board, usage, locked, rolling, refit, readings))
         return Exam(
             evaluation,
             pipeline,
@@ -258,7 +259,7 @@ class Assessment(summary.Summary):
             `rows` it was fitted on and the `reason` it was skipped).
         """
         partition = board.get(profiling.Partition)
-        split = partition.split
+        split, task = partition.split, partition.task
         selected = products.require(
             board.get(selecting.Choice).selected, "selected"
         )
@@ -327,7 +328,7 @@ class Assessment(summary.Summary):
         developed = max(len(split.features), 1)
         return board.services.governor.overdue(
             cost.refitcost(board, selected) * (developed + tested) / developed,
-            board.services.governor.reserve.parts.get("package", 0.0),
+            cost.hold(board),
         )
 
     def unlock(
@@ -337,8 +338,9 @@ class Assessment(summary.Summary):
     ) -> tuple[pandas.DataFrame, pandas.Series]:
         """Opens the locked rows once, bound to the frozen selection.
 
-        Emits `test.opened` with the rows released and the split's
-        fingerprint.
+        The rows are first put in the custody of the run's journal
+        (`journal.Custodian`), which records their opening. Emits
+        `test.opened` with the rows released and the split's fingerprint.
 
         Args:
             board: The run's board, holding the split and the selection.
@@ -351,6 +353,11 @@ class Assessment(summary.Summary):
         selected = products.require(
             board.get(selecting.Choice).selected, "selected"
         )
+        if not isinstance(split.test, journal.Custodian):
+            split.test = journal.Custodian(
+                split.test,
+                journal.Journal.locate(board.services.workspace.directory),
+            )
         locked = split.test
         binding = scoring.pin(selected, decision)
         locked.bind(binding)
@@ -371,6 +378,45 @@ class Assessment(summary.Summary):
             },
         )
         return features, target
+
+
+def stamp(
+    board: engine.Board,
+    usage: Any,
+    locked: Any,
+    rolling: records.Layout | None,
+    refit: records.Layout,
+    readings: examination.Readings,
+) -> records.Layout:
+    """The evaluation record's entries after the decision.
+
+    The resource limits are read here, at the end of the final evaluation;
+    packaging reads them again at its own end (`packaging.Packaging`).
+
+    Args:
+        board: The run's board, holding the governor and the journal.
+        usage: The serving measurement (`cost.meter`).
+        locked: The test rows' custodian, which knows if they were opened.
+        rolling: The forecast backtest's record, or None.
+        refit: The record of the refit on every row (`Assessment.ship`).
+        readings: The reference scores and diagnostic reports.
+
+    Returns:
+        The entries from `resources` to `reproducibility`, in order.
+    """
+    return {
+        "resources": usage.to_dict(),
+        "resource_limits": board.services.governor.report(),
+        "skipped_for_time": board.journal.skipped,
+        "test_set_opened": locked.opened,
+        "rolling": rolling,
+        "shipped": refit,
+        "diagnostics": sorted(readings.diagnostics),
+        "elapsed_seconds": board.services.elapsed(),
+        "reproducibility": (
+            "same seed/data/environment replays; threaded backends may differ"
+        ),
+    }
 
 
 def pool(

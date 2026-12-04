@@ -21,6 +21,7 @@ from scmle.pipeline.stages import assessment
 from scmle.pipeline.stages import examination
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import labelling
+from scmle.pipeline.stages import pacing
 from scmle.pipeline.stages import planning
 from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import selecting
@@ -122,12 +123,13 @@ class Packaging(tracing.Tracing):
         """Packages artifacts and assembles the `RunResult`.
 
         Builds the model bundle with its conformal, quantile and coverage
-        evidence, saves it, and writes the model card, attestation, evidence
-        graph, leaderboard and HTML report. The stages build the evaluation
-        record in its version-1 layout; it is moved to the current layout
-        (`results.evaluation`) just before `evaluation.json` is written, and
-        the result carries that layout. The plan is the product
-        `planning.Blueprint` the board holds.
+        evidence, saves it, and writes the model card and attestation, then
+        publishes the result (`publish`). The fits stop at their deadline
+        (`cost.halt`); building, saving and certifying the bundle always
+        complete. Each step is timed, and a stage ending past the run's end
+        is noted (`pacing.Watch`). The stages build the evaluation record
+        in its version-1 layout; it is moved to the current layout
+        (`results.evaluation`) before the result is made.
 
         Args:
             board: The run's board; read only (`Package.apply` sets it).
@@ -144,55 +146,96 @@ class Packaging(tracing.Tracing):
         evaluation = products.require(
             board.get(assessment.Exam).evaluation, "evaluation"
         )
-        profile = partition.profile
-        bundle = self.assemble(board)
-        evaluation.update(self.probe(board, selected).entries())
-        bundle.conformal = self.conformalise(board, selected, bundle)
-        bundle.quantile = self.bracket(board)
-        self.settle(board, bundle)
+        watch = pacing.begin(
+            board, self.recorded, board.services.governor.until("finish")
+        )
+        bundle = watch.run("assemble", self.assemble, board)
+        evaluation.update(
+            watch.run("probe", self.probe, board, selected).entries()
+        )
+        bundle.conformal = watch.run(
+            "conformalise", self.conformalise, board, selected, bundle
+        )
+        bundle.quantile = watch.run("bracket", self.bracket, board)
+        watch.run("settle", self.settle, board, bundle)
         if partition.task is tasks.Task.FORECAST:
-            evaluation["forecast_backtest"] = self.forecast(board, selected)
+            evaluation["forecast_backtest"] = watch.run(
+                "forecast", self.forecast, board, selected
+            )
             board.journal.write(
                 "diagnostics/forecast_backtest.json",
                 evaluation["forecast_backtest"],
             )
-        uncertainty = self.gauge(board, bundle)
+        uncertainty = watch.run("gauge", self.gauge, board, bundle)
         uncertainty.equip(bundle)
         evaluation.update(uncertainty.entries())
-        bundle.novelty = novelty.Strangeness.fit(
+        bundle.novelty = watch.run(
+            "novelty",
+            novelty.Strangeness.fit,
             split.features,
             bundle.schema.numeric,
             bundle.schema.categorical,
             board.services.spec.validation.seed,
         )
-        bundle.save(store.path("model"))
-        self.certify(board, bundle, evaluation)
-        self.release(board, store, evaluation)
-        evaluation = results.evaluation(evaluation)
-        store.write("evaluation.json", evaluation)
-        evidence_graph = self.trace(board, store)
-        graph_record = evidence_graph.to_dict()
-        graph_record["graph_digest"] = evidence_graph.digest()
-        store.write("evidence_graph.json", graph_record)
+        watch.run("save", bundle.save, store.path("model"))
+        watch.run("certify", self.certify, board, bundle, evaluation)
+        watch.run("release", self.release, board, store, evaluation)
+        return self.publish(
+            board, bundle, results.evaluation(evaluation), watch
+        )
+
+    def publish(
+        self,
+        board: engine.Board,
+        bundle: scmle.artifacts.bundle.Bundle,
+        evaluation: records.Layout,
+        watch: pacing.Watch,
+    ) -> Package:
+        """Writes the leaderboard, report, evaluation and evidence graph.
+
+        The leaderboard and report come first, so that the resource limits
+        (`limits`) and the notes of work skipped or late (`skipped`) are
+        read after every step of packaging but writing the evaluation and
+        its graph, which take milliseconds: a packaging overrun is
+        recorded in `evaluation.json` and the result.
+
+        Args:
+            board: The run's board.
+            bundle: The saved bundle.
+            evaluation: The evaluation record at its current layout.
+            watch: The stage's watch, closed here.
+
+        Returns:
+            The bundle, result, evidence graph and evaluation record.
+        """
+        store = board.services.workspace
         result = results.Run(
             identifier=store.run,
             directory=store.directory,
             state=scmle.runtime.state.Progress.COMPLETED.value,
             plan=products.require(board.get(planning.Blueprint).plan, "plan"),
-            profile=profile,
+            profile=board.get(profiling.Partition).profile,
             trials=board.journal.trials,
-            model=selected.model,
+            model=products.require(
+                board.get(selecting.Choice).selected, "selected"
+            ).model,
             evaluation=evaluation,
             bundle=bundle,
             diagnostics=board.get(examination.Readings).diagnostics,
         )
+        with watch.lap("report"):
+            ranking = result.leaderboard()
+            ranking.to_parquet(store.path("leaderboard.parquet"), index=False)
+            store.save("report.html", report.Renderer().render(result, ranking))
+        watch.close()
+        evaluation["limits"] = board.services.governor.report()
+        evaluation["skipped"] = list(board.journal.skipped)
+        store.write("evaluation.json", evaluation)
+        evidence_graph = self.trace(board, store)
+        graph_record = evidence_graph.to_dict()
+        graph_record["graph_digest"] = evidence_graph.digest()
+        store.write("evidence_graph.json", graph_record)
         board.journal.track(artifacts=self.lineage(store))
-        ranking = result.leaderboard()
-        ranking.to_parquet(store.path("leaderboard.parquet"), index=False)
-        store.save(
-            "report.html",
-            report.Renderer().render(result, ranking),
-        )
         return Package(bundle, result, evidence_graph, evaluation)
 
     def assemble(self, board: engine.Board) -> scmle.artifacts.bundle.Bundle:

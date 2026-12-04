@@ -222,7 +222,7 @@ def choose(
         governor = board.services.governor
         reason = governor.overdue(
             cost.foldcost(selected) * len(split.manifest.folds),
-            governor.reserve.parts.get("package", 0.0),
+            cost.hold(board),
         )
         if reason is not None:
             board.journal.forgo("decision threshold", reason)

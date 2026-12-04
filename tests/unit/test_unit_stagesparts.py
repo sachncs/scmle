@@ -365,7 +365,8 @@ def test_the_threshold_search_is_skipped_on_record_when_late():
     )
     fitted = object()
     assert scoring.choose(board, fitted) == (fitted, None)
-    assert board.recorded == [("decision threshold", "needs 15.0 s of 0.5 s")]
+    # The 0.5 s package part is below the packaging tail (`cost.hold`).
+    assert board.recorded == [("decision threshold", "needs 15.0 s of 0.0 s")]
 
 
 def test_appraise_needs_a_chartered_rule():

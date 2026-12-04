@@ -179,9 +179,13 @@ class Bracketing(diagnosis.Diagnosis):
     ) -> Uncertainty:
         """Measures the coverage of the bundle's intervals on the test rows.
 
-        Measures nothing without held-out test rows. The quantile coverage
-        curve is measured when the bundle has quantile models; the coverage
-        report, when one is measured, is written with its event.
+        Measures nothing without held-out test rows, or, on record, when
+        the measurement (`cost.GAUGE_COLUMN` per feature column: the
+        bundle validates every column of the rows it predicts) would not
+        end with the certification still to come left (`cost.seal`). The
+        quantile coverage curve is measured when the bundle has quantile
+        models; the coverage report, when one is measured, is written with
+        its event.
 
         Args:
             board: The run's board, holding the test rows and the claim.
@@ -193,6 +197,14 @@ class Bracketing(diagnosis.Diagnosis):
         """
         rows = board.get(assessment.Exam).rows
         if rows is None:
+            return Uncertainty(bundle.conformal, bundle.quantile)
+        held = bundle.conformal is not None or bundle.quantile is not None
+        reason = held and board.services.governor.overdue(
+            cost.GAUGE_COLUMN * cost.width(board),
+            cost.seal(board, built=True),
+        )
+        if reason:
+            board.journal.forgo("coverage measurement", reason)
             return Uncertainty(bundle.conformal, bundle.quantile)
         curve = (
             bundle.quantile.covering(*rows, scoring.COVERAGE_LEVELS)

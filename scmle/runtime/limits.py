@@ -10,7 +10,12 @@
   cannot fit is refused before any work (`budget.Reserve.admit`). After
   the trials, each diagnostic of the final evaluation runs in a served
   process that is killed once it is stuck past its share or the suite's
-  end (`deadline.Server`, `summary.sweep`).
+  end (`deadline.Server`, `summary.sweep`). The steps the bundle needs
+  (building, saving and certifying it) always complete; the time they take
+  per column is held back before them (`stages.cost.hold`), a stage ending
+  past its end writes a note naming its steps (`stages.pacing.Watch`), and
+  the limits are read again after packaging (`Governor.report`), so an
+  overrun there shows as `within_limit` False.
 * Memory: no new trial starts above the limit, and a trial whose resident
   memory exceeds the limit is killed and recorded as failed. Resident memory
   (the trial and every process it started) is sampled while it runs, so a
