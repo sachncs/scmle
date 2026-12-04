@@ -17,16 +17,19 @@ from sklearn import base
 from sklearn import model_selection
 from sklearn import preprocessing
 
+from scmle.contracts import errors
+
 DEFAULT_ROUNDS = 25
 DEFAULT_FRACTION = 0.15
 MIN_ROWS = 60
-# A stratified split leaves at least one row of every class of at least this
-# many rows in training (sklearn allocates each class's held-out rows by
-# rounding its share down, and gives at most one extra row to a class). A
-# class below it, one row, could only be stratified by holding out all of it,
-# so its rows stay in training and the booster learns every class the
-# cross-validation scorer expects.
-MIN_CLASS_COUNT_TO_STRATIFY = 2
+# A classifier's holdout is stratified by hand: each class gives its own
+# share of rows, `fraction` of its count rounded to the nearest row, and at
+# most all but one of them. Rounding keeps the holdout at `fraction` of the
+# rows to within half a row per class; the cap leaves every class at least
+# one training row, so the booster learns every class the cross-validation
+# scorer expects whatever the fraction (a one-row class gives none, and
+# sklearn's stratified split, which needs at least as many held rows as
+# classes, cannot fail on a table of many small classes).
 
 
 class Holdout(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -107,39 +110,47 @@ class Holdout(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
     ) -> tuple[numpy.ndarray, numpy.ndarray]:
         """Splits the rows into training and the stopping holdout.
 
-        A classifier's holdout is stratified on its classes; the rows of a
-        class of fewer than `MIN_CLASS_COUNT_TO_STRATIFY` rows stay in
-        training, so no class is lost to the holdout.
+        A classifier's holdout is stratified on its classes and never takes
+        a class's last row, so no class is lost to the holdout.
 
         Args:
             target: Encoded training labels or values.
 
         Returns:
             Integer positions of the training rows and of the held-out rows;
-            no held-out rows when every class is below that count.
+            no held-out rows when every class is too small to give one.
+
+        Raises:
+            InputError: If `fraction` is not strictly between 0 and 1.
         """
-        rows = numpy.arange(len(target))
-        kept = numpy.zeros(len(target), dtype=bool)
-        if base.is_classifier(self.estimator):
-            labels, counts = numpy.unique(target, return_counts=True)
-            kept = numpy.isin(
-                target, labels[counts < MIN_CLASS_COUNT_TO_STRATIFY]
+        if not 0 < self.fraction < 1:
+            raise errors.InputError(
+                "the early-stopping holdout fraction must lie in (0, 1)",
+                {"fraction": self.fraction},
             )
-        if kept.all():
-            return rows, rows[:0]
-        pool = rows[~kept]
-        train, held = cast(
-            "tuple[numpy.ndarray, numpy.ndarray]",
-            model_selection.train_test_split(
-                pool,
-                test_size=self.fraction,
-                random_state=self.random_state,
-                stratify=target[pool]
-                if base.is_classifier(self.estimator)
-                else None,
-            ),
+        rows = numpy.arange(len(target))
+        if not base.is_classifier(self.estimator):
+            return cast(
+                "tuple[numpy.ndarray, numpy.ndarray]",
+                model_selection.train_test_split(
+                    rows,
+                    test_size=self.fraction,
+                    random_state=self.random_state,
+                ),
+            )
+        generator = numpy.random.default_rng(self.random_state)
+        members, counts = numpy.unique(
+            target, return_inverse=True, return_counts=True
+        )[1:]
+        quotas = numpy.minimum(
+            numpy.floor(counts * self.fraction + 0.5).astype(int), counts - 1
         )
-        return numpy.concatenate([train, rows[kept]]), held
+        order = numpy.lexsort((generator.random(len(target)), members))
+        starts = numpy.concatenate([[0], numpy.cumsum(counts)[:-1]])
+        rank = numpy.empty(len(target), dtype=int)
+        rank[order] = rows - starts[members[order]]
+        chosen = rank < quotas[members]
+        return rows[~chosen], rows[chosen]
 
     @staticmethod
     def take(features: Any, rows: numpy.ndarray) -> Any:
