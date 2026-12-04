@@ -35,7 +35,7 @@ def test_a_wide_table_is_admitted_in_thirty_seconds():
     reserve.provision(3153, 970, 2, prepared(8.8))
     reserve.admit()
     tested = round(budget.TEST_SHARE * 3153)
-    assert budget.bootstrap(tested, 970, 2) > 15
+    assert budget.bootstrap(tested, 970, 2) > budget.BOOTSTRAP_SHARE * 30
     held = reserve.parts["diagnostics"] - budget.OTHER_DIAGNOSTIC_SECONDS
     assert held - budget.EXPLAIN_SHARE * 30 == pytest.approx(
         budget.BOOTSTRAP_SHARE * 30

@@ -91,7 +91,7 @@ def test_the_reserve_follows_the_measured_cost_models():
     # bootstrap took 3.6 s, the other diagnostics at most 1.7 s.
     reserve = budget.reservation(1132, 111, 8, 60)
     assert set(reserve) == {"refit", "diagnostics", "package"}
-    assert 3.6 * 0.85 < budget.bootstrap(226, 111, 8) < 3.6 * 1.15
+    assert 3.6 <= budget.bootstrap(226, 111, 8) <= 3.6 * budget.RESAMPLE_MARGIN
     assert reserve["diagnostics"] > 3.6 + 1.7
     assert all(value > 0 for value in reserve.values())
     larger = budget.reservation(1132, 111, 8, 600)

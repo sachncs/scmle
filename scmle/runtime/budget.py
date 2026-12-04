@@ -55,24 +55,53 @@ BOOSTED_CELL = 2e-8
 BOOSTED_ROUNDS = 200
 FOLDS = 5
 # metric_uncertainty bootstrap: R = min(2000, max(200, 4e6 / t)) resamples
-# of the t = 0.2 n test rows; classification takes R (5.7e-4 + 7.6e-6 p) +
-# 1.9e-6 R t seconds (within 15 %), regression 0.4 ms per resample.
+# of the t = 0.2 n test rows. The diagnostic caches the model's two
+# predictions of the test rows once and scores each resample from them,
+# so a resample costs the same on 10,000 columns as on ten. Its per-
+# resample cost model (`scmle.evaluation.bootstrap`, fitted on 21
+# classification and 10 regression runs) is RESAMPLE_SECONDS +
+# RESAMPLE_ROW t + RESAMPLE_CLASS t (C - 2) for classification and
+# RESAMPLE_REGRESSION + RESAMPLE_REGRESSION_ROW t for regression; the
+# constants are copied here because this layer cannot import the
+# evaluation one, and tests/unit/test_reserve.py holds them equal. The
+# fitted cost times RESAMPLE_MARGIN is the diagnostic's own upper envelope
+# (`scmle.evaluation.diagnostics.MARGIN`: the largest measured-to-fitted
+# ratio over the 31 runs, 1.46, rounded up). The earlier model charged
+# 7.6e-6 s per column per resample, fitted before the cache: 15 s of a
+# RESAMPLES_MIN bootstrap on arcene (10,000 columns), whose full 2,000
+# resamples on amazon_commerce_reviews (300 test rows, 10,000 columns,
+# 50 classes) took 7.1 s (2026-12-04, 240 s budget, load average ~30).
 TEST_SHARE = 0.2
 RESAMPLE_WORK = 4e6
 RESAMPLES_MIN = 200
 RESAMPLES_MAX = 2000
-RESAMPLE_SECONDS = 5.7e-4
-RESAMPLE_COLUMN = 7.6e-6
-RESAMPLE_ROW = 1.9e-6
-RESAMPLE_REGRESSION = 4e-4
+RESAMPLE_SECONDS = 5.3e-4
+RESAMPLE_ROW = 2.0e-6
+RESAMPLE_CLASS = 3.1e-7
+RESAMPLE_REGRESSION = 3.6e-4
+RESAMPLE_REGRESSION_ROW = 3.5e-8
+RESAMPLE_MARGIN = 1.5
+# The two cached predictions (labels and probabilities) of the test rows,
+# before the resamples. A linear model predicts both in at most 1.28e-8 s
+# per row and column (six shapes: 20-800 rows, 617-10,000 columns, 2-50
+# classes). A default boosted model (BOOSTED_ROUNDS rounds of C' trees)
+# takes PREDICT_ROUND + PREDICT_TREE C' s per row and round: fitted
+# through the binary (5.4e-7 at C' = 1) and 26-class (3.9e-6) shapes, it
+# covers the other two (3.6e-7 binary, 1.7e-6 at 20 classes). Measured
+# with OMP_NUM_THREADS=1 at load average ~45 (2026-12-04,
+# `scratchpad/predcell.py`), which inflates them. The final model is one
+# or the other, so the larger is charged, times RESAMPLE_MARGIN.
+PREDICT_CELL = 1.3e-8
+PREDICT_ROUND = 4.0e-7
+PREDICT_TREE = 1.4e-7
 # The bootstrap checks its deadline before each resample and draws what
 # fits (skipping below `RESAMPLES_MIN`), like the explanations below, so it
 # gets a share of the budget, never less than its `RESAMPLES_MIN` cost and
 # never more than its full cost. The full bootstrap took at most 3.6 s (6 %
 # of 60 s) on the seven tasks; with the 1.5 margin of the diagnostics' cost
-# models that is 9 %, rounded up to 10 %. Without the share, the column
-# term of 2,000 resamples alone held 15-153 s of a 30 s budget on wide
-# tables (C14: Bioresponse, gina, arcene) and refused them.
+# models that is 9 %, rounded up to 10 %. Without the share, the earlier
+# column term of 2,000 resamples held 15-153 s of a 30 s budget on wide
+# tables (C14: Bioresponse, gina, arcene).
 BOOTSTRAP_SHARE = 0.1
 # Calibration, slices, robustness and adversarial validation together took
 # 0.8-1.7 s on the seven tasks; held at the largest rounded up.
@@ -173,6 +202,24 @@ def boosted(rows: int, columns: int, classes: int, members: int = 1) -> float:
     return FOLDS * members * grow(fold, columns, classes)
 
 
+def predict(tested: int, columns: int, classes: int) -> float:
+    """Estimates the seconds of the bootstrap's two cached predictions.
+
+    Args:
+        tested: Test rows.
+        columns: Feature columns.
+        classes: Target classes (0 for regression).
+
+    Returns:
+        `RESAMPLE_MARGIN` times the larger of the linear model's per-cell
+        and the default boosted model's per-round prediction cost.
+    """
+    linear = PREDICT_CELL * tested * columns
+    tree = PREDICT_ROUND + PREDICT_TREE * factor(classes)
+    boosted = tree * BOOSTED_ROUNDS * tested
+    return RESAMPLE_MARGIN * max(linear, boosted)
+
+
 def bootstrap(
     tested: int, columns: int, classes: int, draws: float | None = None
 ) -> float:
@@ -185,17 +232,24 @@ def bootstrap(
         draws: Resamples, or None for the number the diagnostic plans.
 
     Returns:
-        The fitted cost of the resamples.
+        The two cached predictions (`predict`) plus `RESAMPLE_MARGIN`
+        times the fitted cost of the resamples, which does not depend on
+        the columns.
     """
     if draws is None:
         draws = min(
             RESAMPLES_MAX, max(RESAMPLES_MIN, RESAMPLE_WORK / max(tested, 1))
         )
-    if not classes:
-        return draws * RESAMPLE_REGRESSION
+    if classes:
+        resample = (
+            RESAMPLE_SECONDS
+            + RESAMPLE_ROW * tested
+            + RESAMPLE_CLASS * tested * max(classes - BINARY_CLASSES, 0)
+        )
+    else:
+        resample = RESAMPLE_REGRESSION + RESAMPLE_REGRESSION_ROW * tested
     return (
-        draws * (RESAMPLE_SECONDS + RESAMPLE_COLUMN * columns)
-        + RESAMPLE_ROW * draws * tested
+        predict(tested, columns, classes) + RESAMPLE_MARGIN * draws * resample
     )
 
 
