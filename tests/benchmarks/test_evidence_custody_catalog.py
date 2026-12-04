@@ -1,7 +1,7 @@
 """The custody record agrees with the catalogs it seals (C14, C7)."""
 
 from benchmarks.evidence import custody
-from benchmarks.evidence import refusal
+from benchmarks.evidence.refusal import roster
 
 # Real C14 tables the stored record once lacked a split for.
 UNSPLIT = (
@@ -24,7 +24,7 @@ def stored(name):
 def test_the_stored_refusal_split_names_exactly_the_catalog_tasks():
     expected = {
         name
-        for name, task in refusal.catalog().items()
+        for name, task in roster.catalog().items()
         if task.group in ("real", "simulated")
     }
     items = stored("refusal")
@@ -45,9 +45,7 @@ def test_the_sealed_sources_are_those_the_assignment_puts_in_acceptance():
     )
     sets = [custody.Set("toy", "C0", custody.ACCEPTANCE, {"a": 2}, "t", items)]
     placed = custody.assign(sets)["toy"]
-    expected = {
-        i.source for i in items if placed[i.name] == custody.ACCEPTANCE
-    }
+    expected = {i.source for i in items if placed[i.name] == custody.ACCEPTANCE}
     assert custody.sources(sets) == frozenset(expected)
     assert expected
     development = custody.sources(sets, split=custody.DEVELOPMENT)

@@ -132,7 +132,7 @@ class Missingness(Advisor):
                 "some data is missing at a high rate; check whether it is "
                 "missing for a reason that will also hold at prediction "
                 "time, and whether the source can be improved",
-                "data.excluded_columns",
+                "data.excluded",
             )
         ]
 
@@ -204,9 +204,9 @@ class Duplication(Advisor):
                 "duplicates",
                 f"{share:.0%} of rows are exact duplicates; duplicates can "
                 "appear in both training and validation folds and inflate "
-                "scores. Deduplicate, or set data.group_column if rows "
+                "scores. Deduplicate, or set data.group if rows "
                 "belong to the same entity",
-                "data.group_column",
+                "data.group",
             )
         ]
 

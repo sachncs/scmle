@@ -393,7 +393,7 @@ def spacing(spec: tasks.Config, built: Panel) -> int | None:
 def run(spec: tasks.Config, frame: pandas.DataFrame) -> Backtest:
     """Backtests the forecast families a project configuration describes.
 
-    The panel is `data.group_column` (entities), `data.time_column` and the
+    The panel is `data.group` (entities), `data.time` and the
     value (`data.value`, else the target) of the raw table, before
     the future-value targets are added. The families are `contenders`; the
     `validation.folds` origins are `spacing` apart (one horizon when
@@ -415,7 +415,7 @@ def run(spec: tasks.Config, frame: pandas.DataFrame) -> Backtest:
     data = spec.data
     if not data.time or data.horizon is None:
         raise errors.InputError(
-            "a forecast backtest needs data.time_column and data.horizon"
+            "a forecast backtest needs data.time and data.horizon"
         )
     value = data.value or data.target
     built = Panel.build(frame, data.time, value, data.group)

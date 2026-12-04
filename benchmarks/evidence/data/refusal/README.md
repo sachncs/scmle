@@ -1,28 +1,28 @@
 # Real tables added for claim C14
 
-The refusal measurement (`benchmarks/evidence/refusal.py`) reads these
+The refusal measurement (`benchmarks/evidence/refusal/`) reads these
 public OpenML tables from scikit-learn's local cache
 (`sklearn.datasets.get_data_home()/openml`), not from this folder. They were
 fetched once with `sklearn.datasets.fetch_openml(data_id=ID)` from
 https://www.openml.org (no credentials); the runs then read them offline,
-and `refusal.fetch` refuses a table whose ARFF file (decompressed, as
-OpenML serves it) does not have the SHA-256 in `refusal.PINS`.
+and `refusal.cache.fetch` refuses a table whose ARFF file (decompressed, as
+OpenML serves it) does not have the SHA-256 in `refusal.openml.PINS`.
 
 The second round of tables (from mfeat-factors on) was chosen by the rule
-stated in the module docstring of `refusal.py`, fixed before any of them
-was run: every dataset of OpenML-CC18 (study 99), the AutoML benchmark
+stated in the module docstring of `refusal/__init__.py`, fixed before any
+of them was run: every dataset of OpenML-CC18 (study 99), the AutoML benchmark
 classification suite (271), OpenML-CTR23 (353) and the AutoML benchmark
 regression suite (269), less those already listed, copies of tables
-another evidence set uses (`refusal.COPIES`), tables over `refusal.CELLS`
+another evidence set uses (`refusal.openml.COPIES`), tables over `refusal.cache.CELLS`
 cells, tables with no stated licence, copies of a table of the sealed
-TabArena-v0.1 hold-out (`refusal.SEALED`: credit-g, diabetes, diamonds,
+TabArena-v0.1 hold-out (`refusal.openml.SEALED`: credit-g, diabetes, diamonds,
 Amazon_employee_access, Diabetes130US, KDDCup09_appetency,
 physiochemical_protein and QSAR-TID-11 were removed by this rule) and
 datasets OpenML has deactivated.
 
 With the hold-out copies removed, custody gave validation and acceptance
 fewer than the 59 real tasks each that the rate needs, and the four suites
-held no further admissible table. The third round (`refusal.FURTHER`, from
+held no further admissible table. The third round (`refusal.openml.FURTHER`, from
 soybean on) takes the datasets of OpenML100 (study 14) in the study's order
 under the same rule until custody gives each of them 59; it stopped at
 profb. Those tables are not screened by the leakage set. Licences are as OpenML states

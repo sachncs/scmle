@@ -8,14 +8,14 @@ from benchmarks import acceptance
 from benchmarks.evidence import budget
 from benchmarks.evidence import custody
 from benchmarks.evidence import quality
-from benchmarks.evidence import refusal
 from benchmarks.evidence.budget import practice
+from benchmarks.evidence.refusal import openml
 from scmle.contracts import errors
 
 
 def every():
     found = [("quality", t) for ids in quality.TASKS.values() for t in ids]
-    return found + [("refusal", t) for t in refusal.EXTRA]
+    return found + [("refusal", t) for t in openml.EXTRA]
 
 
 def test_no_real_table_is_sealed_for_acceptance():

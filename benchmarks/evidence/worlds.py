@@ -341,7 +341,10 @@ def sustain(
     the Crump et al. (2009) overlap band (`sequential.Config.trimming`).
     The effect is `STEP` per treated period for every subject, so the
     overlap population's contrast is the same `2 * STEP` and the truth
-    does not move.
+    does not move. That holds because trimming acts on the first period's
+    propensity alone, which depends on no earlier treatment; it does not
+    rescue the first period's positivity refusals, so `sequential.trimmed`
+    still refuses some trials (97 of 1,786 in the pilot, all in period 1).
     """
     frame, _ = regimes(rng)
     estimand = sequential.Estimand(

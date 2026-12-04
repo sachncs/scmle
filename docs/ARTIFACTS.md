@@ -21,6 +21,8 @@ itself; a script of your own that reads the JSON directly should use
 | `leaderboard.parquet` | Every candidate with status and cross-validation score. |
 | `evaluation.json` | The one-time locked-test result and confidence intervals. `shipped` says whether the served model was refit on development and test rows together after the test (`refit`, `rows`, `reason` when it was not); the test metrics are those of the fit that never saw the test rows. |
 | `diagnostics/decision_log.json` | The evidence behind each choice (what was included, rejected, deferred). |
+| `evaluation.json` (`rolling`) | For a forecast, the rolling-origin backtest run at the start of the assessment stage, before the locked test set is opened (`forecasting.Backtest`): `horizon`, `origins`, `entities`, `baseline`, `counts`, `undefined`, `scores` (per family: `name`, `mae`, `mase`, `overall`, `pvalue`, `beats`) and `best`; an undefined error is null. Null for every other task. |
+| `diagnostics/rolling_backtest.json` | The same backtest record as `evaluation.json`'s `rolling`, written when the backtest runs (forecast only). |
 | `events.jsonl` | Append-only state transitions and audit events (`split.created`, `selection.frozen`, `test.opened`, `policy.*`). |
 
 ## Configuration and inputs

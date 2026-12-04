@@ -5,7 +5,7 @@ Three measurements, each run in child processes started from this module:
 * Budget compliance on real tables (the deciding family). Every table of
   `tables()`: the OpenML tasks of `quality.TASKS` cached for C4
   (`quality.load`, training rows only, C4's metric) and the OpenML tables
-  of C14's `EXTRA` list (`refusal.table`, at most 4,000 rows), less every
+  of C14's `EXTRA` list (`refusal.cache.table`, at most 4,000 rows), less every
   table `benchmarks.evidence.custody` seals for stage D (`custody.sealed`:
   the catalogs' assignment places its source in `acceptance`, and a source
   is never split, so a C4 or C14 table sealed there is sealed here): 20 of
@@ -94,8 +94,9 @@ from typing import Any
 from benchmarks import acceptance
 from benchmarks.evidence import custody
 from benchmarks.evidence import quality
-from benchmarks.evidence import refusal
 from benchmarks.evidence.budget import practice
+from benchmarks.evidence.refusal import cache
+from benchmarks.evidence.refusal import openml
 from benchmarks.sota import scmle_runner
 import scmle.api.project
 from scmle.assurance.detectors import certificates
@@ -162,7 +163,7 @@ def tables() -> list[tuple[str, int]]:
         custody seals for stage D (`custody.sealed`).
     """
     found = [("quality", t) for ids in quality.TASKS.values() for t in ids]
-    found += [("refusal", t) for t in refusal.EXTRA]
+    found += [("refusal", t) for t in openml.EXTRA]
     sealed = custody.sealed()
     return [t for t in found if locate(*t) not in sealed]
 
@@ -206,8 +207,8 @@ def load(source: str, ident: int) -> tuple[Any, str, dict[str, Any]]:
         }
         return frame, target, options
     if source == "refusal":
-        _, _, column, task = refusal.EXTRA[ident]
-        frame, target, options = refusal.table(ident, column, task)()
+        _, _, column, task = openml.EXTRA[ident]
+        frame, target, options = cache.table(ident, column, task)()
         return frame, target, options
     raise errors.InputError(f"unknown table source {source!r}")
 
@@ -440,8 +441,8 @@ def realcode() -> str:
         practice.finish,
         practice.spawn,
         quality.load,
-        refusal.table,
-        refusal.fetch,
+        cache.table,
+        cache.fetch,
         scmle_runner.seed_for,
         practice.product,
     )

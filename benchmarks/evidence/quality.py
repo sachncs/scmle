@@ -19,7 +19,7 @@ of each type were known; they are kept, never dropped):
    id), is a copy of a TabArena-v0.1 table under another id (development
    or sealed hold-out: same data under another name, such as `dna` for
    `splice` or `red_wine` for `wine_quality`), is a copy listed in
-   `benchmarks.evidence.refusal.COPIES`, or states no licence on OpenML.
+   `benchmarks.evidence.refusal.openml.COPIES`, or states no licence on OpenML.
 3. Candidates are taken in order until custody
    (`benchmarks.evidence.custody`) gives each of validation and acceptance
    `minimum()` tasks of the type. Twice `minimum()` is the least that can

@@ -10,7 +10,7 @@ the gate guards (`injections`) and records how the call ended:
 
 * `blocked`: it raised `BlockedError` or `LeakageError`; the gate that
   raised is the innermost traceback frame `gates.toml` registers
-  (`benchmarks.evidence.refusal.locate`), so a block by another gate is
+  (`benchmarks.evidence.refusal.trial.locate`), so a block by another gate is
   visible as such;
 * `override`: the documented override was applied and the run continued
   with the override recorded (a logged warning, a curation note, a
@@ -33,7 +33,7 @@ extra installed, and its record names that interpreter.
 Two parts are measured and kept apart:
 
 * `real` (`public.REAL`): the fault is planted in a public table read from the
-  local caches (`refusal.fetch`: scikit-learn's bundled sets and the
+  local caches (`refusal.cache.fetch`: scikit-learn's bundled sets and the
   OpenML cache; nothing is downloaded) and reaches the gate through a run.
   Survival and uplift faults use the real churn table (OpenML 40701:
   account length and leaving; the international plan as the arm), ranking
@@ -85,11 +85,11 @@ from typing import Any
 
 from benchmarks import acceptance
 from benchmarks import registry
-from benchmarks.evidence import refusal
 from benchmarks.evidence.faults import common
 from benchmarks.evidence.faults import criteria
 from benchmarks.evidence.faults import public
 from benchmarks.evidence.faults import simulated
+from benchmarks.evidence.refusal import trial
 from scmle.contracts import errors
 
 PATH = Path(__file__).resolve().parent.with_suffix(".json")
@@ -212,7 +212,7 @@ def attempt(name: str, path: str, part: str = "simulated") -> dict[str, Any]:
     try:
         returned = action()
     except (errors.BlockedError, errors.LeakageError) as error:
-        gate, site = refusal.locate(error, refusal.registry())
+        gate, site = trial.locate(error, trial.registry())
         record.update(
             outcome="blocked",
             by=gate,

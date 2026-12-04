@@ -189,7 +189,7 @@ class Screening(surveying.Surveying):
         data = board.services.spec.data
         if data.group:
             raise errors.ConfigError(
-                f"data.group_column {data.group!r} conflicts with the "
+                f"data.group {data.group!r} conflicts with the "
                 "charter's entity block, which supplies the group column "
                 f"{entity.column!r}"
             )

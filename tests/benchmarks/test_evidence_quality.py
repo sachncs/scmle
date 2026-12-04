@@ -8,7 +8,7 @@ import pytest
 from benchmarks import acceptance
 from benchmarks.evidence import custody
 from benchmarks.evidence import quality
-from benchmarks.evidence import refusal
+from benchmarks.evidence.refusal import openml
 from benchmarks.sota import scmle_runner
 from scmle.contracts import errors
 
@@ -127,7 +127,7 @@ def test_no_task_is_sealed_or_a_listed_copy():
     split = json.loads(quality.SPLIT.read_text("utf-8"))
     tasks = {t for ids in quality.TASKS.values() for t in ids}
     assert not tasks & set(split["holdout"])
-    assert not set(quality.TABLES.values()) & set(refusal.COPIES)
+    assert not set(quality.TABLES.values()) & set(openml.COPIES)
 
 
 def test_a_table_shared_with_another_set_keeps_its_custody_key():

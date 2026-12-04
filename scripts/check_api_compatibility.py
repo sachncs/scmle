@@ -414,6 +414,7 @@ ROOT_SURFACES = {
     ),
     "scmle.serving.modality": (
         "Decoder",
+        "Scorer",
         "Service",
     ),
     "scmle.models.custom": (
@@ -424,10 +425,12 @@ ROOT_SURFACES = {
         "AbortedError",
         "Cancellation",
         "Checkpoint",
+        "Predictor",
+    ),
+    "scmle.pipeline.kinds.dossier": (
         "Curation",
         "Curator",
         "Extension",
-        "Predictor",
     ),
 }
 

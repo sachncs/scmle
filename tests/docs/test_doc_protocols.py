@@ -30,6 +30,9 @@ from benchmarks.evidence import refusal
 from benchmarks.evidence import reproducibility
 from benchmarks.evidence import snippets
 from benchmarks.evidence.budget import practice
+from benchmarks.evidence.refusal import openml
+from benchmarks.evidence.refusal import roster
+from benchmarks.evidence.refusal import trial
 from benchmarks.sota import scmle_runner
 from scmle.contracts import errors
 import scmle.evaluation.coverage
@@ -230,13 +233,13 @@ def test_performance_targets_are_the_service_and_response_variables(claims):
 
 def precision(records):
     """The precision counts `refusal.tally` makes of some records."""
-    return refusal.tally(records, refusal.catalog())["precision"]
+    return refusal.tally(records, roster.catalog())["precision"]
 
 
 def tasks():
     """A real task of the deciding split and a planted task."""
     placed = refusal.splits()
-    catalog = refusal.catalog()
+    catalog = roster.catalog()
     real = sorted(
         name
         for name, task in catalog.items()
@@ -284,11 +287,11 @@ def test_no_refusal_is_validator_reviewed_before_the_split_opens():
     placed = refusal.splits()
     sealed = sorted(
         name
-        for name, task in refusal.catalog().items()
+        for name, task in roster.catalog().items()
         if task.group == "real" and placed.get(name) == "acceptance"
     )
     assert sealed
-    counted = refusal.tally([run(sealed[0], "refused")], refusal.catalog())
+    counted = refusal.tally([run(sealed[0], "refused")], roster.catalog())
     assert counted["real"]["deciding"] == {"trials": 0, "hits": 0}
     assert "not validator-reviewed" in counted["precision"]["rubric"]
     assert (
@@ -299,20 +302,15 @@ def test_no_refusal_is_validator_reviewed_before_the_split_opens():
 
 def test_the_real_tables_are_split_by_custody_and_all_are_run():
     # Enforces docs/preregistration/c14.md:81-87.
-    assert (refusal.BUDGET, refusal.SECONDS) == (30, 3000)
+    assert (trial.BUDGET, refusal.SECONDS) == (30, 3000)
     placed = refusal.splits()
-    catalog = refusal.catalog()
+    catalog = roster.catalog()
     found = collections.Counter(
         (task.group, placed.get(name)) for name, task in catalog.items()
     )
     real = {s: n for (g, s), n in found.items() if g == "real"}
-    assert real == {
-        "development": 40,
-        "validation": 53,
-        "acceptance": 54,
-        None: 7,
-    }
-    assert found[("simulated", "acceptance")] == 22
+    assert real == {"development": 36, "validation": 59, "acceptance": 59}
+    assert found[("simulated", "acceptance")] == 59
     assert refusal.DECIDING == "validation"
     # The stored run holds outcomes of acceptance tasks, so that split is
     # not sealed.
@@ -516,7 +514,7 @@ def test_the_real_family_skips_sealed_tables_with_size_scaled_budgets():
     assert {source for source, ident in found} == {"quality", "refusal"}
     assert [i for s, i in found if s == "refusal"] == [
         i
-        for i in refusal.EXTRA
+        for i in openml.EXTRA
         if budget.locate("refusal", i) not in custody.sealed()
     ]
     assert [budget.allot(c) for c in (600, 10_000, 10_001, 100_001)] == [

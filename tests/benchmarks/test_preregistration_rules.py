@@ -22,7 +22,7 @@ from benchmarks.evidence import guarantees
 from benchmarks.evidence import leakage
 from benchmarks.evidence import quality
 from benchmarks.evidence import reading
-from benchmarks.evidence import refusal
+from benchmarks.evidence.refusal import roster
 from benchmarks.sota import split
 from scmle.contracts import errors
 from scmle.data.readers import tabular
@@ -394,7 +394,7 @@ def test_only_a_block_by_the_screen_is_a_catch():
 
 def test_planted_tasks_cover_the_registered_defects():
     # Enforces docs/preregistration/c14.md:18.
-    planted = [t for t in refusal.catalog().values() if t.group == "planted"]
+    planted = [t for t in roster.catalog().values() if t.group == "planted"]
     defects = {t.name.split("_")[1] for t in planted}
     assert {
         "constant",

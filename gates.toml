@@ -506,7 +506,7 @@ site = "scmle.evaluation.forecasting:origins"
 error = "BlockedError"
 claim = "C5"
 passes = "The panel has at least horizon + (count - 1) * stride + HISTORY time points, so every origin has HISTORY (2) earlier points for a naive scale and horizon later points to score."
-blocks = "The panel is shorter than that for the requested origins (validation.folds), stride (validation.horizon_rows divided by the series) and horizon (data.horizon)."
+blocks = "The panel is shorter than that for the requested origins (validation.folds), stride (validation.horizon_rows divided by the series) and horizon (data.horizon). It fires from `scmle backtest` and from a forecasting `scmle run` or Project.run, at the start of the assessment stage (Examination.backtest), before the locked test set is opened."
 override = "none; use fewer origins (validation.folds), a shorter horizon or a longer panel."
 variables = ["data.horizon", "validation.folds", "validation.horizon", "HISTORY"]
 
@@ -515,7 +515,7 @@ site = "scmle.evaluation.forecasting:gather"
 error = "BlockedError"
 claim = "C5"
 passes = "Every forecast family fits on the history before every origin."
-blocks = "A family's fit raises DataError on the history before an origin (for example too few rows for the boosted family's lags and windows): the panel is too short to backtest that family."
+blocks = "A family's fit raises DataError on the history before an origin (for example too few rows for the boosted family's lags and windows): the panel is too short to backtest that family. It fires from `scmle backtest` and from a forecasting `scmle run` or Project.run, at the start of the assessment stage (Examination.backtest), before the locked test set is opened."
 override = "none; shorten data.lags or data.windows, use fewer origins or a longer panel."
 variables = ["data.lags", "data.windows", "data.period", "validation.folds", "validation.seed"]
 

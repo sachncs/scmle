@@ -111,8 +111,8 @@ import numpy
 import pandas
 
 from benchmarks import acceptance
-from benchmarks.evidence import refusal
 from benchmarks.evidence import relational
+from benchmarks.evidence.refusal import roster
 from benchmarks.qualification import ingest_checks
 from benchmarks.qualification import ingest_naive
 import scmle.api.project
@@ -699,7 +699,7 @@ def tables() -> list[tuple[str, str]]:
     ]
     found += [
         (f"refusal/{name}", "task")
-        for name, task in refusal.catalog().items()
+        for name, task in roster.catalog().items()
         if task.group == "real"
     ]
     return found
@@ -839,7 +839,7 @@ def split(table: str, declared: str) -> dict[str, Any]:
     try:
         source, name = table.split("/", 1)
         if source == "refusal":
-            frame, target, options = refusal.catalog()[name].build()
+            frame, target, options = roster.catalog()[name].build()
         else:
             dataset = next(d for d in relational.DATASETS if d.name == source)
             frame = relational.product(

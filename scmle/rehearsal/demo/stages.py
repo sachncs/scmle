@@ -8,6 +8,7 @@ import shutil
 import subprocess  # nosec B404 - the services the steps start and stop
 import time
 from typing import Any
+from typing import TYPE_CHECKING
 
 import pandas
 
@@ -23,6 +24,9 @@ from scmle.rehearsal.demo import client
 from scmle.rehearsal.demo import fixture
 from scmle.rehearsal.demo import journal
 from scmle.serving import server
+
+if TYPE_CHECKING:
+    from collections.abc import MutableMapping
 
 
 def prepare(
@@ -406,18 +410,24 @@ def corroborate(
     golden_base = f"http://127.0.0.1:{golden_port}"
     golden_process = client.launch(golden_service, golden_port)
     processes.append(golden_process)
-    golden_ready = client.settle(golden_base, golden_process)
+    seen: MutableMapping[str, Any] = {}
+    golden_ready = client.settle(golden_base, golden_process, seen=seen)
     report: dict[str, Any] = {"passed": False}
+    reason, tail = None, None
     if golden_ready is not None:
         report = parity.crosscheck(
             golden_base, fixture.GOLDEN_DIRECTORY, "cross_environment", 30.0
         )
+    else:
+        reason, tail = seen.get("reason"), client.drain(golden_process)
     transcript.record(
         "golden-record parity",
         started,
         ok=bool(report["passed"]),
         max_probability_error=report.get("error"),
         tolerance=report.get("tolerance"),
+        reason=reason,
+        stderr_tail=tail,
     )
 
 
@@ -497,8 +507,9 @@ def serve(
     base = f"http://127.0.0.1:{port}"
     process = client.launch(fetched, port)
     processes.append(process)
-    startup = client.settle(base, process)
-    status, ready = client.retrieve(f"{base}/readyz") if startup else (0, {})
+    seen: MutableMapping[str, Any] = {}
+    startup = client.settle(base, process, seen=seen)
+    status, ready = client.retrieve(f"{base}/readyz") if startup else (0, seen)
     transcript.record(
         "serve under production rules",
         started,
@@ -506,9 +517,10 @@ def serve(
         startup_seconds=None if startup is None else round(startup, 2),
         artifact_digest=ready.get("artifact_digest"),
         verify_note=ready.get("notes", {}).get("verifying"),
+        reason=ready.get("reason"),
     )
     if startup is None:
-        client.unready(process)
+        client.unready(process, ready.get("reason"))
     return base, process, startup
 
 

@@ -6,7 +6,10 @@ DeprecationWarning.
 """
 
 from collections.abc import Mapping
+import dataclasses
+import inspect
 from typing import Any
+from typing import ClassVar
 from typing import TYPE_CHECKING
 import warnings
 
@@ -120,6 +123,24 @@ class Compatibility:
     is built by the next base's `__init__` from the keywords under their
     new names, then runs its `__post_init__`.
     """
+
+    __signature__: ClassVar[inspect.Signature]
+
+    def __init_subclass__(cls, **options: Any) -> None:
+        """Shows the next base's parameters as the subclass's signature.
+
+        `__init__` takes `*args, **options`, which would hide every
+        parameter from `help()`, `inspect.signature` and editors; the
+        dataclass after this one in the bases builds the instance, so its
+        signature is the one callers use.
+
+        Args:
+            **options: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**options)
+        built = cls.__mro__[cls.__mro__.index(Compatibility) + 1]
+        if dataclasses.is_dataclass(built):
+            cls.__signature__ = inspect.signature(built)
 
     if not TYPE_CHECKING:
 

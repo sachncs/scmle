@@ -8,8 +8,8 @@ table, splits it, profiles the development rows (where
 when that raises `BlockedError` carrying the screen's `leakage` evidence.
 
 Two corpora, both of real public tables (scikit-learn's bundled sets and
-OpenML tables in scikit-learn's local cache; `refusal.fetch` loads them
-without the network, at most `refusal.ROWS` rows):
+OpenML tables in scikit-learn's local cache; `cache.fetch` loads them
+without the network, at most `cache.ROWS` rows):
 
 * `clean`: tables as published, with the task a practitioner would declare
   and the documented leak columns of five tables removed (`DOCUMENTED` for
@@ -21,7 +21,7 @@ without the network, at most `refusal.ROWS` rows):
   row's `outcomes` count the two apart (`refused`, `blocked`). The first 78
   tables were chosen by hand (75 once the sealed copies below are out).
   The rest follow a rule fixed before any of them was screened: every
-  real table of the C14 catalog (`refusal.EXTRA`, then `refusal.SUITE`:
+  real table of the C14 catalog (`openml.EXTRA`, then `openml.SUITE`:
   four published OpenML suites and the tables cached before them) not
   already here, with the task C14 declares, except a
   table that is one already here under another source (`SAME`). One of
@@ -33,7 +33,7 @@ without the network, at most `refusal.ROWS` rows):
   84 tables, so the 86 clean tables the first Holm step needs are reached
   (159 in all). No table is a copy of the sealed TabArena-v0.1 hold-out
   (`benchmarks/sota/split.json`), which no evidence run may read: the
-  tables C14's rule 5 names (`refusal.SEALED`: credit-g, diabetes and
+  tables C14's rule 5 names (`openml.SEALED`: credit-g, diabetes and
   diamonds, chosen here by hand, and Amazon_employee_access, Diabetes130US
   and KDDCup09_appetency, added by the rule) are left out, and a planted
   base among them is replaced as `BASES` states.
@@ -88,7 +88,7 @@ Holm step cannot pass. A case whose table cannot be loaded counts against
 its row (a miss, or a false block), never out of it.
 
 NOT measured: entity-level leaks, leaks labelled by people not working on
-the screen, a sealed corpus, tables over `refusal.ROWS` rows, task kinds
+the screen, a sealed corpus, tables over `cache.ROWS` rows, task kinds
 other than binary, multiclass and regression.
 
     python -m benchmarks.evidence.leakage --write
@@ -114,7 +114,8 @@ import pandas
 from scipy import stats
 
 from benchmarks import acceptance
-from benchmarks.evidence import refusal
+from benchmarks.evidence.refusal import cache
+from benchmarks.evidence.refusal import openml
 from scmle.assurance.admissibility import screen
 import scmle.assurance.admissibility.screen.association
 import scmle.assurance.admissibility.screen.fitting
@@ -272,17 +273,17 @@ def clean() -> list[Table]:
             DOCUMENTED.get(source, ()),
         )
         for source, (_, _, target, task) in {
-            **refusal.EXTRA,
-            **refusal.SUITE,
+            **openml.EXTRA,
+            **openml.SUITE,
         }.items()
         if source not in have and source not in SAME
     ]
-    return [t for t in found if t.source not in refusal.SEALED]
+    return [t for t in found if t.source not in openml.SEALED]
 
 
 # Real tables that receive planted leaks: binary and regression targets, so
 # a target mean and a target-ordered date are well defined.
-# A base that is a copy of the sealed hold-out (`refusal.SEALED`) is
+# A base that is a copy of the sealed hold-out (`openml.SEALED`) is
 # replaced, in its place (so every other base keeps its seed), by the first
 # clean table of its kind in `clean()` order that is not a base and not
 # sealed, and whose numeric column with the most values (where the target
@@ -391,7 +392,7 @@ def load(table: Table) -> pandas.DataFrame:
     Raises:
         InputError: If an OpenML table is not cached.
     """
-    frame = refusal.fetch(table.source).drop(columns=list(table.drop))
+    frame = cache.fetch(table.source).drop(columns=list(table.drop))
     if table.task == "regression":
         frame[table.target] = pandas.to_numeric(frame[table.target])
     return frame
@@ -778,7 +779,7 @@ def digest() -> str:
         scmle.assurance.admissibility.screen.settings,
         profiler.Profiler.screen,
         stages.Profiling.enforce,
-        refusal.fetch,
+        cache.fetch,
         Table,
         Case,
         clean,

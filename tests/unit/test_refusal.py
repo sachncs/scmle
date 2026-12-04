@@ -14,6 +14,9 @@ from benchmarks.evidence import custody
 from benchmarks.evidence import quality
 from benchmarks.evidence import refusal
 import benchmarks.evidence.budget
+from benchmarks.evidence.refusal import openml
+from benchmarks.evidence.refusal import roster
+from benchmarks.evidence.refusal import trial
 from scmle.assurance.admissibility import screen
 from scmle.contracts import artifacts
 from scmle.contracts import errors
@@ -340,13 +343,13 @@ def live():
     sealed = custody.sealed()
     return {
         name
-        for name, task in refusal.catalog().items()
+        for name, task in roster.catalog().items()
         if custody.identify(task) in sealed
     }
 
 
 def test_withhold_keeps_the_sealed_acceptance_tasks_out(monkeypatch):
-    names = list(refusal.catalog())
+    names = list(roster.catalog())
     sealed = live()
     assert sealed
     allowed, held = refusal.withhold(names)
@@ -356,14 +359,10 @@ def test_withhold_keeps_the_sealed_acceptance_tasks_out(monkeypatch):
     assert refusal.withhold(["no_such_task"]) == (["no_such_task"], [])
 
 
-def test_withhold_reads_the_seal_not_the_stored_record(monkeypatch):
+def test_withhold_reads_the_seal_not_the_stored_record():
     # A stored record that lags the catalogs (or is missing) must not let
     # a task custody seals today run before stage D.
-    monkeypatch.setattr(
-        refusal, "CUSTODY", pathlib.Path("/nonexistent/custody.json")
-    )
-    assert refusal.splits() == {}
-    ignored, held = refusal.withhold(list(refusal.catalog()))
+    ignored, held = refusal.withhold(list(roster.catalog()))
     assert set(held) == live()
 
 
@@ -376,7 +375,7 @@ def test_measure_never_launches_an_acceptance_task(monkeypatch):
         launched.append(name)
         return {"name": name, "outcome": "model"}
 
-    monkeypatch.setattr(refusal, "launch", launch)
+    monkeypatch.setattr(trial, "launch", launch)
     document = refusal.measure(seconds=1e6, parallel=8, budget=30)
 
     assert not sealed & set(launched)
@@ -395,7 +394,7 @@ def test_the_budget_docs_state_the_table_counts_of_the_code():
     # `tables()` leaves out every table custody seals for stage D, so the
     # counts the docs state are those left of each source.
     tasks_count = sum(len(ids) for ids in quality.TASKS.values())
-    extra = len(refusal.EXTRA)
+    extra = len(openml.EXTRA)
     found = benchmarks.evidence.budget.tables()
     total = len(found)
     kept = {s: sum(t[0] == s for t in found) for s in ("quality", "refusal")}

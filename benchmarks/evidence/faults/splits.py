@@ -11,8 +11,8 @@ from typing import Any
 import numpy
 import pandas
 
-from benchmarks.evidence import refusal
 from benchmarks.evidence.faults import common
+from benchmarks.evidence.refusal import simulation
 from scmle.contracts import tasks
 
 
@@ -173,7 +173,9 @@ def rolling(horizon: int, part: str = "simulated") -> str | None:
         The saved horizon, the record of the shortened setting.
     """
     if part == "simulated":
-        frame, target, options = refusal.simulate("forecast", 200, common.SEED)
+        frame, target, options = simulation.simulate(
+            "forecast", 200, common.SEED
+        )
     else:
         frame, target, options = common.clean("forecast", part)
     run = common.launch(

@@ -269,7 +269,7 @@ Phase 6 lane `pipeline` renamed these pinned names, with no alias:
 | `signals.SignalMonitor` | `signals.Monitor` |
 | `signals.SignalThresholds` | `signals.Thresholds` |
 | `spool.MetricsSpool` | `spool.Spool` |
-| `modality_lifecycle.ExtensionCurator` | `modality_lifecycle.Extension` |
+| `modality_lifecycle.ExtensionCurator` | `kinds.dossier.Extension` |
 | `modality_lifecycle.LifecycleCancelledError` | `modality_lifecycle.AbortedError` |
 | `definition.CatchUp` | `definition.Backfill` |
 | `definition.StepKind` | `definition.Kind` |
@@ -370,6 +370,15 @@ it takes the serialised modality name instead of the scope.
 so existing calls are unchanged). `tests/fixtures/public_api.json` was
 regenerated for the `Modality` entry, together with
 `scmle.evaluation.sequential.Config`, which gained the `trimming` field.
+
+## Sequential estimation
+
+Breaking: in `scmle.evaluation.sequential`, `estimator.select(matrices,
+policy)` loses its `periods` argument, since `trimming="crump"` now trims
+on the first period's propensity alone; `Trimming.thresholds` therefore
+has one entry (the first period); and `estimator.compare` takes
+`(cumulative, fits)`, the fitted propensity models its sandwich variance
+needs. See changelog.d/propensity.md.
 
 ## Training runners
 

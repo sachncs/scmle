@@ -72,8 +72,9 @@
   policy record): subjects whose fitted denominator propensity in any
   period leaves that period's Crump et al. (2009) band are dropped before
   the fit (`weighting.trim`, `weighting.CRUMP`), recorded under the
-  estimation's `trimming` diagnostics and limitations. The new
-  `sequential.trimmed` scenario at its planned 1,731 trials refused none
-  and covered 0.968 (exact bounds 0.951 to 0.981), conservative against
-  0.95; the default `sequential.contrast` still refuses 116 (6.70%) and
-  covers 0.904, liberal.
+  estimation's `trimming` diagnostics and limitations. The 0.968 coverage
+  first measured for the new `sequential.trimmed` scenario came from a
+  variance that ignored propensity estimation and hid a bias from
+  trimming on later periods' propensities; trimming now acts on the first
+  period only, and its pilot (0.884, liberal) is in
+  changelog.d/propensity.md.

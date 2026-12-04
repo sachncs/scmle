@@ -123,7 +123,7 @@ def validate(
         if op.ordered:
             if not data.time:
                 raise errors.ConfigError(
-                    f"node '{node.name}': {node.op} needs data.time_column"
+                    f"node '{node.name}': {node.op} needs data.time"
                 )
             if set(node.inputs) & rowwise_names:
                 raise errors.ConfigError(

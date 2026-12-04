@@ -16,8 +16,8 @@ from typing import Any
 import numpy
 import pandas
 
-from benchmarks.evidence import refusal
 from benchmarks.evidence.faults import common
+from benchmarks.evidence.refusal import cache
 from scmle.contracts import errors
 
 
@@ -171,7 +171,7 @@ def replanted(fault: str) -> Any:
     from scmle.assurance.ledger.confirm import thresholdout
     from scmle.runtime import plugins
 
-    calls = refusal.fetch(BANK, 10**6)
+    calls = cache.fetch(BANK, 10**6)
     kept = math.ceil(SLACK * thresholdout.minimum() / HELD)
     frame = calls.sample(kept, random_state=common.SEED)
     rest = calls.drop(index=frame.index).reset_index(drop=True)

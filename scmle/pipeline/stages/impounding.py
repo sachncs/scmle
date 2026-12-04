@@ -150,7 +150,7 @@ class Impounding(exploration.Exploration):
         ):
             raise errors.ConfigError(
                 "the charter's unit_of_prediction is new_entity, which needs "
-                "data.group_column so that entities are split and calibrated "
+                "data.group so that entities are split and calibrated "
                 "as units"
             )
         column = self.recognize(board, charter, split)

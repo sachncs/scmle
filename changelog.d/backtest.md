@@ -13,5 +13,5 @@
   42731 house sales through the command: 93 origins four days apart
   (374 days needed, 372 held) and five origins 85 days apart (the oldest
   leaves the boosted family 27 rows for its first step, below the 40 of
-  two leaves). A
-  forecasting `scmle run` still does not backtest.
+  two leaves). A forecasting `scmle run` now backtests too; see
+  changelog.d/forecastrun.md.

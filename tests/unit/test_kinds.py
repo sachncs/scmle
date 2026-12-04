@@ -52,6 +52,7 @@ def test_the_tabular_kind_is_a_kind_and_is_registered():
         "audio",
         "raster",
         "geospatial",
+        "text",
     }
 
 
@@ -68,7 +69,13 @@ def test_the_roster_enrols_exactly_what_every_kind_declares():
     assert {record.key for record in roster.enrol().catalogue()} == declared
 
 
-def test_an_unregistered_file_modality_is_refused_with_its_details():
+def test_an_unregistered_file_modality_is_refused_with_its_details(
+    monkeypatch,
+):
+    # `text` has a kind; with it unregistered it stands for any file-backed
+    # modality without one.
+    registered = {k: v for k, v in kinds.KINDS.items() if k != "text"}
+    monkeypatch.setattr(kinds, "KINDS", registered)
     data = config("notes.txt", modality="text").data
     with pytest.raises(
         capabilities.UnsupportedError,
@@ -80,7 +87,7 @@ def test_an_unregistered_file_modality_is_refused_with_its_details():
         "reason": "file-backed modality has no ingestion adapter",
         "modality": "text",
         "uri": "notes.txt",
-        "supported_modalities": sorted(kinds.KINDS),
+        "supported_modalities": sorted(registered),
     }
 
 

@@ -73,7 +73,7 @@
     "scmle.api.project": {
       "Curator": {
         "kind": "class",
-        "signature_sha256": "a6c557a8e159062fc2081ef77a5890a85b9cd9c58ea4a054d8876b061a02c721"
+        "signature_sha256": "6424898a0b48a473538480209d3f0cad71a2620584287b663415b90a92a46d81"
       },
       "Modality": {
         "kind": "class",
@@ -81,7 +81,7 @@
       },
       "Project": {
         "kind": "class",
-        "signature_sha256": "fccd3f3b7bdc6510e4d145367cecb569353828dfeaff2121a46701381c30f15d"
+        "signature_sha256": "8ebcfd945295b6803a2e71f8cff86be7314714e8eb5f382addc266024ec23cd1"
       }
     },
     "scmle.api.sequential": {
@@ -796,6 +796,20 @@
         "signature_sha256": "04609cce366eea8c1f6fedda9086b2675e774e96f9ea6240bfbec23ec8c2b190"
       }
     },
+    "scmle.pipeline.kinds.dossier": {
+      "Curation": {
+        "kind": "class",
+        "signature_sha256": "9de7f33bbd899d809ca40d7b0486d8a6d6f45f859edaeaa52ef7c12b077c06b0"
+      },
+      "Curator": {
+        "kind": "class",
+        "signature_sha256": "9ec044f0a984a38ab0c4eda6249dd69a133b03645e371b9455e31c37e42a50d2"
+      },
+      "Extension": {
+        "kind": "class",
+        "signature_sha256": "ac729c249bf69475b3f055a3ea464cc66a2a0f851cfe20971d5b2d4dcae0825a"
+      }
+    },
     "scmle.pipeline.kinds.geospatial": {
       "Geospatial": {
         "kind": "class",
@@ -862,18 +876,6 @@
       "Checkpoint": {
         "kind": "class",
         "signature_sha256": "474e6671e0ef8e48b72bb3f18817489053c40e7810e3b71e8b29ee62ce2bc50a"
-      },
-      "Curation": {
-        "kind": "class",
-        "signature_sha256": "9de7f33bbd899d809ca40d7b0486d8a6d6f45f859edaeaa52ef7c12b077c06b0"
-      },
-      "Curator": {
-        "kind": "class",
-        "signature_sha256": "9ec044f0a984a38ab0c4eda6249dd69a133b03645e371b9455e31c37e42a50d2"
-      },
-      "Extension": {
-        "kind": "class",
-        "signature_sha256": "ac729c249bf69475b3f055a3ea464cc66a2a0f851cfe20971d5b2d4dcae0825a"
       },
       "Predictor": {
         "kind": "class",
@@ -1043,9 +1045,13 @@
         "kind": "class",
         "signature_sha256": "9ec044f0a984a38ab0c4eda6249dd69a133b03645e371b9455e31c37e42a50d2"
       },
+      "Scorer": {
+        "kind": "class",
+        "signature_sha256": "1c303ca2030af1773341a1776f5ff77dbd505c9d0bc58cf8f62af8fc41e3f2e8"
+      },
       "Service": {
         "kind": "class",
-        "signature_sha256": "9b07b2c4c05ec7e6e27639bc03c8501b9de682eb0beb169f446b39a556895a47"
+        "signature_sha256": "c22c81b3c1c2eb4c8e68c643d0a48f4fbd1d6e4d57819d75b87137541ed8f919"
       }
     },
     "scmle.storage.objectstore": {

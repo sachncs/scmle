@@ -9,9 +9,9 @@ acceptance split is sealed: the SHA-256 of its contents is recorded here and
 Sets, in the order they are assigned:
 
 * `leakage`: the clean and leaking cases of `leakage.catalog` (claim C2).
-* `refusal`: the real and simulated tasks of `refusal.catalog` (C14); the
+* `refusal`: the real and simulated tasks of `roster.catalog` (C14); the
   planted tasks are not in custody here. The simulated group holds
-  `refusal.worlds()` = 2 x 59 worlds.
+  `roster.worlds()` = 2 x 59 worlds.
 * `quality`: the OpenML tasks of `quality.TASKS` (C4), each keyed by its
   table (`quality.TABLES`, or the id another set uses for the same table,
   `quality.SAME`), so a table shared with an earlier set keeps its split.
@@ -82,8 +82,8 @@ from benchmarks.evidence import coverage
 from benchmarks.evidence import leakage
 from benchmarks.evidence import quality
 from benchmarks.evidence import reading
-from benchmarks.evidence import refusal
 from benchmarks.evidence.custody import seals
+from benchmarks.evidence.refusal import roster
 from scmle.contracts import errors
 
 PATH = Path(__file__).parent.with_suffix(".json")
@@ -209,7 +209,7 @@ def leaks() -> Set:
     )
 
 
-def identify(task: refusal.Task) -> str:
+def identify(task: roster.Task) -> str:
     """The source key of a refusal task.
 
     Args:
@@ -224,7 +224,7 @@ def identify(task: refusal.Task) -> str:
     return origin(found["identifier"])
 
 
-def posed(task: refusal.Task) -> tuple[Any, ...]:
+def posed(task: roster.Task) -> tuple[Any, ...]:
     """What a refusal task is made of.
 
     Args:
@@ -249,7 +249,7 @@ def refusals() -> Set:
             identify(task),
             functools.partial(posed, task),
         )
-        for name, task in refusal.catalog().items()
+        for name, task in roster.catalog().items()
         if task.group in ("real", "simulated")
     )
     need = minimum("refusal_rate_max")

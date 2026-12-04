@@ -171,10 +171,10 @@ def test_the_clean_corpus_reaches_the_first_holm_step_minimum() -> None:
 def test_the_added_clean_tables_follow_the_stated_rule() -> None:
     # Every C14 real table not already here, not a copy of one here, with
     # its C14 task: the rule of the module docstring, fixed before screening.
-    from benchmarks.evidence import refusal
+    from benchmarks.evidence.refusal import openml
 
     tables = {t.source: t for t in leakage.clean()}
-    for source, entry in {**refusal.EXTRA, **refusal.SUITE}.items():
+    for source, entry in {**openml.EXTRA, **openml.SUITE}.items():
         target, task = entry[2], entry[3]
         if source in leakage.SAME:
             assert source not in tables

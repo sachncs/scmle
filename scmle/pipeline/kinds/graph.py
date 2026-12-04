@@ -12,7 +12,7 @@ Each node becomes one row: its features with four structural features
 mean degree of its neighbours). A node is predicted when it is first seen,
 so in a timed graph its structural features count only the edges known by
 then: its first timed edge (`graph.debut`), or the node table's declared
-`data.time_column`. No feature counts an edge from the future of the node
+`data.time`. No feature counts an edge from the future of the node
 it describes. The split key (`rows.KEY`) is that time, so the shared
 splitter holds out the latest-seen nodes and trains only on earlier ones
 (MM-11); an untimed graph's nodes are exchangeable and split as declared.
@@ -313,7 +313,7 @@ class Graph(rows.Rows):
             graph.chronicle(dataset)
         except graph.TemporalError as error:
             raise errors.DataError(
-                f"{error}; declare data.time_column on the node table to "
+                f"{error}; declare data.time on the node table to "
                 "say when each node is predicted",
                 {"uri": spec.data.uri},
             ) from error
