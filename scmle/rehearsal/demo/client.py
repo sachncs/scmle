@@ -1,6 +1,7 @@
 """Talking to the demo's services: processes, HTTP, the store and the sink."""
 
 from collections.abc import Mapping
+from collections.abc import MutableMapping
 import http
 import json
 import os
@@ -23,14 +24,59 @@ from scmle.deploy import mocks
 from scmle.rehearsal.demo import fixture
 from scmle.security import tokens
 
+# The directory holding this `scmle` package: client.py sits in
+# scmle/rehearsal/demo, three levels below it.
+SOURCE = pathlib.Path(__file__).resolve().parents[3]
+# Seconds `stop` waits for a terminated service to exit, and again after
+# killing it: one and a half times the 10 s grace `docker stop` gives the
+# same service as a container, so a local stop is never stricter than the
+# platform's. With the default linger of 0 (`serving.runtime.LINGER`) a
+# service closes its socket at once on SIGTERM.
+HALT_SECONDS = 15.0
+# Seconds one `/readyz` poll may take. The answer is a snapshot read under a
+# lock; launch to a 200 at `/readyz` of the golden service took at most
+# 1.27 s in 10 runs at load average 64 to 72 on a shared 12-core machine
+# (tests/unit/test_serving_unready.py), so 2 s bounds a poll with a margin
+# of about half that worst case.
+POLL_SECONDS = 2.0
+# Seconds between `/readyz` polls: resolves the startup time to 0.2 s, a
+# sixth of the 1.27 s measured above, at five requests a second.
+INTERVAL_SECONDS = 0.2
+# The `/readyz` phase of a service whose verify, load or warm-up failed
+# (`inference.guard.Phase.FAILED`); it stays alive and never turns ready.
+FAILED = "failed"
+# Characters of stderr carried by `unready`'s error: the tail that holds the
+# traceback of a failed load, short enough to read in a transcript.
+TAIL = 800
+
+
+def anchor(environ: Mapping[str, str]) -> dict[str, str]:
+    """Copies an environment so a child imports this process's `scmle`.
+
+    A child Python started from another directory (a service folder, say)
+    otherwise resolves `scmle` through its own path: an installed copy or an
+    inherited `PYTHONPATH` that may hold different code from the harness
+    that drives it. Putting `SOURCE` first on `PYTHONPATH` makes the child
+    run the same code.
+
+    Args:
+        environ: The environment to copy.
+
+    Returns:
+        A copy of `environ` whose `PYTHONPATH` starts with `SOURCE`.
+    """
+    inherited = environ.get("PYTHONPATH", "")
+    paths = [str(SOURCE), *(p for p in inherited.split(os.pathsep) if p)]
+    return {**environ, "PYTHONPATH": os.pathsep.join(paths)}
+
 
 def launch(
     folder: pathlib.Path, port: int, environment: str = "production"
 ) -> subprocess.Popen[bytes]:
     """Starts a generated `serve.py` as the container would.
 
-    `SCMLE_TRUSTED` is removed from the environment, and the published demo key
-    is allowed.
+    `SCMLE_TRUSTED` is removed from the environment, the published demo key
+    is allowed, and the service imports this process's `scmle` (`anchor`).
 
     Args:
         folder: Service folder holding `serve.py`.
@@ -41,7 +87,7 @@ def launch(
         The running process; its stderr is piped and its stdout discarded.
     """
     env = {
-        **os.environ,
+        **anchor(os.environ),
         "HOST": "127.0.0.1",
         "PORT": str(port),
         "SCMLE_ENV": environment,
@@ -181,51 +227,67 @@ def settle(
     base: str,
     process: subprocess.Popen[bytes] | None = None,
     timeout: float = fixture.READY_TIMEOUT_SECONDS,
+    seen: MutableMapping[str, Any] | None = None,
 ) -> float | None:
-    """Waits until `/readyz` answers 200.
+    """Waits until `/readyz` answers 200, or reports that it failed.
 
     Args:
         base: Base URL of the service.
         process: The service process; if it exits, waiting stops.
         timeout: Seconds to wait.
+        seen: If given, updated in place with the last `/readyz` body, so
+            the caller can report why a service never became ready.
 
     Returns:
-        Seconds until `/readyz` was 200, or None if it never was in time or the
-        process exited.
+        Seconds until `/readyz` was 200, or None if it never was in time,
+        the process exited, or `/readyz` reported the `failed` phase (a
+        failed service stays alive and never turns ready).
     """
     started = time.monotonic()
     while time.monotonic() - started < timeout:
         if process is not None and process.poll() is not None:
             return None
         try:
-            status = retrieve(f"{base}/readyz", timeout=2.0)[0]
-        except OSError:
+            status, body = retrieve(f"{base}/readyz", timeout=POLL_SECONDS)
+        except (OSError, json.JSONDecodeError):
             # handled: not-yet-ready poll retried; timeout returns None
-            status = 0
+            status, body = 0, {}
+        if seen is not None and body:
+            seen.clear()
+            seen.update(body)
         if status == http.HTTPStatus.OK:
             return time.monotonic() - started
-        time.sleep(0.2)
+        if body.get("phase") == FAILED:
+            return None
+        time.sleep(INTERVAL_SECONDS)
     return None
 
 
-def halt(process: subprocess.Popen[bytes] | None) -> None:
-    """Terminates a started service.
+def stop(process: subprocess.Popen[bytes]) -> None:
+    """Terminates a started service, then kills it if it does not exit.
 
-    The process is terminated, then killed if it has not exited after 15
-    seconds, and its stderr pipe is closed.
+    Args:
+        process: The process to stop; it is killed if it has not exited
+            `HALT_SECONDS` after the terminate.
+    """
+    process.terminate()
+    try:
+        process.wait(timeout=HALT_SECONDS)
+    except subprocess.TimeoutExpired:
+        # handled: graceful stop timed out; process killed
+        process.kill()
+        process.wait(timeout=HALT_SECONDS)
+
+
+def halt(process: subprocess.Popen[bytes] | None) -> None:
+    """Stops a started service (`stop`) and closes its stderr pipe.
 
     Args:
         process: The process to stop; None does nothing.
     """
     if process is None:
         return
-    process.terminate()
-    try:
-        process.wait(timeout=15)
-    except subprocess.TimeoutExpired:
-        # handled: graceful stop timed out; process killed
-        process.kill()
-        process.wait(timeout=15)
+    stop(process)
     if process.stderr is not None:
         process.stderr.close()
 
@@ -417,15 +479,36 @@ def push(
     return mocks.transmit(sink, samples)
 
 
-def unready(process: subprocess.Popen[bytes]) -> NoReturn:
-    """Raises the error for a service that did not become ready.
+def drain(process: subprocess.Popen[bytes]) -> str:
+    """Stops a service (`stop`) and reads the tail of its stderr.
+
+    The process is stopped first, so the read reaches the end of the stream
+    instead of waiting on a live service.
 
     Args:
-        process: The service process; the tail of its stderr is the message.
+        process: The service process.
+
+    Returns:
+        The last `TAIL` characters of its stderr; empty if it has none.
+    """
+    stop(process)
+    if process.stderr is None:
+        return ""
+    return process.stderr.read().decode(errors="replace")[-TAIL:]
+
+
+def unready(
+    process: subprocess.Popen[bytes], reason: str | None = None
+) -> NoReturn:
+    """Stops a service that did not become ready and raises its error.
+
+    Args:
+        process: The service process; the tail of its stderr (`drain`)
+            follows the reason in the message.
+        reason: The last `/readyz` reason, if the service reported one.
 
     Raises:
-        ArtifactError: Always, carrying the last 800 characters of stderr.
+        ArtifactError: Always, carrying the reason and the stderr tail.
     """
-    raise errors.ArtifactError(
-        (process.stderr.read().decode() if process.stderr else "")[-800:]
-    )
+    tail = drain(process)
+    raise errors.ArtifactError(f"not ready: {reason}; stderr tail: {tail}")

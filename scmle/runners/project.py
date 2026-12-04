@@ -254,7 +254,7 @@ def project(
             raise local.PreemptedError("project cancelled") from error
         finally:
             sync.close()
-        context.step(1, {"run": result.run_id})
+        context.step(1, {"run": result.identifier})
     finally:
         shutil.rmtree(root, ignore_errors=True)
     context.finish(summarize(result, resumed))
@@ -316,7 +316,7 @@ def summarize(result: Any, resumed: bool) -> dict[str, Any]:
     """
     evaluation = result.evaluation
     return {
-        "run_id": result.run_id,
+        "run_id": result.identifier,
         "state": result.state,
         "resumed": resumed,
         "selected_model": result.model,

@@ -358,9 +358,12 @@ def test_a_heartbeat_ends_when_the_lease_is_lost(store, clock, caplog):
     executor = build(store, clock, flow(task("a")), lease_seconds=0.03)
     executor.acquire("r1")
     store.delete("workflows/flow/runs/r1/lock")
-    with caplog.at_level(logging.WARNING), executor.pulse("r1"):
-        pass
-    executor.beat("r1", threading.Event())
+    # Another test may leave the `scmle` package logger above WARNING (a CLI
+    # run with --log-level ERROR); pin the lease logger's own level.
+    with caplog.at_level(logging.WARNING, logger=leases.LOGGER.name):
+        with executor.pulse("r1"):
+            pass
+        executor.beat("r1", threading.Event())
     assert "the lease was lost" in caplog.text
 
 

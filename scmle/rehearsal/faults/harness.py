@@ -24,6 +24,7 @@ from scmle.deploy import parity
 from scmle.deploy import provenance
 from scmle.operations import recovery
 from scmle.rehearsal import demo
+from scmle.rehearsal.demo import client
 
 ROTATED_KEY = "scmle-rotated-signing-key-local-recovery-run"
 WRONG_KEY = "scmle-wrong-signing-key-local-recovery-run"
@@ -132,7 +133,8 @@ class Fleet:
 
         The service runs with ``SCMLE_ENV=production`` on 127.0.0.1, with the
         published-key allowance set and ``SCMLE_TRUSTED`` removed from its
-        environment. Its output is discarded.
+        environment, importing this process's ``scmle`` (`client.anchor`).
+        Its output is discarded.
 
         Args:
             folder: A service folder.
@@ -144,7 +146,7 @@ class Fleet:
         """
         chosen = port or demo.unused()
         env = {
-            **os.environ,
+            **client.anchor(os.environ),
             "HOST": "127.0.0.1",
             "PORT": str(chosen),
             "SCMLE_ENV": "production",
@@ -184,12 +186,15 @@ class Fleet:
             code: The Python source to run with ``python -c``.
             *arguments: Command-line arguments for the code.
 
+        The child imports this process's ``scmle`` (`client.anchor`).
+
         Returns:
             The child process (standard output piped as text, standard error
             discarded), which the fleet remembers.
         """
         process = subprocess.Popen(  # noqa: S603 -- our interpreter, our code  # nosec B603
             [sys.executable, "-c", code, *arguments],
+            env=client.anchor(os.environ),
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             text=True,
