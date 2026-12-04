@@ -15,13 +15,20 @@ naive error when a period is given). A series whose history never changes
 has no such scale: it counts in the error, is counted in `undefined`, and
 is left out of MASE only. Each family is compared with the baseline over
 the (origin, series) pairs by a one-sided Wilcoxon signed-rank test.
+
+A backtest may be given a check, asked before each origin whether the next
+one may start; when it gives a reason the backtest stops there and records
+the origins it planned, the ones it scored and why it stopped, so a partial
+backtest never reads as a full one.
 """
 
+from collections.abc import Callable
 from collections.abc import Sequence
 import copy
 import dataclasses
 import json
 import math
+import time
 from typing import Any
 
 import numpy
@@ -83,7 +90,11 @@ class Backtest:
         counts: Forecasts scored at each step (pairs with an actual value).
         undefined: (origin, series) pairs with no naive scale, scored by
             MAE only.
-        scores: One score per family, in the order given.
+        scores: One score per family, in the order given, over the origins
+            scored.
+        planned: Origins the backtest was asked for; more than `origins`
+            when it stopped early.
+        halted: Why it stopped before the last planned origin, or None.
     """
 
     horizon: int
@@ -93,24 +104,34 @@ class Backtest:
     counts: tuple[int, ...]
     undefined: int
     scores: tuple[Score, ...]
+    planned: int
+    halted: str | None
 
-    def best(self) -> str:
+    def complete(self) -> bool:
+        """Whether every planned origin was scored."""
+        return self.halted is None and len(self.origins) == self.planned
+
+    def best(self) -> str | None:
         """The family with the lowest overall scaled error.
 
         Returns:
-            Its name; ties go to the earlier family.
+            Its name, ties going to the earlier family; None when no origin
+            was scored.
         """
+        if not self.origins:
+            return None
         return min(self.scores, key=lambda s: s.overall).name
 
     def serialize(self) -> str:
-        """The backtest as JSON, with the best family under `best`.
+        """The backtest as JSON, with `best` and `complete` added.
 
         Returns:
             Every field of the backtest, an undefined (NaN) error written as
             null.
         """
+        extra = {"best": self.best(), "complete": self.complete()}
         return json.dumps(
-            finite({**dataclasses.asdict(self), "best": self.best()}),
+            finite({**dataclasses.asdict(self), **extra}),
             indent=2,
             allow_nan=False,
         )
@@ -220,7 +241,8 @@ def gather(
     horizon: int,
     models: Sequence[families.Forecaster],
     period: int | None,
-) -> tuple[dict[str, list[numpy.ndarray]], numpy.ndarray]:
+    check: Callable[[Sequence[float]], str | None] | None = None,
+) -> tuple[dict[str, list[numpy.ndarray]], numpy.ndarray, int, str | None]:
     """Forecasts from every origin and records each pair's misses.
 
     Args:
@@ -229,11 +251,15 @@ def gather(
         horizon: Rows forecast ahead.
         models: The families, each refitted on a copy at every origin.
         period: Rows per season for the naive scale, or None.
+        check: Asked before each origin with the seconds each earlier
+            origin took; a reason it returns stops the backtest there.
+            None never stops.
 
     Returns:
         Family name to one array of `horizon` absolute errors per (origin,
-        series) pair (NaN where no actual exists), and each pair's naive
-        scale on the history before its origin.
+        series) pair (NaN where no actual exists), each pair's naive scale
+        on the history before its origin, the origins scored, and why the
+        check stopped the rest (None when every origin was scored).
 
     Raises:
         BlockedError: If a family cannot learn from the history before an
@@ -241,8 +267,13 @@ def gather(
             a boosting step): the panel is too short to backtest it.
     """
     misses: dict[str, list[numpy.ndarray]] = {m.name: [] for m in models}
-    scales = []
+    scales: list[float] = []
+    seconds: list[float] = []
     for moment in moments:
+        reason = None if check is None else check(tuple(seconds))
+        if reason is not None:
+            return misses, numpy.asarray(scales), len(seconds), reason
+        started = time.monotonic()
         past = panel.history(moment)
         truth = panel.ahead(moment, horizon)
         guesses = []
@@ -259,7 +290,8 @@ def gather(
                 misses[model.name].append(
                     numpy.abs(actual - pad(guess[key], horizon))
                 )
-    return misses, numpy.asarray(scales)
+        seconds.append(time.monotonic() - started)
+    return misses, numpy.asarray(scales), len(seconds), None
 
 
 def backtest(
@@ -270,6 +302,7 @@ def backtest(
     stride: int | None = None,
     period: int | None = None,
     baseline: str | None = None,
+    check: Callable[[Sequence[float]], str | None] | None = None,
 ) -> Backtest:
     """Rolling-origin backtest of forecast families.
 
@@ -282,10 +315,14 @@ def backtest(
         stride: Time points between origins; None uses `horizon`.
         period: Rows per season for the MASE scale, or None.
         baseline: Family compared against; None takes the first.
+        check: Asked before each origin whether it may start (`gather`);
+            None never stops.
 
     Returns:
         The per-step errors of each family and its comparison with the
-        baseline.
+        baseline over the origins scored, with the origins planned and why
+        it stopped early, if it did. Stopped before the first origin, every
+        error is NaN, no comparison is assessed and `best` is None.
 
     Raises:
         InputError: If two families share a name or the baseline is not one
@@ -300,13 +337,15 @@ def backtest(
     if chosen not in names:
         raise errors.InputError(f"baseline '{chosen}' is not one of {names}")
     moments = origins(panel, horizon, count, stride)
-    misses, scale = gather(panel, moments, horizon, models, period)
+    misses, scale, done, halted = gather(
+        panel, moments, horizon, models, period, check
+    )
     usable = numpy.isfinite(scale) & (scale > 0)
-    reference = numpy.vstack(misses[chosen])
+    reference = stack(misses[chosen], horizon)
     scored = numpy.isfinite(reference)
     scores = []
     for name in names:
-        table = numpy.vstack(misses[name])
+        table = stack(misses[name], horizon)
         scaled = table[usable] / scale[usable][:, None]
         pvalue = None
         if name != chosen:
@@ -323,13 +362,20 @@ def backtest(
         )
     return Backtest(
         horizon,
-        tuple(str(moment) for moment in moments),
+        tuple(str(moment) for moment in moments[:done]),
         len(panel.series()),
         chosen,
         tuple(int(c) for c in scored.sum(axis=0)),
         int((~usable & scored.any(axis=1)).sum()),
         tuple(scores),
+        len(moments),
+        halted,
     )
+
+
+def stack(rows: list[numpy.ndarray], horizon: int) -> numpy.ndarray:
+    """The per-pair errors as one table, `horizon` columns even when empty."""
+    return numpy.vstack(rows) if rows else numpy.empty((0, horizon))
 
 
 def averages(table: numpy.ndarray) -> numpy.ndarray:
@@ -390,7 +436,11 @@ def spacing(spec: tasks.Config, built: Panel) -> int | None:
     return max(1, rows // max(1, len(built.series())))
 
 
-def run(spec: tasks.Config, frame: pandas.DataFrame) -> Backtest:
+def run(
+    spec: tasks.Config,
+    frame: pandas.DataFrame,
+    check: Callable[[Sequence[float]], str | None] | None = None,
+) -> Backtest:
     """Backtests the forecast families a project configuration describes.
 
     The panel is `data.group` (entities), `data.time` and the
@@ -402,9 +452,11 @@ def run(spec: tasks.Config, frame: pandas.DataFrame) -> Backtest:
     Args:
         spec: The project configuration.
         frame: The raw rows.
+        check: Asked before each origin whether it may start (`gather`);
+            None never stops.
 
     Returns:
-        The backtest.
+        The backtest, partial if the check stopped it.
 
     Raises:
         InputError: If the configuration has no time column or horizon.
@@ -426,4 +478,5 @@ def run(spec: tasks.Config, frame: pandas.DataFrame) -> Backtest:
         count=spec.validation.folds,
         stride=spacing(spec, built),
         period=data.period,
+        check=check,
     )

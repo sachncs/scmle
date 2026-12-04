@@ -6,6 +6,8 @@ test rows, each made by one of the final evaluation's mixins and returned;
 the board holds each part by its type once the exam is applied.
 """
 
+from collections.abc import Callable
+from collections.abc import Sequence
 import dataclasses
 import json
 from typing import Any
@@ -26,9 +28,12 @@ from scmle.evaluation import replay
 from scmle.evaluation import uplift
 from scmle.pipeline import engine
 from scmle.pipeline import products
+from scmle.pipeline.stages import cost
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import interface
 from scmle.pipeline.stages import profiling
+from scmle.pipeline.stages import selecting
+from scmle.runtime import limits
 
 if TYPE_CHECKING:
     import scmle.contracts.models
@@ -37,6 +42,35 @@ DIAGNOSTIC_BUDGET_SHARE = 0.25
 
 
 DIAGNOSTIC_MIN_SECONDS = 30.0
+
+
+def pace(
+    governor: limits.Governor, keep: float
+) -> Callable[[Sequence[float]], str | None]:
+    """A forecast backtest check that keeps the run's time budget.
+
+    The next origin is estimated as the slowest origin so far times
+    `cost.FIT_MARGIN`: every origin refits the same families on a history
+    one stride longer, so the slowest is the latest, and the margin, derived
+    for a fold fit against its measured length, covers the growth and the
+    run-to-run spread. Before the first origin nothing is measured, so it
+    starts only while more than `keep` seconds remain.
+
+    Args:
+        governor: The run's governor.
+        keep: Seconds to leave before the run's end for the work after the
+            backtest.
+
+    Returns:
+        The check `forecasting.run` asks before each origin: why the next
+        origin must not start (`limits.Governor.overdue`), or None.
+    """
+
+    def check(seconds: Sequence[float]) -> str | None:
+        estimate = cost.FIT_MARGIN * max(seconds, default=0.0)
+        return governor.overdue(estimate, keep)
+
+    return check
 
 
 @dataclasses.dataclass(frozen=True)
@@ -246,6 +280,12 @@ class Examination(interface.Stage):
         is opened, and reads neither the test set nor the selection, so a
         panel it blocks leaves the test set sealed and the run resumable.
 
+        Each origin starts only if, by `pace`, it ends before the run's end
+        less the selected refit (`cost.refitcost`) and the packaging
+        reserve; otherwise the backtest stops there, partial (its record
+        says `complete: false`, the origins planned and scored, and why),
+        and the stop is recorded with `forgo`.
+
         Args:
             board: The run's board, holding the specification and intake.
 
@@ -264,7 +304,20 @@ class Examination(interface.Stage):
         frame = board.services.frame
         if frame is None:
             frame = board.get(ingestion.Intake).kind.read(spec)[0]
-        found = forecasting.run(spec, frame)
+        selected = products.require(
+            board.get(selecting.Choice).selected, "selected"
+        )
+        governor = board.services.governor
+        keep = cost.refitcost(board, selected) + governor.reserve.parts.get(
+            "package", 0.0
+        )
+        found = forecasting.run(spec, frame, pace(governor, keep))
+        if found.halted is not None:
+            board.journal.forgo(
+                "forecast backtest",
+                f"stopped after {len(found.origins)} of {found.planned} "
+                f"origins: {found.halted}",
+            )
         record: records.Layout = json.loads(found.serialize())
         board.journal.write("diagnostics/rolling_backtest.json", record)
         return record
