@@ -13,6 +13,12 @@ fixed before the first run:
   run ends;
 * with labels missing or an input corrupted it carries on and asks a person;
   it does not halt the loop or act.
+
+The worlds run under the `certified` fixture: their subject is what the
+controller does once the L1 alarm is licensed to retrain, so each read of
+the loop's certificate finds gates H1 and H2 current and measured under the
+world's own policy. What an alarm does when the shipped store is stale is
+measured in `test_loop_stale.py`.
 """
 
 import numpy
@@ -21,6 +27,8 @@ import pytest
 from scmle.governance import deployment_ledger
 import scmle.operations.controller
 import tests.simulation.world
+
+pytestmark = pytest.mark.usefixtures("certified")
 
 
 class CrashError(Exception):
