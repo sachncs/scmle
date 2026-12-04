@@ -57,11 +57,13 @@ def test_trimming_rescues_a_later_period_refusal(trial: int) -> None:
     assert record["subjects"] > 0
 
 
-def test_the_untrimmed_policy_still_refuses_them() -> None:
-    with pytest.raises(
-        sequential.Estimator.__init__.__globals__["errors"].InputError
-    ):
-        sequential.Estimator(estimand()).fit(panel(REFUSED[0]))
+@pytest.mark.parametrize("trial", REFUSED)
+def test_the_untrimmed_policy_now_estimates_them(trial: int) -> None:
+    # Their second-period fitted propensities leave the declared support
+    # only within the fit's sampling error (`weighting.overlap`).
+    found = sequential.Estimator(estimand()).fit(panel(trial))
+    assert "trimming" not in found.diagnostics
+    assert found.reference["passed"] is True
 
 
 def test_the_kept_set_reads_the_regime_histories_not_the_observed_one() -> None:
@@ -72,7 +74,7 @@ def test_the_kept_set_reads_the_regime_histories_not_the_observed_one() -> None:
     treatment = matrices["treatment"]
     expected = numpy.zeros(len(treatment), dtype=bool)
     for index, threshold in enumerate(thresholds):
-        covariates = estimator.confound(matrices, index)
+        covariates = weighting.confound(matrices, index)
         coefficients, ignored = weighting.solve(
             covariates, treatment[:, index], policy
         )
@@ -161,5 +163,5 @@ def test_the_limitations_state_the_correction_and_the_estimand() -> None:
     record = sequential.Estimator(
         estimand(), sequential.Config(trimming="crump")
     ).fit(panel(REFUSED[0]))
-    assert "HC3" in record.limitations["uncertainty"]
+    assert "influence function" in record.limitations["uncertainty"]
     assert "covariate history" in record.limitations["trimming"]

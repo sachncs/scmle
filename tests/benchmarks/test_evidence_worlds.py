@@ -97,16 +97,18 @@ def test_a_changed_screen_basis_stops_the_skill_truth(
         worlds.skill(problem, x)
 
 
-# A trial of `sequential.contrast` the product refuses for positivity
-# (found among trials 0..399, of which 27 were refused).
+# A trial of `sequential.contrast` the earlier rule refused for positivity
+# on its fitted propensities alone (found among trials 0..399, of which 27
+# were refused).
 REFUSED = 37
 
 
-def test_a_positivity_refusal_is_the_fit_not_the_world() -> None:
-    # The product refuses the trial on its fitted propensities ...
+def test_a_fitted_extreme_within_its_error_is_not_refused() -> None:
+    # The product no longer refuses the trial on its fitted propensities ...
     found = calibration.run("sequential.contrast", REFUSED)
-    assert "violates declared positivity support" in found["error"]
-    # ... while every true propensity of that world lies well inside the
+    assert "error" not in found
+    assert "covered" in found
+    # ... since every true propensity of that world lies well inside the
     # declared support [clip, 1 - clip].
     clip = sequential.Config().clip
     seed = [REFUSED, zlib.crc32(b"sequential.contrast"), calibration.STREAM]

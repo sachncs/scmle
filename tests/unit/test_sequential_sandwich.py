@@ -1,4 +1,4 @@
-"""The sequential IPW sandwich variance against a simulation."""
+"""The sequential variances against a simulation, and the IPW sandwich."""
 
 import math
 
@@ -16,15 +16,10 @@ TRIALS = 300
 # The sample standard deviation of TRIALS contrasts has a relative standard
 # error of about 1 / sqrt(2 (TRIALS - 1)) = 0.041 (normal outcomes); the
 # mean reported standard error varies far less. A ratio of the two within
-# three of those (0.12) of 1 passes; the influence of the weighted mean
-# alone, which treats the propensities as known, gave 1.21 on the trimmed
-# estimator (0.326 against 0.270 over 200 panels).
+# three of those (0.12) of 1 passes; the influence of the inverse-weighted
+# mean alone, which treats the propensities as known, gave 1.21 on the
+# trimmed estimator (0.326 against 0.270 over 200 panels).
 SPREAD = 3.0 / math.sqrt(2.0 * (TRIALS - 1))
-# The positivity bound of the simulations: below every fitted propensity of
-# the world, so the measurement is of the estimator alone and no panel is
-# refused. The product's default bound, 0.01, refuses about 7% of the
-# untrimmed panels; `calibration` counts those against the product.
-CLIP = 1e-4
 # The mean of TRIALS contrasts has a standard error of about 0.27 /
 # sqrt(TRIALS) = 0.016 (the contrast's spread over `worlds.regimes`
 # panels); three of those (0.047) bound the bias of an unbiased estimator.
@@ -70,12 +65,12 @@ def contrast(
     if policy.trimming == "crump":
         outside, ignored = estimator.select(matrices, policy, (1, 0))
         matrices = {key: value[~outside] for key, value in matrices.items()}
-    cumulative, ignored, ignored, fits = estimator.accumulate(
+    cumulative, ignored, ignored, ignored = estimator.accumulate(
         matrices, list(range(periods)), len(matrices["treatment"]), policy
     )
     critical = float(stats.norm.ppf(0.975))
     regimes, covariance, ignored = estimator.compare(
-        estimand(), policy, matrices, (cumulative, fits), critical
+        estimand(), policy, matrices, cumulative, critical
     )
     se = math.sqrt(covariance[0, 0] + covariance[1, 1] - 2 * covariance[0, 1])
     return regimes[0].estimate - regimes[1].estimate, se
@@ -84,8 +79,8 @@ def contrast(
 @pytest.mark.parametrize(
     "policy",
     [
-        sequential.Config(trimming="crump", clip=CLIP),
-        sequential.Config(clip=CLIP),
+        sequential.Config(trimming="crump"),
+        sequential.Config(),
     ],
     ids=["crump", "untrimmed"],
 )
@@ -100,7 +95,7 @@ def test_the_reported_error_matches_the_spread_of_the_contrast(
 
 
 def test_the_trimmed_contrast_is_centred_on_the_truth() -> None:
-    policy = sequential.Config(trimming="crump", clip=CLIP)
+    policy = sequential.Config(trimming="crump")
     found = numpy.array(
         [contrast(arrays(seed), policy)[0] for seed in range(TRIALS)]
     )
@@ -162,4 +157,4 @@ def test_the_correction_is_the_derivative_of_the_mean() -> None:
 def test_the_limitations_no_longer_disclaim_propensity_uncertainty() -> None:
     stated = estimator.qualify(sequential.Config(), 0)
     assert "not propagated" not in stated["uncertainty"]
-    assert "sandwich" in stated["uncertainty"]
+    assert "influence function" in stated["uncertainty"]

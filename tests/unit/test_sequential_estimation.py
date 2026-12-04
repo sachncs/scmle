@@ -109,7 +109,7 @@ def test_sequential_ipw_is_deterministic_and_auditable() -> None:
         "always_control",
     }
     assert first.reference["passed"] is True
-    assert first.diagnostics["method"] == "stabilized_treatment_history_ipw"
+    assert first.diagnostics["method"] == "cross_fitted_sequential_aipw"
     assert first.diagnostics["weight_truncation"]["maximum_weight"] == 12.0
     assert "Dynamic regimes" in first.limitations["unsupported"]
     json.dumps(first.to_dict())

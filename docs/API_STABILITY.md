@@ -409,6 +409,17 @@ period. The regime and contrast covariance is now
 `sandwich.propagate` remains the uncorrected influence. `weighting.solve`
 and `weighting.predict` are new. See changelog.d/propensity.md.
 
+Breaking: the regime means and covariance are now the cross-fitted AIPW
+of `sequential.augmentation` (`augment`, `audit`, `partition`, `FOLDS`),
+with influence-function variance. `weighting.overlap(covariates,
+propensity, period, minimum, periods)` refuses only beyond the fit's
+sampling error (`weighting.SUPPORT`) and returns the count within it.
+`weighting.confound` moved from `estimator`. `estimator.accumulate`
+returns per-period overlap counts instead of fits, and
+`estimator.compare` takes `cumulative` alone. `weighting.referee` is
+removed in favour of `augmentation.audit`. `sequential.sandwich` is no
+longer used by `Estimator`. See changelog.d/aipw.md.
+
 ## Training runners
 
 `scmle.runners` (`base`, `local`, `roles`, `checkpoint`,

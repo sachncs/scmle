@@ -331,11 +331,13 @@ def sustain(
     """Two periods of treatment confounded by a time-varying covariate.
 
     The panel is `regimes`'. A trial the product refuses for positivity
-    counts against it. Of trials 0..399, 27 were refused; in 25 every true
-    propensity lies inside the declared support and only the fitted ones,
-    at the extreme covariates, leave it: the product's check on fitted
-    propensities refuses, not the world
-    (`test_evidence_worlds.test_a_positivity_refusal_is_the_fit_not_the_world`).
+    counts against it. The product refuses a period only beyond the
+    propensity fit's sampling error (`sequential.weighting.overlap`,
+    `SUPPORT = 0.001`). The earlier rule, which refused on any fitted
+    value outside `[clip, 1 - clip]`, refused 120 of the 1,786 trials of
+    the pilot, 113 of them with every true propensity inside. The
+    cross-fitted AIPW refuses none, and the trimmed scenario refuses none
+    (`test_evidence_worlds.test_a_fitted_extreme_within_its_error_is_not_refused`).
 
     Under `trimming="crump"` the product first drops the subjects whose
     fitted chance of continuing either regime, in some period, lies

@@ -285,14 +285,20 @@ def test_a_regression_of_no_features_is_the_mean():
 
 
 def test_an_overlap_check_enforces_the_positivity_support():
-    weighting.overlap(numpy.array([0.1, 0.9]), 0, 0.1)
+    # Two groups of 5,000: one inside the support, one far outside it on
+    # either side, where the logit's standard error (about 0.1 at 0.02 or
+    # 0.98) is small against the gap to the support's logit.
+    covariates = numpy.repeat([[0.0], [1.0]], 5000, axis=0)
+    inside = numpy.where(covariates[:, 0] == 0.0, 0.5, 0.2)
+    assert weighting.overlap(covariates, inside, 0, 0.1, 2) == 0
+    low = numpy.where(covariates[:, 0] == 0.0, 0.5, 0.02)
     with pytest.raises(
         errors.InputError,
         match=r"period 4 violates declared positivity support \[0.1, 0.9\]",
     ):
-        weighting.overlap(numpy.array([0.09, 0.5]), 4, 0.1)
+        weighting.overlap(covariates, low, 4, 0.1, 2)
     with pytest.raises(errors.InputError, match="positivity"):
-        weighting.overlap(numpy.array([0.5, 0.91]), 4, 0.1)
+        weighting.overlap(covariates, 1.0 - low, 4, 0.1, 2)
 
 
 def test_an_effective_sample_size_is_kish():
@@ -391,28 +397,6 @@ def test_a_covariance_is_built_from_regime_influences():
     assert cov[0, 1] == 0.0 and cov[1, 0] == 0.0
 
 
-def test_a_referee_recomputes_both_regimes():
-    tm, cm, w, y, target, comparator = regimes()
-    out = weighting.referee(tm, cm, w, y, target, comparator, 1e-9)
-    assert out["method"] == "independent_direct_normalized_history_weight_means"
-    assert out["passed"] is True
-    assert [r["regime"] for r in out["regimes"]] == [
-        "always_treated",
-        "always_control",
-    ]
-    assert out["regimes"][0]["estimate"] == pytest.approx(2.0)
-    assert out["regimes"][1]["rows"] == 2
-    assert out["contrast"] == pytest.approx(1.0)
-    off = report.Estimate(
-        "always_treated", 1, 2.5, 0.1, (1.8, 2.7), 2, 3.0, 1.8
-    )
-    failed = weighting.referee(tm, cm, w, y, off, comparator, 0.4)
-    assert failed["passed"] is False
-    assert failed["regimes"][0]["absolute_difference"] == pytest.approx(0.5)
-    assert failed["regimes"][0]["passed"] is False
-    assert failed["regimes"][1]["passed"] is True
-
-
 def test_a_period_label_and_imprint_are_stable():
     assert (
         weighting.periodize(pandas.Timestamp("2026-03-04"))
@@ -468,7 +452,9 @@ def test_a_fit_contrasts_the_regimes_with_their_covariance(fitted):
 
 def test_a_fit_summary_records_the_regime_history(fitted):
     summary = fitted.diagnostics
-    assert summary["method"] == "stabilized_treatment_history_ipw"
+    assert summary["method"] == "cross_fitted_sequential_aipw"
+    assert summary["cross_fitting"] == {"folds": 5, "seed": 0}
+    assert summary["positivity"]["outside_within_error"] == [0, 0, 0]
     assert summary["period_count"] == 3
     assert summary["subject_count"] == 180
     assert summary["regime_history"] == {

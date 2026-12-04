@@ -14,8 +14,8 @@ from scmle.contracts import errors
 from scmle.evaluation import sequential
 from scmle.evaluation.sequential import weighting
 
-# A trial of `sequential.contrast` the default policy refuses for
-# positivity (`test_evidence_worlds.REFUSED`).
+# A trial of `sequential.contrast` the earlier positivity rule refused on
+# fitted propensities alone (`test_evidence_worlds.REFUSED`).
 REFUSED = 37
 # Propensities of the large-sample check of `weighting.trim`: the sample
 # threshold of 200,000 uniform draws moves from its limit by about 1e-3
@@ -63,8 +63,9 @@ def limit() -> float:
 
 def test_the_default_policy_does_not_trim() -> None:
     assert sequential.Config().trimming == "none"
-    with pytest.raises(errors.InputError, match="violates declared positivity"):
-        sequential.Estimator(estimand()).fit(panel(REFUSED))
+    found = sequential.Estimator(estimand()).fit(panel(REFUSED))
+    assert "trimming" not in found.diagnostics
+    assert found.subjects.used == worlds.SUBJECTS
 
 
 def test_an_unknown_trimming_rule_is_refused() -> None:

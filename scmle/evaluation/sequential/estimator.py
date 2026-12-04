@@ -1,4 +1,4 @@
-"""Fits stabilized sequential weights and a sustained regime contrast."""
+"""Fits a sustained regime contrast by cross-fitted sequential AIPW."""
 
 from collections.abc import Mapping
 import dataclasses
@@ -11,6 +11,10 @@ from scipy import stats
 
 from scmle.contracts import errors
 from scmle.evaluation.envelope import Counts
+from scmle.evaluation.sequential.augmentation import audit
+from scmle.evaluation.sequential.augmentation import augment
+from scmle.evaluation.sequential.augmentation import FOLDS
+from scmle.evaluation.sequential.augmentation import partition
 from scmle.evaluation.sequential.declaration import Config
 from scmle.evaluation.sequential.declaration import Estimand
 from scmle.evaluation.sequential.panel import order
@@ -21,19 +25,17 @@ from scmle.evaluation.sequential.report import Diagnostics
 from scmle.evaluation.sequential.report import Estimate
 from scmle.evaluation.sequential.report import Estimation
 from scmle.evaluation.sequential.report import Trimming
-from scmle.evaluation.sequential.sandwich import Fit
-from scmle.evaluation.sequential.sandwich import jackknife
-from scmle.evaluation.sequential.sandwich import Stack
 from scmle.evaluation.sequential.weighting import average
+from scmle.evaluation.sequential.weighting import confound
 from scmle.evaluation.sequential.weighting import CRUMP
 from scmle.evaluation.sequential.weighting import imprint
 from scmle.evaluation.sequential.weighting import kish
 from scmle.evaluation.sequential.weighting import overlap
 from scmle.evaluation.sequential.weighting import periodize
 from scmle.evaluation.sequential.weighting import predict
-from scmle.evaluation.sequential.weighting import referee
 from scmle.evaluation.sequential.weighting import regress
 from scmle.evaluation.sequential.weighting import solve
+from scmle.evaluation.sequential.weighting import SUPPORT
 from scmle.evaluation.sequential.weighting import trim
 
 # The contrast of the two regime means, target minus comparator: its
@@ -42,7 +44,7 @@ DIFFERENCE = numpy.array([1.0, -1.0])
 
 
 class Estimator:
-    """Estimates a sustained-treatment contrast with stabilized sequential IPW.
+    """Estimates a sustained-treatment contrast by cross-fitted AIPW.
 
     Attributes:
         estimand: The declared estimand.
@@ -76,7 +78,7 @@ class Estimator:
         self.policy = policy or Config()
 
     def fit(self, frame: pandas.DataFrame) -> Estimation:
-        """Fits sequential stabilized weights and a sustained regime contrast.
+        """Fits the propensities, the outcome models and the regime contrast.
 
         Args:
             frame: Balanced long-format panel with one row per subject and
@@ -87,12 +89,13 @@ class Estimator:
             accounting for the run.
 
         Raises:
-            ValueError: If a period has fewer than `minimum_arm_rows`
+            InputError: If a period has fewer than `minimum_arm_rows`
                 subjects in either arm or its effective sample size is
                 below the policy minimum.  Invalid panels, failed
-                propensity fits, positivity violations, unsupported
-                regimes, and a trimming that leaves too few subjects raise
-                `ValueError` from the helper functions.
+                propensity or outcome fits, positivity violations beyond
+                the propensity fit's sampling error, unsupported regimes,
+                and a trimming that leaves too few subjects raise
+                `InputError` from the helper functions.
         """
         prepared, rows_dropped, subjects_input, subjects_dropped = prepare(
             frame, self.estimand, self.policy
@@ -108,14 +111,14 @@ class Estimator:
         critical_value = float(
             stats.norm.ppf(0.5 + self.policy.confidence / 2.0)
         )
-        cumulative, period_diagnostics, iterations, fits = accumulate(
+        cumulative, period_diagnostics, iterations, near = accumulate(
             matrices, period_values, len(subject_values), self.policy
         )
         regimes, covariance, reference = compare(
             self.estimand,
             self.policy,
             matrices,
-            (cumulative, fits),
+            cumulative,
             critical_value,
         )
         target, comparator = regimes
@@ -147,7 +150,7 @@ class Estimator:
                 period_diagnostics,
                 len(subject_values),
                 iterations,
-                trimmed,
+                (near, trimmed),
             ),
             limitations=qualify(self.policy, subjects_dropped, trimmed),
             reference=reference,
@@ -174,26 +177,6 @@ def arrange(
         key=lambda value: (type(value).__name__, repr(value)),
     )
     return periods, subjects, tabulate(prepared, estimand, periods, subjects)
-
-
-def confound(matrices: dict[str, numpy.ndarray], index: int) -> numpy.ndarray:
-    """The covariates of a period's denominator propensity model.
-
-    Args:
-        matrices: The panel as arrays, from `tabulate`.
-        index: Position of the period.
-
-    Returns:
-        Subjects by features: the treatment history before the period, the
-        baseline covariates and the period's time-varying covariates.
-    """
-    return numpy.column_stack(
-        (
-            matrices["treatment"][:, :index],
-            matrices["baseline"],
-            matrices["time_varying"][:, index, :],
-        )
-    )
 
 
 def restrict(
@@ -353,7 +336,7 @@ def accumulate(
     period_values: list[Any],
     rows: int,
     policy: Config,
-) -> tuple[numpy.ndarray, list[Diagnostics], dict[str, int], list[Fit]]:
+) -> tuple[numpy.ndarray, list[Diagnostics], dict[str, int], list[int]]:
     """Multiplies the stabilized weight increments of every period.
 
     Args:
@@ -365,19 +348,18 @@ def accumulate(
     Returns:
         The untruncated cumulative weight per subject, the diagnostics of
         each period, the numerator and denominator fit iterations of the
-        final period, and every period's two fitted models (for
-        `sandwich.jackknife`).
+        final period, and `weighting.overlap`'s count of each period.
 
     Raises:
-        ValueError: If a period has fewer than `minimum_arm_rows` subjects in
-            either arm; the propensity fits, the positivity check and
+        InputError: If a period has fewer than `minimum_arm_rows` subjects
+            in either arm; the propensity fits, the positivity check and
             `record` raise their own.
     """
     treatment = matrices["treatment"]
     cumulative = numpy.ones(rows, dtype=float)
     period_diagnostics: list[Diagnostics] = []
     iterations: dict[str, int] = {}
-    fits: list[Fit] = []
+    near: list[int] = []
     for index, value in enumerate(period_values):
         current_treatment = treatment[:, index]
         treated_rows = int(numpy.sum(current_treatment == 1.0))
@@ -396,9 +378,15 @@ def accumulate(
         denominator, denominator_iterations = regress(
             confounders, current_treatment, policy
         )
-        overlap(denominator, value, policy.clip)
-        fits.append(Fit(treatment[:, :index], current_treatment, numerator, 1))
-        fits.append(Fit(confounders, current_treatment, denominator, -1))
+        near.append(
+            overlap(
+                confounders,
+                denominator,
+                value,
+                policy.clip,
+                len(period_values),
+            )
+        )
         increment = numpy.where(
             current_treatment == 1.0,
             numerator / denominator,
@@ -421,84 +409,71 @@ def accumulate(
                 "numerator": numerator_iterations,
                 "denominator": denominator_iterations,
             }
-    return cumulative, period_diagnostics, iterations, fits
+    return cumulative, period_diagnostics, iterations, near
 
 
 def compare(
     estimand: Estimand,
     policy: Config,
     matrices: dict[str, numpy.ndarray],
-    weighting: tuple[numpy.ndarray, list[Fit]],
+    cumulative: numpy.ndarray,
     critical_value: float,
 ) -> tuple[tuple[Estimate, Estimate], numpy.ndarray, Mapping[str, Any]]:
-    """Estimates both regime means with the truncated final weights.
+    """Estimates both regime means by cross-fitted augmentation.
 
     Args:
         estimand: Names the target and comparator treatments.
         policy: The estimation policy.
         matrices: The panel as arrays, from `tabulate`.
-        weighting: The untruncated cumulative weight per subject and the
-            propensity models it multiplies, from `accumulate`.
+        cumulative: The untruncated full-sample stabilized weight per
+            subject, from `accumulate`; its capped sum and effective
+            sample size over each regime's followers are reported and
+            checked (`weighting.average`).
         critical_value: Normal quantile of the confidence level.
 
     Returns:
-        The target and comparator regime estimates, the 2 by 2 covariance
-        of their means (`sandwich.jackknife`: the sandwich with propensity
-        estimation included, corrected for small samples), and the
-        independent recomputation.
+        The target and comparator regime estimates (`augmentation.augment`),
+        the 2 by 2 covariance of their means (the cross product of the
+        subjects' influence values), and the independent recomputation
+        (`augmentation.audit`).
     """
-    cumulative, fits = weighting
     treatment = matrices["treatment"]
     outcome = matrices["outcome"][:, -1]
     final_weights = numpy.minimum(cumulative, policy.weight)
-    masks = tuple(
-        numpy.all(treatment == value, axis=1)
-        for value in (estimand.target_treatment, estimand.comparator_treatment)
-    )
-    regimes = tuple(
-        average(
+    folds = partition(len(outcome), policy)
+    values = (estimand.target_treatment, estimand.comparator_treatment)
+    regimes = []
+    parts = []
+    for value in values:
+        weighted = average(
             "always_treated" if value == 1 else "always_control",
             value,
-            mask,
+            numpy.all(treatment == value, axis=1),
             final_weights,
             outcome,
             policy,
             critical_value,
         )
-        for value, mask in zip(
-            (estimand.target_treatment, estimand.comparator_treatment),
-            masks,
-            strict=True,
+        part = augment(matrices, policy, value, folds)
+        error = math.sqrt(float(numpy.sum(part.influence**2)))
+        regimes.append(
+            dataclasses.replace(
+                weighted,
+                estimate=part.estimate,
+                standard_error=error,
+                interval=(
+                    part.estimate - critical_value * error,
+                    part.estimate + critical_value * error,
+                ),
+            )
         )
+        parts.append(part)
+    influence = numpy.column_stack([part.influence for part in parts])
+    target, comparator = regimes
+    reference = audit(
+        (parts[0], parts[1]), (target, comparator), policy.reference
     )
-    means = (regimes[0].estimate, regimes[1].estimate)
-    influence = jackknife(
-        Stack(fits, masks, cumulative, policy.weight, outcome, means)
-    )
-    covariance = influence.T @ influence
-    target, comparator = (
-        dataclasses.replace(
-            regime,
-            standard_error=math.sqrt(covariance[index, index]),
-            interval=(
-                regime.estimate
-                - critical_value * math.sqrt(covariance[index, index]),
-                regime.estimate
-                + critical_value * math.sqrt(covariance[index, index]),
-            ),
-        )
-        for index, regime in enumerate(regimes)
-    )
-    reference = referee(
-        masks[0],
-        masks[1],
-        final_weights,
-        outcome,
-        target,
-        comparator,
-        policy.reference,
-    )
-    return (target, comparator), covariance, reference
+    return (target, comparator), influence.T @ influence, reference
 
 
 def summarize(
@@ -507,7 +482,7 @@ def summarize(
     period_diagnostics: list[Diagnostics],
     subjects: int,
     iterations: dict[str, int],
-    trimmed: Trimming | None = None,
+    screening: tuple[list[int], Trimming | None],
 ) -> Mapping[str, Any]:
     """Describes the method, the fit and the weights of a run.
 
@@ -517,16 +492,27 @@ def summarize(
         period_diagnostics: The diagnostics of each period, in time order.
         subjects: Number of subjects analysed.
         iterations: Fit iterations of the final period.
-        trimmed: `restrict`'s record; None when no trimming rule ran.
+        screening: Per period, the subjects whose fitted propensity left
+            the declared support within its sampling error
+            (`weighting.overlap`); and `restrict`'s record, None when no
+            trimming rule ran.
 
     Returns:
         The diagnostics document of the estimation, with `trimming` only
         when a trimming rule ran.
     """
+    near, trimmed = screening
     periods = len(period_diagnostics)
     described = {
-        "method": "stabilized_treatment_history_ipw",
+        "method": "cross_fitted_sequential_aipw",
         "propensity_model": "deterministic_newton_logistic_with_ridge",
+        "outcome_model": "least_squares_on_covariate_history",
+        "cross_fitting": {"folds": FOLDS, "seed": policy.seed},
+        "positivity": {
+            "clip": policy.clip,
+            "level": SUPPORT,
+            "outside_within_error": list(near),
+        },
         "period_count": periods,
         "subject_count": subjects,
         "regime_history": {
@@ -582,19 +568,29 @@ def qualify(
             "the cap is recorded in policy and diagnostics."
         ),
         "uncertainty": (
-            "Intervals are M-estimation sandwich intervals that propagate "
-            "the estimation of every numerator and denominator propensity "
-            "model (Lunceford and Davidian 2004), with the HC3 "
-            "small-sample correction (the one-step jackknife of the "
-            "estimating equations); the weight cap and any trimming "
-            "rule's kept subjects are treated as fixed."
+            "The regime means are cross-fitted augmented inverse "
+            "probability weighted (doubly robust) means: an outcome model "
+            "per period, fitted by least squares on the covariate history "
+            "of the subjects following the regime, corrected by the "
+            "weighted residuals of the next period's model (Bang and "
+            "Robins 2005). Intervals are Wald intervals from the variance "
+            "of the influence function, which propagates the estimation "
+            "of the propensity and outcome models when both are correctly "
+            "specified; the weight cap and any trimming rule's kept "
+            "subjects are treated as fixed."
+        ),
+        "positivity": (
+            "A period is refused only when some subject's fitted "
+            "propensity lies outside the declared support beyond its "
+            "simultaneous sampling error; fitted propensities outside the "
+            "support within that error are kept, their weights capped, "
+            "and counted in the diagnostics."
         ),
         "unsupported": (
             "Dynamic regimes, intermittent follow-up, continuous "
-            "treatment, "
-            "g-computation, and marginal structural model "
-            "contrasts are "
-            "outside this bounded contract."
+            "treatment, flexible (non-linear) outcome models, and "
+            "marginal structural model contrasts are outside this "
+            "bounded contract."
         ),
     }
     if trimmed is not None:

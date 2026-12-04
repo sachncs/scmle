@@ -174,12 +174,13 @@ class Diagnostics:
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Estimate:
-    """A weighted mean outcome for one sustained treatment regime.
+    """The mean outcome under one sustained treatment regime.
 
     Attributes:
         regime: Name of the regime, "always_treated" or "always_control".
         treatment: Treatment value (0 or 1) held in every period.
-        estimate: Normalized weighted mean of the final-period outcome.
+        estimate: Cross-fitted doubly robust mean of the final-period
+            outcome under the regime (`augmentation.augment`).
         standard_error: Influence-function standard error of the estimate.
         interval: Lower and upper confidence limits of the estimate.
         rows: Number of subjects whose full history follows the regime.

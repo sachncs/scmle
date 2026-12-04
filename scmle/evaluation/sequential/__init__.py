@@ -7,13 +7,16 @@ pre-treatment time-varying covariates.  A numerator model conditioned only on
 treatment history stabilizes the cumulative inverse-probability weight.
 
 The contract is deliberately bounded: it does not claim support for dynamic
-regimes, intermittent missing visits, continuous treatment or
-g-computation. Its intervals propagate the propensity models' estimation
-(`sandwich.propagate`).
+regimes, intermittent missing visits or continuous treatment. The regime
+means are cross-fitted doubly robust (AIPW) means whose intervals come
+from the influence function (`augmentation`); a period is refused for
+positivity only beyond the propensity fit's sampling error
+(`weighting.overlap`).
 
-The package keeps every name the single module sequential.py had, so
-callers and tests are unchanged; its classes keep that module path as
-`__module__`, which the public API snapshot records in their signatures.
+The package keeps the names the single module sequential.py had, except
+`referee`, which `augmentation.audit` replaced; its classes keep that
+module path as `__module__`, which the public API snapshot records in
+their signatures.
 """
 
 from scmle.evaluation.envelope import require
@@ -45,7 +48,6 @@ from scmle.evaluation.sequential.weighting import imprint
 from scmle.evaluation.sequential.weighting import kish
 from scmle.evaluation.sequential.weighting import overlap
 from scmle.evaluation.sequential.weighting import periodize
-from scmle.evaluation.sequential.weighting import referee
 from scmle.evaluation.sequential.weighting import regress
 
 __all__ = [
@@ -75,7 +77,6 @@ __all__ = [
     "periodize",
     "prepare",
     "pretreat",
-    "referee",
     "regress",
     "require",
     "situate",

@@ -8,6 +8,7 @@ from typing import Any
 import numpy
 import pandas
 from scipy import special
+from scipy import stats
 
 from scmle.contracts import errors
 from scmle.evaluation.sequential.declaration import Config
@@ -118,26 +119,99 @@ def solve(
     )
 
 
-def overlap(propensity: numpy.ndarray, period: Any, minimum: float) -> None:
-    """Rejects fitted propensities outside the declared positivity support.
+# The chance, when every true propensity of a period lies inside the
+# declared support `[clip, 1 - clip]`, that `overlap` refuses the period
+# anyway. It is spent across the subjects, both tails and the periods
+# (Bonferroni), so a refusal means some subject's propensity lies outside
+# the support beyond its simultaneous sampling error. 0.001 keeps the false
+# refusals below a fifth of one Monte Carlo standard error of the
+# calibration's 1,786-trial coverage check (sqrt(0.95 * 0.05 / 1786) =
+# 0.0052, a fifth of it 0.00103): they cannot move the measured coverage.
+SUPPORT = 0.001
+
+
+def confound(matrices: dict[str, numpy.ndarray], index: int) -> numpy.ndarray:
+    """The covariates of a period's denominator propensity model.
 
     Args:
-        propensity: Fitted probabilities for one period.
+        matrices: The panel as arrays, from `tabulate`.
+        index: Position of the period.
+
+    Returns:
+        Subjects by features: the treatment history before the period, the
+        baseline covariates and the period's time-varying covariates.
+    """
+    return numpy.column_stack(
+        (
+            matrices["treatment"][:, :index],
+            matrices["baseline"],
+            matrices["time_varying"][:, index, :],
+        )
+    )
+
+
+def overlap(
+    covariates: numpy.ndarray,
+    propensity: numpy.ndarray,
+    period: Any,
+    minimum: float,
+    periods: int,
+) -> int:
+    """Refuses a period whose propensities leave the support beyond error.
+
+    A fitted propensity outside `[minimum, 1 - minimum]` is not by itself
+    evidence that the true one is: at the extreme covariates the logistic
+    fit's own sampling error carries it out (on `worlds.regimes` panels,
+    113 of the 120 refusals of the earlier rule, which refused on any
+    fitted value outside, had every true propensity inside). The period
+    is refused only when some subject's logit lies outside the support's
+    logits by more than `z` of its standard errors, `z` the normal
+    quantile of `SUPPORT / (2 n periods)`; the standard error is
+    `sqrt(x' H^-1 x)`, `H` the fit's information. A handful of fitted
+    extremes within their error stays: the doubly robust mean
+    (`augmentation`) caps their weight and corrects with the outcome
+    model.
+
+    Args:
+        covariates: Subjects by features of the period's denominator model,
+            without the intercept.
+        propensity: Its fitted probabilities.
         period: Period value, used in the error message.
         minimum: Smallest allowed probability; the largest allowed is
             `1 - minimum`.
+        periods: Periods judged, among which `SUPPORT` is spent.
+
+    Returns:
+        The subjects whose fitted propensity lies outside the support but
+        within its sampling error of it.
 
     Raises:
-        ValueError: If any probability is below `minimum` or above
-            `1 - minimum`.
+        InputError: If some subject's propensity lies outside the support
+            beyond its simultaneous sampling error, or the information is
+            singular.
     """
-    lower = float(numpy.min(propensity))
-    upper = float(numpy.max(propensity))
-    if lower < minimum or upper > 1.0 - minimum:
+    design = numpy.column_stack((numpy.ones(len(covariates)), covariates))
+    information = design.T @ (
+        (propensity * (1.0 - propensity))[:, None] * design
+    ) + RIDGE * numpy.eye(design.shape[1])
+    try:
+        inverse = numpy.linalg.inv(information)
+    except numpy.linalg.LinAlgError as error:
+        raise errors.InputError("propensity information is singular") from error
+    spread = numpy.sqrt(numpy.einsum("ij,jk,ik->i", design, inverse, design))
+    critical = float(stats.norm.isf(SUPPORT / (2.0 * len(design) * periods)))
+    logit = special.logit(propensity)
+    bound = float(special.logit(minimum))
+    beyond = (logit + critical * spread < bound) | (
+        logit - critical * spread > -bound
+    )
+    if beyond.any():
         raise errors.InputError(
             f"period {period!r} violates declared positivity support "
-            f"[{minimum}, {1.0 - minimum}]"
+            f"[{minimum}, {1.0 - minimum}] beyond the propensity fit's "
+            "sampling error"
         )
+    return int(numpy.sum((propensity < minimum) | (propensity > 1 - minimum)))
 
 
 # The factor of Crump, Hotz, Imbens and Mitnik (2009, Theorem 1). Under
@@ -302,72 +376,6 @@ def covary(
         ],
         dtype=float,
     )
-
-
-def referee(
-    target_mask: numpy.ndarray,
-    comparator_mask: numpy.ndarray,
-    weights: numpy.ndarray,
-    outcome: numpy.ndarray,
-    target: Estimate,
-    comparator: Estimate,
-    tolerance: float,
-) -> dict[str, Any]:
-    """Recalculates normalized regime means through an independent path.
-
-    Args:
-        target_mask: Boolean flag per subject for following the target
-            regime.
-        comparator_mask: Boolean flag per subject for following the
-            comparator regime.
-        weights: Capped cumulative weight per subject.
-        outcome: Final-period outcome per subject.
-        target: Target regime estimate to compare against.
-        comparator: Comparator regime estimate to compare against.
-        tolerance: Largest absolute difference counted as agreement.
-
-    Returns:
-        A dictionary with the method name, the tolerance, an overall
-        "passed" flag (true when every regime is within `tolerance`), one
-        record per regime in target then comparator order (regime name,
-        recomputed estimate, primary estimate, absolute difference, pass
-        flag, rows, method name), and the recomputed contrast of target
-        minus comparator.
-    """
-    records: list[dict[str, Any]] = []
-    for name, mask, primary in (
-        (target.regime, target_mask, target),
-        (comparator.regime, comparator_mask, comparator),
-    ):
-        selected_weights = [float(value) for value in weights[mask]]
-        selected_outcome = [float(value) for value in outcome[mask]]
-        weighted_total = sum(
-            weight * value
-            for weight, value in zip(
-                selected_weights, selected_outcome, strict=True
-            )
-        )
-        reference_estimate = weighted_total / sum(selected_weights)
-        difference = abs(primary.estimate - reference_estimate)
-        records.append(
-            {
-                "regime": name,
-                "estimate": reference_estimate,
-                "primary_estimate": primary.estimate,
-                "absolute_difference": difference,
-                "passed": difference <= tolerance,
-                "rows": len(selected_weights),
-                "independent_method": "direct_normalized_history_weight_mean",
-            }
-        )
-    contrast = float(records[0]["estimate"]) - float(records[1]["estimate"])
-    return {
-        "method": "independent_direct_normalized_history_weight_means",
-        "tolerance": tolerance,
-        "passed": all(bool(record["passed"]) for record in records),
-        "regimes": records,
-        "contrast": contrast,
-    }
 
 
 def periodize(value: Any) -> str:
