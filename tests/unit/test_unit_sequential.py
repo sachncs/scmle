@@ -448,7 +448,10 @@ def test_a_fit_contrasts_the_regimes_with_their_covariance(fitted):
     assert fitted.contrast.estimate == pytest.approx(
         target.estimate - comparator.estimate
     )
-    se = math.sqrt(sum(sum(row) for row in fitted.covariance))
+    # The variance of target minus comparator: the regime means share
+    # the propensity models, so their covariance is not zero.
+    (low, cross), (ignored, high) = fitted.covariance
+    se = math.sqrt(low + high - 2 * cross)
     assert fitted.contrast.se == pytest.approx(se)
     z = stats.norm.ppf(0.975)
     assert fitted.contrast.interval[1] == pytest.approx(

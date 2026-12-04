@@ -295,8 +295,9 @@ class Trimming:
     Attributes:
         rule: The `Config.trimming` rule that ran.
         factor: The rule's variance factor (`weighting.CRUMP`).
-        thresholds: Each period's band edge `a`, the band being `[a, 1 -
-            a]`, in time order.
+        thresholds: The band edge `a`, the band being `[a, 1 - a]`, of
+            each trimmed period in time order; only the first period is
+            trimmed (`estimator.select`), so there is one.
         subjects: Subjects dropped.
         rows: Their rows.
     """

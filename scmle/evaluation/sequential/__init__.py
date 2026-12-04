@@ -7,8 +7,9 @@ pre-treatment time-varying covariates.  A numerator model conditioned only on
 treatment history stabilizes the cumulative inverse-probability weight.
 
 The contract is deliberately bounded: it does not claim support for dynamic
-regimes, intermittent missing visits, continuous treatment, g-computation,
-or nuisance-model uncertainty propagation.
+regimes, intermittent missing visits, continuous treatment or
+g-computation. Its intervals propagate the propensity models' estimation
+(`sandwich.propagate`).
 
 The package keeps every name the single module sequential.py had, so
 callers and tests are unchanged; its classes keep that module path as

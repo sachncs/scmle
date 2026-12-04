@@ -91,7 +91,7 @@ def test_crump_trimming_estimates_a_trial_the_default_refuses() -> None:
     record = found.diagnostics["trimming"]
     assert record["rule"] == "crump"
     assert record["subjects"] > 0
-    assert len(record["thresholds"]) == 2
+    assert len(record["thresholds"]) == 1
     assert all(0.0 <= a < 0.5 for a in record["thresholds"])
     assert found.subjects.used == worlds.SUBJECTS - record["subjects"]
     assert found.subjects.dropped == record["subjects"]

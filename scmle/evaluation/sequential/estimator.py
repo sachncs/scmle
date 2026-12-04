@@ -21,8 +21,9 @@ from scmle.evaluation.sequential.report import Diagnostics
 from scmle.evaluation.sequential.report import Estimate
 from scmle.evaluation.sequential.report import Estimation
 from scmle.evaluation.sequential.report import Trimming
+from scmle.evaluation.sequential.sandwich import Fit
+from scmle.evaluation.sequential.sandwich import propagate
 from scmle.evaluation.sequential.weighting import average
-from scmle.evaluation.sequential.weighting import covary
 from scmle.evaluation.sequential.weighting import CRUMP
 from scmle.evaluation.sequential.weighting import imprint
 from scmle.evaluation.sequential.weighting import kish
@@ -31,6 +32,10 @@ from scmle.evaluation.sequential.weighting import periodize
 from scmle.evaluation.sequential.weighting import referee
 from scmle.evaluation.sequential.weighting import regress
 from scmle.evaluation.sequential.weighting import trim
+
+# The contrast of the two regime means, target minus comparator: its
+# variance is `DIFFERENCE' covariance DIFFERENCE`.
+DIFFERENCE = numpy.array([1.0, -1.0])
 
 
 class Estimator:
@@ -100,15 +105,19 @@ class Estimator:
         critical_value = float(
             stats.norm.ppf(0.5 + self.policy.confidence / 2.0)
         )
-        cumulative, period_diagnostics, iterations = accumulate(
+        cumulative, period_diagnostics, iterations, fits = accumulate(
             matrices, period_values, len(subject_values), self.policy
         )
         regimes, covariance, reference = compare(
-            self.estimand, self.policy, matrices, cumulative, critical_value
+            self.estimand,
+            self.policy,
+            matrices,
+            (cumulative, fits),
+            critical_value,
         )
         target, comparator = regimes
         contrast = target.estimate - comparator.estimate
-        se = math.sqrt(max(float(covariance.sum()), 0.0))
+        se = math.sqrt(max(float(DIFFERENCE @ covariance @ DIFFERENCE), 0.0))
         return Estimation(
             estimand=self.estimand,
             policy=self.policy,
@@ -189,10 +198,11 @@ def restrict(
 ) -> tuple[pandas.DataFrame, Trimming | None]:
     """Drops the subjects a trimming rule puts outside the overlap band.
 
-    Under `trimming="crump"` the denominator propensity of every period is
-    fitted on every subject, as `accumulate` fits it; a subject whose
-    fitted propensity in any period lies outside that period's band `[a, 1
-    - a]` (`weighting.trim`) is dropped before the estimation fits again.
+    Under `trimming="crump"` the first period's denominator propensity is
+    fitted on every subject, as `accumulate` fits it, and a subject whose
+    fitted propensity lies outside the band `[a, 1 - a]`
+    (`weighting.trim`) is dropped before the estimation fits again. Only
+    the first period is trimmed (`select`).
 
     Args:
         prepared: The prepared panel.
@@ -209,16 +219,8 @@ def restrict(
     """
     if policy.trimming == "none":
         return prepared, None
-    periods, subjects, matrices = arrange(prepared, estimand)
-    outside = numpy.zeros(len(subjects), dtype=bool)
-    thresholds = []
-    for index in range(len(periods)):
-        fitted, ignored = regress(
-            confound(matrices, index), matrices["treatment"][:, index], policy
-        )
-        threshold = trim(fitted)
-        thresholds.append(threshold)
-        outside |= (fitted < threshold) | (fitted > 1.0 - threshold)
+    ignored, subjects, matrices = arrange(prepared, estimand)
+    outside, thresholds = select(matrices, policy)
     dropped = {subjects[i] for i in numpy.flatnonzero(outside)}
     if len(subjects) - len(dropped) < policy.minimum_subjects:
         raise errors.InputError("propensity trimming left too few subjects")
@@ -226,10 +228,42 @@ def restrict(
     return prepared.loc[keep].copy(), Trimming(
         policy.trimming,
         CRUMP,
-        tuple(thresholds),
+        thresholds,
         len(dropped),
         int((~keep).sum()),
     )
+
+
+def select(
+    matrices: dict[str, numpy.ndarray], policy: Config
+) -> tuple[numpy.ndarray, tuple[float, ...]]:
+    """The subjects outside the Crump band of the first period.
+
+    Only the first period's propensity is a function of pre-treatment data
+    alone (baseline and first-period covariates), so only a band on it
+    keeps a population defined before treatment, whose regime contrast is
+    the full population's when the effect does not vary with those
+    covariates. A later period's propensity depends on earlier treatment:
+    a band on it keeps treated and untreated subjects with different
+    covariates and biases the contrast (on `worlds.regimes` panels, 0.80
+    against the truth 1.0). Positivity failures of later periods are left
+    to the weight cap and the `clip` refusal.
+
+    Args:
+        matrices: The panel as arrays, from `tabulate`.
+        policy: Supplies the fit bounds.
+
+    Returns:
+        A flag per subject, true when its fitted first-period denominator
+        propensity lies outside the band `[a, 1 - a]`, and the band's `a`
+        (`weighting.trim`) as a one-entry tuple.
+    """
+    fitted, ignored = regress(
+        confound(matrices, 0), matrices["treatment"][:, 0], policy
+    )
+    threshold = trim(fitted)
+    outside = (fitted < threshold) | (fitted > 1.0 - threshold)
+    return outside, (threshold,)
 
 
 def record(
@@ -286,7 +320,7 @@ def accumulate(
     period_values: list[Any],
     rows: int,
     policy: Config,
-) -> tuple[numpy.ndarray, list[Diagnostics], dict[str, int]]:
+) -> tuple[numpy.ndarray, list[Diagnostics], dict[str, int], list[Fit]]:
     """Multiplies the stabilized weight increments of every period.
 
     Args:
@@ -297,8 +331,9 @@ def accumulate(
 
     Returns:
         The untruncated cumulative weight per subject, the diagnostics of
-        each period, and the numerator and denominator fit iterations of the
-        final period.
+        each period, the numerator and denominator fit iterations of the
+        final period, and every period's two fitted models (for
+        `sandwich.propagate`).
 
     Raises:
         ValueError: If a period has fewer than `minimum_arm_rows` subjects in
@@ -309,6 +344,7 @@ def accumulate(
     cumulative = numpy.ones(rows, dtype=float)
     period_diagnostics: list[Diagnostics] = []
     iterations: dict[str, int] = {}
+    fits: list[Fit] = []
     for index, value in enumerate(period_values):
         current_treatment = treatment[:, index]
         treated_rows = int(numpy.sum(current_treatment == 1.0))
@@ -323,10 +359,13 @@ def accumulate(
         numerator, numerator_iterations = regress(
             treatment[:, :index], current_treatment, policy
         )
+        confounders = confound(matrices, index)
         denominator, denominator_iterations = regress(
-            confound(matrices, index), current_treatment, policy
+            confounders, current_treatment, policy
         )
         overlap(denominator, value, policy.clip)
+        fits.append(Fit(treatment[:, :index], current_treatment, numerator, 1))
+        fits.append(Fit(confounders, current_treatment, denominator, -1))
         increment = numpy.where(
             current_treatment == 1.0,
             numerator / denominator,
@@ -349,14 +388,14 @@ def accumulate(
                 "numerator": numerator_iterations,
                 "denominator": denominator_iterations,
             }
-    return cumulative, period_diagnostics, iterations
+    return cumulative, period_diagnostics, iterations, fits
 
 
 def compare(
     estimand: Estimand,
     policy: Config,
     matrices: dict[str, numpy.ndarray],
-    cumulative: numpy.ndarray,
+    weighting: tuple[numpy.ndarray, list[Fit]],
     critical_value: float,
 ) -> tuple[tuple[Estimate, Estimate], numpy.ndarray, Mapping[str, Any]]:
     """Estimates both regime means with the truncated final weights.
@@ -365,53 +404,64 @@ def compare(
         estimand: Names the target and comparator treatments.
         policy: The estimation policy.
         matrices: The panel as arrays, from `tabulate`.
-        cumulative: Untruncated cumulative weight per subject.
+        weighting: The untruncated cumulative weight per subject and the
+            propensity models it multiplies, from `accumulate`.
         critical_value: Normal quantile of the confidence level.
 
     Returns:
-        The target and comparator regime estimates, the 2 by 2 covariance of
-        their means, and the independent recomputation.
+        The target and comparator regime estimates, the 2 by 2 sandwich
+        covariance of their means (`sandwich.propagate`, propensity
+        estimation included), and the independent recomputation.
     """
+    cumulative, fits = weighting
     treatment = matrices["treatment"]
     outcome = matrices["outcome"][:, -1]
     final_weights = numpy.minimum(cumulative, policy.weight)
-    target_mask = numpy.all(treatment == estimand.target_treatment, axis=1)
-    comparator_mask = numpy.all(
-        treatment == estimand.comparator_treatment, axis=1
+    masks = tuple(
+        numpy.all(treatment == value, axis=1)
+        for value in (estimand.target_treatment, estimand.comparator_treatment)
     )
-    target = average(
-        "always_treated"
-        if estimand.target_treatment == 1
-        else "always_control",
-        estimand.target_treatment,
-        target_mask,
-        final_weights,
-        outcome,
-        policy,
-        critical_value,
+    regimes = tuple(
+        average(
+            "always_treated" if value == 1 else "always_control",
+            value,
+            mask,
+            final_weights,
+            outcome,
+            policy,
+            critical_value,
+        )
+        for value, mask in zip(
+            (estimand.target_treatment, estimand.comparator_treatment),
+            masks,
+            strict=True,
+        )
     )
-    comparator = average(
-        "always_treated"
-        if estimand.comparator_treatment == 1
-        else "always_control",
-        estimand.comparator_treatment,
-        comparator_mask,
-        final_weights,
+    influence = propagate(
+        fits,
+        masks,
+        cumulative,
+        policy.weight,
         outcome,
-        policy,
-        critical_value,
+        tuple(regime.estimate for regime in regimes),
     )
-    covariance = covary(
-        target_mask,
-        comparator_mask,
-        final_weights,
-        outcome,
-        target,
-        comparator,
+    covariance = influence.T @ influence
+    target, comparator = (
+        dataclasses.replace(
+            regime,
+            standard_error=math.sqrt(covariance[index, index]),
+            interval=(
+                regime.estimate
+                - critical_value * math.sqrt(covariance[index, index]),
+                regime.estimate
+                + critical_value * math.sqrt(covariance[index, index]),
+            ),
+        )
+        for index, regime in enumerate(regimes)
     )
     reference = referee(
-        target_mask,
-        comparator_mask,
+        masks[0],
+        masks[1],
         final_weights,
         outcome,
         target,
@@ -502,8 +552,10 @@ def qualify(
             "the cap is recorded in policy and diagnostics."
         ),
         "uncertainty": (
-            "Intervals include weighted outcome influence only; "
-            "propensity-model uncertainty is not propagated."
+            "Intervals are M-estimation sandwich intervals that propagate "
+            "the estimation of every numerator and denominator propensity "
+            "model (Lunceford and Davidian 2004); the weight cap and any "
+            "trimming rule's kept subjects are treated as fixed."
         ),
         "unsupported": (
             "Dynamic regimes, intermittent follow-up, continuous "
@@ -516,9 +568,13 @@ def qualify(
     if trimmed is not None:
         stated["trimming"] = (
             f"{trimmed.subjects} subjects outside the {trimmed.rule} "
-            "overlap band were dropped; the contrast is that of the "
-            "remaining overlap population, which equals the full "
-            "population's only when the effect does not vary with the "
-            "covariates."
+            "overlap band of the first period's propensity were dropped; "
+            "the contrast is that of the remaining population, defined by "
+            "pre-treatment covariates, which equals the full population's "
+            "only when the effect does not vary with those covariates. "
+            "Later periods are not trimmed, since their propensities "
+            "depend on earlier treatment; their positivity is left to the "
+            "weight cap and the clip refusal, and the trimming selection "
+            "is treated as fixed in the intervals."
         )
     return stated

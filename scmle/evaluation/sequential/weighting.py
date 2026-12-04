@@ -14,6 +14,14 @@ from scmle.evaluation.sequential.declaration import Config
 from scmle.evaluation.sequential.declaration import MATRIX_NDIM
 from scmle.evaluation.sequential.report import Estimate
 
+# The ridge on the logistic propensity fit's Hessian. It only keeps the
+# Newton solve defined when a design is nearly collinear: against the
+# information of n subjects (each row adding about e (1 - e) <= 1/4), a
+# penalty of 1e-8 moves the coefficients by a relative 1e-8 / (n / 4), far
+# below `Config.tolerance`, so the fit is the maximum-likelihood one.
+# `sandwich.propagate` adds it to the same information.
+RIDGE = 1e-8
+
 
 def regress(
     covariates: numpy.ndarray,
@@ -46,12 +54,11 @@ def regress(
         )
     design = numpy.column_stack((numpy.ones(len(treatment)), covariates))
     coefficients = numpy.zeros(design.shape[1], dtype=float)
-    ridge = 1e-8
-    ridge_matrix = ridge * numpy.eye(design.shape[1])
+    ridge_matrix = RIDGE * numpy.eye(design.shape[1])
     for iteration in range(1, policy.iterations + 1):
         probabilities = special.expit(design @ coefficients)
         variance = numpy.maximum(probabilities * (1.0 - probabilities), 1e-12)
-        gradient = design.T @ (probabilities - treatment) + ridge * coefficients
+        gradient = design.T @ (probabilities - treatment) + RIDGE * coefficients
         hessian = design.T @ (variance[:, None] * design) + ridge_matrix
         try:
             step = numpy.linalg.solve(hessian, gradient)
