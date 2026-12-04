@@ -93,7 +93,7 @@ def test_a_fleet_child_imports_the_same_scmle(tmp_path, monkeypatch):
             "import pathlib, scmle;"
             "print(pathlib.Path(scmle.__file__).resolve())"
         )
-        seen, _ = child.communicate(timeout=60)
+        seen, ignored = child.communicate(timeout=60)
     finally:
         fleet.close()
     assert pathlib.Path(seen.strip()) == pathlib.Path(scmle.__file__).resolve()
