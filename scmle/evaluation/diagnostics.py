@@ -52,6 +52,16 @@ def clock() -> float:
 # robustness 1.34, error analysis 1.30), rounded up to 1.5.
 MARGIN = 1.5
 
+# Seconds that may pass between `suite.run` admitting a diagnostic (granting
+# a deadline at least `least` from then) and the diagnostic reading the clock
+# to start; `Diagnostic.starts` forgives this much so an admitted report is
+# not refused for the time it took to reach it. Derivation: on a served
+# diagnostic (`Remote`, a fresh process per suite) with a 0.015 s grant, the
+# largest delay over 40 runs was 0.00012 s idle and 0.0117 s under 24 busy
+# processes on 12 cores (macOS arm64, 2026-12-04); this is three times the
+# loaded maximum, rounded up, as `STALL_SECONDS` in the summary stage is.
+DISPATCH_SECONDS = 0.035
+
 
 @dataclasses.dataclass(frozen=True)
 class Input:
@@ -195,6 +205,24 @@ class Diagnostic(abc.ABC):
         """
         return self.estimate(inputs) / self.units
 
+    def starts(self, inputs: Input) -> bool:
+        """Whether the smallest useful report still fits before the deadline.
+
+        `suite.run` admits a diagnostic with a deadline at least `least`
+        after admission; checking `least` again at a later clock reading
+        would refuse it for the time it took to start. The check forgives
+        `DISPATCH_SECONDS` of that delay, so only a genuine lack of time
+        (or a passed deadline) refuses it.
+
+        Args:
+            inputs: The evaluation data, with `deadline` and `pace`.
+
+        Returns:
+            True if no deadline is set, or the deadline has not passed and
+            leaves `least` less `DISPATCH_SECONDS`.
+        """
+        return inputs.affords(max(self.least(inputs) - DISPATCH_SECONDS, 0.0))
+
     @abc.abstractmethod
     def compute(self, inputs: Input) -> dict[str, Any]:
         """Computes the report.
@@ -275,9 +303,9 @@ class Calibration(Diagnostic):
             The Brier score, the expected calibration error (bin-weighted
             mean absolute gap between predicted and observed frequency) and
             the curve of the non-empty equal-width bins; `skipped` when the
-            deadline passed before the one prediction.
+            deadline leaves no time for the one prediction (`starts`).
         """
-        if not inputs.affords(self.estimate(inputs)):
+        if not self.starts(inputs):
             return skipped("the deadline leaves no time for one prediction")
         probability = inputs.estimator.predict_proba(inputs.features)[:, 1]
         observed = (inputs.target == inputs.positive).astype(float)
@@ -325,9 +353,9 @@ class Reliability(Diagnostic):
         Returns:
             The multiclass Brier score, the top-label expected calibration
             error and the top-label reliability curve; `skipped` when the
-            deadline passed before the one prediction.
+            deadline leaves no time for the one prediction (`starts`).
         """
-        if not inputs.affords(self.estimate(inputs)):
+        if not self.starts(inputs):
             return skipped("the deadline leaves no time for one prediction")
         probabilities = numpy.asarray(
             inputs.estimator.predict_proba(inputs.features)

@@ -65,7 +65,7 @@ class Slices(diagnostics.Diagnostic):
             score does not fit, the report is `skipped`.
         """
         metric = inputs.metric
-        if not inputs.affords(self.least(inputs)):
+        if not self.starts(inputs):
             return diagnostics.skipped(
                 "the deadline leaves no time for the overall score"
             )
