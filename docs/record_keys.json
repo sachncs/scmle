@@ -511,10 +511,11 @@
       "subjects_dropped": "subjects.dropped",
       "raw_input_fingerprint": "digests.frame"
     },
-    "models/modality_lifecycle/curators.py Curation": {
+    "pipeline/kinds/dossier.py Curation": {
       "dataset_hash": "digests.dataset",
       "sample_count": "samples",
-      "dataset_card": "card"
+      "dataset_card": "card",
+      "content_digest": "digest"
     },
     "assurance/admissibility/reconciliation.py Verdict": {
       "residual_gap": "residual"
@@ -1534,9 +1535,6 @@
     "data/modalities/graph/elements.py Validation": {
       "error_codes": "codes",
       "is_valid": "valid"
-    },
-    "pipeline/modality_lifecycle/curators.py Curation": {
-      "content_digest": "digest"
     }
   }
 }

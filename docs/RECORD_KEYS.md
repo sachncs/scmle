@@ -67,7 +67,7 @@ hand.
 
 ## The map
 
-1009 renamed keys on 264 record kinds.
+1009 renamed keys on 263 record kinds.
 
 ### `Confounding` (`data/charter/causal.py`)
 
@@ -840,13 +840,14 @@ hand.
 | `subjects_dropped` | `subjects.dropped` |
 | `raw_input_fingerprint` | `digests.frame` |
 
-### `Curation` (`models/modality_lifecycle/curators.py`)
+### `Curation` (`pipeline/kinds/dossier.py`)
 
 | Old | New |
 |---|---|
 | `dataset_hash` | `digests.dataset` |
 | `sample_count` | `samples` |
 | `dataset_card` | `card` |
+| `content_digest` | `digest` |
 
 ### `Verdict` (`assurance/admissibility/reconciliation.py`)
 
@@ -2391,9 +2392,3 @@ hand.
 |---|---|
 | `error_codes` | `codes` |
 | `is_valid` | `valid` |
-
-### `Curation` (`pipeline/modality_lifecycle/curators.py`)
-
-| Old | New |
-|---|---|
-| `content_digest` | `digest` |

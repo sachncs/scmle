@@ -47,10 +47,13 @@ PROPERTIES = frozenset(
         "data/modalities/document/report.py Curation",
         "data/modalities/graph/elements.py Validation",
         "monitoring/slo.py Assessment",
-        "pipeline/modality_lifecycle/curators.py Curation",
+        "pipeline/kinds/dossier.py Curation",
     }
 )
-"""Kinds of the stored-property family (F10) that a landed family writes."""
+"""Kinds of the stored-property family (F10) that a landed family writes.
+
+Named as `MOVED` names them, so the current module, not the vocabulary's.
+"""
 UNWRITTEN = frozenset(
     {
         ("assurance/admissibility/screen/report.py Screen", "unchecked_reason"),
@@ -95,10 +98,26 @@ RETIRED = frozenset(
 )
 """Kinds scmle neither writes nor reads any more.
 
+Named as the vocabulary headed them, since the modules are gone.
+
 The bounded modality lifecycle wrote them: its signed recovery checkpoint,
 its report (with the evaluation stage record) and its package identity.
 The lifecycle was deleted (plan item 1.J) and a modality run now writes an
 engine run and a `kinds.package` record, so no migration of these is kept.
+"""
+MOVED = {
+    "models/modality_lifecycle/curators.py Curation": (
+        "pipeline/kinds/dossier.py Curation"
+    ),
+    "pipeline/modality_lifecycle/curators.py Curation": (
+        "pipeline/kinds/dossier.py Curation"
+    ),
+}
+"""Vocabulary kinds whose class still writes the record from another module.
+
+The modality lifecycle was deleted and its signed curation record moved to
+`kinds.dossier`, which still reads both of its old layouts; the map files
+the vocabulary's rows under that module, merged into one kind.
 """
 
 PREFACE = """\
@@ -179,7 +198,8 @@ def parse(text: str) -> dict[str, dict[str, str]]:
 
     Returns:
         `"<module> <Class>"` -> {old key: new dotted key}, renames only; a
-        kept name is left out. Kinds appear in the vocabulary's order.
+        kept name is left out. Kinds appear in the vocabulary's order, a
+        kind in `MOVED` under its current module.
     """
     kinds: dict[str, dict[str, str]] = {}
     kind = ""
@@ -187,6 +207,7 @@ def parse(text: str) -> dict[str, dict[str, str]]:
         heading = HEADING.match(line)
         if heading:
             kind = f"{heading.group(1)} {heading.group(2)}"
+            kind = MOVED.get(kind, kind)
             continue
         row = ROW.match(line)
         if row and kind and not row.group(2):
@@ -204,7 +225,8 @@ def landed(text: str) -> dict[str, dict[str, str]]:
         `"<module> <Class>"` -> {old stored key: new dotted key} for the
         families in `LANDED` (less the kinds in `PENDING`) and the kinds in
         `PROPERTIES`, without the rows
-        in `UNWRITTEN` and with the old keys in `STORED` substituted.
+        in `UNWRITTEN` and with the old keys in `STORED` substituted; a
+        kind in `MOVED` is filed under its current module.
     """
     kinds: dict[str, dict[str, str]] = {}
     family = kind = ""
@@ -216,6 +238,7 @@ def landed(text: str) -> dict[str, dict[str, str]]:
         heading = HEADING.match(line) or LOOSE.match(line)
         if heading:
             kind = f"{heading.group(1)} {heading.group(2)}"
+            kind = MOVED.get(kind, kind)
             continue
         row = ROW.match(line)
         wanted = (family in LANDED and kind not in PENDING) or (

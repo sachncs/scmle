@@ -988,10 +988,10 @@ def stale(
 
     Returns:
         Messages for a missing file, code that changed, a threshold other
-        than acceptance.toml's, or a module or its tests changed since the
-        run; empty when the stored result is current. A sample too small
-        to decide is not staleness: `problems` adds it and `summary`
-        reports it as not measured.
+        than acceptance.toml's, a measured module deleted since the run, or
+        a module or its tests changed since the run; empty when the stored
+        result is current. A sample too small to decide is not staleness:
+        `problems` adds it and `summary` reports it as not measured.
     """
     found = read(document)
     if found is None:
@@ -1005,7 +1005,9 @@ def stale(
     run = [m for m in found.get("modules", []) if "counts" in m]
     for module in run:
         paths = [module["module"], *module["tests"]]
-        if fingerprint(paths, root) != module["files"]:
+        if not (root / module["module"]).is_file():
+            issues.append(f"mutation: {module['module']} no longer exists")
+        elif fingerprint(paths, root) != module["files"]:
             issues.append(f"mutation: {module['module']} changed since run")
     return issues
 
