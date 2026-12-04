@@ -6,25 +6,39 @@ import pytest
 
 from benchmarks.sota import diagnostics
 import scmle.api.project
+from tests import budget
+
+# The budget the run states; a loaded machine may need the larger one an
+# honest refusal names (`tests.budget.attempt`).
+BUDGET_SECONDS = 15
 
 
 @pytest.fixture(scope="module")
-def summary(tmp_path_factory):
+def outcome(tmp_path_factory):
     rng = numpy.random.default_rng(0)
     data = pandas.DataFrame(rng.normal(size=(200, 3)), columns=["a", "b", "c"])
     data["y"] = numpy.where(data["a"] + rng.normal(size=200) > 0, "p", "n")
     root = tmp_path_factory.mktemp("runs")
-    result = scmle.api.project.Project(
-        data, "y", budget=15, seed=3, directory=root
-    ).run()
-    return diagnostics.summarize_run(result.directory)
+    result, used = budget.attempt(
+        lambda seconds: scmle.api.project.Project(
+            data, "y", budget=seconds, seed=3, directory=root
+        ).run(),
+        BUDGET_SECONDS,
+    )
+    return diagnostics.summarize_run(result.directory), used
 
 
-def test_the_budget_and_time_used_are_reported(summary):
-    assert summary["budget_s"] == 15
+@pytest.fixture(scope="module")
+def summary(outcome):
+    return outcome[0]
+
+
+def test_the_budget_and_time_used_are_reported(outcome):
+    summary, used = outcome
+    assert summary["budget_s"] == used
     assert summary["seconds_events"] > 0
     assert summary["fraction_used"] == pytest.approx(
-        summary["seconds_events"] / 15, abs=0.01
+        summary["seconds_events"] / used, abs=0.01
     )
 
 

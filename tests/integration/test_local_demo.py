@@ -6,6 +6,7 @@ import pytest
 
 from scmle.rehearsal import demo
 from scmle.rehearsal.demo import fixture
+from tests import budget
 
 # The demo trains twice (the good model and the bad release), each held to
 # the fixture's time budget; it serves twice under production rules, each
@@ -25,15 +26,35 @@ BOUNDED_SECONDS = (
 # requests, packaging and rollback drill come on top: half again as long
 # covers them. Past it the demo is hung, and the test fails instead of
 # holding the suite (the client once read a live, never-ready service's
-# stderr to an end that never came).
-DEMO_SECONDS = int(1.5 * BOUNDED_SECONDS)
+# stderr to an end that never came). On a loaded machine every step after a
+# budget runs slower, so the guard grows with the load (`tests.budget`): a
+# load average of 75 on 12 cores once timed the demo out at 1532 s while it
+# was still training, not hung. Under that load preparation alone can
+# outlast the 300 s budget and the demo is refused with the smallest budget
+# that fits; `tests.budget.attempt` then checks the refusal and runs the demo
+# once more with room above it, inside the same guard.
+DEMO_SECONDS = budget.stretch(1.5 * BOUNDED_SECONDS)
+
+
+def stopped(transcript):
+    """The error that stopped the demo, read for a budget refusal, or None."""
+    for step in transcript.steps:
+        if step.name == "demo stopped":
+            return str(step.detail.get("error", ""))
+    return None
 
 
 @pytest.mark.timeout(DEMO_SECONDS)
-def test_the_native_demo_passes_every_step(tmp_path, capsys):
+def test_the_native_demo_passes_every_step(tmp_path, capsys, monkeypatch):
     # Enforces docs/LOCAL.md:33.
     # Enforces website/src/pages/docs/local.astro:37.
-    transcript = demo.run(tmp_path / "demo")
+    def train(seconds):
+        monkeypatch.setitem(fixture.FAST_OPTIONS, "budget", seconds)
+        return demo.run(tmp_path / f"demo-{seconds}")
+
+    transcript, ignored = budget.attempt(
+        train, fixture.FAST_OPTIONS["budget"], stopped
+    )
     capsys.readouterr()
     names = [step.name for step in transcript.steps]
 

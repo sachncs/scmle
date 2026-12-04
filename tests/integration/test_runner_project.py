@@ -9,14 +9,18 @@ import threading
 import numpy
 import pandas
 
+from scmle.contracts import errors
 from scmle.runners import base
 from scmle.runners import local
 from scmle.runners import project
 from scmle.runtime import retry
 from scmle.storage import objectstore
+from tests import budget
 
+# The budget the job states; a loaded machine may need the larger one an
+# honest refusal names (`tests.budget.attempt`).
+BUDGET_SECONDS = 20
 OPTIONS = {
-    "time_budget": 20,
     "search": {"top_models": 0},
     "models": {"exclude_families": ["boosting", "deep_learning"]},
 }
@@ -51,11 +55,15 @@ def test_workdir_sync_pushes_changes_and_restores(tmp_path):
     assert project.locate(target) is None
 
 
-def spec_of(run_id="churn-1"):
+def spec_of(seconds, run_id="churn-1"):
     return base.Job(
         identifier=run_id,
         name="churn",
-        project={"data": "data/train.csv", "target": "y", "options": OPTIONS},
+        project={
+            "data": "data/train.csv",
+            "target": "y",
+            "options": {**OPTIONS, "time_budget": seconds},
+        },
         identity="arn:train",
         retries=retry.Retries(3, 0.1, 1.0, 1.0),
     )
@@ -65,10 +73,46 @@ def runner_for(store, workload):
     return local.Runner(store, workload, identity="arn:serve", interval=0)
 
 
-def test_a_project_runs_as_a_job(tmp_path):
-    store = objectstore.Disk(tmp_path / "store")
+def submit(root, seconds, workload=project.project):
+    """Runs the project job with a budget in a fresh store under `root`.
+
+    Returns:
+        The store and the job's manifest.
+    """
+    store = objectstore.Disk(root / f"store-{seconds}")
     store.put("data/train.csv", make_frame().to_csv(index=False).encode())
-    manifest = runner_for(store, project.project).run(spec_of())
+    return store, runner_for(store, workload).run(spec_of(seconds))
+
+
+def refusal(outcome):
+    """What a failed job reports, read for a budget refusal, or None.
+
+    A job's reason keeps only the error's text, so an "all trials failed"
+    is rebuilt with the trial errors the job's mirrored workdir recorded,
+    for `tests.budget.closed` to read.
+    """
+    store, manifest = outcome[0], outcome[1]
+    if manifest.state == "succeeded" or not manifest.attempts:
+        return None
+    reason = manifest.attempts[-1].reason
+    if not reason.endswith(budget.EXHAUSTED):
+        return reason
+    trials = [
+        json.loads(store.get(m.key)[0])
+        for m in store.catalog("runs/churn-1/workdir/")
+        if "/trials/trial_" in m.key and m.key.endswith(".json")
+    ]
+    return errors.ScmleError(
+        budget.EXHAUSTED, {"errors": [t.get("error") for t in trials]}
+    )
+
+
+def test_a_project_runs_as_a_job(tmp_path):
+    (store, manifest), ignored = budget.attempt(
+        lambda seconds: submit(tmp_path, seconds),
+        BUDGET_SECONDS,
+        refusal,
+    )
     assert manifest.state == "succeeded", manifest.attempts[-1].reason
     result = json.loads(store.get("runs/churn-1/result.json")[0])
     assert result["resumed"] is False and result["selected_model"]
@@ -79,19 +123,23 @@ def test_a_project_runs_as_a_job(tmp_path):
 
 
 def test_a_cancelled_project_is_interrupted_and_the_retry_resumes_it(tmp_path):
-    store = objectstore.Disk(tmp_path / "store")
-    store.put("data/train.csv", make_frame().to_csv(index=False).encode())
-    attempts = []
+    def cancelled(seconds):
+        attempts = []
 
-    def cancel_first_attempt(started):
-        attempts.append(started)
-        if len(attempts) == 1:
-            threading.Timer(3.0, started.cancel).start()
+        def cancel_first_attempt(started):
+            attempts.append(started)
+            if len(attempts) == 1:
+                threading.Timer(3.0, started.cancel).start()
 
-    workload = functools.partial(
-        project.project, sync_seconds=1.0, on_start=cancel_first_attempt
+        workload = functools.partial(
+            project.project, sync_seconds=1.0, on_start=cancel_first_attempt
+        )
+        store, manifest = submit(tmp_path, seconds, workload)
+        return store, manifest, attempts
+
+    (store, manifest, attempts), ignored = budget.attempt(
+        cancelled, BUDGET_SECONDS, refusal
     )
-    manifest = runner_for(store, workload).run(spec_of())
     assert manifest.state == "succeeded", manifest.attempts
     assert [a.state for a in manifest.attempts] == ["interrupted", "succeeded"]
     result = json.loads(store.get("runs/churn-1/result.json")[0])

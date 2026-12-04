@@ -43,18 +43,32 @@ from scmle.pipeline.stages import selecting
 from scmle.pipeline.stages import summary
 from scmle.pipeline.stages import surveying
 from scmle.pipeline.stages import tracing
+from tests import budget
+
+# The budget the run states; a loaded machine may need the larger one an
+# honest refusal names (`tests.budget.attempt`).
+BUDGET_SECONDS = 30
 
 
 @pytest.fixture(scope="module")
-def run(tmp_path_factory):
+def outcome(tmp_path_factory):
     rng = numpy.random.default_rng(0)
     frame = pandas.DataFrame(rng.normal(size=(240, 3)), columns=["a", "b", "c"])
     frame["y"] = (frame.a + rng.normal(scale=0.5, size=240) > 0).astype(int)
     root = tmp_path_factory.mktemp("stages")
-    result = scmle.api.project.Project(
-        frame, "y", budget=30, directory=root
-    ).run()
-    return result, frame
+    result, used = budget.attempt(
+        lambda seconds: scmle.api.project.Project(
+            frame, "y", budget=seconds, directory=root
+        ).run(),
+        BUDGET_SECONDS,
+        budget.starved,
+    )
+    return result, frame, used
+
+
+@pytest.fixture(scope="module")
+def run(outcome):
+    return outcome[0], outcome[1]
 
 
 def read(result, relative):
@@ -186,8 +200,8 @@ def test_the_reserve_comes_before_profiling_and_selection_before_test(run):
     assert found.index("test.opened") < found.index("state.PACKAGING")
 
 
-def test_the_reserve_event_reports_the_seconds_held(run):
-    result = run[0]
+def test_the_reserve_event_reports_the_seconds_held(outcome):
+    result, ignored, used = outcome
     lines = (result.directory / "events.jsonl").read_text("utf-8").splitlines()
     reserved = next(
         json.loads(line)
@@ -197,7 +211,7 @@ def test_the_reserve_event_reports_the_seconds_held(run):
     assert reserved["reason"].endswith(
         " s budget held for the final refit, diagnostics and packaging"
     )
-    assert "of the 30 s budget" in reserved["reason"]
+    assert f"of the {used} s budget" in reserved["reason"]
     assert set(reserved["data"]["reserve_seconds"]) >= {"package"}
 
 
