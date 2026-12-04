@@ -47,8 +47,11 @@ BINARY_CLASSES = 2
 # 0.34 s), so MARGIN = 1.25 keeps the prediction an upper bound on every
 # measured table; checked again 2026-11-19 on the sampled checks of gina
 # (2.91 s on 638 rows, predicted 3.00 s) and Bioresponse (2.21 s on 348
-# rows of 1,776 columns, predicted 2.99 s). A larger thread cap only
-# finishes sooner. This is the only cost model of the check: `affordable`
+# rows of 1,776 columns, predicted 2.99 s). A larger thread cap is not
+# faster at the rows this check admits: the per-feature binning dispatch
+# and thread contention outweigh the parallel gain (2026-12-04, 572 x 500:
+# 4.2 s at one thread, 7.8 s at twelve), so preparation runs it at
+# `profiler.THREADS`. This is the only cost model of the check: `affordable`
 # admits rows by it and `scmle.pipeline.profiler.noise` charges the
 # preparation estimate by it, so admission and estimate cannot disagree.
 BASE_SECONDS = 0.05

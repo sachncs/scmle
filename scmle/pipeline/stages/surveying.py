@@ -14,6 +14,7 @@ from scmle.data.readers import tabular
 from scmle.evaluation import uplift
 from scmle.pipeline import engine
 from scmle.pipeline import products
+from scmle.pipeline import profiler
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import labelling
 
@@ -221,7 +222,7 @@ class Surveying(labelling.Labelling):
                 development[spec.data.target],
                 spec.validation.seed,
                 allowance=spec.resources.budget * label_noise.SHARE,
-                threads=spec.resources.cpu,
+                threads=profiler.cap(spec.resources.cpu),
             )
             if observation.note:
                 notes.append(observation.note)

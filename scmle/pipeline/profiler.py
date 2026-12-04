@@ -27,6 +27,35 @@ from scmle.pipeline import fingerprint
 from scmle.pipeline import inspection
 
 SEVERE_IMBALANCE = 10.0
+# Most math-library (OpenMP, BLAS) threads preparation runs under; the
+# run's `resources.cpu` lowers it further, never raises it. Every cost model
+# that prices preparation (`rest` below, `label_noise.cost`,
+# `fingerprint.cost`, `screen.bound`) was fitted at OMP_NUM_THREADS=1, yet a
+# run without `cpu` profiled under every core: madelon and philippine
+# (C14) took 11.7 s and 16.1 s of a 30 s budget. Remeasured 2026-12-04
+# (`label_noise.contradict`, the costliest step, five repeats each, median
+# seconds at 1 / 2 / 4 / 12 threads, laptop of 12 cores at load average
+# 24-67): 572 x 500 4.2 / 11.8 / 10.8 / 7.8; 929 x 308 2.3 / 1.9 / 3.2 /
+# 13.6; 4,000 x 30 0.57 / 4.7 / 9.6 / -. One thread was fastest or within
+# the spread of the fastest on every shape: at the at most
+# `label_noise.MAX_ROWS` rows
+# preparation fits, the boosted model's per-feature binning dispatch and
+# the threads' contention cost more than they parallelize. Results do not
+# depend on the cap (the histogram sums run per feature, in order; checked
+# byte-identical by `tests/unit/test_prepare_threads.py`).
+THREADS = 1
+
+
+def cap(cpu: int | None) -> int:
+    """Returns the math-library threads preparation may use.
+
+    Args:
+        cpu: The run's `resources.cpu`, or None when unset.
+
+    Returns:
+        `THREADS`, lowered to `cpu` when that is smaller.
+    """
+    return THREADS if cpu is None else min(cpu, THREADS)
 
 
 def summarize(
@@ -386,7 +415,9 @@ class Profiler(inspection.Inspection):
                 feature remains, or a monotonic constraint names a column
                 that is not a numeric feature.
         """
-        with threadpoolctl.threadpool_limits(limits=self.spec.resources.cpu):
+        with threadpoolctl.threadpool_limits(
+            limits=cap(self.spec.resources.cpu)
+        ):
             return self.portray(frame, manifest, task, read_seconds, total_rows)
 
     def draft(
