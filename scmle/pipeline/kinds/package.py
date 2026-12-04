@@ -309,6 +309,7 @@ def seal(
     (root / RECORD).write_text(
         json.dumps(package.record(), indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     return package
 
