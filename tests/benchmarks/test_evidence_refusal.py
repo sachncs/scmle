@@ -6,12 +6,18 @@ import pathlib
 
 import pytest
 
+from benchmarks import acceptance
 from benchmarks.evidence import custody
 from benchmarks.evidence import leakage
 from benchmarks.evidence import refusal
+from benchmarks.evidence.refusal import cache
+from benchmarks.evidence.refusal import openml
+from benchmarks.evidence.refusal import roster
+from benchmarks.evidence.refusal import simulation
+from benchmarks.evidence.refusal import trial
 from scmle.contracts import errors
 
-SOTA = pathlib.Path(refusal.ROOT) / "benchmarks" / "sota"
+SOTA = pathlib.Path(trial.ROOT) / "benchmarks" / "sota"
 SPLIT = SOTA / "split.json"
 TABLE = SOTA / "tasks_tabarena_v0pt1.csv"
 
@@ -37,7 +43,7 @@ def document(
     justified: int = 0,
 ) -> dict:
     return {
-        "settings": {"budget": refusal.BUDGET},
+        "settings": {"budget": trial.BUDGET},
         "counts": {
             "real": real,
             "simulated": simulated or group(0, 0),
@@ -102,7 +108,7 @@ def test_a_crash_counts_against_the_rate_not_as_a_refusal_free_trial():
 
 
 def test_only_validation_items_decide_the_rate():
-    tasks = refusal.catalog()
+    tasks = roster.catalog()
     splits = refusal.splits()
     held = next(
         n
@@ -128,7 +134,7 @@ def test_only_validation_items_decide_the_rate():
 def test_an_unfinished_validation_run_counts_against_the_rate():
     # Enforces docs/preregistration/c14.md:36.
     # Enforces docs/preregistration/c14.md:66.
-    tasks = refusal.catalog()
+    tasks = roster.catalog()
     splits = refusal.splits()
     held = next(
         n
@@ -154,7 +160,7 @@ def test_a_document_without_counts_is_refused():
 
 
 def test_the_rubric_counts_only_planted_refusals_by_a_named_gate():
-    tasks = refusal.catalog()
+    tasks = roster.catalog()
     planted = next(t for t in tasks.values() if t.group == "planted")
     real = next(t for t in tasks.values() if t.group == "real")
     records = [
@@ -181,8 +187,8 @@ def test_a_refusal_is_traced_to_its_registered_gate():
     with pytest.raises(errors.BlockedError) as caught:
         raise errors.BlockedError("planted")
 
-    assert refusal.locate(caught.value, sites)[0] == "x"
-    assert refusal.locate(caught.value, {})[0] == "unregistered"
+    assert trial.locate(caught.value, sites)[0] == "x"
+    assert trial.locate(caught.value, {})[0] == "unregistered"
 
 
 def test_every_simulated_kind_builds_a_table_with_its_target():
@@ -198,29 +204,29 @@ def test_every_simulated_kind_builds_a_table_with_its_target():
         "forecast",
         "uplift",
     ):
-        frame, target, options = refusal.simulate(kind, 60, 0, "mixed")
+        frame, target, options = simulation.simulate(kind, 60, 0, "mixed")
         names = [target] if isinstance(target, str) else target
         assert set(names) <= set(frame.columns)
         assert "task" in options
 
 
 def test_planted_tasks_name_registered_gates():
-    sites = set(refusal.registry().values())
-    for task in refusal.catalog().values():
+    sites = set(trial.registry().values())
+    for task in roster.catalog().values():
         assert set(task.expected) <= sites
         assert bool(task.expected) == (task.group == "planted")
 
 
 def test_the_catalog_has_enough_sourced_real_tasks_for_the_rate():
-    variables = refusal.acceptance.load()
+    variables = acceptance.load()
     rule = variables["refusal_rate_max"].rule
-    real = [t for t in refusal.catalog().values() if t.group == "real"]
+    real = [t for t in roster.catalog().values() if t.group == "real"]
     # validation and acceptance each need the rule's minimum on their own.
     assert len(real) >= 2 * rule.minimum(variables["alpha"].value)
-    assert set(refusal.SOURCES) == (
-        set(refusal.EXTRA) | set(refusal.SUITE) | set(refusal.FURTHER)
+    assert set(openml.SOURCES) == (
+        set(openml.EXTRA) | set(openml.SUITE) | set(openml.FURTHER)
     )
-    assert all(source[2] for source in refusal.SOURCES.values())
+    assert all(source[2] for source in openml.SOURCES.values())
 
 
 def simple(name: str) -> str:
@@ -232,14 +238,14 @@ def test_no_real_task_reads_a_table_of_the_sealed_hold_out():
     with TABLE.open(encoding="utf-8") as handle:
         rows = {int(r["task_id"]): r for r in csv.DictReader(handle)}
     sealed = {simple(rows[t]["dataset_name"]) for t in split["holdout"]}
-    real = [t for t in refusal.catalog().values() if t.group == "real"]
+    real = [t for t in roster.catalog().values() if t.group == "real"]
     used = {custody.identify(t) for t in real}
-    assert not used & {f"openml:{i}" for i in refusal.SEALED}
+    assert not used & {f"openml:{i}" for i in openml.SEALED}
     names = {simple(t.name) for t in real}
-    names |= {simple(s[0]) for s in refusal.SOURCES.values()}
+    names |= {simple(s[0]) for s in openml.SOURCES.values()}
     assert not names & sealed
     # Each listed copy names the hold-out table it repeats.
-    for reason in refusal.SEALED.values():
+    for reason in openml.SEALED.values():
         assert simple(reason.split(" (")[0]) in sealed, reason
 
 
@@ -254,20 +260,20 @@ def test_the_real_tasks_fill_both_deciding_splits():
 def test_the_further_tables_follow_the_stated_rule():
     # Each added table is new, no listed copy, within the cell bound, and
     # has a licence; none is read by the leakage set.
-    earlier = set(refusal.EXTRA) | set(refusal.SUITE)
-    for source in refusal.FURTHER:
+    earlier = set(openml.EXTRA) | set(openml.SUITE)
+    for source in openml.FURTHER:
         assert source not in earlier
-        assert source not in refusal.COPIES
-        assert source not in refusal.SEALED
-        assert refusal.SOURCES[source][2]
-        assert source in refusal.PINS
-    assert not set(refusal.FURTHER) & {t.source for t in leakage.clean()}
+        assert source not in openml.COPIES
+        assert source not in openml.SEALED
+        assert openml.SOURCES[source][2]
+        assert source in openml.PINS
+    assert not set(openml.FURTHER) & {t.source for t in leakage.clean()}
 
 
 def test_every_openml_table_is_pinned_and_none_is_a_listed_copy():
     keys = [
         custody.identify(t)
-        for t in refusal.catalog().values()
+        for t in roster.catalog().values()
         if t.group == "real"
     ]
     used = {int(k.split(":")[1]) for k in keys if k.startswith("openml:")}
@@ -276,26 +282,26 @@ def test_every_openml_table_is_pinned_and_none_is_a_listed_copy():
         for case in leakage.catalog().values()
         if isinstance(case.table.source, int)
     }
-    assert used | screened == set(refusal.PINS)
-    assert all(len(digest) == 64 for digest in refusal.PINS.values())
-    assert not used & set(refusal.COPIES)
-    assert all(reason for reason in refusal.COPIES.values())
+    assert used | screened == set(openml.PINS)
+    assert all(len(digest) == 64 for digest in openml.PINS.values())
+    assert not used & set(openml.COPIES)
+    assert all(reason for reason in openml.COPIES.values())
 
 
 def test_no_copy_of_the_sealed_hold_out_is_pinned_or_read():
     # The leakage set and the catalog both drop `SEALED`, so a pin of one
     # would be stale; without one `fetch` refuses it, cached or not.
-    assert not set(refusal.SEALED) & set(refusal.PINS)
-    for identifier in refusal.SEALED:
-        with pytest.raises(errors.InputError, match="pin|not cached"):
-            refusal.fetch(identifier)
+    assert not set(openml.SEALED) & set(openml.PINS)
+    for identifier in openml.SEALED:
+        with pytest.raises(errors.InputError, match=r"pin|not cached"):
+            cache.fetch(identifier)
 
 
 def test_a_table_whose_file_differs_from_its_pin_is_refused(monkeypatch):
-    identifier = next(i for i in refusal.EXTRA if refusal.cached(i))
-    monkeypatch.setitem(refusal.PINS, identifier, "0" * 64)
+    identifier = next(i for i in openml.EXTRA if cache.cached(i))
+    monkeypatch.setitem(openml.PINS, identifier, "0" * 64)
     with pytest.raises(errors.InputError, match="pin"):
-        refusal.fetch(identifier)
+        cache.fetch(identifier)
 
 
 def test_the_stored_measurements_are_for_the_current_code():
@@ -304,23 +310,19 @@ def test_the_stored_measurements_are_for_the_current_code():
 
 def test_the_simulated_worlds_fill_both_deciding_splits():
     need = custody.minimum("refusal_rate_max")
-    assert refusal.worlds() == 2 * need == 118
-    simulated = [
-        t for t in refusal.catalog().values() if t.group == "simulated"
-    ]
-    assert len(simulated) == refusal.worlds()
+    assert roster.worlds() == 2 * need == 118
+    simulated = [t for t in roster.catalog().values() if t.group == "simulated"]
+    assert len(simulated) == roster.worlds()
     assert len({t.name for t in simulated}) == len(simulated)
 
 
 def test_the_world_rule_keeps_the_first_cycle_and_cycles_the_layouts():
-    simulated = [
-        t for t in refusal.catalog().values() if t.group == "simulated"
-    ]
-    width = len(refusal.LAYOUTS)
+    simulated = [t for t in roster.catalog().values() if t.group == "simulated"]
+    width = len(roster.LAYOUTS)
     assert [t.name for t in simulated[:width]] == [
-        f"sim_{kind}_{rows}_{shape}" for kind, rows, shape in refusal.LAYOUTS
+        f"sim_{kind}_{rows}_{shape}" for kind, rows, shape in roster.LAYOUTS
     ]
     for index, task in enumerate(simulated):
-        kind, rows, shape = refusal.LAYOUTS[index % width]
+        kind, rows, shape = roster.LAYOUTS[index % width]
         assert task.kind == kind
         assert task.build.args == (kind, rows, index, shape)
