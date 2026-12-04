@@ -254,8 +254,8 @@ def certified_rates() -> dict[str, Any]:
         "detection_wilson_95": {
             k: v["wilson_95"] for k, v in record["recall"].items()
         },
-        "skill_ceiling": record["settings"]["skill_ceiling"],
-        "association_ceiling": record["settings"]["association_ceiling"],
+        "skill_ceiling": record["settings"]["skill"],
+        "association_ceiling": record["settings"]["ceiling"],
     }
 
 

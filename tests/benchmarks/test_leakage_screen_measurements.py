@@ -1,5 +1,7 @@
 """The documented re-measurement of shipped tables runs for every leak type."""
 
+import json
+
 from benchmarks import leakage_screen_measurements
 from benchmarks.qualification import f4_certify
 from benchmarks.qualification import screen_certify
@@ -26,3 +28,13 @@ def test_the_planted_measurement_covers_every_leak_type(monkeypatch):
     assert list(found) == list(screen_certify.DEFECTS)
     assert all(row["tables"] == 1 for row in found.values())
     assert found[plants.DUPLICATES]["detected"] == 1
+
+
+def test_the_certified_rates_read_the_certificate_settings():
+    # The settings keys were renamed in phase 6; the reader must follow.
+    rates = leakage_screen_measurements.certified_rates()
+    settings = json.loads(
+        leakage_screen_measurements.CERTIFIED.read_text(encoding="utf-8")
+    )["binary"]["settings"]
+    assert rates["skill_ceiling"] == settings["skill"]
+    assert rates["association_ceiling"] == settings["ceiling"]
