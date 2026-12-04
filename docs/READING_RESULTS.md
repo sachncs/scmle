@@ -55,7 +55,9 @@ dummy baseline   : 0.5
   score stays that of the fit that never saw the exam rows, so it is a
   slightly cautious preview of the served model. `shipped.refit` is false,
   with the `reason`, when a charter governs the run, training was streamed,
-  or the refit would not finish in time.
+  the refit would not finish in time, or it was cut off at its hard
+  deadline; the development refit is then served, and the `reason` ends
+  "; the development refit is shipped instead".
 
 A trustworthy gap between practice and exam is small, and the exam is often a
 little lower. If the exam is much lower than practice, the model memorised.

@@ -211,8 +211,8 @@ def watched(tmp_path_factory):
         calls.append(("measure", pipeline))
         return measure(self, context, pipeline, *rows)
 
-    def shipping(self, context, evaluated, rows, pseudolabels):
-        served, record = ship(self, context, evaluated, rows, pseudolabels)
+    def shipping(self, context, evaluated, rows, pseudolabels, due):
+        served, record = ship(self, context, evaluated, rows, pseudolabels, due)
         calls.append(("ship", evaluated, served))
         return served, record
 

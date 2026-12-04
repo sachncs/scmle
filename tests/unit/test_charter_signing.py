@@ -57,7 +57,7 @@ def test_tampering_with_any_byte_fails_verification(tmp_path, offset):
 
 
 def test_editing_a_field_without_resigning_fails(tmp_path):
-    # Enforces docs/READING_RESULTS.md:300.
+    # Enforces docs/READING_RESULTS.md:302.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:400.
     # Enforces website/src/learn/reading-results.html:160.
     # Enforces website/src/learn/when-things-go-wrong.html:179.

@@ -63,6 +63,14 @@ class Relabelling(remedy.Remedy):
             selected.params,
             featurise=board.get(ingestion.Intake).kind.featurise,
         )
+        folds = max(len(split.manifest.folds), 1)
+        developed = max(len(split.features), 1)
+        rows = max(
+            developed * (folds - 1) / folds if folds > 1 else developed, 1
+        )
+        # A fold fits the plain pipeline and one self-trained on its rows
+        # plus the unlabeled rows, priced as in `cost.labelcost`.
+        fold = cost.foldcost(selected) * (2.0 + len(unlabeled) / rows)
         outcome = pseudo_labeling.judge(
             template,
             split.features,
@@ -74,10 +82,7 @@ class Relabelling(remedy.Remedy):
             ),
             data.confidence,
             lambda: bool(
-                board.services.governor.overdue(
-                    cost.foldcost(selected),
-                    cost.hold(board),
-                )
+                board.services.governor.overdue(fold, cost.hold(board))
             ),
         )
         record: records.Layout = {

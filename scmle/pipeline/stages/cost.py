@@ -83,6 +83,37 @@ def refitcost(board: engine.Board, trial: experiments.Trial) -> float:
     return foldcost(trial) * scale
 
 
+def labelcost(
+    board: engine.Board, trial: experiments.Trial, unlabeled: int
+) -> float:
+    """Estimates judging and applying pseudo-labels to a trial's pipeline.
+
+    The judgement (`pseudo_labeling.judge`) fits, in each fold, the plain
+    pipeline and one self-trained on the fold's rows plus at most every
+    unlabeled row; the final self-training refits on every development row
+    plus them. A fit's seconds are taken as linear in its rows, as
+    `Assessment.hold` takes the refit on every row; no new margin is added
+    beyond `FIT_MARGIN`, already in each fold fit.
+
+    Args:
+        board: The run's board, holding the split.
+        trial: The selected trial.
+        unlabeled: Unlabeled rows that may be pseudo-labelled.
+
+    Returns:
+        The estimated seconds.
+    """
+    split = board.get(profiling.Partition).split
+    folds = max(len(split.manifest.folds), 1)
+    developed = max(len(split.features), 1)
+    rows = max(developed * (folds - 1) / folds if folds > 1 else developed, 1)
+    fold = foldcost(trial)
+    judged = folds * fold * (2.0 + unlabeled / rows)
+    return (
+        judged + refitcost(board, trial) * (developed + unlabeled) / developed
+    )
+
+
 def affordable(
     board: engine.Board, ranked: list[experiments.Trial]
 ) -> experiments.Trial:

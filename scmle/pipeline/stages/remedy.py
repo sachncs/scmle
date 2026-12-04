@@ -11,6 +11,7 @@ from scmle.data.readers import streaming
 from scmle.evaluation import mitigation
 from scmle.models import thresholds
 from scmle.pipeline import engine
+from scmle.pipeline.stages import cost
 from scmle.pipeline.stages import examination
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import profiling
@@ -144,6 +145,13 @@ class Remedy(examination.Examination):
         final estimator, which must support `partial_fit`, keeps learning from
         every development row, batch by batch, in one pass over the file.
 
+        The pass is unpriced but bounded: before each batch it reads the
+        time left before the run's end less the packaging reserve
+        (`cost.hold`), the end of the final evaluation. Once that has
+        passed, the pass ends and the cut is recorded (`forgo`), so it
+        overruns by at most one batch; the model keeps what it learned from
+        the rows it saw, which `training.streamed` records.
+
         Args:
             board: The run's board, holding the stream and settings.
             pipeline: The fitted final model.
@@ -163,8 +171,17 @@ class Remedy(examination.Examination):
         fraction = board.services.spec.validation.test
         preprocess, model = pipeline[:-1], pipeline.steps[-1][1]
         classes = getattr(pipeline, "classes_", None)
+        governor, reserve = board.services.governor, cost.hold(board)
         offset, rows_seen = 0, 0
         for batch in source.batches():
+            if governor.left("finish") <= reserve:
+                board.journal.forgo(
+                    "relearn",
+                    f"the streamed pass ended after {rows_seen} development "
+                    "rows: the final evaluation's end has passed; the model "
+                    "keeps what it learned from them",
+                )
+                break
             positions = numpy.arange(offset, offset + len(batch))
             offset += len(batch)
             side = streaming.allot(positions, fraction, seed)

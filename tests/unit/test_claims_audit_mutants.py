@@ -53,7 +53,7 @@ def finding(name, status, detail):
 
 
 def test_verification_serializes_every_field():
-    # Enforces docs/READING_RESULTS.md:363.
+    # Enforces docs/READING_RESULTS.md:365.
     # Enforces website/src/learn/reading-results.html:191-192.
     items = (
         finding("a", claims_audit.PASS, "x"),
