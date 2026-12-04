@@ -118,6 +118,18 @@ REFIT_SHARE = 0.1
 # fold fit ran late (4.7 and 6.3 s when one did); each fit now checks the
 # clock first, so the share only has to cover the first fold fits.
 PACKAGE_SHARE = 0.05
+# Packaging's integrity work (building the bundle with its drift reference,
+# then its novelty model, saving, certifying and the report) has a part per
+# feature column that no deadline can cut; the reservation holds it, so the
+# trial window closes early enough for it whenever the budget has room. The
+# floor (admission) leaves it out: it would refuse in-envelope wide tables
+# at 30 s (C14), and `stages.cost.hold` still holds it back from the
+# diagnostics when the reserve is shrunk below it. The constants are `scmle.pipeline.stages.cost`'s
+# (`BUILD_COLUMN`, `SEAL_COLUMN`), with the same derivation: the largest
+# per-column cost measured under load (2026-12-04, macOS arm64, synthetic
+# 2,000 x 5,000 and amazon_commerce_reviews 1,500 x 10,000), rounded up.
+BUILD_COLUMN = 6e-4
+SEAL_COLUMN = 2.2e-3
 BINARY_CLASSES = 2
 # A refusal after preparation (`scmle.pipeline.stages.training`) suggests a
 # budget from the seconds that preparation took; a retry prepares again, a
@@ -268,7 +280,7 @@ def reservation(
         Seconds for `refit` (final refit, threshold and measurement),
         `diagnostics` (the bootstrap's share, the other diagnostics and an
         explanation share) and `package` (learning curve and conformal fold
-        fits).
+        fits, plus `BUILD_COLUMN` and `SEAL_COLUMN` per column).
     """
     tested = round(TEST_SHARE * rows)
     least = bootstrap(tested, columns, classes, RESAMPLES_MIN)
@@ -278,7 +290,8 @@ def reservation(
         "diagnostics": min(full, max(least, BOOTSTRAP_SHARE * budget))
         + OTHER_DIAGNOSTIC_SECONDS
         + EXPLAIN_SHARE * budget,
-        "package": PACKAGE_SHARE * budget,
+        "package": PACKAGE_SHARE * budget
+        + (BUILD_COLUMN + SEAL_COLUMN) * columns,
     }
 
 
@@ -296,8 +309,8 @@ def floor(
     Returns:
         Seconds by part, as `reservation` names them: the refit share, the
         `RESAMPLES_MIN` bootstrap and the other diagnostics, the package
-        share; the explanation share and the bootstrap's draws above its
-        least are left out.
+        share; the explanation share, the bootstrap's draws above its least
+        and packaging's work per column are left out.
     """
     tested = round(TEST_SHARE * rows)
     return {
@@ -448,8 +461,11 @@ class Reserve:
         `RETRY_MARGIN` times slower, so a retry at this budget whose
         preparation varies within the measured spread still fits; the
         estimate is already an upper prediction bound and is taken as is.
-        The estimate rises at most 0.25 s per budget second and
-        `0.25 x RETRY_MARGIN` is under one, so the search always ends.
+        The estimate never exceeds a fixed part plus 0.25 s per budget
+        second (its share-capped parts; a leakage screen squeezed to what
+        the minimum run spares climbs faster only until it reaches its
+        share) and `0.25 x RETRY_MARGIN` is under one, so the search
+        always ends.
 
         Args:
             prepared: Seconds preparation actually took, or None to use the

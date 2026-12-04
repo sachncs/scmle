@@ -34,47 +34,55 @@ from scmle.runtime import budget
 # (each timed by wrapping it), at a 120 s budget, OMP_NUM_THREADS=1, four
 # runs at a time (C14's `PARALLEL`) at load average 90-110; the shape as
 # the reservation stage sees it (labelled rows, feature columns, classes).
-# Then the columns inspection kept for the screen (whole table), and the
-# leakage screen alone at a 30 s budget on the 80 % development rows,
-# four at a time at load average 108: whether it declined for its work
-# limit, and its wall seconds. Rows: (table, rows, columns, classes, wall
-# seconds, columns kept, declined at 30 s, screen seconds at 30 s).
+# Then the columns inspection kept for the screen (whole table). Last, the
+# leakage screen at a 30 s budget, remeasured 2026-12-04 after wave 8
+# (columns that cannot pass the ceiling left out of the family, proposing
+# priced by column kind), when the 2026-12-02 figures had gone stale (six
+# tables that declined then ran): `screen.vet` timed by wrapping it inside
+# `Profiler.profile` at its full share (before `profiler.allot`), on an 80 %
+# development sample (`frame.sample(frac=0.8, random_state=0)` of the
+# table `cache.fetch` reads; the run's own split differs), OMP_NUM_THREADS=1,
+# one table at a time, at load average 4.3-8.1 (not the 108 of the first
+# measurement, so seconds are not comparable across the two): whether it
+# declined for its work limit, and its wall seconds. Rows: (table, rows,
+# columns, classes, wall seconds, columns kept, declined at 30 s, screen
+# seconds at 30 s).
 MEASURED = (
-    ("fabert", 4000, 800, 7, 6.51, 794, True, 0.12),
-    ("bioresponse", 3751, 1776, 2, 7.97, 1776, True, 0.14),
-    ("isolet", 4000, 617, 26, 7.61, 617, True, 0.01),
-    ("gina", 3153, 970, 2, 8.11, 970, False, 2.50),
-    ("cnae_9", 1080, 856, 9, 3.67, 856, True, 0.14),
-    ("internet_advertisements", 3279, 1558, 2, 11.99, 1558, True, 0.23),
-    ("micro_mass", 571, 1300, 20, 6.23, 1082, True, 0.02),
-    ("har", 4000, 561, 6, 6.92, 561, True, 0.13),
-    ("madelon", 2600, 500, 2, 4.59, 500, False, 1.58),
-    ("madeline", 3140, 259, 2, 3.69, 259, False, 1.90),
-    ("semeion", 1593, 256, 10, 2.08, 256, True, 0.11),
-    ("arcene", 100, 10000, 2, 44.02, 9920, True, 0.40),
-    ("nomao", 4000, 118, 2, 2.53, 118, False, 2.11),
-    ("spambase", 4000, 57, 2, 2.17, 57, False, 0.49),
-    ("miniboone", 4000, 50, 2, 2.27, 50, False, 0.52),
-    ("volkert", 4000, 180, 10, 3.22, 147, False, 2.25),
-    ("adult", 4000, 14, 2, 1.77, 14, False, 0.43),
-    ("airlines", 4000, 7, 2, 1.66, 7, False, 0.25),
-    ("digits", 1797, 64, 10, 1.66, 61, False, 1.11),
-    ("first_order_theorem_proving", 4000, 51, 6, 2.17, 51, False, 0.95),
-    ("house_prices_nominal", 1460, 79, 0, 1.79, 77, False, 0.88),
-    ("gesturephasesegmentationprocessed", 4000, 32, 5, 1.96, 32, False, 0.60),
-    ("topo_2_1", 4000, 266, 0, 2.56, 260, False, 2.17),
-    ("pendigits", 4000, 16, 10, 1.81, 16, False, 0.46),
-    ("yprop_4_1", 4000, 251, 0, 2.00, 207, False, 1.63),
-    ("space_ga", 3107, 6, 0, 1.42, 6, False, 0.45),
-    ("grid_stability", 4000, 12, 0, 1.66, 12, False, 0.16),
-    ("ionosphere", 351, 34, 2, 1.59, 33, False, 1.89),
-    ("segment", 2310, 19, 7, 1.48, 18, False, 0.63),
-    ("analcatdata_authorship", 841, 70, 4, 1.72, 70, False, 0.61),
-    ("kc2", 522, 21, 2, 1.57, 21, False, 1.50),
-    ("eucalyptus", 736, 19, 5, 1.43, 19, False, 0.46),
-    ("wine_red_quality", 1599, 11, 0, 1.38, 11, False, 0.00),
-    ("health_insurance", 4000, 11, 0, 1.26, 11, False, 0.17),
-    ("pc1", 1109, 21, 2, 1.35, 21, False, 0.24),
+    ("fabert", 4000, 800, 7, 6.51, 794, False, 1.69),
+    ("bioresponse", 3751, 1776, 2, 7.97, 1776, True, 0.47),
+    ("isolet", 4000, 617, 26, 7.61, 617, True, 0.31),
+    ("gina", 3153, 970, 2, 8.11, 970, False, 1.17),
+    ("cnae_9", 1080, 856, 9, 3.67, 856, False, 1.03),
+    ("internet_advertisements", 3279, 1558, 2, 11.99, 1558, False, 2.12),
+    ("micro_mass", 571, 1300, 20, 6.23, 1082, False, 0.66),
+    ("har", 4000, 561, 6, 6.92, 561, True, 0.26),
+    ("madelon", 2600, 500, 2, 4.59, 500, False, 1.83),
+    ("madeline", 3140, 259, 2, 3.69, 259, False, 0.95),
+    ("semeion", 1593, 256, 10, 2.08, 256, False, 0.57),
+    ("arcene", 100, 10000, 2, 44.02, 9920, True, 1.51),
+    ("nomao", 4000, 118, 2, 2.53, 118, False, 0.86),
+    ("spambase", 4000, 57, 2, 2.17, 57, False, 0.23),
+    ("miniboone", 4000, 50, 2, 2.27, 50, False, 0.35),
+    ("volkert", 4000, 180, 10, 3.22, 147, False, 1.72),
+    ("adult", 4000, 14, 2, 1.77, 14, False, 0.24),
+    ("airlines", 4000, 7, 2, 1.66, 7, False, 0.17),
+    ("digits", 1797, 64, 10, 1.66, 61, False, 0.38),
+    ("first_order_theorem_proving", 4000, 51, 6, 2.17, 51, False, 0.47),
+    ("house_prices_nominal", 1460, 79, 0, 1.79, 77, False, 0.51),
+    ("gesturephasesegmentationprocessed", 4000, 32, 5, 1.96, 32, False, 0.46),
+    ("topo_2_1", 4000, 266, 0, 2.56, 260, False, 2.30),
+    ("pendigits", 4000, 16, 10, 1.81, 16, False, 0.30),
+    ("yprop_4_1", 4000, 251, 0, 2.00, 207, False, 0.75),
+    ("space_ga", 3107, 6, 0, 1.42, 6, False, 0.42),
+    ("grid_stability", 4000, 12, 0, 1.66, 12, False, 0.19),
+    ("ionosphere", 351, 34, 2, 1.59, 33, False, 1.37),
+    ("segment", 2310, 19, 7, 1.48, 18, False, 0.34),
+    ("analcatdata_authorship", 841, 70, 4, 1.72, 70, False, 0.38),
+    ("kc2", 522, 21, 2, 1.57, 21, False, 1.04),
+    ("eucalyptus", 736, 19, 5, 1.43, 19, False, 2.25),
+    ("wine_red_quality", 1599, 11, 0, 1.38, 11, False, 0.31),
+    ("health_insurance", 4000, 11, 0, 1.26, 11, False, 0.18),
+    ("pc1", 1109, 21, 2, 1.35, 21, False, 0.90),
 )
 # The wide validation tables C14 refused at 30 s, as the reservation stage
 # sees them: (rows, columns, classes).
@@ -205,15 +213,30 @@ def test_kept_is_the_least_share_of_columns_inspection_kept():
 def test_a_sure_decline_is_a_measured_decline_within_its_price():
     for name, rows, columns, classes, *ignored, declined, seconds in MEASURED:
         price = profiler.sift(rows, columns, classes, 30)
-        if price == screen.SCAN_SECONDS:
+        if profiler.declines(columns, 30):
+            assert price == profiler.dismiss(columns, classes), name
             assert declined, name
             assert seconds <= price, name
-    sure = [
-        row[0]
-        for row in MEASURED
-        if profiler.sift(row[1], row[2], row[3], 30) == screen.SCAN_SECONDS
+    # Since wave 8 priced proposing by column kind, a shape alone proves a
+    # decline at 30 s only for arcene. Bioresponse still declines on its
+    # data (0.47 s) and Internet-Advertisements now runs (2.12 s); both are
+    # priced as screens that may run.
+    sure = [row[0] for row in MEASURED if profiler.declines(row[2], 30)]
+    assert sure == ["arcene"]
+
+
+def test_every_measured_decline_is_within_the_price_of_a_decline():
+    # Not only the sure ones: arcene took 1.51 s, over `SCAN_SECONDS`.
+    declined = [row for row in MEASURED if row[6]]
+    assert sorted(row[0] for row in declined) == [
+        "arcene",
+        "bioresponse",
+        "har",
+        "isolet",
     ]
-    assert {"bioresponse", "internet_advertisements"} <= set(sure)
+    for name, ignored, columns, classes, *ignored, seconds in declined:
+        assert seconds <= profiler.dismiss(columns, classes), name
+    assert max(row[7] for row in declined) > screen.SCAN_SECONDS
 
 
 def test_a_screen_that_may_run_is_priced_at_its_share():
@@ -255,11 +278,13 @@ def test_preparation_is_smaller_where_its_parts_surely_stop():
     assert profiler.estimate(rows, columns, classes, 30) < capped
 
 
-# Still refused at 30 s: the minimum run of Bioresponse is 32.7 s (34 s is
-# the smallest budget that fits): `rest` 15.5 s (8.0 s measured), the
-# declining screen 1.0 s, the label-noise check 1.5 s, the linear trial
-# 5.1 s and the reserve's floor 9.6 s. Admitting it needs `rest` <= 12.8 s,
-# a fitted 8.8 s under the 1.46 margin. No form tried on the 35 tables
+# Still refused at 30 s: the minimum run of Bioresponse is 33.8 s (33 s is
+# the smallest budget that fits, the screen then allotted what it spares):
+# `rest` 15.5 s (8.0 s measured), the screen at its 4.5 s share, since the
+# minimum run spares it 0.70 s, under its least scan of 2.58 s, the
+# label-noise check 1.5 s, the linear trial 5.1 s and the reserve's floor
+# 7.2 s. Admitting it needs `rest` <= 13.6 s, a fitted 9.3 s under the
+# 1.46 margin. No form tried on the 35 tables
 # gets there while staying a 95 % bound (2026-12-03): a text-cell term
 # for Internet-Advertisements' 1,555 non-numeric columns (the only wide
 # table with any) gives 15.1 s; a class term (`describe` grows a tree per

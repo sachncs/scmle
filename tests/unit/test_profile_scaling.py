@@ -135,9 +135,11 @@ def test_preparation_estimate_grows_at_most_its_shares_of_the_budget(shape):
     # parts that grow with the budget are capped by its shares, so the
     # estimate rises by at most their sum per budget second beyond a fixed
     # part; a retry estimate may add that growth, never multiply by it.
+    # The fixed part holds the reading a declining screen pays, whatever
+    # the budget (`profiler.dismiss`).
     rows, width, classes = shape
     shares = screen.SCREEN_SHARE + fingerprint.SHARE + label_noise.SHARE
-    fixed = profiler.rest(rows, width) + screen.SCAN_SECONDS
+    fixed = profiler.rest(rows, width) + profiler.dismiss(width, classes)
     for budget in numpy.geomspace(1, 1e7, 60):
         estimated = profiler.estimate(rows, width, classes, float(budget))
         assert estimated <= fixed + shares * budget + 1e-6

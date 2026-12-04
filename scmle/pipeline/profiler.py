@@ -25,6 +25,7 @@ from scmle.data.profiling import missingness
 from scmle.data.validation import columns
 from scmle.pipeline import fingerprint
 from scmle.pipeline import inspection
+import scmle.runtime.budget
 
 SEVERE_IMBALANCE = 10.0
 # Most math-library (OpenMP, BLAS) threads preparation runs under; the
@@ -134,6 +135,24 @@ REST_MARGIN = 1.46
 # 1 / (n + 1) = 0.028 (an order statistic, whatever the distribution), so
 # KEPT = 0.81 is a lower bound on the share kept at more than 1 - REST_ALPHA.
 KEPT = 0.81
+# A screen declining before proposing still reads every column once
+# (`planning.foresee`): arcene (80 rows, 9,897 columns) took 1.53 s. Wall
+# seconds of `screen.vet` at a 30 s budget, 2026-12-04, OMP_NUM_THREADS=1,
+# one at a time, load average 4-8, at the screen's most rows (2,000):
+# 4,000 and 8,000 columns all reading a binary target 0.98 and 1.87 s;
+# 4,000 of 26 classes 2.79 s; 4,000 noise, gap or text 0.97-1.08 s; 10,000
+# on 100 rows 1.47 s. The binary line is 0.08 s + 2.24e-4 s a column, and a
+# class adds 1.88e-5 s a column: a quarter more, to two figures, is
+# DECLINE_SECONDS (class term out) and DECLINE_CLASS_SECONDS, fixed part
+# `SCAN_SECONDS`, over every decline measured (arcene 1.53 s against 3.76,
+# Bioresponse 0.47/1.49, isolet 0.31/1.53, har 0.26/1.21, each synthetic
+# one). Regression, not measured, bounds no column (`planning.bounded`).
+DECLINE_SECONDS = 2.3e-4
+DECLINE_CLASS_SECONDS = 2.4e-5
+# `spare` and `budget.Reserve.minimum` sum the same parts in other orders;
+# under 16 terms each off by a unit roundoff (2^-53) of a sum under 1e7 s is
+# 1.8e-8 s, so a microsecond keeps a squeezed run inside its budget.
+SLACK = 1e-6
 
 
 def rest(rows: int, columns: int = 0) -> float:
@@ -159,15 +178,17 @@ def sift(rows: int, columns: int, classes: int, budget: float) -> float:
     """Predicts the seconds of the leakage screen as it will run.
 
     The screen declines a scan before proposing anything when its shape
-    predicts more than its share (`planning.foresee`): at least
-    `screen.undercut` of the columns it gets (each proposed at the cheapest
-    kind's rate; a column left out of the family is neither fitted nor
-    bounded, and the record test may count nothing). Counting at least
-    `KEPT` of the columns gives a lower bound on that prediction; when even
-    it is over the share, the scan surely declines and costs its fixed
-    work, bounded by `SCAN_SECONDS` (declines took 0.01-0.40 s on the 35
-    tables of `rest`, at load average 108). Otherwise it may run its whole
-    share.
+    predicts more than its limit (`planning.foresee`), which is at least
+    `screen.undercut` of the columns it gets; when even that of `KEPT` of
+    them is over the share, it surely declines, at the price of the reading
+    that predicted it (`dismiss`).
+
+    Otherwise the screen may run; its own predictions (`foresee`, `reckon`,
+    then the probe) decline any work over its limit. It is allotted the
+    smaller of its share (or `screen.bound`) and what the rest of the
+    minimum run spares (`spare`), never under its least scan (that bound or
+    `dismiss`): such a table is priced at the share, so refused, not squeezed
+    to a sure decline. The run gives the screen this allotment (`allot`).
 
     Args:
         rows: Development rows.
@@ -176,14 +197,73 @@ def sift(rows: int, columns: int, classes: int, budget: float) -> float:
         budget: The run's time budget in seconds.
 
     Returns:
-        `screen.SCAN_SECONDS` for a sure decline, else the smaller of
-        `screen.bound` and the screen's share of the budget.
+        `dismiss` for a sure decline (`declines`); else `spare`, held
+        between the least scan and the smaller of `screen.bound` and the
+        share, or that smaller when `spare` is under the least scan.
     """
+    gone = dismiss(columns, classes)
+    if declines(columns, budget):
+        return gone
+    least = max(screen.undercut(math.ceil(KEPT * columns)), gone)
     limit = budget * screen.SCREEN_SHARE
+    full = max(min(screen.bound(rows, columns, classes), limit), gone)
+    room = spare(rows, columns, classes, budget)
+    if room < least:
+        return full
+    return min(full, room)
+
+
+def declines(columns: int, budget: float) -> bool:
+    """Whether the leakage screen surely declines before proposing.
+
+    Args:
+        columns: Feature columns.
+        budget: The run's time budget in seconds.
+
+    Returns:
+        Whether even `screen.undercut` of `KEPT` of them is over its share.
+    """
     least = screen.undercut(math.ceil(KEPT * columns))
-    if least > limit:
-        return screen.SCAN_SECONDS
-    return min(screen.bound(rows, columns, classes), limit)
+    return least > budget * screen.SCREEN_SHARE
+
+
+def dismiss(columns: int, classes: int) -> float:
+    """Bounds the seconds of a screen that declines before proposing.
+
+    Args:
+        columns: Feature columns.
+        classes: Classes of the target; 0 for regression.
+
+    Returns:
+        `screen.SCAN_SECONDS` plus, a column, `DECLINE_SECONDS` and
+        `DECLINE_CLASS_SECONDS` a class.
+    """
+    rate = DECLINE_SECONDS + DECLINE_CLASS_SECONDS * classes
+    return screen.SCAN_SECONDS + rate * columns
+
+
+def spare(rows: int, columns: int, classes: int, budget: float) -> float:
+    """Predicts the seconds the minimum run leaves the leakage screen.
+
+    The minimum run (`budget.Reserve.minimum`) is the first honest trial
+    (`budget.cheapest`), the reserve's floor (`budget.floor`) and
+    preparation: besides the screen, `rest`, `gauge` and `noise`.
+
+    Args:
+        rows: Development rows.
+        columns: Feature columns.
+        classes: Classes of the target; below two means regression.
+        budget: The run's time budget in seconds.
+
+    Returns:
+        The budget less all of that and `SLACK`; negative: it cannot fit.
+    """
+    taken = rest(rows, columns) + gauge(rows, columns, classes, budget)
+    if classes >= inspection.MIN_BALANCE_CLASSES:
+        taken += noise(rows, columns, classes, budget)
+    floor = scmle.runtime.budget.floor(rows, columns, classes, budget)
+    taken += scmle.runtime.budget.cheapest(rows, columns) + sum(floor.values())
+    return budget - taken - SLACK
 
 
 def gauge(rows: int, columns: int, classes: int, budget: float) -> float:
@@ -249,11 +329,12 @@ def estimate(rows: int, columns: int, classes: int, budget: float) -> float:
     Preparation is reading and profiling the development rows: the leakage
     screen and its probe, the difficulty baselines and, for classification,
     the label-noise check. Each of those three is priced as it will run:
-    the screen at its fixed work when it surely declines, else at most its
-    share of the budget (`sift`); the baselines at nothing when they surely
-    skip, else at most their share (`gauge`); the label-noise check on the
-    rows its allowance admits (`noise`). The rest, which grows with rows x
-    columns, is `rest`.
+    the screen at the reading that predicts a sure decline, else at the
+    allotment the run gives it, at most its share and what the minimum run
+    spares (`sift`); the baselines at nothing when they surely skip, else
+    at most their share (`gauge`); the label-noise check on the rows its
+    allowance admits (`noise`). The rest, which grows with rows x columns,
+    is `rest`.
 
     Args:
         rows: Development rows to be profiled.
@@ -272,8 +353,7 @@ def estimate(rows: int, columns: int, classes: int, budget: float) -> float:
             "estimate needs non-negative rows, columns and classes and a "
             f"positive budget, got {rows}, {columns}, {classes}, {budget}"
         )
-    total = rest(rows, columns)
-    total += sift(rows, columns, classes, budget)
+    total = rest(rows, columns) + sift(rows, columns, classes, budget)
     total += gauge(rows, columns, classes, budget)
     if classes >= inspection.MIN_BALANCE_CLASSES:
         total += noise(rows, columns, classes, budget)
@@ -296,6 +376,97 @@ def withhold(top: Mapping[str, int]) -> tuple[dict[str, int], int]:
     """
     kept = {k: n for k, n in top.items() if n >= artifacts.FLOOR}
     return kept, len(top) - len(kept)
+
+
+def allot(
+    spec: tasks.Config,
+    frame: pandas.DataFrame,
+    task: tasks.Task,
+    total: int | None,
+) -> float | None:
+    """Returns the seconds the leakage screen may take, when under its share.
+
+    Admission priced the screen at `sift` of the shape the reservation
+    stage saw (`cost.dimensions`: labelled rows, every column but the
+    targets, the classes); the screen gets no more, or preparation could
+    outrun the estimate the run was admitted on. `spare` does not grow
+    with rows above `fingerprint.MIN_DIFFICULTY_ROWS` (below it the
+    baselines' skip can lift it), so it is read at the whole data's rows
+    (`total`, never fewer than were labelled): at most the admitted price,
+    which a screen squeezed below its least scan keeps by declining.
+
+    Args:
+        spec: The run's specification.
+        frame: The development rows, with the target.
+        task: Resolved task type.
+        total: Rows in the whole dataset, or None when `frame` is all.
+
+    Returns:
+        `spare`, at least zero, when it is under the screen's share and
+        `screen.bound`; None when the screen keeps its share or surely
+        declines whatever it is given.
+    """
+    data = spec.data
+    named = {data.target, *data.targets}
+    columns = sum(1 for column in frame.columns if column not in named)
+    rows = max(total or 0, len(frame))
+    classes = int(frame[data.target].nunique()) if task.classification else 0
+    budget = spec.resources.budget
+    room = spare(rows, columns, classes, budget)
+    limit = budget * screen.SCREEN_SHARE
+    full = min(screen.bound(rows, columns, classes), limit)
+    if declines(columns, budget) or room >= full:
+        return None
+    return max(room, 0.0)
+
+
+def sieve(
+    inspector: inspection.Inspection,
+    frame: pandas.DataFrame,
+    names: list[str],
+    task: tasks.Task,
+    total: int | None,
+) -> screen.Screen | None:
+    """Screens the development rows within the screen's allotment (`allot`).
+
+    `screen.vet` takes its limit as `SCREEN_SHARE` of the budget it gets,
+    so it gets the budget whose share is the allotment; a declined report
+    names the run's own budget and the allotment.
+
+    Args:
+        inspector: The profiler, whose `screen` runs at the full share.
+        frame: The development rows.
+        names: Feature columns to screen.
+        task: Resolved task type.
+        total: Rows in the whole dataset, or None when `frame` is all.
+
+    Returns:
+        The screen report, or None when no screen applies
+        (`Inspection.screen`).
+    """
+    spec = inspector.spec
+    limit = allot(spec, frame, task, total)
+    data = spec.data
+    numeric = pandas.api.types.is_numeric_dtype(frame[data.target])
+    if limit is None or not (task.classification or numeric):
+        return inspector.screen(frame, names, task)
+    report = screen.vet(
+        frame,
+        data.target,
+        "classification" if task.classification else "regression",
+        names,
+        spec.validation.seed,
+        data.group,
+        data.time,
+        time_budget_seconds=limit / screen.SCREEN_SHARE,
+        cutoff=data.cutoff,
+        known=data.known,
+    )
+    if not report.rationale.startswith("work limit"):
+        return report
+    rationale = f"work limit of {limit:.1f} s, what the minimum run of a "
+    rationale += f"{spec.resources.budget:g} s time budget leaves the screen"
+    return dataclasses.replace(report, rationale=rationale)
 
 
 class Profiler(inspection.Inspection):
@@ -560,9 +731,8 @@ class Profiler(inspection.Inspection):
         gaps, notes = self.associate(frame, usable, target, task)
         quality += notes
         self.describe(frame, statistics, features, task)
-        report = self.screen(
-            frame, usable + features["datetime"] + features["text"], task
-        )
+        screened = usable + features["datetime"] + features["text"]
+        report = sieve(self, frame, screened, task, total_rows)
         risks, notes = self.expose(report)
         quality += notes
         target_summary, target_risks = summarize(target, task)
