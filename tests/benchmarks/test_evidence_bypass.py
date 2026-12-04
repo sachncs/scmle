@@ -88,7 +88,7 @@ def test_the_allowed_bypasses_are_zero_without_an_acceptance_row():
 
 
 def test_classify_records_each_ending(tmp_path):
-    sites = bypass.refusal.registry(bypass.GATES)
+    sites = bypass.trial.registry(bypass.GATES)
 
     def attempt(prepare, override=""):
         return bypass.Attempt(
@@ -327,19 +327,19 @@ def test_observed_keeps_the_refusals_of_the_watched_files(tmp_path):
 
 
 def test_a_journal_chain_recomputed_without_a_key_is_refused(tmp_path):
-    # The chain is recomputed without a key, but the sealed head
-    # (`<run>.head`) still names the longer chain, so the reader refuses
-    # the removal; an appended restart is refused the same way.
+    # The chain and its head are recomputed without a key, but the
+    # rollback counter outside the runs folder still counts the removed
+    # line, so the reader refuses it; an appended restart is refused too.
     run = tmp_path / "runs" / "run_1"
     run.mkdir(parents=True)
     record = journal.Journal.locate(run)
     record.start("cafe")
     record.witness()
     bypass.chain(run, lambda e: e["kind"] != "opened")
-    with pytest.raises(errors.BlockedError, match="below its head"):
+    with pytest.raises(errors.BlockedError, match="rolled back below its counter"):
         record.read()
     bypass.chain(run, extra=bypass.restart(run))
-    with pytest.raises(errors.BlockedError, match="below its head"):
+    with pytest.raises(errors.BlockedError, match="rolled back below its counter"):
         record.read()
 
 

@@ -96,7 +96,8 @@ def test_planted_naming_regressions_are_counted(monkeypatch, tmp_path):
 
 def test_every_exempt_name_is_multi_word_and_has_a_reason():
     module = load()
-    assert len(module.EXEMPT) == 19
+    assert len(module.EXEMPT) == 20
+    assert "predict_survival" in module.EXEMPT
     assert {"process_request", "process_request_thread"} <= set(module.EXEMPT)
     assert {"predict_proba", "decision_function"} <= set(module.EXEMPT)
     assert "shrunk_covariance" in module.EXEMPT

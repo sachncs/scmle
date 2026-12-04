@@ -240,7 +240,7 @@ def test_validate_graph_accepts_a_sound_graph():
         ([node("a", "sqrt", ["y"])], {}, "clashes with an existing column"),
         ([node("s", "sqrt", ["y"])], {}, "uses the target"),
         ([node("s", "sqrt", ["q"])], {}, r"unknown columns \['q'\]"),
-        ([node("l", "lag", ["a"])], {}, "needs data.time_column"),
+        ([node("l", "lag", ["a"])], {}, "needs data.time"),
         (
             [node("s", "sqrt", ["a"]), node("l", "lag", ["s"])],
             {"time_column": "t"},

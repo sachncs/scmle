@@ -180,7 +180,7 @@ def test_no_vault_is_made_when_the_charter_is_refused(custody, monkeypatch):
         "read",
         lambda path: types.SimpleNamespace(charter=charter, signed=True),
     )
-    with pytest.raises(errors.ConfigError, match="group_column"):
+    with pytest.raises(errors.ConfigError, match=r"data\.group\b"):
         impound(start(), "split")
     assert custody == []
 

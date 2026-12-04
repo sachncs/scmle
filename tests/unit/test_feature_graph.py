@@ -259,7 +259,7 @@ def test_validation_rejects_bad_graphs():
         check([node("a", "log1p", ["b"])])
     with pytest.raises(errors.ConfigError, match="target"):
         check([node("leak", "lag", ["y"])], time_column="t")
-    with pytest.raises(errors.ConfigError, match=r"needs data\.time_column"):
+    with pytest.raises(errors.ConfigError, match=r"needs data\.time\b"):
         check([node("prev", "lag", ["a"])])
     with pytest.raises(errors.ConfigError, match="lag k must be >= 1"):
         check([node("prev", "lag", ["a"], k=0)], time_column="t")

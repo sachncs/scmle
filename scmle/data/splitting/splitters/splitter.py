@@ -185,7 +185,7 @@ class Splitter:
         Keeping them together would estimate the error on never-seen
         records instead and steer selection away from what the model will
         meet. Copies that belong to one entity are not exchangeable; the
-        user declares them with `data.group_column`, and a charter run's
+        user declares them with `data.group`, and a charter run's
         custody carve keeps copies of one record together. The share is
         recorded so a memorising score stays visible.
 
@@ -209,7 +209,7 @@ class Splitter:
             (
                 f"{repeated} of {len(part.test)} test rows repeat a "
                 "development record; rows are treated as exchangeable "
-                "draws (set data.group_column if copies belong to one "
+                "draws (set data.group if copies belong to one "
                 "entity)"
             ),
         ]

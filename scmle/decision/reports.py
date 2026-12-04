@@ -4,8 +4,8 @@ Built once from the locked test set after the frozen rule exists, inside
 `Assessment`:
 
 * `policy_value.json`: off-policy value of the frozen rule from a randomized
-  log in the test rows (`data.logged_action_column` holds the logged 0/1
-  action and `data.propensity_column` the recorded probability that action 1
+  log in the test rows (`data.action` holds the logged 0/1
+  action and `data.propensity` the recorded probability that action 1
   was taken).
   The estimator is self-normalised IPW with the charter's clip, support and
   effective-sample-size gates; the reward is the 0/1 outcome indicator of the
@@ -134,8 +134,8 @@ def value(
     if logged is None or propensity is None:
         return {
             "status": NOT_ASSESSABLE,
-            "reason": "no randomized log: data.logged_action_column and "
-            "data.propensity_column are both needed; propensities are never "
+            "reason": "no randomized log: data.action and "
+            "data.propensity are both needed; propensities are never "
             "estimated here",
         }
     p = numpy.asarray(propensity, dtype=float)

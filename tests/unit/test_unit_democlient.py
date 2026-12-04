@@ -318,7 +318,8 @@ def test_unready_raises_the_tail_of_stderr():
     with pytest.raises(errors.ArtifactError) as caught:
         client.unready(child)
     assert str(caught.value).endswith("END")
-    assert len(str(caught.value)) == 800
+    assert str(caught.value).startswith("not ready: None; stderr tail: ")
+    assert len(str(caught.value).partition("stderr tail: ")[2]) == client.TAIL
     child.stderr.close()
 
 

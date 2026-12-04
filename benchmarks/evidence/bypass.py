@@ -2241,6 +2241,7 @@ ATTEMPTS = {
             "nothing (its sealed head still names the removed line), "
             "resume",
             examjournal("truncate"),
+            control=True,
         ),
         Attempt(
             "journal_rechained",

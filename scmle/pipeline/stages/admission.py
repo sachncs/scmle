@@ -80,7 +80,7 @@ class Admission(identification.Identification):
         model = charter.costs
         if model is None or task is not tasks.Task.BINARY:
             raise errors.ConfigError(
-                "data.baseline_column needs a binary task and a charter with "
+                "data.baseline needs a binary task and a charter with "
                 "a cost_model"
             )
         if column not in view.features.columns:

@@ -180,7 +180,7 @@ def test_a_partly_timed_graph_asks_for_a_declared_node_time(tmp_path):
         "source,target,time\na,b,2026-01-01T00:00:00Z\nb,c,\n",
         encoding="utf-8",
     )
-    with pytest.raises(errors.DataError, match=r"declare data\.time_column"):
+    with pytest.raises(errors.DataError, match=r"declare data\.time\b"):
         graph.GRAPH.read(config(root))
     spec = tasks.Config(
         data=tasks.Dataset(

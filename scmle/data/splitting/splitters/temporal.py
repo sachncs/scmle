@@ -409,8 +409,8 @@ class Succession(Chronology):
         column = self.data.group
         if not column or not self.data.time:
             raise errors.BlockedError(
-                "grouped_temporal validation needs data.group_column and "
-                "data.time_column"
+                "grouped_temporal validation needs data.group and "
+                "data.time"
             )
         values = frame[column].to_numpy()
         if pandas.isna(values).any():

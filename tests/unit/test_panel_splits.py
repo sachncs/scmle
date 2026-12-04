@@ -139,7 +139,7 @@ def test_grouped_temporal_refuses_too_few_groups():
 def test_grouped_temporal_needs_its_columns():
     settings = spec(time_column="t")
     strategy = temporal.Succession(settings, tasks.Task.REGRESSION)
-    with pytest.raises(errors.BlockedError, match=r"data\.group_column"):
+    with pytest.raises(errors.BlockedError, match=r"data\.group\b"):
         strategy.partition(weeks())
 
 
