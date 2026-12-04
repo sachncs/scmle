@@ -20,6 +20,12 @@ variance is estimated from about `b = n / l` independent blocks, they are
 scaled again by `t_(b-1) / z` at the interval's level (`student`), as a
 cluster-robust interval of `b` clusters uses `t` with `b - 1` degrees of
 freedom.
+
+ROC AUC (`rank`, DeLong), RMSE (`square`, the delta method) and the
+label metrics (`LABELS`: `apportion`, `harmonize`, `average`, `match`,
+`balance`) have closed-form influences, which the bootstrap studentizes
+(`bootstrap.studentize`). A zero-width interval at a bound of the metric's
+range gets the exact zero-failure bound instead (`edge`).
 """
 
 from collections.abc import Callable
@@ -339,6 +345,261 @@ def expand(
         float(max(estimate - scale * (estimate - low), floor)),
         float(min(estimate + scale * (high - estimate), ceiling)),
     ]
+
+
+def rank(
+    values: numpy.ndarray, truth: numpy.ndarray
+) -> tuple[float, numpy.ndarray] | None:
+    """ROC AUC and each row's share of its sampling error (DeLong).
+
+    Args:
+        values: Scores of the positive class.
+        truth: Whether each row is positive.
+
+    Returns:
+        The area (ties count one half) and each row's influence: for a
+        positive row, its placement among the negatives minus the area,
+        over the number of positives; likewise for a negative row. None
+        when a class is absent.
+    """
+    positives, negatives = values[truth], values[~truth]
+    if not len(positives) or not len(negatives):
+        return None
+    ordered = numpy.sort(negatives)
+    wins = (
+        numpy.searchsorted(ordered, positives, "left")
+        + numpy.searchsorted(ordered, positives, "right")
+    ) / (2 * len(negatives))
+    ordered = numpy.sort(positives)
+    losses = 1 - (
+        numpy.searchsorted(ordered, negatives, "left")
+        + numpy.searchsorted(ordered, negatives, "right")
+    ) / (2 * len(positives))
+    area = float(wins.mean())
+    effects = numpy.empty(len(values))
+    effects[truth] = (wins - area) / len(positives)
+    effects[~truth] = (losses - area) / len(negatives)
+    return area, effects
+
+
+def square(
+    values: numpy.ndarray, truth: numpy.ndarray
+) -> tuple[float, numpy.ndarray] | None:
+    """RMSE and each row's share of its sampling error (delta method).
+
+    Args:
+        values: Predictions.
+        truth: Observed values.
+
+    Returns:
+        The RMSE and each row's influence, `(e^2 - MSE) / (2 n RMSE)`; None
+        when the RMSE is zero (no spread to studentize by).
+    """
+    squares = (truth - values) ** 2
+    mean = float(squares.mean())
+    if mean <= 0:
+        return None
+    error = numpy.sqrt(mean)
+    return float(error), (squares - mean) / (2 * len(values) * error)
+
+
+# The label metrics the bootstrap studentizes (`bootstrap.LINEAR`), by
+# their influence functions below. They read only each row's cached label,
+# so given the predictions a resample's metric is a smooth function of the
+# resample's means: accuracy a mean (`match`), F1 a ratio of means
+# (`harmonize`), macro F1 and balanced accuracy means of ratios (`average`,
+# `balance`). The threshold is the model's, fixed before the bootstrap and
+# not re-chosen per resample, so it adds no non-smoothness. For a smooth
+# function of means the bootstrap-t interval with a delta-method standard
+# error is second-order accurate (coverage error O(1/n)) and the percentile
+# interval only first-order (O(1/sqrt(n))), Hall (1988); the percentile's
+# miss on binary_rows f1_macro (376 of 400) was of that order. Measured
+# with benchmarks/evidence/calibration (trials 0..399, percentile ->
+# studentized): binary_rows f1_macro 376 -> 383, f1 387 -> 387, accuracy
+# 386 -> 388, balanced_accuracy 378 -> 381; multiclass_rows f1_macro 374 ->
+# 378, accuracy 376 -> 378, balanced_accuracy 378 -> 378; the groups
+# worlds 372..389 -> 377..389. At the 1,786 planned trials, studentized:
+# 1,686..1,713 (0.944..0.959), each nominal.
+LABELS = ("f1", "f1_macro", "accuracy", "balanced_accuracy")
+
+
+def apportion(
+    numerators: numpy.ndarray, denominators: numpy.ndarray
+) -> tuple[float, numpy.ndarray] | None:
+    """A ratio of sums and each row's share of its sampling error.
+
+    For `R = sum x / sum y` the delta method gives row `i` the influence
+    `(x_i - R y_i) / sum y`, whose clustered sum of squares is the
+    variance of `R` (`bootstrap.studentize`).
+
+    Args:
+        numerators: Each row's `x`.
+        denominators: Each row's `y`.
+
+    Returns:
+        The ratio and each row's influence; None when `sum y` is zero.
+    """
+    total = float(denominators.sum())
+    if total <= 0:
+        return None
+    value = float(numerators.sum()) / total
+    return value, (numerators - value * denominators) / total
+
+
+def harmonize(
+    predicted: numpy.ndarray, truth: numpy.ndarray
+) -> tuple[float, numpy.ndarray] | None:
+    """F1 of positive flags and each row's influence.
+
+    F1 is `2 TP / (2 TP + FP + FN)`, the ratio of `2 [predicted and true]`
+    to `[predicted] + [true]` summed over rows (`apportion`).
+
+    Args:
+        predicted: Whether each row is predicted positive.
+        truth: Whether each row is positive.
+
+    Returns:
+        F1 and each row's influence; None when no row is predicted or
+        truly positive (scikit-learn's zero-division case).
+    """
+    flags = numpy.asarray(predicted, bool)
+    actual = numpy.asarray(truth, bool)
+    return apportion(
+        2.0 * (flags & actual), flags.astype(float) + actual.astype(float)
+    )
+
+
+def mean(
+    found: list[tuple[float, numpy.ndarray] | None],
+) -> tuple[float, numpy.ndarray] | None:
+    """The unweighted mean of per-class metrics and of their influences.
+
+    Args:
+        found: Each class's metric and influences.
+
+    Returns:
+        Their means; None when any class is None or there is none.
+    """
+    if not found or any(part is None for part in found):
+        return None
+    kept = [part for part in found if part is not None]
+    return (
+        float(numpy.mean([part[0] for part in kept])),
+        numpy.mean([part[1] for part in kept], axis=0),
+    )
+
+
+def average(
+    predicted: numpy.ndarray, truth: numpy.ndarray
+) -> tuple[float, numpy.ndarray] | None:
+    """Macro F1 and each row's influence.
+
+    Args:
+        predicted: Predicted labels.
+        truth: True labels.
+
+    Returns:
+        The mean over the labels predicted or present (scikit-learn's
+        labels) of each label's F1 (`harmonize`), and the mean of their
+        influences.
+    """
+    return mean(
+        [
+            harmonize(predicted == label, truth == label)
+            for label in numpy.union1d(predicted, truth)
+        ]
+    )
+
+
+def match(
+    predicted: numpy.ndarray, truth: numpy.ndarray
+) -> tuple[float, numpy.ndarray] | None:
+    """Accuracy and each row's influence, `(correct_i - accuracy) / n`.
+
+    Args:
+        predicted: Predicted labels.
+        truth: True labels.
+
+    Returns:
+        The share of correct rows and each row's influence; None for no
+        rows.
+    """
+    correct = (numpy.asarray(predicted) == numpy.asarray(truth)).astype(float)
+    return apportion(correct, numpy.ones(len(correct)))
+
+
+def balance(
+    predicted: numpy.ndarray, truth: numpy.ndarray
+) -> tuple[float, numpy.ndarray] | None:
+    """Balanced accuracy and each row's influence.
+
+    Args:
+        predicted: Predicted labels.
+        truth: True labels.
+
+    Returns:
+        The mean over the labels present in `truth` (scikit-learn's) of
+        each label's recall, a ratio of the correct rows of the label to
+        its rows (`apportion`), and the mean of their influences.
+    """
+    correct = numpy.asarray(predicted) == numpy.asarray(truth)
+    return mean(
+        [
+            apportion(
+                (correct & (truth == label)).astype(float),
+                (truth == label).astype(float),
+            )
+            for label in numpy.unique(truth)
+        ]
+    )
+
+
+def edge(
+    interval: list[float],
+    estimate: float,
+    units: tuple[int, int | None],
+    level: float,
+    name: str,
+) -> list[float]:
+    """The exact interval of a sample sitting at a bound of its metric.
+
+    When every independent unit scores the metric's best (or worst) value,
+    every resample does too and the bootstrap gives a zero-width interval,
+    which covers nothing short of a perfect truth (C3 ranking mrr: 15
+    queries at MRR 1 in most trials, true MRR 0.993, covered 35 of 200).
+    Observing none of `K` units off the bound, the exact (Clopper-Pearson)
+    upper bound of the share of units off it is `1 - (tail)^(1/K)` at the
+    one-sided tail `(100 - level) / 200`, and a metric that is a mean of
+    unit values within `RANGES` moves from the bound by at most that share
+    times the range. For a metric that is not a mean of unit values (F1, a
+    ratio) the same share bounds the units that could move it, so the
+    width is a heuristic there, not exact.
+
+    Args:
+        interval: The bootstrap interval, low then high.
+        estimate: The full-sample metric.
+        units: Groups (else rows), and the rows per block of a series
+            (None otherwise); `K` is the groups or rows, or for a series
+            the blocks, `ceil(rows / block)`.
+        level: Two-sided confidence, in percent.
+        name: Metric name, whose `RANGES` entry gives the bounds.
+
+    Returns:
+        `interval` unless it has zero width at a finite bound of the
+        metric's range; then from that bound inward by `(1 -
+        tail^(1/K))` times the range.
+    """
+    floor, ceiling = RANGES.get(name, (-numpy.inf, numpy.inf))
+    low, high = interval
+    bounded = numpy.isfinite(floor) and numpy.isfinite(ceiling)
+    if low != high or not bounded or estimate not in (floor, ceiling):
+        return interval
+    count = units[0] if units[1] is None else -(-units[0] // units[1])
+    tail = (100 - level) / 200
+    width = (1 - tail ** (1 / max(count, 1))) * (ceiling - floor)
+    if estimate == ceiling:
+        return [float(ceiling - width), float(ceiling)]
+    return [float(floor), float(floor + width)]
 
 
 def separate(

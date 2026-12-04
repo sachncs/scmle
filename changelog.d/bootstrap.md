@@ -34,3 +34,35 @@
   an error a lower bound below 0; Qini, uplift at 30 and plug-in metrics
   have no fixed range and are not clipped. Not fixed: binary_rows f1_macro under row
   resampling covered 371 of 400 (0.9275) in the same pilot.
+* **The label metrics get a studentized bootstrap interval, and a zero-width interval at a metric's bound gets the exact zero-failure bound.**
+  Accuracy, balanced accuracy, F1 and macro F1, resampled by rows or
+  groups, now get the bootstrap-t interval that ROC AUC and RMSE have, with
+  a delta-method standard error clustered by unit (`resampling.harmonize`,
+  `average`, `match`, `balance`, `apportion`). The threshold is the
+  model's, fixed before the bootstrap, so given the cached labels each
+  metric is a smooth function of means (a mean, a ratio of means, means of
+  ratios) where the bootstrap-t is second-order accurate and the
+  percentile interval only first-order (Hall, 1988). Paired 400-trial C3
+  pilots (trials 0..399, not stored), percentile -> studentized:
+  binary_rows f1_macro 376 -> 383 (0.94 -> 0.9575, Clopper-Pearson 95
+  percent [0.933, 0.975]), f1 387 -> 387, accuracy 386 -> 388,
+  balanced_accuracy 378 -> 381; multiclass_rows f1_macro 374 -> 378,
+  accuracy 376 -> 378, balanced_accuracy 378 -> 378; binary_groups and
+  multiclass_groups 372..389 -> 377..389. At the planned 1,786 trials every
+  row-world label metric is nominal (1,686..1,713 covered, 0.944..0.959;
+  binary_rows f1_macro 1,704, family bounds [0.934, 0.970]). The earlier
+  pilot's 371 of 400 for binary_rows f1_macro did not reproduce on current
+  code (376 with the percentile interval). Smooth probability metrics (log
+  loss, PR AUC) keep the percentile interval.
+  A bootstrap whose every resample scores the metric's best or worst value
+  gave a zero-width interval: ranking mrr (15 queries, nearly all at
+  reciprocal rank 1, true MRR 0.993) covered 35 of 200. Such an interval is
+  now the exact zero-failure bound, `1 - 0.025^(1/K)` of the range for K
+  independent units (`resampling.edge`), which covered 200 of 200
+  (conservative). Breaking: `bootstrap.rank` and `bootstrap.square` moved
+  to `resampling`; `bootstrap.expose` takes the positive class.
+  Pilots of the not-yet-piloted surfaces, 200 trials each (percentile,
+  Clopper-Pearson 95 percent): survival td_auc 191 [0.916, 0.979]; ranking
+  ndcg 184 [0.873, 0.954], map 187, precision_at_10 183 [0.867, 0.950],
+  recall_at_10 182 [0.862, 0.946]; uplift qini 188, uplift_at_30 193;
+  multioutput r2_mean 188, mae_scaled 191.
