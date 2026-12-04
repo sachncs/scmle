@@ -390,7 +390,6 @@
 "scmle.models.images.records.Evaluation.macro_f1" = ["macro", "macro_f1"]  # stored key with no record-key rename yet (docs/RECORD_KEYS.md); renaming the attribute changes the written layout, so it waits for a migration step; the first candidate is the chosen word
 "scmle.models.images.records.Explanation.input_hash" = ["hash", "input"]  # stored as the nested key `digests.payload` (docs/RECORD_KEYS.md); one word needs the field moved into a nested part, a structural change
 "scmle.models.images.records.Package.schema_version" = ["version", "schema"]  # stored key `schema_version` kept its name on purpose (docs/RECORD_KEYS.md); the attribute follows it
-"scmle.models.survival.estimators.DiscreteTimeBoosting.predict_survival" = ["survival", "predict_survival"]  # the `predict_<output>` family (`predict`, `predict_proba`) called by duck typing across estimators, bundles and wrappers; one word breaks the family
 "scmle.models.survival.estimators.kaplan_meier" = ["meier", "kaplan"]  # Kaplan-Meier: two proper names; one loses the estimator
 "scmle.serving.modality.ModalityHttpServing" = ["Server", "Serving"]  # a parallel family in one module; the target needs a module split (phase6_seams 1.8)
 

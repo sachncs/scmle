@@ -614,7 +614,6 @@
 "scmle.api.project.Definition.time_as_feature" = ["feature", "time"]  # a flag about the time column (`time_column`); one word loses which column it is about
 "scmle.artifacts.bundle.intervals.Intervals.predict_interval" = ["interval", "predict_interval"]  # public bundle API in the scikit-learn `predict_<output>` convention (`predict`, `predict_proba`); one word breaks the family
 "scmle.artifacts.bundle.intervals.Intervals.predict_set" = ["predict", "set"]  # public bundle API in the scikit-learn `predict_<output>` convention (`predict`, `predict_proba`); one word breaks the family
-"scmle.artifacts.bundle.outputs.Outputs.predict_survival" = ["survival", "predict_survival"]  # public bundle API in the scikit-learn `predict_<output>` convention (`predict`, `predict_proba`); one word breaks the family
 "scmle.artifacts.store.Workspace.write_text" = ["text", "write_text"]  # the text twin of `write_json` (mapped to `write`); one word collides with it or loses the format
 "scmle.causal.identification.aipw.Estimate.nuisance_digest" = ["digest", "nuisance"]  # stored as the nested key `digests.nuisance` (docs/RECORD_KEYS.md); one word needs the field moved into a nested part, a structural change
 "scmle.causal.identification.aipw.effective_sample_size" = ["kish", "effective"]  # an eponym or abbreviation (`kish`) names the statistic, and no verb says which statistic it computes without a module split
@@ -827,10 +826,8 @@
 "scmle.preparation.resampling.ResamplingClassifier" = ["Resampled", "ResamplingClassifier"]  # `Resampler` is the base noun in the module; the two classifier wrappers need a module split, and `Resampled` is an adjective
 "scmle.preparation.strategies.features.IterativeImputation" = ["Iterative", "IterativeImputation"]  # `Imputation` is the base class in the module; `Iterative` is an adjective
 "scmle.preparation.strategies.rebalancing.PlainSmote" = ["Classic", "PlainSmote"]  # `Smote` is the base class in the module; the plain variant needs a qualifier or a module split, and `Classic` is an adjective
-"scmle.preparation.survival.EventAwareEstimator.predict_survival" = ["survival", "predict_survival"]  # the `predict_<output>` family (`predict`, `predict_proba`) called by duck typing across estimators, bundles and wrappers; one word breaks the family
 "scmle.preparation.synthesis.CopulaOverSampler" = ["Copula", "CopulaOverSampler"]  # a parallel family (`CopulaOverSampler`, `GeneratorOverSampler`) beside the `Copula` model; one word each needs a module split
 "scmle.preparation.weighting.Reweighter.event_column" = ["event", "event_column"]  # forwards the wrapped pipeline's attribute of the same name (`Blueprint.event_column`); it follows that stored key's rename
-"scmle.preparation.weighting.Reweighter.predict_survival" = ["survival", "predict_survival"]  # the `predict_<output>` family (`predict`, `predict_proba`) called by duck typing across estimators, bundles and wrappers; one word breaks the family
 "scmle.preparation.weighting.Reweighter.target_columns" = ["columns", "target"]  # forwards the wrapped pipeline's attribute of the same name (`Blueprint.target_columns`); it follows that stored key's rename
 "scmle.preparation.weighting.Reweighter.query_column" = ["query", "query_column"]  # forwards the wrapped ranking pipeline's `query_column`, which the ranking metrics read from either; one word breaks the forwarding
 "scmle.preparation.weighting.Reweighter.treatment_column" = ["treatment", "treatment_column"]  # forwards the wrapped pipeline's attribute of the same name (`Blueprint.treatment_column`); it follows that stored key's rename
