@@ -53,6 +53,9 @@ def basis(series: pandas.Series, knots: int = KNOTS) -> numpy.ndarray:
     numeric = pandas.api.types.is_numeric_dtype(
         series
     ) and not pandas.api.types.is_bool_dtype(series)
+    direct = spelled(series) if knots == KNOTS else None
+    if direct is not None:
+        return direct
     if numeric:
         values = series.to_numpy(dtype="float64")
         absent = numpy.isnan(values)
@@ -86,6 +89,73 @@ def basis(series: pandas.Series, knots: int = KNOTS) -> numpy.ndarray:
     if labels.nunique() <= leakage.MAX_LEVELS:
         return levels
     return numpy.hstack([levels, words(labels)])
+
+
+def indicators(words: Sequence[str], where: numpy.ndarray) -> numpy.ndarray:
+    """One indicator per level of a column, in the levels' sorted order.
+
+    What `basis` builds through the text when no level is pooled: one
+    column per distinct text, in sorted order. Built from each row's level
+    directly, without writing every row as text.
+
+    Args:
+        words: The distinct text of each level, all different.
+        where: Each row's level, an index into `words`.
+
+    Returns:
+        A float64 array of shape (n, levels).
+    """
+    rank = numpy.empty(len(words), dtype="int64")
+    rank[sorted(range(len(words)), key=words.__getitem__)] = numpy.arange(
+        len(words)
+    )
+    phi = numpy.zeros((len(where), len(words)))
+    phi[numpy.arange(len(where)), rank[where]] = 1.0
+    return phi
+
+
+def spelled(series: pandas.Series) -> numpy.ndarray | None:
+    """The indicators of a numeric column with few values, or of text.
+
+    A numeric column with at most `KNOTS` values gets one column per value
+    written as a float, and `<missing>` for a gap; a negative zero, whose
+    text differs from zero's, is left to `basis`. A text column whose
+    values are all strings, with no gap, gets one per value while there are
+    at most `leakage.MAX_LEVELS` of them. Either is what `basis` builds
+    through the text, since no level is pooled.
+
+    Args:
+        series: One candidate column (not a date).
+
+    Returns:
+        The indicators, or None when `basis` must build them itself.
+    """
+    numeric = pandas.api.types.is_numeric_dtype(
+        series
+    ) and not pandas.api.types.is_bool_dtype(series)
+    if numeric:
+        values = series.to_numpy(dtype="float64")
+        absent = numpy.isnan(values)
+        finite = values[~absent]
+        if numpy.any((finite == 0.0) & numpy.signbit(finite)):
+            return None
+        uniques, codes = numpy.unique(finite, return_inverse=True)
+        if len(uniques) > KNOTS:
+            return None
+        words = [str(float(value)) for value in uniques]
+        where = numpy.full(len(values), len(words), dtype="int64")
+        where[~absent] = codes
+        if absent.any():
+            words.append("<missing>")
+        return indicators(words, where)
+    if series.dtype != object and not isinstance(series.dtype, pandas.StringDtype):
+        return None
+    codes, uniques = pandas.factorize(series, use_na_sentinel=False)
+    if len(uniques) > leakage.MAX_LEVELS:
+        return None
+    if not all(isinstance(value, str) for value in uniques):
+        return None
+    return indicators(list(uniques), codes)
 
 
 def line(series: pandas.Series, knots: int = KNOTS) -> numpy.ndarray | None:

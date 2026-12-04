@@ -200,18 +200,31 @@ FIT_SECONDS: Mapping[str, float] = {
 # whose gaps carry the class. Each rate is the largest measured, raised by
 # a quarter for headroom, so every table is under the line:
 # * Proposing (`hypotheses.propose`: each column's observed skill, echo,
-#   missingness and purity) costs COLUMN_SECONDS per column plus
-#   WAY_SECONDS per column and class way (one-vs-rest above two classes):
-#   1.6-2.7 ms a column for two classes (Bioresponse highest), 5.0-7.3 ms
-#   for 6-10 classes (fabert highest), 11.3 ms for 20 (micro-mass) and
-#   16.8 ms for 26 (isolet); the line through Bioresponse and fabert,
-#   1.9 ms + 0.78 ms a way, is above every table, and a quarter more is
-#   2.4 ms + 0.97 ms. A regression column took 0.2-0.7 ms.
-# * Records (`records.encodings`): each column on the target's scale is
-#   grouped along every other column's order (`records.runs`), so the work
-#   is rows x candidate columns x orders, 1.0e-8 to 1.33e-8 s each
-#   (semeion highest; Bioresponse's 1,776 x 1,776 x 2,000 took 63 s), so
-#   RECORD_SECONDS is 1.7e-8.
+#   missingness and purity) costs WAY_SECONDS per fitted column and class
+#   way (one-vs-rest above two classes): the line through Bioresponse and
+#   fabert, 1.9 ms + 0.78 ms a way, is above every table, and a quarter
+#   more is 0.97 ms a way. The rest of a column's work was re-measured
+#   2026-12-04, after `fitting.basis` and `spelling.recode` stopped writing
+#   every row as text, with the fits and tie bounds left out (`reach`
+#   patched to cap every skill), on the 16 tables, breast cancer, titanic,
+#   credit-approval, vehicle, Internet-Advertisements, arcene and OpenML
+#   1457, by the kind of column (`planning.kinds`): a number, or a column
+#   of at most `leakage.MAX_LEVELS` levels, with no gap took 0.27-0.82 ms
+#   (fabert and APSFailure's one whole column highest), COLUMN_SECONDS
+#   1.1e-3; free text with no gap (titanic's name, ticket and home, whose
+#   words are read) 4.6 ms, TEXT_SECONDS 5.8e-3; a column with a gap,
+#   whose missingness is tested (`leakage.test`), 2.9-5.7 ms (titanic
+#   highest, APSFailure 2.9 ms), GAP_SECONDS 7.1e-3.
+# * Records (`records.encodings`): the orders are sorted once, rows x
+#   orders at 3.3e-8 (fabert) to 3.6e-8 s (Bioresponse) each,
+#   ORDER_SECONDS 4.5e-8; each candidate counts the orders its share is
+#   not bounded out of (`ordering.floor`, `records.assess`), rows x orders
+#   at 1.13e-8 s each (Bioresponse: 314 million in 3.6 s, where every
+#   order sorted for every candidate took 63 s), RECORD_SECONDS 1.5e-8;
+#   and each candidate is tested on each outcome (`judge`), 8.6e-5 s a
+#   test (fabert: 5,369 tests), TEST_SECONDS 1.1e-4. On a small table
+#   (breast cancer, cpu_act) these parts take milliseconds, inside
+#   SCAN_SECONDS.
 # * Drawing (`permutation.draw`): each permutation drawn costs
 #   4.2e-8 to 4.7e-8 s a row whatever reads it (DRAW_SECONDS 5.9e-8), and
 #   each active statistic without a fit (missingness, purity, echo) reads
@@ -226,7 +239,13 @@ FIT_SECONDS: Mapping[str, float] = {
 # the table's shape before proposing anything (`planning.foresee`) and the
 # whole scan once its family is formed (`planning.reckon`), and declines a
 # scan that cannot fit with the reason recorded.
-COLUMN_SECONDS = 2.4e-3
+COLUMN_SECONDS = 1.1e-3
+
+
+TEXT_SECONDS = 5.8e-3
+
+
+GAP_SECONDS = 7.1e-3
 
 
 # A column's tie bound (`fitting.reach`, which lets `hypotheses.gauge` skip
@@ -239,9 +258,9 @@ COLUMN_SECONDS = 2.4e-3
 # s a row per class, and a quarter more, 4.8e-8 and 1.1e-8, is above every
 # measurement (500 rows with 50 classes, the most overhead per row, took
 # 2.9e-4 s against 3.0e-4 predicted). Columns that skip their fits spend
-# COLUMN_SECONDS (measured with every fit) and no WAY_SECONDS: OpenML 1457
-# (1,200 rows, 50 classes) proposed 1,000 of its sparse columns in 1.75 s,
-# 1.75 ms a column, 1,131 of its 1,136 skills capped.
+# their kind's rate and no WAY_SECONDS. A column out of the family
+# (`pairing.peak`) has no tie bound at all: OpenML 1457 (1,500 rows, 50
+# classes) leaves 8,873 of its 10,000 columns out and bounds the rest.
 TIE_SECONDS = 4.8e-8
 
 
@@ -251,7 +270,13 @@ TIE_WAY_SECONDS = 1.1e-8
 WAY_SECONDS = 9.7e-4
 
 
-RECORD_SECONDS = 1.7e-8
+RECORD_SECONDS = 1.5e-8
+
+
+ORDER_SECONDS = 4.5e-8
+
+
+TEST_SECONDS = 1.1e-4
 
 
 DRAW_SECONDS = 5.9e-8
@@ -405,26 +430,61 @@ def cost(
     )
 
 
-def prepare(columns: int, fitted: int, ways: int, cells: int) -> float:
+def prepare(
+    columns: tuple[int, int, int],
+    fitted: int,
+    ways: int,
+    records: tuple[int, int, int],
+) -> float:
     """Predicts an upper bound on the seconds before any permutation.
 
     Args:
-        columns: Candidate columns, each proposed.
+        columns: Candidate columns, each proposed, by kind: numbers with
+            no gap, any other column with no gap, and columns with a gap
+            (whose missingness is tested).
         fitted: Those whose skill is fitted, its tie bound above the skill
             ceiling (`hypotheses.gauge`); at most `columns`.
         ways: Classes of the target when more than two, else 1.
-        cells: Rows x candidate columns of the record test x orders each
-            is grouped along (`records.runs`).
+        records: The record test's work (`records.assess`): rows x orders
+            sorted once, rows x orders counted for every candidate, and
+            candidates x outcomes tested.
 
     Returns:
-        `columns x COLUMN_SECONDS + fitted x WAY_SECONDS x ways` plus
-        `RECORD_SECONDS x cells`.
+        Each kind of column times its rate (`COLUMN_SECONDS`,
+        `TEXT_SECONDS`, `GAP_SECONDS`), `fitted x WAY_SECONDS x ways`, and
+        each record part's rate times its count.
     """
+    plain, text, gaps = columns
+    ordered, counted, tests = records
     return (
-        columns * COLUMN_SECONDS
+        plain * COLUMN_SECONDS
+        + text * TEXT_SECONDS
+        + gaps * GAP_SECONDS
         + fitted * WAY_SECONDS * ways
-        + RECORD_SECONDS * cells
+        + ORDER_SECONDS * ordered
+        + RECORD_SECONDS * counted
+        + TEST_SECONDS * tests
     )
+
+
+def undercut(columns: int) -> float:
+    """Bounds from below what `planning.foresee` predicts from a shape.
+
+    A caller that sees only how many columns the scan gets (the profiler's
+    price of a run) may assume no less than this, whatever the columns
+    hold: each column is proposed at least at the cheapest kind's rate,
+    while a column may leave the family (`pairing.peak`) and so be neither
+    fitted (`WAY_SECONDS`) nor bounded (`tying`), and the record test may
+    count nothing. A shape whose `undercut` is over the screen's share
+    therefore surely declines before proposing.
+
+    Args:
+        columns: Candidate columns the scan gets.
+
+    Returns:
+        `SCAN_SECONDS + columns x COLUMN_SECONDS`.
+    """
+    return SCAN_SECONDS + columns * COLUMN_SECONDS
 
 
 def tying(rows: int, columns: int, classes: int) -> float:

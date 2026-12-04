@@ -33,6 +33,7 @@ from scipy import special
 from scipy import stats
 
 from scmle.assurance.admissibility import leakage
+from scmle.assurance.admissibility.screen import ordering
 from scmle.assurance.admissibility.screen.fitting import Problem
 from scmle.assurance.admissibility.screen.hypotheses import Pending
 from scmle.assurance.admissibility.screen.report import Finding
@@ -44,6 +45,7 @@ from scmle.assurance.admissibility.screen.settings import LATE
 from scmle.assurance.admissibility.screen.settings import MOMENTS
 from scmle.assurance.admissibility.screen.settings import OUTCOME
 from scmle.assurance.admissibility.screen.settings import ROWS
+from scmle.assurance.admissibility.screen.settings import TOLERANCE
 from scmle.assurance.detectors import certificates
 from scmle.contracts import errors
 from scmle.data.validation import dates
@@ -58,12 +60,6 @@ PAIR = 2
 # A fixed number of rows (`n`) makes the counts binomial, which multiplies
 # the bound by `(n - 1) / (n - 2)`.
 SCHWARZ = 1.5
-
-
-# Orders sorted together by `runs`: one array of this many orders by the
-# rows (at 2,000 rows, 256 orders hold 4 MB per int64 array), so the sorts
-# run in numpy rather than one Python call per order, in bounded memory.
-SORTS = 256
 
 
 # Most rows whose codes (each below the row count) fit 16 bits, which numpy
@@ -116,7 +112,11 @@ def keys(
 
 
 def runs(
-    values: numpy.ndarray, orders: Sequence[numpy.ndarray] | numpy.ndarray
+    values: numpy.ndarray,
+    orders: Sequence[numpy.ndarray] | numpy.ndarray,
+    blocks: numpy.ndarray | None = None,
+    sorts: numpy.ndarray | None = None,
+    skip: int | None = None,
 ) -> numpy.ndarray | None:
     """Groups the rows into runs of one value along the most telling order.
 
@@ -127,45 +127,51 @@ def runs(
     value a neighbour differs with chance `1 - sum p_v^2` (`p_v` the share
     of level `v`), the share expected. The order with the smallest share
     below that is used; rows tied on the key are ordered by the value, so a
-    bin cut through tied keys stays whole. The choice reads no outcome, so
-    the test on the groups stays valid.
+    bin cut through tied keys stays whole. An order whose share is bounded
+    at or above the expected one from its counts alone (`ordering.floor`)
+    is not counted, and the others are counted exactly from one table of
+    (key, value) counts (`ordering.shares`), so the choice is the one a
+    sort along every order gives. The choice reads no outcome, so the test
+    on the groups stays valid.
 
     Args:
         values: The column, as numbers.
-        orders: Sort keys from `keys` (a list, or stacked one per row),
-            without the column's own.
+        orders: Sort keys from `keys` (a list, or stacked one per row).
+        blocks: An upper bound on each order's codes, plus one (from all
+            rows when the column has gaps); None reads it from `orders`.
+        sorts: Each order's rows in key order (`ordering.arrange`), shared
+            by the columns; None sorts the orders counted here.
+        skip: The position of an order left out (the column's own), or
+            None to read every order.
 
     Returns:
         A group label per row; None when no order is below the expected
         share.
     """
     codes, levels = pandas.factorize(values)
-    shares = numpy.bincount(codes, minlength=len(levels)) / len(values)
-    best = 1.0 - float((shares**2).sum())
-    # Sorting the rows by value, then stably by the key, orders them as
-    # `lexsort((values, key))` does; codes below 2**16 sort by radix.
+    share = numpy.bincount(codes, minlength=len(levels)) / len(values)
+    best = 1.0 - float((share**2).sum())
+    stacked = numpy.asarray(orders)
+    if len(stacked) == 0:
+        return None
+    if blocks is None:
+        blocks = stacked.max(axis=1).astype("int64") + 1
+    near = ordering.floor(len(levels), blocks, len(values))
+    allowed = near < best + TOLERANCE
+    if skip is not None:
+        allowed[skip] = False
+    kept = numpy.flatnonzero(allowed)
+    if len(kept) == 0:
+        return None
     ranks = pandas.factorize(values, sort=True)[0]
-    first = numpy.argsort(ranks, kind="stable")
-    ranked = ranks[first].astype(narrow(len(values)))
-    labels = None
-    for start in range(0, len(orders), SORTS):
-        keys = numpy.asarray(orders[start : start + SORTS])
-        keys = keys.astype(narrow(len(values)), copy=False)[:, first]
-        then = numpy.argsort(keys, axis=1, kind="stable")
-        held = ranked[then]
-        changed = held[:, 1:] != held[:, :-1]
-        moved = numpy.take_along_axis(keys, then, axis=1)
-        moved = moved[:, 1:] != moved[:, :-1]
-        found = (numpy.count_nonzero(changed, axis=1) + 1) / (
-            numpy.count_nonzero(changed | moved, axis=1) + 1
-        )
-        index = int(numpy.argmin(found))
-        if found[index] < best:
-            best = float(found[index])
-            steps = numpy.concatenate(([True], changed[index]))
-            labels = numpy.empty(len(values), dtype="int64")
-            labels[first[then[index]]] = numpy.cumsum(steps) - 1
-    return labels
+    rows = None if sorts is None else sorts[kept]
+    found = ordering.shares(
+        ranks, len(levels), stacked[kept], blocks[kept], rows
+    )
+    index = int(numpy.argmin(found))
+    if found[index] >= best:
+        return None
+    return ordering.label(ranks, stacked[kept[index]])
 
 
 def narrow(rows: int) -> str:
@@ -259,21 +265,61 @@ def encodings(
     orders = numpy.empty((0, len(frame)), narrow(len(frame)))
     if chosen:
         orders = numpy.stack(keys(frame, names)).astype(narrow(len(frame)))
+    blocks = orders.max(axis=1).astype("int64") + 1 if len(frame) else None
+    sorts = ordering.arrange(orders)
     found = []
     for index in chosen:
         values = numbers(frame[names[index]])
         held = ~numpy.isnan(values)
         rows = orders if held.all() else orders[:, held]
+        ranked = sorts if held.all() else ordering.restrict(sorts, held)
         found.extend(
             judge(
                 str(names[index]),
                 values[held],
-                groupings(values[held], rows, index),
+                groupings(values[held], rows, index, blocks, ranked),
                 [t[held] for t in targets],
                 cfg,
             )
         )
     return found
+
+
+def assess(
+    frame: pandas.DataFrame, names: Sequence[Hashable], problem: Problem
+) -> tuple[int, int, int]:
+    """Counts the work of `encodings` from the columns, never the outcome.
+
+    Args:
+        frame: The chosen rows.
+        names: Candidate columns.
+        problem: The encoded target (its range picks the candidates).
+
+    Returns:
+        The rows times the orders sorted once (`keys` and
+        `ordering.arrange`, none without a candidate); the rows times the
+        orders `runs` counts for every candidate (those whose share
+        `ordering.floor` does not rule out, its own left out); and the
+        candidates times the outcomes each is tested on (`judge`).
+    """
+    chosen = candidates(frame, names, problem)
+    if not chosen:
+        return 0, 0, 0
+    orders = keys(frame, names)
+    blocks = numpy.array([int(o.max()) + 1 if len(o) else 0 for o in orders])
+    counted = 0
+    for index in chosen:
+        values = numbers(frame[names[index]])
+        values = values[~numpy.isnan(values)]
+        codes, levels = pandas.factorize(values)
+        share = numpy.bincount(codes, minlength=len(levels)) / len(values)
+        best = 1.0 - float((share**2).sum())
+        near = ordering.floor(len(levels), blocks, len(values))
+        allowed = near < best + TOLERANCE
+        allowed[index] = False
+        counted += int(numpy.count_nonzero(allowed)) * len(values)
+    tests = len(chosen) * len(outcomes(problem))
+    return len(frame) * len(orders), counted, tests
 
 
 def numbers(series: pandas.Series) -> numpy.ndarray:
@@ -336,6 +382,8 @@ def groupings(
     values: numpy.ndarray,
     orders: Sequence[numpy.ndarray] | numpy.ndarray,
     index: int,
+    blocks: numpy.ndarray | None = None,
+    sorts: numpy.ndarray | None = None,
 ) -> list[numpy.ndarray]:
     """The groupings one column is tested on, read from the columns alone.
 
@@ -343,13 +391,17 @@ def groupings(
         values: The column, as numbers.
         orders: Sort keys from `keys` (a list, or stacked one per row).
         index: The column's own key, left out of `runs`.
+        blocks: An upper bound on each order's codes, plus one; None reads
+            it from `orders`.
+        sorts: Each order's rows in key order (`ordering.arrange`); None
+            sorts them in `runs`.
 
     Returns:
         The value's own levels (an encoding of a category no other column
         holds), then its runs along the most telling order, when one is.
     """
     found = [pandas.factorize(values)[0]]
-    labels = runs(values, numpy.delete(numpy.asarray(orders), index, axis=0))
+    labels = runs(values, orders, blocks, sorts, index)
     return found if labels is None else [*found, labels]
 
 

@@ -17,12 +17,15 @@ from scmle.assurance.admissibility.screen.fitting import encode
 from scmle.assurance.admissibility.screen.fitting import enough
 from scmle.assurance.admissibility.screen.fitting import Problem
 from scmle.assurance.admissibility.screen.fitting import reach
+from scmle.assurance.admissibility.screen.hypotheses import members
 from scmle.assurance.admissibility.screen.hypotheses import Pending
 from scmle.assurance.admissibility.screen.hypotheses import propose
 from scmle.assurance.admissibility.screen.hypotheses import sift
 from scmle.assurance.admissibility.screen.hypotheses import tested
 from scmle.assurance.admissibility.screen.permutation import resamples
-from scmle.assurance.admissibility.screen.records import candidates
+from scmle.assurance.admissibility.screen.pairing import peak
+from scmle.assurance.admissibility.screen.pairing import survey
+from scmle.assurance.admissibility.screen.records import assess
 from scmle.assurance.admissibility.screen.records import duplication
 from scmle.assurance.admissibility.screen.records import encodings
 from scmle.assurance.admissibility.screen.report import exceed
@@ -484,7 +487,8 @@ def bound(rows: int, columns: int, classes: int) -> float:
         live = (HYPOTHESES - 1) * width
         levels = max(classes, leakage.TARGET_BINS)
         ties = tying(seen, width, classes) if task != "regression" else 0.0
-        total += ties + prepare(width, width, split, seen * width * width)
+        cells = (seen * width, seen * width * width, width * levels)
+        total += ties + prepare((0, 0, width), width, split, cells)
         total += cost(
             task,
             seen,
@@ -555,12 +559,15 @@ def foresee(
 ) -> float | None:
     """Predicts the seconds of a scan before its first statistic.
 
-    Read from the table's shape (`prepare`) and each column's tie bound
-    (`fitting.reach`), cheap arithmetic on counts: proposing every column,
-    fitting the skill of those whose bound passes the skill ceiling, and
-    the target-mean test, the work a scan does whatever its permutations,
-    so a scan that cannot fit is declined before any of it. The bounds are
-    charged twice (`tying`), here and again when the scan proposes.
+    Read from the table's shape (`prepare`), each column's bound under
+    every pairing (`pairing.peak`) and, for those it does not leave out of
+    the family, its tie bound (`fitting.reach`), cheap arithmetic on
+    counts: proposing every column, fitting the skill of those whose tie
+    bound passes the skill ceiling, and the target-mean test with the
+    orders it counts (`records.assess`), the work a scan does whatever its
+    permutations, so a scan that cannot fit is declined before any of it.
+    The tie bounds are charged twice (`tying`), here and again when the
+    scan proposes.
 
     Args:
         frame: Rows to screen, with the target.
@@ -580,12 +587,41 @@ def foresee(
     if found is None:
         return None
     sample, problem = found[0], found[3]
-    cells = len(sample) * len(candidates(sample, names, problem)) * len(names)
-    fitted = sum(1 for n in names if not reach(sample[n], problem) <= cfg.skill)
-    ties = 2 * tying(len(sample), bounded(problem, names), problem.classes)
-    return (
-        SCAN_SECONDS + ties + prepare(len(names), fitted, ways(problem), cells)
-    )
+    cells = assess(sample, names, problem)
+    orbit = survey(problem)
+    reached = [n for n in names if peak(sample[n], problem, orbit) > cfg.skill]
+    fitted = sum(1 for n in reached if not reach(sample[n], problem) <= cfg.skill)
+    ties = 2 * tying(len(sample), bounded(problem, reached), problem.classes)
+    work = prepare(kinds(sample, names), fitted, ways(problem), cells)
+    return SCAN_SECONDS + ties + work
+
+
+def kinds(
+    frame: pandas.DataFrame, names: Sequence[Hashable]
+) -> tuple[int, int, int]:
+    """Counts the candidate columns by the work proposing them takes.
+
+    Args:
+        frame: The chosen rows.
+        names: Candidate columns.
+
+    Returns:
+        Numbers (a date counts as one) and columns of at most
+        `leakage.MAX_LEVELS` levels, with no gap; other columns (free text,
+        whose words `fitting.basis` reads) with no gap; and columns with a
+        gap, on these rows.
+    """
+    gaps = plain = 0
+    for name in names:
+        series = frame[name]
+        dated = pandas.api.types.is_datetime64_any_dtype(series)
+        numeric = pandas.api.types.is_numeric_dtype(series)
+        numeric = dated or (numeric and not pandas.api.types.is_bool_dtype(series))
+        if series.isna().any():
+            gaps += 1
+        elif numeric or series.nunique() <= leakage.MAX_LEVELS:
+            plain += 1
+    return plain, len(names) - plain - gaps, gaps
 
 
 def bounded(problem: Problem, names: Sequence[Hashable]) -> int:
@@ -602,38 +638,38 @@ def ahead(
     """Predicts the seconds of a proposed scan before any permutation.
 
     Args:
-        pending: The family.
+        pending: The family, with the designs out of it.
         problem: The encoded outcome.
         frame: The chosen rows.
         names: Candidate columns.
 
     Returns:
-        The tie bounds (`tying`), proposing and records (`prepare`).
+        The tie bounds (`tying`) of the columns in the family, proposing
+        and records (`prepare`).
     """
-    cells = len(frame) * len(candidates(frame, names, problem)) * len(names)
-    fitted = uncapped(pending, names)
-    return prepare(len(names), fitted, ways(problem), cells) + tying(
-        len(frame), bounded(problem, names), problem.classes
-    )
+    cells = assess(frame, names, problem)
+    left = {h.feature for h in pending if h.outside and len(h.columns) == 1}
+    reached = [n for n in names if str(n) not in left]
+    found = kinds(frame, names)
+    work = prepare(found, uncapped(pending), ways(problem), cells)
+    return work + tying(len(frame), bounded(problem, reached), problem.classes)
 
 
-def uncapped(pending: Sequence[Pending], names: Sequence[Hashable]) -> int:
-    """Candidate columns whose skill is fitted: all but the capped ones.
+def uncapped(pending: Sequence[Pending]) -> int:
+    """Candidate columns whose skill is fitted: those neither capped nor out.
 
     Args:
-        pending: The family.
-        names: Candidate columns.
+        pending: The family, with the designs out of it.
 
     Returns:
-        How many of `names` have no capped single-column skill hypothesis
-        (`hypotheses.gauge`).
+        How many single-column skill hypotheses are fitted
+        (`hypotheses.gauge`), not capped by their tie bound.
     """
-    capped = {
-        h.feature
+    return sum(
+        1
         for h in pending
-        if h.mechanism == SKILL and h.capped and len(h.columns) == 1
-    }
-    return len(names) - len(capped)
+        if h.mechanism == SKILL and not h.capped and len(h.columns) == 1
+    )
 
 
 def ways(problem: Problem) -> int:
@@ -663,7 +699,7 @@ def reckon(
         bounds (`cost`).
     """
     alpha = budget.exact(cfg.alpha, "alpha")
-    family = len(pending)
+    family = len(members(pending))
     total = max(cfg.permutations, resamples(family, alpha))
     live = [h for h in pending if h.statistic is not None and h.active]
     skill = sum(1 for h in live if h.mechanism == SKILL)

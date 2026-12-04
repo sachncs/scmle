@@ -64,7 +64,14 @@ Procedure, for every candidate column `j` (the family has `m` members):
    positive and a negative row of one value in one fold can only tie), and
    a column bounded at or below the skill ceiling is not fitted at all; it
    enters the step as `sift` would leave it, so a wide table of sparse
-   columns with many classes is proposed within its time share.
+   columns with many classes is proposed within its time share. Before
+   that, a column whose skill is bounded at or below the ceiling under
+   every pairing with the outcome (`pairing.peak`, read from the column,
+   the folds and the class counts, which no permutation changes) is left
+   out of the family: the family is then chosen before the pairing is
+   seen, so the permutation p-values of its members stay exact and the
+   step keeps its level over them, while a smaller `m` needs fewer
+   permutations (Internet-Advertisements: 28 of 1,558 columns stay).
 4. Suspect. A column is a *suspect* only when its test is rejected by step 3
    AND the one-sided lower confidence bound of its effect size is above the
    pre-registered ceiling (`skill_ceiling` or `association_ceiling`). The
@@ -155,6 +162,7 @@ from scmle.assurance.admissibility.screen.hypotheses import forecast
 from scmle.assurance.admissibility.screen.hypotheses import gauge
 from scmle.assurance.admissibility.screen.hypotheses import hedge
 from scmle.assurance.admissibility.screen.hypotheses import hypothesize
+from scmle.assurance.admissibility.screen.hypotheses import members
 from scmle.assurance.admissibility.screen.hypotheses import Pending
 from scmle.assurance.admissibility.screen.hypotheses import propose
 from scmle.assurance.admissibility.screen.hypotheses import reflect
@@ -189,6 +197,7 @@ from scmle.assurance.admissibility.screen.report import exceed
 from scmle.assurance.admissibility.screen.report import faint
 from scmle.assurance.admissibility.screen.report import Finding
 from scmle.assurance.admissibility.screen.report import halt
+from scmle.assurance.admissibility.screen.report import omit
 from scmle.assurance.admissibility.screen.report import pose
 from scmle.assurance.admissibility.screen.report import Screen
 from scmle.assurance.admissibility.screen.report import tally
@@ -238,6 +247,7 @@ from scmle.assurance.admissibility.screen.settings import Statistic
 from scmle.assurance.admissibility.screen.settings import STORE_PATH
 from scmle.assurance.admissibility.screen.settings import TIME_BLOCKS
 from scmle.assurance.admissibility.screen.settings import TOLERANCE
+from scmle.assurance.admissibility.screen.settings import undercut
 from scmle.assurance.admissibility.screen.settings import WAY_SECONDS
 from scmle.assurance.admissibility.screen.settings import WORD
 from scmle.assurance.admissibility.screen.settings import WORDS
@@ -359,6 +369,7 @@ __all__ = [
     "temper",
     "tested",
     "throttle",
+    "undercut",
     "words",
 ]
 
@@ -662,7 +673,7 @@ def scan(
     )
     pending = found[0] + encodings(frame, names, problem, cfg)
     pending += list(extra) if pending else []
-    family, notes = len(pending), found[1]
+    family, notes = len(members(pending)), found[1]
     if family == 0:
         return abstain(
             cfg, gates, n, "screen not run: no column could be tested", names
@@ -691,7 +702,7 @@ def scan(
     findings = conclude(
         pending, plan, problem, frame, labels, cfg, groups, gates, apart
     )
-    notes = (*notes, *settled, *faint(n, cfg))
+    notes = (*notes, *omit(pending), *settled, *faint(n, cfg))
     report = Screen(
         tuple(findings), n, family, total, cfg.alpha, gates, caps(cfg), notes
     )

@@ -147,9 +147,17 @@ def test_proposing_and_records_are_priced_from_the_shape_alone():
     )
     # No column's tie bound passes the ceiling, so none is fitted; the
     # bounds are charged twice, in `foresee` and again when proposing.
+    # Three even levels along three-level orders: the share expected along
+    # an unrelated order (2/3) is above every order's floor (3/5, or less
+    # along the row order), so each candidate counts the 299 orders of the
+    # others and the row order.
     proposing = 300 * screen.COLUMN_SECONDS
     ties = 2 * settings.tying(2000, 300, 2)
-    records_part = screen.RECORD_SECONDS * 2000 * 300 * 300
+    records_part = (
+        settings.ORDER_SECONDS * 2000 * 301
+        + screen.RECORD_SECONDS * 2000 * 300 * 300
+        + settings.TEST_SECONDS * 300 * 2
+    )
     assert before == pytest.approx(
         screen.SCAN_SECONDS + ties + proposing + records_part
     )
@@ -168,11 +176,12 @@ def test_a_wide_table_is_declined_before_proposing_with_the_reason(monkeypatch):
     monkeypatch.setattr(screen, "propose", refuse)
     frame = ternary()
     names = [c for c in frame.columns if c != "y"]
+    # Predicted about 4.2 s (records 2.8 s of it), over a 3.0 s share.
     report = screen.vet(
-        frame, "y", "classification", names, 0, time_budget_seconds=30
+        frame, "y", "classification", names, 0, time_budget_seconds=20
     )
     assert report.unchecked == tuple(names)
-    assert "work limit for a 30 s time budget" in report.warning
+    assert "work limit for a 20 s time budget" in report.warning
     assert report.notes[0].startswith("proposing the hypotheses of 300 columns")
     assert report.notes[-1] == "probe not run: the screen itself did not run"
 

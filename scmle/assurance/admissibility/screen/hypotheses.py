@@ -29,6 +29,9 @@ from scmle.assurance.admissibility.screen.fitting import Problem
 from scmle.assurance.admissibility.screen.fitting import quantify
 from scmle.assurance.admissibility.screen.fitting import reach
 from scmle.assurance.admissibility.screen.fitting import temper
+from scmle.assurance.admissibility.screen.pairing import Orbit
+from scmle.assurance.admissibility.screen.pairing import peak
+from scmle.assurance.admissibility.screen.pairing import survey
 from scmle.assurance.admissibility.screen.settings import BINARY_CLASSES
 from scmle.assurance.admissibility.screen.settings import DUPLICATION
 from scmle.assurance.admissibility.screen.settings import ECHO
@@ -39,6 +42,8 @@ from scmle.assurance.admissibility.screen.settings import NATURAL
 from scmle.assurance.admissibility.screen.settings import PURITY
 from scmle.assurance.admissibility.screen.settings import SKILL
 from scmle.assurance.admissibility.screen.settings import Statistic
+from scmle.assurance.admissibility.screen.spelling import recode
+from scmle.assurance.admissibility.screen.spelling import write
 from scmle.runtime import randomness
 
 
@@ -67,6 +72,9 @@ class Pending:
         capped: Whether `observed` is only the tie bound of a skill
             (`fitting.reach`) at or below its ceiling, so nothing was fitted
             and the hypothesis cannot be a suspect.
+        outside: Whether it is out of the family: a skill bounded at or
+            below its ceiling under every pairing (`pairing.peak`), kept
+            only as part of the rest of its table (`rival`).
     """
 
     feature: str
@@ -82,6 +90,7 @@ class Pending:
     columns: tuple[str, ...] = ()
     bound: float | None = None
     capped: bool = False
+    outside: bool = False
 
 
 def spell(values: pandas.Series) -> pandas.Series:
@@ -91,17 +100,9 @@ def spell(values: pandas.Series) -> pandas.Series:
         values: A column or the target.
 
     Returns:
-        One string per value, so the label 1 and the value 1.0 read alike.
+        One string per value (`write`), so the label 1 and the value 1.0
+        read alike.
     """
-
-    def write(value: Any) -> str:
-        if (
-            isinstance(value, float | numpy.floating)
-            and float(value).is_integer()
-        ):
-            return str(int(value))
-        return str(value)
-
     return values.map(write)
 
 
@@ -144,9 +145,9 @@ def forecast(
         column cannot echo the target above `ceiling`.
     """
     if problem.task == "classification":
-        labels = pandas.Series(pandas.factorize(outcome, sort=True)[1])
-        lookup = {text: code for code, text in enumerate(spell(labels))}
-        codes = spell(series).map(lookup).fillna(-1).to_numpy("int64")
+        labels = pandas.factorize(outcome, sort=True)[1]
+        lookup = {write(label): code for code, label in enumerate(labels)}
+        codes = recode(series, lookup)
         spelled = numpy.bincount(codes[codes >= 0], minlength=len(labels))
         held = numpy.bincount(problem.y, minlength=len(labels))
         reach = float(numpy.minimum(spelled, held).sum()) / len(codes)
@@ -296,8 +297,13 @@ def rate(
     problem: Problem,
     ceiling: float,
     columns: tuple[str, ...] = (),
+    orbit: Orbit | None = None,
 ) -> list[Pending]:
     """Builds the skill hypothesis of one column, capped by its tie bound.
+
+    A skill bounded at or below the ceiling under every pairing with the
+    outcome (`pairing.peak`) is left out of the family, chosen so before
+    the pairing is seen; it keeps its design for the rest of its table.
 
     Args:
         name: Column or pair name.
@@ -305,12 +311,37 @@ def rate(
         problem: The encoded target.
         ceiling: The skill ceiling.
         columns: The columns it reads; `(name,)` when empty.
+        orbit: What every pairing keeps (`pairing.survey`); None forms
+            every hypothesis in the family.
 
     Returns:
-        What `gauge` returns for its basis and its bound (`fitting.reach`).
+        What `gauge` returns for its basis and its bound (`fitting.reach`),
+        or the design out of the family (`Pending.outside`).
     """
+    phi = basis(series)
+    top = math.inf if orbit is None else peak(series, problem, orbit)
+    if top <= ceiling and phi.shape[1] > 1:
+        aside = Pending(
+            name,
+            SKILL,
+            top,
+            None,
+            binned=False,
+            p_value=1.0,
+            active=False,
+            data=phi,
+            columns=columns or (name,),
+            capped=True,
+            outside=True,
+        )
+        return [aside]
     most = reach(series, problem)
-    return gauge(name, basis(series), problem, columns, most, ceiling)
+    return gauge(name, phi, problem, columns, most, ceiling)
+
+
+def members(pending: Sequence[Pending]) -> list[Pending]:
+    """The hypotheses of the family: all but those left out of it."""
+    return [h for h in pending if not h.outside]
 
 
 def propose(
@@ -329,9 +360,8 @@ def propose(
     Per column: skill, record purity and missingness (`hypothesize`) and
     echo (`forecast`); then the joint skill of each pair of two-level
     columns, while there are no more pairs than candidate columns. A skill
-    whose tie bound (`fitting.reach`) is at or below the skill ceiling is
-    not fitted (`gauge`), which keeps a wide table of sparse columns with
-    many classes inside its time share.
+    bounded at or below the ceiling under every pairing is out of the
+    family (`rate`); one whose tie bound is is not fitted (`gauge`).
 
     Args:
         frame: The chosen rows, including the target.
@@ -349,10 +379,11 @@ def propose(
     """
     ceiling = caps(cfg)[ECHO]
     skill = caps(cfg)[SKILL]
+    orbit = survey(problem)
     pending: list[Pending] = []
     for name in names:
         series = frame[name]
-        pending.extend(rate(str(name), series, problem, skill))
+        pending.extend(rate(str(name), series, problem, skill, (), orbit))
         pending.extend(
             hypothesize(
                 str(name),
@@ -390,7 +421,7 @@ def propose(
     for first, second in found:
         joint = frame[first].astype(str) + " & " + frame[second].astype(str)
         both = (str(first), str(second))
-        pending.extend(rate(pair(*both), joint, problem, skill, both))
+        pending.extend(rate(pair(*both), joint, problem, skill, both, orbit))
     return pending, ()
 
 
@@ -588,7 +619,7 @@ def tested(
     """
     listed = {str(n) for n in names}
     return tuple(
-        dict.fromkeys(h.feature for h in pending if h.feature in listed)
+        dict.fromkeys(h.feature for h in members(pending) if h.feature in listed)
     )
 
 

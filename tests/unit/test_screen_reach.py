@@ -121,9 +121,10 @@ def test_wide_sparse_multiclass_table_fits_its_share() -> None:
     limit = settings.share(1800.0)
     # Fitting every column's skill for each of the 50 classes would not fit,
     # nor would grouping the 0/1 columns along every other column's order.
-    assert settings.prepare(len(names), len(names), 50, 0) > limit
+    whole = (len(names), 0, 0)
+    assert settings.prepare(whole, len(names), 50, (0, 0, 0)) > limit
     flags = 1000 * (len(names) // 2) * len(names)
-    assert settings.prepare(len(names), 0, 50, flags) > limit
+    assert settings.prepare(whole, 0, 50, (0, flags, 0)) > limit
     declined = planning.admit(
         frame, "author", "classification", cfg, names, None, None, limit
     )

@@ -7,6 +7,7 @@ import math
 import numpy
 
 from scmle.assurance.admissibility.screen.fitting import permute
+from scmle.assurance.admissibility.screen.hypotheses import members
 from scmle.assurance.admissibility.screen.hypotheses import Pending
 from scmle.assurance.admissibility.screen.settings import BATCH
 from scmle.assurance.admissibility.screen.settings import TOLERANCE
@@ -60,7 +61,7 @@ def draw(
         alpha: Level of the Benjamini-Yekutieli step.
         seed: Run seed of the permutation streams.
     """
-    family = len(pending)
+    family = len(members(pending))
     ceiling = alpha / multiplicity.harmonics(family)
     live = [h for h in pending if h.statistic is not None]
     done = 0

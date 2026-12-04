@@ -20,6 +20,7 @@ from scmle.assurance.admissibility.screen.hypotheses import caps
 from scmle.assurance.admissibility.screen.hypotheses import floor
 from scmle.assurance.admissibility.screen.hypotheses import Pending
 from scmle.assurance.admissibility.screen.hypotheses import reading
+from scmle.assurance.admissibility.screen.hypotheses import members
 from scmle.assurance.admissibility.screen.hypotheses import rival
 from scmle.assurance.admissibility.screen.settings import allowance
 from scmle.assurance.admissibility.screen.settings import BINARY_CLASSES
@@ -510,23 +511,26 @@ def conclude(
         apart: Columns left out of every other column's rest.
 
     Returns:
-        One finding per hypothesis, in order. A hypothesis that stopped
+        One finding per hypothesis of the family (`hypotheses.members`),
+        in order; one out of it serves only the rest of a skill
+        hypothesis's table (`rival`). A hypothesis that stopped
         early keeps its estimated p-value and an adjusted p-value of 1. A
         capped skill (`Pending.capped`) reports its tie bound as `cap` and
         a NaN statistic, since nothing was fitted.
     """
     total, alpha = plan
+    family = members(pending)
     ps = [
         h.p_value if h.p_value is not None else (h.exceed + 1) / (h.drawn + 1)
-        for h in pending
+        for h in family
     ]
-    complete = [h.statistic is None or h.drawn == total for h in pending]
+    complete = [h.statistic is None or h.drawn == total for h in family]
     used = [p if done else 1.0 for p, done in zip(ps, complete, strict=True)]
     adjustment = multiplicity.adjust(
         used, scmle.assurance.ledger.budget.Correction.BY, alpha
     )
     findings = []
-    for k, h in enumerate(pending):
+    for k, h in enumerate(family):
         significant = adjustment.rejected[k]
         bound: float | None = None
         suspect = False
@@ -643,6 +647,27 @@ def settle(
             h.active = False
             stopped.append(h.feature)
     return tuple(stopped)
+
+
+def omit(pending: Sequence[Pending]) -> tuple[str, ...]:
+    """States how many columns were left out of the family, and why.
+
+    Args:
+        pending: The hypotheses, with the designs out of the family.
+
+    Returns:
+        One note when a column's skill was left out (`pairing.peak`), none
+        otherwise.
+    """
+    count = sum(1 for h in pending if h.outside and len(h.columns) == 1)
+    if not count:
+        return ()
+    note = (
+        f"{count} columns cannot pass the skill ceiling under any pairing "
+        "with the target and raise no skill hypothesis; none of them can "
+        "be a skill suspect"
+    )
+    return (note,)
 
 
 def faint(rows: int, cfg: leakage.Config) -> tuple[str, ...]:
