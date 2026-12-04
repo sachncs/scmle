@@ -9,6 +9,7 @@ from benchmarks.evidence import coverage
 from benchmarks.evidence import faults
 from benchmarks.evidence import guarantees
 from benchmarks.evidence import mutation
+from benchmarks.evidence import snippets
 from scmle.contracts import errors
 
 
@@ -48,13 +49,25 @@ def test_every_clause_of_the_plan_is_listed():
 
 
 def test_a_measured_clause_cannot_pass_a_claim_alone(monkeypatch):
-    monkeypatch.setattr(guarantees, "summary", lambda: ("all linked", "pass"))
-    monkeypatch.setattr(coverage, "summary", lambda: ("covered", "pass"))
+    # C12's three clauses are all measured: both guarantees clauses pass
+    # here and the snippet run is missing, so C12 must stay unmeasured.
+    # C3 keeps a pending clause, which `Row.value` lists by criterion.
+    monkeypatch.setattr(
+        guarantees, "summary", lambda **options: ("all linked", "pass")
+    )
+    monkeypatch.setattr(
+        snippets, "summary", lambda **options: ("missing", "not measured")
+    )
+    monkeypatch.setattr(
+        coverage, "summary", lambda **options: ("covered", "pass")
+    )
     found = {r.claim.split()[0]: r for r in scorecard.rows()}
     assert found["C12"].verdict == "not measured"
     assert found["C3"].verdict == "not measured"
-    assert "not measured: " in found["C12"].value
-    monkeypatch.setattr(guarantees, "summary", lambda: ("1/2 linked", "fail"))
+    assert "not measured: " in found["C3"].value
+    monkeypatch.setattr(
+        guarantees, "summary", lambda **options: ("1/2 linked", "fail")
+    )
     found = {r.claim.split()[0]: r for r in scorecard.rows()}
     assert found["C12"].verdict == "fail"
 
