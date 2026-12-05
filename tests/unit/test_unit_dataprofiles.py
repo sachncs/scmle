@@ -254,7 +254,7 @@ def test_a_portrait_normalises_evidence_and_dumps_single_words():
 
 
 def test_blocking_findings_without_a_safe_disposition_hold_release():
-    # Enforces website/src/pages/docs/api.astro:306.
+    # Enforces website/src/pages/docs/api.astro:339.
     # Enforces website/src/pages/docs/data.astro:186.
     # Enforces website/src/pages/docs/extensions.astro:208.
     # Enforces website/src/pages/docs/modalities.astro:41.

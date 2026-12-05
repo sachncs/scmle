@@ -165,7 +165,40 @@ next_batch = connector.read(batch.checkpoint, limit=10_000)`}</code></pre>
   <p>Curated media reports include duplicate-content label conflicts as blocking risk evidence. That is intentionally stricter than merely counting labels: two source files can be different files but the same underlying image, audio bytes, or video bytes. Image curation also blocks sensitive EXIF metadata until a privacy reviewer records a disposition.</p>
 
   <h2>What is safe to depend on</h2>
-  <p>The supported top-level exports are <code>Project</code>, <code>Modality</code>, <code>Modeler</code>, <code>Predictor</code>, <code>Predictor</code>, <code>modality.Service</code>, <code>Decoder</code>, <code>RunResult</code>, <code>Bundle</code>, <code>load</code>, <code>predict</code>, <code>custom.register</code>, <code>custom.unregister</code>, and <code>metrics.register</code>. Internal modules under <code>scmle.pipeline</code>, <code>scmle.data</code>, and <code>scmle.models</code> may change until promoted into a documented contract.</p>
+  <p>The package root exports nothing but <code>__version__</code>. Every supported name is imported from the module that defines it, exactly as written below; this is the pinned surface that <code>scripts/check_api_compatibility.py</code> checks against the committed snapshot.</p>
+  <ul>
+    <li><code>from scmle.api.clustering import Segmentation, cluster, evaluate</code></li>
+    <li><code>from scmle.api.erasure import Deletion, Forgetting, Receipt, RetiredError, Retirement, Subject</code></li>
+    <li><code>from scmle.api.non_tabular import Modeler, Predictor, Scope</code></li>
+    <li><code>from scmle.api.predict import load, predict</code></li>
+    <li><code>from scmle.api.project import Curator, Modality, Project</code></li>
+    <li><code>from scmle.artifacts.results import Run</code></li>
+    <li><code>from scmle.api.sequential import Estimation</code></li>
+    <li><code>from scmle.artifacts.bundle import Bundle</code></li>
+    <li><code>from scmle.data.catalog import Catalog</code></li>
+    <li><code>from scmle.evaluation.longitudinal import Config, Estimand, Estimation, Estimator, Period</code></li>
+    <li><code>from scmle.evaluation.metrics import register</code></li>
+    <li><code>from scmle.models.forecast import Boosted, Forecaster, Panel, Seasonal, Smoothing</code></li>
+    <li><code>from scmle.evaluation.forecasting import Backtest, Score, backtest, contenders, origins, run, spacing</code></li>
+    <li><code>from scmle.data.splitting.splitters.temporal import Succession</code></li>
+    <li><code>from scmle.data.splitting.splitters.spatial import Tiling</code></li>
+    <li><code>from scmle.evaluation.calibration import Check, Claim, Group, Interval, Platt, area, bernoulli, bootstrap, chance, crossfit, deviation, effects, gain, horizon, meier, multilabel, ordinal, partition, probable, quartiles, ranking, spread, survival, uplift, vector</code></li>
+    <li><code>from scmle.evaluation.parameter_estimation import Config, Estimand, Estimate, Estimation, Prior, infer</code></li>
+    <li><code>from scmle.evaluation.sequential import Config, Diagnostics, Estimand, Estimate, Estimation, Estimator</code></li>
+    <li><code>from scmle.serving.modality import Decoder, Scorer, Service</code></li>
+    <li><code>from scmle.models.custom import register, unregister</code></li>
+    <li><code>from scmle.pipeline.kinds.prepared import Batch, Partitions, Preparer</code></li>
+    <li><code>from scmle.pipeline.kinds.package import Model</code></li>
+    <li><code>from scmle.pipeline.kinds.preparers.audio import Audio</code></li>
+    <li><code>from scmle.pipeline.kinds.preparers.document import Document, Plaintext</code></li>
+    <li><code>from scmle.pipeline.kinds.preparers.geospatial import Geospatial</code></li>
+    <li><code>from scmle.pipeline.kinds.preparers.graph import Graph</code></li>
+    <li><code>from scmle.pipeline.kinds.preparers.image import Image</code></li>
+    <li><code>from scmle.pipeline.kinds.preparers.raster import Imagery</code></li>
+    <li><code>from scmle.pipeline.kinds.preparers.video import Footage</code></li>
+    <li><code>from scmle.pipeline.kinds.dossier import Curation, Curator, Extension</code></li>
+  </ul>
+  <p>Any other name under <code>scmle.pipeline</code>, <code>scmle.data</code>, <code>scmle.models</code> or another package namespace may change until it is promoted into this list or a documented contract.</p>
 
   <h2>Experimental document baseline</h2>
   <p>Documents have a deliberately bounded library path for exploration. It curates labelled samples before fitting, evaluates a TF-IDF/logistic baseline on a held-out split, exposes linear global/local term evidence and bounded raw-text term ablation, and writes an atomic package whose manifest verifies both the payload and model digests.</p>

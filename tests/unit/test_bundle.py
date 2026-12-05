@@ -178,7 +178,7 @@ def test_a_member_naming_a_missing_module_is_refused(tmp_path, trained):
 def test_legacy_bundle_requires_opt_in_and_can_be_migrated(tmp_path, trained):
     # Enforces docs/API_STABILITY.md:475.
     # Enforces website/src/pages/docs/api-stability.astro:83.
-    # Enforces website/src/pages/docs/api.astro:497.
+    # Enforces website/src/pages/docs/api.astro:530.
     directory = trained[0].save(tmp_path / "legacy")
     manifest_path = directory / scmle.artifacts.bundle.MANIFEST_FILE
     manifest = json.loads(manifest_path.read_text())

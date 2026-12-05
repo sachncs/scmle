@@ -1,0 +1,3 @@
+**The Python API page lists the supported imports as they really are**
+
+The "What is safe to depend on" section of the website's Python API page named `Predictor` twice and listed `modality.Service`, `Decoder`, `custom.register`, `custom.unregister` and `metrics.register` as top-level exports, although the package root has exported only `__version__` since the re-exports were dropped. The section now says so and lists every pinned name as an import statement from its defining module, exactly the surface `scripts/check_api_compatibility.py` pins. A new test parses that list, imports each name, and checks the list equals the pinned surface.

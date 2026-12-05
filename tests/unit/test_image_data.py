@@ -272,7 +272,7 @@ def test_curation_blocks_sensitive_exif_metadata():
     """GPS and author metadata require an explicit privacy disposition.
 
     Also enforces website/src/pages/docs/api.astro:165.
-    Also enforces website/src/pages/docs/api.astro:306.
+    Also enforces website/src/pages/docs/api.astro:339.
     Also enforces website/src/pages/docs/data.astro:279.
     Also enforces website/src/pages/docs/data.astro:363.
     """
