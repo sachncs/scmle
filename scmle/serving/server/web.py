@@ -444,12 +444,31 @@ def patience(request: float, scoring: float, chosen: float | None) -> float:
     return 2 * request + scoring if chosen is None else chosen
 
 
+# Seconds a connection thread stays idle before it ends. There is no cap on
+# connection threads: a connection that never sends a request holds its
+# thread for the request I/O timeout, so a cap of N threads let N idle
+# sockets keep /livez and /predict waiting that long. Steady traffic reuses
+# its threads within milliseconds; a burst's extra threads end once idle
+# for one default request I/O timeout (10 s), the longest any connection
+# may hold a thread without sending, so the threads left match the
+# concurrency of the last timeout window rather than the largest burst.
+RETIRE = 10.0
+
+
 class Listener(server.ThreadingHTTPServer):
     """The threaded HTTP server that backs `Service`.
+
+    Each connection is answered on an idle thread of `crew` when one is
+    free, and on a new thread otherwise, never queued behind a busy one. C7 measured `scmle serve` grow without bound (582 MiB against
+    400 MiB): on the free-threaded interpreter every thread allocates from
+    its own heap, and each object a finished connection's thread left
+    behind (the request a monitor keeps for its window) held that heap's
+    pages after the thread ended, about 25 KiB per request.
 
     Attributes:
         flight: Connections accepted and not yet answered.
         settled: Condition notified whenever a connection finishes.
+        crew: The reused daemon threads that answer the connections.
     """
 
     daemon_threads = True
@@ -469,9 +488,10 @@ class Listener(server.ThreadingHTTPServer):
         super().__init__(address, handler)
         self.flight = 0
         self.settled = threading.Condition()
+        self.crew = workers.Crew(None, "connection", RETIRE)
 
     def process_request(self, request: Any, client_address: Any) -> None:
-        """Counts the connection in flight, then hands it to a thread.
+        """Counts the connection in flight, then hands it to the crew.
 
         The count rises on the serving thread, before `shutdown` can
         return, so `drain` never misses an accepted connection.
@@ -483,7 +503,9 @@ class Listener(server.ThreadingHTTPServer):
         with self.settled:
             self.flight += 1
         try:
-            super().process_request(request, client_address)
+            self.crew.submit(
+                self.process_request_thread, request, client_address
+            )
         except BaseException:
             self.land()
             raise
@@ -516,6 +538,8 @@ class Listener(server.ThreadingHTTPServer):
         self.shutdown()
         self.sweep()
         self.server_close()
+        # The crew answers the connections already handed to it, then ends.
+        self.crew.shutdown(wait=False)
         if not self.drain(grace):
             LOGGER.warning(
                 "%d request(s) still in flight after %.1f s of draining",

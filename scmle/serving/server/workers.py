@@ -34,30 +34,45 @@ class Crew(concurrent.futures.ThreadPoolExecutor):
     """An executor whose workers are daemon threads, started on demand.
 
     Only `submit` and `shutdown` are used; both are its own, so none of the
-    standard pool's workers is ever started or joined at exit.
+    standard pool's workers is ever started or joined at exit. A call runs
+    on an idle thread when one is free; otherwise a new thread starts,
+    unless `size` threads already run, and then the call waits for one.
 
     Attributes:
-        size: Most threads it starts.
-        threads: The threads started so far.
+        size: Most threads it starts, or None for no cap.
+        retire: Seconds an idle thread waits for a call before it ends, or
+            None to keep every thread until `shutdown`.
+        threads: The threads running now.
         jobs: Calls waiting for a thread; None tells a thread to end.
         closed: Whether `shutdown` was called.
     """
 
-    def __init__(self, size: int, name: str = "score") -> None:
+    def __init__(
+        self,
+        size: int | None,
+        name: str = "score",
+        retire: float | None = None,
+    ) -> None:
         """Creates the crew with no thread started.
 
         Args:
-            size: Most threads it starts; at least one.
+            size: Most threads it starts; at least one, or None for no cap.
             name: Prefix of the thread names.
+            retire: Seconds an idle thread waits before it ends; positive,
+                or None to keep it.
 
         Raises:
-            ConfigError: If `size` is below one.
+            ConfigError: If `size` is below one or `retire` not positive.
         """
-        if size < 1:
+        if size is not None and size < 1:
             raise errors.ConfigError("a crew needs at least one thread")
+        if retire is not None and retire <= 0:
+            raise errors.ConfigError("the retire time must be positive")
         super().__init__(max_workers=size, thread_name_prefix=name)
         self.size = size
+        self.retire = retire
         self.name = name
+        self.started = 0
         self.threads: list[threading.Thread] = []
         self.jobs: queue.SimpleQueue[Job | None] = queue.SimpleQueue()
         self.closed = False
@@ -85,12 +100,14 @@ class Crew(concurrent.futures.ThreadPoolExecutor):
             if self.closed:
                 raise errors.OrderError("the crew is shut down")
             self.jobs.put((future, lambda: fn(*args, **kwargs)))
-            if self.idle == 0 and len(self.threads) < self.size:
+            room = self.size is None or len(self.threads) < self.size
+            if self.idle == 0 and room:
                 thread = threading.Thread(
                     target=self.work,
-                    name=f"{self.name}-{len(self.threads)}",
+                    name=f"{self.name}-{self.started}",
                     daemon=True,
                 )
+                self.started += 1
                 self.threads.append(thread)
                 thread.start()
             else:
@@ -98,9 +115,15 @@ class Crew(concurrent.futures.ThreadPoolExecutor):
         return future
 
     def work(self) -> None:
-        """Runs queued calls until told to end."""
+        """Runs queued calls until told to end or idle past `retire`."""
         while True:
-            job = self.jobs.get()
+            try:
+                job = self.jobs.get(timeout=self.retire)
+            except queue.Empty:
+                # handled: idle past `retire`; end unless a call is coming
+                if self.leave():
+                    return
+                continue
             if job is None:
                 return
             future, call = job
@@ -114,6 +137,23 @@ class Crew(concurrent.futures.ThreadPoolExecutor):
                     future.set_result(result)
             with self.guard:
                 self.idle += 1
+
+    def leave(self) -> bool:
+        """Ends this idle thread's turn unless a queued call counts on it.
+
+        Every queued call has a thread counted for it: one started for it,
+        or an idle one `submit` took from `idle`. A thread may end only
+        while `idle` still counts a thread no call was promised.
+
+        Returns:
+            Whether the thread was removed and should end.
+        """
+        with self.guard:
+            if self.idle == 0:
+                return False
+            self.idle -= 1
+            self.threads.remove(threading.current_thread())
+            return True
 
     def shutdown(
         self, wait: bool = True, *, cancel_futures: bool = False
@@ -138,10 +178,11 @@ class Crew(concurrent.futures.ThreadPoolExecutor):
                     waiting.append(job)
             for job in waiting:
                 job[0].cancel()
-            for ignored in self.threads:
+            threads = list(self.threads)
+            for ignored in threads:
                 self.jobs.put(None)
         if wait:
-            for thread in self.threads:
+            for thread in threads:
                 thread.join()
 
 

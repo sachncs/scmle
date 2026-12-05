@@ -2,7 +2,6 @@
 
 import abc
 from collections.abc import Callable
-import contextlib
 import logging
 import threading
 from typing import Any
@@ -17,6 +16,7 @@ from scmle.deploy import provenance
 from scmle.inference import guard
 from scmle.inference import validation
 from scmle.runtime import tracing
+from scmle.serving.server import turnstile
 
 LOGGER = logging.getLogger("scmle.serving")
 
@@ -66,6 +66,7 @@ class Server(abc.ABC):
             )
         self.loaded: scmle.artifacts.bundle.Bundle | None = bundle
         self.lock = threading.Lock()
+        self.turnstile = turnstile.Turnstile()
         self.missing = on_null
         self.unseen = on_unseen
         self.records = warmup_records
@@ -242,8 +243,9 @@ class Server(abc.ABC):
             remember: Whether to add the rows to the bundle's remembered
                 series history after scoring.
 
-        Calls run concurrently unless the model has series features, whose
-        history makes scoring and remembering one serialized step.
+        Calls take turns: on `turnstile` (one a hung call cannot keep shut)
+        unless the model has series features, whose history makes scoring
+        and remembering one serialized step on `lock`.
 
         The policies are enforced after scoring and before the rows are
         remembered, so a rejected batch leaves the history unchanged and
@@ -256,10 +258,13 @@ class Server(abc.ABC):
             `rows` report.
         """
         bundle = self.bundle
-        # A model without series features is read-only, so its calls run in
-        # parallel (SRV-1); with series, scoring reads the history the
-        # previous request remembered, so score and remember stay one step.
-        held = self.lock if bundle.schema.series else contextlib.nullcontext()
+        # A model without series features is read-only, so a hung call must
+        # not block the others (SRV-1); but calls at once on one shared
+        # model collapse on the free-threaded interpreter (C7), so they take
+        # turns on a turnstile a hung call cannot keep shut. With series,
+        # scoring reads the history the previous request remembered, so
+        # score and remember stay one step under `lock`.
+        held = self.lock if bundle.schema.series else self.turnstile.hold()
         traced = tracing.TRACING.span(
             "predict",
             {
