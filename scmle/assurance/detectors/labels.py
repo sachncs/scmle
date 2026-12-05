@@ -90,7 +90,7 @@ class Noise:
         margin: Row positions flagged by the margin detector.
         suspects: Row positions flagged by both, ascending.
         agreement: Jaccard overlap of the two flag sets (1.0 if both empty).
-        checked: Rows used after the cap.
+        checked: Rows used: the labelled rows, after the cap.
         received: Rows given.
         bound: Hoeffding half-width of a rate estimated from the
             capped sample (0.0 when no sampling happened).
@@ -447,6 +447,59 @@ def hoeffding(rows: int, confidence: float = SAMPLING_CONFIDENCE) -> float:
     return math.sqrt(math.log(2.0 / (1.0 - confidence)) / (2.0 * rows))
 
 
+def sample(
+    features: pandas.DataFrame,
+    labels: pandas.Series,
+    seed: int,
+    audit: pandas.Series | None = None,
+) -> tuple[pandas.DataFrame, pandas.Series, pandas.Series | None]:
+    """Picks the rows to check: the labelled rows, capped at `MAX_ROWS`.
+
+    A row whose label is missing has no class to be wrong about, so it is
+    left out (with any audit of it); the cap then draws from the labelled
+    rows and keeps every audited one.
+
+    Args:
+        features: Numeric feature frame.
+        labels: Class labels aligned with `features`, possibly missing.
+        seed: Run seed.
+        audit: Optional audited sample; positions refer to the rows given.
+
+    Returns:
+        The features, labels and audit of the picked rows, the audit's
+        positions remapped to them.
+    """
+    known = labels.notna().to_numpy()
+    positions = numpy.flatnonzero(known)
+    audited = None
+    if audit is not None:
+        audited = numpy.asarray(audit.index, dtype=int)
+        audit = audit[known[audited]]
+        audited = audited[known[audited]]
+    if len(positions) > MAX_ROWS:
+        rng = randomness.spawn(seed, "labels.cap", 0)
+        others = (
+            positions
+            if audited is None
+            else numpy.setdiff1d(positions, audited)
+        )
+        room = MAX_ROWS - (0 if audited is None else len(audited))
+        take = rng.choice(others, max(room, 0), replace=False)
+        positions = numpy.sort(
+            take if audited is None else numpy.concatenate([take, audited])
+        )
+    if len(positions) < len(labels):
+        features = features.iloc[positions]
+        labels = labels.iloc[positions]
+        if audit is not None:
+            remap = {int(p): i for i, p in enumerate(positions)}
+            audit = pandas.Series(
+                audit.to_numpy(),
+                index=[remap[int(p)] for p in audit.index],
+            )
+    return features, labels, audit
+
+
 def detect(
     features: pandas.DataFrame,
     labels: pandas.Series,
@@ -460,42 +513,21 @@ def detect(
 
     Args:
         features: Numeric feature frame (exploration rows only).
-        labels: Class labels aligned with `features`.
+        labels: Class labels aligned with `features`; rows whose label is
+            missing are left out (see `sample`).
         seed: Run seed.
         audit: Optional audited sample, see `noisiness`; positions refer to
             the rows of `features` as given.
 
     Returns:
-        The report; positions refer to the capped sample, which keeps the
-        audited rows. When rows are capped, `sampling_bound` records the
-        Hoeffding half-width of a rate from the sample.
+        The report; positions refer to the checked sample (the labelled
+        rows, capped), which keeps the audited rows. When rows are capped,
+        `bound` records the Hoeffding half-width of a rate from the sample.
 
     """
     input_rows = len(features)
-    positions = numpy.arange(input_rows)
-    if input_rows > MAX_ROWS:
-        rng = randomness.spawn(seed, "labels.cap", 0)
-        audited = (
-            numpy.asarray(audit.index, dtype=int) if audit is not None else None
-        )
-        others = (
-            positions
-            if audited is None
-            else numpy.setdiff1d(positions, audited)
-        )
-        room = MAX_ROWS - (0 if audited is None else len(audited))
-        take = rng.choice(others, max(room, 0), replace=False)
-        positions = numpy.sort(
-            take if audited is None else numpy.concatenate([take, audited])
-        )
-        features = features.iloc[positions]
-        labels = labels.iloc[positions]
-        if audit is not None:
-            remap = {int(p): i for i, p in enumerate(positions)}
-            audit = pandas.Series(
-                audit.to_numpy(),
-                index=[remap[int(p)] for p in audit.index],
-            )
+    capped = int(labels.notna().sum()) > MAX_ROWS
+    features, labels, audit = sample(features, labels, seed, audit)
     codes = encode(labels)[1]
     probabilities = heldout(features, codes, seed)
     cl_flags, thresholds = mislabeled(probabilities, codes)
@@ -503,7 +535,6 @@ def detect(
     both = cl_flags & aum_flags
     union = int((cl_flags | aum_flags).sum())
     agreement = 1.0 if union == 0 else float(both.sum()) / union
-    capped = input_rows > len(features)
     return Noise(
         candidates=tuple(int(i) for i in numpy.flatnonzero(cl_flags)),
         margin=tuple(int(i) for i in numpy.flatnonzero(aum_flags)),

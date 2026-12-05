@@ -8,13 +8,15 @@ fails to import. Python 3.14 evaluates them lazily and hides the fault.
 
 import ast
 import pathlib
+import typing
+
+from scmle.contracts import tasks
+from scmle.evaluation import diagnostics
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "scmle"
-# Open, owned outside this change: `Diagnostic.tasks` is annotated
-# `ClassVar[frozenset[tasks.Task]]` with the default `EVERYTHING`, so the
-# module fails to import on Python 3.11 to 3.13. Remove it once fixed.
-OPEN = ["scmle/evaluation/diagnostics.py:177 tasks"]
+# Sites known to break the rule; none is left.
+OPEN = []
 
 
 def roots(node: ast.AST) -> set[str]:
@@ -51,3 +53,14 @@ def shadowed(path: pathlib.Path) -> list[str]:
 def test_no_class_field_shadows_the_module_its_annotation_names():
     found = [s for p in sorted(PACKAGE.rglob("*.py")) for s in shadowed(p)]
     assert found == OPEN
+
+
+def test_diagnostic_hints_resolve():
+    """The deferred hints of `Diagnostic` read the task type, not a field.
+
+    The ONNX fault paths ran under Python 3.13 and failed with
+    "'frozenset' object has no attribute 'Task'" while `Diagnostic.tasks`
+    was annotated `frozenset[tasks.Task]`.
+    """
+    hints = typing.get_type_hints(diagnostics.Diagnostic)
+    assert hints["tasks"] == typing.ClassVar[frozenset[tasks.Task]]

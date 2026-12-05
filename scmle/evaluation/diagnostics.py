@@ -20,6 +20,7 @@ from sklearn import metrics
 from scmle.contracts import data
 from scmle.contracts import tasks
 import scmle.contracts.metrics
+import scmle.contracts.tasks
 from scmle.evaluation import reliability
 
 CALIBRATION_BINS = 10
@@ -174,7 +175,7 @@ class Diagnostic(abc.ABC):
     """
 
     name: ClassVar[str]
-    tasks: ClassVar[frozenset[tasks.Task]] = EVERYTHING
+    tasks: ClassVar[frozenset[scmle.contracts.tasks.Task]] = EVERYTHING
     fixed: ClassVar[float] = 0.0
     passes: ClassVar[float] = 1.0
     rowcost: ClassVar[float] = 0.0
