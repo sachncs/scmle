@@ -232,7 +232,7 @@ wide data). The full tables, and where it is behind, are in
 | `scmle.monitoring`, `scmle.governance` | Drift, delayed-label performance, champion-challenger; audit ledger, model registry, lifecycle promotion |
 | `scmle.pipeline` | Run engine, stages, trials, tuning, strategy and ensemble search, dataset fingerprint, `Planner` and `Refiner`s, recommendations |
 | `scmle.deploy`, `scmle.security`, `scmle.trail` | Deployment contract and packaging; service authentication and audit; the question-to-outcome trail |
-| `scmle.api` | `Project`, `Curator`, `ModalityProject`, `load_model` / `predict`, `clustering.cluster` / `evaluate` |
+| `scmle.api` | `Project`, `Curator`, `Modality`, `predict.load` / `predict.predict`, `clustering.cluster` / `evaluate` |
 | `scmle.operations`, `scmle.runners`, `scmle.serving`, `scmle.workflow` | Operating a deployed model; portable training runners; the prediction servers; workflow definitions and a local executor |
 | `scmle.cli`, `scmle.rehearsal` | The `scmle` command (also `python -m scmle`); the demo and fault rehearsals |
 

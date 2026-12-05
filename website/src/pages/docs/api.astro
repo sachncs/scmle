@@ -4,10 +4,10 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 
-<DocsLayout title="Python API" description="The supported top-level Python API for scmle." current="api">
+<DocsLayout title="Python API" description="The supported, pinned Python API for scmle." current="api">
   <p class="eyebrow"><span></span> Stable surface</p>
   <h1>Use the API<br /><em>with intent.</em></h1>
-  <p class="lead">The package keeps its supported surface small: define an <code>Project</code>, inspect a <code>RunResult</code>, save or load a signed <code>Bundle</code>, and extend registries when the built-ins are not enough.</p>
+  <p class="lead">The package keeps its supported surface small: define an <code>Project</code>, inspect a <code>Run</code>, save or load a signed <code>Bundle</code>, and extend registries when the built-ins are not enough.</p>
 
   <h2>The lifecycle objects</h2>
   <pre><code class="language-python">{`from sklearn import datasets
@@ -36,7 +36,7 @@ if __name__ == "__main__":  # training starts helper processes
     print(predict("artifacts/outcome-model", new_rows, signing_key=KEY))`}</code></pre>
   <ul>
     <li><code>Project</code> is the declarative input and policy boundary.</li>
-    <li><code>RunResult</code> points to metrics, evidence, and the selected model.</li>
+    <li><code>Run</code> points to metrics, evidence, and the selected model.</li>
     <li><code>Bundle</code> packages the schema, preprocessing, estimator, provenance, and signature.</li>
     <li><code>load</code> verifies a bundle before it is used for inference; <code>predict</code> loads, verifies and scores in one call.</li>
   </ul>
