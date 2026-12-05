@@ -478,7 +478,7 @@ def test_a_crashed_validation_run_is_never_a_clean_scan():
 def test_a_refused_budget_is_retried_once_at_the_named_budget(monkeypatch):
     tried = []
 
-    def refuse(frame, folder, key, budget):
+    def refuse(frame, folder, key, task, budget):
         tried.append(budget)
         if budget < 2 * 90:
             raise supply.errors.BlockedError(
@@ -487,10 +487,10 @@ def test_a_refused_budget_is_retried_once_at_the_named_budget(monkeypatch):
         return ""
 
     monkeypatch.setattr(supply, "run", refuse)
-    assert supply.train(None, pathlib.Path("x"), "k") == ""
+    assert supply.train(None, pathlib.Path("x"), "k", "regression") == ""
     assert tried == [supply.BUDGET, supply.HEADROOM * 90]
 
-    def always(frame, folder, key, budget):
+    def always(frame, folder, key, task, budget):
         tried.append(budget)
         raise supply.errors.BlockedError(
             "still too small", {"smallest_budget_seconds": budget}
@@ -498,7 +498,7 @@ def test_a_refused_budget_is_retried_once_at_the_named_budget(monkeypatch):
 
     tried.clear()
     monkeypatch.setattr(supply, "run", always)
-    assert supply.train(None, pathlib.Path("x"), "k") == (
+    assert supply.train(None, pathlib.Path("x"), "k", "regression") == (
         "BlockedError: still too small"
     )
     assert tried == [supply.BUDGET]
@@ -507,7 +507,10 @@ def test_a_refused_budget_is_retried_once_at_the_named_budget(monkeypatch):
 def test_a_real_run_on_a_planted_table_is_scanned(tmp_path):
     made = supply.table("binary-0", "binary")
     store = tmp_path / "store"
-    assert supply.train(made["frame"], store, made["key"]) == ""
+    assert (
+        supply.train(made["frame"], store, made["key"], supply.TASKS["binary"])
+        == ""
+    )
     [schema] = store.rglob("model/schema.json")
     levels = leaks.declared(schema)
     report = leaks.scan(
@@ -596,3 +599,23 @@ def test_the_tag_gate_exits_on_the_protection_verdict(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["ok"] is True
     monkeypatch.setattr(supply, "shell", rulesets())
     assert supply.main(["--protected", "o/r", "--tag", "v1.0.0"]) == 1
+
+
+def test_every_corpus_task_runs_and_adversarial_validation_quotes_no_cell(
+    tmp_path,
+):
+    # The multiclass target has three integer levels, which the run refuses
+    # to read as classification or regression unless told; the harness tells
+    # it, so the table is scanned rather than reported as a crash.
+    for kind, task in supply.TASKS.items():
+        made = supply.table(f"{kind}-0", kind)
+        store = tmp_path / kind
+        assert supply.train(made["frame"], store, made["key"], task) == ""
+        report = leaks.scan(
+            store, leaks.probes(made["frame"], {}, made["secrets"])
+        )
+        assert not [
+            (f.kind, f.column)
+            for f in report.leaks()
+            if f.path.endswith("adversarial_validation.json")
+        ]

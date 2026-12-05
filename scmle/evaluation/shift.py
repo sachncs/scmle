@@ -226,7 +226,11 @@ class Adversary(diagnostics.Diagnostic):
     def encode(
         frame: pandas.DataFrame, inputs: diagnostics.Input
     ) -> pandas.DataFrame:
-        """Returns a numeric view: numbers as is, categories as codes.
+        """Returns a numeric view: numbers as is, everything else as codes.
+
+        A raw value reaching the classifier would be quoted by its
+        conversion error, which the report records; so graph-only inputs
+        (free text, say) are coded like categories.
 
         Args:
             frame: Rows holding the feature columns.
@@ -234,18 +238,21 @@ class Adversary(diagnostics.Diagnostic):
                 categorical columns.
 
         Returns:
-            A copy of `frame` with categorical columns replaced by category
-            codes, and numeric and datetime columns converted to numbers.
-            Numeric features the pipeline derives itself (calendar parts,
-            say) are not in `frame`; their source columns are.
+            A copy of `frame` with numeric and datetime columns converted to
+            numbers and every other column replaced by the codes of its
+            levels. Numeric features the pipeline derives itself (calendar
+            parts, say) are not in `frame`; their source columns are.
         """
         encoded = frame.copy()
-        for column in inputs.plan.categorical:
-            encoded[column] = encoded[column].astype("category").cat.codes
         for column in encoded.columns:
-            dated = pandas.api.types.is_datetime64_any_dtype(encoded[column])
+            values = encoded[column]
+            dated = pandas.api.types.is_datetime64_any_dtype(values)
             if dated or column in inputs.plan.numeric:
-                encoded[column] = pandas.to_numeric(encoded[column])
+                encoded[column] = pandas.to_numeric(values)
+            elif column in inputs.plan.categorical or not (
+                pandas.api.types.is_numeric_dtype(values)
+            ):
+                encoded[column] = values.astype("category").cat.codes
         return encoded
 
     @staticmethod

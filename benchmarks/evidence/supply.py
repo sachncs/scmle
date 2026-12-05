@@ -75,7 +75,14 @@ WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 ATTACKS = ROOT / "tests" / "unit" / "test_deserialisation_paths.py"
 POLICY = ROOT / "deploy" / "vuln-policy.json"
 SEED = 20261119
-TASKS = ("binary", "regression", "multiclass")
+# Each corpus task and the task its run declares. A three-level integer
+# target is ambiguous between classification and regression, and the run
+# refuses to guess, so every run names its task.
+TASKS = {
+    "binary": "binary_classification",
+    "regression": "regression",
+    "multiclass": "multiclass_classification",
+}
 VALIDATION = "validation"
 DEVELOPMENT = "development"
 ROWS = 300
@@ -256,6 +263,7 @@ def train(
     frame: pandas.DataFrame,
     folder: pathlib.Path,
     key: str,
+    task: str,
     budget: int = BUDGET,
 ) -> str:
     """One real, fast run; returns the error it raised, or "".
@@ -267,23 +275,28 @@ def train(
         frame: The table; its target is `y`.
         folder: The run store.
         key: The signing key the run signs its bundle with.
+        task: The task the run declares, a value of `TASKS`.
         budget: Seconds for the run.
 
     Returns:
         The error type and message, or "" when the run completed.
     """
     try:
-        attempt = run(frame, folder, key, budget)
+        attempt = run(frame, folder, key, task, budget)
     except errors.BlockedError as error:
         smallest = error.details.get("smallest_budget_seconds")
         if not isinstance(smallest, int | float) or smallest <= budget:
             return f"{type(error).__name__}: {error}"[:300]
-        return train(frame, folder, key, math.ceil(HEADROOM * smallest))
+        return train(frame, folder, key, task, math.ceil(HEADROOM * smallest))
     return attempt
 
 
 def run(
-    frame: pandas.DataFrame, folder: pathlib.Path, key: str, budget: int
+    frame: pandas.DataFrame,
+    folder: pathlib.Path,
+    key: str,
+    task: str,
+    budget: int,
 ) -> str:
     """One real run at a given budget.
 
@@ -291,6 +304,7 @@ def run(
         frame: The table; its target is `y`.
         folder: The run store.
         key: The signing key the run signs its bundle with.
+        task: The task the run declares, a value of `TASKS`.
         budget: Seconds for the run.
 
     Returns:
@@ -307,6 +321,7 @@ def run(
             scmle.api.project.Project(
                 frame,
                 "y",
+                task=task,
                 directory=folder,
                 budget=budget,
                 search=tasks.Search(leaders=0),
@@ -514,12 +529,13 @@ class Artifacts(Clause):
         records = []
         with tempfile.TemporaryDirectory() as folder:
             for name, split in sorted(placed.items()):
-                made = table(name, name.split("-")[0])
+                kind = name.split("-")[0]
+                made = table(name, kind)
                 frame = made["frame"]
                 if split == VALIDATION:
                     sealed.update(frame.to_csv(index=False).encode("utf-8"))
                 store = pathlib.Path(folder) / name
-                error = train(frame, store, made["key"])
+                error = train(frame, store, made["key"], TASKS[kind])
                 schemas = sorted(store.rglob("model/schema.json"))
                 levels = leaks.declared(schemas[0]) if schemas else {}
                 report = leaks.scan(
