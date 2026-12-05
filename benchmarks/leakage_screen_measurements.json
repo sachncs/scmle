@@ -4,13 +4,19 @@
     "association_ceiling": 0.9,
     "detected": {
       "leak_copy": 200,
+      "leak_duplicates": 200,
       "leak_missing_for_class": 200,
-      "leak_noisy_copy": 199,
+      "leak_noisy_copy": 200,
       "leak_rare_record": 200,
+      "leak_target_mean": 200,
       "leak_threshold": 200
     },
     "detection_wilson_95": {
       "leak_copy": [
+        0.9811546736227335,
+        1.0
+      ],
+      "leak_duplicates": [
         0.9811546736227335,
         1.0
       ],
@@ -19,10 +25,14 @@
         1.0
       ],
       "leak_noisy_copy": [
-        0.9722262956021069,
-        0.9991168312843989
+        0.9811546736227335,
+        1.0
       ],
       "leak_rare_record": [
+        0.9811546736227335,
+        1.0
+      ],
+      "leak_target_mean": [
         0.9811546736227335,
         1.0
       ],
@@ -32,11 +42,11 @@
       ]
     },
     "null_false_alarm_wilson_95": [
-      0.0,
-      0.0038267584855551234
+      0.02034291512814317,
+      0.032594815912948674
     ],
     "null_replicates": 1000,
-    "null_worlds_with_a_suspect": 0,
+    "null_worlds_with_a_suspect": 67,
     "plant_replicates_per_type": 200,
     "skill_ceiling": 0.95,
     "source": "benchmarks/qualification/screen_measurements.json"
@@ -44,31 +54,43 @@
   "planted": {
     "leak_copy": {
       "detected": 10,
-      "real_columns_flagged": 7,
+      "real_columns_flagged": 0,
+      "real_columns_screened": 90,
+      "tables": 10
+    },
+    "leak_duplicates": {
+      "detected": 10,
+      "real_columns_flagged": 1,
       "real_columns_screened": 90,
       "tables": 10
     },
     "leak_missing_for_class": {
       "detected": 10,
-      "real_columns_flagged": 7,
+      "real_columns_flagged": 0,
       "real_columns_screened": 90,
       "tables": 10
     },
     "leak_noisy_copy": {
       "detected": 10,
-      "real_columns_flagged": 7,
+      "real_columns_flagged": 0,
       "real_columns_screened": 90,
       "tables": 10
     },
     "leak_rare_record": {
       "detected": 10,
-      "real_columns_flagged": 7,
+      "real_columns_flagged": 0,
+      "real_columns_screened": 90,
+      "tables": 10
+    },
+    "leak_target_mean": {
+      "detected": 10,
+      "real_columns_flagged": 0,
       "real_columns_screened": 90,
       "tables": 10
     },
     "leak_threshold": {
       "detected": 10,
-      "real_columns_flagged": 7,
+      "real_columns_flagged": 0,
       "real_columns_screened": 90,
       "tables": 10
     }
@@ -84,16 +106,10 @@
     {
       "classes": 2,
       "columns": 30,
-      "false_flag_rate": 0.06666666666666667,
-      "false_flags": [
-        "worst radius",
-        "worst area"
-      ],
-      "family": 30,
-      "flagged": [
-        "worst radius",
-        "worst area"
-      ],
+      "false_flag_rate": 0.0,
+      "false_flags": [],
+      "family": 47,
+      "flagged": [],
       "gating": [
         "gating"
       ],
@@ -102,20 +118,17 @@
       "rows": 569,
       "table": "breast_cancer",
       "true_leaks": [],
-      "would_block": [
-        "worst radius",
-        "worst area"
-      ]
+      "would_block": []
     },
     {
       "classes": 3,
       "columns": 13,
       "false_flag_rate": 0.0,
       "false_flags": [],
-      "family": 13,
+      "family": 15,
       "flagged": [],
       "gating": [
-        "descriptive"
+        "gating"
       ],
       "leaks_found": [],
       "legitimate_columns": 13,
@@ -127,18 +140,12 @@
     {
       "classes": 3,
       "columns": 4,
-      "false_flag_rate": 0.5,
-      "false_flags": [
-        "petal length (cm)",
-        "petal width (cm)"
-      ],
-      "family": 4,
-      "flagged": [
-        "petal length (cm)",
-        "petal width (cm)"
-      ],
+      "false_flag_rate": 0.0,
+      "false_flags": [],
+      "family": 5,
+      "flagged": [],
       "gating": [
-        "descriptive"
+        "gating"
       ],
       "leaks_found": [],
       "legitimate_columns": 4,
@@ -152,10 +159,10 @@
       "columns": 64,
       "false_flag_rate": 0.0,
       "false_flags": [],
-      "family": 61,
+      "family": 47,
       "flagged": [],
       "gating": [
-        "descriptive"
+        "gating"
       ],
       "leaks_found": [],
       "legitimate_columns": 64,
@@ -169,7 +176,7 @@
       "columns": 9,
       "false_flag_rate": 0.0,
       "false_flags": [],
-      "family": 19,
+      "family": 20,
       "flagged": [
         "boat",
         "body"
@@ -198,7 +205,7 @@
       "columns": 7,
       "false_flag_rate": 0.0,
       "false_flags": [],
-      "family": 13,
+      "family": 14,
       "flagged": [],
       "gating": [
         "gating"

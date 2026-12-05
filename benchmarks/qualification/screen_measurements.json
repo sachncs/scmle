@@ -15,7 +15,9 @@
       20,
       21,
       22,
-      23
+      23,
+      24,
+      25
     ],
     "grouped_null_replicates": 200,
     "grouped_significant_worlds": 0,
@@ -134,17 +136,17 @@
     "rule": "benjamini-yekutieli",
     "settings": {
       "alpha": 0.05,
-      "association_ceiling": 0.9,
       "bootstrap": 200,
+      "ceiling": 0.9,
       "confidence": 0.95,
       "folds": 5,
       "max_leaf_nodes": 8,
-      "min_rows": 100,
       "min_samples_leaf": 5,
-      "n_strata": 8,
+      "minimum": 100,
       "permutations": 199,
-      "run_seed": 0,
-      "skill_ceiling": 0.95
+      "seed": 0,
+      "skill": 0.95,
+      "strata": 8
     },
     "significant_rate": 0.0,
     "significant_rate_within_alpha": true,
@@ -187,12 +189,13 @@
     "classes": 10,
     "clean_worlds": 2600,
     "family_sizes": [
-      15,
-      16,
-      17,
-      18,
-      19,
-      20
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
     ],
     "grouped_null_replicates": 200,
     "grouped_significant_worlds": 0,
@@ -311,19 +314,19 @@
     "rule": "benjamini-yekutieli",
     "settings": {
       "alpha": 0.05,
-      "association_ceiling": 0.9,
       "bootstrap": 200,
+      "ceiling": 0.9,
       "confidence": 0.95,
       "folds": 5,
       "max_leaf_nodes": 8,
-      "min_rows": 100,
       "min_samples_leaf": 5,
-      "n_strata": 8,
+      "minimum": 100,
       "permutations": 199,
-      "run_seed": 0,
-      "skill_ceiling": 0.95
+      "seed": 0,
+      "skill": 0.95,
+      "strata": 8
     },
-    "significant_rate": 0.002,
+    "significant_rate": 0.003,
     "significant_rate_within_alpha": true,
     "suspect_false_alarm_wilson_95": [
       0.0,
@@ -332,7 +335,7 @@
     "suspect_false_alarms": 0,
     "table": "digits",
     "table_columns": 10,
-    "worlds_with_a_significant_column": 2
+    "worlds_with_a_significant_column": 3
   },
   "regression": {
     "alpha": 0.05,
@@ -462,17 +465,17 @@
     "rule": "benjamini-yekutieli",
     "settings": {
       "alpha": 0.05,
-      "association_ceiling": 0.9,
       "bootstrap": 200,
+      "ceiling": 0.9,
       "confidence": 0.95,
       "folds": 5,
       "max_leaf_nodes": 8,
-      "min_rows": 100,
       "min_samples_leaf": 5,
-      "n_strata": 8,
+      "minimum": 100,
       "permutations": 199,
-      "run_seed": 0,
-      "skill_ceiling": 0.95
+      "seed": 0,
+      "skill": 0.95,
+      "strata": 8
     },
     "significant_rate": 0.001,
     "significant_rate_within_alpha": true,

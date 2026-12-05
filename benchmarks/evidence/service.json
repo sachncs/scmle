@@ -1,0 +1,813 @@
+{
+  "code": "ead8016b0d587eaa3f6b6574d727eddcc9d979339e2f2474810f512aecee81b4",
+  "hang": {
+    "after_hung": 60,
+    "all_hung": {
+      "504": 7
+    },
+    "exit": 0,
+    "hung": 504,
+    "hung_seconds": 30.01637662493158,
+    "livez_all_hung": 503,
+    "load": {
+      "200": 252
+    },
+    "passed": true,
+    "probes": {
+      "/livez 200": 173,
+      "/readyz 200": 173
+    },
+    "readyz_all_hung": 503,
+    "scoring_timeout_seconds": 30.0,
+    "slow": {
+      "408": 8
+    }
+  },
+  "machine": {
+    "cpus": 12,
+    "load": 3.8,
+    "platform": "macOS-26.7.4-arm64-arm-64bit-Mach-O",
+    "python": "3.14.7"
+  },
+  "objectives": {
+    "exit": 0,
+    "passed": false,
+    "profiles": [
+      {
+        "failed": 0,
+        "minimum": 2995,
+        "outcomes": {
+          "200": 3000
+        },
+        "p50": 0.61135454144096,
+        "p95": 0.6623819964006543,
+        "p95_bound": 0.6642689999425784,
+        "p95_target": 0.1,
+        "p99": 0.6923587091302034,
+        "passed": false,
+        "records": 1,
+        "requests": 3000
+      },
+      {
+        "failed": 0,
+        "minimum": 2995,
+        "outcomes": {
+          "200": 3002
+        },
+        "p50": 0.5634657915215939,
+        "p95": 0.6271277536056005,
+        "p95_bound": 0.6310778750339523,
+        "p95_target": 0.5,
+        "p99": 0.6657050024613272,
+        "passed": false,
+        "records": 100,
+        "requests": 3002
+      }
+    ],
+    "resident_mib": 582.0,
+    "startup_seconds": 1.314614083035849
+  },
+  "settings": {
+    "alpha": 0.05,
+    "clients": 4,
+    "default": 1,
+    "default_linger": 0.0,
+    "direct": 3,
+    "drain_clients": 16,
+    "failure": 0.001,
+    "hang_seconds": 3600.0,
+    "linger": 7.5,
+    "p95_hundred_seconds": 0.5,
+    "p95_one_seconds": 0.1,
+    "period": 0.5,
+    "probe_timeout": 2.0,
+    "quantile": 0.95,
+    "requests_min": 2995,
+    "resident_mib": 400.0,
+    "rounds": 29,
+    "rows": 5000,
+    "scoring_timeout_seconds": 30.0,
+    "seed": 7,
+    "startup_seconds": 30.0,
+    "stop_failure": 0.1,
+    "strikes": 3,
+    "threshold": 3
+  },
+  "stop": {
+    "answered_after": 9581,
+    "default": [
+      {
+        "after": {
+          "429": 121,
+          "refused": 466,
+          "reset": 6
+        },
+        "answered_after": 121,
+        "before": {
+          "200": 8,
+          "429": 665
+        },
+        "exit": 0,
+        "linger": 0.0,
+        "passed": false,
+        "probes": {
+          "200": 3,
+          "503": 1,
+          "None": 1
+        },
+        "resets": 6,
+        "routed_at_signal": true,
+        "timeouts": 0
+      }
+    ],
+    "default_answered_after": 121,
+    "default_resets": 6,
+    "direct": [
+      {
+        "after": {
+          "200": 23,
+          "429": 2109,
+          "refused": 1161,
+          "reset": 5
+        },
+        "answered_after": 2132,
+        "before": {
+          "200": 8,
+          "429": 666
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": false,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 5,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 23,
+          "429": 2064,
+          "refused": 1239,
+          "reset": 6
+        },
+        "answered_after": 2087,
+        "before": {
+          "200": 8,
+          "429": 632
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": false,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 6,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 24,
+          "429": 2082,
+          "refused": 1396,
+          "reset": 5
+        },
+        "answered_after": 2106,
+        "before": {
+          "200": 8,
+          "429": 680
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": false,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 5,
+        "routed_at_signal": true,
+        "timeouts": 0
+      }
+    ],
+    "direct_resets": 16,
+    "passed": false,
+    "refused": 0,
+    "resets": 0,
+    "rounds": [
+      {
+        "after": {
+          "200": 8,
+          "429": 338
+        },
+        "answered_after": 346,
+        "before": {
+          "200": 8,
+          "429": 649
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 322
+        },
+        "answered_after": 330,
+        "before": {
+          "200": 8,
+          "429": 655
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 311
+        },
+        "answered_after": 319,
+        "before": {
+          "200": 8,
+          "429": 661
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 346
+        },
+        "answered_after": 354,
+        "before": {
+          "200": 8,
+          "429": 642
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 297
+        },
+        "answered_after": 305,
+        "before": {
+          "200": 8,
+          "429": 632
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 312
+        },
+        "answered_after": 320,
+        "before": {
+          "200": 8,
+          "429": 663
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 7,
+          "429": 309
+        },
+        "answered_after": 316,
+        "before": {
+          "200": 8,
+          "429": 670
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 321
+        },
+        "answered_after": 329,
+        "before": {
+          "200": 8,
+          "429": 664
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 332
+        },
+        "answered_after": 340,
+        "before": {
+          "200": 8,
+          "429": 653
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 292
+        },
+        "answered_after": 300,
+        "before": {
+          "200": 8,
+          "429": 684
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 318
+        },
+        "answered_after": 326,
+        "before": {
+          "200": 8,
+          "429": 624
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 332
+        },
+        "answered_after": 340,
+        "before": {
+          "200": 8,
+          "429": 673
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 344
+        },
+        "answered_after": 352,
+        "before": {
+          "200": 8,
+          "429": 663
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 325
+        },
+        "answered_after": 333,
+        "before": {
+          "200": 8,
+          "429": 647
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 7,
+          "429": 330
+        },
+        "answered_after": 337,
+        "before": {
+          "200": 8,
+          "429": 633
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 334
+        },
+        "answered_after": 342,
+        "before": {
+          "200": 8,
+          "429": 643
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 319
+        },
+        "answered_after": 327,
+        "before": {
+          "200": 8,
+          "429": 657
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 316
+        },
+        "answered_after": 324,
+        "before": {
+          "200": 8,
+          "429": 642
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 319
+        },
+        "answered_after": 327,
+        "before": {
+          "200": 8,
+          "429": 624
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 333
+        },
+        "answered_after": 341,
+        "before": {
+          "200": 8,
+          "429": 679
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 320
+        },
+        "answered_after": 328,
+        "before": {
+          "200": 8,
+          "429": 639
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 303
+        },
+        "answered_after": 311,
+        "before": {
+          "200": 8,
+          "429": 663
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 350
+        },
+        "answered_after": 358,
+        "before": {
+          "200": 8,
+          "429": 699
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 301
+        },
+        "answered_after": 309,
+        "before": {
+          "200": 8,
+          "429": 678
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 311
+        },
+        "answered_after": 319,
+        "before": {
+          "200": 8,
+          "429": 641
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 327
+        },
+        "answered_after": 335,
+        "before": {
+          "200": 8,
+          "429": 675
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 334
+        },
+        "answered_after": 342,
+        "before": {
+          "200": 8,
+          "429": 662
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 315
+        },
+        "answered_after": 323,
+        "before": {
+          "200": 8,
+          "429": 681
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      },
+      {
+        "after": {
+          "200": 8,
+          "429": 340
+        },
+        "answered_after": 348,
+        "before": {
+          "200": 8,
+          "429": 680
+        },
+        "exit": 0,
+        "linger": 7.5,
+        "passed": true,
+        "probes": {
+          "200": 3,
+          "503": 3
+        },
+        "resets": 0,
+        "routed_at_signal": true,
+        "timeouts": 0
+      }
+    ],
+    "timeouts": 0
+  }
+}

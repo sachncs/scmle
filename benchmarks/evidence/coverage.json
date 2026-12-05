@@ -2,7 +2,7 @@
   "alpha": 0.05,
   "assumed": 0.95,
   "claim": "C3",
-  "code": "e5264c8a95227d86ed0fad67b70c35bdc2bee84a1eebc44041ea282d71ee9851",
+  "code": "b48d4a4497aefac1aad92b2c5c06ed9f399477ed1d5ba97a80c0a823700e198d",
   "design": {
     "fresh_rows": 100000,
     "group_rows": 5,
@@ -67,6 +67,6 @@
     "trials": 5034
   },
   "power": 0.9,
-  "seconds": 177.3,
+  "seconds": 117.4,
   "variable": "interval_coverage_min"
 }

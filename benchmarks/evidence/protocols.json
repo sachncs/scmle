@@ -1,0 +1,265 @@
+{
+  "claim": "C7",
+  "code": "1866a6d9182aae5ccf37c44daf697e3dd3be0f3cd8898b6f791b865f7d5a7201",
+  "complete": true,
+  "models": [
+    {
+      "depth": 37,
+      "invariants": {
+        "admitted": {
+          "holds": true
+        },
+        "exclusive": {
+          "holds": true
+        },
+        "fenced": {
+          "holds": true
+        },
+        "unique": {
+          "holds": true
+        }
+      },
+      "links": {
+        "beat -> scmle.workflow.executor.leases:Leases.renew": true,
+        "create -> scmle.workflow.executor.leases:Leases.acquire": true,
+        "drop -> scmle.workflow.executor.leases:Leases.relinquish": true,
+        "expiry -> scmle.workflow.executor.leases:Leases.lease": true,
+        "fetch -> scmle.workflow.executor.leases:Leases.write": true,
+        "hold -> scmle.workflow.executor.leases:Leases.hold": true,
+        "put -> scmle.workflow.executor.leases:Leases.write": true,
+        "read -> scmle.workflow.executor.leases:Leases.acquire": true,
+        "release -> scmle.workflow.executor.leases:Leases.relinquish": true,
+        "renew -> scmle.workflow.executor.leases:Leases.renew": true,
+        "takeover -> scmle.workflow.executor.leases:Leases.acquire": true
+      },
+      "model": "lease, distinct owners",
+      "samples": {
+        "diverged": [],
+        "paths": 20,
+        "steps": 449
+      },
+      "scope": {
+        "beats": 1,
+        "crashes": 1,
+        "guards": [
+          "hold",
+          "stored",
+          "version"
+        ],
+        "horizon": 3,
+        "owners": [
+          "a",
+          "b"
+        ],
+        "rounds": 2,
+        "ticks": 2,
+        "writes": 1
+      },
+      "states": 323806,
+      "transitions": 1157707
+    },
+    {
+      "depth": 37,
+      "invariants": {
+        "admitted": {
+          "holds": true
+        },
+        "exclusive": {
+          "holds": true
+        },
+        "fenced": {
+          "holds": true
+        },
+        "unique": {
+          "holds": true
+        }
+      },
+      "links": {
+        "beat -> scmle.workflow.executor.leases:Leases.renew": true,
+        "create -> scmle.workflow.executor.leases:Leases.acquire": true,
+        "drop -> scmle.workflow.executor.leases:Leases.relinquish": true,
+        "expiry -> scmle.workflow.executor.leases:Leases.lease": true,
+        "fetch -> scmle.workflow.executor.leases:Leases.write": true,
+        "hold -> scmle.workflow.executor.leases:Leases.hold": true,
+        "put -> scmle.workflow.executor.leases:Leases.write": true,
+        "read -> scmle.workflow.executor.leases:Leases.acquire": true,
+        "release -> scmle.workflow.executor.leases:Leases.relinquish": true,
+        "renew -> scmle.workflow.executor.leases:Leases.renew": true,
+        "takeover -> scmle.workflow.executor.leases:Leases.acquire": true
+      },
+      "model": "lease, shared owners",
+      "samples": {
+        "diverged": [],
+        "paths": 20,
+        "steps": 449
+      },
+      "scope": {
+        "beats": 1,
+        "crashes": 1,
+        "guards": [
+          "hold",
+          "stored",
+          "version"
+        ],
+        "horizon": 3,
+        "owners": [
+          "executor",
+          "executor"
+        ],
+        "rounds": 2,
+        "ticks": 2,
+        "writes": 1
+      },
+      "states": 322426,
+      "transitions": 1153797
+    },
+    {
+      "depth": 38,
+      "invariants": {
+        "kept": {
+          "holds": true
+        }
+      },
+      "links": {
+        "ack -> scmle.pipeline.engine:Pipeline.advance": true,
+        "prepare -> scmle.assurance.custody.journal:Journal.append": true,
+        "recover -> scmle.assurance.custody.journal:Journal.parse": true,
+        "recover -> scmle.pipeline.engine:Pipeline.advance": true,
+        "recover -> scmle.pipeline.orchestrator:Orchestrator.consult": true,
+        "sync -> scmle.assurance.custody.journal:Journal.append": true,
+        "write -> scmle.assurance.custody.journal:Journal.append": true,
+        "write -> scmle.durability:append": true
+      },
+      "model": "custody journal, kill crashes",
+      "samples": {
+        "diverged": [],
+        "paths": 20,
+        "steps": 405
+      },
+      "scope": {
+        "crash": "kill",
+        "crashes": 2,
+        "records": 3
+      },
+      "states": 417,
+      "transitions": 496
+    },
+    {
+      "depth": 38,
+      "invariants": {
+        "kept": {
+          "counterexample": [
+            "recover",
+            "prepare",
+            "write",
+            "crash, 1 of 1 tokens kept, the last cut",
+            "recover"
+          ],
+          "diverged": [],
+          "holds": false
+        }
+      },
+      "links": {
+        "ack -> scmle.pipeline.engine:Pipeline.advance": true,
+        "prepare -> scmle.assurance.custody.journal:Journal.append": true,
+        "recover -> scmle.assurance.custody.journal:Journal.parse": true,
+        "recover -> scmle.pipeline.engine:Pipeline.advance": true,
+        "recover -> scmle.pipeline.orchestrator:Orchestrator.consult": true,
+        "sync -> scmle.assurance.custody.journal:Journal.append": true,
+        "write -> scmle.assurance.custody.journal:Journal.append": true,
+        "write -> scmle.durability:append": true
+      },
+      "model": "custody journal, power crashes",
+      "samples": {
+        "diverged": [],
+        "paths": 20,
+        "steps": 388
+      },
+      "scope": {
+        "crash": "power",
+        "crashes": 2,
+        "records": 3
+      },
+      "states": 465,
+      "transitions": 571
+    },
+    {
+      "depth": 16,
+      "invariants": {
+        "kept": {
+          "holds": true
+        },
+        "single": {
+          "holds": true
+        }
+      },
+      "links": {
+        "ack -> scmle.api.erasure.erasures:Erasure.execute": true,
+        "prepare -> scmle.api.erasure.receipts:Journal.finish": true,
+        "recover -> scmle.api.erasure.erasures:Erasure.execute": true,
+        "recover -> scmle.api.erasure.receipts:Journal.done": true,
+        "sync -> scmle.api.erasure.receipts:Journal.finish": true,
+        "write -> scmle.api.erasure.receipts:Journal.finish": true,
+        "write -> scmle.durability:append": true
+      },
+      "model": "erasure journal, kill crashes",
+      "samples": {
+        "diverged": [],
+        "paths": 20,
+        "steps": 200
+      },
+      "scope": {
+        "crash": "kill",
+        "crashes": 2,
+        "records": 3
+      },
+      "states": 121,
+      "transitions": 167
+    },
+    {
+      "depth": 21,
+      "invariants": {
+        "kept": {
+          "holds": true
+        },
+        "single": {
+          "holds": true
+        }
+      },
+      "links": {
+        "ack -> scmle.api.erasure.erasures:Erasure.execute": true,
+        "prepare -> scmle.api.erasure.receipts:Journal.finish": true,
+        "recover -> scmle.api.erasure.erasures:Erasure.execute": true,
+        "recover -> scmle.api.erasure.receipts:Journal.done": true,
+        "sync -> scmle.api.erasure.receipts:Journal.finish": true,
+        "write -> scmle.api.erasure.receipts:Journal.finish": true,
+        "write -> scmle.durability:append": true
+      },
+      "model": "erasure journal, power crashes",
+      "samples": {
+        "diverged": [],
+        "paths": 20,
+        "steps": 271
+      },
+      "scope": {
+        "crash": "power",
+        "crashes": 2,
+        "records": 3
+      },
+      "states": 399,
+      "transitions": 503
+    }
+  ],
+  "not_measured": [
+    "the preregistration names TLA+; the models are Python transition systems checked by an explicit-state breadth-first search, with each step replayed against the real code",
+    "the scope is bounded (two executors, two drives of one write, one renewal, one crash, a two-tick lease, three ticks; three records and two crashes); a bug needing more is not excluded",
+    "the lease model's drive keeps the heartbeat over every record write; `Executor.drive` writes run.json once before and once after the heartbeat runs",
+    "store versions are content, as `LocalObjectStore` makes them (a SHA-256); a backend with generation ids lets fewer conditional writes through, so its behaviours are a subset",
+    "one global clock; clock skew between executors is not modelled (CON-20's renewal floor is)",
+    "a power crash keeps any prefix of the unsynced bytes and the file's directory entry; reordered or zero-filled blocks and a lost directory entry are not modelled",
+    "duplicate custody verdicts are outside the model: a resumed run decides every gate again by design, and the journal is a log read latest first, so `single` is checked on the erasure journal only",
+    "the journal models stop at the journal; the pipeline's events log and trial checkpoints, and the ledger, are not modelled"
+  ],
+  "verdict": "fail",
+  "version": 1
+}

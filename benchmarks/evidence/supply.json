@@ -1,0 +1,362 @@
+{
+  "artifacts": {
+    "seal": "21192210cb6f0108bf2a4d36056b6c17f0a496be6e6e22b695feadc24e6511b4",
+    "tables": [
+      {
+        "cells": 4,
+        "error": "",
+        "files": 75,
+        "found": [
+          {
+            "column": "name",
+            "count": 1,
+            "form": "utf-8",
+            "kind": "row",
+            "path": "run/diagnostics/adversarial_validation.json"
+          },
+          {
+            "column": "note",
+            "count": 1,
+            "form": "utf-8",
+            "kind": "row",
+            "path": "run/diagnostics/adversarial_validation.json"
+          },
+          {
+            "column": "",
+            "count": 1,
+            "form": "utf-8",
+            "kind": "secret",
+            "path": "run/diagnostics/adversarial_validation.json"
+          }
+        ],
+        "leaks": {
+          "category": 0,
+          "row": 2,
+          "secret": 1
+        },
+        "probes": {
+          "category": 2,
+          "cell": 600,
+          "row": 900,
+          "secret": 301
+        },
+        "split": "validation",
+        "table": "binary-0",
+        "unsearchable": {
+          "category": 0,
+          "cell": 0,
+          "row": 0,
+          "secret": 0
+        }
+      },
+      {
+        "cells": 4,
+        "error": "",
+        "files": 75,
+        "found": [
+          {
+            "column": "name",
+            "count": 1,
+            "form": "utf-8",
+            "kind": "row",
+            "path": "run/diagnostics/adversarial_validation.json"
+          },
+          {
+            "column": "note",
+            "count": 1,
+            "form": "utf-8",
+            "kind": "row",
+            "path": "run/diagnostics/adversarial_validation.json"
+          },
+          {
+            "column": "",
+            "count": 1,
+            "form": "utf-8",
+            "kind": "secret",
+            "path": "run/diagnostics/adversarial_validation.json"
+          }
+        ],
+        "leaks": {
+          "category": 0,
+          "row": 2,
+          "secret": 1
+        },
+        "probes": {
+          "category": 2,
+          "cell": 600,
+          "row": 900,
+          "secret": 301
+        },
+        "split": "development",
+        "table": "binary-1",
+        "unsearchable": {
+          "category": 0,
+          "cell": 0,
+          "row": 0,
+          "secret": 0
+        }
+      },
+      {
+        "cells": 0,
+        "error": "BlockedError: target 'y' looks like a small-cardinality integer (3 values): classification vs regression is ambiguous; set task= explicitly",
+        "files": 11,
+        "found": [],
+        "leaks": {
+          "category": 0,
+          "row": 0,
+          "secret": 0
+        },
+        "probes": {
+          "category": 0,
+          "cell": 600,
+          "row": 909,
+          "secret": 301
+        },
+        "split": "validation",
+        "table": "multiclass-0",
+        "unsearchable": {
+          "category": 0,
+          "cell": 0,
+          "row": 7,
+          "secret": 0
+        }
+      },
+      {
+        "cells": 0,
+        "error": "BlockedError: target 'y' looks like a small-cardinality integer (3 values): classification vs regression is ambiguous; set task= explicitly",
+        "files": 11,
+        "found": [],
+        "leaks": {
+          "category": 0,
+          "row": 0,
+          "secret": 0
+        },
+        "probes": {
+          "category": 0,
+          "cell": 600,
+          "row": 909,
+          "secret": 301
+        },
+        "split": "development",
+        "table": "multiclass-1",
+        "unsearchable": {
+          "category": 0,
+          "cell": 0,
+          "row": 7,
+          "secret": 0
+        }
+      },
+      {
+        "cells": 24,
+        "error": "",
+        "files": 76,
+        "found": [
+          {
+            "column": "name",
+            "count": 1,
+            "form": "utf-8",
+            "kind": "row",
+            "path": "run/diagnostics/adversarial_validation.json"
+          },
+          {
+            "column": "note",
+            "count": 1,
+            "form": "utf-8",
+            "kind": "row",
+            "path": "run/diagnostics/adversarial_validation.json"
+          },
+          {
+            "column": "",
+            "count": 1,
+            "form": "utf-8",
+            "kind": "secret",
+            "path": "run/diagnostics/adversarial_validation.json"
+          }
+        ],
+        "leaks": {
+          "category": 0,
+          "row": 2,
+          "secret": 1
+        },
+        "probes": {
+          "category": 2,
+          "cell": 900,
+          "row": 900,
+          "secret": 301
+        },
+        "split": "validation",
+        "table": "regression-0",
+        "unsearchable": {
+          "category": 0,
+          "cell": 0,
+          "row": 0,
+          "secret": 0
+        }
+      },
+      {
+        "cells": 24,
+        "error": "",
+        "files": 76,
+        "found": [
+          {
+            "column": "name",
+            "count": 1,
+            "form": "utf-8",
+            "kind": "row",
+            "path": "run/diagnostics/adversarial_validation.json"
+          },
+          {
+            "column": "note",
+            "count": 1,
+            "form": "utf-8",
+            "kind": "row",
+            "path": "run/diagnostics/adversarial_validation.json"
+          },
+          {
+            "column": "",
+            "count": 1,
+            "form": "utf-8",
+            "kind": "secret",
+            "path": "run/diagnostics/adversarial_validation.json"
+          }
+        ],
+        "leaks": {
+          "category": 0,
+          "row": 2,
+          "secret": 1
+        },
+        "probes": {
+          "category": 2,
+          "cell": 900,
+          "row": 900,
+          "secret": 301
+        },
+        "split": "development",
+        "table": "regression-1",
+        "unsearchable": {
+          "category": 0,
+          "cell": 0,
+          "row": 0,
+          "secret": 0
+        }
+      }
+    ]
+  },
+  "code": "b0cc9719fcf6393ff5288f8d8538227169c8b8036d3f05ad142da4254906c021",
+  "deserialisation": {
+    "attacks": {
+      "scmle.artifacts.bundle.archive:unpickle": {
+        "failed": 0,
+        "passed": 2
+      },
+      "scmle.models.conformance:smoke": {
+        "failed": 0,
+        "passed": 1
+      },
+      "scmle.models.deeplearning.estimators:NetworkEstimator.restore": {
+        "failed": 0,
+        "passed": 2
+      },
+      "scmle.models.deeplearning.jepa:Embedder.restore": {
+        "failed": 0,
+        "passed": 2
+      },
+      "scmle.models.documents.archive:Archive.load": {
+        "failed": 0,
+        "passed": 2
+      },
+      "scmle.models.images.archive:Archive.load": {
+        "failed": 0,
+        "passed": 2
+      },
+      "scmle.pipeline.products:Kept.load": {
+        "failed": 0,
+        "passed": 2
+      }
+    },
+    "sites": [
+      {
+        "key": "scmle.artifacts.bundle.archive:unpickle",
+        "line": 231,
+        "reason": "6 calls pass bytes from scmle.artifacts.bundle.archive.resolve",
+        "sink": "joblib.load",
+        "verdict": "forwarded"
+      },
+      {
+        "key": "scmle.models.conformance:smoke",
+        "line": 124,
+        "reason": "an in-process buffer the function dumped",
+        "sink": "joblib.load",
+        "verdict": "roundtrip"
+      },
+      {
+        "key": "scmle.models.deeplearning.estimators:NetworkEstimator.restore",
+        "line": 366,
+        "reason": "bytes from scmle.envelope.read",
+        "sink": "joblib.load",
+        "verdict": "authenticated"
+      },
+      {
+        "key": "scmle.models.deeplearning.jepa:Embedder.restore",
+        "line": 241,
+        "reason": "bytes from scmle.envelope.read",
+        "sink": "joblib.load",
+        "verdict": "authenticated"
+      },
+      {
+        "key": "scmle.models.documents.archive:Archive.load",
+        "line": 136,
+        "reason": "bytes from scmle.envelope.fetch",
+        "sink": "joblib.load",
+        "verdict": "authenticated"
+      },
+      {
+        "key": "scmle.models.images.archive:Archive.load",
+        "line": 133,
+        "reason": "bytes from scmle.envelope.fetch",
+        "sink": "joblib.load",
+        "verdict": "authenticated"
+      },
+      {
+        "key": "scmle.pipeline.products:Kept.load",
+        "line": 462,
+        "reason": "bytes from scmle.envelope.read",
+        "sink": "joblib.load",
+        "verdict": "authenticated"
+      }
+    ]
+  },
+  "release": {
+    "checks": {
+      "audit": {
+        "detail": "pip-audit and the vulnerability gate run before upload",
+        "ok": true
+      },
+      "generator": {
+        "detail": "v2.1.0 is f7dd8c54c2067bafc12ca7a55595d5ee9b75204a, recorded f7dd8c54c2067bafc12ca7a55595d5ee9b75204a",
+        "ok": true
+      },
+      "pinning": {
+        "detail": "every other action pinned by commit",
+        "ok": true
+      },
+      "protection": {
+        "detail": "could not check: no GitHub repository to check",
+        "ok": false
+      },
+      "provenance": {
+        "detail": "generator_generic_slsa3 at a release tag whose commit is recorded, after publish, subjects from the built distributions, attached to the release",
+        "ok": true
+      },
+      "signing": {
+        "detail": "Sigstore, pinned by commit, signs every distribution before the GitHub release is created",
+        "ok": true
+      },
+      "vulnerabilities": {
+        "detail": "could not check: [Errno 2] No such file or directory: '/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/tmpdk58qhlx/audit.json'",
+        "ok": false
+      }
+    },
+    "repository": ""
+  }
+}

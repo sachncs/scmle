@@ -1,9 +1,9 @@
 {
   "claim": "C5",
-  "code": "7ff0189e10af7a75156843a72c4c585a60a8f395adc881d23853fac41a2047e7",
+  "code": "7423e8c25483e65a928342215e9f162689967f7cf24e2fbc011e94d9a141a8da",
   "corpus": {
-    "cases": 34,
-    "correct": 25,
+    "cases": 38,
+    "correct": 29,
     "over_refused": 0,
     "refused": 9,
     "wrong": 0,
@@ -247,6 +247,34 @@
       "name": "jsonl_truncated",
       "outcome": "refused",
       "reason": "failed to read jsonl_truncated.jsonl: Unexpected character found when decoding object value"
+    },
+    {
+      "expects_table": true,
+      "group": "baseline",
+      "name": "plain_generated_1",
+      "outcome": "correct",
+      "reason": ""
+    },
+    {
+      "expects_table": true,
+      "group": "baseline",
+      "name": "plain_generated_2",
+      "outcome": "correct",
+      "reason": ""
+    },
+    {
+      "expects_table": true,
+      "group": "empty columns",
+      "name": "empty_column_generated_1",
+      "outcome": "correct",
+      "reason": ""
+    },
+    {
+      "expects_table": true,
+      "group": "empty columns",
+      "name": "empty_column_generated_2",
+      "outcome": "correct",
+      "reason": ""
     }
   ],
   "not_measured": [
@@ -342,7 +370,7 @@
     }
   ],
   "real_datasets": 5,
-  "seconds": 170.4,
+  "seconds": 65.4,
   "splits": [
     {
       "copy": 0,
@@ -886,34 +914,6 @@
       "grouped": false,
       "refused": "",
       "splits": 6,
-      "strategy": "stratified",
-      "table": "refusal/credit_g",
-      "time": 0
-    },
-    {
-      "copy": 0,
-      "declared": "task",
-      "duplicate": 0,
-      "entities": "known",
-      "entity": 0,
-      "error": "",
-      "grouped": false,
-      "refused": "",
-      "splits": 6,
-      "strategy": "stratified",
-      "table": "refusal/pima_diabetes",
-      "time": 0
-    },
-    {
-      "copy": 0,
-      "declared": "task",
-      "duplicate": 0,
-      "entities": "known",
-      "entity": 0,
-      "error": "",
-      "grouped": false,
-      "refused": "",
-      "splits": 6,
       "strategy": "random",
       "table": "refusal/abalone",
       "time": 0
@@ -1182,20 +1182,6 @@
       "splits": 6,
       "strategy": "stratified",
       "table": "refusal/churn",
-      "time": 0
-    },
-    {
-      "copy": 0,
-      "declared": "task",
-      "duplicate": 0,
-      "entities": "known",
-      "entity": 0,
-      "error": "",
-      "grouped": false,
-      "refused": "",
-      "splits": 6,
-      "strategy": "random",
-      "table": "refusal/diamonds",
       "time": 0
     },
     {
@@ -2147,20 +2133,6 @@
       "refused": "",
       "splits": 6,
       "strategy": "random",
-      "table": "refusal/physiochemical_protein",
-      "time": 0
-    },
-    {
-      "copy": 0,
-      "declared": "task",
-      "duplicate": 6,
-      "entities": "known",
-      "entity": 0,
-      "error": "",
-      "grouped": false,
-      "refused": "",
-      "splits": 6,
-      "strategy": "random",
       "table": "refusal/superconductivity",
       "time": 0
     },
@@ -2405,29 +2377,15 @@
     {
       "copy": 0,
       "declared": "task",
-      "duplicate": 0,
-      "entities": "known",
-      "entity": 0,
-      "error": "",
-      "grouped": false,
-      "refused": "BlockedError: the test rows hold fewer than 5 rows of class(es) ['ERL'] ({'ERL': 3}), too few to score the task's metrics on them; provide more rows of those classes, raise validation.test or use the stratified strategy (a class needs 7 rows to reach the test minimum and keep two for training)",
-      "splits": 0,
-      "strategy": "stratified",
-      "table": "refusal/yeast",
-      "time": 0
-    },
-    {
-      "copy": 0,
-      "declared": "task",
-      "duplicate": 0,
+      "duplicate": 5,
       "entities": "known",
       "entity": 0,
       "error": "",
       "grouped": false,
       "refused": "",
-      "splits": 6,
+      "splits": 5,
       "strategy": "stratified",
-      "table": "refusal/kddcup09_appetency",
+      "table": "refusal/yeast",
       "time": 0
     },
     {
@@ -2595,20 +2553,6 @@
       "refused": "",
       "splits": 6,
       "strategy": "stratified",
-      "table": "refusal/diabetes130us",
-      "time": 0
-    },
-    {
-      "copy": 0,
-      "declared": "task",
-      "duplicate": 0,
-      "entities": "known",
-      "entity": 0,
-      "error": "",
-      "grouped": false,
-      "refused": "",
-      "splits": 6,
-      "strategy": "stratified",
       "table": "refusal/micro_mass",
       "time": 0
     },
@@ -2648,21 +2592,7 @@
       "entity": 0,
       "error": "",
       "grouped": false,
-      "refused": "",
-      "splits": 6,
-      "strategy": "stratified",
-      "table": "refusal/amazon_employee_access",
-      "time": 0
-    },
-    {
-      "copy": 0,
-      "declared": "task",
-      "duplicate": 0,
-      "entities": "known",
-      "entity": 0,
-      "error": "",
-      "grouped": false,
-      "refused": "BlockedError: the test rows hold fewer than 5 rows of class(es) ['19', '32', '34', '53', '75', '90'] ({'19': 2, '32': 1, '34': 1, '53': 4, '75': 2, '90': 2}), too few to score the task's metrics on them; provide more rows of those classes, raise validation.test or use the stratified strategy (a clas",
+      "refused": "BlockedError: the test rows hold fewer than 5 rows of class(es) ['19', '32', '34', '53', '75', '90'] ({'19': 1, '32': 1, '34': 1, '53': 1, '75': 1, '90': 1}), too few to score the task's metrics on them; provide more of their rows, raise validation.test or stratify (a class needs 7 rows to score and",
       "splits": 0,
       "strategy": "stratified",
       "table": "refusal/helena",
@@ -2973,20 +2903,6 @@
       "refused": "",
       "splits": 6,
       "strategy": "random",
-      "table": "refusal/qsar_tid_11",
-      "time": 0
-    },
-    {
-      "copy": 0,
-      "declared": "task",
-      "duplicate": 6,
-      "entities": "known",
-      "entity": 0,
-      "error": "",
-      "grouped": false,
-      "refused": "",
-      "splits": 6,
-      "strategy": "random",
       "table": "refusal/qsar_tid_10980",
       "time": 0
     },
@@ -3002,6 +2918,104 @@
       "splits": 6,
       "strategy": "random",
       "table": "refusal/mip_2016_regression",
+      "time": 0
+    },
+    {
+      "copy": 0,
+      "declared": "task",
+      "duplicate": 4,
+      "entities": "known",
+      "entity": 0,
+      "error": "",
+      "grouped": false,
+      "refused": "",
+      "splits": 4,
+      "strategy": "stratified",
+      "table": "refusal/soybean",
+      "time": 0
+    },
+    {
+      "copy": 0,
+      "declared": "task",
+      "duplicate": 0,
+      "entities": "known",
+      "entity": 0,
+      "error": "",
+      "grouped": false,
+      "refused": "",
+      "splits": 6,
+      "strategy": "stratified",
+      "table": "refusal/waveform_5000",
+      "time": 0
+    },
+    {
+      "copy": 0,
+      "declared": "task",
+      "duplicate": 1,
+      "entities": "known",
+      "entity": 0,
+      "error": "",
+      "grouped": false,
+      "refused": "",
+      "splits": 6,
+      "strategy": "stratified",
+      "table": "refusal/scene",
+      "time": 0
+    },
+    {
+      "copy": 0,
+      "declared": "task",
+      "duplicate": 0,
+      "entities": "known",
+      "entity": 0,
+      "error": "",
+      "grouped": false,
+      "refused": "",
+      "splits": 6,
+      "strategy": "stratified",
+      "table": "refusal/japanesevowels",
+      "time": 0
+    },
+    {
+      "copy": 0,
+      "declared": "task",
+      "duplicate": 0,
+      "entities": "known",
+      "entity": 0,
+      "error": "",
+      "grouped": false,
+      "refused": "",
+      "splits": 6,
+      "strategy": "stratified",
+      "table": "refusal/synthetic_control",
+      "time": 0
+    },
+    {
+      "copy": 0,
+      "declared": "task",
+      "duplicate": 6,
+      "entities": "known",
+      "entity": 0,
+      "error": "",
+      "grouped": false,
+      "refused": "",
+      "splits": 6,
+      "strategy": "stratified",
+      "table": "refusal/irish",
+      "time": 0
+    },
+    {
+      "copy": 0,
+      "declared": "task",
+      "duplicate": 0,
+      "entities": "known",
+      "entity": 0,
+      "error": "",
+      "grouped": false,
+      "refused": "",
+      "splits": 6,
+      "strategy": "stratified",
+      "table": "refusal/profb",
       "time": 0
     }
   ],

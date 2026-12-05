@@ -1,0 +1,2788 @@
+{
+  "claim": "C12",
+  "clause": "every snippet and command runs in a fresh process",
+  "code_hash": "f7bd0208bb5368d15ea72318cb949939a9cd2da8d7f23dd9dc4d9824b3f4c9ad",
+  "content_hash": "dcda1026beb0f17f207659bcb5bd5eb535a1414a8b45dd43e0635e4d2374d105",
+  "counts": {
+    "failed": 50,
+    "outputs": 95,
+    "ran": 186,
+    "skipped": 3,
+    "snippets": 239,
+    "synopses": 10
+  },
+  "definition": {
+    "cap_seconds": 300.0,
+    "docs": "the pages benchmarks.evidence.guarantees scans",
+    "environment": "per page: uv venv --seed, uv sync --frozen --no-dev --no-editable of the working-tree snapshot; then uv, git; then os.defpath",
+    "kinds": {
+      "bash": "shell",
+      "console": "shell",
+      "json": "json",
+      "output": "output",
+      "powershell": "powershell",
+      "python": "python",
+      "sh": "shell",
+      "shell": "shell",
+      "text": "output",
+      "toml": "toml"
+    },
+    "platform": "darwin"
+  },
+  "seconds": 6053.7,
+  "snippets": [
+    {
+      "doc": "README.md",
+      "language": "bash",
+      "line": 25,
+      "reason": "",
+      "seconds": 56.1,
+      "status": "ran"
+    },
+    {
+      "doc": "README.md",
+      "language": "python",
+      "line": 49,
+      "reason": "omp.dylib' (no such file), '/opt/homebrew/opt/libomp/lib/libomp.dylib' (mach-o file, but is an incompatible architecture (have 'arm64', need 'x86_64')), '/System/Volumes/Preboot/Cryptexes/OS/opt/homebrew/opt/libomp/lib/libomp.dylib' (no such file), '/opt/local/lib/libomp/libomp.dylib' (no such file), '/System/Volumes/Preboot/Cryptexes/OS/opt/local/lib/libomp/libomp.dylib' (no such file), '/Users/sachin/.local/share/uv/python/cpython-3.14.8-macos-x86_64-none/lib/libomp.dylib' (no such file), '/Users/sachin/.local/share/uv/python/cpython-3.14.8-macos-x86_64-none/lib/libomp.dylib' (no such file)\n",
+      "seconds": 189.5,
+      "status": "failed"
+    },
+    {
+      "doc": "README.md",
+      "language": "bash",
+      "line": 259,
+      "reason": "bin/python: Error while finding module specification for 'benchmarks.run_benchmarks' (ModuleNotFoundError: No module named 'benchmarks')\n/private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/page-e2ymsjpb/.venv/bin/python: Error while finding module specification for 'benchmarks.check_regression' (ModuleNotFoundError: No module named 'benchmarks')\n/private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/page-e2ymsjpb/.venv/bin/python: Error while finding module specification for 'benchmarks.reliability' (ModuleNotFoundError: No module named 'benchmarks')\n",
+      "seconds": 0.2,
+      "status": "failed"
+    },
+    {
+      "doc": "docs/AUTONOMY.md",
+      "language": "python",
+      "line": 66,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/AUTONOMY.md",
+      "language": "bash",
+      "line": 93,
+      "reason": "",
+      "seconds": 109.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "python",
+      "line": 67,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 86,
+      "reason": "",
+      "seconds": 28.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 97,
+      "reason": "",
+      "seconds": 72.2,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "python",
+      "line": 105,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 124,
+      "reason": "",
+      "seconds": 56.9,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 154,
+      "reason": "",
+      "seconds": 8.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 189,
+      "reason": "a usage pattern, not run",
+      "seconds": 0.0,
+      "status": "synopsis"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 207,
+      "reason": "",
+      "seconds": 8.2,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 231,
+      "reason": "a usage pattern, not run",
+      "seconds": 0.0,
+      "status": "synopsis"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 250,
+      "reason": "",
+      "seconds": 51.9,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 284,
+      "reason": "",
+      "seconds": 4.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 305,
+      "reason": "a usage pattern, not run",
+      "seconds": 0.0,
+      "status": "synopsis"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 334,
+      "reason": "",
+      "seconds": 4.5,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "python",
+      "line": 356,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 383,
+      "reason": "",
+      "seconds": 30.9,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 410,
+      "reason": "",
+      "seconds": 5.4,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 431,
+      "reason": "",
+      "seconds": 12.4,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 444,
+      "reason": "a usage pattern, not run",
+      "seconds": 0.0,
+      "status": "synopsis"
+    },
+    {
+      "doc": "docs/CLI.md",
+      "language": "bash",
+      "line": 479,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/DECISIONS.md",
+      "language": "json",
+      "line": 145,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/DECISIONS.md",
+      "language": "text",
+      "line": 229,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/LEAKAGE.md",
+      "language": "bash",
+      "line": 208,
+      "reason": "s.py\", line 314, in main\n    record = build()\n  File \"/private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/page-96qv4_6x/scmle/benchmarks/leakage_screen_measurements.py\", line 292, in build\n    \"certified\": certified_rates(),\n                 ~~~~~~~~~~~~~~~^^\n  File \"/private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/page-96qv4_6x/scmle/benchmarks/leakage_screen_measurements.py\", line 257, in certified_rates\n    \"skill_ceiling\": record[\"settings\"][\"skill_ceiling\"],\n                     ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\nKeyError: 'skill_ceiling'\n",
+      "seconds": 177.1,
+      "status": "failed"
+    },
+    {
+      "doc": "docs/LEAKAGE.md",
+      "language": "bash",
+      "line": 278,
+      "reason": "",
+      "seconds": 72.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/LEAKAGE.md",
+      "language": "bash",
+      "line": 295,
+      "reason": "",
+      "seconds": 2.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/LEAKAGE.md",
+      "language": "python",
+      "line": 303,
+      "reason": "",
+      "seconds": 1.2,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/LEAKAGE.md",
+      "language": "bash",
+      "line": 330,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/LEAKAGE.md",
+      "language": "json",
+      "line": 337,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/LEAKAGE.md",
+      "language": "python",
+      "line": 360,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/LEAKAGE.md",
+      "language": "bash",
+      "line": 389,
+      "reason": "",
+      "seconds": 55.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/LEAKAGE.md",
+      "language": "text",
+      "line": 399,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/LEAKAGE.md",
+      "language": "text",
+      "line": 406,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/LOCAL.md",
+      "language": "bash",
+      "line": 10,
+      "reason": "",
+      "seconds": 184.8,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/LOCAL.md",
+      "language": "bash",
+      "line": 62,
+      "reason": " -f deploy/Dockerfile -t scmle-local:dev --load .\n.venv/bin/python -m scmle.deploy.base_image resolve --image python:3.12-slim --output deploy/base-image.lock.json\npython:3.12-slim -> sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016\ndocker buildx build --platform linux/arm64 \\\n\t  --build-arg BASE_IMAGE=\"$(.venv/bin/python -m scmle.deploy.base_image argument --lock deploy/base-image.lock.json)\" \\\n\t  -f deploy/Dockerfile -t scmle-local:dev --load .\n/bin/sh: docker: command not found\nmake: *** [image] Error 127\n/bin/sh: docker: command not found\nmake: *** [image] Error 127\n",
+      "seconds": 4.5,
+      "status": "failed"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "text",
+      "line": 35,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "text",
+      "line": 81,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "text",
+      "line": 191,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "text",
+      "line": 212,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "text",
+      "line": 235,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "bash",
+      "line": 254,
+      "reason": "",
+      "seconds": 2.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "bash",
+      "line": 262,
+      "reason": "",
+      "seconds": 98.3,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "python",
+      "line": 272,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "bash",
+      "line": 294,
+      "reason": "",
+      "seconds": 79.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "text",
+      "line": 308,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "bash",
+      "line": 323,
+      "reason": "",
+      "seconds": 4.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "text",
+      "line": 331,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/READING_RESULTS.md",
+      "language": "text",
+      "line": 338,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/RELEASING.md",
+      "language": "bash",
+      "line": 10,
+      "reason": "",
+      "seconds": 22.9,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/RELEASING.md",
+      "language": "bash",
+      "line": 26,
+      "reason": "line 1 exited 2\nResolved 241 packages in 6ms\nerror: Distribution `ray==2.59.0 @ registry+https://pypi.org/simple` can't be installed because it doesn't have a source distribution or wheel for the current platform\n\nhint: You're on macOS (`macosx_26_0_x86_64`), but `ray` (v2.59.0) only has wheels for the following platforms: `manylinux2014_aarch64`, `manylinux2014_x86_64`, `macosx_12_0_arm64`, `win_amd64`; consider adding \"sys_platform == 'darwin' and platform_machine == 'x86_64'\" to `tool.uv.required-environments` to ensure uv resolves to a version with compatible wheels\n",
+      "seconds": 0.5,
+      "status": "failed"
+    },
+    {
+      "doc": "docs/RELEASING.md",
+      "language": "bash",
+      "line": 70,
+      "reason": "a usage pattern, not run",
+      "seconds": 0.0,
+      "status": "synopsis"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 47,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 58,
+      "reason": "",
+      "seconds": 22.7,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 72,
+      "reason": "",
+      "seconds": 134.3,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 78,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 89,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 101,
+      "reason": "",
+      "seconds": 0.4,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 107,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 118,
+      "reason": "",
+      "seconds": 1.9,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 124,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 161,
+      "reason": "",
+      "seconds": 57.6,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 169,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 212,
+      "reason": "",
+      "seconds": 7.3,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 219,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 229,
+      "reason": "",
+      "seconds": 7.3,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 236,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 266,
+      "reason": "",
+      "seconds": 60.4,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 276,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "python",
+      "line": 320,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 371,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 377,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 441,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "python",
+      "line": 450,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 467,
+      "reason": "",
+      "seconds": 1.6,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 474,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 495,
+      "reason": "",
+      "seconds": 2.5,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 508,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 523,
+      "reason": "",
+      "seconds": 4.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 533,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 560,
+      "reason": "",
+      "seconds": 10.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 566,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 572,
+      "reason": "",
+      "seconds": 0.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 579,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 591,
+      "reason": "",
+      "seconds": 0.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 605,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 611,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 623,
+      "reason": "",
+      "seconds": 2.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 630,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "python",
+      "line": 672,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 710,
+      "reason": "",
+      "seconds": 1.8,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 716,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "python",
+      "line": 754,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 782,
+      "reason": "",
+      "seconds": 44.5,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 789,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "python",
+      "line": 796,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "bash",
+      "line": 848,
+      "reason": "",
+      "seconds": 1.6,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/START_HERE.md",
+      "language": "text",
+      "line": 854,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/TRAIL.md",
+      "language": "text",
+      "line": 16,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/TRAIL.md",
+      "language": "bash",
+      "line": 117,
+      "reason": "",
+      "seconds": 2.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TRAIL.md",
+      "language": "bash",
+      "line": 123,
+      "reason": "",
+      "seconds": 131.3,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 9,
+      "reason": "",
+      "seconds": 134.8,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 52,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 72,
+      "reason": "",
+      "seconds": 1.9,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 88,
+      "reason": "",
+      "seconds": 1.9,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 153,
+      "reason": "",
+      "seconds": 1.9,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 180,
+      "reason": "",
+      "seconds": 47.2,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 199,
+      "reason": "",
+      "seconds": 57.8,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 219,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-d2fy70v4/snippet-219.py\", line 18, in <module>\n    api = server.HttpServing(bundle)  # loopback only without a gateway\n          ^^^^^^^^^^^^^^^^^^\nAttributeError: module 'scmle.serving.server' has no attribute 'HttpServing'\n",
+      "seconds": 1.7,
+      "status": "failed"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 256,
+      "reason": "",
+      "seconds": 46.7,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 310,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-d2fy70v4/snippet-310.py\", line 15, in <module>\n    policy = mapping.Mapper({\"spend\": \"monthly_spend\"}, case_insensitive=True)\nTypeError: Mapper.__init__() got an unexpected keyword argument 'case_insensitive'. Did you mean 'insensitive'?\n",
+      "seconds": 1.7,
+      "status": "failed"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "bash",
+      "line": 334,
+      "reason": "",
+      "seconds": 61.5,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "bash",
+      "line": 345,
+      "reason": "a usage pattern, not run",
+      "seconds": 0.0,
+      "status": "synopsis"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 354,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 423,
+      "reason": "",
+      "seconds": 54.4,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 472,
+      "reason": "",
+      "seconds": 32.5,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "bash",
+      "line": 495,
+      "reason": "f scmle[onnx] to determine which version is compatible with other requirements. This could take a while.\n  Running command git clone --filter=blob:none --quiet https://github.com/sachncs/scmle /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-d2fy70v4/pip-install-yw75n5mh/scmle_33bd9b1e441242119d8ce4e6e2ca9af4\n  warning: filtering not recognized by server, ignoring\nERROR: Could not find a version that satisfies the requirement onnxruntime>=1.20 (from scmle[onnx]) (from versions: none)\nERROR: No matching distribution found for onnxruntime>=1.20 (from scmle[onnx])\n",
+      "seconds": 5.9,
+      "status": "failed"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 501,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-d2fy70v4/snippet-501.py\", line 9, in <module>\n    bundle.export_onnx(\"model.onnx\", check=held_out)\n    ^^^^^^^^^^^^^^^^^^\nAttributeError: 'Bundle' object has no attribute 'export_onnx'\n",
+      "seconds": 1.7,
+      "status": "failed"
+    },
+    {
+      "doc": "docs/TUTORIAL.md",
+      "language": "python",
+      "line": 519,
+      "reason": "",
+      "seconds": 1.5,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "python",
+      "line": 62,
+      "reason": "",
+      "seconds": 146.9,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "bash",
+      "line": 87,
+      "reason": "",
+      "seconds": 17.3,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "bash",
+      "line": 95,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "text",
+      "line": 101,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "text",
+      "line": 125,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "json",
+      "line": 278,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "json",
+      "line": 295,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "text",
+      "line": 436,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "python",
+      "line": 618,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "bash",
+      "line": 636,
+      "reason": "",
+      "seconds": 22.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "text",
+      "line": 664,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "text",
+      "line": 669,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "python",
+      "line": 699,
+      "reason": "",
+      "seconds": 3.1,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "bash",
+      "line": 732,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "text",
+      "line": 739,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "text",
+      "line": 746,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "language": "text",
+      "line": 806,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/decisions.html",
+      "language": "json",
+      "line": 59,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/decisions.html",
+      "language": "text",
+      "line": 85,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/leakage.html",
+      "language": "bash",
+      "line": 60,
+      "reason": "s.py\", line 314, in main\n    record = build()\n  File \"/private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/page-brl9ebq_/scmle/benchmarks/leakage_screen_measurements.py\", line 292, in build\n    \"certified\": certified_rates(),\n                 ~~~~~~~~~~~~~~~^^\n  File \"/private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/page-brl9ebq_/scmle/benchmarks/leakage_screen_measurements.py\", line 257, in certified_rates\n    \"skill_ceiling\": record[\"settings\"][\"skill_ceiling\"],\n                     ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\nKeyError: 'skill_ceiling'\n",
+      "seconds": 150.4,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/learn/leakage.html",
+      "language": "bash",
+      "line": 77,
+      "reason": "",
+      "seconds": 58.7,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/leakage.html",
+      "language": "bash",
+      "line": 83,
+      "reason": "",
+      "seconds": 2.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/leakage.html",
+      "language": "python",
+      "line": 86,
+      "reason": "",
+      "seconds": 1.2,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/leakage.html",
+      "language": "bash",
+      "line": 110,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/leakage.html",
+      "language": "json",
+      "line": 112,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/leakage.html",
+      "language": "python",
+      "line": 129,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/leakage.html",
+      "language": "bash",
+      "line": 154,
+      "reason": "",
+      "seconds": 55.2,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/leakage.html",
+      "language": "text",
+      "line": 158,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/leakage.html",
+      "language": "text",
+      "line": 160,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "text",
+      "line": 23,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "text",
+      "line": 46,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "text",
+      "line": 114,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "text",
+      "line": 119,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "text",
+      "line": 124,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "bash",
+      "line": 131,
+      "reason": "",
+      "seconds": 2.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "bash",
+      "line": 135,
+      "reason": "",
+      "seconds": 108.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "python",
+      "line": 137,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "bash",
+      "line": 155,
+      "reason": "",
+      "seconds": 79.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "text",
+      "line": 162,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "bash",
+      "line": 166,
+      "reason": "",
+      "seconds": 4.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "text",
+      "line": 170,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/reading-results.html",
+      "language": "text",
+      "line": 174,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 17,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 20,
+      "reason": "",
+      "seconds": 22.6,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 27,
+      "reason": "",
+      "seconds": 113.3,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 29,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 33,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 39,
+      "reason": "",
+      "seconds": 0.4,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 41,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 47,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 49,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 69,
+      "reason": "",
+      "seconds": 57.9,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 72,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 89,
+      "reason": "",
+      "seconds": 7.3,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 92,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 96,
+      "reason": "",
+      "seconds": 7.2,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 98,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 112,
+      "reason": "",
+      "seconds": 59.8,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 116,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "python",
+      "line": 143,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 190,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 192,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 222,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "python",
+      "line": 224,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 238,
+      "reason": "",
+      "seconds": 1.6,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 241,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 253,
+      "reason": "",
+      "seconds": 2.6,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 262,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 269,
+      "reason": "",
+      "seconds": 4.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 275,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 284,
+      "reason": "",
+      "seconds": 10.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 286,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 288,
+      "reason": "",
+      "seconds": 0.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 291,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 295,
+      "reason": "",
+      "seconds": 0.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 300,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 302,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 305,
+      "reason": "",
+      "seconds": 2.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 308,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "python",
+      "line": 330,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 365,
+      "reason": "",
+      "seconds": 1.8,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 367,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "python",
+      "line": 382,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 407,
+      "reason": "",
+      "seconds": 44.8,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 409,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "python",
+      "line": 411,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "bash",
+      "line": 460,
+      "reason": "",
+      "seconds": 1.6,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/start-here.html",
+      "language": "text",
+      "line": 462,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/trail.html",
+      "language": "text",
+      "line": 4,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/trail.html",
+      "language": "bash",
+      "line": 49,
+      "reason": "",
+      "seconds": 2.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/trail.html",
+      "language": "bash",
+      "line": 52,
+      "reason": "",
+      "seconds": 136.3,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "python",
+      "line": 35,
+      "reason": "",
+      "seconds": 122.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "bash",
+      "line": 51,
+      "reason": "",
+      "seconds": 13.5,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "bash",
+      "line": 55,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "text",
+      "line": 57,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "text",
+      "line": 65,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "json",
+      "line": 128,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "json",
+      "line": 134,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "text",
+      "line": 189,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "python",
+      "line": 254,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "bash",
+      "line": 267,
+      "reason": "",
+      "seconds": 22.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "text",
+      "line": 284,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "text",
+      "line": 286,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "python",
+      "line": 302,
+      "reason": "",
+      "seconds": 3.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "bash",
+      "line": 331,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "text",
+      "line": 334,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "text",
+      "line": 336,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "language": "text",
+      "line": 361,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 13,
+      "reason": "",
+      "seconds": 114.2,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 46,
+      "reason": "",
+      "seconds": 1.9,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 60,
+      "reason": "\"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-ym61rc_p/lib/python3.14/site-packages/scmle/pipeline/stages/selecting.py\", line 364, in choose\n    ranked = board.services.policy.rank(\n        earned, metric, board.services.registry\n    )\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-ym61rc_p/lib/python3.14/site-packages/scmle/evaluation/selection.py\", line 176, in rank\n    raise errors.ScmleError(\n        \"all trials failed\", {\"errors\": [t.error for t in trials]}\n    )\nscmle.contracts.errors.ScmleError: all trials failed\n",
+      "seconds": 23.7,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 86,
+      "reason": "\"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-ym61rc_p/lib/python3.14/site-packages/scmle/pipeline/stages/selecting.py\", line 364, in choose\n    ranked = board.services.policy.rank(\n        earned, metric, board.services.registry\n    )\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-ym61rc_p/lib/python3.14/site-packages/scmle/evaluation/selection.py\", line 176, in rank\n    raise errors.ScmleError(\n        \"all trials failed\", {\"errors\": [t.error for t in trials]}\n    )\nscmle.contracts.errors.ScmleError: all trials failed\n",
+      "seconds": 23.7,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 113,
+      "reason": "a usage pattern, not run",
+      "seconds": 0.0,
+      "status": "synopsis"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 136,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-136.py\", line 23, in <module>\n    batch = connector.read_rows(limit=10_000)\n            ^^^^^^^^^^^^^^^^^^^\nAttributeError: 'Lakehouse' object has no attribute 'read_rows'\n",
+      "seconds": 0.6,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 170,
+      "reason": "",
+      "seconds": 1.4,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 192,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-192.py\", line 16, in <module>\n    assert curation.source_traceability_coverage == 1.0\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'Curation' object has no attribute 'source_traceability_coverage'\n",
+      "seconds": 1.4,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 211,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-211.py\", line 20, in <module>\n    reader = Reader(layout_reader=extract_layout)\nTypeError: Reader.__init__() got an unexpected keyword argument 'layout_reader'\n",
+      "seconds": 0.5,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "bash",
+      "line": 237,
+      "reason": "",
+      "seconds": 6.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 238,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-238.py\", line 10, in <module>\n    Sample.from_path(\"red.png\", label=\"red\"),\n    ^^^^^^^^^^^^^^^^\nAttributeError: type object 'Sample' has no attribute 'from_path'\n",
+      "seconds": 5.8,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 260,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-260.py\", line 13, in <module>\n    original = Sample.from_path(\"original.png\")\n               ^^^^^^^^^^^^^^^^\nAttributeError: type object 'Sample' has no attribute 'from_path'\n",
+      "seconds": 0.2,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 290,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-290.py\", line 10, in <module>\n    sample = Sample.from_path(\"field-photo.jpg\")\n             ^^^^^^^^^^^^^^^^\nAttributeError: type object 'Sample' has no attribute 'from_path'\n",
+      "seconds": 0.2,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 308,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-308.py\", line 14, in <module>\n    clip = Sample.from_bytes(\n           ^^^^^^^^^^^^^^^^^\nAttributeError: type object 'Sample' has no attribute 'from_bytes'\n",
+      "seconds": 0.2,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 334,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-334.py\", line 6, in <module>\n    clip = Sample.from_bytes(encoded, metadata, source=\"clip.mp4\")\n           ^^^^^^^^^^^^^^^^^\nAttributeError: type object 'Sample' has no attribute 'from_bytes'\n",
+      "seconds": 0.2,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 343,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-343.py\", line 6, in <module>\n    clip = Sample.from_bytes(bytes(range(64)), metadata, source=\"clip.mp4\")\n           ^^^^^^^^^^^^^^^^^\nAttributeError: type object 'Sample' has no attribute 'from_bytes'\n",
+      "seconds": 0.2,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 363,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-363.py\", line 3, in <module>\n    clip = Sample.from_bytes(\n           ^^^^^^^^^^^^^^^^^\nAttributeError: type object 'Sample' has no attribute 'from_bytes'\n",
+      "seconds": 0.2,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 379,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 399,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-399.py\", line 7, in <module>\n    places = Dataset.from_geojson(document, crs=\"EPSG:3857\")\n             ^^^^^^^^^^^^^^^^^^^^\nAttributeError: type object 'Dataset' has no attribute 'from_geojson'\n",
+      "seconds": 0.3,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 415,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-415.py\", line 7, in <module>\n    places = Dataset.from_geojson(document, crs=\"EPSG:3857\")\n             ^^^^^^^^^^^^^^^^^^^^\nAttributeError: type object 'Dataset' has no attribute 'from_geojson'\n",
+      "seconds": 0.3,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 427,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-427.py\", line 7, in <module>\n    places = Dataset.from_geojson(document, crs=\"EPSG:3857\")\n             ^^^^^^^^^^^^^^^^^^^^\nAttributeError: type object 'Dataset' has no attribute 'from_geojson'\n",
+      "seconds": 0.3,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "language": "python",
+      "line": 462,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-oju2y267/snippet-462.py\", line 9, in <module>\n    places = Dataset.from_geojson(document, crs=\"EPSG:3857\")\n             ^^^^^^^^^^^^^^^^^^^^\nAttributeError: type object 'Dataset' has no attribute 'from_geojson'\n",
+      "seconds": 0.3,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/benchmarks.astro",
+      "language": "bash",
+      "line": 811,
+      "reason": "n, close_fds,\n    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                        pass_fds, cwd, env,\n                        ^^^^^^^^^^^^^^^^^^^\n    ...<5 lines>...\n                        gid, gids, uid, umask,\n                        ^^^^^^^^^^^^^^^^^^^^^^\n                        start_new_session, process_group)\n                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/sachin/.local/share/uv/python/cpython-3.14.8-macos-x86_64-none/lib/python3.14/subprocess.py\", line 1990, in _execute_child\n    raise child_exception_type(errno_num, err_msg, err_filename)\n",
+      "seconds": 300.0,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/capabilities.astro",
+      "language": "python",
+      "line": 32,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-3qucjt9r/snippet-32.py\", line 12, in <module>\n    requested_capability = Coordinate(\n        modality=Modality.TABULAR,\n    ...<6 lines>...\n        inference=Inference.LIBRARY,\n    )\nTypeError: Coordinate.__init__() got an unexpected keyword argument 'model_family'\n",
+      "seconds": 1.3,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/capabilities.astro",
+      "language": "python",
+      "line": 76,
+      "reason": "\"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-6wkor1qs/lib/python3.14/site-packages/scmle/pipeline/stages/selecting.py\", line 364, in choose\n    ranked = board.services.policy.rank(\n        earned, metric, board.services.registry\n    )\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-6wkor1qs/lib/python3.14/site-packages/scmle/evaluation/selection.py\", line 176, in rank\n    raise errors.ScmleError(\n        \"all trials failed\", {\"errors\": [t.error for t in trials]}\n    )\nscmle.contracts.errors.ScmleError: all trials failed\n",
+      "seconds": 131.5,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/cards.astro",
+      "language": "text",
+      "line": 15,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/cards.astro",
+      "language": "text",
+      "line": 47,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/cli.astro",
+      "language": "python",
+      "line": 55,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/cli.astro",
+      "language": "bash",
+      "line": 71,
+      "reason": "",
+      "seconds": 149.2,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/cli.astro",
+      "language": "bash",
+      "line": 84,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/cli.astro",
+      "language": "python",
+      "line": 86,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/cli.astro",
+      "language": "bash",
+      "line": 102,
+      "reason": "",
+      "seconds": 78.6,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/cli.astro",
+      "language": "bash",
+      "line": 113,
+      "reason": "",
+      "seconds": 8.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/cli.astro",
+      "language": "bash",
+      "line": 135,
+      "reason": "a usage pattern, not run",
+      "seconds": 0.0,
+      "status": "synopsis"
+    },
+    {
+      "doc": "website/src/pages/docs/data.astro",
+      "language": "python",
+      "line": 26,
+      "reason": "",
+      "seconds": 103.7,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/data.astro",
+      "language": "python",
+      "line": 54,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-jx3tfdcm/snippet-54.py\", line 8, in <module>\n    catalog = Catalog.from_data(\n              ^^^^^^^^^^^^^^^^^\nAttributeError: type object 'Catalog' has no attribute 'from_data'. Did you mean: 'from_dict'?\n",
+      "seconds": 0.5,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/data.astro",
+      "language": "python",
+      "line": 78,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-jx3tfdcm/snippet-78.py\", line 27, in <module>\n    ledger = Ledger(Path(\"state/orders.json\"), source.source_identity)\n                                               ^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'Stream' object has no attribute 'source_identity'\n",
+      "seconds": 0.6,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/data.astro",
+      "language": "python",
+      "line": 119,
+      "reason": "exited 1\nwrote 500 rows as batch_d7b9ad2ce8b4e29de9e292812b1efbfa8bd399fbd84615848b1a3819df5387fb\nacknowledged batch_d7b9ad2ce8b4e29de9e292812b1efbfa8bd399fbd84615848b1a3819df5387fb\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-jx3tfdcm/snippet-119.py\", line 33, in <module>\n    print(receipt.batch_id, receipt.duplicate, receipt.checkpoint.to_dict())\n          ^^^^^^^^^^^^^^^^\nAttributeError: 'Receipt' object has no attribute 'batch_id'\n",
+      "seconds": 0.6,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/data.astro",
+      "language": "python",
+      "line": 156,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-jx3tfdcm/snippet-156.py\", line 20, in <module>\n    connector = Bucket(\n        \"s3://events/events.custom\",\n    ...<3 lines>...\n        max_bytes=256 * 1024 * 1024,\n    )\nTypeError: Bucket.__init__() got an unexpected keyword argument 'decoder_name'\n",
+      "seconds": 0.6,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/data.astro",
+      "language": "json",
+      "line": 191,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/data.astro",
+      "language": "python",
+      "line": 200,
+      "reason": "\"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-jftnup2r/lib/python3.14/site-packages/scmle/pipeline/stages/selecting.py\", line 364, in choose\n    ranked = board.services.policy.rank(\n        earned, metric, board.services.registry\n    )\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-jftnup2r/lib/python3.14/site-packages/scmle/evaluation/selection.py\", line 176, in rank\n    raise errors.ScmleError(\n        \"all trials failed\", {\"errors\": [t.error for t in trials]}\n    )\nscmle.contracts.errors.ScmleError: all trials failed\n",
+      "seconds": 23.5,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/data.astro",
+      "language": "python",
+      "line": 250,
+      "reason": "el\", signing_key\n    )\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-jftnup2r/lib/python3.14/site-packages/scmle/pipeline/kinds/package.py\", line 358, in load\n    package = Package.load(root, key)\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-jftnup2r/lib/python3.14/site-packages/scmle/pipeline/kinds/package.py\", line 236, in load\n    raise errors.InputError(f\"no modality package record at {path}\")\nscmle.contracts.errors.InputError: no modality package record at artifacts/modality-run/model/modality_package.json\n",
+      "seconds": 1.6,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/data.astro",
+      "language": "python",
+      "line": 286,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-jx3tfdcm/snippet-286.py\", line 15, in <module>\n    video_metadata = video.Metadata(\n        format=\"mp4\", width=64, height=48, frame_count=30,\n        frames_per_second=30.0, codec=\"h264\",\n    )\nTypeError: Metadata.__init__() got an unexpected keyword argument 'frame_count'\n",
+      "seconds": 0.7,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/evidence.astro",
+      "language": "text",
+      "line": 14,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/evidence.astro",
+      "language": "text",
+      "line": 37,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/evidence.astro",
+      "language": "text",
+      "line": 62,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/evidence.astro",
+      "language": "bash",
+      "line": 88,
+      "reason": "",
+      "seconds": 2.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/evidence.astro",
+      "language": "python",
+      "line": 92,
+      "reason": "",
+      "seconds": 1.5,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/evidence.astro",
+      "language": "bash",
+      "line": 138,
+      "reason": "",
+      "seconds": 0.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/evidence.astro",
+      "language": "text",
+      "line": 157,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/extensions.astro",
+      "language": "python",
+      "line": 32,
+      "reason": "",
+      "seconds": 1.2,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/extensions.astro",
+      "language": "python",
+      "line": 41,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/extensions.astro",
+      "language": "python",
+      "line": 138,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/extensions.astro",
+      "language": "python",
+      "line": 159,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/extensions.astro",
+      "language": "python",
+      "line": 172,
+      "reason": "",
+      "seconds": 96.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/local.astro",
+      "language": "bash",
+      "line": 24,
+      "reason": "",
+      "seconds": 144.8,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/local.astro",
+      "language": "bash",
+      "line": 48,
+      "reason": " -f deploy/Dockerfile -t scmle-local:dev --load .\n.venv/bin/python -m scmle.deploy.base_image resolve --image python:3.12-slim --output deploy/base-image.lock.json\npython:3.12-slim -> sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016\ndocker buildx build --platform linux/arm64 \\\n\t  --build-arg BASE_IMAGE=\"$(.venv/bin/python -m scmle.deploy.base_image argument --lock deploy/base-image.lock.json)\" \\\n\t  -f deploy/Dockerfile -t scmle-local:dev --load .\n/bin/sh: docker: command not found\nmake: *** [image] Error 127\n/bin/sh: docker: command not found\nmake: *** [image] Error 127\n",
+      "seconds": 4.7,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/migrations.astro",
+      "language": "text",
+      "line": 31,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/modalities.astro",
+      "language": "python",
+      "line": 68,
+      "reason": "\"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-_8_vx37d/lib/python3.14/site-packages/scmle/pipeline/stages/selecting.py\", line 364, in choose\n    ranked = board.services.policy.rank(\n        earned, metric, board.services.registry\n    )\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-_8_vx37d/lib/python3.14/site-packages/scmle/evaluation/selection.py\", line 176, in rank\n    raise errors.ScmleError(\n        \"all trials failed\", {\"errors\": [t.error for t in trials]}\n    )\nscmle.contracts.errors.ScmleError: all trials failed\n",
+      "seconds": 136.8,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/modalities.astro",
+      "language": "bash",
+      "line": 149,
+      "reason": "a usage pattern, not run",
+      "seconds": 0.0,
+      "status": "synopsis"
+    },
+    {
+      "doc": "website/src/pages/docs/modeling.astro",
+      "language": "bash",
+      "line": 63,
+      "reason": "<3.11; 1.8.0rc4 Requires-Python >=3.8,<3.11; 1.8.1 Requires-Python >=3.8,<3.11; 1.9.0 Requires-Python >=3.8,<3.12; 1.9.0rc1 Requires-Python >=3.8,<3.12; 1.9.0rc2 Requires-Python >=3.8,<3.12; 1.9.0rc3 Requires-Python >=3.8,<3.12; 1.9.1 Requires-Python >=3.8,<3.12\nERROR: Could not find a version that satisfies the requirement torch>=2.8; extra == \"deeplearning\" (from scmle[deeplearning]) (from versions: none)\n\n[notice] A new release of pip is available: 26.2.1 -> 26.3\n[notice] To update, run: pip install --upgrade pip\nERROR: No matching distribution found for torch>=2.8; extra == \"deeplearning\"\n",
+      "seconds": 7.7,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/modeling.astro",
+      "language": "python",
+      "line": 67,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-hil9db_y/snippet-67.py\", line 1, in <module>\n    from sklearn.datasets import load_breast_cancer\nModuleNotFoundError: No module named 'sklearn'\n",
+      "seconds": 0.0,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/modeling.astro",
+      "language": "python",
+      "line": 105,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-hil9db_y/snippet-105.py\", line 1, in <module>\n    from sklearn.datasets import load_breast_cancer\nModuleNotFoundError: No module named 'sklearn'\n",
+      "seconds": 0.0,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/modeling.astro",
+      "language": "python",
+      "line": 196,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-hil9db_y/snippet-196.py\", line 1, in <module>\n    import numpy as np\nModuleNotFoundError: No module named 'numpy'\n",
+      "seconds": 0.0,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/modeling.astro",
+      "language": "python",
+      "line": 232,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-hil9db_y/snippet-232.py\", line 1, in <module>\n    import numpy as np\nModuleNotFoundError: No module named 'numpy'\n",
+      "seconds": 0.0,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/modeling.astro",
+      "language": "python",
+      "line": 283,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-hil9db_y/snippet-283.py\", line 1, in <module>\n    import numpy as np\nModuleNotFoundError: No module named 'numpy'\n",
+      "seconds": 0.0,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/modeling.astro",
+      "language": "python",
+      "line": 329,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-hil9db_y/snippet-329.py\", line 1, in <module>\n    import numpy as np\nModuleNotFoundError: No module named 'numpy'\n",
+      "seconds": 0.0,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/modeling.astro",
+      "language": "python",
+      "line": 384,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-hil9db_y/snippet-384.py\", line 1, in <module>\n    import numpy as np\nModuleNotFoundError: No module named 'numpy'\n",
+      "seconds": 0.0,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/operations.astro",
+      "language": "python",
+      "line": 21,
+      "reason": "",
+      "seconds": 33.6,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/operations.astro",
+      "language": "bash",
+      "line": 35,
+      "reason": "",
+      "seconds": 120.6,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/operations.astro",
+      "language": "python",
+      "line": 47,
+      "reason": "exited 1\nTraceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/state-wsv4c9lp/snippet-47.py\", line 10, in <module>\n    Bundle.rotate_signing_key(bundle, current_key, new_key)\n    ^^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: type object 'Bundle' has no attribute 'rotate_signing_key'\n",
+      "seconds": 1.5,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/operations.astro",
+      "language": "python",
+      "line": 66,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/operations.astro",
+      "language": "python",
+      "line": 103,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/operations.astro",
+      "language": "python",
+      "line": 123,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/operations.astro",
+      "language": "bash",
+      "line": 147,
+      "reason": "ypeError: Slo.__init__() got an unexpected keyword argument 'metric_name'\nTraceback (most recent call last):\n  File \"/private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/page-u2e_ttqk/incident.py\", line 2, in <module>\n    from slo_check import evaluation, now\n  File \"/private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/page-u2e_ttqk/slo_check.py\", line 19, in <module>\n    target = Slo(\n        name=\"prediction-latency\",\n    ...<7 lines>...\n        alert_route=\"on-call\",\n    )\nTypeError: Slo.__init__() got an unexpected keyword argument 'metric_name'\n",
+      "seconds": 0.4,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/operations.astro",
+      "language": "python",
+      "line": 154,
+      "reason": "",
+      "seconds": 0.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/operations.astro",
+      "language": "text",
+      "line": 184,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/operations.astro",
+      "language": "python",
+      "line": 195,
+      "reason": "",
+      "seconds": 1.8,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/operations.astro",
+      "language": "python",
+      "line": 208,
+      "reason": "",
+      "seconds": 1.9,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/operations.astro",
+      "language": "python",
+      "line": 242,
+      "reason": "\"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-a1_2e45f/lib/python3.14/site-packages/scmle/pipeline/stages/selecting.py\", line 364, in choose\n    ranked = board.services.policy.rank(\n        earned, metric, board.services.registry\n    )\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/snippets-bznat1kh/environment-a1_2e45f/lib/python3.14/site-packages/scmle/evaluation/selection.py\", line 176, in rank\n    raise errors.ScmleError(\n        \"all trials failed\", {\"errors\": [t.error for t in trials]}\n    )\nscmle.contracts.errors.ScmleError: all trials failed\n",
+      "seconds": 23.9,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "bash",
+      "line": 14,
+      "reason": "",
+      "seconds": 22.8,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "powershell",
+      "line": 18,
+      "reason": "pwsh is not installed on this platform",
+      "seconds": 0.0,
+      "status": "skipped"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "python",
+      "line": 26,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "bash",
+      "line": 55,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "text",
+      "line": 57,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "bash",
+      "line": 65,
+      "reason": "",
+      "seconds": 172.7,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "text",
+      "line": 67,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "text",
+      "line": 75,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "bash",
+      "line": 87,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "powershell",
+      "line": 90,
+      "reason": "pwsh is not installed on this platform",
+      "seconds": 0.0,
+      "status": "skipped"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "bash",
+      "line": 93,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "text",
+      "line": 95,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "bash",
+      "line": 100,
+      "reason": "",
+      "seconds": 45.9,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "powershell",
+      "line": 103,
+      "reason": "pwsh is not installed on this platform",
+      "seconds": 0.0,
+      "status": "skipped"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "bash",
+      "line": 106,
+      "reason": "",
+      "seconds": 2.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "text",
+      "line": 108,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "text",
+      "line": 110,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/quickstart.astro",
+      "language": "bash",
+      "line": 120,
+      "reason": "",
+      "seconds": 2.0,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/recovery.astro",
+      "language": "text",
+      "line": 36,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/releasing.astro",
+      "language": "bash",
+      "line": 13,
+      "reason": "",
+      "seconds": 22.8,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/releasing.astro",
+      "language": "bash",
+      "line": 22,
+      "reason": "",
+      "seconds": 92.4,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/releasing.astro",
+      "language": "bash",
+      "line": 25,
+      "reason": "line 1 exited 2\nResolved 241 packages in 2ms\nerror: Distribution `ray==2.59.0 @ registry+https://pypi.org/simple` can't be installed because it doesn't have a source distribution or wheel for the current platform\n\nhint: You're on macOS (`macosx_26_0_x86_64`), but `ray` (v2.59.0) only has wheels for the following platforms: `manylinux2014_aarch64`, `manylinux2014_x86_64`, `macosx_12_0_arm64`, `win_amd64`; consider adding \"sys_platform == 'darwin' and platform_machine == 'x86_64'\" to `tool.uv.required-environments` to ensure uv resolves to a version with compatible wheels\n",
+      "seconds": 0.6,
+      "status": "failed"
+    },
+    {
+      "doc": "website/src/pages/docs/releasing.astro",
+      "language": "bash",
+      "line": 47,
+      "reason": "a usage pattern, not run",
+      "seconds": 0.0,
+      "status": "synopsis"
+    },
+    {
+      "doc": "website/src/pages/docs/security.astro",
+      "language": "python",
+      "line": 27,
+      "reason": "",
+      "seconds": 146.8,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/security.astro",
+      "language": "python",
+      "line": 60,
+      "reason": "",
+      "seconds": 0.1,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/service.astro",
+      "language": "text",
+      "line": 54,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/docs/workflows.astro",
+      "language": "python",
+      "line": 13,
+      "reason": "",
+      "seconds": 29.9,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/workflows.astro",
+      "language": "python",
+      "line": 36,
+      "reason": "",
+      "seconds": 41.7,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/workflows.astro",
+      "language": "bash",
+      "line": 53,
+      "reason": "",
+      "seconds": 15.3,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/docs/workflows.astro",
+      "language": "bash",
+      "line": 62,
+      "reason": "",
+      "seconds": 59.9,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/index.astro",
+      "language": "text",
+      "line": 221,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/index.astro",
+      "language": "text",
+      "line": 244,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/index.astro",
+      "language": "python",
+      "line": 365,
+      "reason": "",
+      "seconds": 162.8,
+      "status": "ran"
+    },
+    {
+      "doc": "website/src/pages/index.astro",
+      "language": "text",
+      "line": 369,
+      "reason": "",
+      "seconds": 0.0,
+      "status": "output"
+    },
+    {
+      "doc": "website/src/pages/index.astro",
+      "language": "bash",
+      "line": 475,
+      "reason": "",
+      "seconds": 27.1,
+      "status": "ran"
+    }
+  ],
+  "version": 1
+}

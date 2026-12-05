@@ -23,7 +23,7 @@
         "n": 2000,
         "rate": 0.044
       },
-      "method_hash": "fa092e1c00ce1d98233e6f6378b735856de96ca1c1c13c3c02a6cb6a94b33b4f",
+      "method_hash": "e334bd569591470d4ef7c105cf3c8213e19ecae65399bcc467e211fdfb32e18a",
       "min_certified_rows": 400,
       "passed": true,
       "power_at_effect_half_sd": {
@@ -118,7 +118,7 @@
       },
       "power_replicates": 500,
       "replicates": 2000,
-      "seconds": 21.3,
+      "seconds": 19.4,
       "seeds": [
         0,
         2000

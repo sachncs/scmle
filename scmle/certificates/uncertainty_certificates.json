@@ -24,7 +24,7 @@
       ]
     },
     "G11i": {
-      "code_hash": "08d3f67b5d687d6c2f8a3e5f0dca7f6acc70b3656eab29a68c525fb022fc25e1",
+      "code_hash": "b1232db074876c2480708d6e4aee7048c8d498460f8cd5a4227afc5b32e6d461",
       "covariate_censoring_bias": -0.002747989662342687,
       "marginal_km_bias": -0.017488983865733942,
       "mean_floored_share": 0.005306666666666667,
@@ -112,7 +112,7 @@
       }
     },
     "G3": {
-      "code_hash": "2737d2f3e55613b657e15e60a3a226653656790db7eaf596e46a52e75330d2e6",
+      "code_hash": "993bad0e41359eccb50a699705e6ce5efef2c124f04ddb7fc0999b68fa594be1",
       "constant_width_marginal": 0.9004366666666666,
       "constant_width_top_decile": 0.72125,
       "cqr_marginal": {
@@ -162,7 +162,7 @@
           "se": 0.002993726540942771
         }
       ],
-      "code_hash": "f181f29a67dc2ea22a9ed6d4b5cb6c51b186d182cb72c72f342ff50db4fd0b85",
+      "code_hash": "17961bbd9a1eb6b9f13698192e6b8dfca5078d0abc0068d4eb696e275840a39e",
       "passed": true,
       "pooled_control": [
         {
@@ -320,7 +320,7 @@
       ]
     },
     "G6": {
-      "code_hash": "4b1c21ff9fbb889cf585f8bc7686b51901e6e1c61d7b69aa671902eb60ce8c3a",
+      "code_hash": "25fdb78d0b2e42ab07ee8a416f914ec5f59ea7e4a0a6618097d4211a040e8502",
       "estimated_passed": true,
       "estimated_ratio": {
         "effective_size_mean": 269.6513654196562,

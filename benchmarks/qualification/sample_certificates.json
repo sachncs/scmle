@@ -1,41 +1,48 @@
 {
   "certificates": [
     {
-      "code_hash": "ef8a915e9ac39886497b071ae39e1bb7f15771f73fc958b43f8c5b6aa5e66432",
-      "corpus_hash": "cceddf4a479da3f9ff3de50d63f53ad240870e042e600665ce5ebeeafc16d8e1",
       "created": null,
-      "detector_id": "standin-duplicate",
+      "detector": "standin-duplicate",
+      "digests": {
+        "code": "ef8a915e9ac39886497b071ae39e1bb7f15771f73fc958b43f8c5b6aa5e66432",
+        "corpus": "cceddf4a479da3f9ff3de50d63f53ad240870e042e600665ce5ebeeafc16d8e1"
+      },
       "outcomes": [
         {
+          "alarms": [
+            0.0,
+            0.006705972065294502
+          ],
           "certificate": {
-            "clean_rows": 569,
-            "defect_type": "duplicate_exact",
+            "alarms": 0,
+            "clean": 569,
+            "defect": "duplicate_exact",
             "detected": 171,
-            "detector_id": "standin-duplicate",
-            "false_alarms": 0,
+            "detector": "standin-duplicate",
             "planted": 171,
-            "seed_path": [
+            "schema_version": 2,
+            "seeds": [
               0,
               "certify.standin-duplicate",
               0
             ]
           },
-          "false_alarm_interval": [
-            0.0,
-            0.006705972065294502
-          ],
           "passed": true,
-          "recall_interval": [
+          "recall": [
             0.9780289020315618,
             1.0
-          ]
+          ],
+          "schema_version": 2
         }
       ],
       "policy": {
+        "alarms": 0.1,
         "confidence": 0.95,
-        "false_alarm_ceiling": 0.1,
-        "recall_floor": 0.5
+        "method": "wilson",
+        "recall": 0.5,
+        "schema_version": 3
       },
+      "schema_version": 2,
       "seeds": [
         0,
         1,
@@ -43,41 +50,48 @@
       ]
     },
     {
-      "code_hash": "648bf163b0288f188ba591bd2b51299043321d1325edb3a722b99b316fca2b4d",
-      "corpus_hash": "cceddf4a479da3f9ff3de50d63f53ad240870e042e600665ce5ebeeafc16d8e1",
       "created": null,
-      "detector_id": "standin-label-flip",
+      "detector": "standin-label-flip",
+      "digests": {
+        "code": "648bf163b0288f188ba591bd2b51299043321d1325edb3a722b99b316fca2b4d",
+        "corpus": "cceddf4a479da3f9ff3de50d63f53ad240870e042e600665ce5ebeeafc16d8e1"
+      },
       "outcomes": [
         {
+          "alarms": [
+            0.0027370789478418133,
+            0.017934362754496
+          ],
           "certificate": {
-            "clean_rows": 569,
-            "defect_type": "label_flip",
+            "alarms": 4,
+            "clean": 569,
+            "defect": "label_flip",
             "detected": 117,
-            "detector_id": "standin-label-flip",
-            "false_alarms": 4,
+            "detector": "standin-label-flip",
             "planted": 171,
-            "seed_path": [
+            "schema_version": 2,
+            "seeds": [
               0,
               "certify.standin-label-flip",
               0
             ]
           },
-          "false_alarm_interval": [
-            0.0027370789478418133,
-            0.017934362754496
-          ],
           "passed": true,
-          "recall_interval": [
+          "recall": [
             0.611144391351165,
             0.7491820462394104
-          ]
+          ],
+          "schema_version": 2
         }
       ],
       "policy": {
+        "alarms": 0.1,
         "confidence": 0.95,
-        "false_alarm_ceiling": 0.1,
-        "recall_floor": 0.5
+        "method": "wilson",
+        "recall": 0.5,
+        "schema_version": 3
       },
+      "schema_version": 2,
       "seeds": [
         0,
         1,
@@ -85,41 +99,48 @@
       ]
     },
     {
-      "code_hash": "08d32349da29872f656b02a9386148687deed635464dc92099ae3fe0432243c6",
-      "corpus_hash": "cceddf4a479da3f9ff3de50d63f53ad240870e042e600665ce5ebeeafc16d8e1",
       "created": null,
-      "detector_id": "standin-sentinel",
+      "detector": "standin-sentinel",
+      "digests": {
+        "code": "08d32349da29872f656b02a9386148687deed635464dc92099ae3fe0432243c6",
+        "corpus": "cceddf4a479da3f9ff3de50d63f53ad240870e042e600665ce5ebeeafc16d8e1"
+      },
       "outcomes": [
         {
+          "alarms": [
+            0.0,
+            0.006705972065294502
+          ],
           "certificate": {
-            "clean_rows": 569,
-            "defect_type": "sentinel",
+            "alarms": 0,
+            "clean": 569,
+            "defect": "sentinel",
             "detected": 320,
-            "detector_id": "standin-sentinel",
-            "false_alarms": 0,
+            "detector": "standin-sentinel",
             "planted": 320,
-            "seed_path": [
+            "schema_version": 2,
+            "seeds": [
               0,
               "certify.standin-sentinel",
               0
             ]
           },
-          "false_alarm_interval": [
-            0.0,
-            0.006705972065294502
-          ],
           "passed": true,
-          "recall_interval": [
+          "recall": [
             0.9881378411686904,
             1.0
-          ]
+          ],
+          "schema_version": 2
         }
       ],
       "policy": {
+        "alarms": 0.1,
         "confidence": 0.95,
-        "false_alarm_ceiling": 0.1,
-        "recall_floor": 0.5
+        "method": "wilson",
+        "recall": 0.5,
+        "schema_version": 3
       },
+      "schema_version": 2,
       "seeds": [
         0,
         1,

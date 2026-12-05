@@ -11,13 +11,13 @@
     "within_budget": 100
   },
   "code_hashes": {
-    "budget": "6ae313d16257f5c5e71fa16b69b30cdaddd1264426e8243dc78094c57b5a42f0",
-    "entities": "3694b2536c29044c5396d103b339b814efd40df2251e7c0f99b500d92862a1fb",
-    "grain": "f456400ae470399afcd0dc38e86ddf9562d5874d0e412a95ea15ae56e1c0816c",
-    "joins": "57e8ffcd4c3736e3870615a2a9e435f8219daf8ed5c1652a6dd24ef62ac26133",
-    "point_in_time": "695c45ba5fd3cc0eb07cdcf4dbff3fd1ff5f09cd769676ab3eb2024b0ae018cb",
-    "reconcile": "e32d15fdad27c282b932dc7c9d9d66aa6b1679440cf927175270583e75893b08",
-    "torn_read": "ef91ec6b6d84c4dc7a1c886451ca0a2011a2af933dc6e3a1bbb9a108873cb9ab"
+    "budget": "69a01ab539e2cdc14e078d70b759098a1032fae5856d802bc437fc3ab4084e8f",
+    "entities": "6a7b02cbe92131aa9fa872263eef68e8e5c5cc98138235a38dd43e0c31d5388a",
+    "grain": "68f1b9f64263862232ed1d732b045f07e6349416e7d32026dc7a027073b01fb5",
+    "joins": "0f72a025c699e56fbbd4f685ded308b4e0ba9f19810e632ac6650d00b4daf63b",
+    "point_in_time": "18deaface5f43d9c4917546653b89921fbe6244d54d3dca569181c5592bf8aae",
+    "reconcile": "8d5c89d08599fa5bcc1a052dc360784f2025c3519f80170b4709879d43d64db6",
+    "torn_read": "0a9f181e258ef7ea41e0ad802db6c3d32302ccbbbbc4561e884b582aa5ea1743"
   },
   "development_seed_base": 10000,
   "entities": {
@@ -105,7 +105,7 @@
     "seed_offset": 0,
     "tolerance": 0.0
   },
-  "seconds": 161.0,
+  "seconds": 72.1,
   "torn_read": {
     "batch_rows": 5,
     "detected": 500,

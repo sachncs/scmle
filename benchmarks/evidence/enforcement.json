@@ -1,0 +1,670 @@
+{
+  "claim": "C12",
+  "clause": "a linked test would fail if its guarantee were false",
+  "code_hash": "9e9a9f5675d828c426b1882283877e8521bfc7dbe11837aa803b19469a5f0ba7",
+  "content_hash": "905b430ed35630b97ccc72b2ec7daf4d429116f07ccde4a71b1f045a46432753",
+  "counts": {
+    "enforcing": 59,
+    "links": 59,
+    "sampled": 59
+  },
+  "definition": {
+    "bound": 0.05,
+    "population": 1443,
+    "sample": 59,
+    "seed": 12
+  },
+  "links": [
+    {
+      "doc": "README.md",
+      "edited": "s(errors.BlockedError, match=\"satisfies\") as caught:\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE BlockedError\n\ntests/integration/test_constraints.py:57: Failed\n=========================== short test summary info ============================\nFAILED tests/integration/test_constraints.py::test_impossible_constraints_block_the_run\n1 failed in 6.94s\n",
+      "edits": [
+        "scmle/pipeline/stages/selecting.py"
+      ],
+      "falsifies": "a run whose constraints no candidate meets picks a candidate instead of blocking",
+      "line": 151,
+      "outcome": "enforcing",
+      "test": "tests/integration/test_constraints.py::test_impossible_constraints_block_the_run"
+    },
+    {
+      "doc": "README.md",
+      "edited": "ness', 'record_purity', 'skill'}}\nE         Right contains 1 more item:\nE         {'body': {'record_purity'}}\nE         Use -v to get more diff\n\ntests/docs/test_doc_readme.py:120: AssertionError\n=========================== short test summary info ============================\nFAILED tests/docs/test_doc_readme.py::test_titanic_boat_and_body_are_flagged_by_the_documented_mechanisms\n1 failed in 2.19s\n",
+      "edits": [
+        "scmle/assurance/admissibility/screen/hypotheses.py"
+      ],
+      "falsifies": "the record-purity hypothesis is never formed, so `body` is not flagged by record purity",
+      "line": 202,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_readme.py::test_titanic_boat_and_body_are_flagged_by_the_documented_mechanisms"
+    },
+    {
+      "doc": "docs/API_STABILITY.md",
+      "edited": "cmle.pipeline.stages.screening:screening.py:80 WARNING on these rows the leakage screen did not find the planted leak_rare_record, leak_threshold: a leak of that kind may remain undetected\n=========================== short test summary info ============================\nFAILED tests/unit/test_screen_certification.py::test_block_stops_a_flagged_column_even_with_a_stale_certificate\n1 failed in 5.42s\n",
+      "edits": [
+        "scmle/pipeline/stages/screening.py"
+      ],
+      "falsifies": "the run no longer blocks on `Portrait.blockers` under `leakage=\"block\"`",
+      "line": 50,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_screen_certification.py::test_block_stops_a_flagged_column_even_with_a_stale_certificate"
+    },
+    {
+      "doc": "docs/ARCHITECTURE.md",
+      "edited": "lue=1.0, adjusted_p=1.0, s....9, 'echo': 0.9, 'encoding': 1.0, 'duplication': 1.0}, notes=(), unchecked=(), rationale='', probe={}, seconds=1.01552))\n\ntests/unit/test_leakage_screen.py:391: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_leakage_screen.py::test_a_value_recorded_only_for_one_class_is_a_suspect\n1 failed in 0.26s\n",
+      "edits": [
+        "scmle/assurance/admissibility/screen/hypotheses.py"
+      ],
+      "falsifies": "the record-purity hypothesis is never formed",
+      "line": 147,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_leakage_screen.py::test_a_value_recorded_only_for_one_class_is_a_suspect"
+    },
+    {
+      "doc": "docs/ARCHITECTURE.md",
+      "edited": "ssert SEEN and all(SEEN)\nE       assert ([False, False, False, False] and False)\nE        +  where False = all([False, False, False, False])\n\ntests/docs/test_doc_architecture.py:206: AssertionError\n=========================== short test summary info ============================\nFAILED tests/docs/test_doc_architecture.py::test_the_registry_lock_is_free_while_a_user_estimator_fits\n1 failed in 4.89s\n",
+      "edits": [
+        "scmle/models/custom.py"
+      ],
+      "falsifies": "the registry lock is held while the conformance suite fits the user estimator",
+      "line": 271,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_architecture.py::test_the_registry_lock_is_free_while_a_user_estimator_fits"
+    },
+    {
+      "doc": "docs/ARTIFACTS.md",
+      "edited": " screen[\"blocking\"] == [\"leak\"]\nE       AssertionError: assert [] == ['leak']\nE         \nE         Right contains one more item: 'leak'\nE         Use -v to get more diff\n\ntests/unit/test_profiling.py:121: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_profiling.py::test_leaky_feature_flagged - AssertionEr...\n1 failed in 1.72s\n",
+      "edits": [
+        "scmle/assurance/admissibility/screen/__init__.py"
+      ],
+      "falsifies": "a run's screen marks every mechanism descriptive, so a suspect may not block",
+      "line": 34,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_profiling.py::test_leaky_feature_flagged"
+    },
+    {
+      "doc": "docs/ARTIFACTS.md",
+      "edited": "SIGNING_KEY to MAC it\nWARNING  scmle.pipeline.journal:journal.py:118 refit on every row skipped or reduced: a charter governs the run; the development refit is shipped instead\n=========================== short test summary info ============================\nFAILED tests/integration/test_decision_reports_run.py::test_without_a_log_the_value_is_not_assessable_and_no_plan_no_design\n1 failed in 10.06s\n",
+      "edits": [
+        "scmle/decision/reports.py"
+      ],
+      "falsifies": "without a randomized log the policy value is reported with another status",
+      "line": 76,
+      "outcome": "enforcing",
+      "test": "tests/integration/test_decision_reports_run.py::test_without_a_log_the_value_is_not_assessable_and_no_plan_no_design"
+    },
+    {
+      "doc": "docs/ARTIFACTS.md",
+      "edited": "ror, match=\"system holds\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE MisuseError\n\ntests/unit/test_deployment_ledger.py:208: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_deployment_ledger.py::test_an_attestation_signed_with_a_system_key_is_refused\n1 failed in 0.14s\n",
+      "edits": [
+        "scmle/governance/deployment_ledger/rules.py"
+      ],
+      "falsifies": "an attestation signed with a system key is committed",
+      "line": 92,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_deployment_ledger.py::test_an_attestation_signed_with_a_system_key_is_refused"
+    },
+    {
+      "doc": "docs/ARTIFACTS.md",
+      "edited": "--------------\nWARNING  scmle.pipeline.stages.screening:screening.py:80 WARNING on these rows the leakage screen did not find the planted leak_rare_record: a leak of that kind may remain undetected\n=========================== short test summary info ============================\nFAILED tests/docs/test_doc_artifacts.py::test_the_model_folder_is_checksummed_and_unsigned_needs_trust\n1 failed in 4.31s\n",
+      "edits": [
+        "scmle/artifacts/bundle/archive.py"
+      ],
+      "falsifies": "an unsigned, untrusted bundle loads",
+      "line": 110,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_artifacts.py::test_the_model_folder_is_checksummed_and_unsigned_needs_trust"
+    },
+    {
+      "doc": "docs/ARTIFACTS.md",
+      "edited": "sert policy[\"fail_at_or_above\"] == \"HIGH\"\nE       AssertionError: assert 'CRITICAL' == 'HIGH'\nE         \nE         - HIGH\nE         + CRITICAL\n\ntests/docs/test_doc_artifacts.py:168: AssertionError\n=========================== short test summary info ============================\nFAILED tests/docs/test_doc_artifacts.py::test_the_shipped_gate_policy_blocks_high_with_one_dated_waiver\n1 failed in 0.86s\n",
+      "edits": [
+        "scmle/deploy/vuln_gate.py"
+      ],
+      "falsifies": "the shipped policy blocks only at CRITICAL",
+      "line": 142,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_artifacts.py::test_the_shipped_gate_policy_blocks_high_with_one_dated_waiver"
+    },
+    {
+      "doc": "docs/BREADTH.md",
+      "edited": "53554  420.878405\\n2  ...80  317.179277  177.413471\\n481  265.708069  131.282611\\n\\n[482 rows x 2 columns], sensitive=(), deadline=None, pace=None).groups\n\ntests/docs/test_doc_breadth.py:414: AssertionError\n=========================== short test summary info ============================\nFAILED tests/docs/test_doc_breadth.py::test_the_test_interval_of_a_block_split_resamples_rows\n1 failed in 0.80s\n",
+      "edits": [
+        "scmle/pipeline/stages/summary.py"
+      ],
+      "falsifies": "a block split hands the test-interval bootstrap a grouping, so it resamples blocks, not rows",
+      "line": 88,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_breadth.py::test_the_test_interval_of_a_block_split_resamples_rows"
+    },
+    {
+      "doc": "docs/GLOSSARY.md",
+      "edited": "..>, subset=<Subset.EXPLORATION: 'X'>, seeds=(0, 'leakage.screen', 4), tier=<Tier.UNVERIFIED: 'unverified'>))), dag=None).quarantined\n\ntests/unit/test_admissibility_qualify.py:71: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_admissibility_qualify.py::test_without_detector_certificates_only_the_screen_gates\n1 failed in 1.90s\n",
+      "edits": [
+        "scmle/assurance/admissibility/qualify.py"
+      ],
+      "falsifies": "without certificates the screen's suspects gate nothing",
+      "line": 427,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_admissibility_qualify.py::test_without_detector_certificates_only_the_screen_gates"
+    },
+    {
+      "doc": "docs/GLOSSARY.md",
+      "edited": "     Also enforces website/src/learn/glossary.html:351.\n        \"\"\"\n>       assert cli.EXIT_BLOCKED == 2\nE       assert 3 == 2\nE        +  where 3 = cli.EXIT_BLOCKED\n\ntests/docs/test_doc_glossary.py:64: AssertionError\n=========================== short test summary info ============================\nFAILED tests/docs/test_doc_glossary.py::test_a_blocked_release_exits_with_code_two\n1 failed in 0.85s\n",
+      "edits": [
+        "scmle/cli/command.py"
+      ],
+      "falsifies": "a refused command exits with code 3",
+      "line": 700,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_glossary.py::test_a_blocked_release_exits_with_code_two"
+    },
+    {
+      "doc": "docs/GOVERNED_DATA.md",
+      "edited": "        - 8259cc69a32bee7fa15806979ee9b935f759e3fe1eb25bd5c8feaa9486177b9b\nE         + 6e82a8f7ff207cc7cde9e70220300024bb5ff4ad9e432840e6d964d2b291e996\n\ntests/docs/test_doc_governed_data.py:24: AssertionError\n=========================== short test summary info ============================\nFAILED tests/docs/test_doc_governed_data.py::test_metadata_carries_a_hash_of_the_bytes_read\n1 failed in 0.15s\n",
+      "edits": [
+        "scmle/storage/objectstore.py"
+      ],
+      "falsifies": "the recorded SHA-256 is not that of the bytes",
+      "line": 10,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_governed_data.py::test_metadata_carries_a_hash_of_the_bytes_read"
+    },
+    {
+      "doc": "docs/OPERATIONS.md",
+      "edited": "(done=True, reasons=(), outcome=Outcome(done=True, reasons=(), restored=None, version=2, revision='serve-3')).done\n\ntests/unit/test_continuous_evaluation.py:326: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_continuous_evaluation.py::test_a_new_model_deploys_only_after_the_proposal_the_gate_and_the_approval\n1 failed in 0.61s\n",
+      "edits": [
+        "scmle/operations/continuous/evaluation.py"
+      ],
+      "falsifies": "a challenger the loop did not propose can replace the champion",
+      "line": 84,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_continuous_evaluation.py::test_a_new_model_deploys_only_after_the_proposal_the_gate_and_the_approval"
+    },
+    {
+      "doc": "docs/OPERATIONS.md",
+      "edited": "ement(done=True, reasons=(), outcome=Outcome(done=True, reasons=(), restored=None, version=2, revision='serve-2')).done\n\ntests/unit/test_continuous_evaluation.py:388: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_continuous_evaluation.py::test_an_offline_comparison_that_keeps_the_champion_blocks_replacement\n1 failed in 0.64s\n",
+      "edits": [
+        "scmle/operations/continuous/evaluation.py"
+      ],
+      "falsifies": "an offline comparison that keeps the champion does not stop the replacement",
+      "line": 84,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_continuous_evaluation.py::test_an_offline_comparison_that_keeps_the_champion_blocks_replacement"
+    },
+    {
+      "doc": "docs/PORTABLE_TRAINING.md",
+      "edited": "training_image_is_pinned_hashed_and_non_root[None-True]\nFAILED tests/docs/test_doc_portable_training.py::test_the_training_image_is_pinned_hashed_and_non_root[python:3.12-slim@sha256:0000000000000000000000000000000000000000000000000000000000000000-False]\nFAILED tests/docs/test_doc_portable_training.py::test_the_training_image_is_pinned_hashed_and_non_root[python:3.12-slim-False]\n3 failed in 0.16s\n",
+      "edits": [
+        "Dockerfile"
+      ],
+      "falsifies": "the training image runs as root",
+      "line": 79,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_portable_training.py::test_the_training_image_is_pinned_hashed_and_non_root"
+    },
+    {
+      "doc": "docs/SECURITY.md",
+      "edited": "led.py:113 WARNING custody log /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/pytest-of-sachin/pytest-1792/test_a_forger_who_recomputes_t0/log.jsonl is not signed: set SCMLE_SIGNING_KEY to MAC it\n=========================== short test summary info ============================\nFAILED tests/unit/test_custody_sealed.py::test_a_forger_who_recomputes_the_chain_fails_the_mac\n1 failed in 0.27s\n",
+      "edits": [
+        "scmle/assurance/custody/sealed.py"
+      ],
+      "falsifies": "the MAC of a keyed log is not checked",
+      "line": 72,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_custody_sealed.py::test_a_forger_who_recomputes_the_chain_fails_the_mac"
+    },
+    {
+      "doc": "docs/SERVICE_SLO.md",
+      "edited": "t.raises(errors.ConfigError, match=\"set but empty\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ConfigError\n\ntests/unit/test_attestation.py:102: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_attestation.py::test_an_unusable_configured_key_is_refused_and_named\n1 failed in 0.13s\n",
+      "edits": [
+        "scmle/contracts/signing.py"
+      ],
+      "falsifies": "SCMLE_SIGNING_KEY_FILE is ignored",
+      "line": 135,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_attestation.py::test_an_unusable_configured_key_is_refused_and_named"
+    },
+    {
+      "doc": "docs/TENANT_ISOLATION.md",
+      "edited": "token_id\": \"tok-1\"}, \"hash\": \"c48a4bb223cbda19d5900...\nE         \nE         ...Full output truncated (2 lines hidden), use '-vv' to show)\n\ntests/docs/test_doc_tenant_isolation.py:235: AssertionError\n=========================== short test summary info ============================\nFAILED tests/docs/test_doc_tenant_isolation.py::test_audit_rows_carry_the_request_id_and_never_a_body\n1 failed in 0.88s\n",
+      "edits": [
+        "scmle/security/access.py"
+      ],
+      "falsifies": "an allowed access row records the Authorization header",
+      "line": 64,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_tenant_isolation.py::test_audit_rows_carry_the_request_id_and_never_a_body"
+    },
+    {
+      "doc": "docs/TENANT_ISOLATION.md",
+      "edited": "h=\"without authentication\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ConfigError\n\ntests/unit/test_security_service.py:301: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_security_service.py::test_no_unauthenticated_server_can_listen_beyond_loopback\n1 failed in 0.36s\n",
+      "edits": [
+        "scmle/security/access.py"
+      ],
+      "falsifies": "a server binds beyond loopback without a gateway",
+      "line": 118,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_security_service.py::test_no_unauthenticated_server_can_listen_beyond_loopback"
+    },
+    {
+      "doc": "docs/WHEN_THINGS_GO_WRONG.md",
+      "edited": "il, scope, proposed_default)\n>       return do()\n               ^^^^\nE       TypeError: list.append() takes exactly one argument (0 given)\n\nscmle/governance/never_list.py:291: TypeError\n=========================== short test summary info ============================\nFAILED tests/docs/test_doc_when_things_go_wrong.py::test_every_one_of_the_eleven_never_list_actions_needs_a_person\n1 failed in 0.87s\n",
+      "edits": [
+        "scmle/governance/never_list.py"
+      ],
+      "falsifies": "one never-list action (signing an attestation) runs without one",
+      "line": 767,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_when_things_go_wrong.py::test_every_one_of_the_eleven_never_list_actions_needs_a_person"
+    },
+    {
+      "doc": "docs/preregistration/README.md",
+      "edited": "s ...t be bypassed'\nE             \nE             - C8 Controls cannot be bypassed\nE             + C8 Controls resist bypass\n\ntests/benchmarks/test_preregistration_rules.py:99: AssertionError\n=========================== short test summary info ============================\nFAILED tests/benchmarks/test_preregistration_rules.py::test_the_index_rows_match_the_scorecard_and_the_files\n1 failed in 14.24s\n",
+      "edits": [
+        "benchmarks/scorecard.py"
+      ],
+      "falsifies": "the scorecard names claim C8 otherwise than the index row",
+      "line": 27,
+      "outcome": "enforcing",
+      "test": "tests/benchmarks/test_preregistration_rules.py::test_the_index_rows_match_the_scorecard_and_the_files"
+    },
+    {
+      "doc": "docs/preregistration/c2.md",
+      "edited": "] == [(0.0125, Tru...666666, True)]\nE         \nE         At index 0 diff: (0.025, True) != (0.0125, True)\nE         Use -v to get more diff\n\ntests/benchmarks/test_evidence_leakage.py:105: AssertionError\n=========================== short test summary info ============================\nFAILED tests/benchmarks/test_evidence_leakage.py::test_holm_steps_down_over_the_four_stage_d_rows\n1 failed in 0.72s\n",
+      "edits": [
+        "benchmarks/evidence/leakage.py"
+      ],
+      "falsifies": "the stage-D Holm family has two rows",
+      "line": 48,
+      "outcome": "enforcing",
+      "test": "tests/benchmarks/test_evidence_leakage.py::test_holm_steps_down_over_the_four_stage_d_rows"
+    },
+    {
+      "doc": "website/src/learn/breadth.html",
+      "edited": "ror, match=\"missing values\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE BlockedError\n\ntests/docs/test_doc_breadth.py:192: Failed\n=========================== short test summary info ============================\nFAILED tests/docs/test_doc_breadth.py::test_a_missing_group_ties_nothing_and_without_cohorts_the_protocol_holds\n1 failed in 0.81s\n",
+      "edits": [
+        "scmle/data/splitting/splitters/temporal.py"
+      ],
+      "falsifies": "a missing group under a time-ordered split with unseen entities is accepted",
+      "line": 30,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_breadth.py::test_a_missing_group_ties_nothing_and_without_cohorts_the_protocol_holds"
+    },
+    {
+      "doc": "website/src/learn/breadth.html",
+      "edited": "53554  420.878405\\n2  ...80  317.179277  177.413471\\n481  265.708069  131.282611\\n\\n[482 rows x 2 columns], sensitive=(), deadline=None, pace=None).groups\n\ntests/docs/test_doc_breadth.py:414: AssertionError\n=========================== short test summary info ============================\nFAILED tests/docs/test_doc_breadth.py::test_the_test_interval_of_a_block_split_resamples_rows\n1 failed in 0.80s\n",
+      "edits": [
+        "scmle/pipeline/stages/summary.py"
+      ],
+      "falsifies": "a block split hands the test-interval bootstrap a grouping, so it resamples blocks, not rows",
+      "line": 31,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_breadth.py::test_the_test_interval_of_a_block_split_resamples_rows"
+    },
+    {
+      "doc": "website/src/learn/glossary.html",
+      "edited": "exError(key) from err\n>           raise KeyError(key) from err\nE           KeyError: 'num'\n\n/Users/sachin/Documents/Codex/github-repos/scmle/.venv/lib/python3.14t/site-packages/pandas/core/indexes/base.py:3648: KeyError\n=========================== short test summary info ============================\nFAILED tests/unit/test_bundle.py::test_schema_errors_are_structured - KeyErro...\n1 failed in 0.51s\n",
+      "edits": [
+        "scmle/inference/validation.py"
+      ],
+      "falsifies": "a frame missing a required column is not refused by the schema check",
+      "line": 294,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_bundle.py::test_schema_errors_are_structured"
+    },
+    {
+      "doc": "website/src/learn/leakage.html",
+      "edited": "ier requires the confirmation set 'C'\"\n            )\nE           scmle.contracts.errors.InputError: confirmed tier requires the confirmation set 'C'\n\nscmle/contracts/qualification.py:246: InputError\n=========================== short test summary info ============================\nFAILED tests/unit/test_link_leakage.py::test_an_attested_suspect_is_recorded_attested_never_confirmed\n1 failed in 1.92s\n",
+      "edits": [
+        "scmle/assurance/admissibility/qualify.py"
+      ],
+      "falsifies": "an attested leakage suspect is recorded at tier confirmed",
+      "line": 70,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_link_leakage.py::test_an_attested_suspect_is_recorded_attested_never_confirmed"
+    },
+    {
+      "doc": "website/src/learn/observability.html",
+      "edited": "e = Replacement(done=True, reasons=(), outcome=Outcome(done=True, reasons=(), restored=None, version=2, revision='serve-2')).done\n\ntests/unit/test_continuous_evaluation.py:351: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_continuous_evaluation.py::test_production_replacement_needs_the_signed_staging_record\n1 failed in 0.64s\n",
+      "edits": [
+        "scmle/deploy/gate.py"
+      ],
+      "falsifies": "production needs no staging record",
+      "line": 33,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_continuous_evaluation.py::test_production_replacement_needs_the_signed_staging_record"
+    },
+    {
+      "doc": "website/src/learn/trail.html",
+      "edited": "s=10, findings=()) = reseal(PosixPath('/private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/pytest-of-sachin/pytest-1815/test_a_promotion_with_no_appro0/trail'))\n\ntests/unit/test_trail.py:223: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_trail.py::test_a_promotion_with_no_approval_is_an_unapproved_step\n1 failed in 0.92s\n",
+      "edits": [
+        "scmle/trail/trace/release.py"
+      ],
+      "falsifies": "a promotion with no approval record is not reported",
+      "line": 29,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_trail.py::test_a_promotion_with_no_approval_is_an_unapproved_step"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "edited": "lError, match=\"hard time ceiling\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE TrialError\n\ntests/unit/test_trial_supervision.py:46: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_trial_supervision.py::test_a_runaway_trial_is_killed_at_the_ceiling\n1 failed in 60.88s (0:01:00)\n",
+      "edits": [
+        "scmle/runtime/limits.py"
+      ],
+      "falsifies": "the supervisor never stops a trial at its limits",
+      "line": 112,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_trial_supervision.py::test_a_runaway_trial_is_killed_at_the_ceiling"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "edited": "FAILED\n\ntests/unit/test_deploy_cli.py:283: AssertionError\n----------------------------- Captured stdout call -----------------------------\n{\"health\": true, \"schema\": true, \"inference\": true, \"security\": true}\n=========================== short test summary info ============================\nFAILED tests/unit/test_deploy_cli.py::test_live_writes_results_and_fails_when_a_check_fails\n1 failed in 0.89s\n",
+      "edits": [
+        "scmle/deploy/livetests.py"
+      ],
+      "falsifies": "a /predict without a token that is answered is not a failure",
+      "line": 363,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_deploy_cli.py::test_live_writes_results_and_fails_when_a_check_fails"
+    },
+    {
+      "doc": "website/src/learn/when-things-go-wrong.html",
+      "edited": "st_release_gate.py:144: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_release_gate.py::test_each_seeded_live_failure_fails_its_check_only[security: anonymous predict allowed]\nFAILED tests/unit/test_release_gate.py::test_each_seeded_live_failure_fails_its_check_only[security: forged token allowed]\n2 failed, 10 passed in 0.25s\n",
+      "edits": [
+        "scmle/deploy/livetests.py"
+      ],
+      "falsifies": "a /predict without a token that is answered is not a failure",
+      "line": 363,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_release_gate.py::test_each_seeded_live_failure_fails_its_check_only"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "edited": "k.image-...ive-metadata']\nE         \nE         Right contains one more item: 'risk.image-sensitive-metadata'\nE         Use -v to get more diff\n\ntests/unit/test_link_image.py:46: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_link_image.py::test_sensitive_metadata_holds_release_until_a_reviewer_disposes_of_it\n1 failed in 0.14s\n",
+      "edits": [
+        "scmle/data/modalities/image/survey.py"
+      ],
+      "falsifies": "sensitive image metadata is a non-blocking finding",
+      "line": 163,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_link_image.py::test_sensitive_metadata_holds_release_until_a_reviewer_disposes_of_it"
+    },
+    {
+      "doc": "website/src/pages/docs/api.astro",
+      "edited": "bel'...:00+00:00'),), features={'numeric': ('x', 'y'), 'categorical': ('c',)}, dropped={'id': 'identifier'}, schema_version=2).release\n\ntests/unit/test_unit_dataprofiles.py:268: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_unit_dataprofiles.py::test_blocking_findings_without_a_safe_disposition_hold_release\n1 failed in 0.15s\n",
+      "edits": [
+        "scmle/contracts/data/profiles.py"
+      ],
+      "falsifies": "a merely accepted blocking finding clears release",
+      "line": 304,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_unit_dataprofiles.py::test_blocking_findings_without_a_safe_disposition_hold_release"
+    },
+    {
+      "doc": "website/src/pages/docs/artifacts.astro",
+      "edited": "cmle.pipeline.stages.screening:screening.py:80 WARNING on these rows the leakage screen did not find the planted leak_rare_record, leak_threshold: a leak of that kind may remain undetected\n=========================== short test summary info ============================\nFAILED tests/unit/test_screen_certification.py::test_block_stops_a_flagged_column_even_with_a_stale_certificate\n1 failed in 5.42s\n",
+      "edits": [
+        "scmle/assurance/admissibility/screen/report.py"
+      ],
+      "falsifies": "the profile's leakage record lists no column that may block (the parenthesis 'only mechanisms with a passing certificate can' is already contradicted by this test, which blocks on a stale certificate)",
+      "line": 15,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_screen_certification.py::test_block_stops_a_flagged_column_even_with_a_stale_certificate"
+    },
+    {
+      "doc": "website/src/pages/docs/artifacts.astro",
+      "edited": "lices.flag(path).status == \"descriptive\"\nE       AssertionError: assert 'gating' == 'descriptive'\nE         \nE         - descriptive\nE         + gating\n\ntests/unit/test_coverage_slices.py:118: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_coverage_slices.py::test_the_flag_gate_follows_the_stored_certificate\n1 failed in 0.16s\n",
+      "edits": [
+        "scmle/assurance/coverage_slices.py"
+      ],
+      "falsifies": "a failing G5b certificate still makes the flag gate gating",
+      "line": 61,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_coverage_slices.py::test_the_flag_gate_follows_the_stored_certificate"
+    },
+    {
+      "doc": "website/src/pages/docs/artifacts.astro",
+      "edited": "d: set SCMLE_SIGNING_KEY to MAC it\nWARNING  scmle.pipeline.journal:journal.py:118 refit on every row skipped or reduced: a charter governs the run; the development refit is shipped instead\n=========================== short test summary info ============================\nFAILED tests/integration/test_ingest_charter_run.py::test_features_come_from_the_database_and_reach_the_ledger\n1 failed in 11.42s\n",
+      "edits": [
+        "scmle/pipeline/ingest_stage.py"
+      ],
+      "falsifies": "an ingest run writes neither feature_manifest.json nor ingest_field_provenance.json",
+      "line": 114,
+      "outcome": "enforcing",
+      "test": "tests/integration/test_ingest_charter_run.py::test_features_come_from_the_database_and_reach_the_ledger"
+    },
+    {
+      "doc": "website/src/pages/docs/causal-decision.astro",
+      "edited": "igned: set SCMLE_SIGNING_KEY to MAC it\nWARNING  scmle.pipeline.journal:journal.py:118 refit on every row skipped or reduced: a charter governs the run; the development refit is shipped instead\n=========================== short test summary info ============================\nFAILED tests/integration/test_ingest_charter_run.py::test_the_resolved_entity_keeps_duplicates_on_one_side\n1 failed in 11.57s\n",
+      "edits": [
+        "scmle/pipeline/stages/screening.py"
+      ],
+      "falsifies": "the resolved entity is not made the split's group column",
+      "line": 52,
+      "outcome": "enforcing",
+      "test": "tests/integration/test_ingest_charter_run.py::test_the_resolved_entity_keeps_duplicates_on_one_side"
+    },
+    {
+      "doc": "website/src/pages/docs/causal-decision.astro",
+      "edited": "est-1834/test_a_charter_no_strategy_ide0/charter.json declares format 4 but carries a 'causal' block, which needs format 12\n\nscmle/assurance/charter/sealing.py:172: ConfigError\n=========================== short test summary info ============================\nFAILED tests/integration/test_identification_stage.py::test_a_charter_no_strategy_identifies_is_refused_without_an_estimate\n1 failed in 0.94s\n",
+      "edits": [
+        "scmle/assurance/charter/sealing.py"
+      ],
+      "falsifies": "a charter with a causal block is format 12",
+      "line": 55,
+      "outcome": "enforcing",
+      "test": "tests/integration/test_identification_stage.py::test_a_charter_no_strategy_identifies_is_refused_without_an_estimate"
+    },
+    {
+      "doc": "website/src/pages/docs/causal-decision.astro",
+      "edited": "t 0.009 <= (0.05 * 0.0107)\nE        +  where 0.009 = abs(0.009)\nE        +  and   0.0107 = abs(-0.0107)\nE        +    where -0.0107 = float('-0.0107')\n\ntests/docs/test_doc_pages.py:62: AssertionError\n=========================== short test summary info ============================\nFAILED tests/docs/test_doc_pages.py::test_the_observational_uplift_estimate_is_no_better_than_chance\n1 failed in 0.40s\n",
+      "edits": [
+        "benchmarks/results_real_tasks.json"
+      ],
+      "falsifies": "the stored observational Qini is far from zero",
+      "line": 66,
+      "outcome": "enforcing",
+      "test": "tests/docs/test_doc_pages.py::test_the_observational_uplift_estimate_is_no_better_than_chance"
+    },
+    {
+      "doc": "website/src/pages/docs/data.astro",
+      "edited": "et=1)\n>       with pytest.raises(connectors.CheckpointError) as raised:\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE CheckpointError\n\ntests/unit/test_connectors.py:307: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_connectors.py::test_checkpoint_cannot_cross_source_boundaries\n1 failed in 0.16s\n",
+      "edits": [
+        "scmle/data/readers/connectors/adapter.py"
+      ],
+      "falsifies": "a checkpoint from another source is used unbound",
+      "line": 117,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_connectors.py::test_checkpoint_cannot_cross_source_boundaries"
+    },
+    {
+      "doc": "website/src/pages/docs/data.astro",
+      "edited": ": assert 18 == 6\nE            +  where 18 = len(['0:0:1.5:1.0', '10:0:51.5:1.0', '10:0:52.5:1.0', '2:0:10.5:1.0', '2:0:11.5:1.0', '2:0:12.5:1.0', ...])\n\ntests/unit/test_link_geospatial.py:40: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_link_geospatial.py::test_nearby_features_share_a_block_and_a_partition\n1 failed in 0.15s\n",
+      "edits": [
+        "scmle/data/modalities/geospatial/splits.py"
+      ],
+      "falsifies": "every feature gets a block of its own, so nearby features can be split apart",
+      "line": 284,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_link_geospatial.py::test_nearby_features_share_a_block_and_a_partition"
+    },
+    {
+      "doc": "website/src/pages/docs/evidence.astro",
+      "edited": "ises(ValueError, match=\"independent\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ValueError\n\ntests/unit/test_independent_review.py:169: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_independent_review.py::test_review_rejects_conflicted_identity_and_incomplete_evidence\n1 failed in 0.13s\n",
+      "edits": [
+        "scmle/governance/review.py"
+      ],
+      "falsifies": "a reviewer who is an implementer is accepted",
+      "line": 86,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_independent_review.py::test_review_rejects_conflicted_identity_and_incomplete_evidence"
+    },
+    {
+      "doc": "website/src/pages/docs/extensions.astro",
+      "edited": "     # Enforces website/src/pages/docs/extensions.astro:134.\n>       with pytest.raises(TypeError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE TypeError\n\ntests/unit/test_contracts.py:78: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_contracts.py::test_abstract_adapter_cannot_be_instantiated\n1 failed in 0.16s\n",
+      "edits": [
+        "scmle/contracts/models.py"
+      ],
+      "falsifies": "the model contract is not abstract, so an adapter need implement nothing",
+      "line": 134,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_contracts.py::test_abstract_adapter_cannot_be_instantiated"
+    },
+    {
+      "doc": "website/src/pages/docs/modalities.astro",
+      "edited": ": assert 18 == 6\nE            +  where 18 = len(['0:0:1.5:1.0', '10:0:51.5:1.0', '10:0:52.5:1.0', '2:0:10.5:1.0', '2:0:11.5:1.0', '2:0:12.5:1.0', ...])\n\ntests/unit/test_link_geospatial.py:40: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_link_geospatial.py::test_nearby_features_share_a_block_and_a_partition\n1 failed in 0.14s\n",
+      "edits": [
+        "scmle/data/modalities/geospatial/splits.py"
+      ],
+      "falsifies": "every feature gets a block of its own, so proximity can leak across partitions",
+      "line": 42,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_link_geospatial.py::test_nearby_features_share_a_block_and_a_partition"
+    },
+    {
+      "doc": "website/src/pages/docs/operating-loop.astro",
+      "edited": "       +      where <function rows at 0x4b90ce0c540> = test_loop.rows\nE        +      and   'attestation_used' = deployment_ledger.ATTESTATION_USED\n\ntests/unit/test_loop_wiring.py:268: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_loop_wiring.py::test_a_guarded_loop_move_spends_a_single_use_attestation_once\n1 failed in 0.91s\n",
+      "edits": [
+        "scmle/governance/never_list.py"
+      ],
+      "falsifies": "a single-use attestation is never recorded as spent",
+      "line": 49,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_loop_wiring.py::test_a_guarded_loop_move_spends_a_single_use_attestation_once"
+    },
+    {
+      "doc": "website/src/pages/docs/orchestration.astro",
+      "edited": "KEYS[\"ml-owner\"]\n        )\n>       with pytest.raises(\n            scmle.workflow.executor.ApprovalError, match=\"requester\"\n        ):\nE       Failed: DID NOT RAISE ApprovalError\n\ntests/unit/test_workflow.py:814: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_workflow.py::test_approval_rules_are_enforced - Failed...\n1 failed in 0.23s\n",
+      "edits": [
+        "scmle/workflow/executor/approvals.py"
+      ],
+      "falsifies": "the requester can approve their own run",
+      "line": 15,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_workflow.py::test_approval_rules_are_enforced"
+    },
+    {
+      "doc": "website/src/pages/docs/orchestration.astro",
+      "edited": "apacityError\"]\nE       AssertionError: assert [] == ['CapacityError']\nE         \nE         Right contains one more item: 'CapacityError'\nE         Use -v to get more diff\n\ntests/unit/test_workflow.py:269: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_workflow.py::test_max_concurrent_runs_is_enforced - As...\n1 failed in 0.26s\n",
+      "edits": [
+        "scmle/workflow/executor/runs.py"
+      ],
+      "falsifies": "the local executor does not enforce the concurrency limit",
+      "line": 34,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_workflow.py::test_max_concurrent_runs_is_enforced"
+    },
+    {
+      "doc": "website/src/pages/docs/qualification.astro",
+      "edited": "aaaaaaaaaaaaaaa', expires='2026-12-31'), reconstruction=None) = make_field()\nE        +  and   <Tier.ATTESTED: 'attested'> = Tier.ATTESTED\n\ntests/unit/test_admissibility_provenance.py:72: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_admissibility_provenance.py::test_attested_field_is_attested_not_confirmed\n1 failed in 0.14s\n",
+      "edits": [
+        "scmle/assurance/admissibility/provenance.py"
+      ],
+      "falsifies": "an attested field is tiered confirmed",
+      "line": 91,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_admissibility_provenance.py::test_attested_field_is_attested_not_confirmed"
+    },
+    {
+      "doc": "website/src/pages/docs/security.astro",
+      "edited": "emote:remote.py:337 WARNING revocation list http://127.0.0.1:59275/revoked.json did not refresh; the cached list is used until it is 120s stale: cannot fetch http://127.0.0.1:59275/revoked.json\n=========================== short test summary info ============================\nFAILED tests/unit/test_security_remote.py::test_a_revocation_source_that_stays_down_stops_accepting_tokens\n1 failed in 0.78s\n",
+      "edits": [
+        "scmle/security/remote.py"
+      ],
+      "falsifies": "a revocation list too stale to trust is still served",
+      "line": 88,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_security_remote.py::test_a_revocation_source_that_stays_down_stops_accepting_tokens"
+    },
+    {
+      "doc": "website/src/pages/docs/service.astro",
+      "edited": "t.raises(errors.ScmleError, match=\"from failed\"):\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE           Failed: DID NOT RAISE ScmleError\n\ntests/unit/test_link_service.py:54: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_link_service.py::test_a_failed_verification_cannot_be_started_again\n1 failed in 0.22s\n",
+      "edits": [
+        "scmle/inference/guard.py"
+      ],
+      "falsifies": "a failed service may begin its steps again and become ready",
+      "line": 7,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_link_service.py::test_a_failed_verification_cannot_be_started_again"
+    },
+    {
+      "doc": "website/src/pages/docs/service.astro",
+      "edited": "\"reason\"] == \"broken\"\n>       with pytest.raises(errors.ScmleError):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ScmleError\n\ntests/unit/test_serving_contract.py:650: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_serving_contract.py::test_readiness_steps_cannot_be_skipped_or_reordered\n1 failed in 0.90s\n",
+      "edits": [
+        "scmle/inference/guard.py"
+      ],
+      "falsifies": "a failed service may begin its steps again and become ready",
+      "line": 7,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_serving_contract.py::test_readiness_steps_cannot_be_skipped_or_reordered"
+    },
+    {
+      "doc": "website/src/pages/docs/service.astro",
+      "edited": ": 'enterprise'}\nE         \nE         Right contains 1 more item:\nE         {'plan': 'enterprise'}\nE         Use -v to get more diff\n\ntests/unit/test_serving_contract.py:218: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_serving_contract.py::test_nulls_unseen_categories_and_extra_columns_are_reported_per_row\n1 failed in 1.50s\n",
+      "edits": [
+        "scmle/inference/validation.py"
+      ],
+      "falsifies": "a category never seen in training is not listed in the row's `unseen`",
+      "line": 14,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_serving_contract.py::test_nulls_unseen_categories_and_extra_columns_are_reported_per_row"
+    },
+    {
+      "doc": "website/src/pages/docs/service.astro",
+      "edited": "o\"}]\n        status, body = call(f\"{base}/predict\", {\"records\": mixed})\n>       assert status == 422 and body[\"details\"][\"records\"] == [1]\nE       assert (200 == 422)\n\ntests/unit/test_serving_contract.py:263: AssertionError\n=========================== short test summary info ============================\nFAILED tests/unit/test_serving_contract.py::test_schema_changes_are_explicit\n1 failed in 1.51s\n",
+      "edits": [
+        "scmle/serving/server/contract.py"
+      ],
+      "falsifies": "a record that omits a required feature is accepted",
+      "line": 53,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_serving_contract.py::test_schema_changes_are_explicit"
+    },
+    {
+      "doc": "website/src/pages/docs/threat-model.astro",
+      "edited": "errors.ArtifactError, match=\"unauthenticated\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ArtifactError\n\ntests/unit/test_link_bundle.py:44: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_link_bundle.py::test_loading_is_refused_unless_signed_or_vouched_for\n1 failed in 0.39s\n",
+      "edits": [
+        "scmle/artifacts/bundle/archive.py"
+      ],
+      "falsifies": "an unsigned, untrusted bundle loads",
+      "line": 6,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_link_bundle.py::test_loading_is_refused_unless_signed_or_vouched_for"
+    },
+    {
+      "doc": "website/src/pages/docs/threat-model.astro",
+      "edited": "ors.ArtifactError, match=\"bundle signature\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ArtifactError\n\ntests/unit/test_link_service.py:41: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_link_service.py::test_the_service_checks_the_bundle_signature_itself\n1 failed in 0.37s\n",
+      "edits": [
+        "scmle/artifacts/bundle/seal.py"
+      ],
+      "falsifies": "a bundle signature that does not match is accepted",
+      "line": 16,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_link_service.py::test_the_service_checks_the_bundle_signature_itself"
+    },
+    {
+      "doc": "website/src/pages/docs/threat-model.astro",
+      "edited": "h=\"without authentication\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE ConfigError\n\ntests/unit/test_security_service.py:301: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_security_service.py::test_no_unauthenticated_server_can_listen_beyond_loopback\n1 failed in 0.37s\n",
+      "edits": [
+        "scmle/security/access.py"
+      ],
+      "falsifies": "a server binds beyond loopback without a gateway",
+      "line": 19,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_security_service.py::test_no_unauthenticated_server_can_listen_beyond_loopback"
+    },
+    {
+      "doc": "website/src/pages/docs/threat-model.astro",
+      "edited": "raises(errors.LeakageError, match=\"binding mismatch\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE LeakageError\n\ntests/unit/test_vault.py:82: Failed\n=========================== short test summary info ============================\nFAILED tests/unit/test_vault.py::test_a_bound_vault_refuses_a_release_for_another_selection\n1 failed in 1.24s\n",
+      "edits": [
+        "scmle/assurance/custody/vault.py"
+      ],
+      "falsifies": "the vault releases the rows for a claims and ledger pair other than the bound one",
+      "line": 32,
+      "outcome": "enforcing",
+      "test": "tests/unit/test_vault.py::test_a_bound_vault_refuses_a_release_for_another_selection"
+    }
+  ],
+  "seconds": 422.5,
+  "version": 1
+}

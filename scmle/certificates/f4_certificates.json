@@ -4,7 +4,7 @@
       "created": null,
       "detector": "f4-asof-reconstruction",
       "digests": {
-        "code": "5806d48d65373a13e6fa7d2f6c5108b0dfd51830f212daa682a2e79191d6bb7d",
+        "code": "00ff3f937a34752a71439649e8092fea628fadaf85899de79821180a983a06bb",
         "corpus": "1ecd06d64db5df3af108671e92e8044630e260da9f1b15145fea1ba660ff0a8e"
       },
       "outcomes": [
@@ -38,8 +38,9 @@
       "policy": {
         "alarms": 0.05,
         "confidence": 0.95,
+        "method": "wilson",
         "recall": 0.9,
-        "schema_version": 2
+        "schema_version": 3
       },
       "schema_version": 2,
       "seeds": [
@@ -52,7 +53,7 @@
       "created": null,
       "detector": "f4-leakage-skill",
       "digests": {
-        "code": "36b5221323852cd979f8a0e9af49c8a3847ca2fe743cc42f0774fcdcf50f36d8",
+        "code": "a8f7d4543cccdfb02da055c0099c012437b6a0f2425c670336658bd7164ffbd7",
         "corpus": "cceddf4a479da3f9ff3de50d63f53ad240870e042e600665ce5ebeeafc16d8e1"
       },
       "outcomes": [
@@ -164,8 +165,9 @@
       "policy": {
         "alarms": 0.05,
         "confidence": 0.95,
+        "method": "wilson",
         "recall": 0.9,
-        "schema_version": 2
+        "schema_version": 3
       },
       "schema_version": 2,
       "seeds": [
@@ -176,7 +178,7 @@
       "created": null,
       "detector": "f4-reconciliation",
       "digests": {
-        "code": "91baf3d1e3c93ab91526a8e56bcd88d3e1bc7e84f76485317b988591a769efea",
+        "code": "adcd6620558219ca787d5139660ce6ff6eeb034a1b6b55042f5e962edca571b4",
         "corpus": "3be5dbeb0837cd3cd2aeb458e49dc9cc65a7c1aec68889e8d23a8b473a9bad3b"
       },
       "outcomes": [
@@ -210,8 +212,9 @@
       "policy": {
         "alarms": 0.05,
         "confidence": 0.95,
+        "method": "wilson",
         "recall": 0.9,
-        "schema_version": 2
+        "schema_version": 3
       },
       "schema_version": 2,
       "seeds": [

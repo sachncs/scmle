@@ -1,0 +1,178 @@
+{
+  "claim": "C10",
+  "code": "7f857103f7e17ea0be4f5f325da9192206e80d0f9d6666247fe6f9e42d131384",
+  "complete": true,
+  "limit": 3,
+  "not_measured": [
+    "streamed reads (`memory_budget_gb`) and erasure keep their own format tables (`data/readers/streaming/feed.py`, `api/erasure/steps.py`); the reader exercise covers in-memory reads only",
+    "serving and the CLI are not probed; the probes train and package through `Project`",
+    "the exercise was scripted by the code's author, not by someone new to it, as the plan's evidence column asks"
+  ],
+  "points": [
+    {
+      "alone": false,
+      "files": [],
+      "needed": {},
+      "point": "model family",
+      "probe": "Traceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-zx44rm_w/site/scmle_ext_model/probe.py\", line 37, in <module>\n    assert scmle.__file__.startswith(os.getcwd()), scmle.__file__\n           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\nAssertionError: /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-zx44rm_w/repo/scmle/__init__.py\n",
+      "reason": {},
+      "reasons": [
+        "the extension does not work even with the edits"
+      ],
+      "tests": {
+        "passed": true,
+        "tail": "=======\ntests/unit/test_capability_use.py::test_planner_prefers_native_categorical_models_for_high_cardinality\ntests/unit/test_capability_use.py::test_no_high_cardinality_decisions_without_such_features\ntests/unit/test_capability_use.py::test_short_budget_reduces_search_complexity_and_is_recorded\ntests/unit/test_capability_use.py::test_short_budget_reduces_search_complexity_and_is_recorded\n  /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-zx44rm_w/repo/scmle/contracts/tasks/sections.py:159: DeprecationWarning: Resources: old names are deprecated and will be removed in the next release (time_budget_seconds -> budget)\n    return normalize(cls, raw)\n\ntests/unit/test_capability_use.py::test_short_budget_reduces_search_complexity_and_is_recorded\n  /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-zx44rm_w/repo/tests/unit/test_capability_use.py:164: DeprecationWarning: Search: old names are deprecated and will be removed in the next release (top_models -> leaders)\n    assert search.top_models == 1 and search.configs_per_model == 3\n\ntests/unit/test_capability_use.py::test_short_budget_reduces_search_complexity_and_is_recorded\n  /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-zx44rm_w/repo/tests/unit/test_capability_use.py:164: DeprecationWarning: Search: old names are deprecated and will be removed in the next release (configs_per_model -> configurations)\n    assert search.top_models == 1 and search.configs_per_model == 3\n\ntests/unit/test_capability_use.py::test_short_budget_reduces_search_complexity_and_is_recorded\n  /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-zx44rm_w/repo/tests/unit/test_capability_use.py:165: DeprecationWarning: Strategies: old names are deprecated and will be removed in the next release (top_models -> leaders)\n    assert spec.effective().top_models == 1\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n5898 passed, 7 warnings in 46.37s\n"
+      },
+      "verdict": "fail",
+      "works": false
+    },
+    {
+      "alone": false,
+      "files": [
+        "scmle/evaluation/metrics.py"
+      ],
+      "needed": {
+        "scmle/evaluation/metrics.py": true
+      },
+      "point": "metric",
+      "probe": "Traceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-vq3u4eue/site/scmle_ext_metric/probe.py\", line 37, in <module>\n    assert scmle.__file__.startswith(os.getcwd()), scmle.__file__\n           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\nAssertionError: /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-vq3u4eue/repo/scmle/__init__.py\n",
+      "reason": {
+        "scmle/evaluation/metrics.py": "the metric catalog never reads the `scmle.metrics` group; only `metrics.register` in the same process adds a metric"
+      },
+      "reasons": [
+        "the extension does not work even with the edits"
+      ],
+      "tests": {
+        "passed": true,
+        "tail": ".................................................. [ 70%]\n........................................................................ [ 72%]\n........................................................................ [ 73%]\n........................................................................ [ 74%]\n........................................................................ [ 75%]\n........................................................................ [ 76%]\n........................................................................ [ 78%]\n........................................................................ [ 79%]\n........................................................................ [ 80%]\n........................................................................ [ 81%]\n........................................................................ [ 83%]\n........................................................................ [ 84%]\n........................................................................ [ 85%]\n........................................................................ [ 86%]\n........................................................................ [ 87%]\n........................................................................ [ 89%]\n........................................................................ [ 90%]\n........................................................................ [ 91%]\n........................................................................ [ 92%]\n........................................................................ [ 94%]\n........................................................................ [ 95%]\n........................................................................ [ 96%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n..............................................................           [100%]\n5894 passed in 33.47s\n"
+      },
+      "verdict": "fail",
+      "works": false
+    },
+    {
+      "alone": false,
+      "files": [
+        "scmle/data/readers/tabular.py"
+      ],
+      "needed": {
+        "scmle/data/readers/tabular.py": true
+      },
+      "point": "reader",
+      "probe": "Traceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-6dss9jjl/site/scmle_ext_reader/probe.py\", line 37, in <module>\n    assert scmle.__file__.startswith(os.getcwd()), scmle.__file__\n           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\nAssertionError: /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-6dss9jjl/repo/scmle/__init__.py\n",
+      "reason": {
+        "scmle/data/readers/tabular.py": "`Loader` reads a fixed tuple of readers; the `scmle.readers` group is declared but never read"
+      },
+      "reasons": [
+        "the extension does not work even with the edits"
+      ],
+      "tests": {
+        "passed": true,
+        "tail": "....................................... [ 70%]\n........................................................................ [ 72%]\n........................................................................ [ 73%]\n........................................................................ [ 74%]\n........................................................................ [ 75%]\n........................................................................ [ 77%]\n........................................................................ [ 78%]\n........................................................................ [ 79%]\n........................................................................ [ 80%]\n........................................................................ [ 81%]\n........................................................................ [ 83%]\n........................................................................ [ 84%]\n........................................................................ [ 85%]\n........................................................................ [ 86%]\n........................................................................ [ 88%]\n........................................................................ [ 89%]\n........................................................................ [ 90%]\n........................................................................ [ 91%]\n........................................................................ [ 92%]\n........................................................................ [ 94%]\n........................................................................ [ 95%]\n........................................................................ [ 96%]\n........................................................................ [ 97%]\n........................................................................ [ 99%]\n.......................................................                  [100%]\n5885 passed, 2 skipped in 32.74s\n"
+      },
+      "verdict": "fail",
+      "works": false
+    },
+    {
+      "alone": false,
+      "files": [
+        "scmle/pipeline/kinds/__init__.py",
+        "scmle/pipeline/roster.py",
+        "scmle/runtime/plugins.py"
+      ],
+      "needed": {
+        "scmle/pipeline/kinds/__init__.py": true,
+        "scmle/pipeline/roster.py": true,
+        "scmle/runtime/plugins.py": true
+      },
+      "point": "data kind (declared modality)",
+      "probe": "Traceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-f5wrqva5/site/scmle_ext_kind/probe.py\", line 37, in <module>\n    assert scmle.__file__.startswith(os.getcwd()), scmle.__file__\n           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\nAssertionError: /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-f5wrqva5/repo/scmle/__init__.py\n",
+      "reason": {
+        "scmle/pipeline/kinds/__init__.py": "`pick` reads only the built-in `KINDS` mapping",
+        "scmle/pipeline/roster.py": "the capability registry enrols the built-in `KINDS` alone, not the kinds plugins advertise",
+        "scmle/runtime/plugins.py": "the registry has no kind (entry-point group) for data kinds"
+      },
+      "reasons": [
+        "the extension does not work even with the edits",
+        "its relevant tests fail"
+      ],
+      "tests": {
+        "passed": false,
+        "tail": "atch.setattr(kinds, \"KINDS\", registered)\n        data = config(\"notes.txt\", modality=\"text\").data\n>       with pytest.raises(\n            capabilities.UnsupportedError,\n            match=\"file-backed modality has no registered ingestion adapter\",\n        ) as failure:\nE       Failed: DID NOT RAISE UnsupportedError\n\ntests/unit/test_kinds.py:80: Failed\n__________________ test_every_kind_has_its_entry_point_group ___________________\n\n    def test_every_kind_has_its_entry_point_group():\n>       assert plugins.GROUPS == {\n            plugins.Kind.ESTIMATORS: \"scmle.models\",\n            plugins.Kind.METRICS: \"scmle.metrics\",\n            plugins.Kind.READERS: \"scmle.readers\",\n            plugins.Kind.DETECTORS: \"scmle.detectors\",\n            plugins.Kind.STAGES: \"scmle.stages\",\n            plugins.Kind.TRANSFORMERS: \"scmle.transformers\",\n        }\nE       AssertionError: assert {<Kind.ESTIMA...tectors', ...} == {<Kind.ESTIMA...tectors', ...}\nE         \nE         Omitting 6 identical items, use -vv to show\nE         Left contains 1 more item:\nE         {<Kind.KINDS: 'kinds'>: 'scmle.kinds'}\nE         Use -v to get more diff\n\ntests/unit/test_plugins.py:18: AssertionError\n=============================== warnings summary ===============================\ntests/unit/test_kinds.py::test_the_split_constraints_are_the_splitter_of_the_spec\n  /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-f5wrqva5/repo/scmle/contracts/tasks/sections.py:159: DeprecationWarning: Dataset: old names are deprecated and will be removed in the next release (group_column -> group)\n    return normalize(cls, raw)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/unit/test_kinds.py::test_an_unregistered_file_modality_is_refused_with_its_details\nFAILED tests/unit/test_plugins.py::test_every_kind_has_its_entry_point_group\n2 failed, 5946 passed, 1 skipped, 1 warning in 40.71s\n"
+      },
+      "verdict": "fail",
+      "works": false
+    },
+    {
+      "alone": false,
+      "files": [
+        "scmle/contracts/capabilities/axes.py",
+        "scmle/contracts/tasks/kinds.py",
+        "scmle/pipeline/kinds/__init__.py",
+        "scmle/pipeline/roster.py",
+        "scmle/runtime/plugins.py"
+      ],
+      "needed": {
+        "scmle/contracts/capabilities/axes.py": true,
+        "scmle/contracts/tasks/kinds.py": true,
+        "scmle/pipeline/kinds/__init__.py": true,
+        "scmle/pipeline/roster.py": true,
+        "scmle/runtime/plugins.py": true
+      },
+      "point": "data kind (new modality)",
+      "probe": "Traceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-15ynlauj/site/scmle_ext_lines/probe.py\", line 37, in <module>\n    assert scmle.__file__.startswith(os.getcwd()), scmle.__file__\n           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\nAssertionError: /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-15ynlauj/repo/scmle/__init__.py\n",
+      "reason": {
+        "scmle/contracts/capabilities/axes.py": "the capability `Modality` is a closed enumeration",
+        "scmle/contracts/tasks/kinds.py": "`DatasetModality` is a closed literal of names",
+        "scmle/pipeline/kinds/__init__.py": "`pick` reads only the built-in `KINDS` mapping",
+        "scmle/pipeline/roster.py": "the capability registry enrols the built-in `KINDS` alone, not the kinds plugins advertise",
+        "scmle/runtime/plugins.py": "the registry has no kind (entry-point group) for data kinds"
+      },
+      "reasons": [
+        "the extension does not work even with the edits",
+        "its relevant tests fail",
+        "5 files outside the package > 3"
+      ],
+      "tests": {
+        "passed": false,
+        "tail": "sts/unit/test_tasks.py::test_target_cannot_play_another_role[overrides3]\n  /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-15ynlauj/repo/scmle/contracts/tasks/sections.py:159: DeprecationWarning: Dataset: old names are deprecated and will be removed in the next release (excluded_columns -> excluded)\n    return normalize(cls, raw)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/unit/test_kinds.py::test_the_roster_enrols_exactly_what_every_kind_declares\nFAILED tests/unit/test_kinds.py::test_a_board_holds_each_applied_product_by_type\nFAILED tests/unit/test_plugins.py::test_every_kind_has_its_entry_point_group\nFAILED tests/integration/test_capability_gate.py::test_tabular_beta_plan_has_an_explicit_library_capability_path\nFAILED tests/integration/test_capability_gate.py::test_deep_learning_paths_declare_their_optional_extra\nFAILED tests/integration/test_capability_gate.py::test_ft_transformer_uses_an_experimental_tabular_boundary\nFAILED tests/integration/test_capability_gate.py::test_capability_family_is_used_before_training\nFAILED tests/integration/test_capability_gate.py::test_extension_only_foundation_adapter_cannot_break_auto_planning\nFAILED tests/integration/test_capability_gate.py::test_unimplemented_contract_dimensions_are_not_promoted\nFAILED tests/integration/test_capability_gate.py::test_empty_override_fails_before_model_fitting\nFAILED tests/integration/test_capability_gate.py::test_declared_non_tabular_modality_fails_closed_before_model_fitting\nFAILED tests/integration/test_capability_gate.py::test_file_backed_text_declaration_refuses_a_pdf_before_reading\nFAILED tests/integration/test_capability_gate.py::test_unlisted_model_family_fails_before_model_fitting\nFAILED tests/integration/test_capability_gate.py::test_group_thresholds_reject_non_binary_tasks_before_fitting\n14 failed, 5946 passed, 1 skipped, 9 warnings in 29.06s\n"
+      },
+      "verdict": "fail",
+      "works": false
+    },
+    {
+      "alone": false,
+      "files": [
+        "scmle/contracts/tasks/kinds.py",
+        "scmle/evaluation/metrics.py",
+        "scmle/pipeline/kinds/__init__.py",
+        "scmle/pipeline/stages/calibration.py"
+      ],
+      "needed": {
+        "scmle/contracts/tasks/kinds.py": true,
+        "scmle/evaluation/metrics.py": true,
+        "scmle/pipeline/kinds/__init__.py": true,
+        "scmle/pipeline/stages/calibration.py": true
+      },
+      "point": "task type",
+      "probe": "Traceback (most recent call last):\n  File \"/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-p4jro94s/site/scmle_ext_task/probe.py\", line 37, in <module>\n    assert scmle.__file__.startswith(os.getcwd()), scmle.__file__\n           ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^\nAssertionError: /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-p4jro94s/repo/scmle/__init__.py\n",
+      "reason": {
+        "scmle/contracts/tasks/kinds.py": "`Task` and `TaskRequest` are closed enumerations",
+        "scmle/evaluation/metrics.py": "the default and reported metrics are tables keyed by every task, and plugin metrics are never discovered",
+        "scmle/pipeline/kinds/__init__.py": "the tabular kind's capability families and evaluation of a task are tables keyed by every task",
+        "scmle/pipeline/stages/calibration.py": "conformal calibration treats every task outside a fixed list as classification or regression"
+      },
+      "reasons": [
+        "the extension does not work even with the edits",
+        "4 files outside the package > 3"
+      ],
+      "tests": {
+        "passed": true,
+        "tail": ".Dataset, values.get(\"data\"))\n\ntests/unit/test_unit_tasks.py::test_consistent_special_tasks_are_accepted\n  /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-p4jro94s/repo/scmle/contracts/tasks/sections.py:159: DeprecationWarning: Dataset: old names are deprecated and will be removed in the next release (treatment_column -> treatment)\n    return normalize(cls, raw)\n\ntests/unit/test_unit_tasks.py::test_consistent_special_tasks_are_accepted\n  /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-p4jro94s/repo/scmle/contracts/tasks/config.py:131: DeprecationWarning: Dataset: old names are deprecated and will be removed in the next release (query_column -> query)\n    data_record = sections.normalize(sections.Dataset, values.get(\"data\"))\n\ntests/unit/test_unit_tasks.py::test_consistent_special_tasks_are_accepted\n  /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-p4jro94s/repo/scmle/contracts/tasks/sections.py:159: DeprecationWarning: Dataset: old names are deprecated and will be removed in the next release (query_column -> query)\n    return normalize(cls, raw)\n\ntests/unit/test_unit_tasks.py::test_consistent_special_tasks_are_accepted\n  /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-p4jro94s/repo/scmle/contracts/tasks/config.py:131: DeprecationWarning: Dataset: old names are deprecated and will be removed in the next release (memory_budget_gb -> memory)\n    data_record = sections.normalize(sections.Dataset, values.get(\"data\"))\n\ntests/unit/test_unit_tasks.py::test_consistent_special_tasks_are_accepted\n  /private/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/extensibility-p4jro94s/repo/scmle/contracts/tasks/sections.py:159: DeprecationWarning: Validation: old names are deprecated and will be removed in the next release (window_rows -> window)\n    return normalize(cls, raw)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n5979 passed, 1 skipped, 102 warnings in 50.62s\n"
+      },
+      "verdict": "fail",
+      "works": false
+    }
+  ],
+  "verdict": "fail",
+  "version": 1
+}

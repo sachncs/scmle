@@ -1,0 +1,3865 @@
+{
+  "alpha": 0.05,
+  "bins": 10,
+  "claim": "C3",
+  "clause": "every interval and test nominal by simulation-based calibration",
+  "code": "9b5eaa3f67cf253786705130f507bba6df1e1d4c0f8102a7fd8bb8722c8ad0b2",
+  "delta": 0.025,
+  "family": 154,
+  "level": 0.0003246753246753247,
+  "limits": [
+    "real data: every scenario is simulated",
+    "user-registered metrics: the bootstrap of a metric outside the stock catalog (`metrics.DEFAULT_METRICS`) is not simulated"
+  ],
+  "miscalibrated": [
+    {
+      "field": "covered",
+      "high": 0.9935377584590177,
+      "kind": "coverage",
+      "location": "scmle/evaluation/confidence.py:bound",
+      "low": 0.9723331711138249,
+      "nominal": 0.95,
+      "rate": 0.9854423292273237,
+      "scenario": "validation.interval",
+      "state": "conservative"
+    },
+    {
+      "field": "density.rank",
+      "high": 0.1641374261864554,
+      "kind": "rank",
+      "location": "scmle/causal/identification/rd.py:estimate (density_p, binomtest)",
+      "low": 0.11777504387193156,
+      "nominal": 0.1,
+      "rate": 0.1398565573770492,
+      "scenario": "rd.effect",
+      "state": "nonuniform"
+    },
+    {
+      "field": "pretrend.rejected",
+      "high": 0.08151844938371056,
+      "kind": "size",
+      "location": "scmle/causal/identification/did.py:pretest",
+      "low": 0.05266524477251186,
+      "nominal": 0.050000000000000044,
+      "rate": 0.06608606557377049,
+      "scenario": "did.effect",
+      "state": "liberal"
+    },
+    {
+      "field": "covered",
+      "high": 0.9989353378380375,
+      "kind": "coverage",
+      "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (ipw_ate)",
+      "low": 0.9858051798344314,
+      "nominal": 0.95,
+      "rate": 0.9949608062709966,
+      "scenario": "ipw.effect",
+      "state": "conservative"
+    },
+    {
+      "field": "rejected",
+      "high": 0.010612699150782936,
+      "kind": "size",
+      "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (ipw_ate)",
+      "low": 0.0019816898127151495,
+      "nominal": 0.050000000000000044,
+      "rate": 0.005122950819672131,
+      "scenario": "ipw.null",
+      "state": "conservative"
+    },
+    {
+      "field": "rank",
+      "high": 0.028423898457362554,
+      "kind": "rank",
+      "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (ipw_ate)",
+      "low": 0.010410878869439257,
+      "nominal": 0.1,
+      "rate": 0.017930327868852458,
+      "scenario": "ipw.null",
+      "state": "nonuniform"
+    },
+    {
+      "field": "rejected",
+      "high": 0.010555701255107243,
+      "kind": "size",
+      "location": "scmle/assurance/admissibility/screen/__init__.py:screen",
+      "low": 0.00027668303162279575,
+      "nominal": 0.05,
+      "rate": 0.002799552071668533,
+      "scenario": "screen.null",
+      "state": "conservative"
+    },
+    {
+      "field": "coverage.flagged",
+      "high": 0.12146654308042498,
+      "kind": "size",
+      "location": "scmle/evaluation/coverage.py:stratify",
+      "low": 0.06982702497077738,
+      "nominal": 0.03943224193144468,
+      "rate": 0.09345238095238095,
+      "scenario": "slices.conformal",
+      "state": "liberal"
+    },
+    {
+      "field": "floor.flagged",
+      "high": 0.13667086212766075,
+      "kind": "size",
+      "location": "scmle/evaluation/coverage.py:undercovered",
+      "low": 0.08185229047437614,
+      "nominal": 0.046705860673965316,
+      "rate": 0.10714285714285714,
+      "scenario": "slices.conformal",
+      "state": "liberal"
+    },
+    {
+      "field": "covered",
+      "high": 0.9397167651559752,
+      "kind": "coverage",
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (pr_auc, binary_groups)",
+      "low": 0.8925398031424397,
+      "nominal": 0.95,
+      "rate": 0.9182530795072789,
+      "scenario": "bootstrap.binary_groups.pr_auc",
+      "state": "liberal"
+    },
+    {
+      "field": "covered",
+      "high": 0.9309427680321262,
+      "kind": "coverage",
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (ndcg, ranking, groups)",
+      "low": 0.8812625382000837,
+      "nominal": 0.95,
+      "rate": 0.9081746920492721,
+      "scenario": "bootstrap.ranking.ndcg",
+      "state": "liberal"
+    },
+    {
+      "field": "covered",
+      "high": 0.9382612394690951,
+      "kind": "coverage",
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (map, ranking, groups)",
+      "low": 0.890653501870172,
+      "nominal": 0.95,
+      "rate": 0.9165733482642777,
+      "scenario": "bootstrap.ranking.map",
+      "state": "liberal"
+    },
+    {
+      "field": "covered",
+      "high": 1.0,
+      "kind": "coverage",
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mrr, ranking, groups)",
+      "low": 0.9951262312999901,
+      "nominal": 0.95,
+      "rate": 1.0,
+      "scenario": "bootstrap.ranking.mrr",
+      "state": "conservative"
+    },
+    {
+      "field": "covered",
+      "high": 0.9319223178540791,
+      "kind": "coverage",
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (precision_at_10, ranking, groups)",
+      "low": 0.8825109397165082,
+      "nominal": 0.95,
+      "rate": 0.9092945128779395,
+      "scenario": "bootstrap.ranking.precision_at_10",
+      "state": "liberal"
+    },
+    {
+      "field": "covered",
+      "high": 0.9372893177492556,
+      "kind": "coverage",
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (recall_at_10, ranking, groups)",
+      "low": 0.8893975270786499,
+      "nominal": 0.95,
+      "rate": 0.9154535274356103,
+      "scenario": "bootstrap.ranking.recall_at_10",
+      "state": "liberal"
+    },
+    {
+      "field": "joint.rejected",
+      "high": 0.11406921016387982,
+      "kind": "size",
+      "location": "scmle/causal/identification/did.py:study",
+      "low": 0.07991068897045268,
+      "nominal": 0.050000000000000044,
+      "rate": 0.09605532786885246,
+      "scenario": "did.study",
+      "state": "liberal"
+    },
+    {
+      "field": "joint.rank",
+      "high": 0.19348064363492748,
+      "kind": "rank",
+      "location": "scmle/causal/identification/did.py:study",
+      "low": 0.14358971985674635,
+      "nominal": 0.1,
+      "rate": 0.1675204918032787,
+      "scenario": "did.study",
+      "state": "nonuniform"
+    },
+    {
+      "field": "covered",
+      "high": 0.7976846809536795,
+      "kind": "coverage",
+      "location": "scmle/evaluation/parameter_estimation/continuous.py:reweight",
+      "low": 0.7248574935528468,
+      "nominal": 0.95,
+      "rate": 0.7625979843225084,
+      "scenario": "continuous.dose",
+      "state": "liberal"
+    }
+  ],
+  "not_measured": [
+    {
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute",
+      "what": "survival metrics under group or block resampling; ordinal metrics under group or block resampling; ranking metrics under row or block resampling; uplift metrics under group or block resampling; multilabel metrics under group or block resampling; multioutput metrics under group or block resampling; forecast metrics under row or group resampling"
+    }
+  ],
+  "power": 0.8,
+  "scenarios": [
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1697,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9666977029778065,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute",
+          "low": 0.9290475135864287,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9501679731243001,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute",
+      "messages": [],
+      "name": "bootstrap.binary_rows",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1696,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9662383059344514,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute",
+          "low": 0.9283932216894516,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9496080627099664,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute",
+      "messages": [],
+      "name": "bootstrap.regression_rows",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1690,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9634690098955735,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute",
+          "low": 0.9244802301130096,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9462486002239642,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute",
+      "messages": [],
+      "name": "bootstrap.binary_groups",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 3521,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9182050001547613,
+          "kind": "coverage",
+          "location": "scmle/evaluation/conformal.py:Calibrator.interval",
+          "low": 0.883726394029414,
+          "nominal": 0.9,
+          "promise": "exact",
+          "rate": 0.9018954918032787,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            379,
+            404,
+            433,
+            360,
+            378,
+            394,
+            389,
+            368,
+            416,
+            383
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.13310609855764025,
+          "kind": "rank",
+          "location": "scmle/evaluation/conformal.py:Calibrator.interval",
+          "low": 0.09109554540561646,
+          "nominal": 0.1,
+          "rate": 0.11091188524590163,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/conformal.py:Calibrator.interval",
+      "messages": [],
+      "name": "conformal.regression",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 3502,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9137207004281603,
+          "kind": "coverage",
+          "location": "scmle/evaluation/conformal.py:Calibrator.sets",
+          "low": 0.8784999874246106,
+          "nominal": 0.9,
+          "promise": "exact",
+          "rate": 0.8970286885245902,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "count": 3534,
+          "errors": 0,
+          "field": "conditional",
+          "high": 0.9212658137910283,
+          "kind": "coverage",
+          "location": "scmle/evaluation/conformal.py:Calibrator.margins",
+          "low": 0.8873097249634914,
+          "nominal": 0.9067515263906298,
+          "promise": "exact",
+          "rate": 0.9052254098360656,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            390,
+            392,
+            382,
+            380,
+            385,
+            413,
+            400,
+            375,
+            385,
+            402
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.12757100041306585,
+          "kind": "rank",
+          "location": "scmle/evaluation/conformal.py:Calibrator.sets",
+          "low": 0.08641644175384479,
+          "nominal": 0.1,
+          "rate": 0.10578893442622951,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/conformal.py:Calibrator.sets",
+      "messages": [],
+      "name": "conformal.sets",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 2850,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9257305540406724,
+          "kind": "coverage",
+          "location": "scmle/evaluation/conformal.py:Calibrator.reweight",
+          "low": 0.8883602648621088,
+          "nominal": 0.9,
+          "promise": "exact",
+          "rate": 0.9082217973231358,
+          "state": "nominal",
+          "trials": 3138
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/conformal.py:Calibrator.reweight",
+      "messages": [],
+      "name": "conformal.weighted",
+      "planned": 3138,
+      "trials": 3138
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 2829,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9196489494493558,
+          "kind": "coverage",
+          "location": "scmle/evaluation/cv_plus.py:Ensemble.interval",
+          "low": 0.8810969099502973,
+          "nominal": 0.9,
+          "promise": "exact",
+          "rate": 0.9015296367112811,
+          "state": "nominal",
+          "trials": 3138
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/cv_plus.py:Ensemble.interval",
+      "messages": [],
+      "name": "conformal.cvplus",
+      "planned": 3138,
+      "trials": 3138
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1760,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9935377584590177,
+          "kind": "coverage",
+          "location": "scmle/evaluation/confidence.py:bound",
+          "low": 0.9723331711138249,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9854423292273237,
+          "state": "conservative",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/confidence.py:bound",
+      "messages": [],
+      "name": "validation.interval",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 3727,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.965716504538918,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/rd.py:estimate",
+          "low": 0.9414949049106811,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9546618852459017,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "count": 193,
+          "errors": 0,
+          "field": "balance.rejected",
+          "high": 0.06309396122289944,
+          "kind": "size",
+          "location": "scmle/causal/identification/rd.py:estimate (balance, discontinuity)",
+          "low": 0.037871187254395686,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.04943647540983607,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            403,
+            414,
+            409,
+            392,
+            393,
+            375,
+            395,
+            362,
+            368,
+            393
+          ],
+          "errors": 0,
+          "field": "balance.rank",
+          "high": 0.1133865928103585,
+          "kind": "rank",
+          "location": "scmle/causal/identification/rd.py:estimate (balance, discontinuity)",
+          "low": 0.07455483056969413,
+          "nominal": 0.1,
+          "rate": 0.09272540983606557,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "count": 167,
+          "errors": 0,
+          "field": "left.rejected",
+          "high": 0.05562377436821274,
+          "kind": "size",
+          "location": "scmle/causal/identification/rd.py:estimate (placebos, falsify)",
+          "low": 0.03205455699952413,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.0427766393442623,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            387,
+            420,
+            398,
+            404,
+            388,
+            393,
+            410,
+            378,
+            376,
+            350
+          ],
+          "errors": 0,
+          "field": "left.rank",
+          "high": 0.11003304443416381,
+          "kind": "rank",
+          "location": "scmle/causal/identification/rd.py:estimate (placebos, falsify)",
+          "low": 0.07177995229512069,
+          "nominal": 0.1,
+          "rate": 0.08965163934426229,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "count": 181,
+          "errors": 0,
+          "field": "right.rejected",
+          "high": 0.05965467314327083,
+          "kind": "size",
+          "location": "scmle/causal/identification/rd.py:estimate (placebos, falsify)",
+          "low": 0.03517804137486257,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.046362704918032786,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            387,
+            412,
+            395,
+            399,
+            419,
+            372,
+            381,
+            398,
+            386,
+            355
+          ],
+          "errors": 0,
+          "field": "right.rank",
+          "high": 0.11143115179383814,
+          "kind": "rank",
+          "location": "scmle/causal/identification/rd.py:estimate (placebos, falsify)",
+          "low": 0.07293535351534632,
+          "nominal": 0.1,
+          "rate": 0.09093237704918032,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "count": 191,
+          "errors": 0,
+          "field": "density.rejected",
+          "high": 0.06252169594657352,
+          "kind": "size",
+          "location": "scmle/causal/identification/rd.py:estimate (density_p, binomtest)",
+          "low": 0.037421374117362176,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.048924180327868855,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            546,
+            323,
+            438,
+            308,
+            435,
+            360,
+            362,
+            410,
+            368,
+            354
+          ],
+          "errors": 0,
+          "field": "density.rank",
+          "high": 0.1641374261864554,
+          "kind": "rank",
+          "location": "scmle/causal/identification/rd.py:estimate (density_p, binomtest)",
+          "low": 0.11777504387193156,
+          "nominal": 0.1,
+          "rate": 0.1398565573770492,
+          "state": "nonuniform",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/causal/identification/rd.py:estimate",
+      "messages": [],
+      "name": "rd.effect",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 3715,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9630280644944722,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/did.py:estimate",
+          "low": 0.938050941501865,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9515881147540983,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "count": 258,
+          "errors": 0,
+          "field": "pretrend.rejected",
+          "high": 0.08151844938371056,
+          "kind": "size",
+          "location": "scmle/causal/identification/did.py:pretest",
+          "low": 0.05266524477251186,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.06608606557377049,
+          "state": "liberal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            378,
+            383,
+            357,
+            357,
+            389,
+            415,
+            367,
+            391,
+            400,
+            467
+          ],
+          "errors": 0,
+          "field": "pretrend.rank",
+          "high": 0.14248403610310878,
+          "kind": "rank",
+          "location": "scmle/causal/identification/did.py:pretest",
+          "low": 0.09908183212916939,
+          "nominal": 0.1,
+          "rate": 0.11962090163934426,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/causal/identification/did.py:estimate",
+      "messages": [],
+      "name": "did.effect",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1691,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.963932050304503,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/aipw.py:estimate",
+          "low": 0.9251309217405423,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9468085106382979,
+          "state": "nominal",
+          "trials": 1786
+        },
+        {
+          "absent": 0,
+          "count": 1683,
+          "errors": 0,
+          "field": "treated.covered",
+          "high": 0.9602120531229262,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/aipw.py:estimate",
+          "low": 0.9199408866695937,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9423292273236282,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/causal/identification/aipw.py:estimate",
+      "messages": [],
+      "name": "aipw.frozen",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1701,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9685287783495075,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/iv.py:estimate",
+          "low": 0.931671113461062,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9524076147816349,
+          "state": "nominal",
+          "trials": 1786
+        },
+        {
+          "absent": 0,
+          "count": 1701,
+          "errors": 0,
+          "field": "wald.covered",
+          "high": 0.9685287783495075,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/iv.py:estimate",
+          "low": 0.931671113461062,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9524076147816349,
+          "state": "nominal",
+          "trials": 1786
+        },
+        {
+          "absent": 0,
+          "count": 1690,
+          "errors": 0,
+          "field": "anderson.covered",
+          "high": 0.9634690098955735,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/iv.py:anderson_rubin",
+          "low": 0.9244802301130096,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9462486002239642,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/causal/identification/iv.py:estimate",
+      "messages": [],
+      "name": "iv.strong",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1707,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9712546241723479,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/iv.py:estimate",
+          "low": 0.9356270136785972,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9557670772676372,
+          "state": "nominal",
+          "trials": 1786
+        },
+        {
+          "absent": 0,
+          "count": 1708,
+          "errors": 0,
+          "field": "anderson.covered",
+          "high": 0.9717063524121385,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/iv.py:anderson_rubin",
+          "low": 0.9362888753361275,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9563269876819709,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/causal/identification/iv.py:estimate",
+      "messages": [],
+      "name": "iv.weak",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 202,
+          "errors": 0,
+          "field": "sargan.rejected",
+          "high": 0.06566469197151487,
+          "kind": "size",
+          "location": "scmle/causal/identification/overid.py:sargan",
+          "low": 0.03989983698787827,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.051741803278688527,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            403,
+            383,
+            445,
+            371,
+            333,
+            431,
+            373,
+            358,
+            397,
+            410
+          ],
+          "errors": 0,
+          "field": "sargan.rank",
+          "high": 0.105270655364919,
+          "kind": "rank",
+          "location": "scmle/causal/identification/overid.py:sargan",
+          "low": 0.06786044099806336,
+          "nominal": 0.1,
+          "rate": 0.08529713114754098,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "count": 193,
+          "errors": 0,
+          "field": "hansen.rejected",
+          "high": 0.06309396122289944,
+          "kind": "size",
+          "location": "scmle/causal/identification/overid.py:hansen",
+          "low": 0.037871187254395686,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.04943647540983607,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            402,
+            375,
+            430,
+            378,
+            358,
+            412,
+            373,
+            369,
+            397,
+            410
+          ],
+          "errors": 0,
+          "field": "hansen.rank",
+          "high": 0.13227674800699452,
+          "kind": "rank",
+          "location": "scmle/causal/identification/overid.py:hansen",
+          "low": 0.0903927632774959,
+          "nominal": 0.1,
+          "rate": 0.11014344262295082,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/causal/identification/overid.py:sargan",
+      "messages": [],
+      "name": "overid.valid",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 203,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.06594989063994829,
+          "kind": "size",
+          "location": "scmle/causal/identification/synth.py:estimate",
+          "low": 0.040125683253835545,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.05199795081967213,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            380,
+            382,
+            372,
+            383,
+            390,
+            389,
+            423,
+            403,
+            408,
+            374
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.13034035491877993,
+          "kind": "rank",
+          "location": "scmle/causal/identification/synth.py:estimate",
+          "low": 0.08875418336035193,
+          "nominal": 0.1,
+          "rate": 0.10835040983606557,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/causal/identification/synth.py:estimate",
+      "messages": [],
+      "name": "synth.placebo",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1694,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9653176292512146,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/run/adjustment.py:Experiment.estimate",
+          "low": 0.9270864977597887,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.948488241881299,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/causal/identification/run/adjustment.py:Experiment.estimate",
+      "messages": [],
+      "name": "randomized.effect",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 195,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.06366585976472228,
+          "kind": "size",
+          "location": "scmle/causal/identification/run/strata.py:stratify",
+          "low": 0.03832136942148618,
+          "nominal": 0.04917129629629646,
+          "promise": "exact",
+          "rate": 0.04994877049180328,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "count": 3699,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9594223671552112,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/run/strata.py:stratify",
+          "low": 0.933479967561416,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9474897540983607,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            404,
+            381,
+            432,
+            396,
+            366,
+            386,
+            409,
+            350,
+            391,
+            389
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.13282968353048,
+          "kind": "rank",
+          "location": "scmle/causal/identification/run/strata.py:stratify",
+          "low": 0.09086124944866839,
+          "nominal": 0.1,
+          "rate": 0.11065573770491803,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/causal/identification/run/strata.py:stratify",
+      "messages": [],
+      "name": "subgroups.null",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1777,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9989353378380375,
+          "kind": "coverage",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (ipw_ate)",
+          "low": 0.9858051798344314,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9949608062709966,
+          "state": "conservative",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (ipw_ate)",
+      "messages": [],
+      "name": "ipw.effect",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1687,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9620764661467543,
+          "kind": "coverage",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (aipw_ate)",
+          "low": 0.922531538869035,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.944568868980963,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (aipw_ate)",
+      "messages": [],
+      "name": "aipw.effect",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 20,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.010612699150782936,
+          "kind": "size",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (ipw_ate)",
+          "low": 0.0019816898127151495,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.005122950819672131,
+          "state": "conservative",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            573,
+            556,
+            512,
+            515,
+            449,
+            406,
+            350,
+            269,
+            204,
+            70
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.028423898457362554,
+          "kind": "rank",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (ipw_ate)",
+          "low": 0.010410878869439257,
+          "nominal": 0.1,
+          "rate": 0.017930327868852458,
+          "state": "nonuniform",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (ipw_ate)",
+      "messages": [],
+      "name": "ipw.null",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 230,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.07361977785647425,
+          "kind": "size",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (aipw_ate)",
+          "low": 0.04625418405147795,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.05891393442622951,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            420,
+            373,
+            413,
+            339,
+            418,
+            377,
+            389,
+            359,
+            386,
+            430
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.10695308851694146,
+          "kind": "rank",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (aipw_ate)",
+          "low": 0.06924220270399943,
+          "nominal": 0.1,
+          "rate": 0.08683401639344263,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (aipw_ate)",
+      "messages": [],
+      "name": "aipw.null",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 3670,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9528331983608826,
+          "kind": "coverage",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (linear)",
+          "low": 0.9252486085923398,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9400614754098361,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "count": 162,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.05417895001972892,
+          "kind": "size",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (linear)",
+          "low": 0.030944281424705,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.04149590163934426,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            404,
+            384,
+            413,
+            420,
+            411,
+            392,
+            399,
+            361,
+            386,
+            334
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.1055511839185864,
+          "kind": "rank",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (linear)",
+          "low": 0.06809061117305937,
+          "nominal": 0.1,
+          "rate": 0.0855532786885246,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (linear)",
+      "messages": [],
+      "name": "linear.slopes",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 3729,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9661631547857437,
+          "kind": "coverage",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (logistic)",
+          "low": 0.9420703124560144,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9551741803278688,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "count": 167,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.05562377436821274,
+          "kind": "size",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (logistic)",
+          "low": 0.03205455699952413,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.0427766393442623,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            406,
+            399,
+            401,
+            400,
+            374,
+            421,
+            397,
+            349,
+            400,
+            357
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.10975328432599436,
+          "kind": "rank",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (logistic)",
+          "low": 0.07154901113274345,
+          "nominal": 0.1,
+          "rate": 0.08939549180327869,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (logistic)",
+      "messages": [],
+      "name": "logistic.slopes",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1693,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9648563688736643,
+          "kind": "coverage",
+          "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (bayesian_linear)",
+          "low": 0.9264340468424903,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9479283314669653,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/parameter_estimation/estimate.py:infer (bayesian_linear)",
+      "messages": [],
+      "name": "bayesian.prior",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 188,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.06166259847139528,
+          "kind": "size",
+          "location": "scmle/assurance/admissibility/leakage/__init__.py:probe",
+          "low": 0.03674735840307741,
+          "nominal": 0.05,
+          "promise": "exact",
+          "rate": 0.04815573770491803,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            400,
+            402,
+            382,
+            412,
+            403,
+            387,
+            394,
+            367,
+            374,
+            383
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.11478200125093922,
+          "kind": "rank",
+          "location": "scmle/assurance/admissibility/leakage/__init__.py:probe",
+          "low": 0.07571293920614607,
+          "nominal": 0.1,
+          "rate": 0.0940061475409836,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/assurance/admissibility/leakage/__init__.py:probe",
+      "messages": [],
+      "name": "leakage.skill",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 220,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.0707856653830186,
+          "kind": "size",
+          "location": "scmle/assurance/admissibility/leakage/__init__.py:probe",
+          "low": 0.0439777457106796,
+          "nominal": 0.05,
+          "promise": "exact",
+          "rate": 0.05635245901639344,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            367,
+            422,
+            399,
+            391,
+            425,
+            372,
+            372,
+            378,
+            375,
+            403
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.13089378894058054,
+          "kind": "rank",
+          "location": "scmle/assurance/admissibility/leakage/__init__.py:probe",
+          "low": 0.0892221697267431,
+          "nominal": 0.1,
+          "rate": 0.1088627049180328,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/assurance/admissibility/leakage/__init__.py:probe",
+      "messages": [],
+      "name": "leakage.grouped",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 195,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.06366585976472228,
+          "kind": "size",
+          "location": "scmle/assurance/admissibility/leakage/missingness.py:missingness_test",
+          "low": 0.03832136942148618,
+          "nominal": 0.05,
+          "promise": "exact",
+          "rate": 0.04994877049180328,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            412,
+            377,
+            377,
+            393,
+            384,
+            404,
+            386,
+            420,
+            378,
+            373
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.129509932828937,
+          "kind": "rank",
+          "location": "scmle/assurance/admissibility/leakage/missingness.py:missingness_test",
+          "low": 0.08805247558689552,
+          "nominal": 0.1,
+          "rate": 0.10758196721311475,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/assurance/admissibility/leakage/missingness.py:missingness_test",
+      "messages": [],
+      "name": "leakage.missingness",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 5,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.010555701255107243,
+          "kind": "size",
+          "location": "scmle/assurance/admissibility/screen/__init__.py:screen",
+          "low": 0.00027668303162279575,
+          "nominal": 0.05,
+          "promise": "exact",
+          "rate": 0.002799552071668533,
+          "state": "conservative",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/assurance/admissibility/screen/__init__.py:screen",
+      "messages": [],
+      "name": "screen.null",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 71,
+          "errors": 0,
+          "field": "coverage.flagged",
+          "high": 0.06274201525516525,
+          "kind": "size",
+          "location": "scmle/evaluation/coverage.py:stratify",
+          "low": 0.02675340087019779,
+          "nominal": 0.03943224193144468,
+          "promise": "exact",
+          "rate": 0.042261904761904764,
+          "state": "nominal",
+          "trials": 1680
+        },
+        {
+          "absent": 0,
+          "count": 64,
+          "errors": 0,
+          "field": "floor.flagged",
+          "high": 0.057752496144065385,
+          "kind": "size",
+          "location": "scmle/evaluation/coverage.py:undercovered",
+          "low": 0.02345962850721002,
+          "nominal": 0.046705860673965316,
+          "promise": "exact",
+          "rate": 0.0380952380952381,
+          "state": "nominal",
+          "trials": 1680
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/coverage.py:stratify",
+      "messages": [],
+      "name": "slices.boundary",
+      "planned": 1680,
+      "trials": 1680
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 157,
+          "errors": 0,
+          "field": "coverage.flagged",
+          "high": 0.12146654308042498,
+          "kind": "size",
+          "location": "scmle/evaluation/coverage.py:stratify",
+          "low": 0.06982702497077738,
+          "nominal": 0.03943224193144468,
+          "promise": "exact",
+          "rate": 0.09345238095238095,
+          "state": "liberal",
+          "trials": 1680
+        },
+        {
+          "absent": 0,
+          "count": 180,
+          "errors": 0,
+          "field": "floor.flagged",
+          "high": 0.13667086212766075,
+          "kind": "size",
+          "location": "scmle/evaluation/coverage.py:undercovered",
+          "low": 0.08185229047437614,
+          "nominal": 0.046705860673965316,
+          "promise": "exact",
+          "rate": 0.10714285714285714,
+          "state": "liberal",
+          "trials": 1680
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/coverage.py:stratify",
+      "messages": [],
+      "name": "slices.conformal",
+      "planned": 1680,
+      "trials": 1680
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1670,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9540972192069387,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (pr_auc, binary_rows)",
+          "low": 0.9115761778622924,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.93505039193729,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (pr_auc, binary_rows)",
+      "messages": [],
+      "name": "bootstrap.binary_rows.pr_auc",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1687,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9620764661467543,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (log_loss, binary_rows)",
+          "low": 0.922531538869035,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.944568868980963,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (log_loss, binary_rows)",
+      "messages": [],
+      "name": "bootstrap.binary_rows.log_loss",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1713,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.973953112128757,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1, binary_rows)",
+          "low": 0.9396098993125266,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9591265397536394,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1, binary_rows)",
+      "messages": [],
+      "name": "bootstrap.binary_rows.f1",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1704,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9698949405966153,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro, binary_rows)",
+          "low": 0.9336458668618598,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9540873460246361,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro, binary_rows)",
+      "messages": [],
+      "name": "bootstrap.binary_rows.f1_macro",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1704,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9698949405966153,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (balanced_accuracy, binary_rows)",
+          "low": 0.9336458668618598,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9540873460246361,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (balanced_accuracy, binary_rows)",
+      "messages": [],
+      "name": "bootstrap.binary_rows.balanced_accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1713,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.973953112128757,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy, binary_rows)",
+          "low": 0.9396098993125266,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9591265397536394,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy, binary_rows)",
+      "messages": [],
+      "name": "bootstrap.binary_rows.accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1695,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9657782781050729,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mae, regression_rows)",
+          "low": 0.9277395529370057,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9490481522956327,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mae, regression_rows)",
+      "messages": [],
+      "name": "bootstrap.regression_rows.mae",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1683,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9602120531229262,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (r2, regression_rows)",
+          "low": 0.9199408866695937,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9423292273236282,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (r2, regression_rows)",
+      "messages": [],
+      "name": "bootstrap.regression_rows.r2",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1692,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9643945062221377,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (roc_auc_ovr, multiclass_rows)",
+          "low": 0.9257821911144147,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9473684210526315,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (roc_auc_ovr, multiclass_rows)",
+      "messages": [],
+      "name": "bootstrap.multiclass_rows.roc_auc_ovr",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1707,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9712546241723479,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (log_loss, multiclass_rows)",
+          "low": 0.9356270136785972,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9557670772676372,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (log_loss, multiclass_rows)",
+      "messages": [],
+      "name": "bootstrap.multiclass_rows.log_loss",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1686,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9616111711452513,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro, multiclass_rows)",
+          "low": 0.9218830764145037,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9440089585666294,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro, multiclass_rows)",
+      "messages": [],
+      "name": "bootstrap.multiclass_rows.f1_macro",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1697,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9666977029778065,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (balanced_accuracy, multiclass_rows)",
+          "low": 0.9290475135864287,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9501679731243001,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (balanced_accuracy, multiclass_rows)",
+      "messages": [],
+      "name": "bootstrap.multiclass_rows.balanced_accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1710,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9726074769241796,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy, multiclass_rows)",
+          "low": 0.9376148984556085,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9574468085106383,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy, multiclass_rows)",
+      "messages": [],
+      "name": "bootstrap.multiclass_rows.accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1640,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9397167651559752,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (pr_auc, binary_groups)",
+          "low": 0.8925398031424397,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9182530795072789,
+          "state": "liberal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (pr_auc, binary_groups)",
+      "messages": [],
+      "name": "bootstrap.binary_groups.pr_auc",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1690,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9634690098955735,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (log_loss, binary_groups)",
+          "low": 0.9244802301130096,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9462486002239642,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (log_loss, binary_groups)",
+      "messages": [],
+      "name": "bootstrap.binary_groups.log_loss",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1703,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9694402565548181,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1, binary_groups)",
+          "low": 0.9329869214772407,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9535274356103024,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1, binary_groups)",
+      "messages": [],
+      "name": "bootstrap.binary_groups.f1",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1715,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.974845983816842,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro, binary_groups)",
+          "low": 0.9409440571889855,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9602463605823068,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro, binary_groups)",
+      "messages": [],
+      "name": "bootstrap.binary_groups.f1_macro",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1687,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9620764661467543,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (balanced_accuracy, binary_groups)",
+          "low": 0.922531538869035,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.944568868980963,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (balanced_accuracy, binary_groups)",
+      "messages": [],
+      "name": "bootstrap.binary_groups.balanced_accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1704,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9698949405966153,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy, binary_groups)",
+          "low": 0.9336458668618598,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9540873460246361,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy, binary_groups)",
+      "messages": [],
+      "name": "bootstrap.binary_groups.accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1665,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9517247759422721,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mae, regression_groups)",
+          "low": 0.9083793637956371,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9322508398656215,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mae, regression_groups)",
+      "messages": [],
+      "name": "bootstrap.regression_groups.mae",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1674,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9559872460646999,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (rmse, regression_groups)",
+          "low": 0.9141414809355088,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9372900335946248,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (rmse, regression_groups)",
+      "messages": [],
+      "name": "bootstrap.regression_groups.rmse",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1687,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9620764661467543,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (r2, regression_groups)",
+          "low": 0.922531538869035,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.944568868980963,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (r2, regression_groups)",
+      "messages": [],
+      "name": "bootstrap.regression_groups.r2",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1700,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9680720076477736,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (roc_auc_ovr, multiclass_groups)",
+          "low": 0.9310142278577657,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9518477043673013,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (roc_auc_ovr, multiclass_groups)",
+      "messages": [],
+      "name": "bootstrap.multiclass_groups.roc_auc_ovr",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1683,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9602120531229262,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (log_loss, multiclass_groups)",
+          "low": 0.9199408866695937,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9423292273236282,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (log_loss, multiclass_groups)",
+      "messages": [],
+      "name": "bootstrap.multiclass_groups.log_loss",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1714,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9743999808700049,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro, multiclass_groups)",
+          "low": 0.9402765517250521,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9596864501679732,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro, multiclass_groups)",
+      "messages": [],
+      "name": "bootstrap.multiclass_groups.f1_macro",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1680,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9588082383122494,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (balanced_accuracy, multiclass_groups)",
+          "low": 0.9180033433476218,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9406494960806271,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (balanced_accuracy, multiclass_groups)",
+      "messages": [],
+      "name": "bootstrap.multiclass_groups.balanced_accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1697,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9666977029778065,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy, multiclass_groups)",
+          "low": 0.9290475135864287,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9501679731243001,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy, multiclass_groups)",
+      "messages": [],
+      "name": "bootstrap.multiclass_groups.accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1690,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9634690098955735,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mae, temporal_regression)",
+          "low": 0.9244802301130096,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9462486002239642,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mae, temporal_regression)",
+      "messages": [],
+      "name": "bootstrap.temporal_regression.mae",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1669,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9536235939419826,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (rmse, temporal_regression)",
+          "low": 0.9109359598177165,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9344904815229563,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (rmse, temporal_regression)",
+      "messages": [],
+      "name": "bootstrap.temporal_regression.rmse",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1710,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9726074769241796,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (r2, temporal_regression)",
+          "low": 0.9376148984556085,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9574468085106383,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (r2, temporal_regression)",
+      "messages": [],
+      "name": "bootstrap.temporal_regression.r2",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1711,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9730568441260407,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (roc_auc, temporal_binary)",
+          "low": 0.938279088338449,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.958006718924972,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (roc_auc, temporal_binary)",
+      "messages": [],
+      "name": "bootstrap.temporal_binary.roc_auc",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1700,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9680720076477736,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (pr_auc, temporal_binary)",
+          "low": 0.9310142278577657,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9518477043673013,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (pr_auc, temporal_binary)",
+      "messages": [],
+      "name": "bootstrap.temporal_binary.pr_auc",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1693,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9648563688736643,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (log_loss, temporal_binary)",
+          "low": 0.9264340468424903,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9479283314669653,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (log_loss, temporal_binary)",
+      "messages": [],
+      "name": "bootstrap.temporal_binary.log_loss",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1705,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9703489050354169,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1, temporal_binary)",
+          "low": 0.9343055223836318,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9546472564389697,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1, temporal_binary)",
+      "messages": [],
+      "name": "bootstrap.temporal_binary.f1",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1697,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9666977029778065,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro, temporal_binary)",
+          "low": 0.9290475135864287,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9501679731243001,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro, temporal_binary)",
+      "messages": [],
+      "name": "bootstrap.temporal_binary.f1_macro",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1723,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9783806082990012,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (balanced_accuracy, temporal_binary)",
+          "low": 0.9463169874664971,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9647256438969765,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (balanced_accuracy, temporal_binary)",
+      "messages": [],
+      "name": "bootstrap.temporal_binary.balanced_accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1700,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9680720076477736,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy, temporal_binary)",
+          "low": 0.9310142278577657,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9518477043673013,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy, temporal_binary)",
+      "messages": [],
+      "name": "bootstrap.temporal_binary.accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1712,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9735053944486102,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (roc_auc_ovr, temporal_multiclass)",
+          "low": 0.9389440834900871,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9585666293393057,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (roc_auc_ovr, temporal_multiclass)",
+      "messages": [],
+      "name": "bootstrap.temporal_multiclass.roc_auc_ovr",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1712,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9735053944486102,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (log_loss, temporal_multiclass)",
+          "low": 0.9389440834900871,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9585666293393057,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (log_loss, temporal_multiclass)",
+      "messages": [],
+      "name": "bootstrap.temporal_multiclass.log_loss",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1691,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.963932050304503,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro, temporal_multiclass)",
+          "low": 0.9251309217405423,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9468085106382979,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro, temporal_multiclass)",
+      "messages": [],
+      "name": "bootstrap.temporal_multiclass.f1_macro",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1692,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9643945062221377,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (balanced_accuracy, temporal_multiclass)",
+          "low": 0.9257821911144147,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9473684210526315,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (balanced_accuracy, temporal_multiclass)",
+      "messages": [],
+      "name": "bootstrap.temporal_multiclass.balanced_accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1697,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9666977029778065,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy, temporal_multiclass)",
+          "low": 0.9290475135864287,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9501679731243001,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy, temporal_multiclass)",
+      "messages": [],
+      "name": "bootstrap.temporal_multiclass.accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1674,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9559872460646999,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (c_index, survival, rows)",
+          "low": 0.9141414809355088,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9372900335946248,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (c_index, survival, rows)",
+      "messages": [],
+      "name": "bootstrap.survival.c_index",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1706,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9708021372358376,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (ibs, survival, rows)",
+          "low": 0.9349659004077667,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9552071668533034,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (ibs, survival, rows)",
+      "messages": [],
+      "name": "bootstrap.survival.ibs",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1697,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9666977029778065,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (td_auc, survival, rows)",
+          "low": 0.9290475135864287,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9501679731243001,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (td_auc, survival, rows)",
+      "messages": [],
+      "name": "bootstrap.survival.td_auc",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1697,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9666977029778065,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (qwk, ordinal, rows)",
+          "low": 0.9290475135864287,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9501679731243001,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (qwk, ordinal, rows)",
+      "messages": [],
+      "name": "bootstrap.ordinal.qwk",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1706,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9708021372358376,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mace, ordinal, rows)",
+          "low": 0.9349659004077667,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9552071668533034,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mace, ordinal, rows)",
+      "messages": [],
+      "name": "bootstrap.ordinal.mace",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1708,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9717063524121385,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy_levels, ordinal, rows)",
+          "low": 0.9362888753361275,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9563269876819709,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (accuracy_levels, ordinal, rows)",
+      "messages": [],
+      "name": "bootstrap.ordinal.accuracy_levels",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1622,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9309427680321262,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (ndcg, ranking, groups)",
+          "low": 0.8812625382000837,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9081746920492721,
+          "state": "liberal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (ndcg, ranking, groups)",
+      "messages": [],
+      "name": "bootstrap.ranking.ndcg",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1637,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9382612394690951,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (map, ranking, groups)",
+          "low": 0.890653501870172,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9165733482642777,
+          "state": "liberal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (map, ranking, groups)",
+      "messages": [],
+      "name": "bootstrap.ranking.map",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1786,
+          "errors": 0,
+          "field": "covered",
+          "high": 1.0,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mrr, ranking, groups)",
+          "low": 0.9951262312999901,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 1.0,
+          "state": "conservative",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mrr, ranking, groups)",
+      "messages": [],
+      "name": "bootstrap.ranking.mrr",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1624,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9319223178540791,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (precision_at_10, ranking, groups)",
+          "low": 0.8825109397165082,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9092945128779395,
+          "state": "liberal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (precision_at_10, ranking, groups)",
+      "messages": [],
+      "name": "bootstrap.ranking.precision_at_10",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1635,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9372893177492556,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (recall_at_10, ranking, groups)",
+          "low": 0.8893975270786499,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9154535274356103,
+          "state": "liberal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (recall_at_10, ranking, groups)",
+      "messages": [],
+      "name": "bootstrap.ranking.recall_at_10",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1680,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9588082383122494,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (qini, uplift, rows)",
+          "low": 0.9180033433476218,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9406494960806271,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (qini, uplift, rows)",
+      "messages": [],
+      "name": "bootstrap.uplift.qini",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1711,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9730568441260407,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (uplift_at_30, uplift, rows)",
+          "low": 0.938279088338449,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.958006718924972,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (uplift_at_30, uplift, rows)",
+      "messages": [],
+      "name": "bootstrap.uplift.uplift_at_30",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1691,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.963932050304503,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro_labels, multilabel, rows)",
+          "low": 0.9251309217405423,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9468085106382979,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_macro_labels, multilabel, rows)",
+      "messages": [],
+      "name": "bootstrap.multilabel.f1_macro_labels",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1692,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9643945062221377,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_micro_labels, multilabel, rows)",
+          "low": 0.9257821911144147,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9473684210526315,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (f1_micro_labels, multilabel, rows)",
+      "messages": [],
+      "name": "bootstrap.multilabel.f1_micro_labels",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1695,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9657782781050729,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (hamming, multilabel, rows)",
+          "low": 0.9277395529370057,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9490481522956327,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (hamming, multilabel, rows)",
+      "messages": [],
+      "name": "bootstrap.multilabel.hamming",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1695,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9657782781050729,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (subset_accuracy, multilabel, rows)",
+          "low": 0.9277395529370057,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9490481522956327,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (subset_accuracy, multilabel, rows)",
+      "messages": [],
+      "name": "bootstrap.multilabel.subset_accuracy",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1665,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9517247759422721,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (r2_mean, multioutput, rows)",
+          "low": 0.9083793637956371,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9322508398656215,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (r2_mean, multioutput, rows)",
+      "messages": [],
+      "name": "bootstrap.multioutput.r2_mean",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1670,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9540972192069387,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mae_scaled, multioutput, rows)",
+          "low": 0.9115761778622924,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.93505039193729,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mae_scaled, multioutput, rows)",
+      "messages": [],
+      "name": "bootstrap.multioutput.mae_scaled",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1717,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9757353219444771,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mase, forecast, blocks)",
+          "low": 0.942281695986048,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9613661814109743,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (mase, forecast, blocks)",
+      "messages": [],
+      "name": "bootstrap.forecast.mase",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1691,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.963932050304503,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (forecast_mae, forecast, blocks)",
+          "low": 0.9251309217405423,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9468085106382979,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (forecast_mae, forecast, blocks)",
+      "messages": [],
+      "name": "bootstrap.forecast.forecast_mae",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1685,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9611453323111733,
+          "kind": "coverage",
+          "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (forecast_smape, forecast, blocks)",
+          "low": 0.9212351518024084,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9434490481522956,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/bootstrap.py:Uncertainty.compute (forecast_smape, forecast, blocks)",
+      "messages": [],
+      "name": "bootstrap.forecast.forecast_smape",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 3692,
+          "errors": 0,
+          "field": "event.covered",
+          "high": 0.9578379054452311,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/did.py:study",
+          "low": 0.9314870940406548,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9456967213114754,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "count": 375,
+          "errors": 0,
+          "field": "joint.rejected",
+          "high": 0.11406921016387982,
+          "kind": "size",
+          "location": "scmle/causal/identification/did.py:study",
+          "low": 0.07991068897045268,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.09605532786885246,
+          "state": "liberal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            289,
+            331,
+            351,
+            360,
+            319,
+            378,
+            369,
+            400,
+            453,
+            654
+          ],
+          "errors": 0,
+          "field": "joint.rank",
+          "high": 0.19348064363492748,
+          "kind": "rank",
+          "location": "scmle/causal/identification/did.py:study",
+          "low": 0.14358971985674635,
+          "nominal": 0.1,
+          "rate": 0.1675204918032787,
+          "state": "nonuniform",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/causal/identification/did.py:study",
+      "messages": [],
+      "name": "did.study",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1770,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9969704615634233,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/did.py:Estimate.sensitivity",
+          "low": 0.9800095437562325,
+          "nominal": 0.95,
+          "promise": "bound",
+          "rate": 0.9910414333706606,
+          "state": "conservative",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/causal/identification/did.py:Estimate.sensitivity",
+      "messages": [],
+      "name": "did.magnitudes",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1703,
+          "errors": 0,
+          "field": "0.5.covered",
+          "high": 0.9694402565548181,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/rd.py:falsify",
+          "low": 0.9329869214772407,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9535274356103024,
+          "state": "nominal",
+          "trials": 1786
+        },
+        {
+          "absent": 0,
+          "count": 1700,
+          "errors": 0,
+          "field": "0.75.covered",
+          "high": 0.9680720076477736,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/rd.py:falsify",
+          "low": 0.9310142278577657,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9518477043673013,
+          "state": "nominal",
+          "trials": 1786
+        },
+        {
+          "absent": 0,
+          "count": 1694,
+          "errors": 0,
+          "field": "1.25.covered",
+          "high": 0.9653176292512146,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/rd.py:falsify",
+          "low": 0.9270864977597887,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.948488241881299,
+          "state": "nominal",
+          "trials": 1786
+        },
+        {
+          "absent": 0,
+          "count": 1693,
+          "errors": 0,
+          "field": "1.5.covered",
+          "high": 0.9648563688736643,
+          "kind": "coverage",
+          "location": "scmle/causal/identification/rd.py:falsify",
+          "low": 0.9264340468424903,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9479283314669653,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/causal/identification/rd.py:falsify",
+      "messages": [],
+      "name": "rd.bandwidths",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 3740,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9686119563660934,
+          "kind": "coverage",
+          "location": "scmle/evaluation/parameter_estimation/hierarchical.py:nest",
+          "low": 0.9452427747414934,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9579918032786885,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "count": 162,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.05417895001972892,
+          "kind": "size",
+          "location": "scmle/evaluation/parameter_estimation/hierarchical.py:nest",
+          "low": 0.030944281424705,
+          "nominal": 0.050000000000000044,
+          "promise": "exact",
+          "rate": 0.04149590163934426,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            380,
+            373,
+            365,
+            416,
+            387,
+            426,
+            412,
+            419,
+            378,
+            348
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.10947347759037229,
+          "kind": "rank",
+          "location": "scmle/evaluation/parameter_estimation/hierarchical.py:nest",
+          "low": 0.07131811674864237,
+          "nominal": 0.1,
+          "rate": 0.08913934426229508,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/parameter_estimation/hierarchical.py:nest",
+      "messages": [],
+      "name": "hierarchical.slopes",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1362,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.7976846809536795,
+          "kind": "coverage",
+          "location": "scmle/evaluation/parameter_estimation/continuous.py:reweight",
+          "low": 0.7248574935528468,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.7625979843225084,
+          "state": "liberal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/parameter_estimation/continuous.py:reweight",
+      "messages": [],
+      "name": "continuous.dose",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1687,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9620764661467543,
+          "kind": "coverage",
+          "location": "scmle/evaluation/sequential/estimator.py:Estimator",
+          "low": 0.922531538869035,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.944568868980963,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/sequential/estimator.py:Estimator",
+      "messages": [],
+      "name": "sequential.contrast",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1695,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9657782781050729,
+          "kind": "coverage",
+          "location": "scmle/evaluation/sequential/estimator.py:restrict (crump)",
+          "low": 0.9277395529370057,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.9490481522956327,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/evaluation/sequential/estimator.py:restrict (crump)",
+      "messages": [],
+      "name": "sequential.trimmed",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 0,
+          "errors": 0,
+          "field": "false",
+          "high": 0.004873768700009896,
+          "kind": "size",
+          "location": "scmle/assurance/ledger/online_fdr/rules.py:Lond",
+          "low": 0.0,
+          "nominal": 0.05,
+          "promise": "bound",
+          "rate": 0.0,
+          "state": "conservative",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/assurance/ledger/online_fdr/rules.py:Lond",
+      "messages": [],
+      "name": "fdr.lond",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 58,
+          "errors": 0,
+          "field": "false",
+          "high": 0.050292081393719795,
+          "kind": "size",
+          "location": "scmle/assurance/ledger/online_fdr/rules.py:Lord",
+          "low": 0.019443645411406765,
+          "nominal": 0.05,
+          "promise": "bound",
+          "rate": 0.032474804031354984,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/assurance/ledger/online_fdr/rules.py:Lord",
+      "messages": [],
+      "name": "fdr.lord",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 67,
+          "errors": 0,
+          "field": "false",
+          "high": 0.056377040722633644,
+          "kind": "size",
+          "location": "scmle/assurance/ledger/online_fdr/rules.py:Saffron",
+          "low": 0.02337902059541249,
+          "nominal": 0.05,
+          "promise": "bound",
+          "rate": 0.037513997760358346,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/assurance/ledger/online_fdr/rules.py:Saffron",
+      "messages": [],
+      "name": "fdr.saffron",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 62,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.05300698493808254,
+          "kind": "size",
+          "location": "scmle/monitoring/sequential_tests.py:Betting",
+          "low": 0.021182046676051856,
+          "nominal": 0.05,
+          "promise": "bound",
+          "rate": 0.03471444568868981,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/monitoring/sequential_tests.py:Betting",
+      "messages": [],
+      "name": "monitor.betting",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 45,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.0413294736996643,
+          "kind": "size",
+          "location": "scmle/monitoring/sequential_tests.py:Mixture",
+          "low": 0.013935638972803593,
+          "nominal": 0.05,
+          "promise": "bound",
+          "rate": 0.025195968645016796,
+          "state": "conservative",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/monitoring/sequential_tests.py:Mixture",
+      "messages": [],
+      "name": "monitor.mixture",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1725,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9792542262612425,
+          "kind": "coverage",
+          "location": "scmle/monitoring/sequential_tests.py:Confidence",
+          "low": 0.9476700968629306,
+          "nominal": 0.95,
+          "promise": "bound",
+          "rate": 0.9658454647256439,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/monitoring/sequential_tests.py:Confidence",
+      "messages": [],
+      "name": "monitor.sequence",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 0,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.004873768700009896,
+          "kind": "size",
+          "location": "scmle/monitoring/sequential_tests.py:Comparison",
+          "low": 0.0,
+          "nominal": 0.05,
+          "promise": "bound",
+          "rate": 0.0,
+          "state": "conservative",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/monitoring/sequential_tests.py:Comparison",
+      "messages": [],
+      "name": "monitor.comparison",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1783,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9999430425806541,
+          "kind": "coverage",
+          "location": "scmle/decision/anytime.py:bound",
+          "low": 0.9914497294992252,
+          "nominal": 0.95,
+          "promise": "bound",
+          "rate": 0.9983202687569989,
+          "state": "conservative",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/decision/anytime.py:bound",
+      "messages": [],
+      "name": "anytime.bound",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 213,
+          "errors": 0,
+          "field": "rejected",
+          "high": 0.06879727654618081,
+          "kind": "size",
+          "location": "scmle/assurance/admissibility/leakage/__init__.py:condition",
+          "low": 0.04238877373639907,
+          "nominal": 0.05,
+          "promise": "exact",
+          "rate": 0.0545594262295082,
+          "state": "nominal",
+          "trials": 3904
+        },
+        {
+          "absent": 0,
+          "bins": [
+            371,
+            343,
+            362,
+            401,
+            381,
+            378,
+            403,
+            383,
+            425,
+            457
+          ],
+          "errors": 0,
+          "field": "rank",
+          "high": 0.1397297900191809,
+          "kind": "rank",
+          "location": "scmle/assurance/admissibility/leakage/__init__.py:condition",
+          "low": 0.09672894362718153,
+          "nominal": 0.1,
+          "rate": 0.1170594262295082,
+          "state": "nominal",
+          "trials": 3904
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/assurance/admissibility/leakage/__init__.py:condition",
+      "messages": [],
+      "name": "leakage.conditional",
+      "planned": 3904,
+      "trials": 3904
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1694,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.9653176292512146,
+          "kind": "coverage",
+          "location": "scmle/assurance/admissibility/screen/fitting.py:temper",
+          "low": 0.9270864977597887,
+          "nominal": 0.95,
+          "promise": "exact",
+          "rate": 0.948488241881299,
+          "state": "nominal",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/assurance/admissibility/screen/fitting.py:temper",
+      "messages": [],
+      "name": "screen.skill",
+      "planned": 1786,
+      "trials": 1786
+    },
+    {
+      "checks": [
+        {
+          "absent": 0,
+          "count": 1755,
+          "errors": 0,
+          "field": "covered",
+          "high": 0.991662288409176,
+          "kind": "coverage",
+          "location": "scmle/assurance/admissibility/screen/association.py:dominance",
+          "low": 0.9686489530677072,
+          "nominal": 0.95,
+          "promise": "bound",
+          "rate": 0.9826427771556551,
+          "state": "conservative",
+          "trials": 1786
+        }
+      ],
+      "errors": 0,
+      "location": "scmle/assurance/admissibility/screen/association.py:dominance",
+      "messages": [],
+      "name": "screen.purity",
+      "planned": 1786,
+      "trials": 1786
+    }
+  ],
+  "seconds": 22874.7,
+  "seeds": "default_rng([trial, crc32(name), 3])"
+}

@@ -4,7 +4,7 @@
       "created": null,
       "detector": "ingest-reconcile",
       "digests": {
-        "code": "e32d15fdad27c282b932dc7c9d9d66aa6b1679440cf927175270583e75893b08",
+        "code": "8d5c89d08599fa5bcc1a052dc360784f2025c3519f80170b4709879d43d64db6",
         "corpus": "ca316d0fa4854fee8cc43f97a92f12bd13d58f3f72b3e537e39ad9bec415e55b"
       },
       "outcomes": [
@@ -103,7 +103,7 @@
       "created": null,
       "detector": "ingest-torn-read",
       "digests": {
-        "code": "ef91ec6b6d84c4dc7a1c886451ca0a2011a2af933dc6e3a1bbb9a108873cb9ab",
+        "code": "0a9f181e258ef7ea41e0ad802db6c3d32302ccbbbbc4561e884b582aa5ea1743",
         "corpus": "d1bc55759283309b358b06aa6404fe7c4c2de19811756347d4b5fdb050ede450"
       },
       "outcomes": [

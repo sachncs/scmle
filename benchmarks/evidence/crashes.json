@@ -1,0 +1,3530 @@
+{
+  "code": "ac5d9b4783d65cf04308c4bc8e3d53e43aa72fe53665643bed85b4979cb24567",
+  "settings": {
+    "budget_seconds": 600,
+    "child_seconds": 600.0,
+    "chunk_rows": 100,
+    "clocked": [
+      "started_at",
+      "ended_at",
+      "expires"
+    ],
+    "controls": 3,
+    "fence": "fence",
+    "lease_seconds": 60.0,
+    "operations": {
+      "batch": [
+        {
+          "attribute": "append",
+          "kind": "journal append",
+          "label": "chunk",
+          "owner": "scmle.serving.server.batch:Batcher",
+          "suffix": ""
+        },
+        {
+          "attribute": "write",
+          "kind": "journal append",
+          "label": "journal",
+          "owner": "scmle.durability",
+          "suffix": ".progress.json"
+        },
+        {
+          "attribute": "write",
+          "kind": "output write",
+          "label": "manifest",
+          "owner": "scmle.durability",
+          "suffix": ".manifest.json"
+        },
+        {
+          "attribute": "swap",
+          "kind": "output write",
+          "label": "swap",
+          "owner": "scmle.durability",
+          "suffix": ""
+        }
+      ],
+      "engine": [
+        {
+          "attribute": "record",
+          "kind": "stage boundary",
+          "label": "stage",
+          "owner": "scmle.pipeline.archive:Directory",
+          "suffix": ""
+        },
+        {
+          "attribute": "finish",
+          "kind": "stage boundary",
+          "label": "marker",
+          "owner": "scmle.pipeline.archive:Directory",
+          "suffix": ""
+        },
+        {
+          "attribute": "emit",
+          "kind": "journal append",
+          "label": "event",
+          "owner": "scmle.contracts.events:Log",
+          "suffix": ""
+        },
+        {
+          "attribute": "transcribe",
+          "kind": "journal append",
+          "label": "trial",
+          "owner": "scmle.pipeline.journal:Journal",
+          "suffix": ""
+        },
+        {
+          "attribute": "append",
+          "kind": "journal append",
+          "label": "custody",
+          "owner": "scmle.assurance.custody.journal:Journal",
+          "suffix": ""
+        }
+      ],
+      "erasure": [
+        {
+          "attribute": "record",
+          "kind": "journal append",
+          "label": "plan",
+          "owner": "scmle.api.erasure.receipts:Journal",
+          "suffix": ""
+        },
+        {
+          "attribute": "finish",
+          "kind": "journal append",
+          "label": "step",
+          "owner": "scmle.api.erasure.receipts:Journal",
+          "suffix": ""
+        },
+        {
+          "attribute": "write",
+          "kind": "output write",
+          "label": "receipt",
+          "owner": "scmle.api.erasure.receipts:Receipt",
+          "suffix": ""
+        }
+      ],
+      "executor": [
+        {
+          "attribute": "put",
+          "kind": "lease operation",
+          "label": "lease",
+          "owner": "scmle.storage.objectstore:Disk",
+          "suffix": "/lock"
+        },
+        {
+          "attribute": "relinquish",
+          "kind": "lease operation",
+          "label": "release",
+          "owner": "scmle.workflow.executor.leases:Leases",
+          "suffix": ""
+        },
+        {
+          "attribute": "put",
+          "kind": "journal append",
+          "label": "record",
+          "owner": "scmle.storage.objectstore:Disk",
+          "suffix": ".json"
+        }
+      ]
+    },
+    "rows": 600,
+    "score_rows": 600,
+    "score_seed": 1,
+    "seed": 0,
+    "stamp": "2026-01-01T00:00:00+00:00",
+    "timings": [
+      "seconds",
+      "elapsed",
+      "timestamp",
+      "generated",
+      "captured"
+    ]
+  },
+  "subjects": {
+    "batch": {
+      "error": "",
+      "essential": [
+        "scores/predictions.csv"
+      ],
+      "fields": {},
+      "outputs": 2,
+      "points": [
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "chunk:1:before",
+          "seconds": 3.418,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "chunk:1:after",
+          "seconds": 3.488,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "journal:1:before",
+          "seconds": 3.491,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "extra scores/.predictions.csv.progress.json.stey9bui.tmp"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:1:before",
+          "seconds": 3.491,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:1:after",
+          "seconds": 3.436,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "journal:1:after",
+          "seconds": 3.429,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "chunk:2:before",
+          "seconds": 3.459,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "chunk:2:after",
+          "seconds": 3.51,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "journal:2:before",
+          "seconds": 3.502,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "extra scores/.predictions.csv.progress.json.nzqcgaj3.tmp"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:2:before",
+          "seconds": 3.495,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:2:after",
+          "seconds": 3.447,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "journal:2:after",
+          "seconds": 3.441,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "chunk:3:before",
+          "seconds": 3.475,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "chunk:3:after",
+          "seconds": 3.505,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "journal:3:before",
+          "seconds": 3.5,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "extra scores/.predictions.csv.progress.json.s0c_yb7j.tmp"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:3:before",
+          "seconds": 3.492,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:3:after",
+          "seconds": 3.445,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "journal:3:after",
+          "seconds": 3.425,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "chunk:4:before",
+          "seconds": 3.464,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "chunk:4:after",
+          "seconds": 3.514,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "journal:4:before",
+          "seconds": 3.514,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "extra scores/.predictions.csv.progress.json.__1a_3xz.tmp"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:4:before",
+          "seconds": 3.499,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:4:after",
+          "seconds": 3.44,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "journal:4:after",
+          "seconds": 3.43,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "chunk:5:before",
+          "seconds": 3.46,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "chunk:5:after",
+          "seconds": 3.511,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "journal:5:before",
+          "seconds": 3.511,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "extra scores/.predictions.csv.progress.json.2y_k1rk2.tmp"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:5:before",
+          "seconds": 3.516,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:5:after",
+          "seconds": 3.438,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "journal:5:after",
+          "seconds": 3.439,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "chunk:6:before",
+          "seconds": 3.462,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "chunk:6:after",
+          "seconds": 3.502,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "journal:6:before",
+          "seconds": 3.503,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "extra scores/.predictions.csv.progress.json.x5fq0fic.tmp"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:6:before",
+          "seconds": 3.493,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:6:after",
+          "seconds": 3.417,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "journal:6:after",
+          "seconds": 3.417,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:7:before",
+          "seconds": 3.435,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:7:after",
+          "seconds": 3.775,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "manifest:1:before",
+          "seconds": 3.775,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "extra scores/.predictions.csv.manifest.json.xt9r6a_v.tmp"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:8:before",
+          "seconds": 3.769,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "swap:8:after",
+          "seconds": 3.711,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "manifest:1:after",
+          "seconds": 3.713,
+          "status": "identical"
+        }
+      ],
+      "reference_seconds": 2.577,
+      "volatile": []
+    },
+    "engine": {
+      "error": "",
+      "essential": [
+        "run/model/",
+        "run/stages/",
+        "run/leaderboard.parquet",
+        "run/trials/"
+      ],
+      "fields": {
+        "run/complete.json": [
+          "/digest",
+          "/elapsed"
+        ],
+        "run/curation_report.json": [
+          "/findings/quality/0/timestamp",
+          "/findings/quality/1/timestamp",
+          "/read"
+        ],
+        "run/dataset_card.json": [
+          "/findings/quality/0/timestamp",
+          "/findings/quality/1/timestamp",
+          "/generated"
+        ],
+        "run/dataset_profile.json": [
+          "/statistics/ml_difficulty/seconds",
+          "/statistics/operational/read_seconds"
+        ],
+        "run/evaluation.json": [
+          "/card/generated",
+          "/card/resources/latency",
+          "/elapsed",
+          "/explanations/pairwise_interaction/timestamp",
+          "/explanations/partial_dependence/timestamp",
+          "/explanations/permutation_importance/timestamp",
+          "/limits/memory/observed_peak_gb",
+          "/limits/time_budget/elapsed_seconds",
+          "/release/attestation/digests/sbom",
+          "/resources/latency",
+          "/sbom/metadata/timestamp"
+        ],
+        "run/events.jsonl": [
+          "/0/timestamp",
+          "/1/timestamp",
+          "/2/timestamp",
+          "/3/timestamp",
+          "/4/timestamp",
+          "/5/timestamp",
+          "/6/timestamp",
+          "/7/timestamp",
+          "/8/timestamp",
+          "/9/data/disk_gb",
+          "/9/timestamp",
+          "/10/timestamp",
+          "/11/timestamp",
+          "/12/timestamp",
+          "/13/timestamp",
+          "/14/timestamp",
+          "/15/timestamp",
+          "/16/timestamp",
+          "/17/timestamp",
+          "/18/timestamp",
+          "/19/timestamp",
+          "/20/timestamp",
+          "/21/timestamp",
+          "/22/timestamp",
+          "/23/timestamp",
+          "/24/timestamp",
+          "/25/timestamp",
+          "/26/timestamp",
+          "/27/timestamp",
+          "/28/timestamp",
+          "/29/timestamp",
+          "/30/timestamp",
+          "/31/timestamp"
+        ],
+        "run/evidence/capability_resources.json": [
+          "/captured_at",
+          "/disk_path",
+          "/environment/disk_gb",
+          "/observations/disk_gb/source",
+          "/observations/disk_gb/value"
+        ],
+        "run/evidence_graph.json": [
+          "/graph_digest",
+          "/nodes/1/digest",
+          "/nodes/2/digest",
+          "/nodes/3/digest"
+        ],
+        "run/explanations/pairwise_interaction.json": [
+          "/timestamp"
+        ],
+        "run/explanations/partial_dependence.json": [
+          "/timestamp"
+        ],
+        "run/explanations/permutation_importance.json": [
+          "/timestamp"
+        ],
+        "run/leaderboard.parquet": [
+          "/0/seconds",
+          "/1/seconds",
+          "/2/seconds",
+          "/3/seconds",
+          "/4/seconds",
+          "/5/seconds",
+          "/6/seconds",
+          "/7/seconds",
+          "/8/seconds",
+          "/9/seconds",
+          "/10/seconds"
+        ],
+        "run/model_card.json": [
+          "/generated",
+          "/resources/latency"
+        ],
+        "run/release_attestation.json": [
+          "/digests/sbom"
+        ],
+        "run/sbom.json": [
+          "/metadata/timestamp"
+        ],
+        "run/source_registry.json": [
+          "/sources/0/snapshots/0/captured"
+        ],
+        "run/stages/00-ingeststage.json": [
+          "/elapsed",
+          "/seconds"
+        ],
+        "run/stages/01-reservation.json": [
+          "/elapsed",
+          "/seconds"
+        ],
+        "run/stages/02-profilestage.json": [
+          "/elapsed",
+          "/seconds"
+        ],
+        "run/stages/03-planning.json": [
+          "/elapsed",
+          "/seconds"
+        ],
+        "run/stages/04-trainstage.json": [
+          "/elapsed",
+          "/seconds"
+        ],
+        "run/stages/05-selectstage.json": [
+          "/elapsed",
+          "/seconds"
+        ],
+        "run/stages/06-finalevaluationstage.json": [
+          "/elapsed",
+          "/seconds"
+        ],
+        "run/stages/07-packagestage.json": [
+          "/elapsed",
+          "/seconds"
+        ],
+        "run/trials/trial_001.json": [
+          "/seconds"
+        ],
+        "run/trials/trial_002.json": [
+          "/seconds"
+        ],
+        "run/trials/trial_003.json": [
+          "/seconds"
+        ],
+        "run/trials/trial_004.json": [
+          "/seconds"
+        ],
+        "run/trials/trial_005.json": [
+          "/seconds"
+        ],
+        "run/trials/trial_006.json": [
+          "/seconds"
+        ],
+        "run/trials/trial_007.json": [
+          "/seconds"
+        ],
+        "run/trials/trial_008.json": [
+          "/seconds"
+        ],
+        "run/trials/trial_009.json": [
+          "/seconds"
+        ],
+        "run/trials/trial_010.json": [
+          "/seconds"
+        ],
+        "run/trials/trial_011.json": [
+          "/seconds"
+        ]
+      },
+      "outputs": 77,
+      "points": [
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 588, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: run run_20261204_001 has no custody record at /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-crashes-e7dq52zz/engine/custody-1-before/runs/custody/run_20261204_001.jsonl; it cannot show its test set is still locked, so start a new run\n",
+          "kind": "journal append",
+          "point": "custody:1:before",
+          "seconds": 3.764,
+          "status": "refused"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "custody:1:after",
+          "seconds": 8.224,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:1:before",
+          "seconds": 8.189,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:1:after",
+          "seconds": 8.184,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:2:before",
+          "seconds": 8.206,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:2:after",
+          "seconds": 8.25,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:3:before",
+          "seconds": 7.594,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:3:after",
+          "seconds": 7.167,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:1:before",
+          "seconds": 7.152,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:1:after",
+          "seconds": 7.166,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:4:before",
+          "seconds": 7.141,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:4:after",
+          "seconds": 7.155,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:2:before",
+          "seconds": 7.03,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:2:after",
+          "seconds": 7.116,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:5:before",
+          "seconds": 7.118,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:5:after",
+          "seconds": 7.085,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:6:before",
+          "seconds": 7.083,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:6:after",
+          "seconds": 7.057,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:7:before",
+          "seconds": 8.195,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:7:after",
+          "seconds": 8.345,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:8:before",
+          "seconds": 8.366,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:8:after",
+          "seconds": 8.348,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:3:before",
+          "seconds": 8.342,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:3:after",
+          "seconds": 8.338,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:9:before",
+          "seconds": 8.231,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:9:after",
+          "seconds": 8.377,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:10:before",
+          "seconds": 8.377,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:10:after",
+          "seconds": 8.375,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:11:before",
+          "seconds": 8.371,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:11:after",
+          "seconds": 8.339,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:4:before",
+          "seconds": 8.271,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:4:after",
+          "seconds": 8.475,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:12:before",
+          "seconds": 8.469,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:12:after",
+          "seconds": 8.466,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:1:before",
+          "seconds": 8.49,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:13:before",
+          "seconds": 8.466,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:13:after",
+          "seconds": 8.282,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:1:after",
+          "seconds": 8.438,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:2:before",
+          "seconds": 8.468,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:14:before",
+          "seconds": 8.418,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:14:after",
+          "seconds": 8.433,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:2:after",
+          "seconds": 8.403,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:3:before",
+          "seconds": 8.375,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:15:before",
+          "seconds": 8.449,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:15:after",
+          "seconds": 8.432,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:3:after",
+          "seconds": 8.424,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:4:before",
+          "seconds": 8.46,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:16:before",
+          "seconds": 8.408,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:16:after",
+          "seconds": 8.327,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:4:after",
+          "seconds": 8.416,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:5:before",
+          "seconds": 8.848,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:17:before",
+          "seconds": 8.458,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:17:after",
+          "seconds": 8.449,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:5:after",
+          "seconds": 8.404,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:6:before",
+          "seconds": 9.074,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:18:before",
+          "seconds": 8.423,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:18:after",
+          "seconds": 8.438,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:6:after",
+          "seconds": 8.411,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:7:before",
+          "seconds": 8.501,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:19:before",
+          "seconds": 8.417,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:19:after",
+          "seconds": 8.426,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:7:after",
+          "seconds": 8.368,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:8:before",
+          "seconds": 8.767,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:20:before",
+          "seconds": 8.319,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:20:after",
+          "seconds": 8.348,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:8:after",
+          "seconds": 8.352,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:9:before",
+          "seconds": 8.431,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:21:before",
+          "seconds": 8.472,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:21:after",
+          "seconds": 8.459,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:9:after",
+          "seconds": 8.458,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:10:before",
+          "seconds": 8.641,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:22:before",
+          "seconds": 8.453,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json",
+            "trials/trial_010.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:22:after",
+          "seconds": 8.372,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json",
+            "trials/trial_010.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:10:after",
+          "seconds": 8.398,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json",
+            "trials/trial_010.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:11:before",
+          "seconds": 8.507,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json",
+            "trials/trial_010.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:23:before",
+          "seconds": 8.364,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json",
+            "trials/trial_010.json",
+            "trials/trial_011.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:23:after",
+          "seconds": 8.397,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json",
+            "trials/trial_010.json",
+            "trials/trial_011.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:11:after",
+          "seconds": 8.407,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json",
+            "trials/trial_010.json",
+            "trials/trial_011.json"
+          ],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:5:before",
+          "seconds": 8.36,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:5:after",
+          "seconds": 8.333,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:24:before",
+          "seconds": 8.306,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:24:after",
+          "seconds": 8.294,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:25:before",
+          "seconds": 8.339,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:25:after",
+          "seconds": 8.313,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:6:before",
+          "seconds": 8.292,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:6:after",
+          "seconds": 8.366,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:26:before",
+          "seconds": 8.329,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:26:after",
+          "seconds": 8.351,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:27:before",
+          "seconds": 8.411,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:27:after",
+          "seconds": 8.365,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "custody:2:before",
+          "seconds": 8.326,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "custody:2:after",
+          "seconds": 6.392,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "event:28:before",
+          "seconds": 6.337,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "event:28:after",
+          "seconds": 6.355,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "event:29:before",
+          "seconds": 6.444,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "event:29:after",
+          "seconds": 6.431,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "stage boundary",
+          "point": "stage:7:before",
+          "seconds": 6.684,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "stage boundary",
+          "point": "stage:7:after",
+          "seconds": 6.783,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "event:30:before",
+          "seconds": 6.77,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "event:30:after",
+          "seconds": 6.753,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "event:31:before",
+          "seconds": 6.93,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "event:31:after",
+          "seconds": 6.922,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "stage boundary",
+          "point": "stage:8:before",
+          "seconds": 7.035,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "stage boundary",
+          "point": "stage:8:after",
+          "seconds": 7.045,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "event:32:before",
+          "seconds": 7.04,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "event:32:after",
+          "seconds": 7.019,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "stage boundary",
+          "point": "marker:1:before",
+          "seconds": 7.028,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "marker:1:after",
+          "seconds": 7.025,
+          "status": "identical"
+        }
+      ],
+      "reference_seconds": 5.723,
+      "volatile": [
+        "run/explanations/pairwise_interaction.html",
+        "run/explanations/partial_dependence.html",
+        "run/explanations/permutation_importance.html",
+        "run/report.html"
+      ]
+    },
+    "erasure": {
+      "error": "",
+      "essential": [
+        "receipts/"
+      ],
+      "fields": {},
+      "outputs": 15,
+      "points": [
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "plan:1:before",
+          "seconds": 3.167,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "plan:1:after",
+          "seconds": 2.554,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:1:before",
+          "seconds": 2.532,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:1:after",
+          "seconds": 2.536,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:2:before",
+          "seconds": 2.53,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:2:after",
+          "seconds": 2.547,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:3:before",
+          "seconds": 2.545,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:3:after",
+          "seconds": 2.524,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:4:before",
+          "seconds": 2.532,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:4:after",
+          "seconds": 2.525,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:5:before",
+          "seconds": 2.537,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:5:after",
+          "seconds": 2.53,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:6:before",
+          "seconds": 2.538,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:6:after",
+          "seconds": 2.535,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:7:before",
+          "seconds": 2.529,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:7:after",
+          "seconds": 2.529,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:8:before",
+          "seconds": 2.532,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:8:after",
+          "seconds": 2.536,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:9:before",
+          "seconds": 2.526,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:9:after",
+          "seconds": 2.534,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:10:before",
+          "seconds": 2.531,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:10:after",
+          "seconds": 2.526,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:11:before",
+          "seconds": 2.527,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:11:after",
+          "seconds": 2.536,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:12:before",
+          "seconds": 2.529,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:12:after",
+          "seconds": 2.523,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:13:before",
+          "seconds": 2.519,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:13:after",
+          "seconds": 2.525,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:14:before",
+          "seconds": 2.533,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:14:after",
+          "seconds": 2.524,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:15:before",
+          "seconds": 2.541,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:15:after",
+          "seconds": 2.516,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:16:before",
+          "seconds": 2.526,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:16:after",
+          "seconds": 2.524,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:17:before",
+          "seconds": 2.546,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:17:after",
+          "seconds": 2.545,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:18:before",
+          "seconds": 2.536,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:18:after",
+          "seconds": 2.547,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:19:before",
+          "seconds": 2.535,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:19:after",
+          "seconds": 2.538,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:20:before",
+          "seconds": 2.536,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:20:after",
+          "seconds": 2.558,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:21:before",
+          "seconds": 2.532,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:21:after",
+          "seconds": 2.533,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:22:before",
+          "seconds": 2.54,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:22:after",
+          "seconds": 2.55,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:23:before",
+          "seconds": 2.544,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:23:after",
+          "seconds": 2.539,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:24:before",
+          "seconds": 2.545,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:24:after",
+          "seconds": 2.532,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:25:before",
+          "seconds": 2.538,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:25:after",
+          "seconds": 2.54,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:26:before",
+          "seconds": 2.546,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:26:after",
+          "seconds": 2.545,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:27:before",
+          "seconds": 2.538,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:27:after",
+          "seconds": 2.544,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:28:before",
+          "seconds": 2.539,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:28:after",
+          "seconds": 2.54,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:29:before",
+          "seconds": 2.535,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:29:after",
+          "seconds": 2.548,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:30:before",
+          "seconds": 2.536,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:30:after",
+          "seconds": 2.544,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:31:before",
+          "seconds": 2.541,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:31:after",
+          "seconds": 2.544,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:32:before",
+          "seconds": 2.551,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:32:after",
+          "seconds": 2.535,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:33:before",
+          "seconds": 2.556,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:33:after",
+          "seconds": 2.553,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:34:before",
+          "seconds": 2.539,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:34:after",
+          "seconds": 2.54,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:35:before",
+          "seconds": 2.547,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:35:after",
+          "seconds": 2.549,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:36:before",
+          "seconds": 2.531,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:36:after",
+          "seconds": 2.548,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:37:before",
+          "seconds": 2.54,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:37:after",
+          "seconds": 2.538,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:38:before",
+          "seconds": 2.541,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:38:after",
+          "seconds": 2.548,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:39:before",
+          "seconds": 2.542,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:39:after",
+          "seconds": 2.541,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:40:before",
+          "seconds": 2.549,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:40:after",
+          "seconds": 2.54,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:41:before",
+          "seconds": 2.538,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:41:after",
+          "seconds": 2.53,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
+            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:42:before",
+          "seconds": 2.549,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "step:42:after",
+          "seconds": 2.542,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "receipt:1:before",
+          "seconds": 2.532,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "output write",
+          "point": "receipt:1:after",
+          "seconds": 2.54,
+          "status": "identical"
+        }
+      ],
+      "reference_seconds": 1.717,
+      "volatile": []
+    },
+    "executor": {
+      "error": "",
+      "essential": [
+        "workflows/crashes/runs/"
+      ],
+      "fields": {},
+      "outputs": 6,
+      "points": [
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:1:before",
+          "seconds": 3.113,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:1:after",
+          "seconds": 3.079,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:1:before",
+          "seconds": 3.073,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:1:after",
+          "seconds": 3.047,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:2:before",
+          "seconds": 3.054,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:2:after",
+          "seconds": 3.037,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:2:before",
+          "seconds": 3.033,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:2:after",
+          "seconds": 3.072,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:3:before",
+          "seconds": 3.06,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:3:after",
+          "seconds": 3.06,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:3:before",
+          "seconds": 3.079,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:3:after",
+          "seconds": 3.059,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:4:before",
+          "seconds": 3.044,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:4:after",
+          "seconds": 3.096,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:5:before",
+          "seconds": 3.088,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:5:after",
+          "seconds": 3.079,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:4:before",
+          "seconds": 3.088,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:4:after",
+          "seconds": 3.072,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:6:before",
+          "seconds": 3.053,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:6:after",
+          "seconds": 3.115,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:7:before",
+          "seconds": 3.11,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:7:after",
+          "seconds": 3.103,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:5:before",
+          "seconds": 3.093,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:5:after",
+          "seconds": 3.094,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:8:before",
+          "seconds": 3.057,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:8:after",
+          "seconds": 3.105,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:9:before",
+          "seconds": 3.101,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:9:after",
+          "seconds": 3.104,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:6:before",
+          "seconds": 3.09,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:6:after",
+          "seconds": 3.084,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:10:before",
+          "seconds": 3.07,
+          "status": "identical"
+        },
+        {
+          "differing": [
+            "changed workflows/crashes/runs/crashes-39ee12a6a2fec502/lock"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "record:10:after",
+          "seconds": 3.124,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed workflows/crashes/runs/crashes-39ee12a6a2fec502/lock"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "release:1:before",
+          "seconds": 3.124,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed workflows/crashes/runs/crashes-39ee12a6a2fec502/lock"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:7:before",
+          "seconds": 3.125,
+          "status": "differs"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "lease:7:after",
+          "seconds": 3.087,
+          "status": "identical"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "",
+          "kind": "lease operation",
+          "point": "release:1:after",
+          "seconds": 3.081,
+          "status": "identical"
+        }
+      ],
+      "reference_seconds": 1.9,
+      "volatile": []
+    }
+  }
+}

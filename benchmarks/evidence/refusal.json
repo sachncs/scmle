@@ -1,6 +1,6 @@
 {
   "claim": "C14",
-  "code_hash": "5c8ed60419b9999a297e0690ba0dcabb8f386cb08d19c96987ebafedbbf4de5b",
+  "code_hash": "31d7279489f0c59aa10125f304cb0f2ecf99e431627f1f442a6a90452370fbab",
   "counts": {
     "planted": {
       "deciding": {
@@ -27,36 +27,35 @@
     },
     "precision": {
       "justified": 12,
-      "refusals": 28,
+      "refusals": 16,
       "rubric": "automated: justified when the task was planted and the refusing gate is one the task names; not validator-reviewed"
     },
     "real": {
       "deciding": {
-        "hits": 5,
+        "hits": 1,
         "trials": 59
       },
-      "failures": 1,
+      "failures": 0,
       "gates": {
-        "budget.minimum_run": 11,
+        "budget.minimum_run": 2,
         "split.stratified.stratify": 1,
-        "split.test_support": 2,
-        "train.first_trial": 2
+        "split.test_support": 1
       },
-      "models": 138,
-      "refusals": 16,
-      "trials": 155,
+      "models": 91,
+      "refusals": 4,
+      "trials": 95,
       "unfinished": 0
     },
     "simulated": {
       "deciding": {
         "hits": 0,
-        "trials": 0
+        "trials": 59
       },
       "failures": 0,
       "gates": {},
-      "models": 22,
+      "models": 59,
       "refusals": 0,
-      "trials": 22,
+      "trials": 59,
       "unfinished": 0
     }
   },
@@ -68,22 +67,13 @@
   "not_run": [],
   "records": [
     {
-      "group": "real",
-      "kind": "binary",
-      "model": "bagged_logistic_regression",
-      "name": "breast_cancer",
-      "outcome": "model",
-      "rows": 569,
-      "seconds": 28.0
-    },
-    {
       "group": "simulated",
       "kind": "binary",
-      "model": "blending",
+      "model": "dummy",
       "name": "sim_binary_500_plain",
       "outcome": "model",
       "rows": 500,
-      "seconds": 19.3
+      "seconds": 26.7
     },
     {
       "error": "BlockedError",
@@ -95,25 +85,7 @@
       "outcome": "refused",
       "rows": 400,
       "seconds": 0.1,
-      "site": "scmle.data.validation.target:TaskResolver.resolve_classification"
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "hist_gradient_boosting",
-      "name": "wine",
-      "outcome": "model",
-      "rows": 178,
-      "seconds": 23.8
-    },
-    {
-      "group": "simulated",
-      "kind": "regression",
-      "model": "ridge",
-      "name": "sim_regression_300_mixed",
-      "outcome": "model",
-      "rows": 300,
-      "seconds": 15.7
+      "site": "scmle.data.validation.target:Resolver.resolve_classification"
     },
     {
       "error": "BlockedError",
@@ -125,25 +97,16 @@
       "outcome": "refused",
       "rows": 400,
       "seconds": 0.1,
-      "site": "scmle.pipeline.stages.labelling:Labelling.set_aside_unlabeled"
+      "site": "scmle.pipeline.stages.labelling:Labelling.sideline"
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "blending",
+      "model": "elastic_net",
       "name": "diabetes_progression",
       "outcome": "model",
       "rows": 442,
-      "seconds": 19.4
-    },
-    {
-      "group": "simulated",
-      "kind": "multiclass",
-      "model": "bagged_logistic_regression",
-      "name": "sim_multiclass_1500_plain",
-      "outcome": "model",
-      "rows": 1500,
-      "seconds": 23.1
+      "seconds": 30.1
     },
     {
       "error": "BlockedError",
@@ -155,25 +118,7 @@
       "outcome": "refused",
       "rows": 400,
       "seconds": 0.1,
-      "site": "scmle.data.validation.target:TaskResolver.resolve_auto"
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "logistic_regression",
-      "name": "credit_g",
-      "outcome": "model",
-      "rows": 1000,
-      "seconds": 20.6
-    },
-    {
-      "group": "simulated",
-      "kind": "survival",
-      "model": "cox_ph",
-      "name": "sim_survival_800_plain",
-      "outcome": "model",
-      "rows": 800,
-      "seconds": 8.8
+      "site": "scmle.data.validation.target:Resolver.infer"
     },
     {
       "error": "BlockedError",
@@ -188,24 +133,6 @@
       "site": "scmle.data.splitting.splitters.splits:Stratified.stratifier"
     },
     {
-      "group": "real",
-      "kind": "binary",
-      "model": "logistic_regression",
-      "name": "pima_diabetes",
-      "outcome": "model",
-      "rows": 768,
-      "seconds": 19.4
-    },
-    {
-      "group": "simulated",
-      "kind": "ordinal",
-      "model": "ordinal_ridge",
-      "name": "sim_ordinal_1200_mixed",
-      "outcome": "model",
-      "rows": 1200,
-      "seconds": 12.4
-    },
-    {
       "error": "BlockedError",
       "gate": "leakage.policy",
       "group": "planted",
@@ -214,26 +141,17 @@
       "name": "planted_leak_binary_600",
       "outcome": "refused",
       "rows": 600,
-      "seconds": 3.0,
-      "site": "scmle.pipeline.stages.screening:Screening.enforce_leakage_policy"
+      "seconds": 2.6,
+      "site": "scmle.pipeline.stages.screening:Screening.enforce"
     },
     {
       "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "abalone",
+      "kind": "multioutput",
+      "model": "dummy",
+      "name": "energy_loads",
       "outcome": "model",
-      "rows": 4000,
-      "seconds": 25.4
-    },
-    {
-      "group": "simulated",
-      "kind": "ranking",
-      "model": "pointwise_ranker",
-      "name": "sim_ranking_1500_plain",
-      "outcome": "model",
-      "rows": 1500,
-      "seconds": 10.2
+      "rows": 768,
+      "seconds": 25.8
     },
     {
       "error": "BlockedError",
@@ -249,21 +167,12 @@
     },
     {
       "group": "real",
-      "kind": "multiclass",
-      "model": "bagged_logistic_regression",
-      "name": "vehicle",
+      "kind": "ordinal",
+      "model": "dummy",
+      "name": "wine_red_quality",
       "outcome": "model",
-      "rows": 846,
-      "seconds": 25.8
-    },
-    {
-      "group": "simulated",
-      "kind": "multilabel",
-      "model": "multilabel_logistic",
-      "name": "sim_multilabel_1000_plain",
-      "outcome": "model",
-      "rows": 1000,
-      "seconds": 9.3
+      "rows": 1599,
+      "seconds": 27.8
     },
     {
       "error": "BlockedError",
@@ -275,25 +184,16 @@
       "outcome": "refused",
       "rows": 400,
       "seconds": 0.1,
-      "site": "scmle.data.validation.target:check_events"
-    },
-    {
-      "group": "real",
-      "kind": "multioutput",
-      "model": "multi_hist_gradient_boosting",
-      "name": "energy_loads",
-      "outcome": "model",
-      "rows": 768,
-      "seconds": 12.3
+      "site": "scmle.data.validation.target:check"
     },
     {
       "group": "simulated",
       "kind": "multioutput",
-      "model": "multioutput_ridge",
+      "model": "dummy",
       "name": "sim_multioutput_600_plain",
       "outcome": "model",
       "rows": 600,
-      "seconds": 8.6
+      "seconds": 26.5
     },
     {
       "error": "BlockedError",
@@ -308,22 +208,13 @@
       "site": "scmle.data.validation.target:check_treatment"
     },
     {
-      "group": "real",
-      "kind": "ordinal",
-      "model": "ordinal_hist_gradient_boosting",
-      "name": "wine_red_quality",
-      "outcome": "model",
-      "rows": 1599,
-      "seconds": 23.3
-    },
-    {
       "group": "simulated",
       "kind": "forecast",
-      "model": "multioutput_ridge",
+      "model": "dummy",
       "name": "sim_forecast_400_plain",
       "outcome": "model",
       "rows": 400,
-      "seconds": 10.5
+      "seconds": 28.8
     },
     {
       "error": "BlockedError",
@@ -338,24 +229,6 @@
       "site": "scmle.data.splitting.splitters.splits:Group.partition"
     },
     {
-      "group": "real",
-      "kind": "multilabel",
-      "model": "multi_hist_gradient_boosting",
-      "name": "emotions",
-      "outcome": "model",
-      "rows": 593,
-      "seconds": 25.8
-    },
-    {
-      "group": "simulated",
-      "kind": "uplift",
-      "model": "uplift_t_learner",
-      "name": "sim_uplift_3000_plain",
-      "outcome": "model",
-      "rows": 3000,
-      "seconds": 8.2
-    },
-    {
       "error": "BlockedError",
       "gate": "task.regression",
       "group": "planted",
@@ -365,25 +238,16 @@
       "outcome": "refused",
       "rows": 400,
       "seconds": 0.1,
-      "site": "scmle.data.validation.target:TaskResolver.resolve_regression"
+      "site": "scmle.data.validation.target:Resolver.resolve_regression"
     },
     {
       "group": "real",
       "kind": "binary",
-      "model": "logistic_regression",
-      "name": "blood_transfusion",
+      "model": "dummy",
+      "name": "titanic",
       "outcome": "model",
-      "rows": 748,
-      "seconds": 17.4
-    },
-    {
-      "group": "simulated",
-      "kind": "binary",
-      "model": "bagged_logistic_regression",
-      "name": "sim_binary_2000_wide",
-      "outcome": "model",
-      "rows": 2000,
-      "seconds": 22.9
+      "rows": 1309,
+      "seconds": 20.5
     },
     {
       "error": "BlockedError",
@@ -395,25 +259,25 @@
       "outcome": "refused",
       "rows": 400,
       "seconds": 0.1,
-      "site": "scmle.data.validation.target:TaskResolver.resolve_classification"
+      "site": "scmle.data.validation.target:Resolver.resolve_classification"
     },
     {
       "group": "real",
-      "kind": "regression",
-      "model": "knn",
-      "name": "kin8nm",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "credit_approval",
       "outcome": "model",
-      "rows": 4000,
-      "seconds": 24.7
+      "rows": 690,
+      "seconds": 26.7
     },
     {
       "group": "simulated",
       "kind": "regression",
-      "model": "ridge",
+      "model": "dummy",
       "name": "sim_regression_2000_wide",
       "outcome": "model",
       "rows": 2000,
-      "seconds": 28.5
+      "seconds": 38.9
     },
     {
       "error": "BlockedError",
@@ -429,111 +293,57 @@
     },
     {
       "group": "real",
-      "kind": "binary",
-      "model": "bagged_logistic_regression",
-      "name": "titanic",
-      "outcome": "model",
-      "rows": 1309,
-      "seconds": 26.9
-    },
-    {
-      "group": "simulated",
       "kind": "multiclass",
-      "model": "bagged_logistic_regression",
-      "name": "sim_multiclass_600_mixed",
-      "outcome": "model",
-      "rows": 600,
-      "seconds": 23.6
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "credit_approval",
-      "outcome": "model",
-      "rows": 690,
-      "seconds": 23.5
-    },
-    {
-      "group": "simulated",
-      "kind": "survival",
-      "model": "cox_ph",
-      "name": "sim_survival_2000_mixed",
-      "outcome": "model",
-      "rows": 2000,
-      "seconds": 9.4
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "hist_gradient_boosting",
+      "model": "dummy",
       "name": "segment",
       "outcome": "model",
       "rows": 2310,
-      "seconds": 28.7
+      "seconds": 26.2
+    },
+    {
+      "group": "simulated",
+      "kind": "multiclass",
+      "model": "dummy",
+      "name": "sim_multiclass_600_mixed",
+      "outcome": "model",
+      "rows": 600,
+      "seconds": 26.0
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "kc1_defects",
+      "outcome": "model",
+      "rows": 2109,
+      "seconds": 25.2
     },
     {
       "group": "simulated",
       "kind": "forecast",
-      "model": "multioutput_ridge",
+      "model": "dummy",
       "name": "sim_forecast_1000_plain",
       "outcome": "model",
       "rows": 1000,
-      "seconds": 10.4
+      "seconds": 40.3
     },
     {
       "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "cpu_small",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "car",
       "outcome": "model",
-      "rows": 4000,
-      "seconds": 28.5
+      "rows": 1728,
+      "seconds": 24.2
     },
     {
       "group": "simulated",
       "kind": "uplift",
-      "model": "uplift_t_learner",
+      "model": "dummy",
       "name": "sim_uplift_1500_mixed",
       "outcome": "model",
       "rows": 1500,
-      "seconds": 7.0
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "logistic_regression",
-      "name": "kc1_defects",
-      "outcome": "model",
-      "rows": 2109,
-      "seconds": 19.9
-    },
-    {
-      "group": "simulated",
-      "kind": "binary",
-      "model": "bagged_logistic_regression",
-      "name": "sim_binary_1000_mixed",
-      "outcome": "model",
-      "rows": 1000,
-      "seconds": 20.5
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "car",
-      "outcome": "model",
-      "rows": 1728,
-      "seconds": 21.2
-    },
-    {
-      "group": "simulated",
-      "kind": "ordinal",
-      "model": "ordinal_ridge",
-      "name": "sim_ordinal_400_plain",
-      "outcome": "model",
-      "rows": 400,
-      "seconds": 9.8
+      "seconds": 27.9
     },
     {
       "group": "real",
@@ -542,412 +352,421 @@
       "name": "digits",
       "outcome": "model",
       "rows": 1797,
-      "seconds": 24.5
+      "seconds": 27.0
+    },
+    {
+      "group": "simulated",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "sim_binary_1000_mixed",
+      "outcome": "model",
+      "rows": 1000,
+      "seconds": 24.2
+    },
+    {
+      "group": "simulated",
+      "kind": "ordinal",
+      "model": "dummy",
+      "name": "sim_ordinal_400_plain",
+      "outcome": "model",
+      "rows": 400,
+      "seconds": 26.8
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "colic",
+      "outcome": "model",
+      "rows": 368,
+      "seconds": 27.9
     },
     {
       "group": "simulated",
       "kind": "multilabel",
-      "model": "multilabel_logistic",
+      "model": "dummy",
       "name": "sim_multilabel_2000_wide",
       "outcome": "model",
       "rows": 2000,
-      "seconds": 14.2
+      "seconds": 26.0
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "bagged_decision_tree",
-      "name": "wine_quality",
+      "model": "dummy",
+      "name": "california_housing",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 28.8
-    },
-    {
-      "group": "simulated",
-      "kind": "multioutput",
-      "model": "multioutput_ridge",
-      "name": "sim_multioutput_2000_mixed",
-      "outcome": "model",
-      "rows": 2000,
-      "seconds": 10.2
+      "seconds": 41.3
     },
     {
       "group": "real",
       "kind": "binary",
-      "model": "bagged_decision_tree",
-      "name": "colic",
+      "model": "dummy",
+      "name": "spambase",
       "outcome": "model",
-      "rows": 368,
-      "seconds": 27.7
-    },
-    {
-      "group": "simulated",
-      "kind": "ranking",
-      "model": "pointwise_ranker",
-      "name": "sim_ranking_600_mixed",
-      "outcome": "model",
-      "rows": 600,
-      "seconds": 8.4
+      "rows": 4000,
+      "seconds": 26.7
     },
     {
       "group": "real",
       "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "phoneme",
+      "model": "dummy",
+      "name": "adult",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 21.2
+      "seconds": 24.4
     },
     {
       "group": "simulated",
       "kind": "regression",
       "model": "ridge",
-      "name": "sim_regression_800_plain",
+      "name": "sim_regression_300_mixed_1",
       "outcome": "model",
-      "rows": 800,
-      "seconds": 14.6
+      "rows": 300,
+      "seconds": 29.4
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "california_housing",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 26.6
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "spambase",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 27.0
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "churn",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 21.5
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "diamonds",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 29.7
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "logistic_regression",
-      "name": "adult",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 17.5
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
       "model": "dummy",
-      "name": "letter",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 20.0
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
       "name": "bike_sharing",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 30.7
+      "seconds": 57.3
     },
     {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "bank_marketing",
+      "group": "simulated",
+      "kind": "survival",
+      "model": "cox_ph",
+      "name": "sim_survival_800_plain_1",
       "outcome": "model",
-      "rows": 4000,
-      "seconds": 20.7
+      "rows": 800,
+      "seconds": 23.7
     },
     {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "magic_telescope",
+      "group": "simulated",
+      "kind": "ranking",
+      "model": "dummy",
+      "name": "sim_ranking_1500_plain_1",
       "outcome": "model",
-      "rows": 4000,
-      "seconds": 24.0
+      "rows": 1500,
+      "seconds": 28.8
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "hist_gradient_boosting",
+      "model": "dummy",
       "name": "house_sales",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 29.0
+      "seconds": 49.6
     },
     {
-      "group": "real",
-      "kind": "binary",
-      "model": "logistic_regression",
-      "name": "mushroom",
+      "group": "simulated",
+      "kind": "multilabel",
+      "model": "dummy",
+      "name": "sim_multilabel_1000_plain_1",
       "outcome": "model",
-      "rows": 4000,
-      "seconds": 18.5
+      "rows": 1000,
+      "seconds": 25.8
     },
     {
       "group": "real",
       "kind": "binary",
-      "model": "hist_gradient_boosting",
+      "model": "dummy",
       "name": "electricity",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 20.6
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "kr_vs_kp",
-      "outcome": "model",
-      "rows": 3196,
-      "seconds": 26.1
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "logistic_regression",
-      "name": "balance_scale",
-      "outcome": "model",
-      "rows": 625,
-      "seconds": 22.8
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "bagged_logistic_regression",
-      "name": "breast_w",
-      "outcome": "model",
-      "rows": 699,
-      "seconds": 19.9
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "bagged_logistic_regression",
-      "name": "cmc",
-      "outcome": "model",
-      "rows": 1473,
-      "seconds": 24.2
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "tic_tac_toe",
-      "outcome": "model",
-      "rows": 958,
-      "seconds": 20.6
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "stacking",
-      "name": "heart_statlog",
-      "outcome": "model",
-      "rows": 270,
-      "seconds": 24.2
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "bagged_decision_tree",
-      "name": "ionosphere",
-      "outcome": "model",
-      "rows": 351,
-      "seconds": 23.0
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "bagged_decision_tree",
-      "name": "iris",
-      "outcome": "model",
-      "rows": 150,
-      "seconds": 19.8
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "bagged_logistic_regression",
-      "name": "eucalyptus",
-      "outcome": "model",
-      "rows": 736,
       "seconds": 25.1
     },
     {
+      "group": "simulated",
+      "kind": "forecast",
+      "model": "multioutput_ridge",
+      "name": "sim_forecast_400_plain_1",
+      "outcome": "model",
+      "rows": 400,
+      "seconds": 28.5
+    },
+    {
       "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "kr_vs_kp",
+      "outcome": "model",
+      "rows": 3196,
+      "seconds": 26.8
+    },
+    {
+      "group": "simulated",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "sim_binary_2000_wide_1",
+      "outcome": "model",
+      "rows": 2000,
+      "seconds": 25.5
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "breast_w",
+      "outcome": "model",
+      "rows": 699,
+      "seconds": 25.3
+    },
+    {
+      "group": "simulated",
+      "kind": "regression",
+      "model": "dummy",
+      "name": "sim_regression_2000_wide_1",
+      "outcome": "model",
+      "rows": 2000,
+      "seconds": 32.4
+    },
+    {
+      "group": "simulated",
       "kind": "multiclass",
-      "model": "hist_gradient_boosting",
-      "name": "vowel",
+      "model": "dummy",
+      "name": "sim_multiclass_600_mixed_1",
       "outcome": "model",
-      "rows": 990,
-      "seconds": 29.2
+      "rows": 600,
+      "seconds": 25.1
+    },
+    {
+      "group": "simulated",
+      "kind": "forecast",
+      "model": "dummy",
+      "name": "sim_forecast_1000_plain_1",
+      "outcome": "model",
+      "rows": 1000,
+      "seconds": 39.8
     },
     {
       "group": "real",
       "kind": "binary",
-      "model": "bagged_decision_tree",
-      "name": "monks_1",
+      "model": "dummy",
+      "name": "ionosphere",
       "outcome": "model",
-      "rows": 556,
-      "seconds": 19.3
+      "rows": 351,
+      "seconds": 27.5
     },
     {
-      "group": "real",
+      "group": "simulated",
       "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "banknote",
+      "model": "dummy",
+      "name": "sim_binary_1000_mixed_1",
       "outcome": "model",
-      "rows": 1372,
-      "seconds": 20.7
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "logistic_regression",
-      "name": "ilpd",
-      "outcome": "model",
-      "rows": 583,
-      "seconds": 19.1
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "stacking",
-      "name": "qsar_biodeg",
-      "outcome": "model",
-      "rows": 1055,
-      "seconds": 28.6
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "pc4",
-      "outcome": "model",
-      "rows": 1458,
-      "seconds": 25.4
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "bagged_logistic_regression",
-      "name": "kc2",
-      "outcome": "model",
-      "rows": 522,
-      "seconds": 21.7
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "pc1",
-      "outcome": "model",
-      "rows": 1109,
+      "rows": 1000,
       "seconds": 23.2
     },
     {
       "group": "real",
       "kind": "multiclass",
+      "model": "dummy",
+      "name": "eucalyptus",
+      "outcome": "model",
+      "rows": 736,
+      "seconds": 28.9
+    },
+    {
+      "group": "simulated",
+      "kind": "ordinal",
+      "model": "dummy",
+      "name": "sim_ordinal_400_plain_1",
+      "outcome": "model",
+      "rows": 400,
+      "seconds": 27.0
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "monks_1",
+      "outcome": "model",
+      "rows": 556,
+      "seconds": 26.9
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "banknote",
+      "outcome": "model",
+      "rows": 1372,
+      "seconds": 23.2
+    },
+    {
+      "group": "simulated",
+      "kind": "ranking",
+      "model": "pairwise_linear_ranker",
+      "name": "sim_ranking_600_mixed_1",
+      "outcome": "model",
+      "rows": 600,
+      "seconds": 26.3
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "ilpd",
+      "outcome": "model",
+      "rows": 583,
+      "seconds": 26.7
+    },
+    {
+      "group": "simulated",
+      "kind": "regression",
+      "model": "ridge",
+      "name": "sim_regression_800_plain_1",
+      "outcome": "model",
+      "rows": 800,
+      "seconds": 32.2
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "qsar_biodeg",
+      "outcome": "model",
+      "rows": 1055,
+      "seconds": 23.7
+    },
+    {
+      "group": "simulated",
+      "kind": "binary",
       "model": "hist_gradient_boosting",
+      "name": "sim_binary_500_plain_2",
+      "outcome": "model",
+      "rows": 500,
+      "seconds": 29.1
+    },
+    {
+      "group": "simulated",
+      "kind": "regression",
+      "model": "ridge",
+      "name": "sim_regression_300_mixed_2",
+      "outcome": "model",
+      "rows": 300,
+      "seconds": 29.3
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "kc2",
+      "outcome": "model",
+      "rows": 522,
+      "seconds": 22.2
+    },
+    {
+      "group": "simulated",
+      "kind": "multiclass",
+      "model": "dummy",
+      "name": "sim_multiclass_1500_plain_2",
+      "outcome": "model",
+      "rows": 1500,
+      "seconds": 26.4
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "pc1",
+      "outcome": "model",
+      "rows": 1109,
+      "seconds": 25.6
+    },
+    {
+      "group": "simulated",
+      "kind": "survival",
+      "model": "cox_ph",
+      "name": "sim_survival_800_plain_2",
+      "outcome": "model",
+      "rows": 800,
+      "seconds": 20.6
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "dummy",
       "name": "steel_plates",
       "outcome": "model",
       "rows": 1941,
-      "seconds": 28.3
+      "seconds": 25.4
     },
     {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "wilt",
+      "group": "simulated",
+      "kind": "ordinal",
+      "model": "dummy",
+      "name": "sim_ordinal_1200_mixed_2",
       "outcome": "model",
-      "rows": 4000,
-      "seconds": 22.3
+      "rows": 1200,
+      "seconds": 25.6
     },
     {
-      "group": "real",
-      "kind": "binary",
-      "model": "bagged_logistic_regression",
-      "name": "climate_crashes",
+      "group": "simulated",
+      "kind": "ranking",
+      "model": "dummy",
+      "name": "sim_ranking_1500_plain_2",
       "outcome": "model",
-      "rows": 540,
-      "seconds": 20.9
+      "rows": 1500,
+      "seconds": 28.8
     },
     {
-      "group": "real",
-      "kind": "binary",
-      "model": "bagged_logistic_regression",
-      "name": "ozone",
+      "group": "simulated",
+      "kind": "multilabel",
+      "model": "dummy",
+      "name": "sim_multilabel_1000_plain_2",
       "outcome": "model",
-      "rows": 2534,
-      "seconds": 25.8
+      "rows": 1000,
+      "seconds": 26.4
+    },
+    {
+      "group": "simulated",
+      "kind": "multioutput",
+      "model": "dummy",
+      "name": "sim_multioutput_600_plain_2",
+      "outcome": "model",
+      "rows": 600,
+      "seconds": 27.0
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "cpu_act",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 30.1
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "elevators",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 25.9
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
+      "model": "dummy",
       "name": "house_8l",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 24.9
+      "seconds": 45.2
+    },
+    {
+      "group": "simulated",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "sim_binary_2000_wide_2",
+      "outcome": "model",
+      "rows": 2000,
+      "seconds": 24.6
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "hist_gradient_boosting",
+      "model": "dummy",
       "name": "space_ga",
       "outcome": "model",
       "rows": 3107,
-      "seconds": 26.8
+      "seconds": 36.1
     },
     {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "wind",
+      "group": "simulated",
+      "kind": "multiclass",
+      "model": "dummy",
+      "name": "sim_multiclass_600_mixed_2",
       "outcome": "model",
-      "rows": 4000,
-      "seconds": 29.1
+      "rows": 600,
+      "seconds": 26.7
     },
     {
       "group": "real",
@@ -956,7 +775,7 @@
       "name": "auto_mpg",
       "outcome": "model",
       "rows": 398,
-      "seconds": 15.7
+      "seconds": 36.5
     },
     {
       "group": "real",
@@ -965,25 +784,7 @@
       "name": "machine_cpu",
       "outcome": "model",
       "rows": 209,
-      "seconds": 15.9
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "us_crime",
-      "outcome": "model",
-      "rows": 1994,
-      "seconds": 28.9
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "stacking",
-      "name": "moneyball",
-      "outcome": "model",
-      "rows": 1232,
-      "seconds": 28.9
+      "seconds": 30.1
     },
     {
       "group": "real",
@@ -992,306 +793,343 @@
       "name": "bodyfat",
       "outcome": "model",
       "rows": 252,
-      "seconds": 14.9
+      "seconds": 29.5
+    },
+    {
+      "group": "simulated",
+      "kind": "multilabel",
+      "model": "dummy",
+      "name": "sim_multilabel_2000_wide_2",
+      "outcome": "model",
+      "rows": 2000,
+      "seconds": 25.4
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "bagged_decision_tree",
+      "name": "pendigits",
+      "outcome": "model",
+      "rows": 4000,
+      "seconds": 28.7
+    },
+    {
+      "group": "simulated",
+      "kind": "ranking",
+      "model": "pairwise_linear_ranker",
+      "name": "sim_ranking_600_mixed_2",
+      "outcome": "model",
+      "rows": 600,
+      "seconds": 21.2
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "logistic_regression",
+      "name": "isolet",
+      "outcome": "model",
+      "rows": 4000,
+      "seconds": 27.0
     },
     {
       "group": "real",
       "kind": "multiclass",
       "model": "dummy",
-      "name": "mfeat_factors",
+      "name": "analcatdata_authorship",
       "outcome": "model",
-      "rows": 2000,
+      "rows": 841,
+      "seconds": 27.5
+    },
+    {
+      "group": "simulated",
+      "kind": "regression",
+      "model": "ridge",
+      "name": "sim_regression_300_mixed_3",
+      "outcome": "model",
+      "rows": 300,
+      "seconds": 29.6
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "dummy",
+      "name": "analcatdata_dmft",
+      "outcome": "model",
+      "rows": 797,
+      "seconds": 25.9
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "pc3",
+      "outcome": "model",
+      "rows": 1563,
+      "seconds": 24.7
+    },
+    {
+      "group": "simulated",
+      "kind": "ordinal",
+      "model": "dummy",
+      "name": "sim_ordinal_1200_mixed_3",
+      "outcome": "model",
+      "rows": 1200,
+      "seconds": 26.0
+    },
+    {
+      "error": "BlockedError",
+      "gate": "budget.minimum_run",
+      "group": "real",
+      "kind": "binary",
+      "message": "the 30 s time budget cannot fit the minimum run (preparation, the first honest trial and 7.2 s reserved for the final refit, diagnostics and packaging), estimated at 33.8 s; the smallest budget that fits is about 33 s",
+      "name": "bioresponse",
+      "outcome": "refused",
+      "rows": 3751,
+      "seconds": 1.5,
+      "site": "scmle.runtime.budget:Reserve.admit"
+    },
+    {
+      "group": "simulated",
+      "kind": "multilabel",
+      "model": "dummy",
+      "name": "sim_multilabel_1000_plain_3",
+      "outcome": "model",
+      "rows": 1000,
       "seconds": 26.5
     },
     {
       "group": "real",
       "kind": "multiclass",
-      "model": "hist_gradient_boosting",
-      "name": "pendigits",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 28.2
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "hist_gradient_boosting",
-      "name": "satimage",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 28.6
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "sick",
-      "outcome": "model",
-      "rows": 3772,
-      "seconds": 23.0
-    },
-    {
-      "error": "BlockedError",
-      "gate": "budget.minimum_run",
-      "group": "real",
-      "kind": "multiclass",
-      "message": "the 30 s time budget cannot fit the minimum run (preparation, one cheapest trial and 23.1 s reserved for the final refit, diagnostics and packaging), estimated at 33.3 s; the smallest budget that fits is about 37 s",
-      "name": "isolet",
-      "outcome": "refused",
-      "rows": 4000,
-      "seconds": 0.7,
-      "site": "scmle.runtime.budget:Reserve.admit"
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "logistic_regression",
-      "name": "analcatdata_authorship",
-      "outcome": "model",
-      "rows": 841,
-      "seconds": 26.2
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "logistic_regression",
-      "name": "analcatdata_dmft",
-      "outcome": "model",
-      "rows": 797,
-      "seconds": 22.1
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "bagged_decision_tree",
-      "name": "pc3",
-      "outcome": "model",
-      "rows": 1563,
-      "seconds": 22.0
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "jm1",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 19.0
-    },
-    {
-      "error": "BlockedError",
-      "gate": "budget.minimum_run",
-      "group": "real",
-      "kind": "binary",
-      "message": "the 30 s time budget cannot fit the minimum run (preparation, one cheapest trial and 40.5 s reserved for the final refit, diagnostics and packaging), estimated at 50.7 s; the smallest budget that fits is about 70 s",
-      "name": "bioresponse",
-      "outcome": "refused",
-      "rows": 3751,
-      "seconds": 2.1,
-      "site": "scmle.runtime.budget:Reserve.admit"
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "hist_gradient_boosting",
-      "name": "wall_robot_navigation",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 28.7
-    },
-    {
-      "category": "internal",
-      "error": "ScmleError",
-      "group": "real",
-      "kind": "multiclass",
-      "message": "all trials failed",
+      "model": "bagged_logistic_regression",
       "name": "semeion",
-      "outcome": "failed",
+      "outcome": "model",
       "rows": 1593,
-      "seconds": 15.0
-    },
-    {
-      "error": "BlockedError",
-      "gate": "train.first_trial",
-      "group": "real",
-      "kind": "binary",
-      "message": "preparation took 11.7 s and left no time for a first trial (trial window closed: 0.0 s left before the 20.2 s reserved for the final refit, diagnostics and packaging); the smallest budget that fits is about 34 s",
-      "name": "madelon",
-      "outcome": "refused",
-      "rows": 2600,
-      "seconds": 12.1,
-      "site": "scmle.pipeline.stages.training:TrainStage.execute"
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "nomao",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 28.7
-    },
-    {
-      "error": "BlockedError",
-      "gate": "budget.minimum_run",
-      "group": "real",
-      "kind": "multiclass",
-      "message": "the 30 s time budget cannot fit the minimum run (preparation, one cheapest trial and 24.5 s reserved for the final refit, diagnostics and packaging), estimated at 34.5 s; the smallest budget that fits is about 40 s",
-      "name": "cnae_9",
-      "outcome": "refused",
-      "rows": 1080,
-      "seconds": 0.5,
-      "site": "scmle.runtime.budget:Reserve.admit"
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "hist_gradient_boosting",
-      "name": "first_order_theorem_proving",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 28.3
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "phishingwebsites",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 25.2
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "cylinder_bands",
-      "outcome": "model",
-      "rows": 540,
-      "seconds": 25.9
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "hist_gradient_boosting",
-      "name": "gesturephasesegmentationprocessed",
-      "outcome": "model",
-      "rows": 4000,
       "seconds": 28.4
     },
     {
-      "error": "BlockedError",
-      "gate": "budget.minimum_run",
-      "group": "real",
-      "kind": "multiclass",
-      "message": "the 30 s time budget cannot fit the minimum run (preparation, one cheapest trial and 22.2 s reserved for the final refit, diagnostics and packaging), estimated at 32.5 s; the smallest budget that fits is about 35 s",
-      "name": "har",
-      "outcome": "refused",
-      "rows": 4000,
-      "seconds": 0.8,
-      "site": "scmle.runtime.budget:Reserve.admit"
+      "group": "simulated",
+      "kind": "multioutput",
+      "model": "multi_hist_gradient_boosting",
+      "name": "sim_multioutput_600_plain_3",
+      "outcome": "model",
+      "rows": 600,
+      "seconds": 26.4
     },
     {
       "group": "real",
       "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "dresses_sales",
-      "outcome": "model",
-      "rows": 500,
-      "seconds": 20.7
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "hist_gradient_boosting",
-      "name": "texture",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 29.1
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "hist_gradient_boosting",
-      "name": "connect_4",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 27.8
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "dummy",
-      "name": "miceprotein",
-      "outcome": "model",
-      "rows": 1080,
-      "seconds": 27.3
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "hist_gradient_boosting",
-      "name": "jungle_chess_2pcs_raw_endgame_complete",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 25.1
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "knn",
-      "name": "numerai28_6",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 19.5
-    },
-    {
-      "error": "BlockedError",
-      "gate": "budget.minimum_run",
-      "group": "real",
-      "kind": "binary",
-      "message": "the 30 s time budget cannot fit the minimum run (preparation, one cheapest trial and 36.8 s reserved for the final refit, diagnostics and packaging), estimated at 47.0 s; the smallest budget that fits is about 62 s",
-      "name": "internet_advertisements",
-      "outcome": "refused",
-      "rows": 3279,
-      "seconds": 3.1,
-      "site": "scmle.runtime.budget:Reserve.admit"
-    },
-    {
-      "group": "real",
-      "kind": "regression",
       "model": "decision_tree",
-      "name": "auction_verification",
+      "name": "madelon",
       "outcome": "model",
-      "rows": 2043,
+      "rows": 2600,
       "seconds": 27.8
     },
     {
       "group": "real",
-      "kind": "regression",
-      "model": "bagged_decision_tree",
-      "name": "physiochemical_protein",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 25.6
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "superconductivity",
+      "kind": "binary",
+      "model": "logistic_regression",
+      "name": "nomao",
       "outcome": "model",
       "rows": 4000,
       "seconds": 28.8
     },
     {
+      "group": "simulated",
+      "kind": "uplift",
+      "model": "uplift_linear_t_learner",
+      "name": "sim_uplift_3000_plain_3",
+      "outcome": "model",
+      "rows": 3000,
+      "seconds": 25.7
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "bagged_logistic_regression",
+      "name": "cnae_9",
+      "outcome": "model",
+      "rows": 1080,
+      "seconds": 27.4
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "bagged_logistic_regression",
+      "name": "first_order_theorem_proving",
+      "outcome": "model",
+      "rows": 4000,
+      "seconds": 28.7
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "phishingwebsites",
+      "outcome": "model",
+      "rows": 4000,
+      "seconds": 26.9
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "cylinder_bands",
+      "outcome": "model",
+      "rows": 540,
+      "seconds": 29.1
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "bagged_logistic_regression",
+      "name": "gesturephasesegmentationprocessed",
+      "outcome": "model",
+      "rows": 4000,
+      "seconds": 28.9
+    },
+    {
+      "group": "simulated",
+      "kind": "forecast",
+      "model": "dummy",
+      "name": "sim_forecast_1000_plain_3",
+      "outcome": "model",
+      "rows": 1000,
+      "seconds": 28.5
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "logistic_regression",
+      "name": "har",
+      "outcome": "model",
+      "rows": 4000,
+      "seconds": 27.3
+    },
+    {
+      "group": "simulated",
+      "kind": "uplift",
+      "model": "dummy",
+      "name": "sim_uplift_1500_mixed_3",
+      "outcome": "model",
+      "rows": 1500,
+      "seconds": 26.7
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "dresses_sales",
+      "outcome": "model",
+      "rows": 500,
+      "seconds": 27.0
+    },
+    {
+      "group": "simulated",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "sim_binary_1000_mixed_3",
+      "outcome": "model",
+      "rows": 1000,
+      "seconds": 25.2
+    },
+    {
+      "group": "simulated",
+      "kind": "ordinal",
+      "model": "ordinal_ridge",
+      "name": "sim_ordinal_400_plain_3",
+      "outcome": "model",
+      "rows": 400,
+      "seconds": 25.1
+    },
+    {
+      "group": "simulated",
+      "kind": "multilabel",
+      "model": "dummy",
+      "name": "sim_multilabel_2000_wide_3",
+      "outcome": "model",
+      "rows": 2000,
+      "seconds": 28.5
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "logistic_regression",
+      "name": "miceprotein",
+      "outcome": "model",
+      "rows": 1080,
+      "seconds": 27.8
+    },
+    {
+      "group": "simulated",
+      "kind": "multioutput",
+      "model": "dummy",
+      "name": "sim_multioutput_2000_mixed_3",
+      "outcome": "model",
+      "rows": 2000,
+      "seconds": 25.1
+    },
+    {
+      "group": "simulated",
+      "kind": "ranking",
+      "model": "pairwise_linear_ranker",
+      "name": "sim_ranking_600_mixed_3",
+      "outcome": "model",
+      "rows": 600,
+      "seconds": 25.7
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "numerai28_6",
+      "outcome": "model",
+      "rows": 4000,
+      "seconds": 27.2
+    },
+    {
+      "group": "simulated",
+      "kind": "regression",
+      "model": "ridge",
+      "name": "sim_regression_300_mixed_4",
+      "outcome": "model",
+      "rows": 300,
+      "seconds": 29.2
+    },
+    {
       "group": "real",
       "kind": "regression",
-      "model": "knn",
+      "model": "dummy",
+      "name": "superconductivity",
+      "outcome": "model",
+      "rows": 4000,
+      "seconds": 44.4
+    },
+    {
+      "group": "simulated",
+      "kind": "multiclass",
+      "model": "dummy",
+      "name": "sim_multiclass_1500_plain_4",
+      "outcome": "model",
+      "rows": 1500,
+      "seconds": 25.8
+    },
+    {
+      "group": "real",
+      "kind": "regression",
+      "model": "hist_gradient_boosting",
       "name": "geographical_origin_of_music",
       "outcome": "model",
       "rows": 1059,
-      "seconds": 30.4
+      "seconds": 28.7
+    },
+    {
+      "group": "simulated",
+      "kind": "survival",
+      "model": "cox_ph",
+      "name": "sim_survival_800_plain_4",
+      "outcome": "model",
+      "rows": 800,
+      "seconds": 18.0
     },
     {
       "group": "real",
@@ -1300,115 +1138,115 @@
       "name": "solar_flare",
       "outcome": "model",
       "rows": 1066,
-      "seconds": 15.5
+      "seconds": 31.0
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "naval_propulsion_plant",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 29.8
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
+      "model": "dummy",
       "name": "grid_stability",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 28.4
+      "seconds": 50.9
     },
     {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "video_transcoding",
+      "group": "simulated",
+      "kind": "multilabel",
+      "model": "dummy",
+      "name": "sim_multilabel_1000_plain_4",
       "outcome": "model",
-      "rows": 4000,
-      "seconds": 29.8
+      "rows": 1000,
+      "seconds": 26.3
     },
     {
-      "group": "real",
-      "kind": "regression",
-      "model": "ridge",
-      "name": "wave_energy",
+      "group": "simulated",
+      "kind": "multioutput",
+      "model": "dummy",
+      "name": "sim_multioutput_600_plain_4",
       "outcome": "model",
-      "rows": 4000,
-      "seconds": 33.7
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "sarcos",
-      "outcome": "model",
-      "rows": 4000,
+      "rows": 600,
       "seconds": 27.9
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "pumadyn32nh",
+      "model": "dummy",
+      "name": "wave_energy",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 29.9
+      "seconds": 56.3
+    },
+    {
+      "group": "simulated",
+      "kind": "forecast",
+      "model": "dummy",
+      "name": "sim_forecast_400_plain_4",
+      "outcome": "model",
+      "rows": 400,
+      "seconds": 29.1
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "stacking",
+      "model": "dummy",
       "name": "cps88wages",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 26.2
+      "seconds": 34.7
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "bagged_decision_tree",
+      "model": "dummy",
       "name": "socmob",
       "outcome": "model",
       "rows": 1156,
-      "seconds": 19.8
+      "seconds": 29.8
     },
     {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "brazilian_houses",
+      "group": "simulated",
+      "kind": "survival",
+      "model": "cox_ph",
+      "name": "sim_survival_2000_mixed_4",
       "outcome": "model",
-      "rows": 4000,
-      "seconds": 25.8
+      "rows": 2000,
+      "seconds": 24.0
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "hist_gradient_boosting",
+      "model": "dummy",
       "name": "fps_benchmark",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 29.0
+      "seconds": 68.9
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "blending",
+      "model": "dummy",
       "name": "health_insurance",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 25.0
+      "seconds": 30.0
+    },
+    {
+      "group": "simulated",
+      "kind": "uplift",
+      "model": "dummy",
+      "name": "sim_uplift_1500_mixed_4",
+      "outcome": "model",
+      "rows": 1500,
+      "seconds": 24.9
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "bagged_decision_tree",
+      "model": "dummy",
       "name": "fifa",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 28.7
+      "seconds": 32.2
     },
     {
       "group": "real",
@@ -1417,218 +1255,152 @@
       "name": "forest_fires",
       "outcome": "model",
       "rows": 517,
-      "seconds": 16.1
+      "seconds": 28.4
     },
     {
-      "group": "real",
-      "kind": "regression",
-      "model": "blending",
-      "name": "student_performance_por",
+      "group": "simulated",
+      "kind": "ordinal",
+      "model": "dummy",
+      "name": "sim_ordinal_400_plain_4",
       "outcome": "model",
-      "rows": 649,
-      "seconds": 27.9
+      "rows": 400,
+      "seconds": 26.5
+    },
+    {
+      "group": "simulated",
+      "kind": "multilabel",
+      "model": "dummy",
+      "name": "sim_multilabel_2000_wide_4",
+      "outcome": "model",
+      "rows": 2000,
+      "seconds": 27.3
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "bagged_decision_tree",
+      "model": "dummy",
       "name": "cars",
       "outcome": "model",
       "rows": 804,
-      "seconds": 26.4
+      "seconds": 29.8
     },
     {
-      "error": "BlockedError",
-      "gate": "split.test_support",
       "group": "real",
       "kind": "multiclass",
-      "message": "the test rows hold fewer than 5 rows of class(es) ['ERL'] ({'ERL': 3}), too few to score the task's metrics on them; provide more rows of those classes, raise validation.test or use the stratified strategy (a class needs 7 rows to reach the test minimum and keep two for training)",
+      "model": "dummy",
       "name": "yeast",
-      "outcome": "refused",
+      "outcome": "model",
       "rows": 1484,
-      "seconds": 0.1,
-      "site": "scmle.data.splitting.splitters.splitter:Splitter.support"
+      "seconds": 24.9
+    },
+    {
+      "group": "simulated",
+      "kind": "regression",
+      "model": "ridge",
+      "name": "sim_regression_800_plain_4",
+      "outcome": "model",
+      "rows": 800,
+      "seconds": 31.2
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "bagged_decision_tree",
+      "name": "apsfailure",
+      "outcome": "model",
+      "rows": 4000,
+      "seconds": 28.1
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "logistic_regression",
+      "name": "fabert",
+      "outcome": "model",
+      "rows": 4000,
+      "seconds": 26.7
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "bagged_decision_tree",
+      "name": "jasmine",
+      "outcome": "model",
+      "rows": 2984,
+      "seconds": 29.0
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "airlines",
+      "outcome": "model",
+      "rows": 4000,
+      "seconds": 26.2
     },
     {
       "group": "real",
       "kind": "binary",
       "model": "logistic_regression",
-      "name": "kddcup09_appetency",
+      "name": "gina",
+      "outcome": "model",
+      "rows": 3153,
+      "seconds": 23.8
+    },
+    {
+      "group": "simulated",
+      "kind": "ordinal",
+      "model": "dummy",
+      "name": "sim_ordinal_1200_mixed_5",
+      "outcome": "model",
+      "rows": 1200,
+      "seconds": 25.9
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "decision_tree",
+      "name": "madeline",
+      "outcome": "model",
+      "rows": 3140,
+      "seconds": 28.7
+    },
+    {
+      "error": "BlockedError",
+      "gate": "budget.minimum_run",
+      "group": "real",
+      "kind": "binary",
+      "message": "the 30 s time budget cannot fit the minimum run (preparation, the first honest trial and 6.7 s reserved for the final refit, diagnostics and packaging), estimated at 65.8 s; the smallest budget that fits is about 83 s",
+      "name": "arcene",
+      "outcome": "refused",
+      "rows": 100,
+      "seconds": 21.6,
+      "site": "scmle.runtime.budget:Reserve.admit"
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "bagged_decision_tree",
+      "name": "micro_mass",
+      "outcome": "model",
+      "rows": 571,
+      "seconds": 26.7
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "dummy",
+      "name": "sylvine",
       "outcome": "model",
       "rows": 4000,
       "seconds": 25.8
     },
     {
       "error": "BlockedError",
-      "gate": "budget.minimum_run",
-      "group": "real",
-      "kind": "multiclass",
-      "message": "the 30 s time budget cannot fit the minimum run (preparation, one cheapest trial and 163.8 s reserved for the final refit, diagnostics and packaging), estimated at 173.9 s; the smallest budget that fits is about 318 s",
-      "name": "amazon_commerce_reviews",
-      "outcome": "refused",
-      "rows": 1500,
-      "seconds": 58.1,
-      "site": "scmle.runtime.budget:Reserve.admit"
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "apsfailure",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 29.3
-    },
-    {
-      "error": "BlockedError",
-      "gate": "budget.minimum_run",
-      "group": "real",
-      "kind": "multiclass",
-      "message": "the 30 s time budget cannot fit the minimum run (preparation, one cheapest trial and 25.8 s reserved for the final refit, diagnostics and packaging), estimated at 36.1 s; the smallest budget that fits is about 43 s",
-      "name": "fabert",
-      "outcome": "refused",
-      "rows": 4000,
-      "seconds": 0.6,
-      "site": "scmle.runtime.budget:Reserve.admit"
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "jasmine",
-      "outcome": "model",
-      "rows": 2984,
-      "seconds": 28.6
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "airlines",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 21.8
-    },
-    {
-      "error": "BlockedError",
-      "gate": "budget.minimum_run",
-      "group": "real",
-      "kind": "binary",
-      "message": "the 30 s time budget cannot fit the minimum run (preparation, one cheapest trial and 27.8 s reserved for the final refit, diagnostics and packaging), estimated at 37.7 s; the smallest budget that fits is about 45 s",
-      "name": "gina",
-      "outcome": "refused",
-      "rows": 3153,
-      "seconds": 0.8,
-      "site": "scmle.runtime.budget:Reserve.admit"
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "dummy",
-      "name": "madeline",
-      "outcome": "model",
-      "rows": 3140,
-      "seconds": 23.7
-    },
-    {
-      "error": "BlockedError",
-      "gate": "train.first_trial",
-      "group": "real",
-      "kind": "binary",
-      "message": "preparation took 16.1 s and left no time for a first trial (trial window closed: 0.0 s left before the 18.4 s reserved for the final refit, diagnostics and packaging); the smallest budget that fits is about 38 s",
-      "name": "philippine",
-      "outcome": "refused",
-      "rows": 4000,
-      "seconds": 16.5,
-      "site": "scmle.pipeline.stages.training:TrainStage.execute"
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "ada",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 23.1
-    },
-    {
-      "error": "BlockedError",
-      "gate": "budget.minimum_run",
-      "group": "real",
-      "kind": "binary",
-      "message": "the 30 s time budget cannot fit the minimum run (preparation, one cheapest trial and 162.7 s reserved for the final refit, diagnostics and packaging), estimated at 171.9 s; the smallest budget that fits is about 288 s",
-      "name": "arcene",
-      "outcome": "refused",
-      "rows": 100,
-      "seconds": 57.5,
-      "site": "scmle.runtime.budget:Reserve.admit"
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "hist_gradient_boosting",
-      "name": "jannis",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 28.9
-    },
-    {
-      "group": "real",
-      "kind": "multiclass",
-      "model": "hist_gradient_boosting",
-      "name": "diabetes130us",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 29.1
-    },
-    {
-      "error": "BlockedError",
-      "gate": "budget.minimum_run",
-      "group": "real",
-      "kind": "multiclass",
-      "message": "the 30 s time budget cannot fit the minimum run (preparation, one cheapest trial and 30.8 s reserved for the final refit, diagnostics and packaging), estimated at 40.9 s; the smallest budget that fits is about 52 s",
-      "name": "micro_mass",
-      "outcome": "refused",
-      "rows": 571,
-      "seconds": 1.0,
-      "site": "scmle.runtime.budget:Reserve.admit"
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "hist_gradient_boosting",
-      "name": "sylvine",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 21.4
-    },
-    {
-      "error": "BlockedError",
-      "gate": "budget.minimum_run",
-      "group": "real",
-      "kind": "binary",
-      "message": "the 30 s time budget cannot fit the minimum run (preparation, one cheapest trial and 38.5 s reserved for the final refit, diagnostics and packaging), estimated at 48.8 s; the smallest budget that fits is about 66 s",
-      "name": "christine",
-      "outcome": "refused",
-      "rows": 4000,
-      "seconds": 2.1,
-      "site": "scmle.runtime.budget:Reserve.admit"
-    },
-    {
-      "group": "real",
-      "kind": "binary",
-      "model": "logistic_regression",
-      "name": "amazon_employee_access",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 17.8
-    },
-    {
-      "error": "BlockedError",
       "gate": "split.test_support",
       "group": "real",
       "kind": "multiclass",
-      "message": "the test rows hold fewer than 5 rows of class(es) ['19', '32', '34', '53', '75', '90'] ({'19': 2, '32': 1, '34': 1, '53': 4, '75': 2, '90': 2}), too few to score the task's metrics on them; provide more rows of those classes, raise validation.test or use the stratified strategy (a class needs 7 rows to reach the test minimum and keep two for training)",
+      "message": "the test rows hold fewer than 5 rows of class(es) ['19', '32', '34', '53', '75', '90'] ({'19': 1, '32': 1, '34': 1, '53': 1, '75': 1, '90': 1}), too few to score the task's metrics on them; provide more of their rows, raise validation.test or stratify (a class needs 7 rows to score and 4 to fill every part; too thin in: {'19': ['fold 0 training'], '32': ['fold 0 training', 'fold 1 training'], '34': ['fold 0 training', 'fold 1 training'], '75': ['fold 0 training'], '90': ['fold 1 training']})",
       "name": "helena",
       "outcome": "refused",
       "rows": 4000,
@@ -1638,11 +1410,11 @@
     {
       "group": "real",
       "kind": "multiclass",
-      "model": "dummy",
+      "model": "logistic_regression",
       "name": "volkert",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 29.0
+      "seconds": 29.3
     },
     {
       "error": "BlockedError",
@@ -1659,38 +1431,38 @@
     {
       "group": "real",
       "kind": "binary",
-      "model": "hist_gradient_boosting",
+      "model": "dummy",
       "name": "miniboone",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 26.0
+      "seconds": 28.6
     },
     {
       "group": "real",
       "kind": "binary",
-      "model": "logistic_regression",
+      "model": "dummy",
       "name": "kick",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 19.8
+      "seconds": 29.2
     },
     {
       "group": "real",
       "kind": "binary",
-      "model": "bagged_logistic_regression",
+      "model": "dummy",
       "name": "click_prediction_small",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 25.4
+      "seconds": 27.9
     },
     {
       "group": "real",
       "kind": "multiclass",
-      "model": "hist_gradient_boosting",
+      "model": "dummy",
       "name": "okcupid_stem",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 29.2
+      "seconds": 28.9
     },
     {
       "group": "real",
@@ -1699,34 +1471,7 @@
       "name": "sf_police_incidents",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 23.3
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "mercedes_benz_greener_manufacturing",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 29.4
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "ridge",
-      "name": "quake",
-      "outcome": "model",
-      "rows": 2178,
-      "seconds": 15.3
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "blending",
-      "name": "sensory",
-      "outcome": "model",
-      "rows": 576,
-      "seconds": 21.6
+      "seconds": 30.3
     },
     {
       "group": "real",
@@ -1735,34 +1480,34 @@
       "name": "tecator",
       "outcome": "model",
       "rows": 240,
-      "seconds": 30.4
+      "seconds": 30.5
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "stacking",
+      "model": "hist_gradient_boosting",
       "name": "black_friday",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 28.5
+      "seconds": 29.0
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "hist_gradient_boosting",
+      "model": "elastic_net",
       "name": "topo_2_1",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 29.3
+      "seconds": 33.1
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "hist_gradient_boosting",
+      "model": "elastic_net",
       "name": "yprop_4_1",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 29.1
+      "seconds": 31.1
     },
     {
       "group": "real",
@@ -1771,52 +1516,43 @@
       "name": "onlinenewspopularity",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 29.6
+      "seconds": 29.0
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "elastic_net",
+      "model": "ridge",
       "name": "nyc_taxi_green_dec_2016",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 24.7
+      "seconds": 37.0
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "hist_gradient_boosting",
+      "model": "dummy",
       "name": "pol",
       "outcome": "model",
       "rows": 4000,
-      "seconds": 28.8
+      "seconds": 35.6
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "sat11_hand_runtime_regression",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 27.9
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "stacking",
+      "model": "dummy",
       "name": "boston",
       "outcome": "model",
       "rows": 506,
-      "seconds": 29.2
+      "seconds": 33.4
     },
     {
       "group": "real",
       "kind": "regression",
-      "model": "hist_gradient_boosting",
+      "model": "dummy",
       "name": "house_prices_nominal",
       "outcome": "model",
       "rows": 1460,
-      "seconds": 28.5
+      "seconds": 29.0
     },
     {
       "group": "real",
@@ -1825,38 +1561,177 @@
       "name": "house_16h",
       "outcome": "model",
       "rows": 4000,
+      "seconds": 28.9
+    },
+    {
+      "group": "real",
+      "kind": "regression",
+      "model": "elastic_net",
+      "name": "qsar_tid_10980",
+      "outcome": "model",
+      "rows": 4000,
+      "seconds": 35.4
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "dummy",
+      "name": "soybean",
+      "outcome": "model",
+      "rows": 683,
+      "seconds": 27.7
+    },
+    {
+      "group": "real",
+      "kind": "binary",
+      "model": "logistic_regression",
+      "name": "scene",
+      "outcome": "model",
+      "rows": 2407,
+      "seconds": 27.4
+    },
+    {
+      "group": "real",
+      "kind": "multiclass",
+      "model": "dummy",
+      "name": "synthetic_control",
+      "outcome": "model",
+      "rows": 600,
       "seconds": 25.9
     },
     {
       "group": "real",
-      "kind": "regression",
-      "model": "dummy",
-      "name": "qsar_tid_11",
+      "kind": "binary",
+      "model": "logistic_regression",
+      "name": "profb",
       "outcome": "model",
-      "rows": 4000,
-      "seconds": 31.7
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "dummy",
-      "name": "qsar_tid_10980",
-      "outcome": "model",
-      "rows": 4000,
-      "seconds": 31.3
-    },
-    {
-      "group": "real",
-      "kind": "regression",
-      "model": "hist_gradient_boosting",
-      "name": "mip_2016_regression",
-      "outcome": "model",
-      "rows": 1090,
-      "seconds": 29.5
+      "rows": 672,
+      "seconds": 20.0
     }
   ],
-  "seconds": 1074.5,
+  "sealed": [
+    "breast_cancer",
+    "wine",
+    "sim_regression_300_mixed",
+    "sim_multiclass_1500_plain",
+    "abalone",
+    "sim_survival_800_plain",
+    "vehicle",
+    "sim_ordinal_1200_mixed",
+    "sim_ranking_1500_plain",
+    "sim_multilabel_1000_plain",
+    "emotions",
+    "blood_transfusion",
+    "kin8nm",
+    "sim_uplift_3000_plain",
+    "sim_binary_2000_wide",
+    "cpu_small",
+    "sim_survival_2000_mixed",
+    "wine_quality",
+    "phoneme",
+    "sim_multioutput_2000_mixed",
+    "sim_ranking_600_mixed",
+    "sim_regression_800_plain",
+    "churn",
+    "sim_binary_500_plain_1",
+    "letter",
+    "sim_multiclass_1500_plain_1",
+    "bank_marketing",
+    "sim_ordinal_1200_mixed_1",
+    "magic_telescope",
+    "mushroom",
+    "sim_multioutput_600_plain_1",
+    "sim_uplift_3000_plain_1",
+    "balance_scale",
+    "cmc",
+    "tic_tac_toe",
+    "sim_survival_2000_mixed_1",
+    "heart_statlog",
+    "sim_uplift_1500_mixed_1",
+    "iris",
+    "vowel",
+    "sim_multilabel_2000_wide_1",
+    "sim_multioutput_2000_mixed_1",
+    "pc4",
+    "wilt",
+    "climate_crashes",
+    "ozone",
+    "cpu_act",
+    "sim_forecast_400_plain_2",
+    "elevators",
+    "sim_uplift_3000_plain_2",
+    "sim_regression_2000_wide_2",
+    "wind",
+    "sim_survival_2000_mixed_2",
+    "sim_forecast_1000_plain_2",
+    "us_crime",
+    "sim_uplift_1500_mixed_2",
+    "moneyball",
+    "sim_binary_1000_mixed_2",
+    "sim_ordinal_400_plain_2",
+    "mfeat_factors",
+    "sim_multioutput_2000_mixed_2",
+    "satimage",
+    "sick",
+    "sim_regression_800_plain_2",
+    "sim_binary_500_plain_3",
+    "sim_multiclass_1500_plain_3",
+    "sim_survival_800_plain_3",
+    "jm1",
+    "sim_ranking_1500_plain_3",
+    "wall_robot_navigation",
+    "sim_forecast_400_plain_3",
+    "sim_binary_2000_wide_3",
+    "sim_regression_2000_wide_3",
+    "sim_multiclass_600_mixed_3",
+    "sim_survival_2000_mixed_3",
+    "texture",
+    "connect_4",
+    "jungle_chess_2pcs_raw_endgame_complete",
+    "sim_regression_800_plain_3",
+    "internet_advertisements",
+    "sim_binary_500_plain_4",
+    "auction_verification",
+    "sim_ordinal_1200_mixed_4",
+    "naval_propulsion_plant",
+    "sim_ranking_1500_plain_4",
+    "video_transcoding",
+    "sarcos",
+    "sim_uplift_3000_plain_4",
+    "pumadyn32nh",
+    "sim_binary_2000_wide_4",
+    "sim_regression_2000_wide_4",
+    "sim_multiclass_600_mixed_4",
+    "brazilian_houses",
+    "sim_forecast_1000_plain_4",
+    "sim_binary_1000_mixed_4",
+    "student_performance_por",
+    "sim_multioutput_2000_mixed_4",
+    "sim_ranking_600_mixed_4",
+    "amazon_commerce_reviews",
+    "sim_binary_500_plain_5",
+    "sim_regression_300_mixed_5",
+    "sim_multiclass_1500_plain_5",
+    "sim_survival_800_plain_5",
+    "sim_ranking_1500_plain_5",
+    "philippine",
+    "sim_multilabel_1000_plain_5",
+    "ada",
+    "sim_multioutput_600_plain_5",
+    "jannis",
+    "christine",
+    "mercedes_benz_greener_manufacturing",
+    "quake",
+    "sensory",
+    "sat11_hand_runtime_regression",
+    "mip_2016_regression",
+    "waveform_5000",
+    "japanesevowels",
+    "irish"
+  ],
+  "seconds": 1177.1,
   "settings": {
+    "acceptance": "sealed",
     "api": "scmle.api.project.Project(...).run(), defaults",
     "budget": 30,
     "network": "cut in each run (dead proxy); local caches only",
@@ -1893,11 +1768,6 @@
     "11": {
       "licence": "Public",
       "name": "balance-scale",
-      "version": 1
-    },
-    "1111": {
-      "licence": "Public",
-      "name": "KDDCup09_appetency",
       "version": 1
     },
     "1169": {
@@ -2050,15 +1920,15 @@
       "name": "isolet",
       "version": 1
     },
-    "3050": {
-      "licence": "Public",
-      "name": "QSAR-TID-11",
-      "version": 1
-    },
     "307": {
       "licence": "Public",
       "name": "vowel",
       "version": 2
+    },
+    "312": {
+      "licence": "Public",
+      "name": "scene",
+      "version": 1
     },
     "315": {
       "licence": "Public",
@@ -2078,6 +1948,16 @@
     "333": {
       "licence": "Public",
       "name": "monks-problems-1",
+      "version": 1
+    },
+    "375": {
+      "licence": "Public",
+      "name": "JapaneseVowels",
+      "version": 1
+    },
+    "377": {
+      "licence": "Public",
+      "name": "synthetic_control",
       "version": 1
     },
     "38": {
@@ -2215,11 +2095,6 @@
       "name": "Bioresponse",
       "version": 1
     },
-    "4135": {
-      "licence": "Public",
-      "name": "Amazon_employee_access",
-      "version": 1
-    },
     "41540": {
       "licence": "GPL-1",
       "name": "black_friday",
@@ -2233,6 +2108,11 @@
     "41980": {
       "licence": "Public",
       "name": "SAT11-HAND-runtime-regression",
+      "version": 1
+    },
+    "42": {
+      "licence": "Public",
+      "name": "soybean",
       "version": 1
     },
     "422": {
@@ -2289,11 +2169,6 @@
       "licence": "CC BY 4.0",
       "name": "forest_fires",
       "version": 9
-    },
-    "44963": {
-      "licence": "CC BY 4.0",
-      "name": "physiochemical_protein",
-      "version": 7
     },
     "44964": {
       "licence": "CC BY 4.0",
@@ -2380,6 +2255,11 @@
       "name": "fifa",
       "version": 19
     },
+    "451": {
+      "licence": "Public",
+      "name": "irish",
+      "version": 1
+    },
     "4534": {
       "licence": "Public",
       "name": "PhishingWebsites",
@@ -2390,11 +2270,6 @@
       "name": "GesturePhaseSegmentationProcessed",
       "version": 1
     },
-    "4541": {
-      "licence": "Public",
-      "name": "Diabetes130US",
-      "version": 1
-    },
     "458": {
       "licence": "Public",
       "name": "analcatdata_authorship",
@@ -2403,6 +2278,11 @@
     "469": {
       "licence": "Public",
       "name": "analcatdata_dmft",
+      "version": 1
+    },
+    "470": {
+      "licence": "Public",
+      "name": "profb",
       "version": 1
     },
     "50": {
@@ -2460,6 +2340,11 @@
       "name": "ionosphere",
       "version": 1
     },
+    "60": {
+      "licence": "Public",
+      "name": "waveform-5000",
+      "version": 1
+    },
     "61": {
       "licence": "Public",
       "name": "iris",
@@ -2501,12 +2386,6 @@
       "expected": [],
       "group": "real",
       "kind": "multiclass"
-    },
-    "amazon_employee_access": {
-      "cause": "",
-      "expected": [],
-      "group": "real",
-      "kind": "binary"
     },
     "analcatdata_authorship": {
       "cause": "",
@@ -2706,31 +2585,13 @@
       "group": "real",
       "kind": "binary"
     },
-    "credit_g": {
-      "cause": "",
-      "expected": [],
-      "group": "real",
-      "kind": "binary"
-    },
     "cylinder_bands": {
       "cause": "",
       "expected": [],
       "group": "real",
       "kind": "binary"
     },
-    "diabetes130us": {
-      "cause": "",
-      "expected": [],
-      "group": "real",
-      "kind": "multiclass"
-    },
     "diabetes_progression": {
-      "cause": "",
-      "expected": [],
-      "group": "real",
-      "kind": "regression"
-    },
-    "diamonds": {
       "cause": "",
       "expected": [],
       "group": "real",
@@ -2904,6 +2765,12 @@
       "group": "real",
       "kind": "multiclass"
     },
+    "irish": {
+      "cause": "",
+      "expected": [],
+      "group": "real",
+      "kind": "binary"
+    },
     "isolet": {
       "cause": "",
       "expected": [],
@@ -2911,6 +2778,12 @@
       "kind": "multiclass"
     },
     "jannis": {
+      "cause": "",
+      "expected": [],
+      "group": "real",
+      "kind": "multiclass"
+    },
+    "japanesevowels": {
       "cause": "",
       "expected": [],
       "group": "real",
@@ -2941,12 +2814,6 @@
       "kind": "binary"
     },
     "kc2": {
-      "cause": "",
-      "expected": [],
-      "group": "real",
-      "kind": "binary"
-    },
-    "kddcup09_appetency": {
       "cause": "",
       "expected": [],
       "group": "real",
@@ -3138,18 +3005,6 @@
       "group": "real",
       "kind": "binary"
     },
-    "physiochemical_protein": {
-      "cause": "",
-      "expected": [],
-      "group": "real",
-      "kind": "regression"
-    },
-    "pima_diabetes": {
-      "cause": "",
-      "expected": [],
-      "group": "real",
-      "kind": "binary"
-    },
     "planted_arm_uplift_400": {
       "cause": "every row treated",
       "expected": [
@@ -3258,6 +3113,12 @@
       "group": "real",
       "kind": "regression"
     },
+    "profb": {
+      "cause": "",
+      "expected": [],
+      "group": "real",
+      "kind": "binary"
+    },
     "pumadyn32nh": {
       "cause": "",
       "expected": [],
@@ -3271,12 +3132,6 @@
       "kind": "binary"
     },
     "qsar_tid_10980": {
-      "cause": "",
-      "expected": [],
-      "group": "real",
-      "kind": "regression"
-    },
-    "qsar_tid_11": {
       "cause": "",
       "expected": [],
       "group": "real",
@@ -3305,6 +3160,12 @@
       "expected": [],
       "group": "real",
       "kind": "multiclass"
+    },
+    "scene": {
+      "cause": "",
+      "expected": [],
+      "group": "real",
+      "kind": "binary"
     },
     "segment": {
       "cause": "",
@@ -3348,7 +3209,55 @@
       "group": "simulated",
       "kind": "binary"
     },
+    "sim_binary_1000_mixed_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
+    "sim_binary_1000_mixed_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
+    "sim_binary_1000_mixed_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
+    "sim_binary_1000_mixed_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
     "sim_binary_2000_wide": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
+    "sim_binary_2000_wide_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
+    "sim_binary_2000_wide_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
+    "sim_binary_2000_wide_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
+    "sim_binary_2000_wide_4": {
       "cause": "",
       "expected": [],
       "group": "simulated",
@@ -3360,7 +3269,61 @@
       "group": "simulated",
       "kind": "binary"
     },
+    "sim_binary_500_plain_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
+    "sim_binary_500_plain_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
+    "sim_binary_500_plain_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
+    "sim_binary_500_plain_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
+    "sim_binary_500_plain_5": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "binary"
+    },
     "sim_forecast_1000_plain": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "forecast"
+    },
+    "sim_forecast_1000_plain_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "forecast"
+    },
+    "sim_forecast_1000_plain_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "forecast"
+    },
+    "sim_forecast_1000_plain_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "forecast"
+    },
+    "sim_forecast_1000_plain_4": {
       "cause": "",
       "expected": [],
       "group": "simulated",
@@ -3372,7 +3335,61 @@
       "group": "simulated",
       "kind": "forecast"
     },
+    "sim_forecast_400_plain_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "forecast"
+    },
+    "sim_forecast_400_plain_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "forecast"
+    },
+    "sim_forecast_400_plain_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "forecast"
+    },
+    "sim_forecast_400_plain_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "forecast"
+    },
     "sim_multiclass_1500_plain": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multiclass"
+    },
+    "sim_multiclass_1500_plain_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multiclass"
+    },
+    "sim_multiclass_1500_plain_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multiclass"
+    },
+    "sim_multiclass_1500_plain_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multiclass"
+    },
+    "sim_multiclass_1500_plain_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multiclass"
+    },
+    "sim_multiclass_1500_plain_5": {
       "cause": "",
       "expected": [],
       "group": "simulated",
@@ -3384,7 +3401,61 @@
       "group": "simulated",
       "kind": "multiclass"
     },
+    "sim_multiclass_600_mixed_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multiclass"
+    },
+    "sim_multiclass_600_mixed_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multiclass"
+    },
+    "sim_multiclass_600_mixed_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multiclass"
+    },
+    "sim_multiclass_600_mixed_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multiclass"
+    },
     "sim_multilabel_1000_plain": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multilabel"
+    },
+    "sim_multilabel_1000_plain_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multilabel"
+    },
+    "sim_multilabel_1000_plain_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multilabel"
+    },
+    "sim_multilabel_1000_plain_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multilabel"
+    },
+    "sim_multilabel_1000_plain_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multilabel"
+    },
+    "sim_multilabel_1000_plain_5": {
       "cause": "",
       "expected": [],
       "group": "simulated",
@@ -3396,7 +3467,55 @@
       "group": "simulated",
       "kind": "multilabel"
     },
+    "sim_multilabel_2000_wide_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multilabel"
+    },
+    "sim_multilabel_2000_wide_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multilabel"
+    },
+    "sim_multilabel_2000_wide_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multilabel"
+    },
+    "sim_multilabel_2000_wide_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multilabel"
+    },
     "sim_multioutput_2000_mixed": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multioutput"
+    },
+    "sim_multioutput_2000_mixed_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multioutput"
+    },
+    "sim_multioutput_2000_mixed_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multioutput"
+    },
+    "sim_multioutput_2000_mixed_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multioutput"
+    },
+    "sim_multioutput_2000_mixed_4": {
       "cause": "",
       "expected": [],
       "group": "simulated",
@@ -3408,7 +3527,67 @@
       "group": "simulated",
       "kind": "multioutput"
     },
+    "sim_multioutput_600_plain_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multioutput"
+    },
+    "sim_multioutput_600_plain_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multioutput"
+    },
+    "sim_multioutput_600_plain_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multioutput"
+    },
+    "sim_multioutput_600_plain_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multioutput"
+    },
+    "sim_multioutput_600_plain_5": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "multioutput"
+    },
     "sim_ordinal_1200_mixed": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ordinal"
+    },
+    "sim_ordinal_1200_mixed_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ordinal"
+    },
+    "sim_ordinal_1200_mixed_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ordinal"
+    },
+    "sim_ordinal_1200_mixed_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ordinal"
+    },
+    "sim_ordinal_1200_mixed_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ordinal"
+    },
+    "sim_ordinal_1200_mixed_5": {
       "cause": "",
       "expected": [],
       "group": "simulated",
@@ -3420,7 +3599,61 @@
       "group": "simulated",
       "kind": "ordinal"
     },
+    "sim_ordinal_400_plain_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ordinal"
+    },
+    "sim_ordinal_400_plain_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ordinal"
+    },
+    "sim_ordinal_400_plain_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ordinal"
+    },
+    "sim_ordinal_400_plain_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ordinal"
+    },
     "sim_ranking_1500_plain": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ranking"
+    },
+    "sim_ranking_1500_plain_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ranking"
+    },
+    "sim_ranking_1500_plain_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ranking"
+    },
+    "sim_ranking_1500_plain_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ranking"
+    },
+    "sim_ranking_1500_plain_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ranking"
+    },
+    "sim_ranking_1500_plain_5": {
       "cause": "",
       "expected": [],
       "group": "simulated",
@@ -3432,7 +3665,55 @@
       "group": "simulated",
       "kind": "ranking"
     },
+    "sim_ranking_600_mixed_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ranking"
+    },
+    "sim_ranking_600_mixed_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ranking"
+    },
+    "sim_ranking_600_mixed_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ranking"
+    },
+    "sim_ranking_600_mixed_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "ranking"
+    },
     "sim_regression_2000_wide": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
+    "sim_regression_2000_wide_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
+    "sim_regression_2000_wide_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
+    "sim_regression_2000_wide_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
+    "sim_regression_2000_wide_4": {
       "cause": "",
       "expected": [],
       "group": "simulated",
@@ -3444,7 +3725,61 @@
       "group": "simulated",
       "kind": "regression"
     },
+    "sim_regression_300_mixed_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
+    "sim_regression_300_mixed_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
+    "sim_regression_300_mixed_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
+    "sim_regression_300_mixed_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
+    "sim_regression_300_mixed_5": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
     "sim_regression_800_plain": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
+    "sim_regression_800_plain_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
+    "sim_regression_800_plain_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
+    "sim_regression_800_plain_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "regression"
+    },
+    "sim_regression_800_plain_4": {
       "cause": "",
       "expected": [],
       "group": "simulated",
@@ -3456,7 +3791,61 @@
       "group": "simulated",
       "kind": "survival"
     },
+    "sim_survival_2000_mixed_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "survival"
+    },
+    "sim_survival_2000_mixed_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "survival"
+    },
+    "sim_survival_2000_mixed_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "survival"
+    },
+    "sim_survival_2000_mixed_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "survival"
+    },
     "sim_survival_800_plain": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "survival"
+    },
+    "sim_survival_800_plain_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "survival"
+    },
+    "sim_survival_800_plain_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "survival"
+    },
+    "sim_survival_800_plain_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "survival"
+    },
+    "sim_survival_800_plain_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "survival"
+    },
+    "sim_survival_800_plain_5": {
       "cause": "",
       "expected": [],
       "group": "simulated",
@@ -3468,7 +3857,55 @@
       "group": "simulated",
       "kind": "uplift"
     },
+    "sim_uplift_1500_mixed_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "uplift"
+    },
+    "sim_uplift_1500_mixed_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "uplift"
+    },
+    "sim_uplift_1500_mixed_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "uplift"
+    },
+    "sim_uplift_1500_mixed_4": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "uplift"
+    },
     "sim_uplift_3000_plain": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "uplift"
+    },
+    "sim_uplift_3000_plain_1": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "uplift"
+    },
+    "sim_uplift_3000_plain_2": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "uplift"
+    },
+    "sim_uplift_3000_plain_3": {
+      "cause": "",
+      "expected": [],
+      "group": "simulated",
+      "kind": "uplift"
+    },
+    "sim_uplift_3000_plain_4": {
       "cause": "",
       "expected": [],
       "group": "simulated",
@@ -3485,6 +3922,12 @@
       "expected": [],
       "group": "real",
       "kind": "regression"
+    },
+    "soybean": {
+      "cause": "",
+      "expected": [],
+      "group": "real",
+      "kind": "multiclass"
     },
     "space_ga": {
       "cause": "",
@@ -3521,6 +3964,12 @@
       "expected": [],
       "group": "real",
       "kind": "binary"
+    },
+    "synthetic_control": {
+      "cause": "",
+      "expected": [],
+      "group": "real",
+      "kind": "multiclass"
     },
     "tecator": {
       "cause": "",
@@ -3593,6 +4042,12 @@
       "expected": [],
       "group": "real",
       "kind": "regression"
+    },
+    "waveform_5000": {
+      "cause": "",
+      "expected": [],
+      "group": "real",
+      "kind": "multiclass"
     },
     "wilt": {
       "cause": "",

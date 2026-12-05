@@ -845,9 +845,7 @@
     }
   ],
   "sources": [
-    "/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/d296d912-b17c-4964-9bb4-cbd7880b7542/scratchpad/measure/../remeasure5/c6/reproducibility-macos-latest/reproducibility.json",
-    "/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/d296d912-b17c-4964-9bb4-cbd7880b7542/scratchpad/measure/../remeasure5/c6/reproducibility-ubuntu-latest/reproducibility.json",
-    "/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/d296d912-b17c-4964-9bb4-cbd7880b7542/scratchpad/measure/../remeasure5/c6/reproducibility-windows-latest/reproducibility.json"
+    "/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/reproducibility.json"
   ],
   "spread": 3.583154312579467e-16,
   "tolerance": {

@@ -14,17 +14,17 @@
   "plant_replicates_per_type": 200,
   "settings": {
     "alpha": 0.05,
-    "association_ceiling": 0.9,
     "bootstrap": 200,
+    "ceiling": 0.9,
     "confidence": 0.95,
     "folds": 5,
     "max_leaf_nodes": 8,
-    "min_rows": 100,
     "min_samples_leaf": 5,
-    "n_strata": 8,
+    "minimum": 100,
     "permutations": 199,
-    "run_seed": 0,
-    "skill_ceiling": 0.95
+    "seed": 0,
+    "skill": 0.95,
+    "strata": 8
   },
   "size_by_p_value_alone": 0.047,
   "size_in_band": true,
