@@ -20,6 +20,7 @@ import time
 import tomllib
 from typing import Any
 
+from benchmarks.evidence.snippets import availability
 from benchmarks.evidence.snippets import extraction
 from scmle.contracts import errors
 
@@ -37,10 +38,12 @@ ORIGIN = "https://github.com/sachncs/scmle"
 # alike, or its block fails or is skipped the same everywhere.
 TOOLS = ("uv", "git")
 # Variables that only point the tools at caches the machine already holds:
-# they change how fast a page runs, never what it finds.
+# they change how fast a page runs, never what it finds. The machine's
+# uv-managed Pythons are not one of them: uv picks among every one it finds
+# (an x86_64 CPython 3.14.8 under Rosetta over the arm64 free-threaded 3.14.7
+# that measures), so a page finds only the measuring interpreter (`pythons`).
 CACHES = {
     "UV_CACHE_DIR": ("cache", "dir"),
-    "UV_PYTHON_INSTALL_DIR": ("python", "dir"),
 }
 PREAMBLE = (
     "set -o pipefail\n"
@@ -57,7 +60,8 @@ class Bench:
         source: The working-tree snapshot (`snapshot`) each page installs
             and `ORIGIN` reaches.
         tools: A folder of links to the tools of `TOOLS`.
-        variables: The cache locations of `CACHES`.
+        variables: The cache locations of `CACHES`, and uv's managed-Python
+            folder (`pythons`).
     """
 
     source: Path
@@ -96,14 +100,53 @@ def furnish(source: Path, base: Path) -> Bench:
         )
         if done.returncode == 0 and done.stdout.strip():
             variables.append((variable, done.stdout.strip()))
+    folder = pythons(tools / "uv", base / "pythons")
+    variables.append(("UV_PYTHON_INSTALL_DIR", str(folder)))
     return Bench(source, tools, tuple(variables))
+
+
+def pythons(uv: Path, target: Path) -> Path:
+    """A uv managed-Python folder holding only the measuring interpreter.
+
+    When `sys.executable` runs on a Python uv manages, that installation is
+    linked in under its own name, so a page's `uv venv`, `uv sync --python
+    X.Y` or `uv run --python X.Y` finds it and no other architecture,
+    version or build the machine also holds. Any other request downloads
+    uv's build for this platform into the folder, as on a reader's machine.
+
+    Args:
+        uv: The uv program.
+        target: The folder (created).
+
+    Returns:
+        The folder.
+    """
+    target.mkdir()
+    done = subprocess.run(
+        [str(uv), "python", "dir"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    installed = Path(sys.base_prefix).resolve()
+    managed = (
+        Path(done.stdout.strip()).resolve() if done.stdout.strip() else None
+    )
+    if done.returncode == 0 and installed.parent == managed:
+        link = target / installed.name
+        link.mkdir()
+        for entry in installed.iterdir():
+            (link / entry.name).symlink_to(entry)
+    return target
 
 
 def install(bench: Bench, target: Path) -> Path:
     """A fresh environment holding the snapshot and its locked dependencies.
 
-    `uv venv --seed`, then `uv sync --frozen --no-dev --no-editable`: like a
-    reader's virtual environment it has `pip`; the lock file decides every
+    `uv venv --seed --python` the measuring interpreter (`sys.executable`),
+    then `uv sync --frozen --no-dev --no-editable`: like a reader's virtual
+    environment it has `pip`, and its Python is the one that measures (the
+    same version, build and architecture); the lock file decides every
     other version, the snapshot is installed as a wheel (so nothing reads
     another checkout), and no extra or development tool is in it.
 
@@ -125,7 +168,15 @@ def install(bench: Bench, target: Path) -> Path:
     }
     uv = str(bench.tools / "uv")
     for command in (
-        [uv, "venv", "--seed", "--allow-existing", str(target)],
+        [
+            uv,
+            "venv",
+            "--seed",
+            "--allow-existing",
+            "--python",
+            sys.executable,
+            str(target),
+        ],
         [uv, "sync", "--frozen", "--no-dev", "--no-editable", "--inexact"],
     ):
         done = subprocess.run(
@@ -157,6 +208,8 @@ class Terminal:
         services: Background services still running.
         saved: Python files saved but not yet run, by name, with the
             snippet and the path they were saved at.
+        lacking: The page's installs skipped for a missing wheel, as
+            (line, reason) (`availability.judge`).
     """
 
     def __init__(
@@ -206,6 +259,7 @@ class Terminal:
         self.limit = limit
         self.services: list[subprocess.Popen[bytes]] = []
         self.saved: dict[str, tuple[extraction.Snippet, Path]] = {}
+        self.lacking: list[tuple[int, str]] = []
 
     def run(self, snippet: extraction.Snippet) -> dict[str, Any]:
         """Runs one snippet as its language says.
@@ -216,7 +270,8 @@ class Terminal:
         Returns:
             Its record: `doc`, `line`, `language`, `status` (`ran`,
             `failed`, `skipped`, `output`, `synopsis` or `saved`),
-            `seconds` and `reason`.
+            `seconds` and `reason`. A failure for what the machine lacks is
+            `skipped` (`availability.judge`).
         """
         started = time.monotonic()
         kind = snippet.kind
@@ -235,6 +290,9 @@ class Terminal:
             status, reason = self.powershell(snippet)
         else:
             status, reason = self.document(snippet)
+        status, reason = availability.judge(
+            status, reason, self.lacking, snippet.line
+        )
         return {
             "doc": snippet.doc,
             "line": snippet.line,
@@ -500,7 +558,9 @@ def follow(
     try:
         records.extend(terminal.run(snippet) for snippet in snippets)
         for snippet, path in terminal.saved.values():
-            status, reason = terminal.python(path)
+            status, reason = availability.judge(
+                *terminal.python(path), terminal.lacking, snippet.line
+            )
             for record in records:
                 if (record["doc"], record["line"]) == (
                     snippet.doc,

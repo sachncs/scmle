@@ -32,7 +32,10 @@ started (`Bench`): first on `PATH` is a fresh environment of its own holding
 a snapshot of the working tree (`snapshot`) installed, not editable, with its
 locked dependencies and no extra (`install`), so a page that needs an extra
 must install it as a reader would; then the tools of `TOOLS`; then only
-`os.defpath`. The pages install the package from its GitHub URL (`ORIGIN`);
+`os.defpath`. That environment's Python is the measuring interpreter
+(`sys.executable`: its version, build and architecture), and uv inside a
+page finds that interpreter and no other the machine holds (`pythons`).
+The pages install the package from its GitHub URL (`ORIGIN`);
 that URL reaches the same snapshot (through the `HOME` folder's git
 configuration), so a run measures the code the stored result names, not the
 last published commit nor whatever another checkout or environment holds.
@@ -53,6 +56,13 @@ refused; it runs when it exits non-zero, and fails when it succeeds.
 counted and listed under `synopses` so the report shows every one. A
 synopsis with no placeholder fails: it is a command, and a command runs.
 
+A block that fails for what this machine lacks, not for the page, is
+`skipped` with `not run: <reason>` (`availability`): a container engine or
+other tool of `availability.ENGINES` not on the page's `PATH` or not
+running, a dependency the package declares with no wheel for the measuring
+interpreter and platform, or a later block's import of what that failed
+install would have brought. A skip is never counted as run.
+
 The time cap: `MARGIN` times the largest `--budget` a shell snippet sets
 (never below `FLOOR`); a snippet still running at the cap fails.
 
@@ -61,7 +71,8 @@ Verdict: `pass` only when at least one snippet was found and every one ran;
 stored result goes stale when a scanned doc, the package source, the lock
 file or this module changes.
 
-`extraction` finds the snippets and `terminal` runs them; this module
+`extraction` finds the snippets, `terminal` runs them and `availability`
+tells what the machine lacks from a page's failure; this module
 hashes what a run depends on, runs every page and keeps the result.
 
     python -m benchmarks.evidence.snippets --list           # extract only
@@ -81,6 +92,7 @@ import time
 from typing import Any
 
 from benchmarks.evidence import guarantees
+from benchmarks.evidence.snippets import availability
 from benchmarks.evidence.snippets import extraction
 from benchmarks.evidence.snippets import terminal
 from scmle.assurance.detectors import certificates
@@ -167,6 +179,10 @@ def measure(
         terminal.snapshot,
         terminal.furnish,
         terminal.install,
+        terminal.pythons,
+        availability.diagnose,
+        availability.cascade,
+        availability.judge,
         tally,
     )
     content = fingerprint(root)
@@ -194,8 +210,10 @@ def measure(
             "kinds": extraction.KINDS,
             "cap_seconds": limit,
             "platform": sys.platform,
+            "interpreter": availability.interpreter(),
             "environment": (
-                "per page: uv venv --seed, uv sync --frozen --no-dev "
+                "per page: uv venv --seed --python <interpreter>, "
+                "uv sync --frozen --no-dev "
                 "--no-editable of the working-tree snapshot; then "
                 + ", ".join(terminal.TOOLS)
                 + "; then "
