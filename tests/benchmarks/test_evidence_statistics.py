@@ -50,7 +50,7 @@ def one(name: str) -> statistics.Statistic:
 def test_error_is_relative_above_one_and_absolute_below() -> None:
     assert statistics.error(2.0 + 2e-9, 2.0) == pytest.approx(1e-9)
     assert statistics.error(0.5 + 1e-9, 0.5) == pytest.approx(1e-9)
-    assert statistics.error(math.nan, math.nan) == 0.0
+    assert statistics.error(math.nan, math.nan) == math.inf
     assert statistics.error(math.inf, math.inf) == 0.0
     assert statistics.error(math.nan, 0.5) == math.inf
     assert statistics.error(-math.inf, 0.5) == math.inf

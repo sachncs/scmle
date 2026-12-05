@@ -168,10 +168,14 @@ def error(found: float, expected: float) -> float:
         expected: The reference's value.
 
     Returns:
-        `|found - expected| / max(|expected|, 1)`; 0 for two NaNs or equal
-        values, infinity when only one is finite or NaN.
+        `|found - expected| / max(|expected|, 1)`; 0 for equal values,
+        infinity when the product is NaN (a NaN is never a measured value,
+        so it can never agree, not even with a NaN reference) or when only
+        one value is finite.
     """
-    if (math.isnan(found) and math.isnan(expected)) or found == expected:
+    if math.isnan(found):
+        return math.inf
+    if found == expected:
         return 0.0
     if not (math.isfinite(found) and math.isfinite(expected)):
         return math.inf
@@ -1469,6 +1473,11 @@ class Hypothesis:
         exceed: Draws at least the observed statistic.
         drawn: Draws made.
         active: Whether it still draws.
+        cap: The recounted tie bound (`tie`) of a skill the product did not
+            fit, or None when the product fitted it.
+        bounded: Whether the recounted statistic lies at or below `cap`
+            and `cap` at or below the skill ceiling, so leaving it unfitted
+            decides as fitting it would.
     """
 
     finding: Any
@@ -1479,6 +1488,8 @@ class Hypothesis:
     exceed: int = 0
     drawn: int = 0
     active: bool = False
+    cap: float | None = None
+    bounded: bool = False
 
 
 def reading(
@@ -1498,13 +1509,62 @@ def reading(
     return column
 
 
+def column(sample: pandas.DataFrame, feature: str) -> pandas.Series:
+    """A column, or a pair `a & b` spelled jointly as text."""
+    if feature in sample.columns:
+        return sample[feature]
+    first, second = feature.split(" & ")
+    return sample[first].astype(str) + " & " + sample[second].astype(str)
+
+
 def design(sample: pandas.DataFrame, feature: str) -> numpy.ndarray:
     """The skill design of a column, or of a pair `a & b` jointly."""
-    if feature in sample.columns:
-        return fitting.basis(sample[feature])
-    first, second = feature.split(" & ")
-    joint = sample[first].astype(str) + " & " + sample[second].astype(str)
-    return fitting.basis(joint)
+    return fitting.basis(column(sample, feature))
+
+
+def tie(levels: pandas.Series, problem: Any, flavour: str) -> float:
+    """The tie bound of any classification skill of one column.
+
+    Inside a held-out fold a positive and a negative row of one value can
+    only tie, counting one half; every other pair can at best be ordered.
+    The bound is the pooled share of pairs not tied plus half the tied ones,
+    averaged over the scored classes. `sklearn` counts the tied pairs from
+    its contingency table of value by class; `scratch` compares every
+    positive row's value with every negative row's. No threshold: exact
+    arithmetic on pair counts. NaN when a scored class has no pair.
+    """
+    text = levels.astype(str).to_numpy()
+    labels = problem.y.astype("int64")
+    wanted = (
+        [1]
+        if problem.classes == settings.BINARY_CLASSES
+        else range(problem.classes)
+    )
+    shares = []
+    for k in wanted:
+        wins = pairs = 0.0
+        for split in problem.splits:
+            test = split[1]
+            hit = labels[test] == k
+            formed = float(hit.sum() * (~hit).sum())
+            if flavour == "sklearn":
+                table = sklearn.metrics.cluster.contingency_matrix(
+                    text[test], hit
+                )
+                ties = (
+                    float((table[:, 0] * table[:, 1]).sum())
+                    if table.shape[1] == settings.BINARY_CLASSES
+                    else 0.0
+                )
+            else:
+                values = text[test]
+                ties = float(
+                    (values[hit][:, None] == values[~hit][None, :]).sum()
+                )
+            wins += formed - ties / 2.0
+            pairs += formed
+        shares.append(wins / pairs if pairs else math.nan)
+    return float(numpy.mean(shares))
 
 
 def recount(case: Case, flavour: str) -> Values:
@@ -1526,6 +1586,8 @@ def recount(case: Case, flavour: str) -> Values:
         h = Hypothesis(f, None)
         if f.mechanism == settings.SKILL:
             h.measure = skill(problem, design(sample, f.feature), flavour)
+            if f.cap is not None:
+                h.cap = tie(column(sample, f.feature), problem, flavour)
         elif f.mechanism == settings.ECHO:
             ceiling = found.ceilings[settings.ECHO]
             h.measure = echo(
@@ -1556,6 +1618,11 @@ def recount(case: Case, flavour: str) -> Values:
             labels = codes if h.binned else problem.y
             h.observed = float(h.measure(labels[None, :])[0])
             h.active = h.observed > found.ceilings[f.mechanism]
+        if h.cap is not None:
+            h.bounded = (
+                h.observed <= h.cap + settings.TOLERANCE
+                and h.cap <= found.ceilings[f.mechanism]
+            )
         family.append(h)
     draw(
         family,
@@ -1633,7 +1700,10 @@ def conclude(
     for k, h in enumerate(family):
         f = h.finding
         key = f"{f.feature}|{f.mechanism}"
-        if f.mechanism in RECOUNTED:
+        if h.cap is not None:
+            out[f"{key}|cap"], out[f"{key}|p"] = h.cap, ps[k]
+            out[f"{key}|bounded"] = float(h.bounded)
+        elif f.mechanism in RECOUNTED:
             out[f"{key}|statistic"], out[f"{key}|p"] = h.observed, ps[k]
         out[f"{key}|adjusted"] = adjusted[k] if complete[k] else 1.0
         out[f"{key}|significant"] = float(rejected[k])
@@ -1814,7 +1884,12 @@ def findings(case: Case) -> Values:
     out: Values = {}
     for f in case.data["report"].findings:
         key = f"{f.feature}|{f.mechanism}"
-        if f.mechanism in RECOUNTED:
+        if f.cap is not None:
+            # A skill bounded by its ties is not fitted: the product reports
+            # the bound, not a statistic, and claims the fit cannot pass it.
+            out[f"{key}|cap"], out[f"{key}|bounded"] = f.cap, 1.0
+            out[f"{key}|p"] = f.p_value
+        elif f.mechanism in RECOUNTED:
             out[f"{key}|statistic"], out[f"{key}|p"] = f.statistic, f.p_value
         out[f"{key}|adjusted"] = f.adjusted_p
         out[f"{key}|significant"] = float(f.significant)
