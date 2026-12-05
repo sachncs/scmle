@@ -1,0 +1,374 @@
+{
+  "claim": "C6",
+  "code": "c2f57e8095548bccf5d959bf28fd8b854101c18ad6432afb57b15956faf5c0a0",
+  "controls": {
+    "changed configuration": {
+      "caught": true,
+      "expected": "configuration",
+      "failed": [
+        "configuration"
+      ]
+    },
+    "changed data value": {
+      "caught": true,
+      "expected": "data hash",
+      "failed": [
+        "data hash"
+      ]
+    },
+    "manifest edited without signing": {
+      "caught": true,
+      "expected": "integrity",
+      "failed": [
+        "integrity"
+      ]
+    },
+    "pin disagrees with manifest": {
+      "caught": true,
+      "expected": "environment",
+      "failed": [
+        "environment"
+      ]
+    },
+    "signature removed": {
+      "caught": true,
+      "expected": "integrity",
+      "failed": [
+        "integrity"
+      ]
+    },
+    "stored pipeline corrupted": {
+      "caught": true,
+      "expected": "integrity",
+      "failed": [
+        "integrity"
+      ]
+    },
+    "unknown commit": {
+      "caught": true,
+      "expected": "commit",
+      "failed": [
+        "commit"
+      ]
+    }
+  },
+  "local": {
+    "binary": {
+      "bundle": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/binary/runs/run_20261205_001/model",
+      "commit": "9ac054f915ae3e9afd64ff7fa0c9b9bdd2446c08",
+      "differing": [],
+      "gap": {
+        "absolute": 0.0,
+        "relative": 0.0
+      },
+      "identical": true,
+      "members": [
+        "conformal.json",
+        "coverage_report.json",
+        "model_manifest.json",
+        "novelty.joblib",
+        "pipeline.joblib",
+        "reference.json",
+        "schema.json",
+        "signature.json"
+      ],
+      "original": {
+        "accuracy": 0.8666666666666667,
+        "balanced_accuracy": 0.8663324979114453,
+        "f1": 0.873015873015873,
+        "log_loss": 0.2612590297431367,
+        "pr_auc": 0.9681912628544989,
+        "roc_auc": 0.9598997493734336
+      },
+      "pins": 104,
+      "python": "Python 3.14.7 free-threading build (main, Sep 29 2026, 14:50:22) [Clang 22.1.3 ]",
+      "replayed": {
+        "accuracy": 0.8666666666666667,
+        "balanced_accuracy": 0.8663324979114453,
+        "f1": 0.873015873015873,
+        "log_loss": 0.2612590297431367,
+        "pr_auc": 0.9681912628544989,
+        "roc_auc": 0.9598997493734336
+      },
+      "reproduced": true,
+      "seconds": 145.7,
+      "tolerance": 1e-06,
+      "within": true
+    },
+    "interaction": {
+      "bundle": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/interaction/runs/run_20261205_001/model",
+      "commit": "9ac054f915ae3e9afd64ff7fa0c9b9bdd2446c08",
+      "differing": [],
+      "gap": {
+        "absolute": 0.0,
+        "relative": 0.0
+      },
+      "identical": true,
+      "members": [
+        "conformal.json",
+        "coverage_report.json",
+        "model_manifest.json",
+        "novelty.joblib",
+        "pipeline.joblib",
+        "reference.json",
+        "schema.json",
+        "signature.json"
+      ],
+      "original": {
+        "accuracy": 0.85,
+        "balanced_accuracy": 0.8492769744160178,
+        "f1": 0.8571428571428571,
+        "log_loss": 0.4343082532185374,
+        "pr_auc": 0.8182773493133442,
+        "roc_auc": 0.8670745272525028
+      },
+      "pins": 104,
+      "python": "Python 3.14.7 free-threading build (main, Sep 29 2026, 14:50:22) [Clang 22.1.3 ]",
+      "replayed": {
+        "accuracy": 0.85,
+        "balanced_accuracy": 0.8492769744160178,
+        "f1": 0.8571428571428571,
+        "log_loss": 0.4343082532185374,
+        "pr_auc": 0.8182773493133442,
+        "roc_auc": 0.8670745272525028
+      },
+      "reproduced": true,
+      "seconds": 157.1,
+      "tolerance": 1e-06,
+      "within": true
+    },
+    "multiclass": {
+      "bundle": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/multiclass/runs/run_20261205_001/model",
+      "commit": "9ac054f915ae3e9afd64ff7fa0c9b9bdd2446c08",
+      "differing": [],
+      "gap": {
+        "absolute": 0.0,
+        "relative": 0.0
+      },
+      "identical": true,
+      "members": [
+        "conformal.json",
+        "coverage_report.json",
+        "model_manifest.json",
+        "novelty.joblib",
+        "pipeline.joblib",
+        "reference.json",
+        "schema.json",
+        "signature.json"
+      ],
+      "original": {
+        "accuracy": 0.7416666666666667,
+        "balanced_accuracy": 0.7384259259259259,
+        "f1_macro": 0.7441074110255131,
+        "log_loss": 0.6388598548604971
+      },
+      "pins": 104,
+      "python": "Python 3.14.7 free-threading build (main, Sep 29 2026, 14:50:22) [Clang 22.1.3 ]",
+      "replayed": {
+        "accuracy": 0.7416666666666667,
+        "balanced_accuracy": 0.7384259259259259,
+        "f1_macro": 0.7441074110255131,
+        "log_loss": 0.6388598548604971
+      },
+      "reproduced": true,
+      "seconds": 131.5,
+      "tolerance": 1e-06,
+      "within": true
+    },
+    "regression": {
+      "bundle": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/regression/runs/run_20261205_001/model",
+      "commit": "9ac054f915ae3e9afd64ff7fa0c9b9bdd2446c08",
+      "differing": [],
+      "gap": {
+        "absolute": 0.0,
+        "relative": 0.0
+      },
+      "identical": true,
+      "members": [
+        "conformal.json",
+        "coverage_report.json",
+        "cv_plus.joblib",
+        "model_manifest.json",
+        "novelty.joblib",
+        "pipeline.joblib",
+        "quantile.joblib",
+        "reference.json",
+        "schema.json",
+        "signature.json"
+      ],
+      "original": {
+        "mae": 0.7315561729885643,
+        "r2": 0.9260151759343608,
+        "rmse": 0.929535482795817
+      },
+      "pins": 104,
+      "python": "Python 3.14.7 free-threading build (main, Sep 29 2026, 14:50:22) [Clang 22.1.3 ]",
+      "replayed": {
+        "mae": 0.7315561729885643,
+        "r2": 0.9260151759343608,
+        "rmse": 0.929535482795817
+      },
+      "reproduced": true,
+      "seconds": 63.5,
+      "tolerance": 1e-06,
+      "within": true
+    }
+  },
+  "machine": {
+    "machine": "arm64",
+    "platform": "macOS-26.7.4-arm64-arm-64bit-Mach-O",
+    "python": "3.14.7"
+  },
+  "not_measured": [
+    "runs that read an in-memory frame (no file to rehash or retrain from)",
+    "modalities other than tabular files read whole",
+    "system libraries outside the Python environment (OpenMP, BLAS, libc)",
+    "whether a bundle built elsewhere came from a tree with uncommitted changes (the manifest does not record it; the bundles measured here are built only from a clean tree)",
+    "whether the interpreter was a free-threaded build (the manifest records the Python version only)"
+  ],
+  "runner": null,
+  "seconds": 731.3,
+  "tolerance": {
+    "name": "cross_platform_tol",
+    "value": 1e-06
+  },
+  "traced": {
+    "binary": {
+      "bundle": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/binary/runs/run_20261205_001/model",
+      "checks": {
+        "commit": {
+          "present": true,
+          "problems": [],
+          "value": "9ac054f915ae3e9afd64ff7fa0c9b9bdd2446c08",
+          "verified": true
+        },
+        "configuration": {
+          "present": true,
+          "problems": [],
+          "value": "9fbc7830cc2ba19a",
+          "verified": true
+        },
+        "data hash": {
+          "present": true,
+          "problems": [],
+          "value": "517b9b4107e8f8bf",
+          "verified": true
+        },
+        "environment": {
+          "present": true,
+          "problems": [],
+          "value": "105 pins",
+          "verified": true
+        }
+      },
+      "data": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/binary/data.csv",
+      "integrity": [],
+      "run": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/binary/runs/run_20261205_001",
+      "signed": true,
+      "traced": true
+    },
+    "interaction": {
+      "bundle": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/interaction/runs/run_20261205_001/model",
+      "checks": {
+        "commit": {
+          "present": true,
+          "problems": [],
+          "value": "9ac054f915ae3e9afd64ff7fa0c9b9bdd2446c08",
+          "verified": true
+        },
+        "configuration": {
+          "present": true,
+          "problems": [],
+          "value": "9fbc7830cc2ba19a",
+          "verified": true
+        },
+        "data hash": {
+          "present": true,
+          "problems": [],
+          "value": "323bb5e8ea60a37e",
+          "verified": true
+        },
+        "environment": {
+          "present": true,
+          "problems": [],
+          "value": "105 pins",
+          "verified": true
+        }
+      },
+      "data": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/interaction/data.csv",
+      "integrity": [],
+      "run": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/interaction/runs/run_20261205_001",
+      "signed": true,
+      "traced": true
+    },
+    "multiclass": {
+      "bundle": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/multiclass/runs/run_20261205_001/model",
+      "checks": {
+        "commit": {
+          "present": true,
+          "problems": [],
+          "value": "9ac054f915ae3e9afd64ff7fa0c9b9bdd2446c08",
+          "verified": true
+        },
+        "configuration": {
+          "present": true,
+          "problems": [],
+          "value": "9fbc7830cc2ba19a",
+          "verified": true
+        },
+        "data hash": {
+          "present": true,
+          "problems": [],
+          "value": "f4257501b008ee39",
+          "verified": true
+        },
+        "environment": {
+          "present": true,
+          "problems": [],
+          "value": "105 pins",
+          "verified": true
+        }
+      },
+      "data": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/multiclass/data.csv",
+      "integrity": [],
+      "run": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/multiclass/runs/run_20261205_001",
+      "signed": true,
+      "traced": true
+    },
+    "regression": {
+      "bundle": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/regression/runs/run_20261205_001/model",
+      "checks": {
+        "commit": {
+          "present": true,
+          "problems": [],
+          "value": "9ac054f915ae3e9afd64ff7fa0c9b9bdd2446c08",
+          "verified": true
+        },
+        "configuration": {
+          "present": true,
+          "problems": [],
+          "value": "9fbc7830cc2ba19a",
+          "verified": true
+        },
+        "data hash": {
+          "present": true,
+          "problems": [],
+          "value": "1590969821d9bbd8",
+          "verified": true
+        },
+        "environment": {
+          "present": true,
+          "problems": [],
+          "value": "105 pins",
+          "verified": true
+        }
+      },
+      "data": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/regression/data.csv",
+      "integrity": [],
+      "run": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-c6-trace-1umqc6v7/tasks/regression/runs/run_20261205_001",
+      "signed": true,
+      "traced": true
+    }
+  },
+  "version": 1
+}
