@@ -301,7 +301,7 @@ def test_no_refusal_is_validator_reviewed_before_the_split_opens():
 
 
 def test_the_real_tables_are_split_by_custody_and_all_are_run():
-    # Enforces docs/preregistration/c14.md:81-87.
+    # Enforces docs/preregistration/c14.md:81-88.
     assert (trial.BUDGET, refusal.SECONDS) == (30, 3000)
     placed = refusal.splits()
     catalog = roster.catalog()
@@ -312,10 +312,11 @@ def test_the_real_tables_are_split_by_custody_and_all_are_run():
     assert real == {"development": 36, "validation": 59, "acceptance": 59}
     assert found[("simulated", "acceptance")] == 59
     assert refusal.DECIDING == "validation"
-    # The stored run holds outcomes of acceptance tasks, so that split is
-    # not sealed.
+    # The stored run holds no outcome of an acceptance task: that split
+    # stays sealed.
     names = [r["name"] for r in stored("refusal.json")["records"]]
-    assert [n for n in names if placed.get(n) == "acceptance"]
+    assert names
+    assert [n for n in names if placed.get(n) == "acceptance"] == []
 
 
 def history(path):
@@ -340,7 +341,7 @@ def history(path):
 
 
 def test_the_c14_result_before_registration_decides_nothing():
-    # Enforces docs/preregistration/c14.md:93.
+    # Enforces docs/preregistration/c14.md:94.
     earlier = history("benchmarks/evidence/refusal.json")
     real = earlier["counts"]["real"]
     assert (real["refusals"], real["trials"], real["failures"]) == (0, 65, 1)

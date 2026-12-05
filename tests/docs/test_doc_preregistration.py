@@ -107,15 +107,15 @@ def test_holm_counts_the_c14_rows_as_not_rejected():
 def test_the_last_recorded_result_fails_both_rows(stored):
     """Enforces docs/preregistration/c2.md:150-152."""
     recall, blocks = stored["recall"], stored["false_blocks"]
-    assert (recall["hits"], recall["trials"]) == (66, 70)
-    assert round(recall["bound"], 3) == 0.847
+    assert (recall["hits"], recall["trials"]) == (67, 70)
+    assert round(recall["bound"], 3) == 0.867
     assert recall["threshold"] == 0.9
-    assert (blocks["hits"], blocks["trials"]) == (7, 167)
+    assert (blocks["hits"], blocks["trials"]) == (5, 159)
     assert (blocks["outcomes"]["blocked"], blocks["outcomes"]["refused"]) == (
-        2,
-        5,
+        1,
+        4,
     )
-    assert round(blocks["bound"], 3) == 0.088
+    assert round(blocks["bound"], 3) == 0.076
     assert blocks["threshold"] == 0.05
     assert not recall["passed"] and not blocks["passed"]
 
