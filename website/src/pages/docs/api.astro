@@ -38,7 +38,7 @@ if __name__ == "__main__":  # training starts helper processes
     <li><code>Project</code> is the declarative input and policy boundary.</li>
     <li><code>RunResult</code> points to metrics, evidence, and the selected model.</li>
     <li><code>Bundle</code> packages the schema, preprocessing, estimator, provenance, and signature.</li>
-    <li><code>load_model</code> verifies a bundle before it is used for inference; <code>predict</code> loads, verifies and scores in one call.</li>
+    <li><code>load</code> verifies a bundle before it is used for inference; <code>predict</code> loads, verifies and scores in one call.</li>
   </ul>
 
   <h2>Declare the dataset family</h2>
@@ -57,28 +57,29 @@ project = Project(
 
   <h2>Train a non-tabular preparer explicitly</h2>
   <p><code>Modality</code> is the public entry point for typed experimental preparers (<code>scmle.pipeline.kinds.preparers</code>). It accepts the built-in document, text, image, audio, video, graph, geospatial-vector, and raster families and trains their rows on the shared engine under their kind's experimental records, then seals a signed <code>kinds.package</code> and loads it back verified. The preparer owns decoding and representation policy. A caller-defined <code>Bespoke</code> family has no registered kind, so <code>Modality</code> refuses it with <code>UnsupportedError</code>. To load a sealed package later, call <code>kinds.package.Model.load(adapter, directory / "model", key)</code>.</p>
-  <pre><code class="language-python">from scmle.api.project import Modality
+  <pre><code class="language-python">{`from scmle.api.project import Modality
 from scmle.data.modalities.document import Dataset, Sample
 from scmle.pipeline.kinds.preparers.document import Plaintext
 
-adapter = Plaintext(Dataset(tuple(
-    Sample(
-        f"text-{index}",
-        ("long signal " if index % 2 else "short signal ")
-        * ((index % 5) + (12 if index % 2 else 2)),
-        label="long" if index % 2 else "short",
+if __name__ == "__main__":  # training starts helper processes
+    adapter = Plaintext(Dataset(tuple(
+        Sample(
+            f"text-{index}",
+            ("long signal " if index % 2 else "short signal ")
+            * ((index % 5) + (12 if index % 2 else 2)),
+            label="long" if index % 2 else "short",
+        )
+        for index in range(80)
+    )))
+    project = Modality(
+        adapter,
+        key="load-this-from-your-secret-manager",
+        experimental_opt_in=True,
+        directory="runs/text-baseline",
     )
-    for index in range(80)
-)))
-project = Modality(
-    adapter,
-    key="load-this-from-your-secret-manager",
-    experimental_opt_in=True,
-    directory="runs/text-baseline",
-)
-model = project.run()
-print(model.modality)  # text
-print(model.predict(adapter.samples[:2]))</code></pre>
+    model = project.run()
+    print(model.modality)  # text
+    print(model.predict(adapter.samples[:2]))`}</code></pre>
   <p>This surface does not promote the modality to supported production status. The kind's capability records say <code>experimental</code> until decoder ownership, modality-specific fidelity, external serving and fault evidence, and independent review are complete. For verified package inference, load the package with <code>kinds.package.Model.load</code> and the same typed preparer. Do not pass raw bytes to <code>Project</code> and expect a tabular estimator to infer their semantics.</p>
 
   <h2>Use the bounded non-tabular model API</h2>
@@ -87,25 +88,26 @@ print(model.predict(adapter.samples[:2]))</code></pre>
 from scmle.data.modalities.document import Dataset, Sample
 from scmle.pipeline.kinds.preparers.document import Plaintext
 
-adapter = Plaintext(Dataset(tuple(
-    Sample(
-        f"text-{index}",
-        ("long signal " if index % 2 else "short signal ")
-        * ((index % 5) + (12 if index % 2 else 2)),
-        label="long" if index % 2 else "short",
+if __name__ == "__main__":  # training starts helper processes
+    adapter = Plaintext(Dataset(tuple(
+        Sample(
+            f"text-{index}",
+            ("long signal " if index % 2 else "short signal ")
+            * ((index % 5) + (12 if index % 2 else 2)),
+            label="long" if index % 2 else "short",
+        )
+        for index in range(80)
+    )))
+    project = Modeler(
+        adapter,
+        key="load-this-from-your-secret-manager",
+        experimental_opt_in=True,
+        directory="runs/text-bounded-baseline",
     )
-    for index in range(80)
-)))
-project = Modeler(
-    adapter,
-    key="load-this-from-your-secret-manager",
-    experimental_opt_in=True,
-    directory="runs/text-bounded-baseline",
-)
-result = project.run()
-assert result.health()["support_status"] == "experimental"
-print(result.capability.representation)
-print(result.predict(adapter.samples[:2]))`}</code></pre>
+    result = project.run()
+    assert result.health()["support_status"] == "experimental"
+    print(result.capability.representation)
+    print(result.predict(adapter.samples[:2]))`}</code></pre>
   <p>The explicit opt-in is required because these are bounded, production-oriented artifacts—not supported production capabilities. The result verifies the signed package, preserves the exact feature schema and dataset identity, and exposes prediction health. Custom adapter subclasses and curation-only extension adapters fail before fitting.</p>
 
   <h2>Bring a new dataset family</h2>
@@ -155,15 +157,15 @@ connector = Lakehouse(
     schema_reader=read_schema,
     batch_reader=read_batch,
 )
-batch = connector.read_rows(limit=10_000)
-next_batch = connector.read_rows(batch.checkpoint, limit=10_000)`}</code></pre>
+batch = connector.read(limit=10_000)
+next_batch = connector.read(batch.checkpoint, limit=10_000)`}</code></pre>
   <p>Implement the callbacks around the engine you operate—DuckDB, Spark, BigQuery, Snowflake, or another system—and keep its authentication, query planning, and transport evidence in the run record.</p>
 
   <h2>Curation is a release input</h2>
   <p>Curated media reports include duplicate-content label conflicts as blocking risk evidence. That is intentionally stricter than merely counting labels: two source files can be different files but the same underlying image, audio bytes, or video bytes. Image curation also blocks sensitive EXIF metadata until a privacy reviewer records a disposition.</p>
 
   <h2>What is safe to depend on</h2>
-  <p>The supported top-level exports are <code>Project</code>, <code>Modality</code>, <code>Modeler</code>, <code>Predictor</code>, <code>Predictor</code>, <code>modality.Service</code>, <code>Decoder</code>, <code>RunResult</code>, <code>Bundle</code>, <code>load_model</code>, <code>predict</code>, <code>custom.register</code>, <code>custom.unregister</code>, and <code>metrics.register</code>. Internal modules under <code>scmle.pipeline</code>, <code>scmle.data</code>, and <code>scmle.models</code> may change until promoted into a documented contract.</p>
+  <p>The supported top-level exports are <code>Project</code>, <code>Modality</code>, <code>Modeler</code>, <code>Predictor</code>, <code>Predictor</code>, <code>modality.Service</code>, <code>Decoder</code>, <code>RunResult</code>, <code>Bundle</code>, <code>load</code>, <code>predict</code>, <code>custom.register</code>, <code>custom.unregister</code>, and <code>metrics.register</code>. Internal modules under <code>scmle.pipeline</code>, <code>scmle.data</code>, and <code>scmle.models</code> may change until promoted into a documented contract.</p>
 
   <h2>Experimental document baseline</h2>
   <p>Documents have a deliberately bounded library path for exploration. It curates labelled samples before fitting, evaluates a TF-IDF/logistic baseline on a held-out split, exposes linear global/local term evidence and bounded raw-text term ablation, and writes an atomic package whose manifest verifies both the payload and model digests.</p>
@@ -204,10 +206,10 @@ sample = reader.load("policy.txt", document_id="policy-2026")
 curation = Dataset((sample,)).curate()
 explanation = model.spotlight(sample)
 
-assert curation.source_traceability_coverage == 1.0
+assert curation.traceability == 1.0
 citation = explanation.to_dict()["citations"][0]
-assert citation["digests"]["source"] == sample.source_digest`}</code></pre>
-  <p>Layout, OCR, and table extraction stay an explicit dependency boundary. Supply a <code>layout_reader</code> callback when you own a parser; it receives the raw bytes, document ID, and resolved format. The reader validates the returned <code>Layout</code>, rejects malformed extraction results, and fails closed when the optional parser is unavailable.</p>
+assert citation["digests"]["source"] == sample.digest`}</code></pre>
+  <p>Layout, OCR, and table extraction stay an explicit dependency boundary. Supply a <code>reader</code> callback when you own a parser; it receives the raw bytes, document ID, and resolved format. The reader validates the returned <code>Layout</code>, rejects malformed extraction results, and fails closed when the optional parser is unavailable.</p>
   <pre><code class="language-python">{`from pathlib import Path
 
 from scmle.data.modalities.document import Element, Layout, Reader
@@ -219,7 +221,7 @@ def extract_layout(raw_bytes, document_id, document_format):
     return Layout(
         source=document_id,
         provider="first-line",
-        provider_version="1",
+        version="1",
         elements=(Element("heading", 0, len(heading), 1),),
     )
 
@@ -227,7 +229,7 @@ def extract_layout(raw_bytes, document_id, document_format):
 Path("policy.txt").write_text(
     "Refund policy\\nRefunds are paid within 30 days.\\n", encoding="utf-8"
 )
-reader = Reader(layout_reader=extract_layout)
+reader = Reader(reader=extract_layout)
 sample = reader.load("policy.txt", document_id="policy-2026")
 print(sample.layout)`}</code></pre>
   <p>OCR, layout, tables, signed <code>Bundle</code> integration, HTTP serving, and release-grade document evidence are still outside this experimental boundary. A source-backed locator proves where the decoded span came from; it does not prove that a generated answer is semantically grounded in that span.</p>
@@ -244,10 +246,10 @@ Image.new("RGB", (32, 32), (220, 30, 30)).save("red.png")
 Image.new("RGB", (32, 32), (30, 30, 220)).save("blue.png")
 
 train = Dataset((
-    Sample.from_path("red.png", label="red"),
-    Sample.from_path("blue.png", label="blue"),
+    Sample.load("red.png", label="red"),
+    Sample.load("blue.png", label="blue"),
 ))
-model = Classifier(Config(target_size=(16, 16))).fit(train)
+model = Classifier(Config(size=(16, 16))).fit(train)
 prediction = model.predict(train)
 explanation = model.spotlight(train.samples[0])
 occlusion = model.occlude(
@@ -256,7 +258,7 @@ occlusion = model.occlude(
 artifact = model.save("artifacts/image-model")
 restored = Classifier.load(artifact.path, trusted=True)`}</code></pre>
   <p>The occlusion report replaces transformed pixels with a zero-valued black baseline and reports the predicted-class score change for each region. It is perturbation evidence, not raw-image saliency or object localization. This is an experimental library path, not a supported image capability. It does not claim saliency fidelity, localization, OCR, signed <code>Bundle</code> integration, HTTP serving, or full release recovery evidence.</p>
-  <p><code>Dataset.near_duplicate_groups()</code> computes a bounded quantized-luminance signature for likely visually similar samples. This is review evidence, not a semantic similarity model. If a caller creates a transformed sample, <code>Augmentation</code> records the parent source, operation, parameters, and tool; that provenance is included in dataset identity and curation.</p>
+  <p><code>Dataset.group()</code> computes a bounded quantized-luminance signature for likely visually similar samples. This is review evidence, not a semantic similarity model. If a caller creates a transformed sample, <code>Augmentation</code> records the parent source, operation, parameters, and tool; that provenance is included in dataset identity and curation.</p>
   <pre><code class="language-python">{`import io
 
 from PIL import Image, ImageOps
@@ -269,12 +271,12 @@ flipped = io.BytesIO()
 ImageOps.mirror(picture).save(flipped, format="PNG")
 transformed_bytes = flipped.getvalue()
 
-original = Sample.from_path("original.png")
-augmented = Sample.from_bytes(
+original = Sample.load("original.png")
+augmented = Sample.parse(
     transformed_bytes,
     source="augmented.png",
     augmentation=Augmentation(
-        parent_source="original.png",
+        source="original.png",
         operation="horizontal_flip",
         parameters={"axis": "x"},
         tool="transformer/1",
@@ -286,7 +288,7 @@ print(dataset.curate().profile["augmentation"])`}</code></pre>
   <p>Near-duplicate findings should be reviewed before splitting. The framework does not infer augmentation from pixels, repair missing lineage, or claim object identity, localization, or saliency.</p>
 
   <h2>Image metadata review</h2>
-  <p><code>Sample.from_bytes()</code> keeps source bytes and records EXIF tags as lineage evidence. Use the curation report to find metadata that can identify a person, device, location, or capture event.</p>
+  <p><code>Sample.parse()</code> keeps source bytes and records EXIF tags as lineage evidence. Use the curation report to find metadata that can identify a person, device, location, or capture event.</p>
   <pre><code class="language-python">{`from PIL import Image
 
 from scmle.data.modalities.image import Dataset, Sample
@@ -296,11 +298,11 @@ exif[0x010F] = "Acme"  # camera make
 exif[0x0110] = "FieldCam 2"  # camera model
 Image.new("RGB", (32, 32), (90, 120, 60)).save("field-photo.jpg", exif=exif)
 
-sample = Sample.from_path("field-photo.jpg")
-print(sample.exif_tags)
-print(sample.sensitive_metadata)
+sample = Sample.load("field-photo.jpg")
+print(sample.tags)
+print(sample.metadata)
 report = Dataset((sample,)).curate()
-assert report.release_ready is False if sample.sensitive_metadata else True`}</code></pre>
+assert report.release is False if sample.metadata else True`}</code></pre>
   <p>The framework does not silently strip metadata because redaction is a data-governance decision. The blocking finding must be resolved by an approved redaction or documented privacy exception before the asset is used in a release workflow.</p>
 
   <h2>Experimental audio feature preparation</h2>
@@ -318,15 +320,15 @@ with wave.open(recording, "wb") as writer:
     writer.writeframes(bytes(2 * 8_000))  # one second of silence
 wav_bytes = recording.getvalue()
 
-clip = Sample.from_bytes(
+clip = Sample.decode(
     wav_bytes, source="clip.wav", group_id="speaker-17"
 )
 dataset = Dataset((clip,))
-features = dataset.prepare_features(max_frames=100_000)
+features = dataset.prepare(max_frames=100_000)
 split = dataset.split(test_fraction=0)
-print(features.feature_names)
-print(features.to_numpy())
-print(features.frames_truncated)</code></pre>
+print(features.names)
+print(features.materialize())
+print(features.truncated)</code></pre>
   <p>For non-WAV inputs, provide an explicit codec probe for ingestion and a versioned decoder adapter before requesting signal features. The experimental lifecycle can also record bounded time-window occlusion and deterministic additive-noise score probes at declared signal-to-noise ratios. Those probes expose reproducible score changes and clipping, but they do not claim spectrogram quality, perceptual speech quality, transcript semantics, speaker leakage control, causal attribution, audio modelling, serving, or release evidence.</p>
 
   <h2>Experimental video metadata features</h2>
@@ -336,16 +338,16 @@ print(features.frames_truncated)</code></pre>
 # The bytes, and what your audited probe reported about them.
 encoded = bytes(range(64))
 metadata = Metadata("mp4", 32, 24, 120, 30.0, "h264")
-clip = Sample.from_bytes(encoded, metadata, source="clip.mp4")
+clip = Sample.decode(encoded, metadata, source="clip.mp4")
 features = Dataset((clip,)).numerize()
-print(features.feature_names)
-print(features.to_numpy())</code></pre>
+print(features.names)
+print(features.materialize())</code></pre>
   <pre><code class="language-python">import numpy
 
 from scmle.data.modalities.video import Dataset, Metadata, Sample
 
 metadata = Metadata("mp4", 32, 24, 120, 30.0, "h264")
-clip = Sample.from_bytes(bytes(range(64)), metadata, source="clip.mp4")
+clip = Sample.decode(bytes(range(64)), metadata, source="clip.mp4")
 
 
 def decode_frame(encoded_bytes, frame_index):
@@ -356,13 +358,13 @@ def decode_frame(encoded_bytes, frame_index):
 temporal = Dataset((clip,)).summarize(
     decode_frame, max_frames=8, max_frame_pixels=1_000_000
 )
-print(temporal.sampled_frame_indices)</code></pre>
+print(temporal.frames)</code></pre>
   <p><code>summarize</code> selects evenly spaced frames, records their indices, computes bounded pixel statistics, and rejects oversized, malformed, or non-finite decoder output. The lifecycle can use the same explicit decoder to emit frame-statistics occlusion evidence. This is not raw saliency, motion attribution, synchronization proof, or a production video model; those require a versioned decoder policy, temporal leakage review, independent evaluation, serving, and recovery evidence. Use <code>group_id</code> for subject, session, camera, or other identity-aware splits; without it, the source is the only safe grouping unit.</p>
   <h2>Video temporal boundaries</h2>
-  <p>A video clip may have an observation time independent of its encoded container timestamp. Pass a timezone-aware ISO-8601 value or <code>datetime</code> to <code>Sample.from_bytes</code>. The sample stores the canonical UTC value and binds it into the dataset identity. <code>Dataset.curate()</code> reports absent, mixed, or complete temporal coverage; <code>cutover</code> fails closed unless every clip is timed. To make the experimental lifecycle use this policy, pass the same cutoff as <code>Footage(temporal_cutoff=...)</code>; otherwise the adapter retains its explicit group-aware split.</p>
+  <p>A video clip may have an observation time independent of its encoded container timestamp. Pass a timezone-aware ISO-8601 value or <code>datetime</code> to <code>Sample.decode</code>. The sample stores the canonical UTC value and binds it into the dataset identity. <code>Dataset.curate()</code> reports absent, mixed, or complete temporal coverage; <code>cutover</code> fails closed unless every clip is timed. To make the experimental lifecycle use this policy, pass the same cutoff as <code>Footage(temporal_cutoff=...)</code>; otherwise the adapter retains its explicit group-aware split.</p>
   <pre><code class="language-python">{`from scmle.data.modalities.video import Dataset, Metadata, Sample
 
-clip = Sample.from_bytes(
+clip = Sample.decode(
     bytes(range(64)),
     Metadata("mp4", 32, 24, 120, 30.0, "h264"),
     source="clip.mp4",
@@ -402,7 +404,7 @@ from pathlib import Path
 from scmle.data.modalities.geospatial import Dataset
 
 document = json.loads(Path("places.geojson").read_text(encoding="utf-8"))
-places = Dataset.from_geojson(document, crs="EPSG:3857")
+places = Dataset.parse(document, crs="EPSG:3857")
 
 split = places.tile(
     block_size=1_000,
@@ -418,11 +420,11 @@ from pathlib import Path
 from scmle.data.modalities.geospatial import Dataset
 
 document = json.loads(Path("places.geojson").read_text(encoding="utf-8"))
-places = Dataset.from_geojson(document, crs="EPSG:3857")
+places = Dataset.parse(document, crs="EPSG:3857")
 
-features = places.prepare_features()
-print(features.feature_names)
-print(features.to_numpy())</code></pre>
+features = places.prepare()
+print(features.names)
+print(features.materialize())</code></pre>
   <p>Feature preparation refuses a missing CRS and preserves the source coordinate units. A bounded join can be made explicit when both datasets share a CRS:</p>
   <pre><code class="language-python">{`import json
 from pathlib import Path
@@ -430,13 +432,13 @@ from pathlib import Path
 from scmle.data.modalities.geospatial import Dataset, Placemark
 
 document = json.loads(Path("places.geojson").read_text(encoding="utf-8"))
-places = Dataset.from_geojson(document, crs="EPSG:3857")
+places = Dataset.parse(document, crs="EPSG:3857")
 
 square = [[0, 0], [1_000, 0], [1_000, 1_000], [0, 1_000], [0, 0]]
 boundaries = Dataset(
     features=(
         Placemark(
-            feature_id="district-1",
+            identifier="district-1",
             geometry={"type": "Polygon", "coordinates": [square]},
         ),
     ),
@@ -451,7 +453,7 @@ def intersects_v1(site, district):
     return max(xs) >= x >= min(xs) and max(ys) >= y >= min(ys)
 
 
-join = places.spatial_join(
+join = places.join(
     boundaries,
     predicate=intersects_v1,
     predicate_name="intersects/v1",
@@ -467,7 +469,7 @@ from pathlib import Path
 from scmle.data.modalities.geospatial import Dataset
 
 document = json.loads(Path("places.geojson").read_text(encoding="utf-8"))
-places = Dataset.from_geojson(document, crs="EPSG:3857")
+places = Dataset.parse(document, crs="EPSG:3857")
 
 RADIUS = 6_378_137.0  # the sphere of EPSG:3857, in metres
 

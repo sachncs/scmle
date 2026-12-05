@@ -160,7 +160,7 @@ def test_audio_transcript_confidence_and_timing_fail_closed():
 def test_audio_curation_blocks_conflicting_duplicate_labels():
     """Duplicate audio bytes cannot silently carry incompatible labels.
 
-    Also enforces website/src/pages/docs/api.astro:163.
+    Also enforces website/src/pages/docs/api.astro:165.
     """
     dataset = audio.Dataset(
         (
@@ -308,8 +308,8 @@ def test_video_curation_hash_matches_source_order_identity():
 def test_video_temporal_split_normalizes_time_and_records_coverage():
     """Observation times support UTC-safe future evaluation evidence.
 
-    Also enforces website/src/pages/docs/api.astro:362.
-    Also enforces website/src/pages/docs/data.astro:283.
+    Also enforces website/src/pages/docs/api.astro:364.
+    Also enforces website/src/pages/docs/data.astro:282.
     Also enforces website/src/pages/docs/modalities.astro:42.
     """
     metadata = video.Metadata("mp4", 2, 2, 1, 1.0, "h264")
@@ -344,9 +344,9 @@ def test_video_temporal_split_normalizes_time_and_records_coverage():
 def test_video_temporal_state_fails_closed_when_incomplete():
     """Missing observation times remain explicit before temporal splitting.
 
-    Also enforces website/src/pages/docs/api.astro:362.
-    Also enforces website/src/pages/docs/data.astro:283.
-    Also enforces website/src/pages/docs/data.astro:362.
+    Also enforces website/src/pages/docs/api.astro:364.
+    Also enforces website/src/pages/docs/data.astro:282.
+    Also enforces website/src/pages/docs/data.astro:361.
     """
     metadata = video.Metadata("mp4", 2, 2, 1, 1.0, "h264")
     dataset = video.Dataset(
@@ -449,7 +449,7 @@ def test_video_curation_surfaces_encoding_and_dimension_drift():
 def test_video_curation_blocks_conflicting_duplicate_labels():
     """Duplicate video bytes cannot silently carry incompatible labels.
 
-    Also enforces website/src/pages/docs/api.astro:163.
+    Also enforces website/src/pages/docs/api.astro:165.
     """
     metadata = video.Metadata("mp4", 2, 2, 1, 1.0, "h264")
     dataset = video.Dataset(
@@ -475,8 +475,8 @@ def test_video_curation_blocks_conflicting_duplicate_labels():
 def test_video_metadata_features_are_numeric_and_decoder_free():
     """Video preparation is explicit metadata evidence, not frame sampling.
 
-    Also enforces website/src/pages/docs/data.astro:283.
-    Also enforces website/src/pages/docs/data.astro:361.
+    Also enforces website/src/pages/docs/data.astro:282.
+    Also enforces website/src/pages/docs/data.astro:360.
     """
     metadata = video.Metadata("mp4", 1920, 1080, 60, 30.0, "h264", 1)
     sample = video.Sample.decode(b"video-bytes", metadata, source="sample.mp4")
@@ -538,7 +538,7 @@ def test_video_frame_features_use_a_bounded_explicit_decoder():
 def test_video_frame_features_reject_oversized_decoded_frames():
     """A decoder cannot bypass the configured per-frame resource budget.
 
-    Also enforces website/src/pages/docs/api.astro:360.
+    Also enforces website/src/pages/docs/api.astro:362.
     """
     metadata = video.Metadata("mp4", 4, 4, 1, 1.0, "h264")
     sample = video.Sample.decode(b"video-bytes", metadata, source="sample.mp4")
@@ -616,8 +616,8 @@ def test_geospatial_feature_collection_preserves_bounds_and_crs():
 def test_geospatial_identity_binds_crs_and_ignores_feature_order():
     """Equivalent features share identity only when their CRS also matches.
 
-    Also enforces website/src/pages/docs/api.astro:491.
-    Also enforces website/src/pages/docs/data.astro:280.
+    Also enforces website/src/pages/docs/api.astro:493.
+    Also enforces website/src/pages/docs/data.astro:279.
     """
     first_feature = geospatial.Placemark(
         "first", {"type": "Point", "coordinates": [0, 0]}
@@ -643,7 +643,7 @@ def test_geospatial_identity_binds_crs_and_ignores_feature_order():
 def test_geospatial_identity_binds_labels_and_properties():
     """Feature metadata changes produce a new immutable dataset identity.
 
-    Also enforces website/src/pages/docs/data.astro:280.
+    Also enforces website/src/pages/docs/data.astro:279.
     """
     geometry = {"type": "Point", "coordinates": [0, 0]}
     baseline = geospatial.Dataset(
@@ -677,7 +677,7 @@ def test_geospatial_spatial_join_records_bounded_same_crs_evidence():
     """A caller predicate produces deterministic, hash-bound join evidence.
 
     Also enforces website/src/pages/docs/capabilities.astro:22.
-    Also enforces website/src/pages/docs/data.astro:356.
+    Also enforces website/src/pages/docs/data.astro:355.
     """
     left = geospatial.Dataset(
         (
@@ -722,8 +722,8 @@ def test_geospatial_spatial_join_records_bounded_same_crs_evidence():
 def test_geospatial_spatial_join_rejects_crs_mismatch_and_unbounded_work():
     """Joins fail closed instead of comparing incompatible or huge inputs.
 
-    Also enforces website/src/pages/docs/data.astro:351.
-    Also enforces website/src/pages/docs/data.astro:356.
+    Also enforces website/src/pages/docs/data.astro:350.
+    Also enforces website/src/pages/docs/data.astro:355.
     """
     feature = geospatial.Placemark(
         "feature", {"type": "Point", "coordinates": [0, 0]}
@@ -772,9 +772,9 @@ def test_geospatial_spatial_join_rejects_invalid_predicate_output():
 def test_geospatial_reprojection_records_source_and_target_identity():
     """An explicit transformer preserves metadata and binds both snapshots.
 
-    Also enforces website/src/pages/docs/api.astro:490.
+    Also enforces website/src/pages/docs/api.astro:492.
     Also enforces website/src/pages/docs/capabilities.astro:22.
-    Also enforces website/src/pages/docs/data.astro:356.
+    Also enforces website/src/pages/docs/data.astro:355.
     """
     observation_time = datetime(2026, 1, 1, tzinfo=UTC)
     dataset = geospatial.Dataset(
@@ -822,8 +822,8 @@ def test_geospatial_reprojection_records_source_and_target_identity():
 def test_geospatial_reprojection_rejects_metadata_changes():
     """A transformer cannot silently alter labels or feature ownership.
 
-    Also enforces website/src/pages/docs/api.astro:490.
-    Also enforces website/src/pages/docs/data.astro:356.
+    Also enforces website/src/pages/docs/api.astro:492.
+    Also enforces website/src/pages/docs/data.astro:355.
     """
     feature = geospatial.Placemark(
         "feature",
@@ -852,7 +852,7 @@ def test_geospatial_reprojection_rejects_metadata_changes():
 def test_geospatial_rejects_invalid_geometry():
     """Malformed geometry is rejected before it reaches feature preparation.
 
-    Also enforces website/src/pages/docs/data.astro:351.
+    Also enforces website/src/pages/docs/data.astro:350.
     Also enforces website/src/pages/docs/extensions.astro:202.
     """
     with pytest.raises(geospatial.GeometryError):
@@ -958,9 +958,9 @@ def test_spatial_autocorrelation_rejects_non_numeric_and_constant_values():
 def test_geospatial_spatial_split_keeps_blocks_together():
     """Spatial blocks remain isolated across train and evaluation data.
 
-    Also enforces website/src/pages/docs/api.astro:378.
+    Also enforces website/src/pages/docs/api.astro:380.
     Also enforces website/src/pages/docs/capabilities.astro:22.
-    Also enforces website/src/pages/docs/data.astro:355.
+    Also enforces website/src/pages/docs/data.astro:354.
     """
     features = tuple(
         geospatial.Placemark(
@@ -989,9 +989,9 @@ def test_geospatial_spatial_split_keeps_blocks_together():
 def test_geospatial_boundary_leakage_reports_conservative_envelope_crossings():
     """Bounds crossing blocks are surfaced before centroid-based splitting.
 
-    Also enforces website/src/pages/docs/api.astro:414.
+    Also enforces website/src/pages/docs/api.astro:416.
     Also enforces website/src/pages/docs/capabilities.astro:22.
-    Also enforces website/src/pages/docs/data.astro:284.
+    Also enforces website/src/pages/docs/data.astro:283.
     Also enforces website/src/pages/docs/modalities.astro:63.
     """
     dataset = geospatial.Dataset(
@@ -1079,7 +1079,7 @@ def test_geospatial_temporal_state_fails_closed_when_incomplete():
 def test_geospatial_feature_preparation_preserves_crs_units():
     """Geometry envelopes are prepared only after CRS provenance exists.
 
-    Also enforces website/src/pages/docs/api.astro:426.
+    Also enforces website/src/pages/docs/api.astro:428.
     """
     dataset = geospatial.Dataset(
         (
@@ -1140,8 +1140,8 @@ def test_geospatial_raw_axis_mask_rejects_invalid_axis():
 def test_geospatial_feature_preparation_rejects_missing_crs():
     """Coordinates cannot become model features without a reference CRS.
 
-    Also enforces website/src/pages/docs/api.astro:426.
-    Also enforces website/src/pages/docs/data.astro:351.
+    Also enforces website/src/pages/docs/api.astro:428.
+    Also enforces website/src/pages/docs/data.astro:350.
     """
     dataset = geospatial.Dataset(
         (

@@ -250,7 +250,7 @@ def test_curation_reports_mixed_label_state():
 def test_curation_blocks_conflicting_duplicate_labels():
     """Duplicate pixels cannot silently carry incompatible labels.
 
-    Also enforces website/src/pages/docs/api.astro:163.
+    Also enforces website/src/pages/docs/api.astro:165.
     """
     payload = png_bytes((10, 20, 30))
     report = image.Dataset(
@@ -271,10 +271,10 @@ def test_curation_blocks_conflicting_duplicate_labels():
 def test_curation_blocks_sensitive_exif_metadata():
     """GPS and author metadata require an explicit privacy disposition.
 
-    Also enforces website/src/pages/docs/api.astro:163.
-    Also enforces website/src/pages/docs/api.astro:304.
-    Also enforces website/src/pages/docs/data.astro:280.
-    Also enforces website/src/pages/docs/data.astro:364.
+    Also enforces website/src/pages/docs/api.astro:165.
+    Also enforces website/src/pages/docs/api.astro:306.
+    Also enforces website/src/pages/docs/data.astro:279.
+    Also enforces website/src/pages/docs/data.astro:363.
     """
     canvas = Image.new("RGB", (4, 3), (10, 20, 30))
     exif = Image.Exif()

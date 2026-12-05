@@ -99,7 +99,7 @@ def test_plain_text_reader_infers_path_format(tmp_path):
 def test_reader_accepts_an_explicit_layout_extractor_contract():
     """Optional layout extraction receives raw bytes and format identity.
 
-    Also enforces website/src/pages/docs/api.astro:210.
+    Also enforces website/src/pages/docs/api.astro:212.
     """
     observed: dict[str, object] = {}
 
@@ -160,7 +160,7 @@ def test_reader_accepts_an_explicit_layout_extractor_contract():
 def test_layout_extractor_failures_are_structured(reader, expected_error, code):
     """Optional extraction failures never become silent metadata loss.
 
-    Also enforces website/src/pages/docs/api.astro:210.
+    Also enforces website/src/pages/docs/api.astro:212.
     """
     with pytest.raises(expected_error) as caught:
         reader.load(b"content", document_id="doc-1")
@@ -370,7 +370,7 @@ def test_shifted_fixture_splits_by_document_id_without_leakage(shifted_dataset):
 def test_pdf_without_optional_reader_has_structured_dependency_error():
     """PDF support fails explicitly when the optional reader is absent.
 
-    Also enforces website/src/pages/docs/api.astro:210.
+    Also enforces website/src/pages/docs/api.astro:212.
     """
     with pytest.raises(document.DependencyError) as caught:
         document.Reader().load(
@@ -443,7 +443,7 @@ def test_curation_reports_composition_duplicates_and_bounded_profiles(
 def test_curation_blocks_identical_content_with_conflicting_labels():
     """Duplicate content with different labels is a supervised-data risk.
 
-    Also enforces website/src/pages/docs/api.astro:163.
+    Also enforces website/src/pages/docs/api.astro:165.
     """
     dataset = document.Dataset(
         (
