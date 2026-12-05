@@ -53,8 +53,8 @@ from scmle.artifacts.bundle.model import Bundle
 bundle = sorted(glob.glob("runs/run_*/model"))[-1]
 current_key = os.environ["SCMLE_SIGNING_KEY"]
 new_key = secrets.token_hex(32)
-Bundle.rotate_signing_key(bundle, current_key, new_key)
-Bundle.rotate_signing_key(bundle, new_key, current_key)  # and back, for the examples below`}</code></pre>
+Bundle.rotate(bundle, current_key, new_key)
+Bundle.rotate(bundle, new_key, current_key)  # and back, for the examples below`}</code></pre>
 
   <h2>Read the release controls</h2>
   <p>A packaged run includes <code>provenance.json</code> for dataset, model, software, and environment identity; <code>sbom.json</code> for the deterministic CycloneDX component inventory; <code>release_attestation.json</code> for the canonical HMAC binding across those records; and <code>fault_injection_plan.json</code> for the release-blocking recovery scenarios. Set <code>SCMLE_SIGNING_KEY</code> in the release environment. The release evaluator verifies the attestation and blocks unsigned or tampered evidence. <code>Harness</code> persists digest-bound scenario artifacts, while <code>Executor</code> supplies bounded local execution evidence. External transport, container, and kernel-resource injectors remain a separate release requirement.</p>
@@ -83,14 +83,14 @@ metrics = [
 ]
 target = Slo(
     name="prediction-latency",
-    metric_name="p95_latency_ms",
+    metric="p95_latency_ms",
     kind=Indicator.LATENCY,
     maximum=250.0,
-    window_days=7,
-    minimum_samples=30,
+    window=7,
+    samples=30,
     owner="ml-on-call",
     runbook="https://runbooks.example/prediction-latency",
-    alert_route="on-call",
+    route="on-call",
 )
 evaluation = slo.evaluate(target, metrics, observed_at=now)
 
@@ -103,7 +103,7 @@ if __name__ == "__main__":
   <pre><code class="language-python">{`from scmle.monitoring.alerts import Alert, Dispatcher, Jsonl
 from slo_check import evaluation, now
 
-alert = Alert.from_evidence(
+alert = Alert.assemble(
     route="on-call",
     severity="high",
     title="prediction latency SLO breached",
@@ -142,7 +142,7 @@ workflow.resolve(
     resolution="rolled back and replayed the affected window",
     evidence_digest="sha256:" + "0" * 64,  # the digest of your recovery evidence
 )
-print(workflow.read_events()[-1])`}</code></pre>
+print(workflow.read()[-1])`}</code></pre>
   <p>Then run the three:</p>
   <pre><code class="language-bash">python slo_check.py
 python alert.py
@@ -265,33 +265,35 @@ class Documents(Decoder):
         return {"required": ["samples"], "sample_fields": ["document_id", "content"]}
 
 
-samples = tuple(
-    document.Sample(
-        identifier=f"document-{index}",
-        content=("alpha " if index % 2 else "beta ")
-        * ((index % 5) + (12 if index % 2 else 2)),
-        label="alpha" if index % 2 else "beta",
+if __name__ == "__main__":
+    # Training starts helper processes, so the script keeps its work here.
+    samples = tuple(
+        document.Sample(
+            identifier=f"document-{index}",
+            content=("alpha " if index % 2 else "beta ")
+            * ((index % 5) + (12 if index % 2 else 2)),
+            label="alpha" if index % 2 else "beta",
+        )
+        for index in range(80)
     )
-    for index in range(80)
-)
-reference = Document(document.Dataset(samples))
-predictor = Modality(
-    reference, "serving-key", experimental_opt_in=True, directory="package"
-).run()
-decoder = Documents()
+    reference = Document(document.Dataset(samples))
+    predictor = Modality(
+        reference, "serving-key", experimental_opt_in=True, directory="package"
+    ).run()
+    decoder = Documents()
 
-server = Service(
-    predictor,
-    decoder,
-    payload=16 * 1024 * 1024,
-    batch=10_000,
-)
-server.start()
-try:
-    with urllib.request.urlopen(f"{server.address}/health") as response:
-        print(json.loads(response.read()))
-finally:
-    server.stop()`}</code></pre>
+    server = Service(
+        predictor,
+        decoder,
+        payload=16 * 1024 * 1024,
+        batch=10_000,
+    )
+    server.start()
+    try:
+        with urllib.request.urlopen(f"{server.address}/health") as response:
+            print(json.loads(response.read()))
+    finally:
+        server.stop()`}</code></pre>
   <p><code>/health</code> reports the verified package and modality identity; <code>/schema</code> reports the decoder contract; <code>/predict</code> accepts <code>&#123;&quot;samples&quot;: ...&#125;</code>. This is not an implicit codec registry and it does not provide authentication or distributed serving by itself.</p>
   <div class="callout"><p><strong>Release rehearsal:</strong> before promotion, replay a known input, verify the signed bundle, confirm the serving schema, exercise resume from a checkpoint, inspect monitoring output, and record who reviewed the evidence. A green training run is not by itself a release decision.</p></div>
 </DocsLayout>

@@ -26,7 +26,7 @@ def clustered():
 
 
 def test_nearby_features_share_a_block_and_a_partition():
-    # Enforces website/src/pages/docs/data.astro:284.
+    # Enforces website/src/pages/docs/data.astro:283.
     # Enforces website/src/pages/docs/modalities.astro:42.
     dataset = geospatial.Dataset(clustered(), crs="EPSG:3857")
     for seed in SEEDS:

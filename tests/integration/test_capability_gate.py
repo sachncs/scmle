@@ -191,7 +191,7 @@ def test_extension_only_foundation_adapter_cannot_break_auto_planning(
 def test_unimplemented_contract_dimensions_are_not_promoted():
     """Missing modality, uncertainty, and explanation paths fail closed.
 
-    Also enforces website/src/pages/docs/capabilities.astro:134.
+    Also enforces website/src/pages/docs/capabilities.astro:137.
     Also enforces website/src/pages/docs/evidence.astro:32.
     """
     registry = roster.enrol()

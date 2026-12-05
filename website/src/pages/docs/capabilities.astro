@@ -43,7 +43,7 @@ assert family.modalities == (Modality.TABULAR,)
 requested_capability = Coordinate(
     modality=Modality.TABULAR,
     task=Task.BINARY,
-    model_family="jepa",
+    family="jepa",
     evaluation=Evaluation.CALIBRATED,
     uncertainty=Uncertainty.CALIBRATED_PROBABILITY,
     fairness=Fairness.GROUP_REPORT,
@@ -51,7 +51,7 @@ requested_capability = Coordinate(
     inference=Inference.LIBRARY,
 )
 runtime_facts = Environment(
-    available_extras=frozenset({"deeplearning"}), cpu_cores=4, memory_gb=8.0
+    extras=frozenset({"deeplearning"}), cores=4, memory=8.0
 )
 
 # Missing complete declarations fail before training with diagnostics.
@@ -81,17 +81,6 @@ from scmle.data.modalities.document import Dataset, Sample
 from scmle.pipeline.kinds.preparers.document import Document
 from scmle.serving.modality import Decoder, Service
 
-# A small signed document package to serve.
-adapter = Document(Dataset(tuple(
-    Sample(f"policy-{index}", ("approved " if index % 2 else "review ")
-           * ((index % 5) + (12 if index % 2 else 2)),
-           label="approved" if index % 2 else "review")
-    for index in range(80)
-)))
-model = Modality(
-    adapter, "serving-signing-key", experimental_opt_in=True,
-    directory="documents",
-).run()
 
 
 class DocumentDecoder(Decoder):
@@ -104,16 +93,30 @@ class DocumentDecoder(Decoder):
                 "sample_fields": ["document_id", "content"]}
 
 
-serving = Service(model, DocumentDecoder())
-serving.start()
-body = {"samples": [{"document_id": "new-1", "content": "approved terms"}]}
-request = urllib.request.Request(
-    serving.address + "/predict", json.dumps(body).encode(),
-    {"Content-Type": "application/json"},
-)
-with urllib.request.urlopen(request) as response:
-    print(json.loads(response.read()))
-serving.stop()`}</code></pre>
+if __name__ == "__main__":
+    # A small signed document package to serve. Training starts helper
+    # processes, so the script keeps its work under this guard.
+    adapter = Document(Dataset(tuple(
+        Sample(f"policy-{index}", ("approved " if index % 2 else "review ")
+               * ((index % 5) + (12 if index % 2 else 2)),
+               label="approved" if index % 2 else "review")
+        for index in range(80)
+    )))
+    model = Modality(
+        adapter, "serving-signing-key", experimental_opt_in=True,
+        directory="documents",
+    ).run()
+
+    serving = Service(model, DocumentDecoder())
+    serving.start()
+    body = {"samples": [{"document_id": "new-1", "content": "approved terms"}]}
+    request = urllib.request.Request(
+        serving.address + "/predict", json.dumps(body).encode(),
+        {"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request) as response:
+        print(json.loads(response.read()))
+    serving.stop()`}</code></pre>
     <p>The server bounds body size and sample count, verifies the package before prediction, and returns structured request errors. A release-bound serving process (<code>audited=True</code>) needs a verified run report bound to the package; no <code>kinds.package.Model</code> carries one yet, so audited serving refuses every package for now. It is still a reference transport: put it behind authentication, TLS, request tracing, redaction, and an owned operational gateway before claiming production service coverage.</p>
   </section>
   <p class="meta">* The supported claim is intentionally narrow: the explicitly gated tabular library workflow, not every possible tabular source or model.</p>

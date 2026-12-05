@@ -58,16 +58,14 @@ records = [
     {"order_id": 2, "amount": None, "outcome": "refunded"},
     {"order_id": 3, "amount": 8.0, "outcome": "paid"},
 ]
-catalog = Catalog.from_data(
+catalog = Catalog.observe(
     records,
     source="warehouse://orders?versionId=17",
     label_column="outcome",
 )
 catalog.write("artifacts/orders-catalog.json")
 
-verified = Catalog.read_verified(
-    "artifacts/orders-catalog.json"
-)
+verified = Catalog.read("artifacts/orders-catalog.json")
 print(verified.digests["content"])
 print(verified.blockers)
 `}</code></pre>
@@ -101,7 +99,7 @@ def broker_acknowledge(acknowledgement):
 
 
 source = Stream("kafka://cluster/orders", poll)
-ledger = Ledger(Path("state/orders.json"), source.source_identity)
+ledger = Ledger(Path("state/orders.json"), source.identity)
 consumer = Ingestor(
     source,
     ledger,
@@ -148,7 +146,7 @@ consumer = Consumer(
     acknowledge=acknowledge_external_delivery,
 )
 receipt = consumer.consume(rows=500, watermark_column="event_time")
-print(receipt.batch_id, receipt.duplicate, receipt.checkpoint.to_dict())`}</code></pre>
+print(receipt.batch, receipt.duplicate, receipt.checkpoint.to_dict())`}</code></pre>
   <p>This proves a durable local idempotency and acknowledgement-retry boundary. It remains an at-least-once seam for external sinks: the sink must deduplicate the batch id, and a broker owner must provide the leases, transactions, and distributed exactly-once evidence.</p>
 
   <h2>Decode an object format you own</h2>
@@ -176,12 +174,12 @@ connector = Bucket(
     "s3://events/events.custom",
     read_bytes=objects.__getitem__,
     decoder=decode_custom,
-    decoder_name="events-jsonl-v2",
-    max_bytes=256 * 1024 * 1024,
+    codec="events-jsonl-v2",
+    limit=256 * 1024 * 1024,
 )
-batch = connector.read_rows(limit=10_000)
-next_batch = connector.read_rows(batch.checkpoint, limit=10_000)
-print(len(next_batch.rows), next_batch.has_more)`}</code></pre>
+batch = connector.read(limit=10_000)
+next_batch = connector.read(batch.checkpoint, limit=10_000)
+print(len(next_batch.rows), next_batch.more)`}</code></pre>
   <p>A custom decoder does not create a production capability by itself. Keep its dependency lock, license, parser limits, raw-byte identity, malformed-input tests, and resource evidence with the dataset run. Bounded object batches expose the raw payload SHA-256 and bind it into the resume checkpoint; if the object changes before the next batch, the connector fails closed instead of mixing snapshots. This connector is bounded in-memory ingestion; use a format-specific range or streaming adapter when the object cannot safely fit in memory.</p>
 
   <h2>What to review before modelling</h2>
@@ -196,53 +194,54 @@ print(len(next_batch.rows), next_batch.has_more)`}</code></pre>
 }`}</code></pre>
 
   <h2>Bind non-tabular governance before modelling</h2>
-  <p><code>Modality</code> accepts a typed <code>Passport</code> for a non-tabular preparer. It binds the exact content hash and sample count to the modality, task, source ownership, transformation and label lineage, privacy policy, and curation findings. It rejects a manifest that does not match the adapter before it starts training. For unlabeled or unsupervised snapshots, <code>Curator</code> persists the data-understanding evidence without entering modelling.</p>
+  <p><code>Modality</code> accepts a typed <code>Passport</code> for a non-tabular preparer. It binds the exact content hash and sample count to the modality, task, source ownership, transformation and label lineage, privacy policy, and curation findings. It rejects a manifest that does not match the adapter before it starts training. For unlabeled or unsupervised snapshots, <code>Curator</code> persists the data-understanding evidence without entering modelling. Training starts helper processes, so a script that trains keeps its work under <code>if __name__ == "__main__":</code>.</p>
   <pre><code class="language-python">{`from scmle.api.project import Modality
 from scmle.contracts.data import Passport, Confidentiality, Origin
 from scmle.data.modalities.document import Dataset, Sample
 from scmle.pipeline.kinds.preparers.document import Document
 
-dataset = Dataset(tuple(
-    Sample(
-        identifier=f"policy-{index}",
-        content=("approved terms " if index % 2 else "review terms ")
-        * ((index % 5) + (12 if index % 2 else 2)),
-        label="approved" if index % 2 else "review",
+if __name__ == "__main__":
+    dataset = Dataset(tuple(
+        Sample(
+            identifier=f"policy-{index}",
+            content=("approved terms " if index % 2 else "review terms ")
+            * ((index % 5) + (12 if index % 2 else 2)),
+            label="approved" if index % 2 else "review",
+        )
+        for index in range(80)
+    ))
+    adapter = Document(dataset)
+    signing_key = "documents-signing-key"
+
+    manifest = Passport(
+        identifier="documents-2026-10-21",
+        snapshot="approved-export-17",
+        modality="document",
+        task="binary_classification",
+        samples=len(dataset.samples),
+        digests={"content": dataset.digest},
+        source=Origin(
+            owner="records-team",
+            acquisition="approved export",
+            license="internal-use",
+        ),
+        privacy=Confidentiality(
+            classification="restricted",
+            identifying=True,
+            consent="employment-contract",
+            retention="90d",
+            deletion="case-closure",
+        ),
     )
-    for index in range(80)
-))
-adapter = Document(dataset)
-signing_key = "documents-signing-key"
 
-manifest = Passport(
-    identifier="documents-2026-10-21",
-    snapshot="approved-export-17",
-    modality="document",
-    task="binary_classification",
-    samples=len(dataset.samples),
-    digests={"content": dataset.digest},
-    source=Origin(
-        owner="records-team",
-        acquisition="approved export",
-        license="internal-use",
-    ),
-    privacy=Confidentiality(
-        classification="restricted",
-        identifying=True,
-        consent="employment-contract",
-        retention="90d",
-        deletion="case-closure",
-    ),
-)
-
-model = Modality(
-    adapter,
-    signing_key,
-    experimental_opt_in=True,
-    directory="artifacts/modality-run",
-    manifest=manifest,
-).run()
-print(model.health()["training_dataset_hash"])`}</code></pre>
+    model = Modality(
+        adapter,
+        signing_key,
+        experimental_opt_in=True,
+        directory="artifacts/modality-run",
+        manifest=manifest,
+    ).run()
+    print(model.health()["training_dataset_hash"])`}</code></pre>
   <p>The manifest is evidence, not approval. A reviewer still needs to inspect the source, consent, retention, label decisions, and open findings. If metadata is omitted, the generated card says so explicitly instead of implying that provenance or privacy was assessed.</p>
 
   <h2>Verify a modality package before prediction</h2>
@@ -298,8 +297,8 @@ with wave.open(buffer, "wb") as writer:
     writer.writeframes(bytes(16000))
 wav_bytes = buffer.getvalue()
 video_metadata = video.Metadata(
-    format="mp4", width=64, height=48, frame_count=30,
-    frames_per_second=30.0, codec="h264",
+    format="mp4", width=64, height=48, frames=30,
+    rate=30.0, codec="h264",
 )
 feature_collection = {
     "type": "FeatureCollection",
@@ -311,16 +310,16 @@ feature_collection = {
     }],
 }
 
-sound = audio.Sample.from_bytes(
+sound = audio.Sample.decode(
     wav_bytes, source="clip.wav", group_id="speaker-17"
 )
-clip = video.Sample.from_bytes(
+clip = video.Sample.decode(
     b"caller-owned encoded video bytes",
     video_metadata,
     source="clip.mp4",
     observation_time="2026-01-01T00:00:00Z",
 )
-places = geospatial.Dataset.from_geojson(
+places = geospatial.Dataset.parse(
     feature_collection, source="places.geojson", crs="EPSG:4326"
 )
 documents = document.Dataset((
@@ -328,10 +327,10 @@ documents = document.Dataset((
     document.Sample("policy-2", "...", label="review"),
 ))
 curation = documents.curate()
-assert curation.dataset_hash == documents.content_hash
+assert curation.dataset_hash == documents.digest
 
-audio_features = audio.Dataset((sound,)).prepare_features(max_frames=100_000)
-assert audio_features.frames_truncated == (False,)
+audio_features = audio.Dataset((sound,)).prepare(max_frames=100_000)
+assert audio_features.truncated == (False,)
 audio_split = audio.Dataset((sound,)).split(test_fraction=0)
 video_split = video.Dataset((clip,)).cutover(
     "2026-01-01T00:00:00Z"

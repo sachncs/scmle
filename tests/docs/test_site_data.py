@@ -47,7 +47,7 @@ def test_a_modality_run_refuses_a_manifest_that_does_not_match_the_adapter(
 ):
     """A mismatched manifest stops the run before any package is written.
 
-    Also enforces website/src/pages/docs/data.astro:199.
+    Also enforces website/src/pages/docs/data.astro:197.
     Also enforces website/src/pages/docs/extensions.astro:155.
     """
     adapter = document_adapter()
@@ -67,7 +67,7 @@ def test_a_modality_run_refuses_a_manifest_that_does_not_match_the_adapter(
 def test_image_evidence_says_it_is_not_saliency_or_localization():
     """The image baseline states that it is neither saliency nor location.
 
-    Also enforces website/src/pages/docs/data.astro:348.
+    Also enforces website/src/pages/docs/data.astro:347.
     Also enforces website/src/pages/docs/modalities.astro:143.
     Also enforces website/src/pages/docs/modalities.astro:128.
     """

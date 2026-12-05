@@ -60,9 +60,9 @@ project = scmle.api.project.Project(
     data,
     "churn",
     decision=tasks.Threshold(  # tune the cutoff to your costs
-        threshold_objective="cost", false_positive_cost=1, false_negative_cost=8
+        objective="cost", alarm=1, miss=8  # a false alarm costs 1, a miss 8
     ),
-    selection=tasks.Selection(max_model_mb=50, max_p95_latency_ms=20),
+    selection=tasks.Selection(size=50, latency=20),  # MB, p95 ms
     leakage="block",  # opt-in stop; the default "warn" labels the score
 )
 ```
@@ -234,7 +234,7 @@ bundle = scmle.artifacts.bundle.Bundle.load(
 recent = pandas.read_parquet("customers.parquet").sample(100, random_state=1)
 recent_rows = recent.drop(columns="churn")
 
-api = server.HttpServing(bundle)  # loopback only without a gateway
+api = server.Service(bundle)  # loopback only without a gateway
 api.start()  # POST /predict {"records": [...]}
 records = recent_rows.head(2).to_dict(orient="records")
 request = urllib.request.Request(
@@ -322,7 +322,7 @@ bundle = scmle.artifacts.bundle.Bundle.load(
 new_rows = pandas.read_parquet("customers.parquet").drop(columns="churn")
 new_rows = new_rows.rename(columns={"monthly_spend": "spend", "plan": "Plan"})
 
-policy = mapping.Mapper({"spend": "monthly_spend"}, case_insensitive=True)
+policy = mapping.Mapper({"spend": "monthly_spend"}, insensitive=True)
 logging.info(bundle.predict(new_rows.head(), policy))
 ```
 
@@ -371,7 +371,7 @@ data = pandas.read_parquet("customers.parquet")
 
 # Skip whole families, or single models.
 project = scmle.api.project.Project(
-    data, "churn", models=tasks.Candidates(exclude_families=["deep_learning"])
+    data, "churn", models=tasks.Candidates(families=["deep_learning"])
 )
 
 # Prefer the simpler model unless the best is credibly better.
@@ -490,7 +490,10 @@ if __name__ == "__main__":
 
 ONNX where the model allows it (forests, linear, SVM, LightGBM, XGBoost;
 HistGradientBoosting is not expressible and goes through the service). It
-needs the `onnx` extra:
+needs the `onnx` extra. That extra does not install on the free-threaded
+Python 3.14 build (3.14t), because onnxruntime publishes no wheel for it yet;
+there, the install below fails and the export refuses with an `ArtifactError`
+naming the missing extra. `scmle package` ships any model without it:
 
 ```bash
 pip install "scmle[onnx] @ git+https://github.com/sachncs/scmle"
@@ -507,7 +510,7 @@ bundle = scmle.artifacts.bundle.Bundle.load(
     "artifacts/early", signing_key="tutorial-signing-key"
 )
 held_out = pandas.read_parquet("customers.parquet")[300:].drop(columns="churn")
-bundle.export_onnx("model.onnx", check=held_out)
+bundle.export("model.onnx", check=held_out)
 ```
 
 Register any scikit-learn-compatible estimator in one call; the class must be

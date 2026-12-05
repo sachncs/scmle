@@ -43,7 +43,7 @@ def passport(modality="document", content="h", samples=3):
 
 
 def test_conform_checks_modality_hash_and_count():
-    # Enforces website/src/pages/docs/data.astro:199.
+    # Enforces website/src/pages/docs/data.astro:197.
     curator.conform(passport(), "document", "h", 3)
     with pytest.raises(errors.InputError, match="manifest modality"):
         curator.conform(passport(modality="image"), "document", "h", 3)
