@@ -256,7 +256,12 @@ Google Python style (80 columns, Google docstrings, module imports), checked
 by `ruff` and `mypy`. No underscore-prefixed names anywhere, enforced by
 `tests/unit/test_conventions.py::test_no_private_names` and `tests/unit/test_conventions.py::test_no_private_file_names`.
 
+These commands run in a checkout of the repository; the full test suite and
+the benchmarks take a long time.
+
 ```bash
+git clone https://github.com/sachncs/scmle
+cd scmle
 uv sync --extra boosting --extra optimization --extra multimodal
 uv run ruff check . && uv run ruff format --check .
 uv run mypy scmle benchmarks

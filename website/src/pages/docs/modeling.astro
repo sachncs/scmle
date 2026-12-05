@@ -209,13 +209,13 @@ estimand = Estimand(
     outcome="conversion_score",
     population="eligible visitors observed in 2026",
     likelihood="gaussian",
-    feature_names=("treatment", "prior_visits"),
+    features=("treatment", "prior_visits"),
     assumptions=("rows are conditionally independent",),
 )
 policy = Config(
     estimator="linear",
     covariance="hc3",
-    confidence_level=0.95,
+    confidence=0.95,
     seed=7,
 )
 report = infer(features, outcome, estimand, policy)
@@ -225,7 +225,7 @@ print(verified.parameters)
 print(verified.covariance)
 print(verified.sensitivity)
 print(verified.reference)`}</code></pre>
-  <p>That report is not automatically a causal conclusion. It is a reproducible estimate under the assumptions you declared. For a treatment effect, use <code>bayesian_ate</code>, <code>ipw_ate</code>, or <code>aipw_ate</code> with explicit identification assumptions. For grouped observations, use <code>hierarchical_linear</code> with explicit random-intercept assumptions, or add one declared <code>random_slope_position</code> with its matching <code>random_slope</code> assumption. These methods report what they did and what they did not prove; an independent domain review is still required.</p>
+  <p>That report is not automatically a causal conclusion. It is a reproducible estimate under the assumptions you declared. For a treatment effect, use <code>bayesian_ate</code>, <code>ipw_ate</code>, or <code>aipw_ate</code> with explicit identification assumptions. For grouped observations, use <code>hierarchical_linear</code> with explicit random-intercept assumptions, or add one declared <code>slope</code> position with its matching <code>random_slope</code> assumption. These methods report what they did and what they did not prove; an independent domain review is still required.</p>
 
   <h2 id="project-integration">Attach the estimate to an Project run</h2>
   <p>Use the project API when the estimate must travel with the same tabular snapshot and run evidence as model selection. The estimation policy does not choose the predictive model, and the predictive model does not silently define the estimand.</p>
@@ -250,7 +250,7 @@ estimand = Estimand(
     outcome="conversion_score",
     population="eligible visitors observed in 2026",
     likelihood="gaussian",
-    feature_names=("treatment", "prior_visits"),
+    features=("treatment", "prior_visits"),
     assumptions=("rows are conditionally independent",),
 )
 policy = Config(estimator="linear", covariance="hc3", seed=7)
@@ -269,7 +269,7 @@ def main():
     )
     result = project.run()
     assert result.estimation is not None
-    print(result.run_dir / "parameter_estimation.json")
+    print(result.directory / "parameter_estimation.json")
 
 
 # Trials run in worker processes that import this script, so the run
@@ -303,8 +303,8 @@ long_frame = pd.DataFrame(rows, columns=[
 
 longitudinal_estimand = Estimand(
     name="period_specific_treatment_effect",
-    subject_identity="subject_id",
-    timestamp="period",
+    subject="subject_id",
+    time="period",
     treatment="treated",
     outcome="outcome",
     covariates=("baseline_score",),
@@ -355,8 +355,8 @@ long_frame = pd.DataFrame(rows, columns=[
 
 sequential_estimand = Estimand(
     name="sustained_treatment_effect",
-    subject_identity="subject_id",
-    timestamp="period",
+    subject="subject_id",
+    time="period",
     treatment="treated",
     outcome="outcome",
     baseline_covariates=("baseline_score",),
@@ -373,7 +373,7 @@ sequential_estimand = Estimand(
 )
 report = Estimator(
     sequential_estimand,
-    Config(maximum_weight=20.0, seed=17),
+    Config(weight=20.0, seed=17),
 ).fit(long_frame)
 report.write("artifacts/sequential-ate.json")
 `}</code></pre>
@@ -401,15 +401,15 @@ estimand = Estimand(
     outcome="outcome",
     population="eligible observations in the study window",
     likelihood="gaussian",
-    feature_names=("dose", "age", "risk_score"),
+    features=("dose", "age", "risk_score"),
     assumptions=("the declared covariates precede treatment assignment",),
 )
 policy = Config(
     estimator="continuous_ipw_ate",
     covariance="clustered",
-    cluster_name="site_id",
-    treatment_position=0,
-    continuous_weight_cap=20.0,
+    cluster="site_id",
+    treatment=0,
+    cap=20.0,
     continuous_treatment_assumptions=(
         "consistency",
         "conditional_exchangeability",
@@ -447,7 +447,7 @@ print(report.diagnostics["overlap"])
       </tbody>
     </table>
   </div>
-  <p class="note">The estimator is part of the claim. Do not label a model-selection coefficient as a scientific parameter estimate. For <code>aipw_ate</code>, opt into <code>cross_fitting_folds</code> when held-out nuisance scoring is required; the report still identifies what uncertainty has not been propagated.</p>
+  <p class="note">The estimator is part of the claim. Do not label a model-selection coefficient as a scientific parameter estimate. For <code>aipw_ate</code>, opt into <code>folds</code> (cross-fitting) when held-out nuisance scoring is required; the report still identifies what uncertainty has not been propagated.</p>
 
   <h2>What you can inspect now</h2>
   <ol>
