@@ -3,15 +3,25 @@
 Each sub-command is a `Command` subclass that registers its own arguments and
 executes itself, so adding a command never touches the dispatcher. The
 commands live in modules grouped by what they work on; this module holds the
-registry and the dispatcher, and re-exports every command.
+registry and the dispatcher, and names every command.
+
+The command modules are imported on first use, not with this package: a run
+loads only the module of the command it runs, so `scmle serve` loads the
+serving code alone (about 1,930 modules and 231 MiB resident) rather than
+every command's dependencies (about 2,520 modules and 270 MiB).
+`COMMANDS`, each command class and each command module remain attributes
+of this package, reached through `__getattr__`; they are left out of
+`__all__` because they do not exist until first used.
 """
 
 import argparse
 from collections.abc import Sequence
+import importlib
 import logging
 import os
+import sys
+from typing import Any
 
-from scmle.cli.clustering import Clustering
 from scmle.cli.command import Command
 from scmle.cli.command import EXIT_BLOCKED
 from scmle.cli.command import EXIT_FAILED
@@ -20,111 +30,161 @@ from scmle.cli.command import EXIT_OK
 from scmle.cli.command import EXIT_USAGE
 from scmle.cli.command import Parser
 from scmle.cli.command import validators
-from scmle.cli.delivery import Batch
-from scmle.cli.delivery import Export
-from scmle.cli.delivery import Packaging
-from scmle.cli.delivery import Prediction
-from scmle.cli.delivery import Serve
-from scmle.cli.erasure import Deletion
-from scmle.cli.erasure import Forgetting
-from scmle.cli.erasure import Retirement
-from scmle.cli.governance import Claims
-from scmle.cli.governance import Loop
-from scmle.cli.governance import Trail
-from scmle.cli.intake import Cataloging
-from scmle.cli.intake import Charter
-from scmle.cli.intake import Frame
-from scmle.cli.intake import Ingest
-from scmle.cli.maintenance import Records
-from scmle.cli.rollout import Deployment
-from scmle.cli.rollout import Operation
-from scmle.cli.storage import Storage
-from scmle.cli.training import Backtest
-from scmle.cli.training import Builder
-from scmle.cli.training import Estimation
-from scmle.cli.training import Plan
-from scmle.cli.training import Resumption
-from scmle.cli.training import Run
 from scmle.contracts import errors
 from scmle.runtime import logs
 from scmle.runtime import tracing
 
 __all__ = [
-    "COMMANDS",
     "EXIT_BLOCKED",
     "EXIT_FAILED",
     "EXIT_INTERNAL",
     "EXIT_OK",
     "EXIT_USAGE",
     "LOGGER",
-    "Backtest",
-    "Batch",
-    "Builder",
-    "Cataloging",
-    "Charter",
-    "Claims",
-    "Clustering",
+    "REGISTRY",
     "Command",
-    "Deletion",
-    "Deployment",
-    "Estimation",
-    "Export",
-    "Forgetting",
-    "Frame",
-    "Ingest",
-    "Loop",
-    "Operation",
-    "Packaging",
     "Parser",
-    "Plan",
-    "Prediction",
-    "Records",
-    "Resumption",
-    "Retirement",
-    "Run",
-    "Serve",
-    "Storage",
-    "Trail",
     "build",
     "main",
     "report",
+    "select",
     "validators",
 ]
 
 LOGGER = logging.getLogger(__name__)
 
-
-COMMANDS: tuple[Command, ...] = (
-    Plan(),
-    Run(),
-    Resumption(),
-    Estimation(),
-    Backtest(),
-    Cataloging(),
-    Prediction(),
-    Batch(),
-    Serve(),
-    Export(),
-    Packaging(),
-    Ingest(),
-    Charter(),
-    Claims(),
-    Frame(),
-    Loop(),
-    Operation(),
-    Deployment(),
-    Trail(),
-    Records(),
-    Clustering(),
-    Forgetting(),
-    Retirement(),
-    Deletion(),
-    Storage(),
+# Each command as (name on the command line, module under `scmle.cli`,
+# class), in the order `scmle --help` lists them. A test checks each name
+# against its class's own `name`.
+REGISTRY: tuple[tuple[str, str, str], ...] = (
+    ("plan", "training", "Plan"),
+    ("run", "training", "Run"),
+    ("resume", "training", "Resumption"),
+    ("estimate", "training", "Estimation"),
+    ("backtest", "training", "Backtest"),
+    ("catalog", "intake", "Cataloging"),
+    ("predict", "delivery", "Prediction"),
+    ("batch", "delivery", "Batch"),
+    ("serve", "delivery", "Serve"),
+    ("export-onnx", "delivery", "Export"),
+    ("package", "delivery", "Packaging"),
+    ("ingest", "intake", "Ingest"),
+    ("charter", "intake", "Charter"),
+    ("claims", "governance", "Claims"),
+    ("frame", "intake", "Frame"),
+    ("loop", "governance", "Loop"),
+    ("operate", "rollout", "Operation"),
+    ("deploy", "rollout", "Deployment"),
+    ("trail", "governance", "Trail"),
+    ("records", "maintenance", "Records"),
+    ("cluster", "clustering", "Clustering"),
+    ("forget", "erasure", "Forgetting"),
+    ("retire", "erasure", "Retirement"),
+    ("delete", "erasure", "Deletion"),
+    ("store", "storage", "Storage"),
 )
 
+# Classes this package names that no command is registered under.
+EXTRAS = {"Builder": "training"}
 
-def build() -> argparse.ArgumentParser:
+# The global options that take a value, by their full spelling; argparse
+# also accepts any unambiguous prefix of a long option.
+VALUED = ("--log-level",)
+
+# The global help option; given before the command, it lists every command.
+HELP = "--help"
+
+# The command instances made so far, by command-line name.
+INSTANCES: dict[str, Command] = {}
+
+
+def load(module: str, name: str) -> Any:
+    """Imports a command module and returns one of its attributes.
+
+    Args:
+        module: The module's name under `scmle.cli`.
+        name: The attribute.
+
+    Returns:
+        The attribute.
+    """
+    return getattr(importlib.import_module(f"{__name__}.{module}"), name)
+
+
+def instance(name: str) -> Command:
+    """Returns the command registered under a command-line name.
+
+    Args:
+        name: The command's name on the command line.
+
+    Returns:
+        The command, made (and its module imported) on first use.
+    """
+    if name not in INSTANCES:
+        module, kind = next((m, k) for n, m, k in REGISTRY if n == name)
+        INSTANCES[name] = load(module, kind)()
+    return INSTANCES[name]
+
+
+def __getattr__(name: str) -> Any:
+    """Imports a command module when one of its names is first used.
+
+    Args:
+        name: `COMMANDS`, a command module or a command class.
+
+    Returns:
+        Every registered command, the module, or the class.
+
+    Raises:
+        AttributeError: If this package names nothing by that name.
+    """
+    if name == "COMMANDS":
+        return tuple(instance(n) for n, ignored, unused in REGISTRY)
+    if any(module == name for ignored, module, unused in REGISTRY):
+        return importlib.import_module(f"{__name__}.{name}")
+    for ignored, module, kind in REGISTRY:
+        if kind == name:
+            return load(module, kind)
+    if name in EXTRAS:
+        return load(EXTRAS[name], name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def select(argv: Sequence[str]) -> str | None:
+    """Finds the command a command line runs, without parsing it.
+
+    Args:
+        argv: The arguments.
+
+    Returns:
+        The registered command named by the first argument that is neither
+        a global option nor an option's value, or None if there is none or
+        help is asked for before it (as for `scmle --help serve`), so the
+        full parser handles it.
+    """
+    names = {n for n, ignored, unused in REGISTRY}
+    arguments = iter(argv)
+    for argument in arguments:
+        if argument == "--":
+            break
+        if not argument.startswith("-"):
+            return argument if argument in names else None
+        spelled = argument.split("=", 1)[0]
+        long = spelled.startswith("--")
+        if spelled == "-h" or (long and HELP.startswith(spelled)):
+            return None
+        valued = any(option.startswith(spelled) for option in VALUED)
+        if long and valued and "=" not in argument:
+            next(arguments, None)
+    return None
+
+
+def build(name: str | None = None) -> argparse.ArgumentParser:
     """Builds the argument parser from the registered commands.
+
+    Args:
+        name: The one command to register, importing only its module;
+            every registered command if omitted.
 
     Returns:
         The parser, with a sub-command for each registered command.
@@ -156,7 +216,8 @@ def build() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(
         dest="command", required=True, parser_class=Parser
     )
-    for command in COMMANDS:
+    chosen = [n for n, ignored, unused in REGISTRY if name in (None, n)]
+    for command in (instance(n) for n in chosen):
         command.configure(
             subparsers.add_parser(command.name, help=command.help)
         )
@@ -176,12 +237,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         defect. A bad command line exits with `EXIT_USAGE`. With `--debug`
         every failure is logged with its traceback, causes and details.
     """
-    args = build().parse_args(argv)
+    tokens = sys.argv[1:] if argv is None else list(argv)
+    args = build(select(tokens)).parse_args(tokens)
     level = logging.DEBUG if args.debug else args.log_level
     logs.configure(level, structured=args.log_json)
     if args.trace or os.environ.get(tracing.SWITCH):
         tracing.TRACING.enable()
-    command = next(c for c in COMMANDS if c.name == args.command)
+    command = instance(args.command)
     try:
         return command.execute(args)
     except (errors.BlockedError, errors.LeakageError) as error:
