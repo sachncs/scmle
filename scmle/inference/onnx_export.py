@@ -4,8 +4,9 @@ The exported graph reproduces the pipeline's preprocessing and model for
 inputs prepared the same way the framework prepares them: numeric columns as
 float32 with unparseable and infinite values missing, categorical columns as
 strings, rare levels as the tokens the pipeline's `anonymity.Mask` gives
-them. Models or preprocessing steps the converter cannot express are
-refused with a message naming them, never exported approximately. `verify`
+them, and levels a one-hot encoder groups as infrequent as one sentinel
+(see `replace`). Models or preprocessing steps the converter cannot express
+are refused with a message naming them, never exported approximately. `verify`
 is the gate: it blocks a graph whose predictions on held-out rows differ from
 the native model beyond the float32 rounding bound.
 """
@@ -56,6 +57,9 @@ rate of `RATE` or more has probability (1 - RATE)**ROWS <= 1 - CONFIDENCE
 CASTS = (columns.floating, columns.objectify)
 """Functions `feed` applies before the graph runs; any other function
 transformer is refused, never replaced by an identity."""
+SENTINEL = "\x00infrequent"
+"""Level `feed` gives every value a grouping one-hot encoder treats as
+infrequent; the rewritten encoder's last category per grouped column."""
 INSTALL_HINT = "install the 'onnx' extra (skl2onnx, onnxruntime)"
 WRAPPERS = (
     weighting.Reweighter,
@@ -124,32 +128,22 @@ def enrol() -> None:
         # documented
         return
     options = {"nocl": [True, False], "zipmap": [True, False, "columns"]}
-    registry.update_registered_converter(
-        lightgbm.LGBMClassifier,
-        "LightGbmLGBMClassifier",
-        shapes.calculate_linear_classifier_output_shapes,
-        light.convert_lightgbm,
-        options=options,
-    )
-    registry.update_registered_converter(
-        lightgbm.LGBMRegressor,
-        "LightGbmLGBMRegressor",
-        regression_shapes.calculate_linear_regressor_output_shapes,
-        light.convert_lightgbm,
-    )
-    registry.update_registered_converter(
-        xgboost.XGBClassifier,
-        "XGBoostXGBClassifier",
-        shapes.calculate_linear_classifier_output_shapes,
-        xgb.convert_xgboost,
-        options=options,
-    )
-    registry.update_registered_converter(
-        xgboost.XGBRegressor,
-        "XGBoostXGBRegressor",
-        regression_shapes.calculate_linear_regressor_output_shapes,
-        xgb.convert_xgboost,
-    )
+    classify = shapes.calculate_linear_classifier_output_shapes
+    regress = regression_shapes.calculate_linear_regressor_output_shapes
+    for estimator, shape, convert, choices in (
+        (lightgbm.LGBMClassifier, classify, light.convert_lightgbm, options),
+        (lightgbm.LGBMRegressor, regress, light.convert_lightgbm, None),
+        (xgboost.XGBClassifier, classify, xgb.convert_xgboost, options),
+        (xgboost.XGBRegressor, regress, xgb.convert_xgboost, None),
+    ):
+        package = "LightGbm" if convert is light.convert_lightgbm else "XGBoost"
+        registry.update_registered_converter(
+            estimator,
+            package + estimator.__name__,
+            shape,
+            convert,
+            options=choices,
+        )
 
 
 def unwrap(fitted: Any) -> pipeline.Pipeline:
@@ -247,10 +241,13 @@ def uncast(model: Any) -> Any:
 
     Raises:
         ArtifactError: For any other function transformer (see `casts`), or
-            for masks `feed` cannot apply (see `masks` and `agree`).
+            for masks or grouping `feed` cannot apply (see `masks`, `agree`
+            and `grouping`).
     """
     agree(masks(model))
+    grouping(model)
     clone = copy.deepcopy(model)
+    grouping(clone, rewrite=True)
     stack: list[Any] = [clone]
     while stack:
         node = stack.pop()
@@ -267,6 +264,130 @@ def uncast(model: Any) -> Any:
                 elif not isinstance(step, str):
                     stack.append(step)
     return clone
+
+
+def grouper(step: Any) -> preprocessing.OneHotEncoder | None:
+    """Finds the infrequent-grouping one-hot encoder a column block ends in.
+
+    Args:
+        step: A column transformer's block.
+
+    Returns:
+        The block's fitted encoder when it groups infrequent levels, takes
+        unseen levels as infrequent, drops no column and every earlier step
+        runs in `feed` (so `feed` sees the encoder's input), else None.
+    """
+    earlier: list[Any] = []
+    if isinstance(step, pipeline.Pipeline):
+        earlier = [s for ignored, s in step.steps[:-1]]
+        step = step.steps[-1][1]
+    groups = (
+        isinstance(step, preprocessing.OneHotEncoder)
+        and step.handle_unknown == "infrequent_if_exist"
+        and step.drop is None
+        and any(c is not None for c in step.infrequent_categories_)
+    )
+    if groups and all(
+        isinstance(s, anonymity.Mask) or casts(s) for s in earlier
+    ):
+        return step
+    return None
+
+
+def grouping(model: Any, rewrite: bool = False) -> dict[str, set[str]]:
+    """Finds each input column whose levels an encoder groups as infrequent.
+
+    Args:
+        model: A fitted pipeline.
+        rewrite: Also replace each grouping encoder in `model` (see
+            `replace`); only for a copy, as `uncast` makes.
+
+    Returns:
+        Each grouped input column mapped to the levels its encoder keeps
+        apart; `feed` gives every other level `SENTINEL`.
+
+    Raises:
+        ArtifactError: When a grouped column is read elsewhere unchanged,
+            two encoders keep different levels apart in it, or a kept level
+            is `SENTINEL`.
+    """
+    kept: dict[str, set[str]] = {}
+    plain: set[str] = set()
+    stack: list[Any] = [model]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, pipeline.Pipeline):
+            stack.extend(step for ignored, step in node.steps)
+            continue
+        for index, (ignored, step, cols) in enumerate(
+            getattr(node, "transformers_", ())
+        ):
+            stack.extend([] if isinstance(step, str) else [step])
+            encoder = grouper(step)
+            if encoder is None:
+                plain.update(c for c in list(cols) if isinstance(c, str))
+                continue
+            levels: list[list[Any]] = []
+            for column, values, rare in zip(
+                named(cols),
+                encoder.categories_,
+                encoder.infrequent_categories_,
+                strict=True,
+            ):
+                apart = [v for v in values if v not in set(rare or ())]
+                levels.append(apart if rare is None else [*apart, SENTINEL])
+                keys = {str(v) for v in apart}
+                if rare is None:
+                    plain.add(column)
+                elif kept.setdefault(column, keys) != keys or SENTINEL in keys:
+                    raise errors.ArtifactError(
+                        f"ONNX export cannot feed column '{column}': its "
+                        "one-hot encoders group infrequent levels differently"
+                    )
+            if rewrite:
+                replace(node, index, encoder, levels)
+    shared = plain.intersection(kept)
+    if shared:
+        raise errors.ArtifactError(
+            "ONNX export cannot feed both grouped and ungrouped levels to "
+            f"columns {sorted(shared)}"
+        )
+    return kept
+
+
+def replace(
+    node: Any,
+    index: int,
+    encoder: preprocessing.OneHotEncoder,
+    levels: list[list[Any]],
+) -> None:
+    """Replaces a grouping encoder by a plain one that knows `SENTINEL`.
+
+    The converter cannot express infrequent grouping. The replacement has
+    the same output columns: per column the levels kept apart, then
+    `SENTINEL` for the infrequent one.
+
+    Args:
+        node: The column transformer holding the encoder's block.
+        index: The block's index in `node.transformers_`.
+        encoder: The fitted grouping encoder.
+        levels: Per column, the replacement's categories.
+    """
+    name, step, cols = node.transformers_[index]
+    rows = max(len(c) for c in levels)
+    sample = numpy.column_stack(
+        [numpy.resize(numpy.asarray(c, dtype=object), rows) for c in levels]
+    )
+    plain = preprocessing.OneHotEncoder(
+        categories=levels,
+        handle_unknown="ignore",
+        sparse_output=encoder.sparse_output,
+        dtype=encoder.dtype,
+    ).fit(sample)
+    if isinstance(step, pipeline.Pipeline):
+        step.steps[-1] = (step.steps[-1][0], plain)
+    else:
+        node.transformers_[index] = (name, plain, cols)
 
 
 def leading(step: Any) -> anonymity.Mask | None:
@@ -500,12 +621,14 @@ def feed(bundle: Any, frame: pandas.DataFrame) -> dict[str, numpy.ndarray]:
         float32 for numeric columns (values that are not numbers and
         infinite values become NaN, as `columns.floating` does in the
         pipeline) and strings for categorical ones, with rare levels
-        replaced by their tokens (as the pipeline's `anonymity.Mask` does)
-        and missing categories by the missing token.
+        replaced by their tokens (as the pipeline's `anonymity.Mask` does),
+        missing categories by the missing token, and levels a one-hot
+        encoder groups as infrequent, or has not seen, by `SENTINEL`.
 
     Raises:
-        ArtifactError: When the pipeline's masks cannot be applied before
-            the graph (see `masks` and `agree`).
+        ArtifactError: When the pipeline's masks or infrequent grouping
+            cannot be applied before the graph (see `masks`, `agree` and
+            `grouping`).
     """
     prepared = bundle.prepare(frame).copy()
     found = masks(unwrap(bundle.pipeline))
@@ -528,6 +651,11 @@ def feed(bundle: Any, frame: pandas.DataFrame) -> dict[str, numpy.ndarray]:
         .reshape(-1, 1)
         for c in schema.categorical
     }
+    for column, apart in grouping(unwrap(bundle.pipeline)).items():
+        values = inputs[column]
+        inputs[column] = numpy.where(
+            numpy.isin(values, list(apart)), values, SENTINEL
+        )
     return inputs
 
 
