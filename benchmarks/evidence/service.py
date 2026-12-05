@@ -56,6 +56,7 @@ import argparse
 import collections
 import hashlib
 import http
+import importlib
 import json
 import math
 import os
@@ -148,6 +149,8 @@ DIRECT = 3
 PROFILE_SECONDS = 600.0
 # Soak: seconds between two memory samples, and the growth in KiB per
 # request answered that counts as a leak (tests/integration/test_serve_soak).
+# The importable name of this module (see the entry point at the end).
+MODULE = "benchmarks.evidence.service"
 SAMPLE_SECONDS = 10.0
 LEAK = 12.0
 
@@ -778,4 +781,7 @@ def main(arguments: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # Run the copy imported under its own name, so the `Stall` step pickles
+    # as `benchmarks.evidence.service.Stall`, which the served process can
+    # import, not as `__main__.Stall`, which it cannot.
+    raise SystemExit(importlib.import_module(MODULE).main())

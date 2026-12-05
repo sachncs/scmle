@@ -3,11 +3,14 @@
 import json
 import math
 import pathlib
+import pickle
+import runpy
 import signal
 import socket
 import struct
 import threading
 import time
+import warnings
 
 import pandas
 import pytest
@@ -300,3 +303,22 @@ def test_a_hung_request_does_not_wedge_scmle_serve(tmp_path):
     assert found["readyz_all_hung"] == 503
     assert found["exit"] == 0
     assert found["passed"] is True
+
+
+def test_run_as_a_script_it_pickles_steps_the_service_can_import(monkeypatch):
+    # Run with `python -m`, the module is `__main__`; a `Stall` pickled from
+    # there names `__main__.Stall`, which the served process cannot load.
+    seen = []
+
+    def main():
+        seen.append(pickle.dumps(service.Stall()))
+        return 0
+
+    monkeypatch.setattr(service, "main", main)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        with pytest.raises(SystemExit):
+            runpy.run_module(service.MODULE, run_name="__main__")
+    assert len(seen) == 1
+    assert b"__main__" not in seen[0]
+    assert service.MODULE.encode() in seen[0]
