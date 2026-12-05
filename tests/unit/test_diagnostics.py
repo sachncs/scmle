@@ -206,10 +206,17 @@ def test_suite_selects_by_task_and_isolates_failures():
         make_inputs(tasks.Task.BINARY),
         (Broken(), diagnostics.Calibration()),
     )
-    assert reports["broken"]["error"] == "RuntimeError: boom"
-    # ERR-19: the report keeps the traceback, not only the one-line text.
+    # C9 changed this contract on purpose: a failure's message is withheld
+    # from the report, because library messages quote cell values and the
+    # report is written to the run folder. ERR-19 is kept by the type and
+    # the stack frames (file, line, function), which locate the failure.
+    assert reports["broken"]["error"] == (
+        f"RuntimeError: {scmle.pipeline.suite.WITHHELD}"
+    )
+    assert "boom" not in repr(reports["broken"])
     assert reports["broken"]["failure"]["kind"] == "RuntimeError"
-    assert "boom" in reports["broken"]["failure"]["trace"]
+    assert reports["broken"]["failure"]["withheld"] is True
+    assert reports["broken"]["failure"]["frames"][-1]["function"] == "compute"
     assert "brier_score" in reports["calibration"]
 
 

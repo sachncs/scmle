@@ -5,7 +5,9 @@ the model once (`gauge`) and shares the time left among the diagnostics by
 their cost models (`Diagnostic.estimate`).
 """
 
+from collections.abc import Mapping
 import dataclasses
+import traceback
 from typing import Any
 
 from scmle.contracts import errors
@@ -22,6 +24,18 @@ from scmle.explainability import suite
 # smaller probe is dominated by the
 # fixed call overhead, which only makes the estimate more cautious.
 PROBE_ROWS = 1000
+
+# Innermost stack frames kept for a failed diagnostic. Derivation: the
+# record keeps no more than the `errors.TRACE` characters a stored failure
+# keeps, and one frame formatted as `File "...", line N, in name` plus its
+# source line runs to about 200 characters, so 8000 / 200 = 40 frames: the
+# same depth of stack the full traceback kept, now without its text.
+FRAMES = errors.TRACE // 200
+
+# Written in place of a failure's message. No error type carries a flag
+# that its message was written without data (`errors.ScmleError` messages
+# quote columns and values too), so every message is withheld.
+WITHHELD = "[message withheld: it may quote data]"
 
 
 def lineup() -> tuple[diagnostics.Diagnostic, ...]:
@@ -87,9 +101,9 @@ def run(
 
     Returns:
         Report per name for the diagnostics whose `applies_to` contains the
-        task; a failure appears as `{"error": "<ErrorType>: <message>"}`
-        and one that did not fit as `skipped` (`available` False, with the
-        reason).
+        task; a failure appears as `{"error": "<ErrorType>: <withheld>"}`
+        with its `failure` record (`record`), and one that did not fit as
+        `skipped` (`available` False, with the reason).
     """
     reports: dict[str, dict[str, Any]] = {}
     chosen = [
@@ -130,13 +144,55 @@ def run(
         try:
             reports[diagnostic.name] = diagnostic.compute(limited)
         except Exception as error:  # noqa: BLE001 -- isolation: diagnostics are advisory
-            # handled: recorded in the diagnostic report with its traceback
-            failure = errors.Failure.of(error)
-            reports[diagnostic.name] = {
-                "error": failure.text,
-                "failure": dict(failure.dump()),
-            }
+            # handled: recorded in the diagnostic report without its message
+            reports[diagnostic.name] = dict(record(diagnostic.name, error))
     return reports
+
+
+def record(name: str, error: BaseException) -> Mapping[str, Any]:
+    """The report of a failed diagnostic, holding no exception message.
+
+    Library errors quote the cell values they failed on, so a message copied
+    into `diagnostics/<name>.json` can carry raw data into the run (C9). The
+    report keeps what locates the failure: the exception type, the
+    diagnostic, the innermost `FRAMES` stack frames as file, line and
+    function (no locals, no source text) and the types of its causes. The
+    log policy (`scmle.operations.logs`) admits no raw data either, so the
+    message is not logged; rerunning the diagnostic reproduces it.
+
+    Args:
+        name: The diagnostic's name.
+        error: The exception it raised, with its traceback attached.
+
+    Returns:
+        `{"error": "<ErrorType>: <WITHHELD>", "failure": {...}}`; the
+        failure record has `kind`, `diagnostic`, `withheld` (True),
+        `frames` (innermost last) and `causes` (type names, nearest first,
+        a child process's failure first when one was carried over).
+    """
+    kind = type(error).__qualname__
+    causes: list[str] = []
+    remote = getattr(error, "details", {}).get("failure")
+    if isinstance(remote, Mapping):
+        causes.append(str(remote.get("kind")))
+    link = error.__cause__ or error.__context__
+    while link is not None and len(causes) < errors.CAUSES:
+        causes.append(type(link).__qualname__)
+        link = link.__cause__ or link.__context__
+    frames = [
+        {"file": frame.filename, "line": frame.lineno, "function": frame.name}
+        for frame in traceback.extract_tb(error.__traceback__)[-FRAMES:]
+    ]
+    return {
+        "error": f"{kind}: {WITHHELD}",
+        "failure": {
+            "kind": kind,
+            "diagnostic": name,
+            "withheld": True,
+            "frames": frames,
+            "causes": causes,
+        },
+    }
 
 
 def gauge(inputs: diagnostics.Input) -> float | None:
