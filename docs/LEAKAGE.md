@@ -199,7 +199,7 @@ reported the same way. The statistics of the screen did not change; only the
 point at which it declines did, so the certificate is unchanged in content.
 Before declining, a scan over its limit stops the hypotheses that cannot be
 suspects (`report.settle`: a bound at or below the ceiling, or a skill column
-matched by the rest of its table). It does this when the predicted cost of
+matched by the rest of its table; `tests/unit/test_leakage_settle.py::test_strong_columns_with_company_fit_a_tight_limit`). It does this when the predicted cost of
 settling (`settings.weighing`) fits, and declines only if the scan still does
 not fit; the report's notes name the settled hypotheses.
 

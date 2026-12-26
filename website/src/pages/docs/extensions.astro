@@ -134,23 +134,23 @@ def scans(count=60, seed=0):
   <p>This adapter is deliberately small: three summary statistics per scan and a fixed rotation split that keeps each scan whole. A real adapter must implement every abstract method with its domain's policy and test its boundaries against raw fixtures. Keep domain code in the adapter; do not add a generic wrapper that hides missing semantics.</p>
 
   <h2>An extension can be curated, not yet trained</h2>
-  <p>An extension family has no registered data kind, so <code>Modality</code> cannot train or package it: it refuses the adapter by name with <code>UnsupportedError</code>, before curation runs, rather than training it under another kind's records. Save this as <code>train.py</code> next to the adapter and run <code>python train.py</code> to see the refusal.</p>
+  <p>An extension family has no registered data kind, so <code>Modality</code> cannot train or package it: it refuses the adapter by name with <code>UnsupportedError</code>, before curation runs, rather than training it under another kind's records (<code>tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind</code>). Save this as <code>train.py</code> next to the adapter and run <code>python train.py</code> to see the <code>UnsupportedError</code>.</p>
   <pre><code class="language-python">{`from pointcloud import PointCloudAdapter, scans
 from scmle.api.project import Modality
 from scmle.contracts import capabilities
-
 project = Modality(
     PointCloudAdapter(scans()),
     key="load-this-from-your-secret-manager",
     experimental_opt_in=True,
     directory="runs/point-cloud",
 )
-try:
-    project.run()
-except capabilities.UnsupportedError as refusal:
-    assert refusal.details["modality"] == "extension:acme/point-cloud"
-else:
-    raise AssertionError("an extension family has no kind to train under")`}</code></pre>
+if __name__ == "__main__":
+    try:
+        project.run()
+    except capabilities.UnsupportedError as refusal:
+        assert refusal.details["modality"] == "extension:acme/point-cloud"
+    else:
+        raise AssertionError("an extension family has no kind to train under")`}</code></pre>
   <p>What it can do today is curation, below. A built-in modality's preparer (<code>scmle.pipeline.kinds.preparers</code>) trains through the same <code>Modality</code> call on the shared engine and seals a signed package.</p>
   <p>When source, lineage, privacy, and task metadata are available, pass a <code>Passport</code> to that run. <code>Modality</code> rejects a manifest whose content hash, sample count, or modality does not match the adapter before modelling begins. Missing governance metadata remains visible as a gap in the dataset card.</p>
 
@@ -159,15 +159,15 @@ else:
   <pre><code class="language-python">{`from pointcloud import PointCloudAdapter, scans
 from scmle.api.project import Curator
 
-curation = Curator(
-    PointCloudAdapter(scans()),
-    key="load-this-from-your-secret-manager",
-    directory="runs/point-cloud-curation",
-).run()
-
-print(curation.card["curation"])
-print(curation.path)
-# No modelling stage was run.`}</code></pre>
+if __name__ == "__main__":
+    curation = Curator(
+        PointCloudAdapter(scans()),
+        key="load-this-from-your-secret-manager",
+        directory="runs/point-cloud-curation",
+    ).run()
+    print(curation.card["curation"])
+    print(curation.path)
+    # No modelling stage was run.`}</code></pre>
   <p>If the family is not ready for a full <code>Preparer</code>, use <code>Extension</code>. It accepts arbitrary caller-owned records and a curation callback, but deliberately has no split, feature, label, or model hooks. The dataset hash is the SHA-256 hex digest of the snapshot, and the callback must return a report bound to the extension identity, that hash, and the sample count.</p>
   <pre><code class="language-python">{`import hashlib
 import json
@@ -181,7 +181,6 @@ records = ({"x": 1, "y": 2}, {"x": 3, "y": 4})
 extension = modalities.Bespoke("acme/point-cloud")
 # The SHA-256 hex digest of the immutable snapshot.
 snapshot = hashlib.sha256(json.dumps(records).encode()).hexdigest()
-
 adapter = Extension(
     extension=extension,
     records=records,
@@ -194,7 +193,8 @@ adapter = Extension(
     ),
     limitations=("The caller owns point-cloud validation.",),
 )
-Curator(adapter, key="load-this-from-your-secret-manager", directory="runs/curation").run()`}</code></pre>
+if __name__ == "__main__":
+    Curator(adapter, key="load-this-from-your-secret-manager", directory="runs/curation").run()`}</code></pre>
   <p>This is the honest starting point for data curation: make the raw snapshot understandable first. Do not implement modelling methods merely to satisfy a curation-only workflow.</p>
   <p>Move to <code>Modality</code> only after labels, a task, a split policy, a bounded representation, and a modelling decision are justified by the curation evidence. A failed or incomplete curation decision should stop the hand-off.</p>
 

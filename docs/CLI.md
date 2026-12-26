@@ -20,7 +20,7 @@ server; the generated service writes JSON when `SCMLE_LOG_JSON` is set).
 | --- | --- |
 | `scmle plan DATA --target COL` | Profile and print the proposed plan. Trains nothing. |
 | `scmle run DATA --target COL` | Execute the full workflow and write `runs/run_*`. |
-| `scmle backtest DATA --target COL --time COL --horizon N` | Compare seasonal naive, exponential smoothing and lag boosting on a series by rolling-origin backtest (`--group`, `--period`, `--folds`, `--rolling-horizon`, `--lags`, `--windows`, `--seed`; `--output FILE` writes the JSON). Exit 2 when the series is too short for the origins or a family cannot learn before one. Trains nothing for later use. |
+| `scmle backtest DATA --target COL --time COL --horizon N` | Compare seasonal naive, exponential smoothing and lag boosting on a series by rolling-origin backtest (`--group`, `--period`, `--folds`, `--rolling-horizon`, `--lags`, `--windows`, `--seed`; `--output FILE` writes the JSON). Exit 2 when the series is too short for the origins or a family cannot learn before one (`tests/unit/test_backtest_cli.py::test_a_family_that_cannot_learn_before_an_origin_is_blocked`). Trains nothing for later use. |
 | `scmle resume RUN_DIR` | Continue a cancelled, failed or crashed run, reusing finished trials. A run whose test set was opened, or whose custody journal (`runs/custody/<run>.jsonl`, outside the run directory) is missing or edited, is refused; deleting `evaluation.json` does not change that. |
 | `scmle catalog INPUT` | Catalog a local table (or raw bytes) into a JSON artifact. |
 | `scmle predict BUNDLE DATA` | Score a file with a saved bundle. |
@@ -497,7 +497,7 @@ A charter run opens its confirmation set once. Before it opens, the run
 writes the use (charter hash, exploration data, confirmation row ids) to a
 register outside the run, so a new run of the same signed charter on the
 same data is refused (`confirm.single_use`), whatever output folder it
-writes to.
+writes to (`tests/unit/test_ledger_register.py::test_a_charter_rerun_into_another_registry_is_refused`).
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -510,15 +510,15 @@ owns an entry only when the entry's random token is also held by the output
 folder's mirror (`.confirmations` there) and by the run directory's own copy
 (`<run>/.confirmations`); the run name alone is not enough, so a same-named
 run in another output folder, or a run directory deleted and recreated
-under the old name, is refused.
+under the old name, is refused (`tests/unit/test_ledger_register.py::test_a_same_named_run_in_another_output_folder_is_refused`).
 
 A missing or altered register fails closed (the set counts as spent and
 stays sealed): with `SCMLE_SIGNING_KEY` every entry is signed and an
 unsigned, mismatched or other-key entry is refused; an unreadable entry, a
 missing entry that its mirror or the register's journal still records, a
 mirror that disagrees with its entry, an unwritable register, and a run
-whose mirror or run-directory copy is missing are refused. A signed entry
+whose mirror or run-directory copy is missing are refused (`tests/unit/test_ledger_register.py::test_an_altered_signed_entry_is_refused`). A signed entry
 read with no key set cannot be verified: a warning is raised and its owner
-is still honoured. Removing the entry, its journal line and every copy
+is still honoured (`tests/unit/test_ledger_register.py::test_a_signed_entry_read_without_a_key_warns`). Removing the entry, its journal line and every copy
 together, or pointing `SCMLE_CONFIRMATIONS` at a new folder, forgets the
 use; nothing outside the machine anchors the register.

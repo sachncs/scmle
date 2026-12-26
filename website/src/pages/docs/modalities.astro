@@ -70,48 +70,48 @@ from scmle.contracts.data import Passport, Confidentiality, Origin
 from scmle.data.modalities.document import Dataset, Sample
 from scmle.pipeline.kinds.preparers.document import Document
 
-dataset = Dataset(
-    tuple(
-        Sample(
-            identifier=f"case-{index}",
-            content=("approved claim " if index % 2 else "denied claim ")
-            * ((index % 5) + (12 if index % 2 else 2)),
-            label="approved" if index % 2 else "denied",
+if __name__ == "__main__":  # training starts helper processes
+    dataset = Dataset(
+        tuple(
+            Sample(
+                identifier=f"case-{index}",
+                content=("approved claim " if index % 2 else "denied claim ")
+                * ((index % 5) + (12 if index % 2 else 2)),
+                label="approved" if index % 2 else "denied",
+            )
+            for index in range(80)
         )
-        for index in range(80)
     )
-)
-adapter = Document(dataset)
-signing_key = "load-this-from-your-secret-manager"
+    adapter = Document(dataset)
+    signing_key = "load-this-from-your-secret-manager"
+    manifest = Passport(
+        identifier="documents-2026-10-21",
+        snapshot="approved-export-17",
+        modality="document",
+        task="binary_classification",
+        samples=len(dataset.samples),
+        digests={"content": dataset.digest},
+        source=Origin(
+            owner="records-team",
+            acquisition="approved export",
+            license="internal-use",
+        ),
+        privacy=Confidentiality(
+            classification="restricted",
+            identifying=True,
+            consent="employment-contract",
+            retention="90d",
+            deletion="case-closure",
+        ),
+    )
 
-manifest = Passport(
-    identifier="documents-2026-10-21",
-    snapshot="approved-export-17",
-    modality="document",
-    task="binary_classification",
-    samples=len(dataset.samples),
-    digests={"content": dataset.digest},
-    source=Origin(
-        owner="records-team",
-        acquisition="approved export",
-        license="internal-use",
-    ),
-    privacy=Confidentiality(
-        classification="restricted",
-        identifying=True,
-        consent="employment-contract",
-        retention="90d",
-        deletion="case-closure",
-    ),
-)
-
-model = Modality(
-    adapter,
-    signing_key,
-    experimental_opt_in=True,
-    directory="runs/documents",
-    manifest=manifest,
-).run()`}</code></pre>
+    model = Modality(
+        adapter,
+        signing_key,
+        experimental_opt_in=True,
+        directory="runs/documents",
+        manifest=manifest,
+    ).run()`}</code></pre>
   <p>If the adapter, sample count, content hash, or declared modality does not agree with the manifest, <code>Modality</code> fails before modelling. That failure is valuable: it prevents a valid-looking model from being attached to the wrong source.</p>
 
   <h2>Read the evidence, not only the score</h2>

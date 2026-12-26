@@ -147,7 +147,7 @@ load and answer pooled queries, and `conditional="class"` raises for them. `Fore
 `mase` is unchanged and is the same-rows score (the model's error divided by
 the no-change error on the evaluation rows); it is not the usual MASE and is
 not comparable with published values. Use `proper_scores.mase` or
-`mase_insample` for that. The `interval_coverage` reliability check now
+`mase_insample` for that: they match the M4 MASE when `season` is the series' M4 frequency (12 monthly, 4 quarterly, 24 hourly, 1 otherwise; docs/LITERATURE_CHECK.md), and the M5 competition published the RMSSE, not MASE. The `interval_coverage` reliability check now
 requires coverage of at least 0.88 instead of 0.85.
 
 Closed loop (F13). No entry of the pinned surface changed.
@@ -388,7 +388,7 @@ Its preparers moved to the kinds path and its lifecycle is gone:
 `kinds.package.Model.load(adapter, directory / "model", key)` loads again.
 An extension (`modalities.Bespoke`) preparer can no longer be trained:
 `Modality` refuses it with `capabilities.UnsupportedError` because no kind
-is registered for it; `Curator` still curates it. See
+is registered for it (`tests/unit/test_modality_project.py::test_modality_project_refuses_an_extension_without_a_kind`); `Curator` still curates it. See
 changelog.d/lifecycle.md.
 
 ## Sequential estimation
@@ -413,7 +413,7 @@ Breaking: the regime means and covariance are now the cross-fitted AIPW
 of `sequential.augmentation` (`augment`, `audit`, `partition`, `FOLDS`),
 with influence-function variance. `weighting.overlap(covariates,
 propensity, period, minimum, periods)` refuses only beyond the fit's
-sampling error (`weighting.SUPPORT`) and returns the count within it.
+sampling error (`weighting.SUPPORT`) and returns the count within it (`tests/unit/test_sequential_aipw.py::test_a_propensity_confidently_outside_the_support_is_refused`).
 `weighting.confound` moved from `estimator`. `estimator.accumulate`
 returns per-period overlap counts instead of fits, and
 `estimator.compare` takes `cumulative` alone. `weighting.referee` is
@@ -480,7 +480,7 @@ attribute stored in every bundle, so a bundle written by an earlier build
 cannot be loaded or migrated: `Bundle.load` refuses it
 with an error that says to retrain and save again. A bundle whose pickled
 members name a module or class this build does not have is refused the same
-way, with `ArtifactError`. The
+way, with `ArtifactError` (`tests/unit/test_unit_bundleparts.py::test_unpickle_explains_a_member_from_another_build`). The
 `allow_legacy_format` option remains in the loader but can only read a format 1
 bundle whose stored objects still carry the current class names, which no real
 earlier bundle does; it is a candidate for removal.

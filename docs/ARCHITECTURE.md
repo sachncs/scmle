@@ -280,6 +280,6 @@ in the `apply` of every product they make or that a resume restores for
 them, they see a `Seal` in place of the locked test set: `mint`, `bind`
 and `open` are refused (gate `split.enrolled`), and each refusal is
 recorded in the run's custody journal as a `refused` entry before it
-raises. Their products are a same-named sealed subclass of the product
+raises (`tests/unit/test_plugin_custody.py::test_an_enrolled_stage_cannot_open_the_locked_set`). Their products are a same-named sealed subclass of the product
 class, held on the board under the original class. Stages passed with
 `Orchestrator(stages=...)` are not confined.
