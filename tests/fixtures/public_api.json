@@ -557,7 +557,7 @@
     "scmle.evaluation.parameter_estimation": {
       "Config": {
         "kind": "class",
-        "signature_sha256": "ad1298a6215217516305ec23f563aef14264d6fcbed80b4243f84fe3404f7c07"
+        "signature_sha256": "f2323a1b22fb94072fc7b73f711b39aa227ea5d3964d24d81566816730200527"
       },
       "Estimand": {
         "kind": "class",
