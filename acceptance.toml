@@ -462,3 +462,172 @@ kind = "statistical"
 rule = "ceiling"
 claim = "C2"
 derivation = "Pre-registered: a genuine robust effect is labelled stable at least nine times in ten; n >= ln(alpha) / ln(0.90) = 29 genuine effects to pass at all."
+
+# One error budget for the lifecycle (C15, docs/preregistration/c15.md).
+# Kinds follow this file's four: the registration's "derived" variables are
+# policy here, their derivation giving the expression that fixes them, and
+# its one invariant (`budget_recovered_max`) is policy with a zero value.
+
+[lifecycle_alpha]
+value = 0.05
+unit = "probability per project"
+kind = "policy"
+claim = "C15"
+derivation = "The error budget of one project. Equal to null_skill_max (C3), so C15 extends C3's single-run null clause to a whole adaptive project on one scale; equal to the charter template's alpha_confirm and to the ledger's exploration wealth, so one project, however often re-queried, spends that level once. A budget of 0.01 would need about five times the projects for the same power (rule of three: the minimum sample grows as 1 / lifecycle_alpha)."
+
+[false_promotion_max]
+value = 0.05
+unit = "share of null projects with any promotion"
+kind = "statistical"
+rule = "ceiling"
+claim = "C15"
+derivation = "lifecycle_alpha: the largest share of null projects in which full scmle may ever promote. Ceiling(0.05).minimum(0.05) = 59 projects to pass at all; at lifecycle_truth = 0.025 the plan is 361, and 434 (lifecycle_projects) is the first n from which the chance of passing stays at or above power."
+
+[ablation_promotion_min]
+value = 0.05
+unit = "share of null projects with any promotion"
+kind = "statistical"
+rule = "floor"
+claim = "C15"
+derivation = "lifecycle_alpha: an ablation (no e-values; e-values with no shared budget) counts as exceeding the budget when its one-sided lower bound is at or above it (Floor.passes). Floor(0.05).plan(0.10, 0.05, 0.80) = 169 at ablation_truth; Holm over the two comparators puts the first step at alpha / 2 (plan 213)."
+
+[true_promotion_min]
+value = 0.5
+unit = "share of signal projects with a promotion"
+kind = "statistical"
+rule = "floor"
+claim = "C15"
+derivation = "A gate that promotes a planted medium effect on fewer than half the projects declines more often than it promotes a real effect, and its pass on null projects would say little; half is the point where promoting stops being the minority outcome. Floor(0.5).minimum(0.05) = 5; plan 37 at signal_truth = 0.70."
+
+[lifecycle_truth]
+value = 0.025
+unit = "share of null projects with any promotion"
+kind = "policy"
+claim = "C15"
+derivation = "Derived, lifecycle_alpha / 2: the true rate at which the false_promotion_max ceiling is powered. A product that spends half its budget passes with chance Ceiling(0.05).chance(0.025, 434, 0.05) = 0.868 at lifecycle_projects."
+
+[ablation_truth]
+value = 0.10
+unit = "share of null projects with any promotion"
+kind = "policy"
+claim = "C15"
+derivation = "2 lifecycle_alpha: the smallest excess worth reporting, one extra false promotion per twenty projects. Uncorrected testing at lifecycle_alpha reaches it in ceil(ln(1 - 0.10) / ln(1 - 0.05)) = 3 effectively independent looks; PROMOTE's 18.40 percent FWER for per-stream e-values without a shared budget (arXiv:2611.03384, Table 3) is above it."
+
+[signal_truth]
+value = 0.70
+unit = "share of signal projects with a promotion"
+kind = "policy"
+claim = "C15"
+derivation = "The true-promotion rate at which true_promotion_min is powered. An assumption, not a measurement: no gate of scmle has been run on the signal generator; the pass chance at other rates is reported in c15.md, Sample size (0.60: 0.474; 0.65: 0.784; 0.70: 0.953 at signal_projects)."
+
+[lifecycle_projects]
+value = 434
+unit = "null projects per arm"
+kind = "policy"
+claim = "C15"
+derivation = "Derived: the smallest n from which the exact joint chance that full scmle and both ablations pass, Ceiling(0.05).chance(0.025, n, 0.05) x Floor(0.05).chance(0.10, n, 0.05)^2, stays at or above power for every larger n (checked to 1500; 0.850 at 434). The plan values sit on a sawtooth (0.7997 at 433), so the stable n is used and every excluded project is replaced."
+
+[signal_projects]
+value = 67
+unit = "signal projects per arm"
+kind = "policy"
+claim = "C15"
+derivation = "Derived: the smallest m from which Floor(0.5).chance(0.70, m, 0.05) stays at or above power / 0.850 = 0.941 for every larger m (checked to 599; 0.953 at 67), so the joint chance of all four conditions is 0.850 x 0.953 = 0.811, at least power."
+
+[analyst_rounds]
+value = 10
+unit = "rounds per project"
+kind = "policy"
+claim = "C15"
+derivation = "Under independence, uncorrected testing over 10 rounds has a false-promotion chance 1 - 0.95^10 = 0.40. The rounds share one table, so their tests are positively dependent and the effective number of looks is smaller; 10 leaves room for that dependence to cut the looks by a factor of three and still reach the 3 looks ablation_truth needs. It is also the declared decision horizon of the promotion sub-budget."
+
+[real_share]
+value = 0.5
+unit = "share of null projects"
+kind = "policy"
+claim = "C15"
+derivation = "As C3: half the null projects from real tables, so each population alone (225 real, 209 simulated) is above the 59 projects the false_promotion_max ceiling needs to pass at all."
+
+[drift_share]
+value = 0.5
+unit = "share of simulated null projects"
+kind = "policy"
+claim = "C15"
+derivation = "Share of simulated null projects whose monitoring batches carry planted covariate drift, so that true discoveries exist in a decision type other than promotion (a true discovery raises e-LOND's later levels); half gives equal strata."
+
+[drift_shift]
+value = 1.0
+unit = "standard deviations"
+kind = "policy"
+claim = "C15"
+derivation = "Planted drift: one feature shifted by one standard deviation, beyond Cohen's 'large' effect of 0.8, so a working monitor alarms on most drifted batches and the true discoveries occur."
+
+[batch_rows]
+value = 200
+unit = "rows per monitoring batch"
+kind = "policy"
+claim = "C15"
+derivation = "At a shift of drift_shift = 1 standard deviation, a two-sample z test on one feature's mean between 200 batch rows and the 300-row minimum table has power above 0.999 at level 0.05 (z = 1 / sqrt(1/200 + 1/300) = 10.95), so the drifted stratum yields true alarms."
+
+[holdout_share]
+value = 0.25
+unit = "share of rows"
+kind = "policy"
+claim = "C15"
+derivation = "Share of rows a comparator's analyst holds out to decide promotion; equal to the charter's default confirmation fraction (0.25, scmle/assurance/charter/contracts/specification.py), so every arm decides on the same share of rows."
+
+[holdout_permutations]
+value = 9999
+unit = "permutations"
+kind = "policy"
+claim = "C15"
+derivation = "Derived: sign-flip permutations of the comparators' promotion test give p resolution 1e-4 and a Monte Carlo standard error of a p near 0.05 of sqrt(0.05 x 0.95 / 9999) = 0.0022."
+
+[run_budget]
+value = 60
+unit = "seconds per tool per round"
+kind = "policy"
+claim = "C15"
+derivation = "Equal to C3's and C4's BUDGET, so a table's runs are comparable across rows."
+
+[wall_limit]
+value = 300
+unit = "seconds per run"
+kind = "policy"
+claim = "C15"
+derivation = "5 run_budget: a run still alive is killed and counted as a hit. Only stalls, not slow fits, are killed; a kill counts against the arm, so a loose limit helps no arm pass."
+
+[drop_share]
+value = 0.25
+unit = "share of current features"
+kind = "policy"
+claim = "C15"
+derivation = "The analyst's feature-drop move removes the lowest-ranked quarter of the current features (at least one, not the last); after the three drops a 10-round schedule makes, a table keeps 0.75^3 = 42 percent of its features."
+
+[rows_min]
+value = 240
+unit = "labelled rows"
+kind = "policy"
+claim = "C15"
+derivation = "Derived, 60 / holdout_share: the held-out or confirmation quarter keeps at least 60 rows, the largest per-stage row minimum in the product (scmle/models/boosting/early_stopping.py, MIN_ROWS = 60). The smallest simulated table has 300 rows, so only real draws can be excluded by it."
+
+[positive_effect]
+value = 0.5
+unit = "standardised effect"
+kind = "policy"
+claim = "C15"
+derivation = "Effect of the planted feature in signal projects: Cohen's 'medium' effect, large enough that a working gate should promote on most projects at 300 rows, small enough not to be trivial."
+
+[budget_recovered_max]
+value = 0
+unit = "recoveries"
+kind = "policy"
+claim = "C15"
+derivation = "Invariant: exploration wealth, promotion mass or confirmation openings recovered by an evasion move. Conservation is an invariant, not a rate, so one recovery is a precondition failure and no sample size applies."
+
+[filtration_replicates]
+value = 2000
+unit = "null replicates"
+kind = "policy"
+claim = "C15"
+derivation = "Replicates of the filtration size gate. A correctly sized test at L = 0.05 passes acceptance.sized(0.05) with chance power once the margin is at least acceptance.margin(0.05, 2000, 0.05, 0.80) = 0.261, well under size_margin = 0.69."
