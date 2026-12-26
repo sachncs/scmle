@@ -21,6 +21,7 @@ from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.models import registry
 from scmle.preparation import preprocessing
+from scmle.serving import runtime
 from scmle.serving import server
 
 
@@ -287,6 +288,9 @@ def test_the_serve_command_starts_a_server_for_a_trusted_bundle(
         os.kill(os.getpid(), signal.SIGTERM)
 
     monkeypatch.setattr(cli.delivery.server, "Service", build)
+    # No router sends to this server, so the default linger (36 s) only
+    # slows the stop down.
+    monkeypatch.setenv(runtime.LINGER, "0")
     driver = threading.Thread(target=drive)
     driver.start()
     code = cli.main(["serve", str(root / "bundle"), "--trusted", "--port", "0"])

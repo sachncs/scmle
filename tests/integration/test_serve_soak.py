@@ -47,6 +47,7 @@ import pytest
 from scmle import cli
 from scmle.deploy import parity
 from scmle.rehearsal.demo import client
+from scmle.serving import runtime
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GOLDEN = ROOT / "deploy" / "local" / "golden"
@@ -172,6 +173,9 @@ def test_serve_survives_load_reloads_and_drains(tmp_path):
         stderr=subprocess.PIPE,
         text=True,
         cwd=ROOT,
+        # Drains on SIGTERM without the default 36 s linger, which is for
+        # a readiness router this test does not run.
+        env={**os.environ, runtime.LINGER: "0"},
     )
     lines = []
     listening = threading.Event()
