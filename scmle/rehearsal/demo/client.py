@@ -24,15 +24,18 @@ from scmle.contracts import observability
 from scmle.deploy import mocks
 from scmle.rehearsal.demo import fixture
 from scmle.security import tokens
+from scmle.serving import runtime
 
 # The directory holding this `scmle` package: client.py sits in
 # scmle/rehearsal/demo, three levels below it.
 SOURCE = pathlib.Path(__file__).resolve().parents[3]
 # Seconds `stop` waits for a terminated service to exit, and again after
-# killing it: one and a half times the 10 s grace `docker stop` gives the
-# same service as a container, so a local stop is never stricter than the
-# platform's. With the default linger of 0 (`serving.runtime.LINGER`) a
-# service closes its socket at once on SIGTERM.
+# killing it: one and a half times the 10 s grace `docker stop` gives a
+# container. `launch` sets the linger to 0 (`serving.runtime.LINGER`): no
+# readiness router sends to a local process, so there is nothing to wait out,
+# and the default linger (`serving.runtime.WINDOW`, 36 s) would outlast this
+# wait and get the service killed. With no linger a stopped service only
+# drains its requests in flight, and the demo stops idle services.
 HALT_SECONDS = 15.0
 # Seconds one `/readyz` poll may take. The answer is a snapshot read under a
 # lock; launch to a 200 at `/readyz` of the golden service took at most
@@ -87,7 +90,8 @@ def launch(
     """Starts a generated `serve.py` as the container would.
 
     `SCMLE_TRUSTED` is removed from the environment, the published demo key
-    is allowed, and the service imports this process's `scmle` (`anchor`).
+    is allowed, the linger is 0 (see `HALT_SECONDS`), and the service imports
+    this process's `scmle` (`anchor`).
 
     Args:
         folder: Service folder holding `serve.py`.
@@ -104,6 +108,7 @@ def launch(
         "SCMLE_ENV": environment,
         "SCMLE_SIGNING_KEY": fixture.DEMO_SIGNING_KEY,
         "SCMLE_ALLOW_PUBLISHED_KEY": "1",
+        runtime.LINGER: "0",
     }
     env.pop("SCMLE_TRUSTED", None)
     folder = folder.resolve()

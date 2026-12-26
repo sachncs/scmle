@@ -25,6 +25,7 @@ from scmle.deploy import provenance
 from scmle.operations import recovery
 from scmle.rehearsal import demo
 from scmle.rehearsal.demo import client
+from scmle.serving import runtime
 
 ROTATED_KEY = "scmle-rotated-signing-key-local-recovery-run"
 WRONG_KEY = "scmle-wrong-signing-key-local-recovery-run"
@@ -132,9 +133,12 @@ class Fleet:
         """Starts ``serve.py`` of a folder in a subprocess, in production mode.
 
         The service runs with ``SCMLE_ENV=production`` on 127.0.0.1, with the
-        published-key allowance set and ``SCMLE_TRUSTED`` removed from its
-        environment, importing this process's ``scmle`` (`client.anchor`).
-        Its output is discarded.
+        published-key allowance set, a linger of 0 and ``SCMLE_TRUSTED``
+        removed from its environment, importing this process's ``scmle``
+        (`client.anchor`). The scenarios route their own clients and drain
+        an instance before stopping it, so no readiness router needs the
+        default linger (`runtime.WINDOW`, 36 s), which would outlast their
+        15 s stop waits. Its output is discarded.
 
         Args:
             folder: A service folder.
@@ -152,6 +156,7 @@ class Fleet:
             "SCMLE_ENV": "production",
             "SCMLE_SIGNING_KEY": key,
             "SCMLE_ALLOW_PUBLISHED_KEY": "1",
+            runtime.LINGER: "0",
         }
         env.pop("SCMLE_TRUSTED", None)
         folder = folder.resolve()
