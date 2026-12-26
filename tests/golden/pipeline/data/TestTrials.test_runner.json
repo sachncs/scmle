@@ -1,0 +1,360 @@
+{
+ "ladder": [
+  [
+   1,
+   null
+  ],
+  [
+   null
+  ]
+ ],
+ "lose": {
+  "access": [],
+  "deviation": "nan",
+  "error": "WorkerLost: RuntimeError: worker died",
+  "evaluation": {},
+  "failure": {
+   "causes": [],
+   "kind": "RuntimeError",
+   "message": "worker died",
+   "trace": "RuntimeError: worker died\n"
+  },
+  "folds": [],
+  "identifier": "<masked>",
+  "metric": "roc_auc",
+  "model": "dummy",
+  "params": {},
+  "runtime": "<masked>",
+  "score": "nan",
+  "seconds": "<masked>",
+  "status": "failed",
+  "strategy": "default",
+  "training": []
+ },
+ "members": [
+  "t1",
+  "t2"
+ ],
+ "odds": [
+  0.999975983372,
+  0.992264310602
+ ],
+ "plain": [
+  true,
+  true,
+  true
+ ],
+ "rung": {
+  "access": [
+   {
+    "evaluate": {
+     "digest": "73a5bdf2ab9df1a8",
+     "rows": 39
+    },
+    "fit": {
+     "digest": "217ac77e75fd9053",
+     "rows": 153
+    }
+   },
+   {
+    "evaluate": {
+     "digest": "04384b9ba1597a1d",
+     "rows": 39
+    },
+    "fit": {
+     "digest": "82bf1f7da9705cac",
+     "rows": 153
+    }
+   }
+  ],
+  "deviation": 0.0141606280193,
+  "error": "",
+  "evaluation": {
+   "folds": 2,
+   "metric": "roc_auc",
+   "seed": 42,
+   "weighted": false
+  },
+  "failure": {},
+  "folds": [
+   0.927777777778,
+   0.899456521739
+  ],
+  "identifier": "<masked>",
+  "metric": "roc_auc",
+  "model": "logistic_regression",
+  "params": {},
+  "runtime": "<masked>",
+  "score": 0.913617149758,
+  "seconds": "<masked>",
+  "status": "ok",
+  "strategy": "default",
+  "training": [
+   0.926585887384,
+   0.931899641577
+  ]
+ },
+ "shortlist": [],
+ "starved": false,
+ "trials": [
+  {
+   "access": [
+    {
+     "evaluate": {
+      "digest": "73a5bdf2ab9df1a8",
+      "rows": 39
+     },
+     "fit": {
+      "digest": "217ac77e75fd9053",
+      "rows": 153
+     }
+    },
+    {
+     "evaluate": {
+      "digest": "04384b9ba1597a1d",
+      "rows": 39
+     },
+     "fit": {
+      "digest": "82bf1f7da9705cac",
+      "rows": 153
+     }
+    },
+    {
+     "evaluate": {
+      "digest": "781e88e8a528d629",
+      "rows": 38
+     },
+     "fit": {
+      "digest": "5f2aae891bc838bc",
+      "rows": 154
+     }
+    },
+    {
+     "evaluate": {
+      "digest": "46d011cdb5ac00d9",
+      "rows": 38
+     },
+     "fit": {
+      "digest": "1372eb16366c80bd",
+      "rows": 154
+     }
+    },
+    {
+     "evaluate": {
+      "digest": "7d31581d0ac573c9",
+      "rows": 38
+     },
+     "fit": {
+      "digest": "75ed8552c5345e59",
+      "rows": 154
+     }
+    }
+   ],
+   "deviation": 0.0,
+   "error": "",
+   "evaluation": {
+    "folds": 5,
+    "metric": "roc_auc",
+    "seed": 42,
+    "weighted": false
+   },
+   "failure": {},
+   "folds": [
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5
+   ],
+   "identifier": "<masked>",
+   "metric": "roc_auc",
+   "model": "dummy",
+   "params": {},
+   "runtime": "<masked>",
+   "score": 0.5,
+   "seconds": "<masked>",
+   "status": "ok",
+   "strategy": "default",
+   "training": [
+    0.5,
+    0.5,
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "access": [
+    {
+     "evaluate": {
+      "digest": "73a5bdf2ab9df1a8",
+      "rows": 39
+     },
+     "fit": {
+      "digest": "217ac77e75fd9053",
+      "rows": 153
+     }
+    },
+    {
+     "evaluate": {
+      "digest": "04384b9ba1597a1d",
+      "rows": 39
+     },
+     "fit": {
+      "digest": "82bf1f7da9705cac",
+      "rows": 153
+     }
+    },
+    {
+     "evaluate": {
+      "digest": "781e88e8a528d629",
+      "rows": 38
+     },
+     "fit": {
+      "digest": "5f2aae891bc838bc",
+      "rows": 154
+     }
+    },
+    {
+     "evaluate": {
+      "digest": "46d011cdb5ac00d9",
+      "rows": 38
+     },
+     "fit": {
+      "digest": "1372eb16366c80bd",
+      "rows": 154
+     }
+    },
+    {
+     "evaluate": {
+      "digest": "7d31581d0ac573c9",
+      "rows": 38
+     },
+     "fit": {
+      "digest": "75ed8552c5345e59",
+      "rows": 154
+     }
+    }
+   ],
+   "deviation": 0.0296148564217,
+   "error": "",
+   "evaluation": {
+    "folds": 5,
+    "metric": "roc_auc",
+    "seed": 42,
+    "weighted": false
+   },
+   "failure": {},
+   "folds": [
+    0.927777777778,
+    0.899456521739,
+    0.886956521739,
+    0.968115942029,
+    0.895652173913
+   ],
+   "identifier": "<masked>",
+   "metric": "roc_auc",
+   "model": "logistic_regression",
+   "params": {},
+   "runtime": "<masked>",
+   "score": 0.91559178744,
+   "seconds": "<masked>",
+   "status": "ok",
+   "strategy": "default",
+   "training": [
+    0.926585887384,
+    0.931899641577,
+    0.934778776661,
+    0.918209060462,
+    0.932663493742
+   ]
+  },
+  {
+   "access": [
+    {
+     "evaluate": {
+      "digest": "73a5bdf2ab9df1a8",
+      "rows": 39
+     },
+     "fit": {
+      "digest": "217ac77e75fd9053",
+      "rows": 153
+     }
+    },
+    {
+     "evaluate": {
+      "digest": "04384b9ba1597a1d",
+      "rows": 39
+     },
+     "fit": {
+      "digest": "82bf1f7da9705cac",
+      "rows": 153
+     }
+    },
+    {
+     "evaluate": {
+      "digest": "781e88e8a528d629",
+      "rows": 38
+     },
+     "fit": {
+      "digest": "5f2aae891bc838bc",
+      "rows": 154
+     }
+    },
+    {
+     "evaluate": {
+      "digest": "46d011cdb5ac00d9",
+      "rows": 38
+     },
+     "fit": {
+      "digest": "1372eb16366c80bd",
+      "rows": 154
+     }
+    },
+    {
+     "evaluate": {
+      "digest": "7d31581d0ac573c9",
+      "rows": 38
+     },
+     "fit": {
+      "digest": "75ed8552c5345e59",
+      "rows": 154
+     }
+    }
+   ],
+   "deviation": 0.058174078226,
+   "error": "",
+   "evaluation": {
+    "folds": 5,
+    "metric": "roc_auc",
+    "seed": 42,
+    "weighted": false
+   },
+   "failure": {},
+   "folds": [
+    0.829166666667,
+    0.660326086957,
+    0.713043478261,
+    0.682608695652,
+    0.723188405797
+   ],
+   "identifier": "<masked>",
+   "metric": "roc_auc",
+   "model": "decision_tree",
+   "params": {},
+   "runtime": "<masked>",
+   "score": 0.721666666667,
+   "seconds": "<masked>",
+   "status": "ok",
+   "strategy": "default",
+   "training": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ ],
+ "workers": 1
+}

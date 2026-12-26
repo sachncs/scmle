@@ -1,0 +1,231 @@
+{
+ "digest": "22e600e3384d714e3f59c4209837749b6c84a2c92ee02a0ab5ade32199f62d43",
+ "elucidate": {
+  "limitations": [
+   "Metadata-only rasters cannot produce pixel-region evidence.",
+   "Raw encoded-payload occlusion is outside this contract."
+  ],
+  "modality": "raster",
+  "reason": "an explicit named raster decoder is required",
+  "status": "not_available"
+ },
+ "features": {
+  "ids": [
+   "memory://raster-0",
+   "memory://raster-1",
+   "memory://raster-2",
+   "memory://raster-3",
+   "memory://raster-4",
+   "memory://raster-5",
+   "memory://raster-6",
+   "memory://raster-7",
+   "memory://raster-8",
+   "memory://raster-9",
+   "memory://raster-10",
+   "memory://raster-11"
+  ],
+  "names": [
+   "width",
+   "height",
+   "bands",
+   "byte_size",
+   "transform_0",
+   "transform_1",
+   "transform_2",
+   "transform_3",
+   "transform_4",
+   "transform_5"
+  ],
+  "values": [
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    1.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    2.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    3.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    4.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    5.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    6.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    7.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    8.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    9.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    10.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    11.0,
+    0.0,
+    -1.0,
+    0.0
+   ]
+  ]
+ },
+ "labels": [
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha"
+ ],
+ "monitor": {
+  "value": {
+   "observed_hash": "22e600e3384d714e3f59c4209837749b6c84a2c92ee02a0ab5ade32199f62d43",
+   "profile_changed": false,
+   "reference_hash": "22e600e3384d714e3f59c4209837749b6c84a2c92ee02a0ab5ade32199f62d43"
+  }
+ },
+ "remarks": [
+  "The baseline uses raster metadata and a caller-owned label sidecar; it does not decode pixels.",
+  "Raster transforms, reprojection, window sampling, and spatial joins require an explicit codec policy; nodata metadata is caller-owned unless measured through the decoder."
+ ],
+ "split": {
+  "test": [
+   "memory://raster-4",
+   "memory://raster-6"
+  ],
+  "train": [
+   "memory://raster-1",
+   "memory://raster-2",
+   "memory://raster-3",
+   "memory://raster-5",
+   "memory://raster-7",
+   "memory://raster-8",
+   "memory://raster-9",
+   "memory://raster-11"
+  ],
+  "validation": [
+   "memory://raster-0",
+   "memory://raster-10"
+  ]
+ }
+}

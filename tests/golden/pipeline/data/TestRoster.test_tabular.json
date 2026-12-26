@@ -1,0 +1,242 @@
+{
+ "binary_classification": {
+  "advertise": {
+   "extras": [
+    "core"
+   ],
+   "key": {
+    "evaluation": "standard",
+    "explainability": "none",
+    "fairness": "none",
+    "family": "linear",
+    "inference": "library",
+    "modality": "tabular",
+    "task": "binary_classification",
+    "uncertainty": "none"
+   },
+   "limitations": [
+    "tabular modality only",
+    "library inference only",
+    "no portable explanation contract",
+    "no predictive uncertainty contract"
+   ],
+   "links": [
+    "tests/integration/test_capability_gate.py"
+   ],
+   "modes": [
+    "malformed or schema-incompatible input",
+    "model-family dependency unavailable",
+    "resource limits exceeded"
+   ],
+   "resources": {
+    "cores": 1,
+    "disk": 0.0,
+    "memory": 1.0,
+    "network": false,
+    "notes": [],
+    "required": false,
+    "rows": null
+   },
+   "status": "supported"
+  },
+  "fairnesses": [
+   "none",
+   "mitigation"
+  ],
+  "preview": {
+   "extras": [
+    "deeplearning"
+   ],
+   "key": {
+    "evaluation": "standard",
+    "explainability": "none",
+    "fairness": "mitigation",
+    "family": "tree",
+    "inference": "library",
+    "modality": "tabular",
+    "task": "binary_classification",
+    "uncertainty": "none"
+   },
+   "limitations": [
+    "small data"
+   ],
+   "links": [
+    "docs/x.md"
+   ],
+   "modes": [
+    "drift"
+   ],
+   "resources": {
+    "cores": 1,
+    "disk": 0.0,
+    "memory": 4.0,
+    "network": false,
+    "notes": [],
+    "required": false,
+    "rows": 100000
+   },
+   "status": "experimental"
+  }
+ },
+ "multiclass_classification": {
+  "advertise": {
+   "extras": [
+    "core"
+   ],
+   "key": {
+    "evaluation": "standard",
+    "explainability": "none",
+    "fairness": "none",
+    "family": "linear",
+    "inference": "library",
+    "modality": "tabular",
+    "task": "multiclass_classification",
+    "uncertainty": "none"
+   },
+   "limitations": [
+    "tabular modality only",
+    "library inference only",
+    "no portable explanation contract",
+    "no predictive uncertainty contract"
+   ],
+   "links": [
+    "tests/integration/test_capability_gate.py"
+   ],
+   "modes": [
+    "malformed or schema-incompatible input",
+    "model-family dependency unavailable",
+    "resource limits exceeded"
+   ],
+   "resources": {
+    "cores": 1,
+    "disk": 0.0,
+    "memory": 1.0,
+    "network": false,
+    "notes": [],
+    "required": false,
+    "rows": null
+   },
+   "status": "supported"
+  },
+  "fairnesses": [
+   "none",
+   "mitigation"
+  ],
+  "preview": {
+   "extras": [
+    "deeplearning"
+   ],
+   "key": {
+    "evaluation": "standard",
+    "explainability": "none",
+    "fairness": "mitigation",
+    "family": "tree",
+    "inference": "library",
+    "modality": "tabular",
+    "task": "multiclass_classification",
+    "uncertainty": "none"
+   },
+   "limitations": [
+    "small data"
+   ],
+   "links": [
+    "docs/x.md"
+   ],
+   "modes": [
+    "drift"
+   ],
+   "resources": {
+    "cores": 1,
+    "disk": 0.0,
+    "memory": 4.0,
+    "network": false,
+    "notes": [],
+    "required": false,
+    "rows": 100000
+   },
+   "status": "experimental"
+  }
+ },
+ "overflows": [
+  false
+ ],
+ "regression": {
+  "advertise": {
+   "extras": [
+    "core"
+   ],
+   "key": {
+    "evaluation": "standard",
+    "explainability": "none",
+    "fairness": "none",
+    "family": "linear",
+    "inference": "library",
+    "modality": "tabular",
+    "task": "regression",
+    "uncertainty": "none"
+   },
+   "limitations": [
+    "tabular modality only",
+    "library inference only",
+    "no portable explanation contract",
+    "no predictive uncertainty contract"
+   ],
+   "links": [
+    "tests/integration/test_capability_gate.py"
+   ],
+   "modes": [
+    "malformed or schema-incompatible input",
+    "model-family dependency unavailable",
+    "resource limits exceeded"
+   ],
+   "resources": {
+    "cores": 1,
+    "disk": 0.0,
+    "memory": 1.0,
+    "network": false,
+    "notes": [],
+    "required": false,
+    "rows": null
+   },
+   "status": "supported"
+  },
+  "fairnesses": [
+   "none",
+   "mitigation"
+  ],
+  "preview": {
+   "extras": [
+    "deeplearning"
+   ],
+   "key": {
+    "evaluation": "standard",
+    "explainability": "none",
+    "fairness": "mitigation",
+    "family": "tree",
+    "inference": "library",
+    "modality": "tabular",
+    "task": "regression",
+    "uncertainty": "none"
+   },
+   "limitations": [
+    "small data"
+   ],
+   "links": [
+    "docs/x.md"
+   ],
+   "modes": [
+    "drift"
+   ],
+   "resources": {
+    "cores": 1,
+    "disk": 0.0,
+    "memory": 4.0,
+    "network": false,
+    "notes": [],
+    "required": false,
+    "rows": 100000
+   },
+   "status": "experimental"
+  }
+ }
+}

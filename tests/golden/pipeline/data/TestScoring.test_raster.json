@@ -1,0 +1,580 @@
+{
+ "admit": [
+  {
+   "error": "InputError",
+   "message": "raster labels must cover every sample source"
+  },
+  {
+   "error": "InputError",
+   "message": "raster samples must not be empty"
+  },
+  12
+ ],
+ "decoding": {
+  "decoder": null,
+  "max_pixels": 4000000,
+  "status": "metadata_only"
+ },
+ "flaws": [
+  {
+   "blocking": false,
+   "confidence": 1.0,
+   "disposition": "open",
+   "evidence": {
+    "statuses": [
+     "unknown"
+    ]
+   },
+   "identifier": "quality.raster-nodata-unknown",
+   "owner": "data-curation",
+   "remediation": "Declare or measure nodata handling before interpreting raster values.",
+   "reviewer": null,
+   "rule": "multimodal-curation.v1",
+   "scope": {
+    "dataset": "22e600e3384d714e3f59c4209837749b6c84a2c92ee02a0ab5ade32199f62d43"
+   },
+   "severity": "warning",
+   "timestamp": "<masked>"
+  }
+ ],
+ "metadata": {
+  "feature_names": [
+   "width",
+   "height",
+   "bands",
+   "byte_size",
+   "transform_0",
+   "transform_1",
+   "transform_2",
+   "transform_3",
+   "transform_4",
+   "transform_5"
+  ],
+  "sample_ids": [
+   "memory://raster-0",
+   "memory://raster-1",
+   "memory://raster-2",
+   "memory://raster-3",
+   "memory://raster-4",
+   "memory://raster-5",
+   "memory://raster-6",
+   "memory://raster-7",
+   "memory://raster-8",
+   "memory://raster-9",
+   "memory://raster-10",
+   "memory://raster-11"
+  ],
+  "values": [
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    1.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    2.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    3.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    4.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    5.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    6.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    7.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    8.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    9.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    10.0,
+    0.0,
+    -1.0,
+    0.0
+   ],
+   [
+    32.0,
+    32.0,
+    3.0,
+    32.0,
+    1.0,
+    0.0,
+    11.0,
+    0.0,
+    -1.0,
+    0.0
+   ]
+  ]
+ },
+ "partition": {
+  "groups": {
+   "test": [
+    "memory://raster-11",
+    "memory://raster-7"
+   ],
+   "train": [
+    "memory://raster-0",
+    "memory://raster-1",
+    "memory://raster-3",
+    "memory://raster-4",
+    "memory://raster-5",
+    "memory://raster-6",
+    "memory://raster-8",
+    "memory://raster-9"
+   ],
+   "validation": [
+    "memory://raster-10",
+    "memory://raster-2"
+   ]
+  },
+  "test": [
+   {
+    "bands": 3,
+    "crs": "EPSG:3857",
+    "digest": "2578ccf8645b2d1dc10c465eff843585970f3a7e22296a92cad55d489a272072",
+    "dtype": "uint8",
+    "encoded": {
+     "bytes": 32
+    },
+    "height": 32,
+    "nodata": null,
+    "sentinel": null,
+    "size": 32,
+    "source": "memory://raster-7",
+    "transform": [
+     1.0,
+     0.0,
+     7.0,
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "width": 32
+   },
+   {
+    "bands": 3,
+    "crs": "EPSG:3857",
+    "digest": "308c1cf897a05c3584d7186e30bb80ba686ce171f54cb380b20fab93799f7341",
+    "dtype": "uint8",
+    "encoded": {
+     "bytes": 32
+    },
+    "height": 32,
+    "nodata": null,
+    "sentinel": null,
+    "size": 32,
+    "source": "memory://raster-11",
+    "transform": [
+     1.0,
+     0.0,
+     11.0,
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "width": 32
+   }
+  ],
+  "train": [
+   {
+    "bands": 3,
+    "crs": "EPSG:3857",
+    "digest": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+    "dtype": "uint8",
+    "encoded": {
+     "bytes": 32
+    },
+    "height": 32,
+    "nodata": null,
+    "sentinel": null,
+    "size": 32,
+    "source": "memory://raster-0",
+    "transform": [
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "width": 32
+   },
+   {
+    "bands": 3,
+    "crs": "EPSG:3857",
+    "digest": "75877bb41d393b5fb8455ce60ecd8dda001d06316496b14dfa7f895656eeca4a",
+    "dtype": "uint8",
+    "encoded": {
+     "bytes": 32
+    },
+    "height": 32,
+    "nodata": null,
+    "sentinel": null,
+    "size": 32,
+    "source": "memory://raster-1",
+    "transform": [
+     1.0,
+     0.0,
+     1.0,
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "width": 32
+   },
+   {
+    "bands": 3,
+    "crs": "EPSG:3857",
+    "digest": "9f4fb68f3e1dac82202f9aa581ce0bbf1f765df0e9ac3c8c57e20f685abab8ed",
+    "dtype": "uint8",
+    "encoded": {
+     "bytes": 32
+    },
+    "height": 32,
+    "nodata": null,
+    "sentinel": null,
+    "size": 32,
+    "source": "memory://raster-3",
+    "transform": [
+     1.0,
+     0.0,
+     3.0,
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "width": 32
+   },
+   {
+    "bands": 3,
+    "crs": "EPSG:3857",
+    "digest": "f849d67325facf04177bc663b2dc544051831c589ef581d412f2eba44834e77c",
+    "dtype": "uint8",
+    "encoded": {
+     "bytes": 32
+    },
+    "height": 32,
+    "nodata": null,
+    "sentinel": null,
+    "size": 32,
+    "source": "memory://raster-4",
+    "transform": [
+     1.0,
+     0.0,
+     4.0,
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "width": 32
+   },
+   {
+    "bands": 3,
+    "crs": "EPSG:3857",
+    "digest": "e802086ad6a1e16b78352ad7296d2aabd835b1b16dbe951e1135b97c68e29d81",
+    "dtype": "uint8",
+    "encoded": {
+     "bytes": 32
+    },
+    "height": 32,
+    "nodata": null,
+    "sentinel": null,
+    "size": 32,
+    "source": "memory://raster-5",
+    "transform": [
+     1.0,
+     0.0,
+     5.0,
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "width": 32
+   },
+   {
+    "bands": 3,
+    "crs": "EPSG:3857",
+    "digest": "4bb06f8e4e3a7715d201d573d0aa423762e55dabd61a2c02278fa56cc6d294e0",
+    "dtype": "uint8",
+    "encoded": {
+     "bytes": 32
+    },
+    "height": 32,
+    "nodata": null,
+    "sentinel": null,
+    "size": 32,
+    "source": "memory://raster-6",
+    "transform": [
+     1.0,
+     0.0,
+     6.0,
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "width": 32
+   },
+   {
+    "bands": 3,
+    "crs": "EPSG:3857",
+    "digest": "8c0cc17a04942cc4f8e0fe0b302606d3108860c126428ba2ceeb5f9ed41c2b05",
+    "dtype": "uint8",
+    "encoded": {
+     "bytes": 32
+    },
+    "height": 32,
+    "nodata": null,
+    "sentinel": null,
+    "size": 32,
+    "source": "memory://raster-8",
+    "transform": [
+     1.0,
+     0.0,
+     8.0,
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "width": 32
+   },
+   {
+    "bands": 3,
+    "crs": "EPSG:3857",
+    "digest": "b9b07dd4e7718454476f04edeb935022ae4f4d90934ab7ce913ff20c8baeb399",
+    "dtype": "uint8",
+    "encoded": {
+     "bytes": 32
+    },
+    "height": 32,
+    "nodata": null,
+    "sentinel": null,
+    "size": 32,
+    "source": "memory://raster-9",
+    "transform": [
+     1.0,
+     0.0,
+     9.0,
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "width": 32
+   }
+  ],
+  "validation": [
+   {
+    "bands": 3,
+    "crs": "EPSG:3857",
+    "digest": "648aa5c579fb30f38af744d97d6ec840c7a91277a499a0d780f3e7314eca090b",
+    "dtype": "uint8",
+    "encoded": {
+     "bytes": 32
+    },
+    "height": 32,
+    "nodata": null,
+    "sentinel": null,
+    "size": 32,
+    "source": "memory://raster-2",
+    "transform": [
+     1.0,
+     0.0,
+     2.0,
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "width": 32
+   },
+   {
+    "bands": 3,
+    "crs": "EPSG:3857",
+    "digest": "f0e38b830ebd8a506615ecd154330ec07ff6bf5030447b44e297db1d4b7514ac",
+    "dtype": "uint8",
+    "encoded": {
+     "bytes": 32
+    },
+    "height": 32,
+    "nodata": null,
+    "sentinel": null,
+    "size": 32,
+    "source": "memory://raster-10",
+    "transform": [
+     1.0,
+     0.0,
+     10.0,
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "width": 32
+   }
+  ]
+ },
+ "summary": [
+  {
+   "value": [
+    0.127598779609,
+    0.595053335688,
+    -1.3031572316,
+    0.905355866673
+   ]
+  },
+  {
+   "value": [
+    -0.0896222675993,
+    1.01385734148,
+    -2.71116247897,
+    2.11783875505,
+    -0.243527693103,
+    0.944989413483,
+    -1.88901324597,
+    2.04277160749
+   ]
+  },
+  {
+   "error": "GeometryError",
+   "message": "single-band decoded pixels must declare one band"
+  }
+ ],
+ "survey": {
+  "crs": [
+   "EPSG:3857"
+  ],
+  "dimensions": [
+   [
+    32,
+    32,
+    3
+   ]
+  ],
+  "dtypes": [
+   "uint8"
+  ],
+  "label_counts": {
+   "str:alpha": 6,
+   "str:beta": 6
+  },
+  "nodata": {
+   "declared_values": [],
+   "fraction_max": null,
+   "fraction_min": null,
+   "statuses": [
+    "unknown"
+   ]
+  },
+  "pixels": {
+   "decoder": null,
+   "max_pixels": 4000000,
+   "status": "metadata_only"
+  },
+  "total_bytes": 384,
+  "transform_lengths": [
+   6
+  ]
+ }
+}

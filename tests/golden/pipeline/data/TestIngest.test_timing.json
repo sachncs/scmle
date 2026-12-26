@@ -1,0 +1,29 @@
+{
+ "reason": [
+  "the engine has no time rule like its view's",
+  "the engine has no depth-2 nest",
+  null
+ ],
+ "timing": {
+  "event_delay/created": {
+   "delay": 2.0,
+   "event": "created",
+   "known": null,
+   "name": "o"
+  },
+  "non_versioned/None": {
+   "delay": 0.0,
+   "event": null,
+   "known": null,
+   "name": "o"
+  },
+  "non_versioned/created": null,
+  "transaction/created": {
+   "delay": 0.5,
+   "event": "created",
+   "known": "recorded",
+   "name": "o"
+  },
+  "unread": null
+ }
+}

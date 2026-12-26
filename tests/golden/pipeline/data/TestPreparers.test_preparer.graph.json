@@ -1,0 +1,222 @@
+{
+ "digest": "ac3507133cfdef97db58c592f2086c943e56d087fbdab35417c6cb7c767f41cc",
+ "elucidate": {
+  "decision_score": 0.385714091678,
+  "edges": [
+   {
+    "relation": "default",
+    "source": "node-0",
+    "target": "node-1",
+    "weight": 1.0
+   },
+   {
+    "relation": "default",
+    "source": "node-1",
+    "target": "node-2",
+    "weight": 1.0
+   }
+  ],
+  "feature_terms": [
+   [
+    "position",
+    -0.0856818530679
+   ],
+   [
+    "remainder",
+    0.0564747537035
+   ]
+  ],
+  "limitations": [
+   "The baseline uses declared node features, not graph topology.",
+   "One-hop context is evidence for review, not GNN attribution.",
+   "No causal or counterfactual graph claim is made."
+  ],
+  "method": "one_hop_graph_context_and_node_feature_contribution",
+  "model_uses_topology": false,
+  "neighbors": [
+   "node-0",
+   "node-2"
+  ],
+  "node_id": "node-1",
+  "raw_input_occlusion": {
+   "baseline": "zero replacement in source node features",
+   "bounded_by": 64,
+   "feature_space_only": false,
+   "features": [
+    {
+     "feature": "position",
+     "feature_index": 0,
+     "score_delta_from_full": -0.0856818530679
+    },
+    {
+     "feature": "remainder",
+     "feature_index": 1,
+     "score_delta_from_full": 0.0564747537035
+    }
+   ],
+   "limitations": [
+    "The perturbation masks declared node features, not graph topology or neighbor identity.",
+    "Topology remains review context because the baseline does not consume edges.",
+    "Score changes are associational and not causal."
+   ],
+   "method": "raw_graph_node_feature_occlusion",
+   "status": "available"
+  },
+  "status": "available",
+  "subgraph": {
+   "center_node_id": "node-1",
+   "edges": [
+    {
+     "relation": "default",
+     "source": "node-0",
+     "target": "node-1",
+     "weight": 1.0
+    },
+    {
+     "relation": "default",
+     "source": "node-1",
+     "target": "node-2",
+     "weight": 1.0
+    }
+   ],
+   "limits": {
+    "max_edges": 128,
+    "max_nodes": 64
+   },
+   "node_ids": [
+    "node-1",
+    "node-0",
+    "node-2"
+   ],
+   "observed_counts": {
+    "incident_edges": 2,
+    "neighbors": 2
+   },
+   "truncated": {
+    "edges": false,
+    "nodes": false
+   }
+  }
+ },
+ "features": {
+  "ids": [
+   "node-0",
+   "node-1",
+   "node-10",
+   "node-11",
+   "node-2",
+   "node-3",
+   "node-4",
+   "node-5",
+   "node-6",
+   "node-7",
+   "node-8",
+   "node-9"
+  ],
+  "names": [
+   "position",
+   "remainder"
+  ],
+  "values": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1.0,
+    1.0
+   ],
+   [
+    10.0,
+    1.0
+   ],
+   [
+    11.0,
+    2.0
+   ],
+   [
+    2.0,
+    2.0
+   ],
+   [
+    3.0,
+    0.0
+   ],
+   [
+    4.0,
+    1.0
+   ],
+   [
+    5.0,
+    2.0
+   ],
+   [
+    6.0,
+    0.0
+   ],
+   [
+    7.0,
+    1.0
+   ],
+   [
+    8.0,
+    2.0
+   ],
+   [
+    9.0,
+    0.0
+   ]
+  ]
+ },
+ "labels": [
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha"
+ ],
+ "monitor": {
+  "value": {
+   "observed_hash": "ac3507133cfdef97db58c592f2086c943e56d087fbdab35417c6cb7c767f41cc",
+   "profile_delta": {
+    "components": false,
+    "digests": false,
+    "directed": false,
+    "edge": false,
+    "node": false
+   },
+   "reference_hash": "ac3507133cfdef97db58c592f2086c943e56d087fbdab35417c6cb7c767f41cc"
+  }
+ },
+ "remarks": [
+  "The baseline is inductive node classification on declared node features.",
+  "It excludes topology-derived features across partitions and does not claim graph-neural-network support."
+ ],
+ "split": {
+  "test": [
+   "node-9"
+  ],
+  "train": [
+   "node-0",
+   "node-1",
+   "node-10",
+   "node-11",
+   "node-2",
+   "node-3",
+   "node-4",
+   "node-5",
+   "node-6",
+   "node-8"
+  ],
+  "validation": [
+   "node-7"
+  ]
+ }
+}

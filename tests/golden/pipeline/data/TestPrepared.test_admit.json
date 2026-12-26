@@ -1,0 +1,25 @@
+{
+ "value": {
+  "exclude": {
+   "families": [],
+   "models": []
+  },
+  "experimental": [
+   "bagged_decision_tree",
+   "bagged_knn",
+   "bagged_logistic_regression",
+   "decision_tree",
+   "dummy",
+   "extra_trees",
+   "hist_gradient_boosting",
+   "knn",
+   "lightgbm",
+   "logistic_regression",
+   "neural_network",
+   "random_forest",
+   "sgd_logistic",
+   "svm",
+   "xgboost"
+  ]
+ }
+}

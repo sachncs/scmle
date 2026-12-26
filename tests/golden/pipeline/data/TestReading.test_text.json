@@ -1,0 +1,79 @@
+{
+ "frame": {
+  "columns": [
+   "text",
+   "characters",
+   "tokens",
+   "pages",
+   "y",
+   "cohort"
+  ],
+  "rows": [
+   [
+    "neg alpha beta 0",
+    16,
+    4,
+    1,
+    "neg",
+    "cohort-0"
+   ],
+   [
+    "neg gamma delta epsilon 1",
+    25,
+    5,
+    1,
+    "neg",
+    "cohort-1"
+   ],
+   [
+    "neg zeta 2",
+    10,
+    3,
+    1,
+    "neg",
+    "cohort-2"
+   ],
+   [
+    "neg eta theta 3",
+    15,
+    4,
+    1,
+    "neg",
+    "cohort-3"
+   ],
+   [
+    "pos alpha beta 0",
+    16,
+    4,
+    1,
+    "pos",
+    "cohort-4"
+   ],
+   [
+    "pos gamma delta epsilon 1",
+    25,
+    5,
+    1,
+    "pos",
+    "cohort-5"
+   ],
+   [
+    "pos zeta 2",
+    10,
+    3,
+    1,
+    "pos",
+    "cohort-6"
+   ],
+   [
+    "pos eta theta 3",
+    15,
+    4,
+    1,
+    "pos",
+    "cohort-7"
+   ]
+  ]
+ },
+ "streamed": null
+}

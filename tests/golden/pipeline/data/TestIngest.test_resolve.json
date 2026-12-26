@@ -1,0 +1,59 @@
+{
+ "document": {
+  "compared_pairs": 4,
+  "estimate": null,
+  "group_column": "entity_group",
+  "groups": 4,
+  "links": 4,
+  "model": {
+   "iterations": 2,
+   "m": [
+    [
+     1e-06,
+     1e-06,
+     1.0
+    ],
+    [
+     1e-06,
+     1e-06,
+     1.0
+    ]
+   ],
+   "prior": 0.973976563689,
+   "u": [
+    [
+     1e-06,
+     1e-06,
+     1.0
+    ],
+    [
+     1e-06,
+     1e-06,
+     1.0
+    ]
+   ]
+  },
+  "records": 8,
+  "reduction": 0.857142857143,
+  "skipped": 0,
+  "thresholds": {
+   "group": 0.0,
+   "linkage": 0.0
+  },
+  "tier": "unverified"
+ },
+ "groups": [
+  0,
+  0,
+  2,
+  2,
+  4,
+  4,
+  6,
+  6
+ ],
+ "missing": {
+  "error": "ConfigError",
+  "message": "the charter's entity block names columns ['email'] that the run table lacks"
+ }
+}

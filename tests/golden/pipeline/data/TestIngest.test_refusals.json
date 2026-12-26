@@ -1,0 +1,344 @@
+{
+ "absent": {
+  "error": "ConfigError",
+  "message": "no table store at absent-folder"
+ },
+ "cardinality": {
+  "error": "ConfigError",
+  "message": "ingest plan cardinality 'one' is not one of ['many_to_one', 'one_to_many']"
+ },
+ "contradicted": {
+  "error": "ConfigError",
+  "message": "ingest plan view 'orders' is many_to_one but has role 'child'"
+ },
+ "kind": {
+  "error": "ConfigError",
+  "message": "unknown store kind 'xml'; use one of ['csv', 'parquet', 'sqlite']"
+ },
+ "moment": {
+  "error": "InputError",
+  "message": "column 'moment' has 1 missing moments"
+ },
+ "path": {
+  "error": "ConfigError",
+  "message": "ingest plan store needs a `path`"
+ },
+ "repeats": {
+  "value": {
+   "declared": 2,
+   "documents": {
+    "feature_manifest.json": {
+     "family": 2,
+     "features": [
+      {
+       "as_of": [
+        {
+         "delta_rec_days": 0.0,
+         "known_column": "recorded",
+         "mode": "transaction",
+         "table": "orders",
+         "tier": "unverified"
+        }
+       ],
+       "cutoff_rule": "known_time <= moment - 1d",
+       "dropped": "",
+       "expression": "last(amount) over all",
+       "kept": true,
+       "kind": "lookup",
+       "name": "orders__lookup__amount",
+       "tables": [
+        "orders"
+       ],
+       "tier": "unverified"
+      },
+      {
+       "as_of": [
+        {
+         "delta_rec_days": null,
+         "known_column": null,
+         "mode": "non_versioned",
+         "table": "customers",
+         "tier": "unverified"
+        }
+       ],
+       "cutoff_rule": "known_time <= moment - 1d",
+       "dropped": "",
+       "expression": "last(segment) over all",
+       "kept": true,
+       "kind": "lookup",
+       "name": "customers__lookup__segment",
+       "tables": [
+        "customers"
+       ],
+       "tier": "unverified"
+      }
+     ],
+     "proposed": 2
+    },
+    "ingest_field_provenance.json": {
+     "fields": [
+      {
+       "attestation": null,
+       "availability": "unknown",
+       "definitions": [
+        "last(amount) over all; known_time <= moment - 1d"
+       ],
+       "lead": {
+        "kind": "unknown",
+        "seconds": "<masked>"
+       },
+       "name": "orders__lookup__amount",
+       "origin": "derived",
+       "overwritten": "never",
+       "provenance": "none",
+       "reconstruction": null,
+       "stamp": "unknown",
+       "writer": "scmle.assurance.ingest.synthesize"
+      },
+      {
+       "attestation": null,
+       "availability": "unknown",
+       "definitions": [
+        "last(segment) over all; known_time <= moment - 1d"
+       ],
+       "lead": {
+        "kind": "unknown",
+        "seconds": "<masked>"
+       },
+       "name": "customers__lookup__segment",
+       "origin": "derived",
+       "overwritten": "never",
+       "provenance": "none",
+       "reconstruction": null,
+       "stamp": "unknown",
+       "writer": "scmle.assurance.ingest.synthesize"
+      }
+     ],
+     "schema_version": 2
+    }
+   },
+   "features": {
+    "columns": [
+     "orders__lookup__amount",
+     "customers__lookup__segment"
+    ],
+    "rows": [
+     [
+      12.0,
+      "a"
+     ],
+     [
+      77.0,
+      "b"
+     ],
+     [
+      7.0,
+      "a"
+     ],
+     [
+      68.0,
+      "b"
+     ],
+     [
+      "nan",
+      "a"
+     ],
+     [
+      "nan",
+      "b"
+     ],
+     [
+      "nan",
+      "a"
+     ],
+     [
+      51.0,
+      "b"
+     ],
+     [
+      35.0,
+      "a"
+     ],
+     [
+      84.0,
+      "b"
+     ],
+     [
+      36.0,
+      "a"
+     ],
+     [
+      9.0,
+      "b"
+     ],
+     [
+      23.0,
+      "a"
+     ],
+     [
+      77.0,
+      "b"
+     ],
+     [
+      94.0,
+      "a"
+     ],
+     [
+      55.0,
+      "b"
+     ],
+     [
+      76.0,
+      "a"
+     ],
+     [
+      12.0,
+      "b"
+     ],
+     [
+      41.0,
+      "a"
+     ],
+     [
+      56.0,
+      "b"
+     ],
+     [
+      93.0,
+      "a"
+     ],
+     [
+      84.0,
+      "b"
+     ],
+     [
+      87.0,
+      "a"
+     ],
+     [
+      27.0,
+      "b"
+     ],
+     [
+      47.0,
+      "a"
+     ],
+     [
+      83.0,
+      "b"
+     ],
+     [
+      7.0,
+      "a"
+     ],
+     [
+      29.0,
+      "b"
+     ],
+     [
+      95.0,
+      "a"
+     ],
+     [
+      45.0,
+      "b"
+     ],
+     [
+      30.0,
+      "a"
+     ],
+     [
+      99.0,
+      "b"
+     ],
+     [
+      58.0,
+      "a"
+     ],
+     [
+      14.0,
+      "b"
+     ],
+     [
+      59.0,
+      "a"
+     ],
+     [
+      54.0,
+      "b"
+     ],
+     [
+      75.0,
+      "a"
+     ],
+     [
+      96.0,
+      "b"
+     ],
+     [
+      75.0,
+      "a"
+     ],
+     [
+      98.0,
+      "b"
+     ]
+    ]
+   },
+   "records": [
+    {
+     "attestation": null,
+     "availability": "unknown",
+     "definitions": [
+      "last(amount) over all; known_time <= moment - 1d"
+     ],
+     "lead": {
+      "kind": "unknown",
+      "seconds": "<masked>"
+     },
+     "name": "orders__lookup__amount",
+     "origin": "derived",
+     "overwritten": "never",
+     "provenance": "none",
+     "reconstruction": null,
+     "stamp": "unknown",
+     "writer": "scmle.assurance.ingest.synthesize"
+    },
+    {
+     "attestation": null,
+     "availability": "unknown",
+     "definitions": [
+      "last(segment) over all; known_time <= moment - 1d"
+     ],
+     "lead": {
+      "kind": "unknown",
+      "seconds": "<masked>"
+     },
+     "name": "customers__lookup__segment",
+     "origin": "derived",
+     "overwritten": "never",
+     "provenance": "none",
+     "reconstruction": null,
+     "stamp": "unknown",
+     "writer": "scmle.assurance.ingest.synthesize"
+    }
+   ],
+   "summary": {
+    "accepted_links": 1,
+    "declared_family_size": 2,
+    "engine": {
+     "checked": 2,
+     "tolerance": 1e-08,
+     "unchecked": {}
+    },
+    "partial": false,
+    "proposed": 2,
+    "questions": [
+     "customers['customer_id'] -> orders['order_id']: exact containment but no name support"
+    ],
+    "source_queries": 39,
+    "verdict": "match"
+   }
+  }
+ }
+}

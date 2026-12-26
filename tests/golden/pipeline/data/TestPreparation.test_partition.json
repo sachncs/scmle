@@ -1,0 +1,91 @@
+{
+ "frame": [
+  "x0",
+  "x1",
+  "x2",
+  "y"
+ ],
+ "metric": "roc_auc",
+ "plan": {
+  "binary": true,
+  "cardinal": [],
+  "categorical": [
+   "x2"
+  ],
+  "derived": [],
+  "dropped": {},
+  "embedder": "sentence-transformers/all-MiniLM-L6-v2",
+  "encoding": "tfidf",
+  "event": null,
+  "extras": [],
+  "group": null,
+  "informative": [],
+  "levels": null,
+  "monotonic": {},
+  "numeric": [
+   "x0",
+   "x1"
+  ],
+  "query": null,
+  "series": [],
+  "targets": [],
+  "text": [],
+  "timestamp": "<masked>",
+  "treatment": null,
+  "value": null,
+  "weight": null
+ },
+ "split": {
+  "features": [
+   "x0",
+   "x1",
+   "x2"
+  ],
+  "folds": [
+   [
+    153,
+    39,
+    "f16ff6a98424cb36",
+    "3c0129d511eef450"
+   ],
+   [
+    153,
+    39,
+    "5018a9e877dd8e31",
+    "42671e04c319126c"
+   ],
+   [
+    154,
+    38,
+    "cdd1e9d85efce2e7",
+    "7ba78986bf25ad51"
+   ],
+   [
+    154,
+    38,
+    "dd0393b9b2bbc620",
+    "a778b3ccbe68f6e8"
+   ],
+   [
+    154,
+    38,
+    "96959c5a744601a5",
+    "e5be2810733fb42c"
+   ]
+  ],
+  "notes": [],
+  "target": [
+   192,
+   "61a7817711ce1895"
+  ],
+  "test": [
+   48,
+   "09da6544fb4cf309"
+  ],
+  "training": [
+   192,
+   "8576616dd427c1f3"
+  ]
+ },
+ "task": "binary_classification"
+}

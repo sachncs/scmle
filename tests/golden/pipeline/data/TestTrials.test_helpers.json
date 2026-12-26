@@ -1,0 +1,30 @@
+{
+ "requirements": {
+  "decision_tree": [
+   "libraries",
+   "python"
+  ],
+  "dummy": [
+   "libraries",
+   "python"
+  ],
+  "logistic_regression": [
+   "libraries",
+   "python"
+  ]
+ },
+ "starved": [
+  false,
+  true
+ ],
+ "summarise": [
+  {
+   "digest": "ed3805b9e91083a7",
+   "rows": 5
+  },
+  {
+   "digest": "f04cdced9736a69d",
+   "rows": 2
+  }
+ ]
+}

@@ -1,0 +1,98 @@
+{
+ "complete": [
+  false,
+  true
+ ],
+ "hash": "94a786c3662bc7beeb598efa7d8cb58d7bea25d6c275ea9785a0230ff1f8c2ba",
+ "open": {
+  "error": "ConfigError",
+  "message": "run already completed; nothing to resume"
+ },
+ "path": [
+  "<tmp>/stages/03-training.json",
+  "<tmp>/stages/03-training.product"
+ ],
+ "plan": null,
+ "read": [
+  {
+   "config": "4baf4580ca7ea276",
+   "elapsed": "<masked>",
+   "index": 0,
+   "needs": {},
+   "product": null,
+   "schema_version": 1,
+   "seconds": "<masked>",
+   "stage": "Ingest",
+   "state": "VALIDATING",
+   "time": "<time>"
+  },
+  {
+   "config": "4baf4580ca7ea276",
+   "elapsed": "<masked>",
+   "index": 1,
+   "needs": {
+    "Ingest": null
+   },
+   "product": null,
+   "schema_version": 1,
+   "seconds": "<masked>",
+   "stage": "Profiling",
+   "state": "PROFILING",
+   "time": "<time>"
+  }
+ ],
+ "recoverable": [
+  "trial_0001"
+ ],
+ "saved": true,
+ "trials": {
+  "trial_0001": {
+   "access": [],
+   "deviation": "nan",
+   "error": "",
+   "evaluation": {},
+   "failure": {},
+   "folds": [],
+   "identifier": "trial_0001",
+   "metric": "roc_auc",
+   "model": "dummy",
+   "params": {},
+   "runtime": {},
+   "score": 0.5,
+   "seconds": "<masked>",
+   "status": "ok",
+   "strategy": "default",
+   "training": []
+  }
+ },
+ "written": [
+  {
+   "config": "4baf4580ca7ea276",
+   "digest": "<masked>",
+   "elapsed": "<masked>",
+   "index": 0,
+   "needs": {},
+   "product": null,
+   "schema_version": 1,
+   "seconds": "<masked>",
+   "stage": "Ingest",
+   "state": "VALIDATING",
+   "time": "<time>"
+  },
+  {
+   "config": "4baf4580ca7ea276",
+   "digest": "<masked>",
+   "elapsed": "<masked>",
+   "index": 1,
+   "needs": {
+    "Ingest": null
+   },
+   "product": null,
+   "schema_version": 1,
+   "seconds": "<masked>",
+   "stage": "Profiling",
+   "state": "PROFILING",
+   "time": "<time>"
+  }
+ ]
+}

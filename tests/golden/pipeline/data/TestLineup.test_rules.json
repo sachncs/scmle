@@ -1,0 +1,14 @@
+{
+ "governing": [
+  "a",
+  {
+   "error": "ConfigError",
+   "message": "the run specification sets rule='a' but the charter fixes 'c'; change the specification or re-sign the charter"
+  },
+  "c",
+  {
+   "value": "c"
+  }
+ ],
+ "now": true
+}

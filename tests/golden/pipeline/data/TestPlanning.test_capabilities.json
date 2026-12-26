@@ -1,0 +1,55 @@
+{
+ "broken": {
+  "error": "ValueError",
+  "message": "'dreaming' is not a valid Task"
+ },
+ "fingerprint": "fa1cafdeec48abb5d12c6bb801743dcfa3b23272a8d4e6ac9c2c7a3148e6b3e2",
+ "locate": {
+  "evaluation": "standard",
+  "explainability": "none",
+  "fairness": "none",
+  "family": "linear",
+  "inference": "library",
+  "modality": "tabular",
+  "task": "binary_classification",
+  "uncertainty": "none"
+ },
+ "requisition": {
+  "baseline": {
+   "value": {
+    "evaluation": "standard",
+    "explainability": "none",
+    "fairness": "none",
+    "family": "baseline",
+    "inference": "library",
+    "modality": "tabular",
+    "task": "binary_classification",
+    "uncertainty": "none"
+   }
+  },
+  "linear": {
+   "value": {
+    "evaluation": "standard",
+    "explainability": "none",
+    "fairness": "none",
+    "family": "linear",
+    "inference": "library",
+    "modality": "tabular",
+    "task": "binary_classification",
+    "uncertainty": "none"
+   }
+  },
+  "tree": {
+   "value": {
+    "evaluation": "standard",
+    "explainability": "none",
+    "fairness": "none",
+    "family": "tree",
+    "inference": "library",
+    "modality": "tabular",
+    "task": "binary_classification",
+    "uncertainty": "none"
+   }
+  }
+ }
+}

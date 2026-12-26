@@ -1,0 +1,37 @@
+{
+ "allocate": [
+  "trial_001",
+  "trial_002",
+  "trial_003"
+ ],
+ "counter": 4,
+ "more": [
+  "trial_004"
+ ],
+ "skipped": [
+  {
+   "reason": "needs about 3.5 s but 1.0 s remain",
+   "work": "tuning"
+  }
+ ],
+ "trials": [
+  {
+   "access": [],
+   "deviation": "nan",
+   "error": "",
+   "evaluation": {},
+   "failure": {},
+   "folds": [],
+   "identifier": "trial_001",
+   "metric": "roc_auc",
+   "model": "dummy",
+   "params": {},
+   "runtime": {},
+   "score": 0.5,
+   "seconds": "<masked>",
+   "status": "ok",
+   "strategy": "default",
+   "training": []
+  }
+ ]
+}

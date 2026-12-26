@@ -1,0 +1,64 @@
+{
+ "order": [
+  "Ingest",
+  "Reservation",
+  "Profiling",
+  "Planning",
+  "Training",
+  "Selection",
+  "Assessment",
+  "Packaging"
+ ],
+ "until": {
+  "Assessment": [
+   "Ingest",
+   "Reservation",
+   "Profiling",
+   "Planning",
+   "Training",
+   "Selection",
+   "Assessment"
+  ],
+  "Ingest": [
+   "Ingest"
+  ],
+  "Packaging": [
+   "Ingest",
+   "Reservation",
+   "Profiling",
+   "Planning",
+   "Training",
+   "Selection",
+   "Assessment",
+   "Packaging"
+  ],
+  "Planning": [
+   "Ingest",
+   "Profiling",
+   "Planning"
+  ],
+  "Profiling": [
+   "Ingest",
+   "Profiling"
+  ],
+  "Reservation": [
+   "Ingest",
+   "Reservation"
+  ],
+  "Selection": [
+   "Ingest",
+   "Reservation",
+   "Profiling",
+   "Planning",
+   "Training",
+   "Selection"
+  ],
+  "Training": [
+   "Ingest",
+   "Reservation",
+   "Profiling",
+   "Planning",
+   "Training"
+  ]
+ }
+}

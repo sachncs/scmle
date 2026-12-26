@@ -1,0 +1,31 @@
+{
+ "advise": [
+  {
+   "message": "only 192 development rows: scores are noisy, so treat small differences between models as ties and prefer the 'one_standard_error' selection rule",
+   "setting": "selection.uncertainty",
+   "topic": "small data"
+  }
+ ],
+ "knowledge": {
+  "categorical_share": 0.333333333333,
+  "log_features": 0.47712125472,
+  "log_imbalance": 0.183644396946,
+  "log_rows": 2.38021124171,
+  "mean_abs_skew": 0.045792458371,
+  "missing_rate": 0.0
+ },
+ "recommend": [
+  {
+   "message": "only 192 development rows: scores are noisy, so treat small differences between models as ties and prefer the 'one_standard_error' selection rule",
+   "setting": "selection.uncertainty",
+   "topic": "small data"
+  }
+ ],
+ "ruleset": [
+  "Imbalance",
+  "Missingness",
+  "Leakage",
+  "Duplication",
+  "Scarcity"
+ ]
+}

@@ -1,0 +1,50 @@
+[
+ {
+  "class": "scmle.pipeline.stages.ingestion.Ingest",
+  "makes": "scmle.pipeline.stages.ingestion.Intake",
+  "needs": [],
+  "state": "VALIDATING"
+ },
+ {
+  "class": "scmle.pipeline.stages.reservation.Reservation",
+  "makes": "scmle.pipeline.stages.reservation.Reserve",
+  "needs": [],
+  "state": "VALIDATING"
+ },
+ {
+  "class": "scmle.pipeline.stages.profiling.Profiling",
+  "makes": "scmle.pipeline.stages.profiling.Partition",
+  "needs": [],
+  "state": "PROFILING"
+ },
+ {
+  "class": "scmle.pipeline.stages.planning.Planning",
+  "makes": "scmle.pipeline.stages.planning.Blueprint",
+  "needs": [],
+  "state": "PLANNING"
+ },
+ {
+  "class": "scmle.pipeline.stages.training.Training",
+  "makes": "scmle.pipeline.stages.training.Search",
+  "needs": [],
+  "state": "TRAINING"
+ },
+ {
+  "class": "scmle.pipeline.stages.selecting.Selection",
+  "makes": "scmle.pipeline.stages.selecting.Choice",
+  "needs": [],
+  "state": "SELECTING"
+ },
+ {
+  "class": "scmle.pipeline.stages.assessment.Assessment",
+  "makes": "scmle.pipeline.stages.assessment.Exam",
+  "needs": [],
+  "state": "TESTING"
+ },
+ {
+  "class": "scmle.pipeline.stages.packaging.Packaging",
+  "makes": "scmle.pipeline.stages.packaging.Package",
+  "needs": [],
+  "state": "PACKAGING"
+ }
+]

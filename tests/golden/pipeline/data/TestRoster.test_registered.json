@@ -1,0 +1,227 @@
+{
+ "audio": {
+  "class": "scmle.pipeline.kinds.audio.Audio",
+  "constrain": "scmle.pipeline.kinds.rows.Cohorts",
+  "cost": {
+   "100x3x2@30.0": 11.3792802,
+   "100x3x2@600.0": 11.3792802,
+   "200000x300x12@30.0": 10869.4992,
+   "200000x300x12@600.0": 11014.99765,
+   "5000x40x0@30.0": 259.23526,
+   "5000x40x0@600.0": 344.73526
+  },
+  "decode": [
+   null,
+   [
+    "b",
+    "a"
+   ],
+   [
+    2,
+    1,
+    3
+   ]
+  ],
+  "isakind": true
+ },
+ "document": {
+  "class": "scmle.pipeline.kinds.document.Document",
+  "constrain": "scmle.pipeline.kinds.rows.Cohorts",
+  "cost": {
+   "100x3x2@30.0": 6.6290802,
+   "100x3x2@600.0": 6.6290802,
+   "200000x300x12@30.0": 569.4992,
+   "200000x300x12@600.0": 714.99765,
+   "5000x40x0@30.0": 21.23526,
+   "5000x40x0@600.0": 106.73526
+  },
+  "decode": [
+   null,
+   [
+    "b",
+    "a"
+   ],
+   [
+    2,
+    1,
+    3
+   ]
+  ],
+  "isakind": true
+ },
+ "geospatial": {
+  "class": "scmle.pipeline.kinds.geospatial.Geospatial",
+  "constrain": "scmle.pipeline.kinds.rows.Cohorts",
+  "cost": {
+   "100x3x2@30.0": 6.4103302,
+   "100x3x2@600.0": 6.4103302,
+   "200000x300x12@30.0": 129.9992,
+   "200000x300x12@600.0": 275.49765,
+   "5000x40x0@30.0": 10.73526,
+   "5000x40x0@600.0": 96.23526
+  },
+  "decode": [
+   null,
+   [
+    "b",
+    "a"
+   ],
+   [
+    2,
+    1,
+    3
+   ]
+  ],
+  "isakind": true
+ },
+ "graph": {
+  "class": "scmle.pipeline.kinds.graph.Graph",
+  "constrain": "scmle.pipeline.kinds.rows.Cohorts",
+  "cost": {
+   "100x3x2@30.0": 6.3990802,
+   "100x3x2@600.0": 6.3990802,
+   "200000x300x12@30.0": 109.4992,
+   "200000x300x12@600.0": 254.99765,
+   "5000x40x0@30.0": 9.73526,
+   "5000x40x0@600.0": 95.23526
+  },
+  "decode": [
+   null,
+   [
+    "b",
+    "a"
+   ],
+   [
+    2,
+    1,
+    3
+   ]
+  ],
+  "isakind": true
+ },
+ "image": {
+  "class": "scmle.pipeline.kinds.image.Image",
+  "constrain": "scmle.pipeline.kinds.rows.Cohorts",
+  "cost": {
+   "100x3x2@30.0": 11.3791802,
+   "100x3x2@600.0": 11.3791802,
+   "200000x300x12@30.0": 10469.4992,
+   "200000x300x12@600.0": 10614.99765,
+   "5000x40x0@30.0": 258.98526,
+   "5000x40x0@600.0": 344.48526
+  },
+  "decode": [
+   null,
+   [
+    "b",
+    "a"
+   ],
+   [
+    2,
+    1,
+    3
+   ]
+  ],
+  "isakind": true
+ },
+ "raster": {
+  "class": "scmle.pipeline.kinds.raster.Raster",
+  "constrain": "scmle.pipeline.kinds.rows.Cohorts",
+  "cost": {
+   "100x3x2@30.0": 8.3792802,
+   "100x3x2@600.0": 8.3792802,
+   "200000x300x12@30.0": 4869.4992,
+   "200000x300x12@600.0": 5014.99765,
+   "5000x40x0@30.0": 109.23526,
+   "5000x40x0@600.0": 194.73526
+  },
+  "decode": [
+   null,
+   [
+    "b",
+    "a"
+   ],
+   [
+    2,
+    1,
+    3
+   ]
+  ],
+  "isakind": true
+ },
+ "tabular": {
+  "class": "scmle.pipeline.kinds.Tabular",
+  "constrain": "scmle.data.splitting.splitters.splitter.Splitter",
+  "cost": {
+   "100x3x2@30.0": 6.3790802,
+   "100x3x2@600.0": 6.3790802,
+   "200000x300x12@30.0": 69.4992,
+   "200000x300x12@600.0": 214.99765,
+   "5000x40x0@30.0": 8.73526,
+   "5000x40x0@600.0": 94.23526
+  },
+  "decode": [
+   null,
+   [
+    "b",
+    "a"
+   ],
+   [
+    2,
+    1,
+    3
+   ]
+  ],
+  "isakind": true
+ },
+ "text": {
+  "class": "scmle.pipeline.kinds.text.Text",
+  "constrain": "scmle.pipeline.kinds.rows.Cohorts",
+  "cost": {
+   "100x3x2@30.0": 6.6290802,
+   "100x3x2@600.0": 6.6290802,
+   "200000x300x12@30.0": 569.4992,
+   "200000x300x12@600.0": 714.99765,
+   "5000x40x0@30.0": 21.23526,
+   "5000x40x0@600.0": 106.73526
+  },
+  "decode": [
+   null,
+   [
+    "b",
+    "a"
+   ],
+   [
+    2,
+    1,
+    3
+   ]
+  ],
+  "isakind": true
+ },
+ "video": {
+  "class": "scmle.pipeline.kinds.video.Video",
+  "constrain": "scmle.pipeline.kinds.rows.Cohorts",
+  "cost": {
+   "100x3x2@30.0": 21.3791802,
+   "100x3x2@600.0": 21.3791802,
+   "200000x300x12@30.0": 30469.4992,
+   "200000x300x12@600.0": 30614.99765,
+   "5000x40x0@30.0": 758.98526,
+   "5000x40x0@600.0": 844.48526
+  },
+  "decode": [
+   null,
+   [
+    "b",
+    "a"
+   ],
+   [
+    2,
+    1,
+    3
+   ]
+  ],
+  "isakind": true
+ }
+}

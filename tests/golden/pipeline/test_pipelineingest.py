@@ -1,0 +1,353 @@
+"""Golden tests: the ingest stage on a seeded relational store."""
+
+import dataclasses
+import json
+import sqlite3
+
+import numpy
+import pandas
+
+from scmle.assurance.charter import ingest
+from scmle.assurance.ingest import asof_view
+from scmle.assurance.ingest import synthesize
+from scmle.data.relational import schema
+from scmle.pipeline import ingest_stage
+
+CUSTOMERS = 40
+
+
+class Store:
+    """A seeded customers and orders store, as SQLite and as CSV files."""
+
+    @staticmethod
+    def tables():
+        """The two tables: a customer per row and its timed orders."""
+        rng = numpy.random.default_rng(0)
+        customers = pandas.DataFrame(
+            {
+                "customer_id": numpy.arange(CUSTOMERS),
+                "segment": ["ab"[i % 2] for i in range(CUSTOMERS)],
+            }
+        )
+        rows = []
+        for customer in range(CUSTOMERS):
+            for ignored in range(int(rng.integers(1, 6))):
+                made = float(rng.integers(0, 100))
+                rows.append(
+                    (
+                        len(rows),
+                        customer,
+                        made,
+                        made + float(rng.integers(0, 3)),
+                        float(rng.integers(5, 100)),
+                    )
+                )
+        orders = pandas.DataFrame(
+            rows,
+            columns=[
+                "order_id",
+                "customer_id",
+                "created",
+                "recorded",
+                "amount",
+            ],
+        )
+        return {"customers": customers, "orders": orders}
+
+    @staticmethod
+    def write(root):
+        """Writes the store; returns the SQLite file and the CSV folder."""
+        database = root / "w.sqlite"
+        with sqlite3.connect(database) as connection:
+            for name, frame in Store.tables().items():
+                frame.to_sql(name, connection, index=False)
+        connection.close()
+        folder = root / "csv"
+        folder.mkdir()
+        for name, frame in Store.tables().items():
+            frame.to_csv(folder / f"{name}.csv", index=False)
+        return database, folder
+
+    @staticmethod
+    def plan(where, **orders):
+        """An ingest plan document over the store."""
+        view = {
+            "name": "orders",
+            "table": "orders",
+            "order_by": "order_id",
+            "key": "customer_id",
+            "target_key": "customer_id",
+            "event_time": "created",
+            "rule": {
+                "mode": "transaction",
+                "known_column": "recorded",
+                "delta_rec_days": 0.0,
+            },
+            **orders,
+        }
+        segment = {
+            "name": "customers",
+            "table": "customers",
+            "order_by": "customer_id",
+            "key": "customer_id",
+            "cardinality": "many_to_one",
+            "permissive": True,
+            "rule": {"mode": "non_versioned"},
+        }
+        return {
+            **where,
+            "key": "customer_id",
+            "moment": "moment",
+            "tables": ["customers", "orders"],
+            "unit": "customer",
+            "target_table": "customers",
+            "views": [view, segment],
+        }
+
+    @staticmethod
+    def targets():
+        """The run table: every customer at one moment."""
+        return pandas.DataFrame(
+            {"customer_id": numpy.arange(CUSTOMERS), "moment": 60.0}
+        )
+
+
+SPEC = ingest.Ingestion(features=12, windows=(30.0, 90.0), lag=1.0)
+
+
+class Views:
+    """JSON-ready views of the stage's outputs."""
+
+    @staticmethod
+    def output(found):
+        """The JSON-ready parts of an ingest output."""
+        return {
+            "features": found.features,
+            "declared": found.declared,
+            "records": found.records,
+            "documents": found.documents,
+            "summary": found.summary,
+        }
+
+
+class TestIngest:
+    """The ingest plan run end to end and its helpers."""
+
+    def test_run(self, golden, tmp_path):
+        database, folder = Store.write(tmp_path)
+        golden.place(tmp_path)
+        out = {
+            "database": Views.output(
+                ingest_stage.run(
+                    Store.plan({"database": str(database)}),
+                    SPEC,
+                    Store.targets(),
+                    tmp_path / "database",
+                )
+            ),
+            "csv": golden.attempt(
+                lambda: Views.output(
+                    ingest_stage.run(
+                        Store.plan(
+                            {"store": {"kind": "csv", "path": str(folder)}},
+                            role="parent",
+                        ),
+                        SPEC,
+                        Store.targets(),
+                        None,
+                    )
+                )
+            ),
+        }
+        golden.check(out)
+
+    def test_refusals(self, golden, tmp_path):
+        database, folder = Store.write(tmp_path)
+        golden.place(tmp_path)
+        where = {"database": str(database)}
+        missing = Store.targets()
+        missing.loc[3, "moment"] = numpy.nan
+        cases = {
+            "moment": (Store.plan(where), missing),
+            "repeats": (
+                Store.plan(
+                    {"store": {"kind": "csv", "path": str(folder)}},
+                    cardinality="many_to_one",
+                ),
+                Store.targets(),
+            ),
+            "contradicted": (
+                Store.plan(where, cardinality="many_to_one", role="child"),
+                Store.targets(),
+            ),
+            "cardinality": (
+                Store.plan(where, cardinality="one"),
+                Store.targets(),
+            ),
+        }
+        out = {
+            name: golden.attempt(
+                ingest_stage.run, document, SPEC, frame, tmp_path / name
+            )
+            for name, (document, frame) in cases.items()
+        }
+        for name, store in (
+            ("kind", {"kind": "xml", "path": "."}),
+            ("path", {"kind": "csv"}),
+            ("absent", {"path": "absent-folder"}),
+        ):
+            document = Store.plan({"store": store})
+            out[name] = golden.attempt(ingest_stage.locate, document)
+        golden.check(out)
+
+    def test_recipe(self, golden, tmp_path):
+        database, folder = Store.write(tmp_path)
+        golden.place(tmp_path)
+        single = tmp_path / "single.json"
+        single.write_text(
+            json.dumps(
+                Store.plan({"store": {"kind": "csv", "path": str(folder)}})
+            )
+        )
+        both = tmp_path / "both.json"
+        both.write_text(
+            json.dumps(
+                {
+                    **Store.plan({"database": str(database)}),
+                    "store": {"path": "."},
+                }
+            )
+        )
+        golden.check(
+            {
+                "single": ingest_stage.recipe(str(single)),
+                "both": golden.attempt(ingest_stage.recipe, str(both)),
+                "locate": type(
+                    ingest_stage.locate(Store.plan({"database": str(database)}))
+                ),
+            }
+        )
+
+    def test_entries(self, golden):
+        document = Store.plan({"database": "w.sqlite"})
+        orders, customers = document["views"]
+        golden.check(
+            {
+                "role": [
+                    golden.attempt(ingest_stage.role, entry)
+                    for entry in (
+                        orders,
+                        customers,
+                        {**orders, "role": "parent"},
+                        {**orders, "cardinality": "one_to_many"},
+                        {
+                            **orders,
+                            "cardinality": "many_to_one",
+                            "role": "child",
+                        },
+                    )
+                ],
+                "identifier": [
+                    golden.attempt(ingest_stage.identifier, value, "table")
+                    for value in ("orders", "_x9", "9x", "a b", None, "a;drop")
+                ],
+                "decode": [
+                    golden.attempt(ingest_stage.decode, entry["rule"], SPEC)
+                    for entry in (orders, customers)
+                ]
+                + [
+                    golden.attempt(
+                        ingest_stage.decode, {"mode": "sometimes"}, SPEC
+                    )
+                ],
+                "configure": golden.attempt(
+                    ingest_stage.configure, document, SPEC
+                ),
+            }
+        )
+
+    def test_hold(self, golden):
+        tables = Store.tables()
+        document = Store.plan({"database": "w.sqlite"})
+        orders, customers = document["views"]
+        golden.check(
+            {
+                "kept": golden.attempt(
+                    ingest_stage.hold,
+                    [orders, customers],
+                    [tables["orders"], tables["customers"]],
+                ),
+                "repeated": golden.attempt(
+                    ingest_stage.hold,
+                    [{**orders, "cardinality": "many_to_one"}],
+                    [tables["orders"]],
+                ),
+            }
+        )
+
+    def test_timing(self, golden):
+        orders = Store.tables()["orders"]
+        rules = {
+            "transaction": asof_view.Timing("transaction", "recorded", 0.5),
+            "event_delay": asof_view.Timing("event_delay", None, 2.0),
+            "non_versioned": asof_view.Timing("non_versioned"),
+        }
+        found = {
+            f"{mode}/{event}": ingest_stage.timing(
+                asof_view.View(orders, "customer_id", rule, event, "o", True)
+            )
+            for mode, rule in rules.items()
+            for event in ("created", None)
+            if mode == "non_versioned" or event
+        }
+        unread = asof_view.Timing("transaction", "recorded")
+        found["unread"] = ingest_stage.timing(
+            asof_view.View(orders, "customer_id", unread, "created", "o")
+        )
+        feature = synthesize.Feature("f", "aggregate", 0, "sum", "amount", 7.0)
+        nested = dataclasses.replace(
+            feature, kind="nested", nest=0, inner="sum"
+        )
+        golden.check(
+            {
+                "timing": found,
+                "reason": [
+                    ingest_stage.reason(feature, [None]),
+                    ingest_stage.reason(nested, [schema.Table("o")]),
+                    ingest_stage.reason(feature, [schema.Table("o")]),
+                ],
+            }
+        )
+
+    def test_resolve(self, golden):
+        people = [
+            ("Maria Gonzalez", "maria.g@example.com"),
+            ("Jonathan Smith", "jon.smith@example.com"),
+            ("Priya Natarajan", "priya.n@example.com"),
+            ("Wei Zhang", "wei.zhang@example.com"),
+        ]
+        rows = []
+        for index, (name, email) in enumerate(people):
+            rows.append((index * 2, name, email))
+            rows.append((index * 2 + 1, name.replace("a", "A", 1), email))
+        frame = pandas.DataFrame(rows, columns=["customer_id", "name", "email"])
+        entity = ingest.Entity(
+            fields=(
+                ingest.Attribute("name"),
+                ingest.Attribute("email", False),
+            ),
+            passes=(ingest.Pass("email"), ingest.Pass("name", "prefix")),
+            column="entity_group",
+        )
+        groups, document = ingest_stage.resolve(frame, entity)
+        golden.check(
+            {
+                "groups": groups,
+                "document": document,
+                "missing": golden.attempt(
+                    ingest_stage.resolve,
+                    frame.drop(columns=["email"]),
+                    entity,
+                ),
+            }
+        )

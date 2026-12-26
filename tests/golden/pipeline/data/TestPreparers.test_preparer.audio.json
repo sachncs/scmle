@@ -1,0 +1,459 @@
+{
+ "digest": "<masked>",
+ "elucidate": {
+  "background_noise_robustness": {
+   "feature_space_only": false,
+   "limitations": [
+    "Synthetic white noise is a repeatable stressor, not a model of every recording environment.",
+    "Score changes do not establish perceptual quality or causal robustness.",
+    "Clipping is measured after mixing and must be reviewed before interpreting low-SNR results."
+   ],
+   "method": "deterministic_additive_background_noise",
+   "scenarios": [
+    {
+     "clipping_fraction": 0.0,
+     "observed_snr_db": 20.2546684514,
+     "requested_snr_db": 20.0,
+     "score": 0.0032223926021,
+     "score_delta_from_clean": -0.000142033402562
+    },
+    {
+     "clipping_fraction": 0.0,
+     "observed_snr_db": 10.3656985835,
+     "requested_snr_db": 10.0,
+     "score": 0.00289334670355,
+     "score_delta_from_clean": -0.000471079301115
+    },
+    {
+     "clipping_fraction": 0.0,
+     "observed_snr_db": -0.770830726679,
+     "requested_snr_db": 0.0,
+     "score": 0.00167113024213,
+     "score_delta_from_clean": -0.00169329576253
+    }
+   ],
+   "seed": 0,
+   "status": "available"
+  },
+  "feature_space_only": true,
+  "limitations": [
+   "Raw waveform windows are bounded occlusion evidence, not validated waveform saliency.",
+   "The score is associational and does not establish a causal audio event."
+  ],
+  "method": "time_local_wav_window_score",
+  "raw_input_occlusion": {
+   "baseline": "silence replacement in source PCM frames",
+   "feature_space_only": false,
+   "frame_count": 80,
+   "limitations": [
+    "The model consumes bounded aggregate signal features after masking.",
+    "This does not establish transcript, speaker, event, or causal attribution."
+   ],
+   "method": "raw_wav_waveform_window_occlusion",
+   "sample_rate": 8000,
+   "status": "available",
+   "windows": [
+    {
+     "end_frame": 10,
+     "end_seconds": 0.00125,
+     "score_delta_from_full": 0.000125994449624,
+     "start_frame": 0,
+     "start_seconds": 0.0
+    },
+    {
+     "end_frame": 20,
+     "end_seconds": 0.0025,
+     "score_delta_from_full": 0.000125994449624,
+     "start_frame": 10,
+     "start_seconds": 0.00125
+    },
+    {
+     "end_frame": 30,
+     "end_seconds": 0.00375,
+     "score_delta_from_full": 0.000125994449624,
+     "start_frame": 20,
+     "start_seconds": 0.0025
+    },
+    {
+     "end_frame": 40,
+     "end_seconds": 0.005,
+     "score_delta_from_full": 0.000125994449624,
+     "start_frame": 30,
+     "start_seconds": 0.00375
+    },
+    {
+     "end_frame": 50,
+     "end_seconds": 0.00625,
+     "score_delta_from_full": 0.000125994449624,
+     "start_frame": 40,
+     "start_seconds": 0.005
+    },
+    {
+     "end_frame": 60,
+     "end_seconds": 0.0075,
+     "score_delta_from_full": 0.000125994449624,
+     "start_frame": 50,
+     "start_seconds": 0.00625
+    },
+    {
+     "end_frame": 70,
+     "end_seconds": 0.00875,
+     "score_delta_from_full": 0.000125994449624,
+     "start_frame": 60,
+     "start_seconds": 0.0075
+    },
+    {
+     "end_frame": 80,
+     "end_seconds": 0.01,
+     "score_delta_from_full": 0.000125994449624,
+     "start_frame": 70,
+     "start_seconds": 0.00875
+    }
+   ]
+  },
+  "status": "available",
+  "window_count": 8,
+  "windows": [
+   {
+    "end_seconds": 0.00125,
+    "frames_observed": 10,
+    "score": 0.00336439963188,
+    "score_delta_from_full": -2.63727864989e-08,
+    "start_frame": 0,
+    "start_seconds": 0.0
+   },
+   {
+    "end_seconds": 0.0025,
+    "frames_observed": 10,
+    "score": 0.00336439963188,
+    "score_delta_from_full": -2.63727864989e-08,
+    "start_frame": 10,
+    "start_seconds": 0.00125
+   },
+   {
+    "end_seconds": 0.00375,
+    "frames_observed": 10,
+    "score": 0.00336439963188,
+    "score_delta_from_full": -2.63727864989e-08,
+    "start_frame": 20,
+    "start_seconds": 0.0025
+   },
+   {
+    "end_seconds": 0.005,
+    "frames_observed": 10,
+    "score": 0.00336439963188,
+    "score_delta_from_full": -2.63727864989e-08,
+    "start_frame": 30,
+    "start_seconds": 0.00375
+   },
+   {
+    "end_seconds": 0.00625,
+    "frames_observed": 10,
+    "score": 0.00336439963188,
+    "score_delta_from_full": -2.63727864989e-08,
+    "start_frame": 40,
+    "start_seconds": 0.005
+   },
+   {
+    "end_seconds": 0.0075,
+    "frames_observed": 10,
+    "score": 0.00336439963188,
+    "score_delta_from_full": -2.63727864989e-08,
+    "start_frame": 50,
+    "start_seconds": 0.00625
+   },
+   {
+    "end_seconds": 0.00875,
+    "frames_observed": 10,
+    "score": 0.00336439963188,
+    "score_delta_from_full": -2.63727864989e-08,
+    "start_frame": 60,
+    "start_seconds": 0.0075
+   },
+   {
+    "end_seconds": 0.01,
+    "frames_observed": 10,
+    "score": 0.00336439963188,
+    "score_delta_from_full": -2.63727864989e-08,
+    "start_frame": 70,
+    "start_seconds": 0.00875
+   }
+  ]
+ },
+ "features": {
+  "ids": [
+   "file://<tmp>/audio-0.wav",
+   "file://<tmp>/audio-1.wav",
+   "file://<tmp>/audio-2.wav",
+   "file://<tmp>/audio-3.wav",
+   "file://<tmp>/audio-4.wav",
+   "file://<tmp>/audio-5.wav",
+   "file://<tmp>/audio-6.wav",
+   "file://<tmp>/audio-7.wav",
+   "file://<tmp>/audio-8.wav",
+   "file://<tmp>/audio-9.wav",
+   "file://<tmp>/audio-10.wav",
+   "file://<tmp>/audio-11.wav"
+  ],
+  "names": [
+   "mean_amplitude",
+   "mean_absolute_amplitude",
+   "rms_amplitude",
+   "peak_amplitude",
+   "clipping_fraction",
+   "silence_fraction",
+   "observed_duration_seconds",
+   "frames_observed",
+   "pcm_scale",
+   "duration_seconds",
+   "sample_rate",
+   "channels",
+   "sample_width"
+  ],
+  "values": [
+   [
+    0.0,
+    0.0152587890625,
+    0.0152587890625,
+    0.0152587890625,
+    0.0,
+    0.0,
+    0.01,
+    80.0,
+    32768.0,
+    0.01,
+    8000.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0,
+    0.0244140625,
+    0.0244140625,
+    0.0244140625,
+    0.0,
+    0.0,
+    0.01,
+    80.0,
+    32768.0,
+    0.01,
+    8000.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0,
+    0.0335693359375,
+    0.0335693359375,
+    0.0335693359375,
+    0.0,
+    0.0,
+    0.01,
+    80.0,
+    32768.0,
+    0.01,
+    8000.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0,
+    0.042724609375,
+    0.042724609375,
+    0.042724609375,
+    0.0,
+    0.0,
+    0.01,
+    80.0,
+    32768.0,
+    0.01,
+    8000.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0,
+    0.0518798828125,
+    0.0518798828125,
+    0.0518798828125,
+    0.0,
+    0.0,
+    0.01,
+    80.0,
+    32768.0,
+    0.01,
+    8000.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0,
+    0.06103515625,
+    0.06103515625,
+    0.06103515625,
+    0.0,
+    0.0,
+    0.01,
+    80.0,
+    32768.0,
+    0.01,
+    8000.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0,
+    0.0701904296875,
+    0.0701904296875,
+    0.0701904296875,
+    0.0,
+    0.0,
+    0.01,
+    80.0,
+    32768.0,
+    0.01,
+    8000.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0,
+    0.079345703125,
+    0.079345703125,
+    0.079345703125,
+    0.0,
+    0.0,
+    0.01,
+    80.0,
+    32768.0,
+    0.01,
+    8000.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0,
+    0.0885009765625,
+    0.0885009765625,
+    0.0885009765625,
+    0.0,
+    0.0,
+    0.01,
+    80.0,
+    32768.0,
+    0.01,
+    8000.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0,
+    0.09765625,
+    0.09765625,
+    0.09765625,
+    0.0,
+    0.0,
+    0.01,
+    80.0,
+    32768.0,
+    0.01,
+    8000.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0,
+    0.106811523438,
+    0.106811523438,
+    0.106811523438,
+    0.0,
+    0.0,
+    0.01,
+    80.0,
+    32768.0,
+    0.01,
+    8000.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0,
+    0.115966796875,
+    0.115966796875,
+    0.115966796875,
+    0.0,
+    0.0,
+    0.01,
+    80.0,
+    32768.0,
+    0.01,
+    8000.0,
+    1.0,
+    2.0
+   ]
+  ]
+ },
+ "labels": [
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha"
+ ],
+ "monitor": {
+  "value": {
+   "observed_hash": "<masked>",
+   "profile_delta": {
+    "channels": false,
+    "conflicting_label_groups": false,
+    "duration_max_seconds": false,
+    "duration_mean_seconds": false,
+    "duration_min_seconds": false,
+    "formats": false,
+    "label_counts": false,
+    "sample_rates": false,
+    "total_bytes": false,
+    "transcript_confidence_max": false,
+    "transcript_confidence_min": false,
+    "transcript_coverage": false,
+    "transcript_languages": false,
+    "transcript_providers": false,
+    "transcript_segment_count": false,
+    "transcript_sources": false
+   },
+   "reference_hash": "<masked>",
+   "sample_count_delta": 0
+  }
+ },
+ "remarks": [
+  "Signal features are bounded WAV statistics; non-WAV codecs require an explicit decoder adapter.",
+  "The baseline does not claim transcript, speaker, or time-local explanations."
+ ],
+ "split": {
+  "test": [
+   "file://<tmp>/audio-5.wav",
+   "file://<tmp>/audio-9.wav"
+  ],
+  "train": [
+   "file://<tmp>/audio-0.wav",
+   "file://<tmp>/audio-1.wav",
+   "file://<tmp>/audio-2.wav",
+   "file://<tmp>/audio-3.wav",
+   "file://<tmp>/audio-4.wav",
+   "file://<tmp>/audio-6.wav",
+   "file://<tmp>/audio-7.wav",
+   "file://<tmp>/audio-10.wav"
+  ],
+  "validation": [
+   "file://<tmp>/audio-8.wav",
+   "file://<tmp>/audio-11.wav"
+  ]
+ }
+}

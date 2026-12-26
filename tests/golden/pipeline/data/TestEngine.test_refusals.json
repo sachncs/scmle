@@ -1,0 +1,28 @@
+{
+ "blocked": {
+  "error": "BlockedError",
+  "message": "blocked by a gate"
+ },
+ "cancelled": {
+  "error": "CancelledError",
+  "message": "cancelled"
+ },
+ "cycle": {
+  "error": "ConfigError",
+  "message": "stage dependencies contain a cycle among ['Left', 'Right']"
+ },
+ "duplicate": {
+  "error": "ConfigError",
+  "message": "a stage appears more than once"
+ },
+ "events": [
+  "state.CREATED",
+  "state.VALIDATING",
+  "state.PROFILING",
+  "state.BLOCKED"
+ ],
+ "missing": {
+  "error": "ConfigError",
+  "message": "Second requires ['First'], which are not in the workflow"
+ }
+}

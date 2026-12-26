@@ -1,0 +1,170 @@
+{
+ "digest": "6829846faf83e4ea8a3fec54390eb4cbe704f62503027958a3a6a077f7df76b4",
+ "elucidate": {
+  "citations": [],
+  "content_hash": "d756eedffdf34313621fcb03f8a402364f2a828c8abe2674ddd305e5a5448856",
+  "document_id": "document-1",
+  "format": "text",
+  "limitations": [
+   "Span provenance and occlusion identify source context; they are not OCR confidence or citation grounding.",
+   "The lifecycle model uses bounded lexical counts.",
+   "No causal claim is made."
+  ],
+  "method": "document_span_provenance",
+  "raw_input_occlusion": {
+   "baseline": "space replacement in source character spans",
+   "citations": [],
+   "feature_space_only": false,
+   "limitations": [
+    "The model consumes bounded character and token counts after masking.",
+    "Span masks do not establish citation grounding, OCR confidence, or semantic causality."
+   ],
+   "method": "raw_document_span_occlusion",
+   "spans": [
+    {
+     "citation": null,
+     "end": 39,
+     "kind": "page",
+     "masked_content_hash": "cdb4ee2aea69cc6a83331bbe96dc2caa9a299d21329efb0336fc02a82e1839a8",
+     "page_number": 1,
+     "score_delta_from_full": -0.430543434337,
+     "start": 0
+    }
+   ],
+   "status": "available"
+  },
+  "source_digest": null,
+  "source_uri": "",
+  "spans": [
+   {
+    "end": 39,
+    "kind": "page",
+    "label": "page 1",
+    "page_number": 1,
+    "start": 0
+   }
+  ],
+  "status": "available"
+ },
+ "features": {
+  "ids": [
+   "document-0:0998ed60eb0ccfd9dc9745775c2180dbd10e379a95c400f83bd044bcb1bdb6e1",
+   "document-1:d756eedffdf34313621fcb03f8a402364f2a828c8abe2674ddd305e5a5448856",
+   "document-2:c19ca291be163455d4f3368b0b80bd3e6d8de661fcf39461f990fa2189761833",
+   "document-3:839fb7ea7255d3fbded26ed66adafebff5bb4b8ea5a72cf2a91a63053a3d4550",
+   "document-4:c60f2c078155cbbd6f05e9bf963f80453813dc006bbd7a5af7030250cc84dae6",
+   "document-5:59d26e256e73321c02371517f0e015e8679819a33ff471d5083efcb986ebec2c",
+   "document-6:58631a6f111b8f8615354868d39f8413664fde0b83fae072de137723b9a47891",
+   "document-7:1ce1bba12627b93d8133fe93c0256f05716ae926cd90899012334c214f2e713e",
+   "document-8:457dd023f54c89164bdbdb062a7e41d599c20e9be1f8438a6dfedc59e8d85d1d",
+   "document-9:0b373667860daa8f5ff10362f18f738de47c678ade2ce2e873aaff3623599579",
+   "document-10:93b5398121c89207422ace2f5cead668bdc4d03aed1d3f18688269bd994d9071",
+   "document-11:d0a2d16a77a58ec9e9a12b219b2808ac1e9c0b0726c79c10adf4142db71aa048"
+  ],
+  "names": [
+   "character_count",
+   "token_count"
+  ],
+  "values": [
+   [
+    24.0,
+    4.0
+   ],
+   [
+    39.0,
+    6.0
+   ],
+   [
+    48.0,
+    8.0
+   ],
+   [
+    65.0,
+    10.0
+   ],
+   [
+    72.0,
+    12.0
+   ],
+   [
+    91.0,
+    14.0
+   ],
+   [
+    96.0,
+    16.0
+   ],
+   [
+    117.0,
+    18.0
+   ],
+   [
+    120.0,
+    20.0
+   ],
+   [
+    143.0,
+    22.0
+   ],
+   [
+    144.0,
+    24.0
+   ],
+   [
+    169.0,
+    26.0
+   ]
+  ]
+ },
+ "labels": [
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha"
+ ],
+ "monitor": {
+  "value": {
+   "characters": 0.0,
+   "digests": {
+    "observed": "6829846faf83e4ea8a3fec54390eb4cbe704f62503027958a3a6a077f7df76b4",
+    "reference": "6829846faf83e4ea8a3fec54390eb4cbe704f62503027958a3a6a077f7df76b4"
+   },
+   "duplicates": 0.0,
+   "language": 0.0,
+   "shifted": false,
+   "threshold": 0.25
+  }
+ },
+ "remarks": [
+  "The lifecycle baseline uses character and token counts, not OCR, layout, or semantic embeddings.",
+  "Term-level document explanations require the separate Classifier path."
+ ],
+ "split": {
+  "test": [
+   "document-5:59d26e256e73321c02371517f0e015e8679819a33ff471d5083efcb986ebec2c",
+   "document-9:0b373667860daa8f5ff10362f18f738de47c678ade2ce2e873aaff3623599579"
+  ],
+  "train": [
+   "document-0:0998ed60eb0ccfd9dc9745775c2180dbd10e379a95c400f83bd044bcb1bdb6e1",
+   "document-1:d756eedffdf34313621fcb03f8a402364f2a828c8abe2674ddd305e5a5448856",
+   "document-2:c19ca291be163455d4f3368b0b80bd3e6d8de661fcf39461f990fa2189761833",
+   "document-3:839fb7ea7255d3fbded26ed66adafebff5bb4b8ea5a72cf2a91a63053a3d4550",
+   "document-4:c60f2c078155cbbd6f05e9bf963f80453813dc006bbd7a5af7030250cc84dae6",
+   "document-6:58631a6f111b8f8615354868d39f8413664fde0b83fae072de137723b9a47891",
+   "document-7:1ce1bba12627b93d8133fe93c0256f05716ae926cd90899012334c214f2e713e",
+   "document-10:93b5398121c89207422ace2f5cead668bdc4d03aed1d3f18688269bd994d9071"
+  ],
+  "validation": [
+   "document-8:457dd023f54c89164bdbdb062a7e41d599c20e9be1f8438a6dfedc59e8d85d1d",
+   "document-11:d0a2d16a77a58ec9e9a12b219b2808ac1e9c0b0726c79c10adf4142db71aa048"
+  ]
+ }
+}

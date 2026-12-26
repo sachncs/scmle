@@ -1,0 +1,73 @@
+{
+ "canonize": [
+  "76a1753e7cf4be1eac150f5693d3332a0c340c4217e796a09c03d24f03bb19ee",
+  "2e4c25ffee23d189dfa70c99e785c9e25ca5aafefc71b1a3a1770bd8494d0b4b"
+ ],
+ "describe": {
+  "3": null,
+  "a": [
+   1,
+   2
+  ],
+  "b": "ok"
+ },
+ "digest": "3ab133fa2fa2ebabbc0a02fe35ea2019d7ac63abe0469bca11f203c9f241fc95",
+ "mask": [
+  "needs about # s but # s remain",
+  "# rows timed in # s",
+  "no figures"
+ ],
+ "require": [
+  {
+   "value": 0
+  },
+  {
+   "error": "ScmleError",
+   "message": "'plan' is unavailable: its stage has not run yet"
+  }
+ ],
+ "settle": {
+  "elapsed": 3.0,
+  "fit_seconds": 1.2,
+  "inner": [
+   {
+    "keep": "x",
+    "latency": 2,
+    "time": "t"
+   }
+  ],
+  "score": 0.5,
+  "skipped": [
+   {
+    "reason": "needs about # s but # s",
+    "work": "tuning"
+   }
+  ],
+  "trial": {
+   "error": "budget # s left",
+   "status": "skipped"
+  }
+ },
+ "undescribable": {
+  "error": "KindError",
+  "message": "object has no JSON form"
+ },
+ "untimed": {
+  "inner": [
+   {
+    "keep": "x"
+   }
+  ],
+  "score": 0.5,
+  "skipped": [
+   {
+    "reason": "needs about 0.2 s but 0.0 s",
+    "work": "tuning"
+   }
+  ],
+  "trial": {
+   "error": "budget 12.5 s left",
+   "status": "skipped"
+  }
+ }
+}

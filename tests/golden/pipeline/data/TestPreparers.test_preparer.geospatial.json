@@ -1,0 +1,293 @@
+{
+ "digest": "1531535758b8ce16d151714a1c9c49442985cabb9ee74e5fef507988936ccaf8",
+ "elucidate": {
+  "bounds": [
+   1.0,
+   0.0,
+   1.0,
+   0.0
+  ],
+  "crs": "EPSG:4326",
+  "decision_score": 0.379251723203,
+  "feature_id": "feature-1",
+  "feature_terms": [
+   [
+    "centroid_x",
+    -0.0280823694471
+   ],
+   [
+    "max_x",
+    -0.0280823694471
+   ],
+   [
+    "min_x",
+    -0.0280823694471
+   ],
+   [
+    "coordinate_value_count",
+    -0.000350508225091
+   ],
+   [
+    "centroid_y",
+    0.0
+   ],
+   [
+    "height",
+    0.0
+   ],
+   [
+    "max_y",
+    0.0
+   ],
+   [
+    "min_y",
+    0.0
+   ],
+   [
+    "width",
+    0.0
+   ]
+  ],
+  "geometry_type": "Point",
+  "limitations": [
+   "Coordinates remain in the declared CRS and are not reprojected.",
+   "The result is not a map attribution, spatial join, or causal claim."
+  ],
+  "method": "crs_bound_geometry_and_feature_contribution",
+  "raw_input_occlusion": {
+   "axes": [
+    {
+     "axis": "x",
+     "baseline_value": 1.0,
+     "masked_geometry_hash": "d97c75ae74278c7eac7ac655902f76430e37910a9f52d66ee121d4858746d121",
+     "score_delta_from_full": 0.0
+    },
+    {
+     "axis": "y",
+     "baseline_value": 0.0,
+     "masked_geometry_hash": "d97c75ae74278c7eac7ac655902f76430e37910a9f52d66ee121d4858746d121",
+     "score_delta_from_full": 0.0
+    }
+   ],
+   "baseline": "centroid replacement in source CRS units",
+   "crs": "EPSG:4326",
+   "feature_space_only": false,
+   "limitations": [
+    "Axis masks are bounded geometry perturbations, not a map, region, or spatial-semantic attribution.",
+    "Geometry validity beyond the declared source contract is not inferred from score changes.",
+    "Score changes are associational and not causal."
+   ],
+   "method": "raw_geospatial_coordinate_axis_occlusion",
+   "status": "available"
+  },
+  "spatial_units_preserved": true,
+  "status": "available"
+ },
+ "features": {
+  "ids": [
+   "feature-0",
+   "feature-1",
+   "feature-2",
+   "feature-3",
+   "feature-4",
+   "feature-5",
+   "feature-6",
+   "feature-7",
+   "feature-8",
+   "feature-9",
+   "feature-10",
+   "feature-11"
+  ],
+  "names": [
+   "min_x",
+   "min_y",
+   "max_x",
+   "max_y",
+   "width",
+   "height",
+   "centroid_x",
+   "centroid_y",
+   "coordinate_value_count"
+  ],
+  "values": [
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.0
+   ],
+   [
+    1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    2.0
+   ],
+   [
+    2.0,
+    0.0,
+    2.0,
+    0.0,
+    0.0,
+    0.0,
+    2.0,
+    0.0,
+    2.0
+   ],
+   [
+    3.0,
+    0.0,
+    3.0,
+    0.0,
+    0.0,
+    0.0,
+    3.0,
+    0.0,
+    2.0
+   ],
+   [
+    4.0,
+    0.0,
+    4.0,
+    0.0,
+    0.0,
+    0.0,
+    4.0,
+    0.0,
+    2.0
+   ],
+   [
+    5.0,
+    0.0,
+    5.0,
+    0.0,
+    0.0,
+    0.0,
+    5.0,
+    0.0,
+    2.0
+   ],
+   [
+    6.0,
+    0.0,
+    6.0,
+    0.0,
+    0.0,
+    0.0,
+    6.0,
+    0.0,
+    2.0
+   ],
+   [
+    7.0,
+    0.0,
+    7.0,
+    0.0,
+    0.0,
+    0.0,
+    7.0,
+    0.0,
+    2.0
+   ],
+   [
+    8.0,
+    0.0,
+    8.0,
+    0.0,
+    0.0,
+    0.0,
+    8.0,
+    0.0,
+    2.0
+   ],
+   [
+    9.0,
+    0.0,
+    9.0,
+    0.0,
+    0.0,
+    0.0,
+    9.0,
+    0.0,
+    2.0
+   ],
+   [
+    10.0,
+    0.0,
+    10.0,
+    0.0,
+    0.0,
+    0.0,
+    10.0,
+    0.0,
+    2.0
+   ],
+   [
+    11.0,
+    0.0,
+    11.0,
+    0.0,
+    0.0,
+    0.0,
+    11.0,
+    0.0,
+    2.0
+   ]
+  ]
+ },
+ "labels": [
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha",
+  "beta",
+  "alpha"
+ ],
+ "monitor": {
+  "value": {
+   "bounds_changed": false,
+   "crs_changed": false,
+   "observed_hash": "1531535758b8ce16d151714a1c9c49442985cabb9ee74e5fef507988936ccaf8",
+   "reference_hash": "1531535758b8ce16d151714a1c9c49442985cabb9ee74e5fef507988936ccaf8"
+  }
+ },
+ "remarks": [
+  "The baseline uses geometry envelopes and centroids in the declared CRS.",
+  "It does not claim reprojection, raster, spatial-join, or causal spatial inference support."
+ ],
+ "split": {
+  "test": [
+   "feature-5",
+   "feature-9"
+  ],
+  "train": [
+   "feature-0",
+   "feature-2",
+   "feature-3",
+   "feature-4",
+   "feature-6",
+   "feature-7",
+   "feature-10",
+   "feature-11"
+  ],
+  "validation": [
+   "feature-1",
+   "feature-8"
+  ]
+ }
+}

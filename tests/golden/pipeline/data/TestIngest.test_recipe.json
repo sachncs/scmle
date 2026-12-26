@@ -1,0 +1,47 @@
+{
+ "both": {
+  "error": "ConfigError",
+  "message": "ingest plan <tmp>/both.json needs one of `database` and `store`"
+ },
+ "locate": "scmle.data.relational.stores.Database",
+ "single": {
+  "key": "customer_id",
+  "moment": "moment",
+  "store": {
+   "kind": "csv",
+   "path": "<tmp>/csv"
+  },
+  "tables": [
+   "customers",
+   "orders"
+  ],
+  "target_table": "customers",
+  "unit": "customer",
+  "views": [
+   {
+    "event_time": "created",
+    "key": "customer_id",
+    "name": "orders",
+    "order_by": "order_id",
+    "rule": {
+     "delta_rec_days": 0.0,
+     "known_column": "recorded",
+     "mode": "transaction"
+    },
+    "table": "orders",
+    "target_key": "customer_id"
+   },
+   {
+    "cardinality": "many_to_one",
+    "key": "customer_id",
+    "name": "customers",
+    "order_by": "customer_id",
+    "permissive": true,
+    "rule": {
+     "mode": "non_versioned"
+    },
+    "table": "customers"
+   }
+  ]
+ }
+}

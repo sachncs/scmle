@@ -1,0 +1,45 @@
+{
+ "frontier": [
+  {
+   "chosen": false,
+   "dominated": false,
+   "model": "dummy",
+   "model_mb": 0.01,
+   "p95_latency_ms": 0.001,
+   "score": 0.5,
+   "strategy": "default",
+   "violations": []
+  },
+  {
+   "chosen": true,
+   "dominated": false,
+   "model": "tree",
+   "model_mb": 0.2,
+   "p95_latency_ms": 0.002,
+   "score": 0.8,
+   "strategy": "default",
+   "violations": []
+  },
+  {
+   "chosen": false,
+   "dominated": false,
+   "model": "forest",
+   "model_mb": 5.0,
+   "p95_latency_ms": 0.01,
+   "score": 0.85,
+   "strategy": "default",
+   "violations": []
+  }
+ ],
+ "odds": 0.0,
+ "pin": [
+  "7fc0d2f0a01176d6fbb132feeb314d4d2a1e5a2ead31b95057c89bd41e463f04",
+  "e2cb4b30c4de27b927cfd05a1b509539ee02bbf76dd6795eac37e42108981dbd"
+ ],
+ "plain": [
+  false,
+  false,
+  false
+ ],
+ "starved": false
+}

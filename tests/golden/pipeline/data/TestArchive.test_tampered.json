@@ -1,0 +1,10 @@
+{
+ "config": {
+  "error": "BlockedError",
+  "message": "stage record <tmp>/stages/00-ingest.json was edited or belongs to another configuration; the run cannot be resumed"
+ },
+ "edited": {
+  "error": "BlockedError",
+  "message": "stage record <tmp>/stages/00-ingest.json was edited or belongs to another configuration; the run cannot be resumed"
+ }
+}

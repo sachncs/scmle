@@ -1,0 +1,34 @@
+[
+ [
+  "Ingest",
+  "VALIDATING"
+ ],
+ [
+  "Reservation",
+  "VALIDATING"
+ ],
+ [
+  "Profiling",
+  "PROFILING"
+ ],
+ [
+  "Planning",
+  "PLANNING"
+ ],
+ [
+  "Training",
+  "TRAINING"
+ ],
+ [
+  "Selection",
+  "SELECTING"
+ ],
+ [
+  "Assessment",
+  "TESTING"
+ ],
+ [
+  "Packaging",
+  "PACKAGING"
+ ]
+]

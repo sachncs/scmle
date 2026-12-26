@@ -1,0 +1,39 @@
+{
+ "bind": {
+  "models": {
+   "exclude": {
+    "families": [
+     "bagging",
+     "deep_learning",
+     "foundation"
+    ],
+    "models": [
+     "catboost",
+     "lightgbm",
+     "xgboost",
+     "keras_mlp",
+     "tabpfn"
+    ]
+   },
+   "experimental": []
+  },
+  "same": false,
+  "unchanged": true
+ },
+ "confine": [
+  "Ingest",
+  "Reservation",
+  "Profiling",
+  "Planning",
+  "Training",
+  "Selection",
+  "Assessment",
+  "Packaging"
+ ],
+ "lock": {
+  "pinned": true,
+  "scmle": true,
+  "sorted": true
+ },
+ "recall": []
+}

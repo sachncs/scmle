@@ -1,0 +1,18 @@
+{
+ "admit": [
+  null,
+  "refit needs about 30.0 s but 2.5 s remain before Training must end; skipped"
+ ],
+ "close": null,
+ "laps": {
+  "fit": 2.5,
+  "score": 2.5
+ },
+ "notes": [
+  [
+   "refit",
+   "refit needs about 30.0 s but 2.5 s remain before Training must end; skipped"
+  ]
+ ],
+ "unbounded": null
+}

@@ -1,0 +1,172 @@
+{
+ "1": {
+  "value": {
+   "features": [
+    "x0",
+    "x1",
+    "x2"
+   ],
+   "folds": [
+    [
+     153,
+     39,
+     "f16ff6a98424cb36",
+     "3c0129d511eef450"
+    ],
+    [
+     153,
+     39,
+     "5018a9e877dd8e31",
+     "42671e04c319126c"
+    ],
+    [
+     154,
+     38,
+     "cdd1e9d85efce2e7",
+     "7ba78986bf25ad51"
+    ],
+    [
+     154,
+     38,
+     "dd0393b9b2bbc620",
+     "a778b3ccbe68f6e8"
+    ],
+    [
+     154,
+     38,
+     "96959c5a744601a5",
+     "e5be2810733fb42c"
+    ]
+   ],
+   "notes": [
+    "0 development rows purged: their cohort is tested"
+   ],
+   "target": [
+    192,
+    "61a7817711ce1895"
+   ],
+   "test": [
+    48,
+    "09da6544fb4cf309"
+   ],
+   "training": [
+    192,
+    "8576616dd427c1f3"
+   ]
+  }
+ },
+ "3": {
+  "value": {
+   "features": [
+    "x0",
+    "x1",
+    "x2"
+   ],
+   "folds": [
+    [
+     51,
+     26,
+     "bc73ca4c19f28ff3",
+     "493902f472a25a68"
+    ],
+    [
+     63,
+     21,
+     "927e48dc6b228f77",
+     "d1bac163819bcbde"
+    ],
+    [
+     60,
+     21,
+     "612d3c3f24233342",
+     "60cb2be9a252fccc"
+    ],
+    [
+     63,
+     19,
+     "47107840deed6145",
+     "de01dbe461aed6b8"
+    ],
+    [
+     51,
+     24,
+     "da3b891b05dc9b32",
+     "f784963fa638f728"
+    ]
+   ],
+   "notes": [
+    "81 development rows purged: their cohort is tested"
+   ],
+   "target": [
+    111,
+    "9255dc084fbfd7e1"
+   ],
+   "test": [
+    48,
+    "09da6544fb4cf309"
+   ],
+   "training": [
+    111,
+    "eab8c02c49d61a9c"
+   ]
+  }
+ },
+ "40": {
+  "error": "BlockedError",
+  "message": "purging cohorts empties a validation fold; provide more distinct rows or fewer folds"
+ },
+ "strip": {
+  "features": [
+   "x0",
+   "x1",
+   "x2"
+  ],
+  "folds": [
+   [
+    153,
+    39,
+    "f16ff6a98424cb36",
+    "3c0129d511eef450"
+   ],
+   [
+    153,
+    39,
+    "5018a9e877dd8e31",
+    "42671e04c319126c"
+   ],
+   [
+    154,
+    38,
+    "cdd1e9d85efce2e7",
+    "7ba78986bf25ad51"
+   ],
+   [
+    154,
+    38,
+    "dd0393b9b2bbc620",
+    "a778b3ccbe68f6e8"
+   ],
+   [
+    154,
+    38,
+    "96959c5a744601a5",
+    "e5be2810733fb42c"
+   ]
+  ],
+  "notes": [
+   "stripped"
+  ],
+  "target": [
+   192,
+   "61a7817711ce1895"
+  ],
+  "test": [
+   48,
+   "09da6544fb4cf309"
+  ],
+  "training": [
+   192,
+   "8576616dd427c1f3"
+  ]
+ }
+}

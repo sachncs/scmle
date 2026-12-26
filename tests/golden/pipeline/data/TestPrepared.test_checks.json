@@ -1,0 +1,43 @@
+{
+ "consent": [
+  {
+   "error": "UnsupportedError",
+   "message": "non-tabular modelling is experimental; set experimental_opt_in=True explicitly"
+  },
+  {
+   "value": null
+  }
+ ],
+ "resolve": [
+  {
+   "value": "image"
+  },
+  {
+   "value": "text"
+  },
+  {
+   "error": "UnsupportedError",
+   "message": "modality 'sonar' has no registered kind to train under"
+  }
+ ],
+ "unavailable": {
+  "method": "occlusion",
+  "reason": "too small",
+  "status": "not_available"
+ },
+ "vet": [
+  {
+   "error": "InputError",
+   "message": "signing key must not be empty"
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ]
+}

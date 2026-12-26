@@ -1,0 +1,104 @@
+{
+ "lineup": [
+  [
+   "scmle.evaluation.diagnostics.Contingency",
+   "classification_report"
+  ],
+  [
+   "scmle.evaluation.diagnostics.Calibration",
+   "calibration"
+  ],
+  [
+   "scmle.evaluation.diagnostics.Reliability",
+   "calibration"
+  ],
+  [
+   "scmle.evaluation.diagnostics.Sweep",
+   "threshold_analysis"
+  ],
+  [
+   "scmle.evaluation.diagnostics.Residuals",
+   "residuals"
+  ],
+  [
+   "scmle.evaluation.diagnostics.Errors",
+   "error_analysis"
+  ],
+  [
+   "scmle.evaluation.bootstrap.Uncertainty",
+   "metric_uncertainty"
+  ],
+  [
+   "scmle.evaluation.slices.Slices",
+   "slice_performance"
+  ],
+  [
+   "scmle.evaluation.fairness.Fairness",
+   "fairness"
+  ],
+  [
+   "scmle.evaluation.robustness.Robustness",
+   "robustness"
+  ],
+  [
+   "scmle.evaluation.shift.Adversary",
+   "adversarial_validation"
+  ],
+  [
+   "scmle.explainability.importance.Importance",
+   "permutation_importance"
+  ],
+  [
+   "scmle.explainability.dependence.Dependence",
+   "partial_dependence"
+  ],
+  [
+   "scmle.explainability.interaction.Pairwise",
+   "pairwise_interaction"
+  ]
+ ],
+ "panoply": [
+  [
+   "scmle.evaluation.diagnostics.Contingency",
+   "classification_report"
+  ],
+  [
+   "scmle.evaluation.diagnostics.Calibration",
+   "calibration"
+  ],
+  [
+   "scmle.evaluation.diagnostics.Reliability",
+   "calibration"
+  ],
+  [
+   "scmle.evaluation.diagnostics.Sweep",
+   "threshold_analysis"
+  ],
+  [
+   "scmle.evaluation.diagnostics.Residuals",
+   "residuals"
+  ],
+  [
+   "scmle.evaluation.diagnostics.Errors",
+   "error_analysis"
+  ],
+  [
+   "scmle.evaluation.bootstrap.Uncertainty",
+   "metric_uncertainty"
+  ]
+ ],
+ "record": {
+  "error": "ValueError: [message withheld: it may quote data]",
+  "failure": {
+   "causes": [
+    "KeyError"
+   ],
+   "diagnostic": "calibration",
+   "frames": [
+    "test_suite"
+   ],
+   "kind": "ValueError",
+   "withheld": true
+  }
+ }
+}

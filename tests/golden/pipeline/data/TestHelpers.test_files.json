@@ -1,0 +1,38 @@
+{
+ "digest": "8498932ff6d3720e4b277f7f931631e0ef49a8cc58e2ace7dbf604cf9986c9c1",
+ "gather": [
+  [
+   "<tmp>/texts/neg/0.txt",
+   "neg"
+  ],
+  [
+   "<tmp>/texts/neg/1.txt",
+   "neg"
+  ],
+  [
+   "<tmp>/texts/pos/0.txt",
+   "pos"
+  ],
+  [
+   "<tmp>/texts/pos/1.txt",
+   "pos"
+  ]
+ ],
+ "listed": [
+  "<tmp>/texts/neg/0.txt"
+ ],
+ "locate": {
+  "value": "<tmp>/graph/nodes.csv"
+ },
+ "missing": [],
+ "named": [
+  "<tmp>/texts/neg/0.txt",
+  "<tmp>/texts/neg/1.txt",
+  "<tmp>/texts/pos/0.txt",
+  "<tmp>/texts/pos/1.txt"
+ ],
+ "unlocated": {
+  "error": "DataError",
+  "message": "graph directory <tmp>/graph has no edges file (edges.csv, edges.jsonl, edges.ndjson)"
+ }
+}

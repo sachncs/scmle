@@ -1,0 +1,91 @@
+{
+ "configure": {
+  "value": [
+   {
+    "declared": [],
+    "null": 0.0,
+    "orphans": 0.0,
+    "tables": [
+     "customers",
+     "orders"
+    ],
+    "target": "customers",
+    "unit": "customer",
+    "violation": 0.0,
+    "width": 3
+   },
+   {
+    "max_features": 12,
+    "queries": null,
+    "scanned": null,
+    "seconds": "<masked>"
+   }
+  ]
+ },
+ "decode": [
+  {
+   "value": {
+    "attestation": null,
+    "check": null,
+    "delay": 0.0,
+    "mode": "transaction",
+    "recorded": "recorded"
+   }
+  },
+  {
+   "value": {
+    "attestation": null,
+    "check": null,
+    "delay": null,
+    "mode": "non_versioned",
+    "recorded": null
+   }
+  },
+  {
+   "error": "InputError",
+   "message": "unknown mode: sometimes"
+  }
+ ],
+ "identifier": [
+  {
+   "value": "orders"
+  },
+  {
+   "value": "_x9"
+  },
+  {
+   "error": "ConfigError",
+   "message": "ingest plan table '9x' is not a name"
+  },
+  {
+   "error": "ConfigError",
+   "message": "ingest plan table 'a b' is not a name"
+  },
+  {
+   "error": "ConfigError",
+   "message": "ingest plan table None is not a name"
+  },
+  {
+   "error": "ConfigError",
+   "message": "ingest plan table 'a;drop' is not a name"
+  }
+ ],
+ "role": [
+  {
+   "value": "child"
+  },
+  {
+   "value": "parent"
+  },
+  {
+   "value": "parent"
+  },
+  {
+   "value": "child"
+  },
+  {
+   "error": "ConfigError",
+   "message": "ingest plan view 'orders' is many_to_one but has role 'child'"
+  }
+ ]
+}

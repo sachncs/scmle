@@ -1,0 +1,39 @@
+{
+ "absence": {
+  "columns_with_missing": 3,
+  "overall_rate": 0.0641666666667,
+  "patterns": {
+   "co_missing": 1,
+   "pattern_count": 4,
+   "top_pattern_share": 0.13
+  },
+  "rows_with_any_missing": 0.225
+ },
+ "aim": {
+  "binary": {
+   "cardinality": 2,
+   "entropy_bits": 0.998195879043,
+   "imbalance_ratio": 1.10526315789,
+   "min_class_count": 95
+  },
+  "regression": {
+   "cardinality": 200,
+   "outlier_rate": 0.15,
+   "skew": 6.22285453424
+  }
+ },
+ "magnitudes": 5.24157645565,
+ "ordering": 5.77174099145,
+ "redundant": [
+  {
+   "a": "a",
+   "b": "b",
+   "correlation": 0.999995528048
+  }
+ ],
+ "summarise": {
+  "co_missing": 1,
+  "pattern_count": 4,
+  "top_pattern_share": 0.13
+ }
+}

@@ -1,0 +1,30 @@
+{
+ "both": [
+  "cohort-0",
+  "cohort-0",
+  "cohort-0",
+  "cohort-3",
+  "cohort-3",
+  "cohort-0"
+ ],
+ "keys": [
+  "cohort-0",
+  "cohort-0",
+  "cohort-2",
+  "cohort-3",
+  "cohort-2"
+ ],
+ "none": [
+  "cohort-0",
+  "cohort-1",
+  "cohort-2"
+ ],
+ "pairs": [
+  "cohort-0",
+  "cohort-0",
+  "cohort-2",
+  "cohort-3",
+  "cohort-0",
+  "cohort-5"
+ ]
+}

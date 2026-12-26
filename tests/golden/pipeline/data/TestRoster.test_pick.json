@@ -1,0 +1,34 @@
+{
+ "audio": {
+  "value": "scmle.pipeline.kinds.audio.Audio"
+ },
+ "default": "scmle.pipeline.kinds.Tabular",
+ "document": {
+  "value": "scmle.pipeline.kinds.document.Document"
+ },
+ "geospatial": {
+  "value": "scmle.pipeline.kinds.geospatial.Geospatial"
+ },
+ "graph": {
+  "value": "scmle.pipeline.kinds.graph.Graph"
+ },
+ "image": {
+  "value": "scmle.pipeline.kinds.image.Image"
+ },
+ "raster": {
+  "value": "scmle.pipeline.kinds.raster.Raster"
+ },
+ "spectrogram": {
+  "error": "ValidationError",
+  "message": "1 validation error for Dataset\nmodality\n  Input should be 'tabular', 'text', 'document', 'image', 'audio', 'video', 'graph', 'geospatial' or 'raster' [type=literal_error, input_value='spectrogram', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error"
+ },
+ "tabular": {
+  "value": "scmle.pipeline.kinds.Tabular"
+ },
+ "text": {
+  "value": "scmle.pipeline.kinds.text.Text"
+ },
+ "video": {
+  "value": "scmle.pipeline.kinds.video.Video"
+ }
+}

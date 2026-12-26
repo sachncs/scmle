@@ -1,0 +1,107 @@
+{
+ "characterise": {
+  "max_cardinality": 3,
+  "mean_categorical_entropy_bits": 1.58162717364,
+  "mean_outlier_rate": 0.00520833333333,
+  "scale_orders_of_magnitude": 0.04127866619
+ },
+ "crossval": {
+  "constant": 0.5,
+  "linear": 0.91457040036,
+  "nonlinear": 0.89424651372
+ },
+ "gauge": {
+  "available": true,
+  "constant_baseline": 0.5,
+  "headroom_over_constant": 0.39424651372,
+  "linear_baseline": 0.91457040036,
+  "metric": "roc_auc",
+  "nonlinear_baseline": 0.89424651372,
+  "nonlinearity_gain": -0.0203238866397,
+  "rows": 192,
+  "seconds": "<masked>",
+  "separability": 0.91457040036
+ },
+ "imprint": {
+  "features": {
+   "max_cardinality": 3,
+   "mean_categorical_entropy_bits": 1.58162717364,
+   "mean_outlier_rate": 0.00520833333333,
+   "scale_orders_of_magnitude": 0.04127866619
+  },
+  "missingness": {
+   "columns_with_missing": 0,
+   "overall_rate": 0.0,
+   "patterns": {
+    "co_missing": 0,
+    "pattern_count": 1,
+    "top_pattern_share": 0.0
+   },
+   "rows_with_any_missing": 0.0
+  },
+  "ml_difficulty": {
+   "available": true,
+   "constant_baseline": 0.5,
+   "headroom_over_constant": 0.39424651372,
+   "linear_baseline": 0.91457040036,
+   "metric": "roc_auc",
+   "nonlinear_baseline": 0.89424651372,
+   "nonlinearity_gain": -0.0203238866397,
+   "rows": 192,
+   "seconds": "<masked>",
+   "separability": 0.91457040036
+  },
+  "operational": {
+   "feature_count": 3,
+   "memory_mb": "<masked>",
+   "read_seconds": "<masked>"
+  },
+  "quality": {
+   "duplicate_rows": 2,
+   "duplicate_share": 0.0104166666667
+  },
+  "relationships": {
+   "max_target_association": 0.6974,
+   "redundant_numeric_pairs": []
+  },
+  "risk": {
+   "leakage_hypotheses": 1,
+   "order_drift_psi": 0.464843922773,
+   "rare_classes": false
+  },
+  "shape": {
+   "columns": 4,
+   "effective_samples": 190,
+   "rows": 192,
+   "sparsity": 0.0,
+   "total_rows": 192
+  },
+  "structure": {},
+  "target": {
+   "cardinality": 2,
+   "entropy_bits": 0.96846100876,
+   "imbalance_ratio": 1.52631578947,
+   "min_class_count": 76
+  },
+  "types": {
+   "categorical": 1,
+   "datetime": 0,
+   "id_like": 0,
+   "numeric": 2,
+   "text_like": 0
+  }
+ },
+ "relate": {
+  "max_target_association": 0.6974,
+  "redundant_numeric_pairs": []
+ },
+ "structure": {},
+ "tally": {
+  "categorical": 1,
+  "datetime": 0,
+  "id_like": 0,
+  "numeric": 2,
+  "text_like": 0
+ },
+ "texts": []
+}

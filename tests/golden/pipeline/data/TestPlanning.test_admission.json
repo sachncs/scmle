@@ -1,0 +1,33 @@
+{
+ "graft": true,
+ "prune": {
+  "binary": true,
+  "cardinal": [],
+  "categorical": [
+   "x2"
+  ],
+  "derived": [],
+  "dropped": {
+   "x1": "quarantined by admissibility: leaks"
+  },
+  "embedder": "sentence-transformers/all-MiniLM-L6-v2",
+  "encoding": "tfidf",
+  "event": null,
+  "extras": [],
+  "group": null,
+  "informative": [],
+  "levels": null,
+  "monotonic": {},
+  "numeric": [
+   "x0"
+  ],
+  "query": null,
+  "series": [],
+  "targets": [],
+  "text": [],
+  "timestamp": "<masked>",
+  "treatment": null,
+  "value": null,
+  "weight": null
+ }
+}
