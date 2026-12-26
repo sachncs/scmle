@@ -4,6 +4,7 @@ from collections.abc import Callable
 import gzip
 import hashlib
 import json
+import logging
 import pathlib
 from typing import Any
 
@@ -13,9 +14,24 @@ from sklearn import datasets
 
 from benchmarks.evidence.refusal import openml
 from scmle.contracts import errors
+from scmle.data.splitting.splitters import partitions
+
+logger = logging.getLogger(__name__)
 
 # Rows kept of a large real table, so a run fits the short budget.
 ROWS = 4000
+# Rows of each class the row cap keeps when the table has them: twice
+# `partitions.MIN_SCORED_ROWS` (the fewest rows any split can score a class
+# on): the stratified split gives a class this size `MIN_TEST_CLASS_ROWS`
+# (5) test rows (`Splitter.reserve`), so its development rows (9) still
+# number `MIN_SCORED_ROWS` or more for the folds and the leakage screen.
+# The uniform draw alone left classes of 1-4 rows where the full tables
+# hold 5-492 (shuttle, helena, wine-quality-white, creditcard:
+# plan/claims/c2.md cause 2, plan/claims/c14.md causes 3-4). Fixed after
+# seeing those results, as a sampling rule for every classification table,
+# not per table; 14 is also the smallest floor tried that cleared
+# creditcard.
+FLOOR = 2 * partitions.MIN_SCORED_ROWS
 # Largest table, in rows times features, the selection rule admits. Each of
 # the `benchmarks.evidence.refusal.PARALLEL` runs holds the whole table as
 # float64 before keeping `ROWS` rows: 20 million cells are 160 MB, about
@@ -65,13 +81,19 @@ def pinned(identifier: int) -> str:
     return hashlib.sha256(gzip.decompress(files[0].read_bytes())).hexdigest()
 
 
-def fetch(identifier: int | str, rows: int = ROWS) -> pandas.DataFrame:
+def fetch(
+    identifier: int | str, rows: int = ROWS, target: str | None = None
+) -> pandas.DataFrame:
     """A real table from the local caches, without the network.
 
     Args:
         identifier: An OpenML data id, or the name of a scikit-learn
             `load_*` function such as `load_wine`.
         rows: Rows kept, drawn with a fixed seed, when the table is longer.
+        target: The class column of a classification table, or None. After
+            the uniform draw, a class it left under `FLOOR` rows is topped
+            up to `FLOOR` (or all its rows) from the rest of its rows, with
+            the same seed, so the kept table may run past `rows`.
 
     Returns:
         The table, with categorical columns as text.
@@ -105,7 +127,27 @@ def fetch(identifier: int | str, rows: int = ROWS) -> pandas.DataFrame:
     for column in frame.select_dtypes("category").columns:
         frame[column] = frame[column].astype(object)
     if len(frame) > rows:
-        frame = frame.sample(rows, random_state=0)
+        kept = frame.sample(rows, random_state=0)
+        if target is not None:
+            rest = frame.drop(index=kept.index)
+            counts = kept[target].value_counts()
+            extra = []
+            for label, group in rest.groupby(target, sort=True):
+                short = FLOOR - int(counts.get(label, 0))
+                if short <= 0:
+                    continue
+                added = group.sample(min(short, len(group)), random_state=0)
+                extra.append(added)
+                logger.info(
+                    "OpenML %s: class %r topped up by %d rows to the floor "
+                    "of %d",
+                    identifier,
+                    label,
+                    len(added),
+                    FLOOR,
+                )
+            kept = pandas.concat([kept, *extra])
+        frame = kept
     return frame.reset_index(drop=True)
 
 
@@ -137,7 +179,8 @@ def table(
         Returns:
             The table, the target and the `Project` arguments.
         """
-        frame = fetch(identifier).drop(columns=list(drop))
+        label = target if task == "classification" else None
+        frame = fetch(identifier, target=label).drop(columns=list(drop))
         names = [target] if isinstance(target, str) else list(target)
         for name in names:
             if task in ("regression", "multioutput"):
