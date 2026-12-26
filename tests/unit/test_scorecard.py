@@ -16,7 +16,7 @@ from scmle.contracts import errors
 def test_every_claim_has_one_row_in_order():
     found = scorecard.rows()
     assert [r.claim.split()[0] for r in found] == [
-        f"C{n}" for n in range(1, 15)
+        f"C{n}" for n in range(1, 16)
     ]
     assert {r.verdict for r in found} <= {"pass", "fail", "not measured"}
 
@@ -115,5 +115,5 @@ def test_measured_rows_come_from_their_evidence():
 def test_the_table_renders_every_row():
     text = scorecard.render(scorecard.rows())
     claims = [line for line in text.splitlines() if line[:3] == "| C"]
-    assert len(claims) == 15  # the header row and one row per claim
+    assert len(claims) == 16  # the header row and one row per claim
     assert scorecard.main([]) == 0
