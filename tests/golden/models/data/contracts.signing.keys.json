@@ -1,0 +1,57 @@
+{
+ "canonicalise": {
+  "bytes": "7b2261223a7b2279223a225c7530306539222c227a223a6e756c6c7d2c2262223a5b312c325d7d"
+ },
+ "keying": [
+  {
+   "bytes": "6b"
+  },
+  {
+   "bytes": "6b"
+  },
+  {
+   "error": "InputError",
+   "message": "signing key must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "signing key must not be empty"
+  },
+  null
+ ],
+ "lookup": [
+  null,
+  "k",
+  {
+   "error": "ConfigError",
+   "message": "SCMLE_SIGNING_KEY is set but empty"
+  },
+  "k",
+  "secret-from-file",
+  {
+   "error": "ConfigError",
+   "message": "SCMLE_SIGNING_KEY_FILE is set but empty"
+  },
+  {
+   "error": "ConfigError",
+   "message": "the signing key file <path> is empty"
+  },
+  {
+   "error": "ConfigError",
+   "message": "cannot read the signing key file named by SCMLE_SIGNING_KEY_FILE: [Errno 2] No such file or directory: '<path>'"
+  }
+ ],
+ "mac": [
+  "278d7547dae09a7df656423a9b050d96b835303a0f3fb4bedffb2ebec1987ceb",
+  "278d7547dae09a7df656423a9b050d96b835303a0f3fb4bedffb2ebec1987ceb",
+  "c6b86a3569988b7f7ed10168c98a4658ad5abfc3a7de01bc7deb449f98adb751",
+  {
+   "error": "InputError",
+   "message": "signing key must not be empty"
+  }
+ ],
+ "names": [
+  "SCMLE_SIGNING_KEY",
+  "SCMLE_SIGNING_KEY_FILE"
+ ]
+}

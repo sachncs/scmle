@@ -1,0 +1,218 @@
+{
+ "drills": [
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "resume_durable_checkpoint",
+   "recoverability": "automatic",
+   "requirements": [
+    "process_termination",
+    "checkpoint_resume",
+    "artifact_integrity"
+   ],
+   "scenario": "process_death",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "reject_stale_checkpoint",
+   "recoverability": "operator_assisted",
+   "requirements": [
+    "checkpoint_identity",
+    "stale_checkpoint_rejection",
+    "run_state"
+   ],
+   "scenario": "stale_checkpoint",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "preserve_durable_artifact",
+   "recoverability": "operator_assisted",
+   "requirements": [
+    "disk_capacity_exhaustion",
+    "artifact_integrity",
+    "resource_error"
+   ],
+   "scenario": "disk_full",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "quarantine_corrupt_artifact",
+   "recoverability": "operator_assisted",
+   "requirements": [
+    "corruption_injection",
+    "digest_mismatch",
+    "quarantine_record"
+   ],
+   "scenario": "corrupt_artifact",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "retry_idempotent_work",
+   "recoverability": "automatic",
+   "requirements": [
+    "worker_termination",
+    "idempotent_retry",
+    "event_deduplication"
+   ],
+   "scenario": "worker_loss",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "cancel_and_record_terminal_failure",
+   "recoverability": "operator_assisted",
+   "requirements": [
+    "timeout_injection",
+    "cancellation_record",
+    "resource_error"
+   ],
+   "scenario": "timeout",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "abort_before_publication",
+   "recoverability": "operator_assisted",
+   "requirements": [
+    "memory_pressure",
+    "publication_absence",
+    "resource_error"
+   ],
+   "scenario": "memory_exhaustion",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "preserve_durable_artifact",
+   "recoverability": "automatic",
+   "requirements": [
+    "write_interruption",
+    "atomicity_check",
+    "artifact_integrity"
+   ],
+   "scenario": "partial_write",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "reject_incompatible_dependency",
+   "recoverability": "operator_assisted",
+   "requirements": [
+    "environment_identity",
+    "dependency_rejection",
+    "run_state"
+   ],
+   "scenario": "dependency_mismatch",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "reject_untrusted_artifact",
+   "recoverability": "operator_assisted",
+   "requirements": [
+    "signature_tampering",
+    "verification_failure",
+    "quarantine_record"
+   ],
+   "scenario": "invalid_signature",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "terminate_after_retry_exhaustion",
+   "recoverability": "terminal_safe_failure",
+   "requirements": [
+    "retry_history",
+    "terminal_event",
+    "partial_publication_check"
+   ],
+   "scenario": "retry_exhaustion",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "ignore_duplicate_event",
+   "recoverability": "automatic",
+   "requirements": [
+    "duplicate_event",
+    "idempotency_key",
+    "state_transition"
+   ],
+   "scenario": "duplicate_event",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "block_release_for_missing_lineage",
+   "recoverability": "terminal_safe_failure",
+   "requirements": [
+    "lineage_gap",
+    "release_block",
+    "audit_record"
+   ],
+   "scenario": "incomplete_lineage",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "block_release_for_rejected_approval",
+   "recoverability": "terminal_safe_failure",
+   "requirements": [
+    "approval_rejection",
+    "release_block",
+    "audit_record"
+   ],
+   "scenario": "rejected_approval",
+   "verification": "planned"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "outcome": "invalidate_changed_snapshot",
+   "recoverability": "operator_assisted",
+   "requirements": [
+    "snapshot_digest_change",
+    "run_invalidation",
+    "lineage_record"
+   ],
+   "scenario": "changed_snapshot",
+   "verification": "planned"
+  }
+ ],
+ "require": [
+  null,
+  {
+   "error": "InputError",
+   "message": "requirements must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "requirements must contain text"
+  },
+  {
+   "error": "InputError",
+   "message": "requirements must contain text"
+  },
+  {
+   "error": "InputError",
+   "message": "requirements must be unique"
+  }
+ ]
+}

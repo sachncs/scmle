@@ -1,0 +1,66 @@
+{
+ "normalise": [
+  {
+   "a": [
+    1,
+    2.5,
+    null,
+    true,
+    "x"
+   ],
+   "b": {
+    "c": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "error": "InputError",
+   "message": "quality_evidence.x contains a non-finite float"
+  }
+ ],
+ "normalise_list": {
+  "error": "KindError",
+  "message": "evidence must serialize to an object"
+ },
+ "sanitise": [
+  {
+   "a": [
+    1,
+    2.5,
+    null,
+    true,
+    "x"
+   ],
+   "b": {
+    "c": [
+     1,
+     2
+    ]
+   }
+  },
+  null,
+  3,
+  {
+   "error": "InputError",
+   "message": "value contains a non-finite float"
+  },
+  {
+   "error": "KindError",
+   "message": "value has a non-string key: 1"
+  },
+  {
+   "error": "KindError",
+   "message": "value.a.b must contain only JSON-native values, got object"
+  },
+  {
+   "error": "InputError",
+   "message": "value.a[1] contains a non-finite float"
+  }
+ ],
+ "sanitise_named": {
+  "error": "KindError",
+  "message": "spec.k must contain only JSON-native values, got set"
+ }
+}

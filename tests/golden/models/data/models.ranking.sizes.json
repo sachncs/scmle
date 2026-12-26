@@ -1,0 +1,23 @@
+[
+ [
+  5
+ ],
+ [
+  2,
+  3
+ ],
+ {
+  "error": "InputError",
+  "message": "group sizes add up to 4, not the 5 rows"
+ },
+ {
+  "error": "InputError",
+  "message": "group sizes add up to 5, not the 5 rows"
+ },
+ [
+  1,
+  1,
+  1
+ ],
+ []
+]

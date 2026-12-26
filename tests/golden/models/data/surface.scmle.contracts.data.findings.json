@@ -1,0 +1,155 @@
+{
+ "Disposition": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "ACCEPTED": {
+    "kind": "member",
+    "value": "accepted"
+   },
+   "FALSE_POSITIVE": {
+    "kind": "member",
+    "value": "false_positive"
+   },
+   "OPEN": {
+    "kind": "member",
+    "value": "open"
+   },
+   "RESOLVED": {
+    "kind": "member",
+    "value": "resolved"
+   },
+   "WAIVED": {
+    "kind": "member",
+    "value": "waived"
+   }
+  }
+ },
+ "Finding": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "identifier",
+   "rule",
+   "severity",
+   "confidence",
+   "scope",
+   "evidence",
+   "remediation",
+   "owner",
+   "reviewer",
+   "disposition",
+   "blocking",
+   "timestamp"
+  ],
+  "kind": "class",
+  "members": {
+   "blocking": {
+    "kind": "member_descriptor"
+   },
+   "confidence": {
+    "kind": "member_descriptor"
+   },
+   "disposition": {
+    "kind": "member_descriptor"
+   },
+   "evidence": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "glean": {
+    "kind": "classmethod",
+    "signature": "(cls, message: str, category: str, severity: scmle.contracts.data.findings.Severity = <Severity.WARNING: 'warning'>) -> Self"
+   },
+   "identifier": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "owner": {
+    "kind": "member_descriptor"
+   },
+   "remediation": {
+    "kind": "member_descriptor"
+   },
+   "reviewer": {
+    "kind": "member_descriptor"
+   },
+   "rule": {
+    "kind": "member_descriptor"
+   },
+   "scope": {
+    "kind": "member_descriptor"
+   },
+   "severity": {
+    "kind": "member_descriptor"
+   },
+   "timestamp": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(identifier: str, rule: str, severity: scmle.contracts.data.findings.Severity, confidence: float, scope: collections.abc.Mapping[str, typing.Any], evidence: collections.abc.Mapping[str, typing.Any], remediation: str, owner: str, reviewer: str | None, disposition: scmle.contracts.data.findings.Disposition, blocking: bool, timestamp: str = <factory>) -> None"
+ },
+ "Observation": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "note",
+   "evidence"
+  ],
+  "kind": "class",
+  "members": {
+   "evidence": {
+    "kind": "member_descriptor"
+   },
+   "note": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(note: str | None, evidence: dict[str, object]) -> None"
+ },
+ "Severity": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "CRITICAL": {
+    "kind": "member",
+    "value": "critical"
+   },
+   "ERROR": {
+    "kind": "member",
+    "value": "error"
+   },
+   "INFO": {
+    "kind": "member",
+    "value": "info"
+   },
+   "WARNING": {
+    "kind": "member",
+    "value": "warning"
+   }
+  }
+ },
+ "normalise": {
+  "kind": "function",
+  "signature": "(evidence: collections.abc.Mapping[str, typing.Any], field_name: str = 'quality_evidence') -> dict[str, object]"
+ },
+ "vet": {
+  "kind": "function",
+  "signature": "(findings: tuple[typing.Any, ...]) -> None"
+ }
+}

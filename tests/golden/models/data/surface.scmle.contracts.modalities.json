@@ -1,0 +1,323 @@
+{
+ "Bespoke": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "name"
+  ],
+  "kind": "class",
+  "members": {
+   "name": {
+    "kind": "member_descriptor"
+   },
+   "value": {
+    "kind": "property"
+   }
+  },
+  "signature": "(name: str) -> None"
+ },
+ "Declaration": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "modality",
+   "status",
+   "evidence",
+   "extras",
+   "resources",
+   "modes",
+   "limitations"
+  ],
+  "kind": "class",
+  "members": {
+   "complete": {
+    "kind": "property"
+   },
+   "evidence": {
+    "kind": "member_descriptor"
+   },
+   "extras": {
+    "kind": "member_descriptor"
+   },
+   "limitations": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "modality": {
+    "kind": "member_descriptor"
+   },
+   "modes": {
+    "kind": "member_descriptor"
+   },
+   "resources": {
+    "kind": "member_descriptor"
+   },
+   "stages": {
+    "kind": "property"
+   },
+   "status": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   }
+  },
+  "signature": "(modality: scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke, status: scmle.contracts.modalities.Status, evidence: tuple[scmle.contracts.modalities.Proof, ...], extras: tuple[str, ...] = (), resources: scmle.contracts.capabilities.declarations.Resources = <factory>, modes: tuple[str, ...] = (), limitations: tuple[str, ...] = ()) -> None"
+ },
+ "Modality": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "AUDIO": {
+    "kind": "member",
+    "value": "audio"
+   },
+   "DOCUMENT": {
+    "kind": "member",
+    "value": "document"
+   },
+   "GEOSPATIAL": {
+    "kind": "member",
+    "value": "geospatial"
+   },
+   "GRAPH": {
+    "kind": "member",
+    "value": "graph"
+   },
+   "IMAGE": {
+    "kind": "member",
+    "value": "image"
+   },
+   "RASTER": {
+    "kind": "member",
+    "value": "raster"
+   },
+   "TABULAR": {
+    "kind": "member",
+    "value": "tabular"
+   },
+   "TEXT": {
+    "kind": "member",
+    "value": "text"
+   },
+   "VIDEO": {
+    "kind": "member",
+    "value": "video"
+   }
+  }
+ },
+ "Phase": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "CURATION": {
+    "kind": "member",
+    "value": "curation"
+   },
+   "DATA_EXPLAINABILITY": {
+    "kind": "member",
+    "value": "data_explainability"
+   },
+   "DOCUMENTATION": {
+    "kind": "member",
+    "value": "documentation"
+   },
+   "EVALUATION": {
+    "kind": "member",
+    "value": "evaluation"
+   },
+   "FEATURE_PREPARATION": {
+    "kind": "member",
+    "value": "feature_preparation"
+   },
+   "INFERENCE": {
+    "kind": "member",
+    "value": "inference"
+   },
+   "INGESTION": {
+    "kind": "member",
+    "value": "ingestion"
+   },
+   "MODELLING": {
+    "kind": "member",
+    "value": "modelling"
+   },
+   "MODEL_EXPLAINABILITY": {
+    "kind": "member",
+    "value": "model_explainability"
+   },
+   "MONITORING": {
+    "kind": "member",
+    "value": "monitoring"
+   },
+   "PACKAGING": {
+    "kind": "member",
+    "value": "packaging"
+   },
+   "PROFILING": {
+    "kind": "member",
+    "value": "profiling"
+   },
+   "RECOVERY_AND_RESOURCE_TESTS": {
+    "kind": "member",
+    "value": "recovery_and_resource_tests"
+   },
+   "SPLITTING": {
+    "kind": "member",
+    "value": "splitting"
+   },
+   "VALIDATION": {
+    "kind": "member",
+    "value": "validation"
+   }
+  }
+ },
+ "Proof": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "stage",
+   "links",
+   "evidence",
+   "notes"
+  ],
+  "kind": "class",
+  "members": {
+   "evidence": {
+    "kind": "member_descriptor"
+   },
+   "evidenced": {
+    "kind": "property"
+   },
+   "links": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "notes": {
+    "kind": "member_descriptor"
+   },
+   "stage": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   }
+  },
+  "signature": "(stage: scmle.contracts.modalities.Phase, links: tuple[str, ...] = (), evidence: collections.abc.Mapping[str, object] = <factory>, notes: tuple[str, ...] = ()) -> None"
+ },
+ "REQUIRED_LIFECYCLE_STAGES": {
+  "kind": "tuple",
+  "value": [
+   "ingestion",
+   "validation",
+   "profiling",
+   "curation",
+   "splitting",
+   "feature_preparation",
+   "modelling",
+   "evaluation",
+   "data_explainability",
+   "model_explainability",
+   "packaging",
+   "inference",
+   "monitoring",
+   "documentation",
+   "recovery_and_resource_tests"
+  ]
+ },
+ "Registry": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "catalog": {
+    "kind": "method",
+    "signature": "(self) -> tuple[scmle.contracts.modalities.Declaration, ...]"
+   },
+   "find": {
+    "kind": "method",
+    "signature": "(self, modality: scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke) -> scmle.contracts.modalities.Declaration | None"
+   },
+   "refuse": {
+    "kind": "method",
+    "signature": "(self, modality: scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke, reason: str, details: dict[str, object] | None = None) -> NoReturn"
+   },
+   "register": {
+    "kind": "method",
+    "signature": "(self, declaration: scmle.contracts.modalities.Declaration) -> None"
+   },
+   "require": {
+    "kind": "method",
+    "signature": "(self, modality: scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke, allowed_statuses: collections.abc.Collection[scmle.contracts.modalities.Status] | None = None) -> scmle.contracts.modalities.Declaration"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
+   "to_json": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   }
+  },
+  "signature": "(declarations: collections.abc.Iterable[scmle.contracts.modalities.Declaration] = ()) -> None"
+ },
+ "Status": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "EXPERIMENTAL": {
+    "kind": "member",
+    "value": "experimental"
+   },
+   "EXTENSION_ONLY": {
+    "kind": "member",
+    "value": "extension-only"
+   },
+   "SUPPORTED": {
+    "kind": "member",
+    "value": "supported"
+   }
+  }
+ },
+ "UnsupportedError": {
+  "bases": [
+   "scmle.contracts.errors.ConfigError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "modality"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "blanks": {
+  "kind": "function",
+  "signature": "(fields: tuple[tuple[str, tuple[str, ...]], ...]) -> None"
+ },
+ "restore": {
+  "kind": "function",
+  "signature": "(value: str) -> scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke"
+ },
+ "serialise": {
+  "kind": "function",
+  "signature": "(modality: scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke) -> str"
+ }
+}

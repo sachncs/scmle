@@ -1,0 +1,10 @@
+{
+ "BINARY_CLASS_COUNT": {
+  "kind": "constant",
+  "value": 2
+ },
+ "PATCH_DIMENSION_COUNT": {
+  "kind": "constant",
+  "value": 2
+ }
+}

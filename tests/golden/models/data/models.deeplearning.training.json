@@ -1,0 +1,40 @@
+{
+ "anneal": [
+  0.1,
+  0.05,
+  0.1,
+  0.1,
+  0.05,
+  0.0,
+  0.0,
+  {
+   "error": "InputError",
+   "message": "unknown learning-rate schedule 'linear'"
+  }
+ ],
+ "batching": [
+  1,
+  10,
+  32,
+  512,
+  512,
+  10,
+  32,
+  {
+   "error": "InputError",
+   "message": "batch size must be a positive integer or 'auto': 0"
+  },
+  {
+   "error": "InputError",
+   "message": "batch size must be a positive integer or 'auto': -1"
+  },
+  {
+   "error": "InputError",
+   "message": "batch size must be a positive integer or 'auto': 'big'"
+  },
+  {
+   "error": "InputError",
+   "message": "batch size must be a positive integer or 'auto': 2.5"
+  }
+ ]
+}

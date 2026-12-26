@@ -1,0 +1,66 @@
+{
+ "Embedder": {
+  "bases": [
+   "sklearn.base.TransformerMixin",
+   "scmle.models.deeplearning.estimators.NetworkEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "CHECKPOINT_FORMAT": {
+    "kind": "constant",
+    "value": "scmle.tabular-jepa.v2"
+   },
+   "CHECKPOINT_SCHEMA_VERSION": {
+    "kind": "constant",
+    "value": 1
+   },
+   "contract": {
+    "kind": "method",
+    "signature": "(self) -> scmle.models.deeplearning.contracts.Boundary"
+   },
+   "engine": {
+    "kind": "constant",
+    "value": "scmle.models.deeplearning.jepa_engine.Trainer"
+   },
+   "explain": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> scmle.models.deeplearning.contracts.Contribution"
+   },
+   "explanation": {
+    "kind": "method",
+    "signature": "(self) -> scmle.models.deeplearning.contracts.Explainability"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any = None, sample_weight: Any = None) -> 'Embedder'"
+   },
+   "inference": {
+    "kind": "method",
+    "signature": "(self) -> scmle.models.deeplearning.contracts.Contract"
+   },
+   "inventory": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
+   "restore": {
+    "kind": "classmethod",
+    "signature": "(cls, path: str | pathlib.Path, signing_key: str | bytes | None = None, trusted: bool = False) -> 'Embedder'"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_transform_request": {
+    "kind": "RequestMethod"
+   },
+   "stash": {
+    "kind": "method",
+    "signature": "(self, path: str | pathlib.Path, signing_key: str | bytes | None = None) -> pathlib.Path"
+   },
+   "transform": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   }
+  },
+  "signature": "(hidden_size: int = 128, embedding_size: int = 64, mask_probability: float = 0.3, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 50, batch_size: int | str = 128, ema_decay: float = 0.99, variance_weight: float = 0.1, device: str = 'auto', random_state: int = 0) -> None"
+ }
+}

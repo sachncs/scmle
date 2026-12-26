@@ -1,0 +1,154 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 2,
+  "early_stopping": false,
+  "factor": 6.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": null,
+  "scaling": true,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification"
+  ]
+ },
+ "class": "scmle.models.sklearn.bagging.Logit",
+ "family": "bagging",
+ "fits": {
+  "binary_classification": {
+   "class": "BaggingClassifier",
+   "mean": 0.608333333333,
+   "predict": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1
+   ],
+   "proba": [
+    [
+     0.519235887731,
+     0.480764112269
+    ],
+    [
+     0.503819740424,
+     0.496180259576
+    ],
+    [
+     0.527559074838,
+     0.472440925162
+    ],
+    [
+     0.434510421163,
+     0.565489578837
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "BaggingClassifier",
+   "mean": 1.475,
+   "predict": [
+    1,
+    2,
+    1,
+    2,
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    1
+   ],
+   "proba": [
+    [
+     0.313256298951,
+     0.364962187945,
+     0.321781513104
+    ],
+    [
+     0.317347350621,
+     0.334249337658,
+     0.348403311721
+    ],
+    [
+     0.291197067165,
+     0.428496151572,
+     0.280306781263
+    ],
+    [
+     0.280526607122,
+     0.353854401948,
+     0.36561899093
+    ]
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": null,
+  "multiclass_classification": null
+ },
+ "name": "bagged_logistic_regression",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": "does not support regression",
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "max_features": 0.710285790415,
+  "max_samples": 0.87897720147,
+  "n_estimators": 34
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 60,
+    "log": false,
+    "low": 10,
+    "name": "n_estimators"
+   },
+   {
+    "high": 1.0,
+    "log": false,
+    "low": 0.5,
+    "name": "max_samples"
+   },
+   {
+    "high": 1.0,
+    "log": false,
+    "low": 0.5,
+    "name": "max_features"
+   }
+  ]
+ }
+}

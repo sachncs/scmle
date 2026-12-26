@@ -1,0 +1,6 @@
+{
+ "HIGH_CARDINALITY_LEVELS": {
+  "kind": "constant",
+  "value": 20
+ }
+}

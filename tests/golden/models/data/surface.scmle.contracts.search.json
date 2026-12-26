@@ -1,0 +1,120 @@
+{
+ "Choice": {
+  "bases": [
+   "scmle.contracts.search.Parameter"
+  ],
+  "fields": [
+   "name",
+   "choices"
+  ],
+  "kind": "class",
+  "members": {
+   "choices": {
+    "kind": "member_descriptor"
+   },
+   "sample": {
+    "kind": "method",
+    "signature": "(self, rng: random.Random) -> Any"
+   }
+  },
+  "signature": "(name: str, choices: tuple[typing.Any, ...]) -> None"
+ },
+ "Integer": {
+  "bases": [
+   "scmle.contracts.search.Parameter"
+  ],
+  "fields": [
+   "name",
+   "low",
+   "high",
+   "log"
+  ],
+  "kind": "class",
+  "members": {
+   "high": {
+    "kind": "member_descriptor"
+   },
+   "log": {
+    "kind": "member_descriptor"
+   },
+   "low": {
+    "kind": "member_descriptor"
+   },
+   "sample": {
+    "kind": "method",
+    "signature": "(self, rng: random.Random) -> int"
+   }
+  },
+  "signature": "(name: str, low: int, high: int, log: bool = False) -> None"
+ },
+ "Parameter": {
+  "bases": [
+   "abc.ABC"
+  ],
+  "fields": [
+   "name"
+  ],
+  "kind": "class",
+  "members": {
+   "name": {
+    "kind": "member_descriptor"
+   },
+   "sample": {
+    "kind": "method",
+    "signature": "(self, rng: random.Random) -> Any"
+   }
+  },
+  "signature": "(name: str) -> None"
+ },
+ "Real": {
+  "bases": [
+   "scmle.contracts.search.Parameter"
+  ],
+  "fields": [
+   "name",
+   "low",
+   "high",
+   "log"
+  ],
+  "kind": "class",
+  "members": {
+   "high": {
+    "kind": "member_descriptor"
+   },
+   "log": {
+    "kind": "member_descriptor"
+   },
+   "low": {
+    "kind": "member_descriptor"
+   },
+   "sample": {
+    "kind": "method",
+    "signature": "(self, rng: random.Random) -> float"
+   }
+  },
+  "signature": "(name: str, low: float, high: float, log: bool = False) -> None"
+ },
+ "Space": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "parameters"
+  ],
+  "kind": "class",
+  "members": {
+   "names": {
+    "kind": "method",
+    "signature": "(self) -> tuple[str, ...]"
+   },
+   "parameters": {
+    "kind": "member_descriptor"
+   },
+   "sample": {
+    "kind": "method",
+    "signature": "(self, rng: random.Random) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(parameters: tuple[scmle.contracts.search.Parameter, ...]) -> None"
+ }
+}

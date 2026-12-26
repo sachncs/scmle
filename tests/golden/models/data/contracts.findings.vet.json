@@ -1,0 +1,12 @@
+{
+ "empty": null,
+ "foreign": {
+  "error": "KindError",
+  "message": "findings must contain Finding records"
+ },
+ "mixed": {
+  "error": "KindError",
+  "message": "findings must contain Finding records"
+ },
+ "real": null
+}

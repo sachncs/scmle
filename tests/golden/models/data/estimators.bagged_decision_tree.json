@@ -1,0 +1,174 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 2,
+  "early_stopping": false,
+  "factor": 6.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": true,
+  "probabilities": true,
+  "scale": null,
+  "scaling": false,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "class": "scmle.models.sklearn.bagging.Bagger",
+ "family": "bagging",
+ "fits": {
+  "binary_classification": {
+   "class": "BaggingClassifier",
+   "mean": 0.5,
+   "predict": [
+    0,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    1,
+    0,
+    0
+   ],
+   "proba": [
+    [
+     0.92,
+     0.08
+    ],
+    [
+     0.2,
+     0.8
+    ],
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.04,
+     0.96
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "BaggingClassifier",
+   "mean": 1.04166666667,
+   "predict": [
+    1,
+    1,
+    2,
+    1,
+    1,
+    2,
+    2,
+    0,
+    1,
+    2,
+    0,
+    1
+   ],
+   "proba": [
+    [
+     0.04,
+     0.96,
+     0.0
+    ],
+    [
+     0.16,
+     0.84,
+     0.0
+    ],
+    [
+     0.04,
+     0.2,
+     0.76
+    ],
+    [
+     0.0,
+     0.72,
+     0.28
+    ]
+   ]
+  },
+  "regression": {
+   "class": "BaggingRegressor",
+   "mean": 0.156799513898,
+   "predict": [
+    0.3707954616,
+    -0.293742340975,
+    1.34281675301,
+    0.25264379686,
+    -1.06811319485,
+    0.728052953324,
+    2.56732165104,
+    2.08927722639,
+    -1.42693784512,
+    -2.66302187088,
+    -1.26579333231,
+    0.0601161273898
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": null,
+  "multiclass_classification": null,
+  "regression": null
+ },
+ "name": "bagged_decision_tree",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": null,
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "max_features": 0.710285790415,
+  "max_samples": 0.87897720147,
+  "n_estimators": 34
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 60,
+    "log": false,
+    "low": 10,
+    "name": "n_estimators"
+   },
+   {
+    "high": 1.0,
+    "log": false,
+    "low": 0.5,
+    "name": "max_samples"
+   },
+   {
+    "high": 1.0,
+    "log": false,
+    "low": 0.5,
+    "name": "max_features"
+   }
+  ]
+ }
+}

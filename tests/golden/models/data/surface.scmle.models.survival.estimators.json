@@ -1,0 +1,156 @@
+{
+ "Boosting": {
+  "bases": [
+   "scmle.models.survival.estimators.Survival"
+  ],
+  "kind": "class",
+  "members": {
+   "expand": {
+    "kind": "method",
+    "signature": "(self, matrix: numpy.ndarray, last: numpy.ndarray, hit: numpy.ndarray) -> tuple[numpy.ndarray, numpy.ndarray]"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, duration: Any, event: Any = None) -> Self"
+   },
+   "hazards": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "locate": {
+    "kind": "method",
+    "signature": "(self, time: numpy.ndarray) -> numpy.ndarray"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_survival": {
+    "kind": "method",
+    "signature": "(self, features: Any, times: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(bins: int = 12, learning_rate: float = 0.1, max_leaf_nodes: int = 15, random_state: int = 0) -> None"
+ },
+ "DEFAULT_BINS": {
+  "kind": "constant",
+  "value": 12
+ },
+ "Hazards": {
+  "bases": [
+   "scmle.models.survival.estimators.Survival"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, duration: Any, event: Any = None) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_survival": {
+    "kind": "method",
+    "signature": "(self, features: Any, times: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(penalty: float = 1.0) -> None"
+ },
+ "MAX_EXPANDED_ROWS": {
+  "kind": "constant",
+  "value": 300000
+ },
+ "MIN_BIN_EVENTS": {
+  "kind": "constant",
+  "value": 1
+ },
+ "Marginal": {
+  "bases": [
+   "scmle.models.survival.estimators.Survival"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, duration: Any, event: Any = None) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_survival": {
+    "kind": "method",
+    "signature": "(self, features: Any, times: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "()"
+ },
+ "Survival": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "sklearn.base.BaseEstimator",
+   "abc.ABC"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, duration: Any, event: Any = None) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_survival": {
+    "kind": "method",
+    "signature": "(self, features: Any, times: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "()"
+ },
+ "kaplan_meier": {
+  "kind": "function",
+  "signature": "(duration: numpy.ndarray, event: numpy.ndarray) -> tuple[numpy.ndarray, numpy.ndarray]"
+ },
+ "stair": {
+  "kind": "function",
+  "signature": "(moments: numpy.ndarray, values: numpy.ndarray, times: numpy.ndarray, before: float) -> numpy.ndarray"
+ }
+}

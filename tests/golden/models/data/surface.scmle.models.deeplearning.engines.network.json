@@ -1,0 +1,87 @@
+{
+ "MIN_ROWS_FOR_VALIDATION": {
+  "kind": "constant",
+  "value": 30
+ },
+ "Network": {
+  "bases": [
+   "sklearn.base.BaseEstimator",
+   "abc.ABC"
+  ],
+  "kind": "class",
+  "members": {
+   "construct": {
+    "kind": "method",
+    "signature": "(self, torch: Any) -> Any"
+   },
+   "dense": {
+    "kind": "staticmethod",
+    "signature": "(features: Any) -> numpy.ndarray"
+   },
+   "dimensionality": {
+    "kind": "method",
+    "signature": "(self) -> int"
+   },
+   "penalize": {
+    "kind": "method",
+    "signature": "(self, torch: Any, outputs: Any, targets: Any) -> Any"
+   },
+   "place": {
+    "kind": "method",
+    "signature": "(self, torch: Any) -> str"
+   },
+   "vectorize": {
+    "kind": "method",
+    "signature": "(self, target: Any) -> numpy.ndarray"
+   },
+   "weigh": {
+    "kind": "method",
+    "signature": "(self, torch: Any, network: Any, tensors: dict[str, typing.Any], rows: Any) -> Any"
+   },
+   "weighting": {
+    "kind": "method",
+    "signature": "(self, targets: numpy.ndarray) -> numpy.ndarray"
+   }
+  },
+  "signature": "(architecture: str = 'mlp', hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 100, batch_size: int | str = 128, schedule: str = 'cosine', warmup_epochs: int = 1, max_grad_norm: float | None = 5.0, patience: int = 10, validation_fraction: float = 0.1, device: str = 'auto', random_state: int = 0, optimizer: str = 'adam', momentum: float = 0.9, loss: str = 'default', label_smoothing: float = 0.0, focal_gamma: float = 2.0, huber_delta: float = 1.0, accumulation_steps: int = 1) -> None"
+ },
+ "Plan": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "rows",
+   "order",
+   "accumulate",
+   "updates",
+   "steps",
+   "warmup"
+  ],
+  "kind": "class",
+  "members": {
+   "accumulate": {
+    "kind": "member_descriptor"
+   },
+   "order": {
+    "kind": "member_descriptor"
+   },
+   "rows": {
+    "kind": "member_descriptor"
+   },
+   "steps": {
+    "kind": "member_descriptor"
+   },
+   "updates": {
+    "kind": "member_descriptor"
+   },
+   "warmup": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(rows: int, order: bool, accumulate: int, updates: int, steps: int, warmup: int) -> None"
+ },
+ "SINGLE_MEMBER_OUTPUT_DIMS": {
+  "kind": "constant",
+  "value": 2
+ }
+}

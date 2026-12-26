@@ -1,0 +1,274 @@
+{
+ "Certificate": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "detector",
+   "defect",
+   "planted",
+   "detected",
+   "clean",
+   "alarms",
+   "seeds"
+  ],
+  "kind": "class",
+  "members": {
+   "alarms": {
+    "kind": "member_descriptor"
+   },
+   "bound": {
+    "kind": "method",
+    "signature": "(self, confidence: float = 0.95) -> float"
+   },
+   "clean": {
+    "kind": "member_descriptor"
+   },
+   "defect": {
+    "kind": "member_descriptor"
+   },
+   "detected": {
+    "kind": "member_descriptor"
+   },
+   "detector": {
+    "kind": "member_descriptor"
+   },
+   "fallout": {
+    "kind": "property"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "planted": {
+    "kind": "member_descriptor"
+   },
+   "recall": {
+    "kind": "property"
+   },
+   "seeds": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(detector: str, defect: str, planted: int, detected: int, clean: int, alarms: int, seeds: tuple[str | int, ...]) -> None"
+ },
+ "Check": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "identifier",
+   "null",
+   "statistic",
+   "p_value",
+   "interval",
+   "effect",
+   "n",
+   "decision",
+   "subset",
+   "seeds",
+   "tier"
+  ],
+  "kind": "class",
+  "members": {
+   "decision": {
+    "kind": "member_descriptor"
+   },
+   "effect": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "identifier": {
+    "kind": "member_descriptor"
+   },
+   "interval": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "n": {
+    "kind": "member_descriptor"
+   },
+   "null": {
+    "kind": "member_descriptor"
+   },
+   "p_value": {
+    "kind": "member_descriptor"
+   },
+   "seeds": {
+    "kind": "member_descriptor"
+   },
+   "statistic": {
+    "kind": "member_descriptor"
+   },
+   "subset": {
+    "kind": "member_descriptor"
+   },
+   "tier": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(identifier: str, null: str, statistic: float, p_value: float | None, interval: tuple[float, float] | None, effect: float, n: int, decision: scmle.contracts.qualification.Decision, subset: scmle.contracts.qualification.Subset, seeds: tuple[str | int, ...], tier: scmle.contracts.qualification.Tier) -> None"
+ },
+ "Claim": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "identifier",
+   "statement",
+   "checks",
+   "adjusted_p_value",
+   "effect",
+   "tier",
+   "assumptions"
+  ],
+  "kind": "class",
+  "members": {
+   "adjusted_p_value": {
+    "kind": "member_descriptor"
+   },
+   "assumptions": {
+    "kind": "member_descriptor"
+   },
+   "checks": {
+    "kind": "member_descriptor"
+   },
+   "effect": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "identifier": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "statement": {
+    "kind": "member_descriptor"
+   },
+   "tier": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(identifier: str, statement: str, checks: tuple[str, ...], adjusted_p_value: float | None, effect: float, tier: scmle.contracts.qualification.Tier, assumptions: tuple[str, ...]) -> None"
+ },
+ "DEFAULT_CONFIDENCE": {
+  "kind": "constant",
+  "value": 0.95
+ },
+ "Decision": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "BLOCK": {
+    "kind": "member",
+    "value": "block"
+   },
+   "PASS": {
+    "kind": "member",
+    "value": "pass"
+   },
+   "QUARANTINE": {
+    "kind": "member",
+    "value": "quarantine"
+   },
+   "WARN": {
+    "kind": "member",
+    "value": "warn"
+   }
+  }
+ },
+ "INTERVAL_LENGTH": {
+  "kind": "constant",
+  "value": 2
+ },
+ "Subset": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "ALL": {
+    "kind": "member",
+    "value": "all"
+   },
+   "CONFIRMATION": {
+    "kind": "member",
+    "value": "C"
+   },
+   "EXPLORATION": {
+    "kind": "member",
+    "value": "X"
+   },
+   "FORWARD": {
+    "kind": "member",
+    "value": "F"
+   }
+  }
+ },
+ "Tier": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "ATTESTED": {
+    "kind": "member",
+    "value": "attested"
+   },
+   "CONFIRMED": {
+    "kind": "member",
+    "value": "confirmed"
+   },
+   "UNVERIFIED": {
+    "kind": "member",
+    "value": "unverified"
+   }
+  }
+ },
+ "count": {
+  "kind": "function",
+  "signature": "(value: Any, name: str, minimum: int = 0) -> int"
+ },
+ "finite": {
+  "kind": "function",
+  "signature": "(value: Any, name: str) -> float"
+ },
+ "probability": {
+  "kind": "function",
+  "signature": "(value: Any, name: str) -> float"
+ },
+ "require": {
+  "kind": "function",
+  "signature": "(cls: Any, record: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]"
+ },
+ "tupled": {
+  "kind": "function",
+  "signature": "(value: Any, name: str) -> None"
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "scmle.models.documents.archive": [
+  "27179059975dd520b91fa660e46f2d163b957569f8fe2f916fb8ef2a957f54d8",
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "FileNotFoundError"
+ ],
+ "scmle.models.images.archive": [
+  "27179059975dd520b91fa660e46f2d163b957569f8fe2f916fb8ef2a957f54d8",
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "FileNotFoundError"
+ ]
+}

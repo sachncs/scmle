@@ -1,0 +1,65 @@
+{
+ "Cox": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "linear"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "cox_ph"
+   },
+   "space": {
+    "kind": "Space"
+   }
+  },
+  "signature": "()"
+ },
+ "Hazard": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "boosting"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "discrete_time_boosting"
+   },
+   "space": {
+    "kind": "Space"
+   }
+  },
+  "signature": "()"
+ },
+ "SURVIVAL": {
+  "kind": "frozenset",
+  "value": [
+   "survival"
+  ]
+ },
+ "SURVIVAL_ADAPTERS": {
+  "kind": "tuple"
+ }
+}

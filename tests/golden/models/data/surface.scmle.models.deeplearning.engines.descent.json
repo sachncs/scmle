@@ -1,0 +1,51 @@
+{
+ "Descent": {
+  "bases": [
+   "scmle.models.deeplearning.engines.network.Network"
+  ],
+  "kind": "class",
+  "members": {
+   "CLASSIFIER_LOSSES": {
+    "kind": "tuple"
+   },
+   "OPTIMIZERS": {
+    "kind": "tuple"
+   },
+   "REGRESSOR_LOSSES": {
+    "kind": "tuple"
+   },
+   "adjust": {
+    "kind": "method",
+    "signature": "(self, optimizer: Any, step: int, plan: scmle.models.deeplearning.engines.network.Plan) -> None"
+   },
+   "apportion": {
+    "kind": "method",
+    "signature": "(self, training_rows: int) -> scmle.models.deeplearning.engines.network.Plan"
+   },
+   "instantiate": {
+    "kind": "method",
+    "signature": "(self, torch: Any, network: Any) -> Any"
+   },
+   "lbfgs": {
+    "kind": "method",
+    "signature": "(self, torch: Any, network: Any, optimizer: Any, tensors: dict[str, typing.Any], batch: Any) -> tuple[float, float]"
+   },
+   "losses": {
+    "kind": "tuple"
+   },
+   "prepare": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any, sample_weight: Any) -> tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]"
+   },
+   "train": {
+    "kind": "method",
+    "signature": "(self, torch: Any, network: Any, optimizer: Any, tensors: dict[str, typing.Any], monitor: scmle.models.deeplearning.training.Monitor, plan: scmle.models.deeplearning.engines.network.Plan, batches: tuple[typing.Any, int]) -> tuple[float, bool, int]"
+   },
+   "vet": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   }
+  },
+  "signature": "(architecture: str = 'mlp', hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 100, batch_size: int | str = 128, schedule: str = 'cosine', warmup_epochs: int = 1, max_grad_norm: float | None = 5.0, patience: int = 10, validation_fraction: float = 0.1, device: str = 'auto', random_state: int = 0, optimizer: str = 'adam', momentum: float = 0.9, loss: str = 'default', label_smoothing: float = 0.0, focal_gamma: float = 2.0, huber_delta: float = 1.0, accumulation_steps: int = 1) -> None"
+ }
+}

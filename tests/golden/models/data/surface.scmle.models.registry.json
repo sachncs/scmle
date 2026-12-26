@@ -1,0 +1,65 @@
+{
+ "Catalog": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "candidates": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, row_count: int | None = None, experimental_models: tuple[str, ...] = ()) -> tuple[list[scmle.contracts.models.Model], dict[str, str]]"
+   },
+   "get": {
+    "kind": "method",
+    "signature": "(self, name: str) -> scmle.contracts.models.Model"
+   },
+   "load": {
+    "kind": "method",
+    "signature": "(self) -> list[str]"
+   },
+   "register": {
+    "kind": "method",
+    "signature": "(self, adapter: scmle.contracts.models.Model, overwrite: bool = False) -> None"
+   },
+   "stock": {
+    "kind": "classmethod",
+    "signature": "(cls, include_user: bool = True) -> Self"
+   },
+   "unregister": {
+    "kind": "method",
+    "signature": "(self, name: str) -> None"
+   }
+  },
+  "signature": "(adapters: tuple[scmle.contracts.models.Model, ...] = ()) -> None"
+ },
+ "ENTRY_POINT_GROUP": {
+  "kind": "constant",
+  "value": "scmle.models"
+ },
+ "LOGGER": {
+  "kind": "Logger"
+ },
+ "USER_ADAPTERS": {
+  "kind": "dict"
+ },
+ "adopt": {
+  "kind": "function",
+  "signature": "(adapter: scmle.contracts.models.Model, replace: bool = False) -> None"
+ },
+ "deprecate": {
+  "kind": "function",
+  "signature": "(call: str, successor: str) -> None"
+ },
+ "deregister": {
+  "kind": "function",
+  "signature": "(name: str) -> None"
+ },
+ "extensions": {
+  "kind": "function",
+  "signature": "() -> dict[str, scmle.contracts.models.Model]"
+ },
+ "inventory": {
+  "kind": "function",
+  "signature": "() -> frozenset[str]"
+ }
+}

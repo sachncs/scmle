@@ -1,0 +1,105 @@
+{
+ "downgrade": {
+  "child": {
+   "old": 3
+  },
+  "children": [
+   {
+    "old": 4
+   }
+  ],
+  "left": 1,
+  "name": "n",
+  "right": 2
+ },
+ "gather": [
+  {
+   "group": {
+    "l": 1,
+    "r": 2
+   },
+   "other": 3
+  },
+  {
+   "group": {
+    "l": 1
+   }
+  },
+  {
+   "error": "InputError",
+   "message": "gathering would overwrite the stored key 'group'"
+  }
+ ],
+ "list": {
+  "children": [
+   {
+    "new": 1
+   },
+   "x"
+  ]
+ },
+ "migration_errors": [
+  {
+   "error": "InputError",
+   "message": "a migration's renames must be injective"
+  },
+  {
+   "error": "InputError",
+   "message": "a migration's change needs its revert"
+  },
+  {
+   "error": "InputError",
+   "message": "renaming would overwrite stored keys: ['new']"
+  }
+ ],
+ "renames": {
+  "name": "label"
+ },
+ "scatter": [
+  {
+   "left": 1,
+   "other": 3,
+   "right": 2
+  },
+  {
+   "other": 3
+  },
+  {
+   "error": "InputError",
+   "message": "group holds keys an older layout lacks: ['z']"
+  }
+ ],
+ "shift": [
+  {
+   "a": 1,
+   "moved": true
+  },
+  [
+   {
+    "a": 1,
+    "moved": true
+   },
+   2
+  ],
+  [
+   3
+  ],
+  "x",
+  null
+ ],
+ "upgrade": {
+  "child": {
+   "new": 3
+  },
+  "children": [
+   {
+    "old": 4
+   }
+  ],
+  "group": {
+   "l": 1,
+   "r": 2
+  },
+  "label": "n"
+ }
+}

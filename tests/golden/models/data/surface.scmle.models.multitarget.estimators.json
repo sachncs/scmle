@@ -1,0 +1,70 @@
+{
+ "Ensemble": {
+  "bases": [
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, targets: Any) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(estimator: sklearn.base.BaseEstimator, classify: bool = False) -> None"
+ },
+ "MIN_DISTINCT_VALUES": {
+  "kind": "constant",
+  "value": 2
+ },
+ "Panel": {
+  "bases": [
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, targets: Any) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(estimator: sklearn.base.BaseEstimator, classify: bool = False) -> None"
+ },
+ "forest": {
+  "kind": "function",
+  "signature": "(classify: bool, seed: int) -> scmle.models.multitarget.estimators.Ensemble"
+ }
+}

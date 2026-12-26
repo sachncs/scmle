@@ -1,0 +1,258 @@
+{
+ "Evaluation": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "CALIBRATED": {
+    "kind": "member",
+    "value": "calibrated"
+   },
+   "FORECASTING": {
+    "kind": "member",
+    "value": "forecasting"
+   },
+   "MULTILABEL": {
+    "kind": "member",
+    "value": "multilabel"
+   },
+   "MULTIOUTPUT": {
+    "kind": "member",
+    "value": "multioutput"
+   },
+   "RANKING": {
+    "kind": "member",
+    "value": "ranking"
+   },
+   "STANDARD": {
+    "kind": "member",
+    "value": "standard"
+   },
+   "SURVIVAL": {
+    "kind": "member",
+    "value": "survival"
+   },
+   "UPLIFT": {
+    "kind": "member",
+    "value": "uplift"
+   }
+  }
+ },
+ "Explainability": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "COUNTERFACTUAL": {
+    "kind": "member",
+    "value": "counterfactual"
+   },
+   "FULL": {
+    "kind": "member",
+    "value": "full"
+   },
+   "GLOBAL": {
+    "kind": "member",
+    "value": "global"
+   },
+   "LOCAL": {
+    "kind": "member",
+    "value": "local"
+   },
+   "MODALITY_SPECIFIC": {
+    "kind": "member",
+    "value": "modality_specific"
+   },
+   "NONE": {
+    "kind": "member",
+    "value": "none"
+   }
+  }
+ },
+ "Fairness": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "GROUP_REPORT": {
+    "kind": "member",
+    "value": "group_report"
+   },
+   "INTERSECTIONAL_REPORT": {
+    "kind": "member",
+    "value": "intersectional_report"
+   },
+   "MITIGATION": {
+    "kind": "member",
+    "value": "mitigation"
+   },
+   "NONE": {
+    "kind": "member",
+    "value": "none"
+   }
+  }
+ },
+ "Family": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "AUDIO_TRANSFORMER": {
+    "kind": "member",
+    "value": "audio_transformer"
+   },
+   "JEPA": {
+    "kind": "member",
+    "value": "jepa"
+   },
+   "MULTIMODAL_TRANSFORMER": {
+    "kind": "member",
+    "value": "multimodal_transformer"
+   },
+   "TEXT_TRANSFORMER": {
+    "kind": "member",
+    "value": "text_transformer"
+   },
+   "TRANSFORMER": {
+    "kind": "member",
+    "value": "transformer"
+   },
+   "VIDEO_TRANSFORMER": {
+    "kind": "member",
+    "value": "video_transformer"
+   },
+   "VISION_TRANSFORMER": {
+    "kind": "member",
+    "value": "vision_transformer"
+   }
+  }
+ },
+ "Inference": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "BATCH": {
+    "kind": "member",
+    "value": "batch"
+   },
+   "LIBRARY": {
+    "kind": "member",
+    "value": "library"
+   },
+   "ONNX": {
+    "kind": "member",
+    "value": "onnx"
+   },
+   "REFERENCE_HTTP": {
+    "kind": "member",
+    "value": "reference_http"
+   },
+   "STREAMING": {
+    "kind": "member",
+    "value": "streaming"
+   }
+  }
+ },
+ "Modality": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "AUDIO": {
+    "kind": "member",
+    "value": "audio"
+   },
+   "DOCUMENT": {
+    "kind": "member",
+    "value": "document"
+   },
+   "GEOSPATIAL": {
+    "kind": "member",
+    "value": "geospatial"
+   },
+   "GRAPH": {
+    "kind": "member",
+    "value": "graph"
+   },
+   "IMAGE": {
+    "kind": "member",
+    "value": "image"
+   },
+   "RASTER": {
+    "kind": "member",
+    "value": "raster"
+   },
+   "TABULAR": {
+    "kind": "member",
+    "value": "tabular"
+   },
+   "TEXT": {
+    "kind": "member",
+    "value": "text"
+   },
+   "VIDEO": {
+    "kind": "member",
+    "value": "video"
+   }
+  }
+ },
+ "Status": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "EXPERIMENTAL": {
+    "kind": "member",
+    "value": "experimental"
+   },
+   "EXTENSION_ONLY": {
+    "kind": "member",
+    "value": "extension-only"
+   },
+   "SUPPORTED": {
+    "kind": "member",
+    "value": "supported"
+   }
+  }
+ },
+ "Uncertainty": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "ABSTENTION": {
+    "kind": "member",
+    "value": "abstention"
+   },
+   "CALIBRATED_PROBABILITY": {
+    "kind": "member",
+    "value": "calibrated_probability"
+   },
+   "CONFORMAL": {
+    "kind": "member",
+    "value": "conformal"
+   },
+   "NONE": {
+    "kind": "member",
+    "value": "none"
+   },
+   "PREDICTION_INTERVAL": {
+    "kind": "member",
+    "value": "prediction_interval"
+   },
+   "SURVIVAL_CURVE": {
+    "kind": "member",
+    "value": "survival_curve"
+   }
+  }
+ }
+}

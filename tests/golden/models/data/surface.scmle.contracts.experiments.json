@@ -1,0 +1,268 @@
+{
+ "DEFAULT_STRATEGY": {
+  "kind": "constant",
+  "value": "default"
+ },
+ "Decision": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "technique",
+   "action",
+   "reason"
+  ],
+  "kind": "class",
+  "members": {
+   "action": {
+    "kind": "member_descriptor"
+   },
+   "reason": {
+    "kind": "member_descriptor"
+   },
+   "technique": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, str]"
+   }
+  },
+  "signature": "(technique: str, action: scmle.contracts.experiments.Edict, reason: str) -> None"
+ },
+ "Edict": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "DEFER": {
+    "kind": "member",
+    "value": "defer"
+   },
+   "INCLUDE": {
+    "kind": "member",
+    "value": "include"
+   },
+   "REJECT": {
+    "kind": "member",
+    "value": "reject"
+   }
+  }
+ },
+ "Plan": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "identifier",
+   "task",
+   "metric",
+   "validation",
+   "candidates",
+   "budget",
+   "decisions",
+   "warnings"
+  ],
+  "kind": "class",
+  "members": {
+   "budget": {
+    "kind": "member_descriptor"
+   },
+   "candidates": {
+    "kind": "member_descriptor"
+   },
+   "decisions": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: dict[str, typing.Any]) -> Self"
+   },
+   "identifier": {
+    "kind": "member_descriptor"
+   },
+   "metric": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "summary": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
+   "task": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "validation": {
+    "kind": "member_descriptor"
+   },
+   "warnings": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(identifier: str, task: str, metric: str, validation: str, candidates: tuple[str, ...], budget: int, decisions: tuple[scmle.contracts.experiments.Decision, ...] = (), warnings: tuple[str, ...] = ()) -> None"
+ },
+ "Precedent": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "run",
+   "dataset",
+   "digest",
+   "task",
+   "metric",
+   "fingerprint",
+   "model",
+   "strategy",
+   "score"
+  ],
+  "kind": "class",
+  "members": {
+   "dataset": {
+    "kind": "member_descriptor"
+   },
+   "digest": {
+    "kind": "member_descriptor"
+   },
+   "fingerprint": {
+    "kind": "member_descriptor"
+   },
+   "metric": {
+    "kind": "member_descriptor"
+   },
+   "model": {
+    "kind": "member_descriptor"
+   },
+   "run": {
+    "kind": "member_descriptor"
+   },
+   "score": {
+    "kind": "member_descriptor"
+   },
+   "strategy": {
+    "kind": "member_descriptor"
+   },
+   "task": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(run: str, dataset: str, digest: str, task: str, metric: str, fingerprint: dict[str, float], model: str, strategy: str, score: float) -> None"
+ },
+ "Termination": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "FAILED": {
+    "kind": "member",
+    "value": "failed"
+   },
+   "OK": {
+    "kind": "member",
+    "value": "ok"
+   },
+   "PRUNED": {
+    "kind": "member",
+    "value": "pruned"
+   },
+   "SKIPPED": {
+    "kind": "member",
+    "value": "skipped"
+   }
+  }
+ },
+ "Trial": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "identifier",
+   "model",
+   "status",
+   "metric",
+   "score",
+   "deviation",
+   "folds",
+   "seconds",
+   "error",
+   "failure",
+   "params",
+   "strategy",
+   "access",
+   "evaluation",
+   "runtime",
+   "training"
+  ],
+  "kind": "class",
+  "members": {
+   "access": {
+    "kind": "member_descriptor"
+   },
+   "deviation": {
+    "kind": "member_descriptor"
+   },
+   "error": {
+    "kind": "member_descriptor"
+   },
+   "evaluation": {
+    "kind": "member_descriptor"
+   },
+   "failure": {
+    "kind": "member_descriptor"
+   },
+   "folds": {
+    "kind": "member_descriptor"
+   },
+   "identifier": {
+    "kind": "member_descriptor"
+   },
+   "load": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "metric": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "model": {
+    "kind": "member_descriptor"
+   },
+   "params": {
+    "kind": "member_descriptor"
+   },
+   "runtime": {
+    "kind": "member_descriptor"
+   },
+   "score": {
+    "kind": "member_descriptor"
+   },
+   "seconds": {
+    "kind": "member_descriptor"
+   },
+   "status": {
+    "kind": "member_descriptor"
+   },
+   "strategy": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "training": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(identifier: str, model: str, status: scmle.contracts.experiments.Termination, metric: str = '', score: float = nan, deviation: float = nan, folds: list[float] = <factory>, seconds: float = 0.0, error: str = '', failure: collections.abc.Mapping[str, object] = <factory>, params: dict[str, typing.Any] = <factory>, strategy: str = 'default', access: list[dict[str, typing.Any]] = <factory>, evaluation: dict[str, typing.Any] = <factory>, runtime: dict[str, typing.Any] = <factory>, training: list[float] = <factory>) -> None"
+ }
+}

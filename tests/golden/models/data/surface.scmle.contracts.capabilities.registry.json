@@ -1,0 +1,50 @@
+{
+ "CAPABILITY_SCHEMA_VERSION": {
+  "kind": "constant",
+  "value": 2
+ },
+ "MIGRATIONS": {
+  "kind": "tuple"
+ },
+ "Registry": {
+  "bases": [
+   "scmle.contracts.capabilities.catalog.Catalog"
+  ],
+  "kind": "class",
+  "members": {
+   "canonize": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
+   "diagnose": {
+    "kind": "method",
+    "signature": "(self, key: scmle.contracts.capabilities.declarations.Coordinate, allowed_statuses: collections.abc.Collection[scmle.contracts.capabilities.axes.Status] | None = None, *, environment: scmle.contracts.capabilities.declarations.Environment | None = None, row_count: int | None = None) -> tuple[scmle.contracts.capabilities.declarations.Reason, ...]"
+   },
+   "refuse": {
+    "kind": "method",
+    "signature": "(self, key: scmle.contracts.capabilities.declarations.Coordinate, reason: str, diagnostics: collections.abc.Iterable[scmle.contracts.capabilities.declarations.Reason] = ()) -> NoReturn"
+   },
+   "reject": {
+    "kind": "method",
+    "signature": "(self, key: scmle.contracts.capabilities.declarations.Coordinate, statuses: frozenset[scmle.contracts.capabilities.axes.Status]) -> tuple[scmle.contracts.capabilities.declarations.Reason, ...]"
+   },
+   "require": {
+    "kind": "method",
+    "signature": "(self, key: scmle.contracts.capabilities.declarations.Coordinate, allowed_statuses: collections.abc.Collection[scmle.contracts.capabilities.axes.Status] | None = None, *, environment: scmle.contracts.capabilities.declarations.Environment | None = None, row_count: int | None = None) -> scmle.contracts.capabilities.declarations.Capability"
+   },
+   "seed": {
+    "kind": "classmethod",
+    "signature": "(cls, capabilities: collections.abc.Iterable[scmle.contracts.capabilities.declarations.Capability] = ()) -> 'Registry'"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
+   "to_json": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   }
+  },
+  "signature": "(capabilities: collections.abc.Iterable[scmle.contracts.capabilities.declarations.Capability] = (), families: collections.abc.Iterable[scmle.contracts.capabilities.declarations.Declaration] = ()) -> None"
+ }
+}

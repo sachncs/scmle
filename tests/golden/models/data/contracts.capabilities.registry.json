@@ -1,0 +1,754 @@
+{
+ "axes": {
+  "Evaluation": [
+   "standard",
+   "calibrated",
+   "survival",
+   "ranking",
+   "forecasting",
+   "uplift",
+   "multilabel",
+   "multioutput"
+  ],
+  "Explainability": [
+   "none",
+   "global",
+   "local",
+   "counterfactual",
+   "modality_specific",
+   "full"
+  ],
+  "Fairness": [
+   "none",
+   "group_report",
+   "intersectional_report",
+   "mitigation"
+  ],
+  "Inference": [
+   "library",
+   "batch",
+   "onnx",
+   "reference_http",
+   "streaming"
+  ],
+  "Modality": [
+   "tabular",
+   "text",
+   "document",
+   "image",
+   "audio",
+   "video",
+   "graph",
+   "geospatial",
+   "raster"
+  ],
+  "Status": [
+   "supported",
+   "experimental",
+   "extension-only"
+  ],
+  "Uncertainty": [
+   "none",
+   "calibrated_probability",
+   "prediction_interval",
+   "conformal",
+   "survival_curve",
+   "abstention"
+  ]
+ },
+ "canonize": "{\"capabilities\":[{\"extras\":[\"core\"],\"failures\":[\"calibration failure\"],\"key\":{\"evaluation\":\"calibrated\",\"explainability\":\"full\",\"fairness\":\"group_report\",\"family\":\"linear\",\"inference\":\"library\",\"modality\":\"tabular\",\"task\":\"binary_classification\",\"uncertainty\":\"calibrated_probability\"},\"limitations\":[\"library inference only\"],\"links\":[\"tests/golden/models\"],\"resources\":{\"cpu\":2,\"disk\":1.0,\"gpu\":false,\"memory\":4.0,\"network\":false,\"notes\":[\"bounded batches\"],\"rows\":null},\"status\":\"experimental\"},{\"extras\":[\"core\"],\"failures\":[\"calibration failure\"],\"key\":{\"evaluation\":\"calibrated\",\"explainability\":\"full\",\"fairness\":\"group_report\",\"family\":\"tree\",\"inference\":\"library\",\"modality\":\"tabular\",\"task\":\"binary_classification\",\"uncertainty\":\"calibrated_probability\"},\"limitations\":[\"library inference only\"],\"links\":[\"tests/golden/models\"],\"resources\":{\"cpu\":2,\"disk\":1.0,\"gpu\":false,\"memory\":4.0,\"network\":false,\"notes\":[\"bounded batches\"],\"rows\":null},\"status\":\"supported\"}],\"model_families\":[{\"extras\":[\"multimodal\"],\"failures\":[\"audio decoder or resampler is unavailable\",\"audio evaluation is incomplete\",\"pretrained weights are unavailable\"],\"family\":\"audio_transformer\",\"limitations\":[\"extension-only family declaration\",\"no built-in audio transformer training path\",\"no production lifecycle evidence\"],\"links\":[],\"modalities\":[\"audio\"],\"resources\":{\"cpu\":1,\"disk\":0.0,\"gpu\":true,\"memory\":8.0,\"network\":false,\"notes\":[],\"rows\":null},\"status\":\"extension-only\"},{\"extras\":[\"deeplearning\"],\"failures\":[\"numeric tabular input is not compatible\",\"representation quality and downstream task evidence are absent\",\"torch runtime is unavailable\"],\"family\":\"jepa\",\"limitations\":[\"no complete supervised capability declaration\",\"not a multimodal JEPA implementation\",\"tabular representation learning only\"],\"links\":[],\"modalities\":[\"tabular\"],\"resources\":{\"cpu\":1,\"disk\":0.0,\"gpu\":false,\"memory\":2.0,\"network\":false,\"notes\":[],\"rows\":null},\"status\":\"experimental\"},{\"extras\":[\"multimodal\"],\"failures\":[\"cross-modal alignment is not evidenced\",\"deployment and monitoring contracts are incomplete\",\"modality adapter is caller-supplied\"],\"family\":\"multimodal_transformer\",\"limitations\":[\"extension-only family declaration\",\"must provide independent lifecycle evidence\"],\"links\":[],\"modalities\":[\"audio\",\"document\",\"image\",\"text\",\"video\"],\"resources\":{\"cpu\":1,\"disk\":0.0,\"gpu\":true,\"memory\":12.0,\"network\":false,\"notes\":[],\"rows\":null},\"status\":\"extension-only\"},{\"extras\":[\"embeddings\"],\"failures\":[\"evaluation or explanation evidence is incomplete\",\"pretrained weights are unavailable\",\"tokenization or text normalization fails\"],\"family\":\"text_transformer\",\"limitations\":[\"extension-only family declaration\",\"no built-in text or document transformer training path\",\"no production inference guarantee\"],\"links\":[],\"modalities\":[\"document\",\"text\"],\"resources\":{\"cpu\":1,\"disk\":0.0,\"gpu\":false,\"memory\":4.0,\"network\":false,\"notes\":[],\"rows\":null},\"status\":\"extension-only\"},{\"extras\":[\"deeplearning\"],\"failures\":[\"end-to-end transformer evaluation contract is incomplete\",\"numeric tabular feature tokenization fails\",\"torch runtime or tabular transformer adapter is unavailable\"],\"family\":\"transformer\",\"limitations\":[\"experimental ft_transformer tabular feature-token path only\",\"not a complete production capability declaration\",\"not a text, image, audio, video, or multimodal transformer\"],\"links\":[],\"modalities\":[\"tabular\"],\"resources\":{\"cpu\":1,\"disk\":0.0,\"gpu\":true,\"memory\":4.0,\"network\":false,\"notes\":[],\"rows\":null},\"status\":\"experimental\"},{\"extras\":[\"multimodal\"],\"failures\":[\"pretrained weights are unavailable\",\"video decoder or frame sampler is unavailable\",\"video evaluation is incomplete\"],\"family\":\"video_transformer\",\"limitations\":[\"extension-only family declaration\",\"no built-in video transformer training path\",\"no production lifecycle evidence\"],\"links\":[],\"modalities\":[\"video\"],\"resources\":{\"cpu\":1,\"disk\":0.0,\"gpu\":true,\"memory\":12.0,\"network\":false,\"notes\":[],\"rows\":null},\"status\":\"extension-only\"},{\"extras\":[\"multimodal\"],\"failures\":[\"image or video decoder is unavailable\",\"modality-specific evaluation is incomplete\",\"pretrained weights are unavailable\"],\"family\":\"vision_transformer\",\"limitations\":[\"extension-only family declaration\",\"no built-in image or video transformer training path\",\"no production lifecycle evidence\"],\"links\":[],\"modalities\":[\"image\",\"video\"],\"resources\":{\"cpu\":1,\"disk\":0.0,\"gpu\":true,\"memory\":8.0,\"network\":false,\"notes\":[],\"rows\":null},\"status\":\"extension-only\"}],\"schema_version\":2}",
+ "diagnose": {
+  "experimental": [
+   {
+    "code": "status_not_allowed",
+    "expected": [
+     "supported"
+    ],
+    "message": "registered as experimental; accepted statuses do not include it",
+    "observed": "experimental"
+   }
+  ],
+  "regression": [
+   {
+    "code": "missing_declaration",
+    "expected": {
+     "evaluation": "calibrated",
+     "explainability": "full",
+     "fairness": "group_report",
+     "family": "tree",
+     "inference": "library",
+     "modality": "tabular",
+     "task": "regression",
+     "uncertainty": "calibrated_probability"
+    },
+    "message": "no declaration exists for this complete capability",
+    "observed": {
+     "model_family_status": null
+    }
+   }
+  ],
+  "supported": [],
+  "unknown": [
+   {
+    "code": "missing_declaration",
+    "expected": {
+     "evaluation": "calibrated",
+     "explainability": "full",
+     "fairness": "group_report",
+     "family": "unknown",
+     "inference": "library",
+     "modality": "tabular",
+     "task": "binary_classification",
+     "uncertainty": "calibrated_probability"
+    },
+    "message": "no declaration exists for this complete capability",
+    "observed": {
+     "model_family_status": null
+    }
+   }
+  ]
+ },
+ "diagnose_allowed": [],
+ "duplicate": {
+  "error": "ConfigError",
+  "message": "capability already registered: {'modality': 'tabular', 'task': 'binary_classification', 'family': 'tree', 'evaluation': 'calibrated', 'uncertainty': 'calibrated_probability', 'fairness': 'group_report', 'explainability': 'full', 'inference': 'library'}"
+ },
+ "json": {
+  "capabilities": [
+   {
+    "extras": [
+     "core"
+    ],
+    "failures": [
+     "calibration failure"
+    ],
+    "key": {
+     "evaluation": "calibrated",
+     "explainability": "full",
+     "fairness": "group_report",
+     "family": "linear",
+     "inference": "library",
+     "modality": "tabular",
+     "task": "binary_classification",
+     "uncertainty": "calibrated_probability"
+    },
+    "limitations": [
+     "library inference only"
+    ],
+    "links": [
+     "tests/golden/models"
+    ],
+    "resources": {
+     "cpu": 2,
+     "disk": 1.0,
+     "gpu": false,
+     "memory": 4.0,
+     "network": false,
+     "notes": [
+      "bounded batches"
+     ],
+     "rows": null
+    },
+    "status": "experimental"
+   },
+   {
+    "extras": [
+     "core"
+    ],
+    "failures": [
+     "calibration failure"
+    ],
+    "key": {
+     "evaluation": "calibrated",
+     "explainability": "full",
+     "fairness": "group_report",
+     "family": "tree",
+     "inference": "library",
+     "modality": "tabular",
+     "task": "binary_classification",
+     "uncertainty": "calibrated_probability"
+    },
+    "limitations": [
+     "library inference only"
+    ],
+    "links": [
+     "tests/golden/models"
+    ],
+    "resources": {
+     "cpu": 2,
+     "disk": 1.0,
+     "gpu": false,
+     "memory": 4.0,
+     "network": false,
+     "notes": [
+      "bounded batches"
+     ],
+     "rows": null
+    },
+    "status": "supported"
+   }
+  ],
+  "model_families": [
+   {
+    "extras": [
+     "multimodal"
+    ],
+    "failures": [
+     "audio decoder or resampler is unavailable",
+     "audio evaluation is incomplete",
+     "pretrained weights are unavailable"
+    ],
+    "family": "audio_transformer",
+    "limitations": [
+     "extension-only family declaration",
+     "no built-in audio transformer training path",
+     "no production lifecycle evidence"
+    ],
+    "links": [],
+    "modalities": [
+     "audio"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": true,
+     "memory": 8.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "extension-only"
+   },
+   {
+    "extras": [
+     "deeplearning"
+    ],
+    "failures": [
+     "numeric tabular input is not compatible",
+     "representation quality and downstream task evidence are absent",
+     "torch runtime is unavailable"
+    ],
+    "family": "jepa",
+    "limitations": [
+     "no complete supervised capability declaration",
+     "not a multimodal JEPA implementation",
+     "tabular representation learning only"
+    ],
+    "links": [],
+    "modalities": [
+     "tabular"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": false,
+     "memory": 2.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "experimental"
+   },
+   {
+    "extras": [
+     "multimodal"
+    ],
+    "failures": [
+     "cross-modal alignment is not evidenced",
+     "deployment and monitoring contracts are incomplete",
+     "modality adapter is caller-supplied"
+    ],
+    "family": "multimodal_transformer",
+    "limitations": [
+     "extension-only family declaration",
+     "must provide independent lifecycle evidence"
+    ],
+    "links": [],
+    "modalities": [
+     "audio",
+     "document",
+     "image",
+     "text",
+     "video"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": true,
+     "memory": 12.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "extension-only"
+   },
+   {
+    "extras": [
+     "embeddings"
+    ],
+    "failures": [
+     "evaluation or explanation evidence is incomplete",
+     "pretrained weights are unavailable",
+     "tokenization or text normalization fails"
+    ],
+    "family": "text_transformer",
+    "limitations": [
+     "extension-only family declaration",
+     "no built-in text or document transformer training path",
+     "no production inference guarantee"
+    ],
+    "links": [],
+    "modalities": [
+     "document",
+     "text"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": false,
+     "memory": 4.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "extension-only"
+   },
+   {
+    "extras": [
+     "deeplearning"
+    ],
+    "failures": [
+     "end-to-end transformer evaluation contract is incomplete",
+     "numeric tabular feature tokenization fails",
+     "torch runtime or tabular transformer adapter is unavailable"
+    ],
+    "family": "transformer",
+    "limitations": [
+     "experimental ft_transformer tabular feature-token path only",
+     "not a complete production capability declaration",
+     "not a text, image, audio, video, or multimodal transformer"
+    ],
+    "links": [],
+    "modalities": [
+     "tabular"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": true,
+     "memory": 4.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "experimental"
+   },
+   {
+    "extras": [
+     "multimodal"
+    ],
+    "failures": [
+     "pretrained weights are unavailable",
+     "video decoder or frame sampler is unavailable",
+     "video evaluation is incomplete"
+    ],
+    "family": "video_transformer",
+    "limitations": [
+     "extension-only family declaration",
+     "no built-in video transformer training path",
+     "no production lifecycle evidence"
+    ],
+    "links": [],
+    "modalities": [
+     "video"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": true,
+     "memory": 12.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "extension-only"
+   },
+   {
+    "extras": [
+     "multimodal"
+    ],
+    "failures": [
+     "image or video decoder is unavailable",
+     "modality-specific evaluation is incomplete",
+     "pretrained weights are unavailable"
+    ],
+    "family": "vision_transformer",
+    "limitations": [
+     "extension-only family declaration",
+     "no built-in image or video transformer training path",
+     "no production lifecycle evidence"
+    ],
+    "links": [],
+    "modalities": [
+     "image",
+     "video"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": true,
+     "memory": 8.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "extension-only"
+   }
+  ],
+  "schema_version": 2
+ },
+ "record": {
+  "capabilities": [
+   {
+    "extras": [
+     "core"
+    ],
+    "failures": [
+     "calibration failure"
+    ],
+    "key": {
+     "evaluation": "calibrated",
+     "explainability": "full",
+     "fairness": "group_report",
+     "family": "linear",
+     "inference": "library",
+     "modality": "tabular",
+     "task": "binary_classification",
+     "uncertainty": "calibrated_probability"
+    },
+    "limitations": [
+     "library inference only"
+    ],
+    "links": [
+     "tests/golden/models"
+    ],
+    "resources": {
+     "cpu": 2,
+     "disk": 1.0,
+     "gpu": false,
+     "memory": 4.0,
+     "network": false,
+     "notes": [
+      "bounded batches"
+     ],
+     "rows": null
+    },
+    "status": "experimental"
+   },
+   {
+    "extras": [
+     "core"
+    ],
+    "failures": [
+     "calibration failure"
+    ],
+    "key": {
+     "evaluation": "calibrated",
+     "explainability": "full",
+     "fairness": "group_report",
+     "family": "tree",
+     "inference": "library",
+     "modality": "tabular",
+     "task": "binary_classification",
+     "uncertainty": "calibrated_probability"
+    },
+    "limitations": [
+     "library inference only"
+    ],
+    "links": [
+     "tests/golden/models"
+    ],
+    "resources": {
+     "cpu": 2,
+     "disk": 1.0,
+     "gpu": false,
+     "memory": 4.0,
+     "network": false,
+     "notes": [
+      "bounded batches"
+     ],
+     "rows": null
+    },
+    "status": "supported"
+   }
+  ],
+  "model_families": [
+   {
+    "extras": [
+     "multimodal"
+    ],
+    "failures": [
+     "audio decoder or resampler is unavailable",
+     "audio evaluation is incomplete",
+     "pretrained weights are unavailable"
+    ],
+    "family": "audio_transformer",
+    "limitations": [
+     "extension-only family declaration",
+     "no built-in audio transformer training path",
+     "no production lifecycle evidence"
+    ],
+    "links": [],
+    "modalities": [
+     "audio"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": true,
+     "memory": 8.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "extension-only"
+   },
+   {
+    "extras": [
+     "deeplearning"
+    ],
+    "failures": [
+     "numeric tabular input is not compatible",
+     "representation quality and downstream task evidence are absent",
+     "torch runtime is unavailable"
+    ],
+    "family": "jepa",
+    "limitations": [
+     "no complete supervised capability declaration",
+     "not a multimodal JEPA implementation",
+     "tabular representation learning only"
+    ],
+    "links": [],
+    "modalities": [
+     "tabular"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": false,
+     "memory": 2.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "experimental"
+   },
+   {
+    "extras": [
+     "multimodal"
+    ],
+    "failures": [
+     "cross-modal alignment is not evidenced",
+     "deployment and monitoring contracts are incomplete",
+     "modality adapter is caller-supplied"
+    ],
+    "family": "multimodal_transformer",
+    "limitations": [
+     "extension-only family declaration",
+     "must provide independent lifecycle evidence"
+    ],
+    "links": [],
+    "modalities": [
+     "audio",
+     "document",
+     "image",
+     "text",
+     "video"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": true,
+     "memory": 12.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "extension-only"
+   },
+   {
+    "extras": [
+     "embeddings"
+    ],
+    "failures": [
+     "evaluation or explanation evidence is incomplete",
+     "pretrained weights are unavailable",
+     "tokenization or text normalization fails"
+    ],
+    "family": "text_transformer",
+    "limitations": [
+     "extension-only family declaration",
+     "no built-in text or document transformer training path",
+     "no production inference guarantee"
+    ],
+    "links": [],
+    "modalities": [
+     "document",
+     "text"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": false,
+     "memory": 4.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "extension-only"
+   },
+   {
+    "extras": [
+     "deeplearning"
+    ],
+    "failures": [
+     "end-to-end transformer evaluation contract is incomplete",
+     "numeric tabular feature tokenization fails",
+     "torch runtime or tabular transformer adapter is unavailable"
+    ],
+    "family": "transformer",
+    "limitations": [
+     "experimental ft_transformer tabular feature-token path only",
+     "not a complete production capability declaration",
+     "not a text, image, audio, video, or multimodal transformer"
+    ],
+    "links": [],
+    "modalities": [
+     "tabular"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": true,
+     "memory": 4.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "experimental"
+   },
+   {
+    "extras": [
+     "multimodal"
+    ],
+    "failures": [
+     "pretrained weights are unavailable",
+     "video decoder or frame sampler is unavailable",
+     "video evaluation is incomplete"
+    ],
+    "family": "video_transformer",
+    "limitations": [
+     "extension-only family declaration",
+     "no built-in video transformer training path",
+     "no production lifecycle evidence"
+    ],
+    "links": [],
+    "modalities": [
+     "video"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": true,
+     "memory": 12.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "extension-only"
+   },
+   {
+    "extras": [
+     "multimodal"
+    ],
+    "failures": [
+     "image or video decoder is unavailable",
+     "modality-specific evaluation is incomplete",
+     "pretrained weights are unavailable"
+    ],
+    "family": "vision_transformer",
+    "limitations": [
+     "extension-only family declaration",
+     "no built-in image or video transformer training path",
+     "no production lifecycle evidence"
+    ],
+    "links": [],
+    "modalities": [
+     "image",
+     "video"
+    ],
+    "resources": {
+     "cpu": 1,
+     "disk": 0.0,
+     "gpu": true,
+     "memory": 8.0,
+     "network": false,
+     "notes": [],
+     "rows": null
+    },
+    "status": "extension-only"
+   }
+  ],
+  "schema_version": 2
+ },
+ "require": {
+  "experimental": {
+   "error": "UnsupportedError",
+   "message": "unsupported capability before training: registered as experimental; accepted statuses do not include it; key={'modality': 'tabular', 'task': 'binary_classification', 'family': 'linear', 'evaluation': 'calibrated', 'uncertainty': 'calibrated_probability', 'fairness': 'group_report', 'explainability': 'full', 'inference': 'library'}"
+  },
+  "regression": {
+   "error": "UnsupportedError",
+   "message": "unsupported capability before training: no declaration exists for this complete capability; key={'modality': 'tabular', 'task': 'regression', 'family': 'tree', 'evaluation': 'calibrated', 'uncertainty': 'calibrated_probability', 'fairness': 'group_report', 'explainability': 'full', 'inference': 'library'}"
+  },
+  "supported": {
+   "extras": [
+    "core"
+   ],
+   "failures": [
+    "calibration failure"
+   ],
+   "key": {
+    "evaluation": "calibrated",
+    "explainability": "full",
+    "fairness": "group_report",
+    "family": "tree",
+    "inference": "library",
+    "modality": "tabular",
+    "task": "binary_classification",
+    "uncertainty": "calibrated_probability"
+   },
+   "limitations": [
+    "library inference only"
+   ],
+   "links": [
+    "tests/golden/models"
+   ],
+   "resources": {
+    "cpu": 2,
+    "disk": 1.0,
+    "gpu": false,
+    "memory": 4.0,
+    "network": false,
+    "notes": [
+     "bounded batches"
+    ],
+    "rows": null
+   },
+   "status": "supported"
+  },
+  "unknown": {
+   "error": "UnsupportedError",
+   "message": "unsupported capability before training: no declaration exists for this complete capability; key={'modality': 'tabular', 'task': 'binary_classification', 'family': 'unknown', 'evaluation': 'calibrated', 'uncertainty': 'calibrated_probability', 'fairness': 'group_report', 'explainability': 'full', 'inference': 'library'}"
+  }
+ }
+}

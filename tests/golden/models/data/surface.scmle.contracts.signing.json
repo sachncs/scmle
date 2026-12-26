@@ -1,0 +1,30 @@
+{
+ "SIGNATURE_ALGORITHM": {
+  "kind": "constant",
+  "value": "hmac-sha256"
+ },
+ "SIGNING_KEY_ENV": {
+  "kind": "constant",
+  "value": "SCMLE_SIGNING_KEY"
+ },
+ "SIGNING_KEY_FILE_ENV": {
+  "kind": "constant",
+  "value": "SCMLE_SIGNING_KEY_FILE"
+ },
+ "canonicalise": {
+  "kind": "function",
+  "signature": "(payload: collections.abc.Mapping[str, typing.Any]) -> bytes"
+ },
+ "keying": {
+  "kind": "function",
+  "signature": "(signing_key: str | bytes | None) -> bytes | None"
+ },
+ "lookup": {
+  "kind": "function",
+  "signature": "(environ: collections.abc.Mapping[str, str]) -> str | None"
+ },
+ "mac": {
+  "kind": "function",
+  "signature": "(payload: collections.abc.Mapping[str, typing.Any], key: str | bytes) -> str"
+ }
+}

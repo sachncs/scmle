@@ -1,0 +1,69 @@
+{
+ "Classifier": {
+  "bases": [
+   "scmle.models.images.archive.Archive"
+  ],
+  "kind": "class",
+  "members": {
+   "confidence": {
+    "kind": "method",
+    "signature": "(self, features: numpy.ndarray) -> float"
+   },
+   "occlude": {
+    "kind": "method",
+    "signature": "(self, sample: scmle.data.modalities.image.sample.Sample, top_k: int = 10, patch_size: tuple[int, int] = (4, 4)) -> scmle.models.images.records.Explanation"
+   },
+   "overview": {
+    "kind": "method",
+    "signature": "(self, top_k: int = 10) -> scmle.models.images.records.Explanation"
+   },
+   "spotlight": {
+    "kind": "method",
+    "signature": "(self, sample: scmle.data.modalities.image.sample.Sample, top_k: int = 10) -> scmle.models.images.records.Explanation"
+   }
+  },
+  "signature": "(config: scmle.models.images.Config | None = None) -> None"
+ },
+ "Config": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "size",
+   "mode",
+   "normalize",
+   "regularization",
+   "max_iter",
+   "random_state"
+  ],
+  "kind": "class",
+  "members": {
+   "max_iter": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "mode": {
+    "kind": "member_descriptor"
+   },
+   "normalize": {
+    "kind": "member_descriptor"
+   },
+   "random_state": {
+    "kind": "member_descriptor"
+   },
+   "regularization": {
+    "kind": "member_descriptor"
+   },
+   "size": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(size: tuple[int, int] = (16, 16), mode: str = 'RGB', normalize: bool = True, regularization: float = 1.0, max_iter: int = 500, random_state: int = 0) -> None"
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "conceal": {
+  "blue": "~7b4d606934d4557f",
+  "red": "red"
+ },
+ "conceal_floor": {
+  "a": "a",
+  "b": "~6f866a3135b804f6"
+ },
+ "derive": "02c8bded97fcb6bfd63c5dd012e1f1cf",
+ "derive_empty": "e2287f3296302c15e986cea49dca2e06",
+ "derive_reordered": "02c8bded97fcb6bfd63c5dd012e1f1cf",
+ "token": "~7b4d606934d4557f",
+ "token_badkey": {
+  "error": "ValueError",
+  "message": "non-hexadecimal number found in fromhex() arg at position 0"
+ },
+ "token_other": "~af94d0fedfcfaaac"
+}

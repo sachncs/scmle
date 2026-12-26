@@ -1,0 +1,174 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 3,
+  "early_stopping": false,
+  "factor": 9.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": 50000,
+  "scaling": true,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "class": "scmle.models.sklearn.bagging.Neighbours",
+ "family": "bagging",
+ "fits": {
+  "binary_classification": {
+   "class": "BaggingClassifier",
+   "mean": 0.508333333333,
+   "predict": [
+    0,
+    0,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0
+   ],
+   "proba": [
+    [
+     0.656,
+     0.344
+    ],
+    [
+     0.584,
+     0.416
+    ],
+    [
+     0.224,
+     0.776
+    ],
+    [
+     0.216,
+     0.784
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "BaggingClassifier",
+   "mean": 1.01666666667,
+   "predict": [
+    1,
+    1,
+    2,
+    2,
+    2,
+    0,
+    1,
+    2,
+    1,
+    2,
+    0,
+    0
+   ],
+   "proba": [
+    [
+     0.224,
+     0.68,
+     0.096
+    ],
+    [
+     0.28,
+     0.648,
+     0.072
+    ],
+    [
+     0.224,
+     0.32,
+     0.456
+    ],
+    [
+     0.008,
+     0.448,
+     0.544
+    ]
+   ]
+  },
+  "regression": {
+   "class": "BaggingRegressor",
+   "mean": 0.178979112929,
+   "predict": [
+    0.143561138242,
+    -0.0937220166896,
+    1.22466278531,
+    0.40981013926,
+    -1.09067454873,
+    0.766088284306,
+    2.38956723573,
+    1.75361720817,
+    -1.34443921405,
+    -1.94559216731,
+    -1.21988490645,
+    -0.0134677974991
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": "dataset too large (1000000000 > 50000 rows)",
+  "multiclass_classification": "dataset too large (1000000000 > 50000 rows)",
+  "regression": "dataset too large (1000000000 > 50000 rows)"
+ },
+ "name": "bagged_knn",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": null,
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "max_features": 0.710285790415,
+  "max_samples": 0.87897720147,
+  "n_estimators": 34
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 60,
+    "log": false,
+    "low": 10,
+    "name": "n_estimators"
+   },
+   {
+    "high": 1.0,
+    "log": false,
+    "low": 0.5,
+    "name": "max_samples"
+   },
+   {
+    "high": 1.0,
+    "log": false,
+    "low": 0.5,
+    "name": "max_features"
+   }
+  ]
+ }
+}

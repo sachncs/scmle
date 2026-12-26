@@ -1,0 +1,42 @@
+{
+ "binary": {
+  "naturalise": -0.25,
+  "positive": 0.753246753247,
+  "score": 0.771084337349,
+  "weightable": true,
+  "weighted": 0.752595831056
+ },
+ "formula": {
+  "naturalise": -0.25,
+  "positive": 0.7625,
+  "score": 0.7625,
+  "weightable": true,
+  "weighted": 0.749287974684
+ },
+ "loss": {
+  "naturalise": 0.25,
+  "positive": 0.541450590089,
+  "score": 0.541450590089,
+  "weightable": true,
+  "weighted": 0.560784028
+ },
+ "plain": {
+  "naturalise": -0.25,
+  "positive": 0.7625,
+  "score": 0.7625,
+  "weightable": true,
+  "weighted": 0.749287974684
+ },
+ "tasks": {
+  "binary_classification": true,
+  "forecast": false,
+  "multiclass_classification": true,
+  "multilabel": false,
+  "multioutput": false,
+  "ordinal": false,
+  "ranking": false,
+  "regression": false,
+  "survival": false,
+  "uplift": false
+ }
+}

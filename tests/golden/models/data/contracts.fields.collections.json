@@ -1,0 +1,53 @@
+{
+ "blanks": [
+  null,
+  {
+   "error": "InputError",
+   "message": "tags must not contain empty values"
+  },
+  null
+ ],
+ "confine": [
+  null,
+  {
+   "error": "InputError",
+   "message": "share must be between 0 and 1"
+  },
+  {
+   "error": "InputError",
+   "message": "share must be between 0 and 1"
+  },
+  {
+   "error": "InputError",
+   "message": "share must be between 0 and 1"
+  },
+  null
+ ],
+ "tupled": [
+  null,
+  null,
+  {
+   "error": "InputError",
+   "message": "items must be a tuple"
+  },
+  {
+   "error": "InputError",
+   "message": "items must be a tuple"
+  }
+ ],
+ "vet": [
+  [
+   "a",
+   "b"
+  ],
+  {
+   "error": "InputError",
+   "message": "names must not contain duplicates"
+  },
+  {
+   "error": "InputError",
+   "message": "names must not have surrounding whitespace"
+  },
+  []
+ ]
+}

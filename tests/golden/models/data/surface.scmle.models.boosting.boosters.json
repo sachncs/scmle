@@ -1,0 +1,61 @@
+{
+ "BOOSTING_ADAPTERS": {
+  "kind": "tuple"
+ },
+ "Booster": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "fitting": {
+    "kind": "tuple"
+   },
+   "fixed": {
+    "kind": "dict"
+   },
+   "predictions": {
+    "kind": "constant",
+    "value": false
+   },
+   "relabel": {
+    "kind": "constant",
+    "value": false
+   },
+   "rounds": {
+    "kind": "constant",
+    "value": 25
+   }
+  },
+  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, requires: tuple[str, ...] | None = None, library: str | None = None, classifier: str | None = None, regressor: str | None = None, relabel: bool | None = None, predictions: bool | None = None, fixed: dict[str, Any] | None = None, fitting: tuple[str, ...] | None = None, rounds: int | None = None, search_space: scmle.contracts.search.Space | None = None, monotonic_param: str | None = None) -> None"
+ },
+ "CATBOOST": {
+  "kind": "Booster"
+ },
+ "LIGHTGBM": {
+  "kind": "Lightgbm"
+ },
+ "Lightgbm": {
+  "bases": [
+   "scmle.models.boosting.boosters.Booster"
+  ],
+  "kind": "class",
+  "members": {
+   "nominals": {
+    "kind": "method",
+    "signature": "(self, indices: list[int]) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, requires: tuple[str, ...] | None = None, library: str | None = None, classifier: str | None = None, regressor: str | None = None, relabel: bool | None = None, predictions: bool | None = None, fixed: dict[str, Any] | None = None, fitting: tuple[str, ...] | None = None, rounds: int | None = None, search_space: scmle.contracts.search.Space | None = None, monotonic_param: str | None = None) -> None"
+ },
+ "NO_PARAMS": {
+  "kind": "dict"
+ },
+ "XGBOOST": {
+  "kind": "Booster"
+ }
+}

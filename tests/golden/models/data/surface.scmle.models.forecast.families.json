@@ -1,0 +1,133 @@
+{
+ "ALPHA": {
+  "kind": "tuple",
+  "value": [
+   0.0001,
+   1.0
+  ]
+ },
+ "Boosted": {
+  "bases": [
+   "scmle.models.forecast.families.Forecaster"
+  ],
+  "kind": "class",
+  "members": {
+   "features": {
+    "kind": "method",
+    "signature": "(self, values: numpy.ndarray, unit: float) -> numpy.ndarray"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, panel: scmle.models.forecast.panel.Panel, steps: int) -> Self"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "lag_boosting"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self) -> dict[collections.abc.Hashable, numpy.ndarray]"
+   },
+   "season": {
+    "kind": "method",
+    "signature": "(self, values: numpy.ndarray, unit: float, step: int) -> numpy.ndarray"
+   }
+  },
+  "signature": "(lags: collections.abc.Sequence[int] = (1, 2, 3, 7), windows: collections.abc.Sequence[int] = (3, 7), period: int | None = None, seed: int = 0, params: collections.abc.Mapping[str, Any] | None = None) -> None"
+ },
+ "Forecaster": {
+  "bases": [
+   "abc.ABC"
+  ],
+  "kind": "class",
+  "members": {
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, panel: scmle.models.forecast.panel.Panel, steps: int) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self) -> dict[collections.abc.Hashable, numpy.ndarray]"
+   },
+   "steps": {
+    "kind": "constant",
+    "value": 0
+   }
+  },
+  "signature": "()"
+ },
+ "LAGS": {
+  "kind": "tuple",
+  "value": [
+   1,
+   2,
+   3,
+   7
+  ]
+ },
+ "LEAF": {
+  "kind": "constant",
+  "value": 20
+ },
+ "Seasonal": {
+  "bases": [
+   "scmle.models.forecast.families.Forecaster"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, panel: scmle.models.forecast.panel.Panel, steps: int) -> Self"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "seasonal_naive"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self) -> dict[collections.abc.Hashable, numpy.ndarray]"
+   }
+  },
+  "signature": "(period: int | None = None) -> None"
+ },
+ "Smoothing": {
+  "bases": [
+   "scmle.models.forecast.families.Forecaster"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, panel: scmle.models.forecast.panel.Panel, steps: int) -> Self"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "exponential_smoothing"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self) -> dict[collections.abc.Hashable, numpy.ndarray]"
+   }
+  },
+  "signature": "() -> None"
+ },
+ "WINDOWS": {
+  "kind": "tuple",
+  "value": [
+   3,
+   7
+  ]
+ },
+ "loss": {
+  "kind": "function",
+  "signature": "(alpha: float, values: numpy.ndarray) -> float"
+ },
+ "scale": {
+  "kind": "function",
+  "signature": "(values: numpy.ndarray) -> float"
+ }
+}

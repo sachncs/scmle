@@ -1,0 +1,65 @@
+{
+ "scmle.contracts.evaluation.parts.sanitize": [
+  "text",
+  {
+   "error": "InputError",
+   "message": "field must not have surrounding whitespace"
+  },
+  {
+   "error": "InputError",
+   "message": "field must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "field must not be empty"
+  }
+ ],
+ "scmle.contracts.evidence.require": [
+  "text",
+  "padded",
+  {
+   "error": "InputError",
+   "message": "field must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "field must not be empty"
+  }
+ ],
+ "scmle.contracts.explanations.require": [
+  "text",
+  "padded",
+  {
+   "error": "InputError",
+   "message": "field must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "field must not be empty"
+  }
+ ],
+ "scmle.contracts.lineage.require": [
+  "text",
+  "padded",
+  {
+   "error": "InputError",
+   "message": "field must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "field must not be empty"
+  }
+ ],
+ "scmle.contracts.observability.require": [
+  "text",
+  "padded",
+  {
+   "error": "InputError",
+   "message": "field must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "field must not be empty"
+  }
+ ]
+}

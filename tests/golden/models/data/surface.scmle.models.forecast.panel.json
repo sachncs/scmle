@@ -1,0 +1,41 @@
+{
+ "Panel": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "frame",
+   "time",
+   "value",
+   "entity"
+  ],
+  "kind": "class",
+  "members": {
+   "ahead": {
+    "kind": "method",
+    "signature": "(self, moment: Any, steps: int) -> dict[collections.abc.Hashable, numpy.ndarray]"
+   },
+   "build": {
+    "kind": "classmethod",
+    "signature": "(cls, frame: pandas.DataFrame, time: str, value: str, entity: str | None = None) -> Self"
+   },
+   "entity": {
+    "kind": "constant",
+    "value": null
+   },
+   "history": {
+    "kind": "method",
+    "signature": "(self, moment: Any) -> Self"
+   },
+   "moments": {
+    "kind": "method",
+    "signature": "(self) -> numpy.ndarray"
+   },
+   "series": {
+    "kind": "method",
+    "signature": "(self) -> dict[collections.abc.Hashable, numpy.ndarray]"
+   }
+  },
+  "signature": "(frame: pandas.DataFrame, time: str, value: str, entity: str | None = None) -> None"
+ }
+}

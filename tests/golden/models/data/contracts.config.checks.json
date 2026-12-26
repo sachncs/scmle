@@ -1,0 +1,292 @@
+{
+ "delay_zero": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": {
+   "error": "InputError",
+   "message": "feature delays must be at least 1 row"
+  }
+ },
+ "delays_without_time": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": {
+   "error": "InputError",
+   "message": "data.delays requires data.time"
+  }
+ },
+ "event_is_target": {
+  "exclusive": {
+   "error": "InputError",
+   "message": "data.event must differ from the target"
+  },
+  "ordered": {
+   "error": "InputError",
+   "message": "survival tasks need data.event, and only survival tasks may set it"
+  },
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "event_without_survival": {
+  "exclusive": null,
+  "ordered": {
+   "error": "InputError",
+   "message": "survival tasks need data.event, and only survival tasks may set it"
+  },
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "forecast_without_horizon": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": {
+   "error": "InputError",
+   "message": "forecast tasks need data.horizon and data.time"
+  },
+  "validate": null
+ },
+ "group_is_target": {
+  "exclusive": {
+   "error": "InputError",
+   "message": "data.group must differ from the target"
+  },
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "group_without_column": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": {
+   "error": "InputError",
+   "message": "strategy 'group' requires data.group (or data.query for ranking)"
+  }
+ },
+ "grouped_temporal": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": {
+   "error": "InputError",
+   "message": "strategy 'grouped_temporal' requires data.group and data.time"
+  }
+ },
+ "horizon_not_forecast": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": {
+   "error": "InputError",
+   "message": "data.horizon applies to forecast tasks only"
+  },
+  "validate": null
+ },
+ "horizon_not_rolling": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": {
+   "error": "InputError",
+   "message": "validation.horizon and validation.window apply to the rolling strategy"
+  }
+ },
+ "memory_with_time": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": {
+   "error": "InputError",
+   "message": "streaming a file larger than memory supports random or stratified validation only (no time, group, query, feature graph, forecast or unlabeled-row options)"
+  },
+  "targeted": null,
+  "validate": null
+ },
+ "monotonic_sign": {
+  "exclusive": {
+   "error": "InputError",
+   "message": "monotonic constraints must be +1 or -1"
+  },
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "multilabel_short_targets": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": {
+   "error": "InputError",
+   "message": "data.targets needs at least two distinct columns"
+  },
+  "validate": null
+ },
+ "multilabel_without_targets": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": {
+   "error": "InputError",
+   "message": "multilabel and multioutput tasks need data.targets, and only they may set it"
+  },
+  "validate": null
+ },
+ "multilabel_wrong_first": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": {
+   "error": "InputError",
+   "message": "data.targets must start with data.target"
+  },
+  "validate": null
+ },
+ "ordinal_without_order": {
+  "exclusive": null,
+  "ordered": {
+   "error": "InputError",
+   "message": "ordinal tasks need data.order, and only ordinal tasks may set it"
+  },
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "repeated_order": {
+  "exclusive": null,
+  "ordered": {
+   "error": "InputError",
+   "message": "data.order must not repeat a label"
+  },
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "short_order": {
+  "exclusive": null,
+  "ordered": {
+   "error": "InputError",
+   "message": "ordinal tasks need at least three levels"
+  },
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "stratified_regression": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": {
+   "error": "InputError",
+   "message": "stratified validation is undefined for regression"
+  }
+ },
+ "stream_without_memory": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": {
+   "error": "InputError",
+   "message": "training='stream' needs data.memory"
+  },
+  "targeted": null,
+  "validate": null
+ },
+ "survival_without_event": {
+  "exclusive": null,
+  "ordered": {
+   "error": "InputError",
+   "message": "survival tasks need data.event, and only survival tasks may set it"
+  },
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "target_excluded": {
+  "exclusive": {
+   "error": "InputError",
+   "message": "the target cannot be excluded"
+  },
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "target_identifier": {
+  "exclusive": {
+   "error": "InputError",
+   "message": "the target cannot be an id column"
+  },
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "target_monotonic": {
+  "exclusive": {
+   "error": "InputError",
+   "message": "the target cannot have a monotonic constraint"
+  },
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "target_sensitive": {
+  "exclusive": {
+   "error": "InputError",
+   "message": "the target cannot be a sensitive column"
+  },
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "target_unavailable": {
+  "exclusive": {
+   "error": "InputError",
+   "message": "the target cannot be unavailable at prediction"
+  },
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ },
+ "temporal_without_time": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": {
+   "error": "InputError",
+   "message": "strategy 'temporal' requires data.time"
+  }
+ },
+ "unseen_without_group": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": {
+   "error": "InputError",
+   "message": "validation.entities 'unseen' requires data.group"
+  }
+ },
+ "valid": {
+  "exclusive": null,
+  "ordered": null,
+  "streamed": null,
+  "targeted": null,
+  "validate": null
+ }
+}

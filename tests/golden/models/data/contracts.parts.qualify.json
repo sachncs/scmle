@@ -1,0 +1,16 @@
+[
+ null,
+ null,
+ {
+  "error": "InputError",
+  "message": "explanation.stability must be between 0 and 1"
+ },
+ {
+  "error": "InputError",
+  "message": "explanation.stability must be between 0 and 1"
+ },
+ {
+  "error": "InputError",
+  "message": "fidelity requires explanations.enabled"
+ }
+]

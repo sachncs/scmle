@@ -1,0 +1,69 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 4,
+  "early_stopping": false,
+  "factor": 5.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": true,
+  "probabilities": true,
+  "scale": null,
+  "scaling": false,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "uplift"
+  ]
+ },
+ "class": "scmle.models.uplift.adapters.Uplift",
+ "family": "causal",
+ "fits": {
+  "uplift": {
+   "class": "Cross",
+   "mean": 0.0,
+   "predict": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "large": {
+  "uplift": null
+ },
+ "name": "uplift_x_learner",
+ "nominals": {},
+ "objections": {
+  "binary_classification": "does not support binary_classification",
+  "forecast": "does not support forecast",
+  "multiclass_classification": "does not support multiclass_classification",
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": "does not support regression",
+  "survival": "does not support survival",
+  "uplift": null
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": null,
+ "space": null
+}

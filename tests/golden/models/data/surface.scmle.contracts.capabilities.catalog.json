@@ -1,0 +1,43 @@
+{
+ "Catalog": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "audit": {
+    "kind": "method",
+    "signature": "(self, capability: scmle.contracts.capabilities.declarations.Capability, environment: scmle.contracts.capabilities.declarations.Environment | None, row_count: int | None = None) -> tuple[scmle.contracts.capabilities.declarations.Reason, ...]"
+   },
+   "bind": {
+    "kind": "method",
+    "signature": "(self, environment: scmle.contracts.capabilities.declarations.Environment) -> None"
+   },
+   "catalogue": {
+    "kind": "method",
+    "signature": "(self) -> tuple[scmle.contracts.capabilities.declarations.Capability, ...]"
+   },
+   "enroll": {
+    "kind": "method",
+    "signature": "(self, declaration: scmle.contracts.capabilities.declarations.Declaration) -> None"
+   },
+   "find": {
+    "kind": "method",
+    "signature": "(self, model_family: str) -> scmle.contracts.capabilities.declarations.Declaration | None"
+   },
+   "inventory": {
+    "kind": "method",
+    "signature": "(self) -> tuple[scmle.contracts.capabilities.declarations.Declaration, ...]"
+   },
+   "quantify": {
+    "kind": "method",
+    "signature": "(self, capability: scmle.contracts.capabilities.declarations.Capability, environment: scmle.contracts.capabilities.declarations.Environment) -> tuple[scmle.contracts.capabilities.declarations.Reason, ...]"
+   },
+   "register": {
+    "kind": "method",
+    "signature": "(self, capability: scmle.contracts.capabilities.declarations.Capability) -> None"
+   }
+  },
+  "signature": "(capabilities: collections.abc.Iterable[scmle.contracts.capabilities.declarations.Capability] = (), families: collections.abc.Iterable[scmle.contracts.capabilities.declarations.Declaration] = ()) -> None"
+ }
+}

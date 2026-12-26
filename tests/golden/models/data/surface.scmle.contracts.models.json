@@ -1,0 +1,167 @@
+{
+ "Capabilities": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "tasks",
+   "sparse",
+   "probabilities",
+   "categorical",
+   "missing",
+   "early_stopping",
+   "scaling",
+   "serializable",
+   "incremental",
+   "streaming",
+   "gpu",
+   "standalone",
+   "scale",
+   "cost",
+   "factor"
+  ],
+  "kind": "class",
+  "members": {
+   "categorical": {
+    "kind": "member_descriptor"
+   },
+   "cost": {
+    "kind": "member_descriptor"
+   },
+   "early_stopping": {
+    "kind": "member_descriptor"
+   },
+   "factor": {
+    "kind": "member_descriptor"
+   },
+   "gpu": {
+    "kind": "member_descriptor"
+   },
+   "incremental": {
+    "kind": "member_descriptor"
+   },
+   "missing": {
+    "kind": "member_descriptor"
+   },
+   "probabilities": {
+    "kind": "member_descriptor"
+   },
+   "scale": {
+    "kind": "member_descriptor"
+   },
+   "scaling": {
+    "kind": "member_descriptor"
+   },
+   "serializable": {
+    "kind": "member_descriptor"
+   },
+   "sparse": {
+    "kind": "member_descriptor"
+   },
+   "standalone": {
+    "kind": "member_descriptor"
+   },
+   "streaming": {
+    "kind": "member_descriptor"
+   },
+   "tasks": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(tasks: frozenset[scmle.contracts.tasks.kinds.Task], sparse: bool = False, probabilities: bool = True, categorical: bool = False, missing: bool = False, early_stopping: bool = False, scaling: bool = False, serializable: bool = True, incremental: bool = False, streaming: bool = False, gpu: bool = False, standalone: bool = True, scale: int | None = None, cost: int = 1, factor: float = 1.0) -> None"
+ },
+ "Estimator": {
+  "bases": [
+   "typing.Protocol"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any, /) -> Any"
+   },
+   "get_params": {
+    "kind": "method",
+    "signature": "(self, deep: bool = True) -> dict[str, typing.Any]"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any, /) -> Any"
+   },
+   "set_params": {
+    "kind": "method",
+    "signature": "(self, **params: Any) -> Any"
+   }
+  },
+  "signature": "(*args, **kwargs)"
+ },
+ "Model": {
+  "bases": [
+   "abc.ABC"
+  ],
+  "kind": "class",
+  "members": {
+   "accelerated": {
+    "kind": "method",
+    "signature": "(self) -> bool"
+   },
+   "assemble": {
+    "kind": "method",
+    "signature": "(self, plan: scmle.contracts.data.profiles.Blueprint, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator | None"
+   },
+   "available": {
+    "kind": "method",
+    "signature": "(self) -> bool"
+   },
+   "boundary": {
+    "kind": "constant",
+    "value": null
+   },
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "candidate": {
+    "kind": "constant",
+    "value": true
+   },
+   "nominals": {
+    "kind": "method",
+    "signature": "(self, indices: list[int]) -> collections.abc.Mapping[str, typing.Any]"
+   },
+   "objection": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, row_count: int | None = None) -> str | None"
+   },
+   "param": {
+    "kind": "constant",
+    "value": null
+   },
+   "params": {
+    "kind": "constant",
+    "value": null
+   },
+   "requires": {
+    "kind": "tuple"
+   },
+   "space": {
+    "kind": "constant",
+    "value": null
+   }
+  },
+  "signature": "()"
+ },
+ "Resolver": {
+  "bases": [
+   "typing.Protocol"
+  ],
+  "kind": "class",
+  "members": {
+   "get": {
+    "kind": "method",
+    "signature": "(self, name: str) -> scmle.contracts.models.Model"
+   }
+  },
+  "signature": "(*args, **kwargs)"
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "LEVELS": {
+  "kind": "constant",
+  "value": "levels"
+ },
+ "ORDINAL": {
+  "kind": "frozenset",
+  "value": [
+   "ordinal"
+  ]
+ },
+ "ORDINAL_ADAPTERS": {
+  "kind": "tuple"
+ },
+ "ORDINAL_BOOSTING": {
+  "kind": "Ordinal"
+ },
+ "ORDINAL_FOREST": {
+  "kind": "Ordinal"
+ },
+ "ORDINAL_RIDGE": {
+  "kind": "Ordinal"
+ },
+ "Ordinal": {
+  "bases": [
+   "scmle.models.sklearn.classical.Learner"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "params": {
+    "kind": "mappingproxy"
+   }
+  },
+  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, fixed: collections.abc.Mapping[str, Any] | None = None, search_space: scmle.contracts.search.Space | None = None, monotonic_param: str | None = None) -> None"
+ }
+}

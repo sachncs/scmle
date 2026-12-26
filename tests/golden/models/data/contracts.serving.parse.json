@@ -1,0 +1,66 @@
+{
+ "digest": "sha256:3b8bb787754c8811a9e2741ac1ff281b588ef8f19e842501c8f8c538fbf1120f",
+ "digest_empty": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+ "digest_reordered": "sha256:3b8bb787754c8811a9e2741ac1ff281b588ef8f19e842501c8f8c538fbf1120f",
+ "parse": [
+  {
+   "records": [
+    {
+     "a": 1
+    }
+   ],
+   "schema": null,
+   "schema_version": "1"
+  },
+  {
+   "records": [
+    {
+     "a": 1
+    }
+   ],
+   "schema": null,
+   "schema_version": "1"
+  },
+  {
+   "records": [
+    {
+     "a": 1
+    }
+   ],
+   "schema": "x",
+   "schema_version": "1"
+  },
+  {
+   "error": "KindError",
+   "message": "the request body must be a JSON object"
+  },
+  {
+   "error": "MismatchError",
+   "message": "unsupported request schema_version '9'"
+  },
+  {
+   "error": "InputError",
+   "message": "unknown request fields: ['extra']"
+  },
+  {
+   "error": "KindError",
+   "message": "'records' must be a list"
+  },
+  {
+   "error": "InputError",
+   "message": "records must not be empty"
+  },
+  {
+   "error": "OverflowError",
+   "message": "request contains more than 2 records"
+  },
+  {
+   "error": "KindError",
+   "message": "every record must be an object"
+  },
+  {
+   "error": "KindError",
+   "message": "'expected_schema_digest' must be text"
+  }
+ ]
+}

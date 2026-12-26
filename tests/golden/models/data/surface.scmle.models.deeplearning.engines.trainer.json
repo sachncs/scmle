@@ -1,0 +1,10 @@
+{
+ "MIN_ROWS_FOR_VALIDATION": {
+  "kind": "constant",
+  "value": 30
+ },
+ "SINGLE_MEMBER_OUTPUT_DIMS": {
+  "kind": "constant",
+  "value": 2
+ }
+}

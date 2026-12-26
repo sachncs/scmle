@@ -1,0 +1,140 @@
+{
+ "baseline": {
+  "regression": 0.1,
+  "runs": [
+   {
+    "identifier": "a",
+    "observations": [
+     {
+      "elapsed": 1.0,
+      "machine": "m",
+      "memory": 10.0,
+      "observed": "2026-10-20T12:00:00+00:00",
+      "operation": "fit",
+      "samples": 100,
+      "software": "s"
+     },
+     {
+      "elapsed": 0.1,
+      "machine": "m",
+      "memory": 10.0,
+      "observed": "2026-10-20T12:00:00+00:00",
+      "operation": "inference",
+      "samples": 100,
+      "software": "s"
+     }
+    ],
+    "schema_version": 2
+   },
+   {
+    "identifier": "b",
+    "observations": [
+     {
+      "elapsed": 1.2,
+      "machine": "m",
+      "memory": 12.0,
+      "observed": "2026-10-20T12:00:00+00:00",
+      "operation": "fit",
+      "samples": 100,
+      "software": "s"
+     },
+     {
+      "elapsed": 0.1,
+      "machine": "m",
+      "memory": 12.0,
+      "observed": "2026-10-20T12:00:00+00:00",
+      "operation": "inference",
+      "samples": 100,
+      "software": "s"
+     }
+    ],
+    "schema_version": 2
+   }
+  ]
+ },
+ "budget": {
+  "memory": 11.0,
+  "seconds": {
+   "fit": 1.5,
+   "inference": 0.05
+  }
+ },
+ "missing": {
+  "error": "InputError",
+  "message": "performance comparison operations differ: missing=['inference']"
+ },
+ "observation": {
+  "elapsed": 1.6,
+  "machine": "m",
+  "memory": 15.0,
+  "observed": "2026-10-20T12:00:00+00:00",
+  "operation": "fit",
+  "samples": 100,
+  "software": "s"
+ },
+ "same": {
+  "baselines": 2,
+  "passed": true,
+  "regressions": {
+   "fit": {
+    "elapsed_seconds": 0.0,
+    "peak_memory_gb": 0.0
+   },
+   "inference": {
+    "elapsed_seconds": 0.0,
+    "peak_memory_gb": 0.0
+   }
+  },
+  "run": "d",
+  "violations": []
+ },
+ "slower": {
+  "baselines": 2,
+  "passed": false,
+  "regressions": {
+   "fit": {
+    "elapsed_seconds": 0.454545454545,
+    "peak_memory_gb": 0.363636363636
+   },
+   "inference": {
+    "elapsed_seconds": 0.0,
+    "peak_memory_gb": 0.363636363636
+   }
+  },
+  "run": "c",
+  "violations": [
+   "fit time regression 45.45% exceeds 10.00%",
+   "fit memory regression 36.36% exceeds 10.00%",
+   "inference memory regression 36.36% exceeds 10.00%"
+  ]
+ },
+ "verdict": {
+  "observations": [
+   {
+    "elapsed": 1.6,
+    "machine": "m",
+    "memory": 15.0,
+    "observed": "2026-10-20T12:00:00+00:00",
+    "operation": "fit",
+    "samples": 100,
+    "software": "s"
+   },
+   {
+    "elapsed": 0.1,
+    "machine": "m",
+    "memory": 15.0,
+    "observed": "2026-10-20T12:00:00+00:00",
+    "operation": "inference",
+    "samples": 100,
+    "software": "s"
+   }
+  ],
+  "passed": false,
+  "violations": [
+   "fit took 1.6s > 1.5s budget",
+   "fit used 15 GB > 11 GB budget",
+   "inference took 0.1s > 0.05s budget",
+   "inference used 15 GB > 11 GB budget"
+  ]
+ }
+}

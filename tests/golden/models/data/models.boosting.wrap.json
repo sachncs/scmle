@@ -1,0 +1,63 @@
+{
+ "best": [
+  35,
+  32,
+  null
+ ],
+ "classes": [
+  0,
+  1
+ ],
+ "classifier": {
+  "class": "Classifier",
+  "nested": {
+   "estimator": "LGBMClassifier"
+  },
+  "params": {
+   "fraction": 0.15,
+   "random_state": 0,
+   "rounds": 5
+  }
+ },
+ "library": "lightgbm",
+ "predict": [
+  1.25352041941,
+  1.24599559657,
+  0.0640942735665,
+  -1.53328425689,
+  -0.113021633914
+ ],
+ "proba": [
+  [
+   0.490314028817,
+   0.509685971183
+  ],
+  [
+   0.782602973506,
+   0.217397026494
+  ],
+  [
+   0.0573440188836,
+   0.942655981116
+  ],
+  [
+   0.642555506928,
+   0.357444493072
+  ],
+  [
+   0.687185561076,
+   0.312814438924
+  ]
+ ],
+ "regressor": {
+  "class": "Regressor",
+  "nested": {
+   "estimator": "LGBMRegressor"
+  },
+  "params": {
+   "fraction": 0.15,
+   "random_state": 3,
+   "rounds": 25
+  }
+ }
+}

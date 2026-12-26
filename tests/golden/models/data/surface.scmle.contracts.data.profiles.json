@@ -1,0 +1,419 @@
+{
+ "BLUEPRINT": {
+  "kind": "Migration"
+ },
+ "Blueprint": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "numeric",
+   "categorical",
+   "dropped",
+   "text",
+   "monotonic",
+   "derived",
+   "series",
+   "extras",
+   "cardinal",
+   "group",
+   "timestamp",
+   "weight",
+   "event",
+   "levels",
+   "query",
+   "targets",
+   "value",
+   "treatment",
+   "binary",
+   "encoding",
+   "embedder",
+   "informative"
+  ],
+  "kind": "class",
+  "members": {
+   "binary": {
+    "kind": "member_descriptor"
+   },
+   "cardinal": {
+    "kind": "member_descriptor"
+   },
+   "categorical": {
+    "kind": "member_descriptor"
+   },
+   "derived": {
+    "kind": "member_descriptor"
+   },
+   "dropped": {
+    "kind": "member_descriptor"
+   },
+   "embedder": {
+    "kind": "member_descriptor"
+   },
+   "encoding": {
+    "kind": "member_descriptor"
+   },
+   "engineered": {
+    "kind": "property"
+   },
+   "event": {
+    "kind": "member_descriptor"
+   },
+   "extras": {
+    "kind": "member_descriptor"
+   },
+   "features": {
+    "kind": "property"
+   },
+   "group": {
+    "kind": "member_descriptor"
+   },
+   "informative": {
+    "kind": "member_descriptor"
+   },
+   "levels": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "monotonic": {
+    "kind": "member_descriptor"
+   },
+   "numeric": {
+    "kind": "member_descriptor"
+   },
+   "pick": {
+    "kind": "method",
+    "signature": "(self, kind_name: str) -> tuple[str, ...]"
+   },
+   "query": {
+    "kind": "member_descriptor"
+   },
+   "series": {
+    "kind": "member_descriptor"
+   },
+   "sourced": {
+    "kind": "property"
+   },
+   "targets": {
+    "kind": "member_descriptor"
+   },
+   "text": {
+    "kind": "member_descriptor"
+   },
+   "timestamp": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "treatment": {
+    "kind": "member_descriptor"
+   },
+   "value": {
+    "kind": "member_descriptor"
+   },
+   "weight": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(numeric: tuple[str, ...], categorical: tuple[str, ...], dropped: collections.abc.Mapping[str, str] = <factory>, text: tuple[str, ...] = (), monotonic: collections.abc.Mapping[str, int] = <factory>, derived: tuple[typing.Any, ...] = (), series: tuple[typing.Any, ...] = (), extras: tuple[str, ...] = (), cardinal: tuple[str, ...] = (), group: str | None = None, timestamp: str | None = None, weight: str | None = None, event: str | None = None, levels: int | None = None, query: str | None = None, targets: tuple[str, ...] = (), value: str | None = None, treatment: str | None = None, binary: bool = True, encoding: str = 'tfidf', embedder: str = 'sentence-transformers/all-MiniLM-L6-v2', informative: tuple[str, ...] | None = None) -> None"
+ },
+ "Curation": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "manifest",
+   "source",
+   "rows",
+   "read",
+   "streamed",
+   "notes",
+   "quality",
+   "risks",
+   "features",
+   "dropped",
+   "schema_version"
+  ],
+  "kind": "class",
+  "members": {
+   "blockers": {
+    "kind": "property"
+   },
+   "dropped": {
+    "kind": "member_descriptor"
+   },
+   "features": {
+    "kind": "member_descriptor"
+   },
+   "manifest": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "notes": {
+    "kind": "member_descriptor"
+   },
+   "quality": {
+    "kind": "member_descriptor"
+   },
+   "read": {
+    "kind": "member_descriptor"
+   },
+   "release": {
+    "kind": "property"
+   },
+   "risks": {
+    "kind": "member_descriptor"
+   },
+   "rows": {
+    "kind": "member_descriptor"
+   },
+   "schema_version": {
+    "kind": "member_descriptor"
+   },
+   "source": {
+    "kind": "member_descriptor"
+   },
+   "streamed": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(manifest: scmle.contracts.data.provenance.Manifest, source: int, rows: int, read: float, streamed: bool, notes: tuple[str, ...], quality: tuple[scmle.contracts.data.findings.Finding, ...], risks: tuple[scmle.contracts.data.findings.Finding, ...], features: collections.abc.Mapping[str, tuple[str, ...]], dropped: collections.abc.Mapping[str, str], schema_version: int = 2) -> None"
+ },
+ "Datasheet": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "dataset",
+   "snapshot",
+   "modality",
+   "task",
+   "target",
+   "use",
+   "excluded",
+   "composition",
+   "summary",
+   "limitations",
+   "quality",
+   "risks",
+   "source",
+   "lineage",
+   "privacy",
+   "owner",
+   "status",
+   "schema_version",
+   "generated"
+  ],
+  "kind": "class",
+  "members": {
+   "composition": {
+    "kind": "member_descriptor"
+   },
+   "dataset": {
+    "kind": "member_descriptor"
+   },
+   "distill": {
+    "kind": "classmethod",
+    "signature": "(cls, report: scmle.contracts.data.profiles.Curation) -> Self"
+   },
+   "excluded": {
+    "kind": "member_descriptor"
+   },
+   "generated": {
+    "kind": "member_descriptor"
+   },
+   "limitations": {
+    "kind": "member_descriptor"
+   },
+   "lineage": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "modality": {
+    "kind": "member_descriptor"
+   },
+   "owner": {
+    "kind": "member_descriptor"
+   },
+   "privacy": {
+    "kind": "member_descriptor"
+   },
+   "quality": {
+    "kind": "member_descriptor"
+   },
+   "risks": {
+    "kind": "member_descriptor"
+   },
+   "schema_version": {
+    "kind": "member_descriptor"
+   },
+   "snapshot": {
+    "kind": "member_descriptor"
+   },
+   "source": {
+    "kind": "member_descriptor"
+   },
+   "status": {
+    "kind": "member_descriptor"
+   },
+   "summary": {
+    "kind": "member_descriptor"
+   },
+   "target": {
+    "kind": "member_descriptor"
+   },
+   "task": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "use": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(dataset: str, snapshot: str, modality: str, task: str, target: str, use: str, excluded: tuple[str, ...], composition: collections.abc.Mapping[str, int], summary: collections.abc.Mapping[str, tuple[str, ...]], limitations: tuple[str, ...], quality: tuple[scmle.contracts.data.findings.Finding, ...], risks: tuple[scmle.contracts.data.findings.Finding, ...], source: scmle.contracts.data.provenance.Origin, lineage: scmle.contracts.data.provenance.Ancestry, privacy: scmle.contracts.data.provenance.Confidentiality, owner: str, status: str = 'machine_generated_unreviewed', schema_version: int = 2, generated: str = <factory>) -> None"
+ },
+ "FINDINGS": {
+  "kind": "dict"
+ },
+ "HIGH_CARDINALITY_LEVELS": {
+  "kind": "constant",
+  "value": 20
+ },
+ "Portrait": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "manifest",
+   "statistics",
+   "quality",
+   "risks",
+   "summary",
+   "plan",
+   "overview",
+   "missingness",
+   "evidence",
+   "leakage"
+  ],
+  "kind": "class",
+  "members": {
+   "admonition": {
+    "kind": "property"
+   },
+   "blockers": {
+    "kind": "property"
+   },
+   "evidence": {
+    "kind": "member_descriptor"
+   },
+   "leakage": {
+    "kind": "member_descriptor"
+   },
+   "manifest": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "missingness": {
+    "kind": "member_descriptor"
+   },
+   "overview": {
+    "kind": "member_descriptor"
+   },
+   "plan": {
+    "kind": "member_descriptor"
+   },
+   "quality": {
+    "kind": "member_descriptor"
+   },
+   "risks": {
+    "kind": "member_descriptor"
+   },
+   "statistics": {
+    "kind": "member_descriptor"
+   },
+   "summary": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "untested": {
+    "kind": "property"
+   }
+  },
+  "signature": "(manifest: scmle.contracts.data.provenance.Manifest, statistics: collections.abc.Mapping[str, typing.Any], quality: tuple[str, ...], risks: tuple[str, ...], summary: collections.abc.Mapping[str, typing.Any], plan: scmle.contracts.data.profiles.Blueprint, overview: collections.abc.Mapping[str, typing.Any] = <factory>, missingness: tuple[collections.abc.Mapping[str, typing.Any], ...] = (), evidence: tuple[dict[str, object], ...] = (), leakage: collections.abc.Mapping[str, typing.Any] = <factory>) -> None"
+ },
+ "Preprocessing": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "scale",
+   "skewed",
+   "interactions",
+   "impute",
+   "cardinality",
+   "sparse",
+   "construct",
+   "select",
+   "missing",
+   "encoding",
+   "model"
+  ],
+  "kind": "class",
+  "members": {
+   "cardinality": {
+    "kind": "member_descriptor"
+   },
+   "construct": {
+    "kind": "member_descriptor"
+   },
+   "encoding": {
+    "kind": "member_descriptor"
+   },
+   "impute": {
+    "kind": "member_descriptor"
+   },
+   "interactions": {
+    "kind": "member_descriptor"
+   },
+   "missing": {
+    "kind": "member_descriptor"
+   },
+   "model": {
+    "kind": "member_descriptor"
+   },
+   "scale": {
+    "kind": "member_descriptor"
+   },
+   "select": {
+    "kind": "member_descriptor"
+   },
+   "skewed": {
+    "kind": "member_descriptor"
+   },
+   "sparse": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(scale: bool = False, skewed: bool = False, interactions: bool = False, impute: bool = True, cardinality: str = 'onehot', sparse: bool = False, construct: bool = False, select: bool = False, missing: str = 'median', encoding: str = 'tfidf', model: str = 'sentence-transformers/all-MiniLM-L6-v2') -> None"
+ }
+}

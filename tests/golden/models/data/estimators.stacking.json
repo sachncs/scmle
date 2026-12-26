@@ -1,0 +1,62 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 5,
+  "early_stopping": false,
+  "factor": 1.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": null,
+  "scaling": true,
+  "serializable": true,
+  "sparse": false,
+  "standalone": false,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "class": "scmle.models.ensembles.Stacking",
+ "family": "ensemble",
+ "large": {
+  "binary_classification": null,
+  "multiclass_classification": null,
+  "regression": null
+ },
+ "name": "stacking",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": null,
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": {
+  "members": [
+   {
+    "model": "decision_tree"
+   },
+   {
+    "model": "extra_trees"
+   }
+  ]
+ },
+ "requires": [],
+ "sample": null,
+ "space": null
+}

@@ -1,0 +1,25 @@
+{
+ "empty": "{\"events\":[],\"metrics\":[],\"policy\":{\"redacted\":[\"email\",\"phone\"],\"retention\":30,\"signals\":[\"error\",\"latency\"],\"thresholds\":{\"latency_p95_ms\":250.0}}}",
+ "full": "{\"events\":[{\"digests\":{\"model\":\"model-sha\",\"payload\":null},\"error\":\"schema\",\"latency\":20.0,\"outcome\":\"error\",\"redacted\":[\"email\"],\"request\":\"req-1\",\"run\":\"run-1\",\"timestamp\":\"2026-10-20T12:00:00+00:00\"}],\"metrics\":[{\"kind\":\"latency\",\"labels\":{\"a\":\"b\",\"model\":\"baseline\"},\"name\":\"p95_latency\",\"timestamp\":\"2026-10-20T12:00:00+00:00\",\"unit\":\"ms\",\"value\":12.5}],\"policy\":{\"redacted\":[\"email\",\"phone\"],\"retention\":30,\"signals\":[\"error\",\"latency\"],\"thresholds\":{\"latency_p95_ms\":250.0}}}",
+ "invalid": [
+  {
+   "error": "InputError",
+   "message": "retention_days must be at least 1"
+  },
+  {
+   "error": "InputError",
+   "message": "error events require error_category"
+  }
+ ],
+ "sample": {
+  "kind": "latency",
+  "labels": {
+   "a": "b",
+   "model": "baseline"
+  },
+  "name": "p95_latency",
+  "timestamp": "2026-10-20T12:00:00+00:00",
+  "unit": "ms",
+  "value": 12.5
+ }
+}

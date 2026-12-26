@@ -1,0 +1,218 @@
+{
+ "ATTRIBUTION_MATRIX_RANK": {
+  "kind": "constant",
+  "value": 2
+ },
+ "Boundary": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "family",
+   "status",
+   "modalities",
+   "extras",
+   "checkpoint",
+   "inference",
+   "explanation",
+   "limitations"
+  ],
+  "kind": "class",
+  "members": {
+   "accommodates": {
+    "kind": "method",
+    "signature": "(self, modality: scmle.contracts.capabilities.axes.Modality | str) -> bool"
+   },
+   "checkpoint": {
+    "kind": "member_descriptor"
+   },
+   "explanation": {
+    "kind": "member_descriptor"
+   },
+   "extras": {
+    "kind": "member_descriptor"
+   },
+   "family": {
+    "kind": "member_descriptor"
+   },
+   "inference": {
+    "kind": "member_descriptor"
+   },
+   "limitations": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "modalities": {
+    "kind": "member_descriptor"
+   },
+   "status": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
+   "validate": {
+    "kind": "method",
+    "signature": "(self, features: Any, expected_width: int | None = None) -> numpy.ndarray"
+   }
+  },
+  "signature": "(family: str, status: scmle.contracts.capabilities.axes.Status, modalities: tuple[scmle.contracts.capabilities.axes.Modality, ...], extras: tuple[str, ...], checkpoint: scmle.models.deeplearning.contracts.Checkpoint, inference: scmle.models.deeplearning.contracts.Contract, explanation: scmle.models.deeplearning.contracts.Explainability | None, limitations: tuple[str, ...]) -> None"
+ },
+ "Checkpoint": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "format",
+   "schema_version",
+   "trusted",
+   "replace"
+  ],
+  "kind": "class",
+  "members": {
+   "format": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "replace": {
+    "kind": "member_descriptor"
+   },
+   "schema_version": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
+   "trusted": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(format: str, schema_version: int, trusted: bool, replace: bool) -> None"
+ },
+ "Contract": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "modality",
+   "rank",
+   "dtype",
+   "methods",
+   "output",
+   "deterministic"
+  ],
+  "kind": "class",
+  "members": {
+   "deterministic": {
+    "kind": "member_descriptor"
+   },
+   "dtype": {
+    "kind": "member_descriptor"
+   },
+   "methods": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "modality": {
+    "kind": "member_descriptor"
+   },
+   "output": {
+    "kind": "member_descriptor"
+   },
+   "rank": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   }
+  },
+  "signature": "(modality: scmle.contracts.capabilities.axes.Modality, rank: int, dtype: str, methods: tuple[str, ...], output: str, deterministic: bool) -> None"
+ },
+ "Contribution": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "values",
+   "method",
+   "target",
+   "features"
+  ],
+  "kind": "class",
+  "members": {
+   "features": {
+    "kind": "member_descriptor"
+   },
+   "method": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "target": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
+   "values": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(values: numpy.ndarray, method: str, target: str, features: int) -> None"
+ },
+ "Explainability": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "method",
+   "scope",
+   "output",
+   "limitations"
+  ],
+  "kind": "class",
+  "members": {
+   "limitations": {
+    "kind": "member_descriptor"
+   },
+   "method": {
+    "kind": "member_descriptor"
+   },
+   "output": {
+    "kind": "member_descriptor"
+   },
+   "scope": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   }
+  },
+  "signature": "(method: str, scope: str, output: str, limitations: tuple[str, ...]) -> None"
+ },
+ "TABULAR_JEPA_CONTRACT": {
+  "kind": "Boundary"
+ },
+ "TABULAR_TORCH_CONTRACT": {
+  "kind": "Boundary"
+ },
+ "TABULAR_TRANSFORMER_CONTRACT": {
+  "kind": "Boundary"
+ },
+ "resolve": {
+  "kind": "function",
+  "signature": "(architecture: str) -> scmle.models.deeplearning.contracts.Boundary"
+ }
+}

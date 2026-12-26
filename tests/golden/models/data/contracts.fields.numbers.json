@@ -1,0 +1,109 @@
+{
+ "count": [
+  1,
+  {
+   "error": "InputError",
+   "message": "n must be an integer"
+  },
+  0,
+  {
+   "error": "InputError",
+   "message": "n must be non-negative"
+  },
+  {
+   "error": "InputError",
+   "message": "n must be an integer"
+  },
+  {
+   "error": "InputError",
+   "message": "n must be an integer"
+  },
+  {
+   "error": "InputError",
+   "message": "n must be an integer"
+  },
+  {
+   "error": "InputError",
+   "message": "n must be an integer"
+  },
+  {
+   "error": "InputError",
+   "message": "n must be an integer"
+  }
+ ],
+ "count_minimum": [
+  {
+   "error": "InputError",
+   "message": "n must be at least 2"
+  },
+  2,
+  3
+ ],
+ "finite": [
+  1.0,
+  2.5,
+  0.0,
+  -3.0,
+  {
+   "error": "InputError",
+   "message": "x must be a finite number"
+  },
+  {
+   "error": "InputError",
+   "message": "x must be a finite number"
+  },
+  {
+   "error": "InputError",
+   "message": "x must be a finite number"
+  },
+  {
+   "error": "InputError",
+   "message": "x must be a finite number"
+  },
+  {
+   "error": "InputError",
+   "message": "x must be a finite number"
+  }
+ ],
+ "probability": [
+  1.0,
+  {
+   "error": "InputError",
+   "message": "p must be within [0, 1]"
+  },
+  0.0,
+  {
+   "error": "InputError",
+   "message": "p must be within [0, 1]"
+  },
+  {
+   "error": "InputError",
+   "message": "p must be a finite number"
+  },
+  {
+   "error": "InputError",
+   "message": "p must be a finite number"
+  },
+  {
+   "error": "InputError",
+   "message": "p must be a finite number"
+  },
+  {
+   "error": "InputError",
+   "message": "p must be a finite number"
+  },
+  {
+   "error": "InputError",
+   "message": "p must be a finite number"
+  },
+  1.0,
+  {
+   "error": "InputError",
+   "message": "p must be within [0, 1]"
+  },
+  {
+   "error": "InputError",
+   "message": "p must be within [0, 1]"
+  }
+ ]
+}

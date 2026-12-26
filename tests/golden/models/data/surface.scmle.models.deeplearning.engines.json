@@ -1,0 +1,133 @@
+{
+ "Classifier": {
+  "bases": [
+   "sklearn.base.ClassifierMixin",
+   "scmle.models.deeplearning.engines.Trainer"
+  ],
+  "kind": "class",
+  "members": {
+   "dimensionality": {
+    "kind": "method",
+    "signature": "(self) -> int"
+   },
+   "losses": {
+    "kind": "tuple"
+   },
+   "penalize": {
+    "kind": "method",
+    "signature": "(self, torch: Any, outputs: Any, targets: Any) -> Any"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   },
+   "vectorize": {
+    "kind": "method",
+    "signature": "(self, target: Any) -> numpy.ndarray"
+   },
+   "weighting": {
+    "kind": "method",
+    "signature": "(self, targets: numpy.ndarray) -> numpy.ndarray"
+   }
+  },
+  "signature": "(architecture: str = 'mlp', hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 100, batch_size: int | str = 128, schedule: str = 'cosine', warmup_epochs: int = 1, max_grad_norm: float | None = 5.0, patience: int = 10, validation_fraction: float = 0.1, device: str = 'auto', random_state: int = 0, optimizer: str = 'adam', momentum: float = 0.9, loss: str = 'default', label_smoothing: float = 0.0, focal_gamma: float = 2.0, huber_delta: float = 1.0, accumulation_steps: int = 1, class_weight: str | None = None) -> None"
+ },
+ "MIN_ROWS_FOR_VALIDATION": {
+  "kind": "constant",
+  "value": 30
+ },
+ "Regressor": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "scmle.models.deeplearning.engines.Trainer"
+  ],
+  "kind": "class",
+  "members": {
+   "dimensionality": {
+    "kind": "method",
+    "signature": "(self) -> int"
+   },
+   "losses": {
+    "kind": "tuple"
+   },
+   "penalize": {
+    "kind": "method",
+    "signature": "(self, torch: Any, outputs: Any, targets: Any) -> Any"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   },
+   "vectorize": {
+    "kind": "method",
+    "signature": "(self, target: Any) -> numpy.ndarray"
+   },
+   "weighting": {
+    "kind": "method",
+    "signature": "(self, targets: numpy.ndarray) -> numpy.ndarray"
+   }
+  },
+  "signature": "(architecture: str = 'mlp', hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 100, batch_size: int | str = 128, schedule: str = 'cosine', warmup_epochs: int = 1, max_grad_norm: float | None = 5.0, patience: int = 10, validation_fraction: float = 0.1, device: str = 'auto', random_state: int = 0, optimizer: str = 'adam', momentum: float = 0.9, loss: str = 'default', label_smoothing: float = 0.0, focal_gamma: float = 2.0, huber_delta: float = 1.0, accumulation_steps: int = 1) -> None"
+ },
+ "SINGLE_MEMBER_OUTPUT_DIMS": {
+  "kind": "constant",
+  "value": 2
+ },
+ "Trainer": {
+  "bases": [
+   "scmle.models.deeplearning.engines.descent.Descent"
+  ],
+  "kind": "class",
+  "members": {
+   "divide": {
+    "kind": "method",
+    "signature": "(self, rows: int) -> tuple[numpy.ndarray, numpy.ndarray]"
+   },
+   "emit": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "evaluate": {
+    "kind": "method",
+    "signature": "(self, torch: Any, network: Any, tensors: dict[str, typing.Any], rows: Any) -> float"
+   },
+   "explain": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any, sample_weight: Any = None) -> 'Trainer'"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(architecture: str = 'mlp', hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 100, batch_size: int | str = 128, schedule: str = 'cosine', warmup_epochs: int = 1, max_grad_norm: float | None = 5.0, patience: int = 10, validation_fraction: float = 0.1, device: str = 'auto', random_state: int = 0, optimizer: str = 'adam', momentum: float = 0.9, loss: str = 'default', label_smoothing: float = 0.0, focal_gamma: float = 2.0, huber_delta: float = 1.0, accumulation_steps: int = 1) -> None"
+ }
+}

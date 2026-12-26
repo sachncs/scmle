@@ -1,0 +1,26 @@
+{
+ "CONFIG_VERSION": {
+  "kind": "constant",
+  "value": 1
+ },
+ "FAIRNESS_WEIGHT": {
+  "kind": "constant",
+  "value": "fairness_weight"
+ },
+ "FAST_BUDGET_SECONDS": {
+  "kind": "constant",
+  "value": 300
+ },
+ "GRAPH_VERSION": {
+  "kind": "constant",
+  "value": 1
+ },
+ "STANDARD_TASKS": {
+  "kind": "frozenset",
+  "value": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ }
+}

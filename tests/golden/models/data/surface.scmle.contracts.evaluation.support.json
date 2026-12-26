@@ -1,0 +1,203 @@
+{
+ "COMMON_DIAGNOSTICS": {
+  "kind": "frozenset",
+  "value": [
+   "adversarial_validation",
+   "metric_uncertainty",
+   "robustness",
+   "slice_performance"
+  ]
+ },
+ "DEFAULT_METRICS": {
+  "kind": "dict"
+ },
+ "Explicability": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "COUNTERFACTUAL": {
+    "kind": "member",
+    "value": "counterfactual"
+   },
+   "FULL": {
+    "kind": "member",
+    "value": "full"
+   },
+   "GLOBAL": {
+    "kind": "member",
+    "value": "global"
+   },
+   "LOCAL": {
+    "kind": "member",
+    "value": "local"
+   },
+   "NONE": {
+    "kind": "member",
+    "value": "none"
+   }
+  }
+ },
+ "FAIRNESS_METRICS": {
+  "kind": "dict"
+ },
+ "METRIC_DIRECTIONS": {
+  "kind": "dict"
+ },
+ "Method": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "ABSTENTION": {
+    "kind": "member",
+    "value": "abstention"
+   },
+   "CALIBRATED_PROBABILITY": {
+    "kind": "member",
+    "value": "calibrated_probability"
+   },
+   "CONFORMAL": {
+    "kind": "member",
+    "value": "conformal"
+   },
+   "NONE": {
+    "kind": "member",
+    "value": "none"
+   },
+   "PREDICTION_INTERVAL": {
+    "kind": "member",
+    "value": "prediction_interval"
+   },
+   "SURVIVAL_CURVE": {
+    "kind": "member",
+    "value": "survival_curve"
+   }
+  }
+ },
+ "Orientation": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "MAXIMIZE": {
+    "kind": "member",
+    "value": "maximize"
+   },
+   "MINIMIZE": {
+    "kind": "member",
+    "value": "minimize"
+   }
+  }
+ },
+ "Procedure": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "DIRICHLET": {
+    "kind": "member",
+    "value": "dirichlet"
+   },
+   "ISOTONIC": {
+    "kind": "member",
+    "value": "isotonic"
+   },
+   "NONE": {
+    "kind": "member",
+    "value": "none"
+   },
+   "PLATT": {
+    "kind": "member",
+    "value": "platt"
+   },
+   "RELIABILITY_CURVE": {
+    "kind": "member",
+    "value": "reliability_curve"
+   }
+  }
+ },
+ "Remedy": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "BLOCK": {
+    "kind": "member",
+    "value": "block"
+   },
+   "WARN": {
+    "kind": "member",
+    "value": "warn"
+   }
+  }
+ },
+ "SUPPORTED_CALIBRATION": {
+  "kind": "dict"
+ },
+ "SUPPORTED_DIAGNOSTICS": {
+  "kind": "dict"
+ },
+ "SUPPORTED_EXPLANATIONS": {
+  "kind": "dict"
+ },
+ "SUPPORTED_FAIRNESS": {
+  "kind": "dict"
+ },
+ "SUPPORTED_METRICS": {
+  "kind": "dict"
+ },
+ "SUPPORTED_UNCERTAINTY": {
+  "kind": "dict"
+ },
+ "Technique": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "GROUP_REPORT": {
+    "kind": "member",
+    "value": "group_report"
+   },
+   "INTERSECTIONAL_REPORT": {
+    "kind": "member",
+    "value": "intersectional_report"
+   },
+   "MITIGATION": {
+    "kind": "member",
+    "value": "mitigation"
+   },
+   "NONE": {
+    "kind": "member",
+    "value": "none"
+   }
+  }
+ },
+ "UndeclaredError": {
+  "bases": [
+   "scmle.contracts.evaluation.support.UnsupportedError"
+  ],
+  "kind": "class",
+  "members": {},
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "UnsupportedError": {
+  "bases": [
+   "scmle.contracts.errors.ConfigError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "evaluation_policy"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ }
+}

@@ -1,0 +1,361 @@
+{
+ "Contingency": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "CHANGED_SNAPSHOT": {
+    "kind": "member",
+    "value": "changed_snapshot"
+   },
+   "CORRUPT_ARTIFACT": {
+    "kind": "member",
+    "value": "corrupt_artifact"
+   },
+   "DEPENDENCY_MISMATCH": {
+    "kind": "member",
+    "value": "dependency_mismatch"
+   },
+   "DISK_FULL": {
+    "kind": "member",
+    "value": "disk_full"
+   },
+   "DUPLICATE_EVENT": {
+    "kind": "member",
+    "value": "duplicate_event"
+   },
+   "INCOMPLETE_LINEAGE": {
+    "kind": "member",
+    "value": "incomplete_lineage"
+   },
+   "INVALID_SIGNATURE": {
+    "kind": "member",
+    "value": "invalid_signature"
+   },
+   "MEMORY_EXHAUSTION": {
+    "kind": "member",
+    "value": "memory_exhaustion"
+   },
+   "PARTIAL_WRITE": {
+    "kind": "member",
+    "value": "partial_write"
+   },
+   "PROCESS_DEATH": {
+    "kind": "member",
+    "value": "process_death"
+   },
+   "REJECTED_APPROVAL": {
+    "kind": "member",
+    "value": "rejected_approval"
+   },
+   "RETRY_EXHAUSTION": {
+    "kind": "member",
+    "value": "retry_exhaustion"
+   },
+   "STALE_CHECKPOINT": {
+    "kind": "member",
+    "value": "stale_checkpoint"
+   },
+   "TIMEOUT": {
+    "kind": "member",
+    "value": "timeout"
+   },
+   "WORKER_LOSS": {
+    "kind": "member",
+    "value": "worker_loss"
+   }
+  }
+ },
+ "Evidence": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "kind",
+   "execution",
+   "uri",
+   "digests",
+   "outcome",
+   "recorded",
+   "reviewer",
+   "observation"
+  ],
+  "kind": "class",
+  "members": {
+   "digests": {
+    "kind": "member_descriptor"
+   },
+   "execution": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "kind": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "observation": {
+    "kind": "member_descriptor"
+   },
+   "outcome": {
+    "kind": "member_descriptor"
+   },
+   "recorded": {
+    "kind": "member_descriptor"
+   },
+   "reviewer": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "uri": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(kind: str, execution: str, uri: str, digests: collections.abc.Mapping[str, str], outcome: scmle.contracts.reliability.Outcome, recorded: str, reviewer: str, observation: str) -> None"
+ },
+ "Expectation": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "ABORT_BEFORE_PUBLICATION": {
+    "kind": "member",
+    "value": "abort_before_publication"
+   },
+   "BLOCK_RELEASE_FOR_MISSING_LINEAGE": {
+    "kind": "member",
+    "value": "block_release_for_missing_lineage"
+   },
+   "BLOCK_RELEASE_FOR_REJECTED_APPROVAL": {
+    "kind": "member",
+    "value": "block_release_for_rejected_approval"
+   },
+   "CANCEL_AND_RECORD_TERMINAL_FAILURE": {
+    "kind": "member",
+    "value": "cancel_and_record_terminal_failure"
+   },
+   "IGNORE_DUPLICATE_EVENT": {
+    "kind": "member",
+    "value": "ignore_duplicate_event"
+   },
+   "INVALIDATE_CHANGED_SNAPSHOT": {
+    "kind": "member",
+    "value": "invalidate_changed_snapshot"
+   },
+   "PRESERVE_DURABLE_ARTIFACT": {
+    "kind": "member",
+    "value": "preserve_durable_artifact"
+   },
+   "QUARANTINE_CORRUPT_ARTIFACT": {
+    "kind": "member",
+    "value": "quarantine_corrupt_artifact"
+   },
+   "REJECT_INCOMPATIBLE_DEPENDENCY": {
+    "kind": "member",
+    "value": "reject_incompatible_dependency"
+   },
+   "REJECT_STALE_CHECKPOINT": {
+    "kind": "member",
+    "value": "reject_stale_checkpoint"
+   },
+   "REJECT_UNTRUSTED_ARTIFACT": {
+    "kind": "member",
+    "value": "reject_untrusted_artifact"
+   },
+   "RESUME_DURABLE_CHECKPOINT": {
+    "kind": "member",
+    "value": "resume_durable_checkpoint"
+   },
+   "RETRY_IDEMPOTENT_WORK": {
+    "kind": "member",
+    "value": "retry_idempotent_work"
+   },
+   "TERMINATE_AFTER_RETRY_EXHAUSTION": {
+    "kind": "member",
+    "value": "terminate_after_retry_exhaustion"
+   }
+  }
+ },
+ "Outcome": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "INCONCLUSIVE": {
+    "kind": "member",
+    "value": "inconclusive"
+   },
+   "SAFE_OUTCOME_OBSERVED": {
+    "kind": "member",
+    "value": "safe_outcome_observed"
+   },
+   "UNSAFE_OUTCOME_OBSERVED": {
+    "kind": "member",
+    "value": "unsafe_outcome_observed"
+   }
+  }
+ },
+ "Plan": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "scenario",
+   "outcome",
+   "recoverability",
+   "requirements",
+   "blocking",
+   "verification",
+   "evidence"
+  ],
+  "kind": "class",
+  "members": {
+   "blocking": {
+    "kind": "member_descriptor"
+   },
+   "evidence": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "outcome": {
+    "kind": "member_descriptor"
+   },
+   "recoverability": {
+    "kind": "member_descriptor"
+   },
+   "requirements": {
+    "kind": "member_descriptor"
+   },
+   "scenario": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "verification": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(scenario: scmle.contracts.reliability.Contingency, outcome: scmle.contracts.reliability.Expectation, recoverability: scmle.contracts.reliability.Recoverability, requirements: tuple[str, ...], blocking: bool, verification: scmle.contracts.reliability.Verification = <Verification.PLANNED: 'planned'>, evidence: tuple[scmle.contracts.reliability.Evidence, ...] = ()) -> None"
+ },
+ "Recoverability": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "AUTOMATIC": {
+    "kind": "member",
+    "value": "automatic"
+   },
+   "OPERATOR_ASSISTED": {
+    "kind": "member",
+    "value": "operator_assisted"
+   },
+   "TERMINAL_SAFE_FAILURE": {
+    "kind": "member",
+    "value": "terminal_safe_failure"
+   }
+  }
+ },
+ "Registry": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "plans"
+  ],
+  "kind": "class",
+  "members": {
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "insist": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   },
+   "log": {
+    "kind": "method",
+    "signature": "(self, scenario: scmle.contracts.reliability.Contingency, evidence: tuple[scmle.contracts.reliability.Evidence, ...]) -> scmle.contracts.reliability.Plan"
+   },
+   "parse": {
+    "kind": "classmethod",
+    "signature": "(cls, serialized: str) -> Self"
+   },
+   "prerelease": {
+    "kind": "classmethod",
+    "signature": "(cls) -> Self"
+   },
+   "register": {
+    "kind": "method",
+    "signature": "(self, plan: scmle.contracts.reliability.Plan) -> None"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "to_json": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   }
+  },
+  "signature": "(plans: dict[scmle.contracts.reliability.Contingency, scmle.contracts.reliability.Plan] = <factory>) -> None"
+ },
+ "SCENARIOS": {
+  "kind": "tuple"
+ },
+ "VERSION": {
+  "kind": "constant",
+  "value": 2
+ },
+ "Verification": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "FAILED": {
+    "kind": "member",
+    "value": "failed"
+   },
+   "INCONCLUSIVE": {
+    "kind": "member",
+    "value": "inconclusive"
+   },
+   "PASSED": {
+    "kind": "member",
+    "value": "passed"
+   },
+   "PLANNED": {
+    "kind": "member",
+    "value": "planned"
+   }
+  }
+ },
+ "drills": {
+  "kind": "function",
+  "signature": "() -> tuple[scmle.contracts.reliability.Plan, ...]"
+ },
+ "require": {
+  "kind": "function",
+  "signature": "(requirements: tuple[str, ...]) -> None"
+ }
+}

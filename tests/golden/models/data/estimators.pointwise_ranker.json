@@ -1,0 +1,87 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 3,
+  "early_stopping": false,
+  "factor": 3.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": true,
+  "probabilities": true,
+  "scale": null,
+  "scaling": false,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "ranking"
+  ]
+ },
+ "class": "scmle.models.ranking.adapters.Pointwise",
+ "family": "boosting",
+ "fits": {
+  "ranking": {
+   "class": "Scorer",
+   "mean": 0.525000000222,
+   "predict": [
+    0.605661598986,
+    0.351929594918,
+    0.774511565345,
+    0.339653902989,
+    0.527991105254,
+    0.643088609999,
+    1.23462583712,
+    1.26322907175,
+    0.140592727153,
+    0.0189755809356,
+    0.0109412959198,
+    0.253065109656
+   ]
+  }
+ },
+ "large": {
+  "ranking": null
+ },
+ "name": "pointwise_ranker",
+ "nominals": {},
+ "objections": {
+  "binary_classification": "does not support binary_classification",
+  "forecast": "does not support forecast",
+  "multiclass_classification": "does not support multiclass_classification",
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": null,
+  "regression": "does not support regression",
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "learning_rate": 0.196855319156,
+  "max_leaf_nodes": 56
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 0.3,
+    "log": true,
+    "low": 0.02,
+    "name": "learning_rate"
+   },
+   {
+    "high": 64,
+    "log": false,
+    "low": 8,
+    "name": "max_leaf_nodes"
+   }
+  ]
+ }
+}

@@ -1,0 +1,287 @@
+{
+ "Capability": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "key",
+   "status",
+   "extras",
+   "resources",
+   "modes",
+   "links",
+   "limitations"
+  ],
+  "kind": "class",
+  "members": {
+   "extras": {
+    "kind": "member_descriptor"
+   },
+   "key": {
+    "kind": "member_descriptor"
+   },
+   "limitations": {
+    "kind": "member_descriptor"
+   },
+   "links": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "modes": {
+    "kind": "member_descriptor"
+   },
+   "resources": {
+    "kind": "member_descriptor"
+   },
+   "status": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   }
+  },
+  "signature": "(key: scmle.contracts.capabilities.declarations.Coordinate, status: scmle.contracts.capabilities.axes.Status, extras: tuple[str, ...], resources: scmle.contracts.capabilities.declarations.Resources, modes: tuple[str, ...], links: tuple[str, ...] = (), limitations: tuple[str, ...] = ()) -> None"
+ },
+ "Coordinate": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "modality",
+   "task",
+   "family",
+   "evaluation",
+   "uncertainty",
+   "fairness",
+   "explainability",
+   "inference"
+  ],
+  "kind": "class",
+  "members": {
+   "evaluation": {
+    "kind": "member_descriptor"
+   },
+   "explainability": {
+    "kind": "member_descriptor"
+   },
+   "fairness": {
+    "kind": "member_descriptor"
+   },
+   "family": {
+    "kind": "member_descriptor"
+   },
+   "inference": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "modality": {
+    "kind": "member_descriptor"
+   },
+   "task": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, str]"
+   },
+   "uncertainty": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(modality: scmle.contracts.capabilities.axes.Modality, task: scmle.contracts.tasks.kinds.Task, family: str, evaluation: scmle.contracts.capabilities.axes.Evaluation, uncertainty: scmle.contracts.capabilities.axes.Uncertainty, fairness: scmle.contracts.capabilities.axes.Fairness, explainability: scmle.contracts.capabilities.axes.Explainability, inference: scmle.contracts.capabilities.axes.Inference) -> None"
+ },
+ "DEFAULT_MODEL_FAMILY_DECLARATIONS": {
+  "kind": "tuple"
+ },
+ "Declaration": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "family",
+   "status",
+   "modalities",
+   "extras",
+   "resources",
+   "modes",
+   "links",
+   "limitations"
+  ],
+  "kind": "class",
+  "members": {
+   "accommodates": {
+    "kind": "method",
+    "signature": "(self, modality: scmle.contracts.capabilities.axes.Modality) -> bool"
+   },
+   "extras": {
+    "kind": "member_descriptor"
+   },
+   "family": {
+    "kind": "member_descriptor"
+   },
+   "limitations": {
+    "kind": "member_descriptor"
+   },
+   "links": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "modalities": {
+    "kind": "member_descriptor"
+   },
+   "modes": {
+    "kind": "member_descriptor"
+   },
+   "resources": {
+    "kind": "member_descriptor"
+   },
+   "status": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   }
+  },
+  "signature": "(family: str, status: scmle.contracts.capabilities.axes.Status, modalities: tuple[scmle.contracts.capabilities.axes.Modality, ...], extras: tuple[str, ...], resources: 'Resources', modes: tuple[str, ...], links: tuple[str, ...] = (), limitations: tuple[str, ...] = ()) -> None"
+ },
+ "Environment": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "extras",
+   "cores",
+   "memory",
+   "disk",
+   "available",
+   "online"
+  ],
+  "kind": "class",
+  "members": {
+   "available": {
+    "kind": "member_descriptor"
+   },
+   "cores": {
+    "kind": "member_descriptor"
+   },
+   "disk": {
+    "kind": "member_descriptor"
+   },
+   "extras": {
+    "kind": "member_descriptor"
+   },
+   "memory": {
+    "kind": "member_descriptor"
+   },
+   "online": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(extras: frozenset[str] = frozenset(), cores: int | None = None, memory: float | None = None, disk: float | None = None, available: bool | None = None, online: bool | None = None) -> None"
+ },
+ "RESOURCES": {
+  "kind": "Migration"
+ },
+ "Reason": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "code",
+   "message",
+   "expected",
+   "observed"
+  ],
+  "kind": "class",
+  "members": {
+   "code": {
+    "kind": "member_descriptor"
+   },
+   "expected": {
+    "kind": "member_descriptor"
+   },
+   "message": {
+    "kind": "member_descriptor"
+   },
+   "observed": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   }
+  },
+  "signature": "(code: str, message: str, expected: object | None = None, observed: object | None = None) -> None"
+ },
+ "Resources": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "cores",
+   "memory",
+   "disk",
+   "required",
+   "network",
+   "rows",
+   "notes"
+  ],
+  "kind": "class",
+  "members": {
+   "cores": {
+    "kind": "member_descriptor"
+   },
+   "disk": {
+    "kind": "member_descriptor"
+   },
+   "memory": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "network": {
+    "kind": "member_descriptor"
+   },
+   "notes": {
+    "kind": "member_descriptor"
+   },
+   "required": {
+    "kind": "member_descriptor"
+   },
+   "rows": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   }
+  },
+  "signature": "(cores: int = 1, memory: float = 1.0, disk: float = 0.0, required: bool = False, network: bool = False, rows: int | None = None, notes: tuple[str, ...] = ()) -> None"
+ },
+ "TYPE_CHECKING": {
+  "kind": "constant",
+  "value": false
+ },
+ "UnsupportedError": {
+  "bases": [
+   "scmle.contracts.errors.ConfigError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "capability"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ }
+}

@@ -1,0 +1,222 @@
+{
+ "Clearance": {
+  "bases": [
+   "scmle.contracts.explanations.Contract",
+   "scmle.contracts.records.Spelled"
+  ],
+  "fields": [
+   "decision",
+   "reason",
+   "redacted"
+  ],
+  "kind": "class",
+  "members": {
+   "former": {
+    "kind": "Migration"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "require": {
+    "kind": "classmethod",
+    "signature": "(cls, value: str) -> str"
+   },
+   "trim": {
+    "kind": "classmethod",
+    "signature": "(cls, value: tuple[str, ...]) -> tuple[str, ...]"
+   }
+  },
+  "signature": "(*, decision: Literal['allowed', 'redacted', 'denied'], reason: str, redacted: tuple[str, ...] = ()) -> None"
+ },
+ "Contract": {
+  "bases": [
+   "scmle.contracts.records.Schema"
+  ],
+  "fields": [],
+  "kind": "class",
+  "members": {
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "() -> None"
+ },
+ "DIGESTS": {
+  "kind": "dict"
+ },
+ "Evidence": {
+  "bases": [
+   "scmle.contracts.explanations.Contract",
+   "scmle.contracts.records.Spelled",
+   "scmle.contracts.records.Record"
+  ],
+  "fields": [
+   "bundle_digest",
+   "caveat",
+   "clearance",
+   "input_fingerprint",
+   "limitations",
+   "lineage",
+   "links",
+   "method",
+   "model_fingerprint",
+   "output",
+   "schema_version",
+   "snapshot",
+   "software",
+   "stability",
+   "timestamp",
+   "uncertainty"
+  ],
+  "kind": "class",
+  "members": {
+   "anchor": {
+    "kind": "classmethod",
+    "signature": "(cls, value: datetime.datetime) -> datetime.datetime"
+   },
+   "canonize": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
+   "caution": {
+    "kind": "classmethod",
+    "signature": "(cls, value: str) -> str"
+   },
+   "identify": {
+    "kind": "classmethod",
+    "signature": "(cls, value: str, info: Any) -> str"
+   },
+   "linked": {
+    "kind": "classmethod",
+    "signature": "(cls, value: tuple[scmle.contracts.explanations.Link, ...]) -> tuple[scmle.contracts.explanations.Link, ...]"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "normalise": {
+    "kind": "classmethod",
+    "signature": "(cls, value: Any, info: Any) -> object"
+   },
+   "qualify": {
+    "kind": "classmethod",
+    "signature": "(cls, value: tuple[str, ...]) -> tuple[str, ...]"
+   },
+   "require": {
+    "kind": "classmethod",
+    "signature": "(cls, value: dict[str, object], info: Any) -> dict[str, object]"
+   },
+   "spelling": {
+    "kind": "Migration"
+   }
+  },
+  "signature": "(*, schema_version: Annotated[int, Ge(ge=1)] = 1, model_fingerprint: str, bundle_digest: str, input_fingerprint: str, snapshot: scmle.contracts.explanations.Snapshot, lineage: scmle.contracts.explanations.Lineage, method: scmle.contracts.explanations.Method, output: Any, timestamp: datetime.datetime, software: str, uncertainty: dict[str, typing.Any], stability: dict[str, typing.Any], limitations: tuple[str, ...], caveat: str, clearance: scmle.contracts.explanations.Clearance, links: tuple[scmle.contracts.explanations.Link, ...]) -> None"
+ },
+ "Lineage": {
+  "bases": [
+   "scmle.contracts.explanations.Contract"
+  ],
+  "fields": [
+   "fingerprint",
+   "version"
+  ],
+  "kind": "class",
+  "members": {
+   "model_config": {
+    "kind": "dict"
+   },
+   "require": {
+    "kind": "classmethod",
+    "signature": "(cls, value: str) -> str"
+   }
+  },
+  "signature": "(*, version: Annotated[int, Ge(ge=1)], fingerprint: str) -> None"
+ },
+ "Link": {
+  "bases": [
+   "scmle.contracts.explanations.Contract"
+  ],
+  "fields": [
+   "digest",
+   "relation",
+   "uri"
+  ],
+  "kind": "class",
+  "members": {
+   "assay": {
+    "kind": "classmethod",
+    "signature": "(cls, value: str | None) -> str | None"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "sanitize": {
+    "kind": "classmethod",
+    "signature": "(cls, value: str, info: Any) -> str"
+   },
+   "screen": {
+    "kind": "classmethod",
+    "signature": "(cls, value: str) -> str"
+   }
+  },
+  "signature": "(*, relation: str, uri: str, digest: str | None = None) -> None"
+ },
+ "Method": {
+  "bases": [
+   "scmle.contracts.explanations.Contract"
+  ],
+  "fields": [
+   "name",
+   "parameters"
+  ],
+  "kind": "class",
+  "members": {
+   "model_config": {
+    "kind": "dict"
+   },
+   "normalise": {
+    "kind": "classmethod",
+    "signature": "(cls, value: Any) -> dict[str, object]"
+   },
+   "require": {
+    "kind": "classmethod",
+    "signature": "(cls, value: str) -> str"
+   }
+  },
+  "signature": "(*, name: str, parameters: dict[str, typing.Any]) -> None"
+ },
+ "RENAMES": {
+  "kind": "dict"
+ },
+ "Snapshot": {
+  "bases": [
+   "scmle.contracts.explanations.Contract"
+  ],
+  "fields": [
+   "digest",
+   "identifier",
+   "version"
+  ],
+  "kind": "class",
+  "members": {
+   "identify": {
+    "kind": "classmethod",
+    "signature": "(cls, value: str, info: Any) -> str"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, identifier: str, version: str, digest: str) -> None"
+ },
+ "require": {
+  "kind": "function",
+  "signature": "(value: str, field_name: str) -> str"
+ },
+ "sanitise": {
+  "kind": "function",
+  "signature": "(value: Any, field_name: str = 'value') -> object"
+ }
+}

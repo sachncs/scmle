@@ -1,0 +1,126 @@
+{
+ "Constant": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any, group: Any = None) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "()"
+ },
+ "Library": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self) -> Any"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any, group: Any = None) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(library: str = 'lightgbm', learning_rate: float = 0.1, max_leaves: int = 31, random_state: int = 0) -> None"
+ },
+ "PAIRS": {
+  "kind": "constant",
+  "value": 50000
+ },
+ "Pairwise": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "couple": {
+    "kind": "method",
+    "signature": "(self, grades: numpy.ndarray, group: Any) -> tuple[numpy.ndarray, numpy.ndarray]"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any, group: Any = None) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(penalty: float = 1.0, pairs: int = 50000, random_state: int = 0) -> None"
+ },
+ "Scorer": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any, group: Any = None) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(regressor: sklearn.base.BaseEstimator | None = None) -> None"
+ },
+ "sizes": {
+  "kind": "function",
+  "signature": "(group: Any, rows: int) -> numpy.ndarray"
+ }
+}

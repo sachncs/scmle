@@ -1,0 +1,113 @@
+{
+ "adopt": {
+  "classes": [
+   0,
+   1
+  ],
+  "count": 2,
+  "features": 2,
+  "outputs": 1
+ },
+ "classify": {
+  "params": {
+   "ccp_alpha": 0.0,
+   "class_weight": null,
+   "criterion": "gini",
+   "max_depth": 2,
+   "max_features": null,
+   "max_leaf_nodes": null,
+   "min_impurity_decrease": 0.0,
+   "min_samples_leaf": 1,
+   "min_samples_split": 2,
+   "min_weight_fraction_leaf": 0.0,
+   "monotonic_cst": null,
+   "random_state": 0,
+   "splitter": "best"
+  },
+  "proba": [
+   [
+    0.416666666667,
+    0.583333333333
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.0,
+    1.0
+   ],
+   [
+    0.416666666667,
+    0.583333333333
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ]
+ },
+ "reshape": {
+  "classes": [
+   2
+  ],
+  "impurity": [
+   0.48875,
+   0.0997229916898,
+   0.5,
+   0.0,
+   0.362811791383,
+   0.486111111111,
+   0.0
+  ],
+  "shape": [
+   7,
+   1,
+   2
+  ],
+  "values": [
+   [
+    [
+     0.575,
+     0.425
+    ]
+   ],
+   [
+    [
+     0.947368421053,
+     0.0526315789474
+    ]
+   ],
+   [
+    [
+     0.5,
+     0.5
+    ]
+   ],
+   [
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   [
+    [
+     0.238095238095,
+     0.761904761905
+    ]
+   ],
+   [
+    [
+     0.416666666667,
+     0.583333333333
+    ]
+   ],
+   [
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  ]
+ }
+}

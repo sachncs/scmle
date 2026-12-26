@@ -1,0 +1,68 @@
+{
+ "pending": [],
+ "preimage": {
+  "records": [
+   {
+    "artifact": {
+     "digest": "sha256:a",
+     "path": "a.json"
+    },
+    "claim": "accuracy above floor",
+    "command": "uv run pytest tests",
+    "criterion": "accuracy",
+    "decision": "accepted",
+    "inputs": {
+     "run": "sha256:run"
+    },
+    "limitations": [
+     "synthetic data"
+    ],
+    "observed": "2026-10-20T12:00:00+00:00",
+    "result": "pass",
+    "reviewer": "ci",
+    "scope": {
+     "modality": "tabular"
+    }
+   }
+  ],
+  "schema_version": 2
+ },
+ "ready": true,
+ "record": {
+  "records": [
+   {
+    "artifact": {
+     "digest": "sha256:a",
+     "path": "a.json"
+    },
+    "claim": "accuracy above floor",
+    "command": "uv run pytest tests",
+    "criterion": "accuracy",
+    "decision": "accepted",
+    "inputs": {
+     "run": "sha256:run"
+    },
+    "limitations": [
+     "synthetic data"
+    ],
+    "observed": "2026-10-20T12:00:00+00:00",
+    "result": "pass",
+    "reviewer": "ci",
+    "scope": {
+     "modality": "tabular"
+    }
+   }
+  ],
+  "schema_version": 2,
+  "signature": {
+   "algorithm": "hmac-sha256",
+   "value": "3ee2136cc4f1f8f1b4ff3e926f6f3d9a33b975caedb5716fb5f51a964bed2a56"
+  }
+ },
+ "signature": "3ee2136cc4f1f8f1b4ff3e926f6f3d9a33b975caedb5716fb5f51a964bed2a56",
+ "tampered": false,
+ "verify": [
+  true,
+  false
+ ]
+}

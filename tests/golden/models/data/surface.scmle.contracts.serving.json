@@ -1,0 +1,114 @@
+{
+ "ERROR_JSON_SCHEMA": {
+  "kind": "dict"
+ },
+ "Inquiry": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "records",
+   "schema_version",
+   "schema"
+  ],
+  "kind": "class",
+  "members": {
+   "records": {
+    "kind": "member_descriptor"
+   },
+   "schema": {
+    "kind": "member_descriptor"
+   },
+   "schema_version": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(records: list[dict[str, typing.Any]], schema_version: str = '1', schema: str | None = None) -> None"
+ },
+ "MismatchError": {
+  "bases": [
+   "scmle.contracts.errors.ScmleError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "schema_change"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "NULL_POLICIES": {
+  "kind": "tuple",
+  "value": [
+   "impute",
+   "reject"
+  ]
+ },
+ "PREDICT_PATHS": {
+  "kind": "tuple",
+  "value": [
+   "/predict",
+   "/v1/predict"
+  ]
+ },
+ "PolicyError": {
+  "bases": [
+   "scmle.contracts.errors.DataError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "data_policy"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "REQUEST_JSON_SCHEMA": {
+  "kind": "dict"
+ },
+ "RESPONSE_JSON_SCHEMA": {
+  "kind": "dict"
+ },
+ "RESPONSE_KEYS": {
+  "kind": "tuple",
+  "value": [
+   "schema_version",
+   "request_id",
+   "model_version",
+   "artifact_digest",
+   "schema_digest",
+   "record_count",
+   "predictions",
+   "schema_valid",
+   "diagnostics",
+   "rows"
+  ]
+ },
+ "SCHEMA_VERSION": {
+  "kind": "constant",
+  "value": "1"
+ },
+ "SUPPORTED_VERSIONS": {
+  "kind": "tuple",
+  "value": [
+   "1"
+  ]
+ },
+ "UNSEEN_POLICIES": {
+  "kind": "tuple",
+  "value": [
+   "report",
+   "reject"
+  ]
+ },
+ "digest": {
+  "kind": "function",
+  "signature": "(schema: collections.abc.Mapping[str, typing.Any]) -> str"
+ },
+ "parse": {
+  "kind": "function",
+  "signature": "(payload: object, max_records: int) -> scmle.contracts.serving.Inquiry"
+ }
+}

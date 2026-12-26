@@ -1,0 +1,225 @@
+{
+ "anchor": {
+  "calibration": {
+   "maximum_error": 0.05,
+   "method": "reliability_curve",
+   "required": true
+  },
+  "explanations": {
+   "availability": "global",
+   "fidelity_threshold": null,
+   "require_fidelity": false,
+   "require_stability": true,
+   "required_evidence": [
+    "explanation.json"
+   ],
+   "required_methods": [
+    "permutation_importance"
+   ],
+   "stability_threshold": 0.8
+  },
+  "fairness": {
+   "method": "group_report",
+   "metrics": [
+    "demographic_parity_difference"
+   ],
+   "sensitive_columns": [
+    "sex"
+   ]
+  },
+  "metrics": [
+   {
+    "custom": false,
+    "direction": "maximize",
+    "evidence": [],
+    "name": "roc_auc",
+    "required": true
+   },
+   {
+    "custom": false,
+    "direction": "minimize",
+    "evidence": [],
+    "name": "log_loss",
+    "required": false
+   },
+   {
+    "custom": true,
+    "direction": "minimize",
+    "evidence": [
+     "cost-model.json"
+    ],
+    "name": "business_cost",
+    "required": false
+   }
+  ],
+  "primary_metric": "roc_auc",
+  "release": {
+   "diagnostic_gates": [
+    {
+     "action": "block",
+     "decisive": true,
+     "name": "metric_uncertainty",
+     "required_evidence": [
+      "bootstrap-ci.json"
+     ]
+    },
+    {
+     "action": "warn",
+     "decisive": false,
+     "name": "robustness",
+     "required_evidence": [
+      "robustness.json"
+     ]
+    }
+   ],
+   "fairness_gates": [
+    {
+     "maximum": 0.1,
+     "metric": "demographic_parity_difference",
+     "minimum": null,
+     "required_evidence": [
+      "fairness.json"
+     ]
+    }
+   ],
+   "metric_gates": [
+    {
+     "direction": "maximize",
+     "metric": "roc_auc",
+     "threshold": 0.75
+    }
+   ],
+   "required_evidence": [
+    "run-manifest.json",
+    "test-metrics.json"
+   ]
+  },
+  "schema_version": 1,
+  "small_groups": {
+   "blocking_threshold": 10,
+   "warning_threshold": 30
+  },
+  "task": "binary_classification",
+  "uncertainty": {
+   "confidence_level": 0.95,
+   "coverage_target": 0.9,
+   "method": "conformal",
+   "minimum_rows": 100,
+   "required": true
+  }
+ },
+ "current": {
+  "calibration": {
+   "error": 0.05,
+   "method": "reliability_curve",
+   "required": true
+  },
+  "explanations": {
+   "availability": "global",
+   "evidence": [
+    "explanation.json"
+   ],
+   "fidelity": {
+    "required": false,
+    "threshold": null
+   },
+   "methods": [
+    "permutation_importance"
+   ],
+   "stability": {
+    "required": true,
+    "threshold": 0.8
+   }
+  },
+  "fairness": {
+   "method": "group_report",
+   "metrics": [
+    "demographic_parity_difference"
+   ],
+   "sensitive": [
+    "sex"
+   ]
+  },
+  "metric": "roc_auc",
+  "metrics": [
+   {
+    "custom": false,
+    "direction": "maximize",
+    "evidence": [],
+    "name": "roc_auc",
+    "required": true
+   },
+   {
+    "custom": false,
+    "direction": "minimize",
+    "evidence": [],
+    "name": "log_loss",
+    "required": false
+   },
+   {
+    "custom": true,
+    "direction": "minimize",
+    "evidence": [
+     "cost-model.json"
+    ],
+    "name": "business_cost",
+    "required": false
+   }
+  ],
+  "release": {
+   "diagnostics": [
+    {
+     "action": "block",
+     "decisive": true,
+     "evidence": [
+      "bootstrap-ci.json"
+     ],
+     "name": "metric_uncertainty"
+    },
+    {
+     "action": "warn",
+     "decisive": false,
+     "evidence": [
+      "robustness.json"
+     ],
+     "name": "robustness"
+    }
+   ],
+   "evidence": [
+    "run-manifest.json",
+    "test-metrics.json"
+   ],
+   "fairness": [
+    {
+     "evidence": [
+      "fairness.json"
+     ],
+     "maximum": 0.1,
+     "metric": "demographic_parity_difference",
+     "minimum": null
+    }
+   ],
+   "metrics": [
+    {
+     "direction": "maximize",
+     "metric": "roc_auc",
+     "threshold": 0.75
+    }
+   ]
+  },
+  "schema_version": 2,
+  "small": {
+   "blocking": 10,
+   "warning": 30
+  },
+  "task": "binary_classification",
+  "uncertainty": {
+   "confidence": 0.95,
+   "coverage": 0.9,
+   "method": "conformal",
+   "required": true,
+   "rows": 100
+  }
+ },
+ "same": true
+}

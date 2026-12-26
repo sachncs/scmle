@@ -1,0 +1,61 @@
+{
+ "STANDARD_TASKS": {
+  "kind": "frozenset",
+  "value": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "Task": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "BINARY": {
+    "kind": "member",
+    "value": "binary_classification"
+   },
+   "FORECAST": {
+    "kind": "member",
+    "value": "forecast"
+   },
+   "MULTICLASS": {
+    "kind": "member",
+    "value": "multiclass_classification"
+   },
+   "MULTILABEL": {
+    "kind": "member",
+    "value": "multilabel"
+   },
+   "MULTIOUTPUT": {
+    "kind": "member",
+    "value": "multioutput"
+   },
+   "ORDINAL": {
+    "kind": "member",
+    "value": "ordinal"
+   },
+   "RANKING": {
+    "kind": "member",
+    "value": "ranking"
+   },
+   "REGRESSION": {
+    "kind": "member",
+    "value": "regression"
+   },
+   "SURVIVAL": {
+    "kind": "member",
+    "value": "survival"
+   },
+   "UPLIFT": {
+    "kind": "member",
+    "value": "uplift"
+   },
+   "classification": {
+    "kind": "property"
+   }
+  }
+ }
+}

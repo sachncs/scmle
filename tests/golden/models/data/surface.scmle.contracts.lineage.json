@@ -1,0 +1,191 @@
+{
+ "Edge": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "source",
+   "target",
+   "relationship"
+  ],
+  "kind": "class",
+  "members": {
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "relationship": {
+    "kind": "member_descriptor"
+   },
+   "source": {
+    "kind": "member_descriptor"
+   },
+   "target": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, str]"
+   }
+  },
+  "signature": "(source: str, target: str, relationship: str) -> None"
+ },
+ "Graph": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "add": {
+    "kind": "method",
+    "signature": "(self, node: scmle.contracts.lineage.Node) -> None"
+   },
+   "anchor": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "canonize": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
+   "connect": {
+    "kind": "method",
+    "signature": "(self, edge: scmle.contracts.lineage.Edge) -> None"
+   },
+   "digest": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "linearise": {
+    "kind": "method",
+    "signature": "(self) -> tuple[str, ...]"
+   },
+   "order": {
+    "kind": "method",
+    "signature": "(self) -> tuple[str, ...]"
+   },
+   "outgoing": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, tuple[str, ...]]"
+   },
+   "reachable": {
+    "kind": "method",
+    "signature": "(self, source_id: str, target_id: str) -> bool"
+   },
+   "schema_version": {
+    "kind": "constant",
+    "value": 2
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "validate": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   }
+  },
+  "signature": "(nodes: collections.abc.Iterable[scmle.contracts.lineage.Node] = ()) -> None"
+ },
+ "Kind": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "BUNDLE": {
+    "kind": "member",
+    "value": "bundle"
+   },
+   "CURATION": {
+    "kind": "member",
+    "value": "curation"
+   },
+   "EVALUATION": {
+    "kind": "member",
+    "value": "evaluation"
+   },
+   "EXPLANATION": {
+    "kind": "member",
+    "value": "explanation"
+   },
+   "FEATURE_GRAPH": {
+    "kind": "member",
+    "value": "feature_graph"
+   },
+   "INFERENCE": {
+    "kind": "member",
+    "value": "inference"
+   },
+   "MODEL": {
+    "kind": "member",
+    "value": "model"
+   },
+   "PARAMETER_ESTIMATION": {
+    "kind": "member",
+    "value": "parameter_estimation"
+   },
+   "RAW_SOURCE": {
+    "kind": "member",
+    "value": "raw_source"
+   },
+   "SNAPSHOT": {
+    "kind": "member",
+    "value": "snapshot"
+   },
+   "SPLIT": {
+    "kind": "member",
+    "value": "split"
+   }
+  }
+ },
+ "Node": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "identifier",
+   "kind",
+   "digest",
+   "attributes"
+  ],
+  "kind": "class",
+  "members": {
+   "attributes": {
+    "kind": "member_descriptor"
+   },
+   "digest": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "identifier": {
+    "kind": "member_descriptor"
+   },
+   "kind": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(identifier: str, kind: scmle.contracts.lineage.Kind, digest: str, attributes: collections.abc.Mapping[str, str] = <factory>) -> None"
+ },
+ "require": {
+  "kind": "function",
+  "signature": "(value: str, name: str) -> str"
+ }
+}

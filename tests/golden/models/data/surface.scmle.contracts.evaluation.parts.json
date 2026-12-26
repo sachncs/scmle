@@ -1,0 +1,268 @@
+{
+ "Calibration": {
+  "bases": [
+   "scmle.contracts.records.Spelled"
+  ],
+  "fields": [
+   "error",
+   "method",
+   "required"
+  ],
+  "kind": "class",
+  "members": {
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "former": {
+    "kind": "Migration"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, method: scmle.contracts.evaluation.support.Procedure, required: Annotated[bool, Strict(strict=True)] = False, error: Annotated[float, Strict(strict=True), AllowInfNan(allow_inf_nan=False)] | None = None) -> None"
+ },
+ "Declaration": {
+  "bases": [
+   "scmle.contracts.records.Schema"
+  ],
+  "fields": [
+   "custom",
+   "direction",
+   "evidence",
+   "name",
+   "required"
+  ],
+  "kind": "class",
+  "members": {
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, name: str, direction: scmle.contracts.evaluation.support.Orientation, required: Annotated[bool, Strict(strict=True)] = True, custom: Annotated[bool, Strict(strict=True)] = False, evidence: tuple[str, ...] = ()) -> None"
+ },
+ "Equity": {
+  "bases": [
+   "scmle.contracts.records.Spelled"
+  ],
+  "fields": [
+   "evidence",
+   "maximum",
+   "metric",
+   "minimum"
+  ],
+  "kind": "class",
+  "members": {
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "former": {
+    "kind": "Migration"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, metric: str, maximum: Annotated[float, Strict(strict=True), AllowInfNan(allow_inf_nan=False)] | None = None, minimum: Annotated[float, Strict(strict=True), AllowInfNan(allow_inf_nan=False)] | None = None, evidence: tuple[str, ...] = ()) -> None"
+ },
+ "Explanations": {
+  "bases": [
+   "scmle.contracts.records.Spelled"
+  ],
+  "fields": [
+   "availability",
+   "evidence",
+   "fidelity_threshold",
+   "methods",
+   "require_fidelity",
+   "require_stability",
+   "stability_threshold"
+  ],
+  "kind": "class",
+  "members": {
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "former": {
+    "kind": "Migration"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "spelling": {
+    "kind": "Migration"
+   }
+  },
+  "signature": "(*, availability: scmle.contracts.evaluation.support.Explicability, methods: tuple[str, ...] = (), evidence: tuple[str, ...] = (), require_stability: Annotated[bool, Strict(strict=True)] = False, require_fidelity: Annotated[bool, Strict(strict=True)] = False, stability_threshold: Annotated[float, Strict(strict=True), AllowInfNan(allow_inf_nan=False)] | None = None, fidelity_threshold: Annotated[float, Strict(strict=True), AllowInfNan(allow_inf_nan=False)] | None = None) -> None"
+ },
+ "Fairness": {
+  "bases": [
+   "scmle.contracts.records.Spelled"
+  ],
+  "fields": [
+   "method",
+   "metrics",
+   "sensitive"
+  ],
+  "kind": "class",
+  "members": {
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "former": {
+    "kind": "Migration"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, method: scmle.contracts.evaluation.support.Technique, sensitive: tuple[str, ...] = (), metrics: tuple[str, ...] = ()) -> None"
+ },
+ "GROUPS": {
+  "kind": "dict"
+ },
+ "Gates": {
+  "bases": [
+   "scmle.contracts.records.Spelled"
+  ],
+  "fields": [
+   "diagnostics",
+   "evidence",
+   "fairness",
+   "metrics"
+  ],
+  "kind": "class",
+  "members": {
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "former": {
+    "kind": "Migration"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, metrics: tuple[scmle.contracts.evaluation.parts.Hurdle, ...], diagnostics: tuple[scmle.contracts.evaluation.parts.Requirement, ...], fairness: tuple[scmle.contracts.evaluation.parts.Equity, ...] = (), evidence: tuple[str, ...]) -> None"
+ },
+ "Hurdle": {
+  "bases": [
+   "scmle.contracts.records.Schema"
+  ],
+  "fields": [
+   "direction",
+   "metric",
+   "threshold"
+  ],
+  "kind": "class",
+  "members": {
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, metric: str, direction: scmle.contracts.evaluation.support.Orientation, threshold: Annotated[float, Strict(strict=True), AllowInfNan(allow_inf_nan=False)]) -> None"
+ },
+ "Requirement": {
+  "bases": [
+   "scmle.contracts.records.Spelled"
+  ],
+  "fields": [
+   "action",
+   "decisive",
+   "evidence",
+   "name"
+  ],
+  "kind": "class",
+  "members": {
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "former": {
+    "kind": "Migration"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, name: str, action: scmle.contracts.evaluation.support.Remedy, evidence: tuple[str, ...], decisive: Annotated[bool, Strict(strict=True)] = False) -> None"
+ },
+ "Subgroups": {
+  "bases": [
+   "scmle.contracts.records.Spelled"
+  ],
+  "fields": [
+   "blocking",
+   "warning"
+  ],
+  "kind": "class",
+  "members": {
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "former": {
+    "kind": "Migration"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, warning: Annotated[int, Strict(strict=True)], blocking: Annotated[int, Strict(strict=True)] | None = None) -> None"
+ },
+ "Uncertainty": {
+  "bases": [
+   "scmle.contracts.records.Spelled"
+  ],
+  "fields": [
+   "confidence",
+   "coverage",
+   "method",
+   "required",
+   "rows"
+  ],
+  "kind": "class",
+  "members": {
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "former": {
+    "kind": "Migration"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, method: scmle.contracts.evaluation.support.Method, required: Annotated[bool, Strict(strict=True)] = False, confidence: Annotated[float, Strict(strict=True), AllowInfNan(allow_inf_nan=False)] | None = None, coverage: Annotated[float, Strict(strict=True), AllowInfNan(allow_inf_nan=False)] | None = None, rows: Annotated[int, Strict(strict=True)] | None = None) -> None"
+ },
+ "confine": {
+  "kind": "function",
+  "signature": "(value: float, field_name: str) -> None"
+ },
+ "qualify": {
+  "kind": "function",
+  "signature": "(threshold: float, name: str, required: bool, requirement: str) -> None"
+ },
+ "sanitize": {
+  "kind": "function",
+  "signature": "(value: str, field_name: str) -> str"
+ },
+ "vet": {
+  "kind": "function",
+  "signature": "(values: tuple[str, ...], field_name: str) -> tuple[str, ...]"
+ }
+}

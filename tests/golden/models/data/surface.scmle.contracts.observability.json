@@ -1,0 +1,193 @@
+{
+ "Indicator": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "CALIBRATION": {
+    "kind": "member",
+    "value": "calibration"
+   },
+   "COVERAGE": {
+    "kind": "member",
+    "value": "coverage"
+   },
+   "DATA_QUALITY": {
+    "kind": "member",
+    "value": "data_quality"
+   },
+   "DRIFT": {
+    "kind": "member",
+    "value": "drift"
+   },
+   "ERROR": {
+    "kind": "member",
+    "value": "error"
+   },
+   "FAIRNESS": {
+    "kind": "member",
+    "value": "fairness"
+   },
+   "LATENCY": {
+    "kind": "member",
+    "value": "latency"
+   },
+   "MEMORY": {
+    "kind": "member",
+    "value": "memory"
+   },
+   "NOVELTY": {
+    "kind": "member",
+    "value": "novelty"
+   },
+   "THROUGHPUT": {
+    "kind": "member",
+    "value": "throughput"
+   }
+  }
+ },
+ "Inference": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "request",
+   "run",
+   "model_fingerprint",
+   "outcome",
+   "latency",
+   "timestamp",
+   "fingerprint",
+   "category",
+   "fields"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "member_descriptor"
+   },
+   "fields": {
+    "kind": "member_descriptor"
+   },
+   "fingerprint": {
+    "kind": "member_descriptor"
+   },
+   "latency": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "model_fingerprint": {
+    "kind": "member_descriptor"
+   },
+   "outcome": {
+    "kind": "member_descriptor"
+   },
+   "request": {
+    "kind": "member_descriptor"
+   },
+   "run": {
+    "kind": "member_descriptor"
+   },
+   "timestamp": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(request: str, run: str, model_fingerprint: str, outcome: str, latency: float, timestamp: str, fingerprint: str | None = None, category: str | None = None, fields: tuple[str, ...] = ()) -> None"
+ },
+ "Requirements": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "retention",
+   "signals",
+   "fields",
+   "thresholds"
+  ],
+  "kind": "class",
+  "members": {
+   "fields": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "retention": {
+    "kind": "member_descriptor"
+   },
+   "signals": {
+    "kind": "member_descriptor"
+   },
+   "thresholds": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(retention: int, signals: tuple[scmle.contracts.observability.Indicator, ...], fields: tuple[str, ...], thresholds: collections.abc.Mapping[str, float]) -> None"
+ },
+ "Sample": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "name",
+   "kind",
+   "value",
+   "unit",
+   "timestamp",
+   "labels"
+  ],
+  "kind": "class",
+  "members": {
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "kind": {
+    "kind": "member_descriptor"
+   },
+   "labels": {
+    "kind": "member_descriptor"
+   },
+   "name": {
+    "kind": "member_descriptor"
+   },
+   "timestamp": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "unit": {
+    "kind": "member_descriptor"
+   },
+   "value": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(name: str, kind: scmle.contracts.observability.Indicator, value: float, unit: str, timestamp: str, labels: collections.abc.Mapping[str, str] = <factory>) -> None"
+ },
+ "canonize": {
+  "kind": "function",
+  "signature": "(metrics: collections.abc.Sequence[scmle.contracts.observability.Sample], events: collections.abc.Sequence[scmle.contracts.observability.Inference], policy: scmle.contracts.observability.Requirements) -> str"
+ },
+ "require": {
+  "kind": "function",
+  "signature": "(value: str, field_name: str) -> str"
+ },
+ "validate": {
+  "kind": "function",
+  "signature": "(value: str, field_name: str) -> str"
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "CROSS_FITS": {
+  "kind": "constant",
+  "value": 3
+ },
+ "EPSILON": {
+  "kind": "constant",
+  "value": 1e-12
+ },
+ "MIN_ROWS_FOR_HONEST_SCORES": {
+  "kind": "constant",
+  "value": 30
+ },
+ "SCALE_GRID": {
+  "kind": "ndarray"
+ },
+ "Threshold": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "apportion": {
+    "kind": "method",
+    "signature": "(self, scores: numpy.ndarray, scale: float) -> numpy.ndarray"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   },
+   "tune": {
+    "kind": "method",
+    "signature": "(self, scores: numpy.ndarray, ranks: numpy.ndarray) -> float"
+   }
+  },
+  "signature": "(regressor: sklearn.base.BaseEstimator, levels: int | None = None, random_state: int = 0) -> None"
+ }
+}

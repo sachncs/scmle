@@ -1,0 +1,164 @@
+{
+ "COMMON_SPACE": {
+  "kind": "tuple"
+ },
+ "DEEP_LEARNING_ADAPTERS": {
+  "kind": "tuple"
+ },
+ "FT_TRANSFORMER": {
+  "kind": "Network"
+ },
+ "Jepa": {
+  "bases": [
+   "scmle.models.deeplearning.networks.Network"
+  ],
+  "kind": "class",
+  "members": {
+   "assemble": {
+    "kind": "method",
+    "signature": "(self, plan: scmle.contracts.data.profiles.Blueprint, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> sklearn.pipeline.Pipeline"
+   },
+   "boundary": {
+    "kind": "constant",
+    "value": "jepa"
+   },
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> sklearn.pipeline.Pipeline"
+   },
+   "candidate": {
+    "kind": "constant",
+    "value": false
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "contract": {
+    "kind": "Boundary"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "deep_learning"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "torch_jepa"
+   },
+   "objection": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, row_count: int | None = None) -> str | None"
+   },
+   "requires": {
+    "kind": "tuple"
+   },
+   "space": {
+    "kind": "Space"
+   }
+  },
+  "signature": "(*, name: str | None = None, architecture: str | None = None, search_space: scmle.contracts.search.Space | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, capability_family: str | None = None, contract: scmle.models.deeplearning.contracts.Boundary | None = None, auto_candidate: bool | None = None) -> None"
+ },
+ "Keras": {
+  "bases": [
+   "scmle.models.deeplearning.networks.Network"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "keras_mlp"
+   },
+   "requires": {
+    "kind": "tuple"
+   },
+   "space": {
+    "kind": "Space"
+   }
+  },
+  "signature": "(*, name: str | None = None, architecture: str | None = None, search_space: scmle.contracts.search.Space | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, capability_family: str | None = None, contract: scmle.models.deeplearning.contracts.Boundary | None = None, auto_candidate: bool | None = None) -> None"
+ },
+ "MIN_JEPA_ROWS": {
+  "kind": "constant",
+  "value": 16
+ },
+ "MLP": {
+  "kind": "Network"
+ },
+ "Network": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "accelerated": {
+    "kind": "method",
+    "signature": "(self) -> bool"
+   },
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "contract": {
+    "kind": "Boundary"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "deep_learning"
+   },
+   "requires": {
+    "kind": "tuple"
+   }
+  },
+  "signature": "(*, name: str | None = None, architecture: str | None = None, search_space: scmle.contracts.search.Space | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, capability_family: str | None = None, contract: scmle.models.deeplearning.contracts.Boundary | None = None, auto_candidate: bool | None = None) -> None"
+ },
+ "RESIDUAL_MLP": {
+  "kind": "Network"
+ },
+ "ROBUST_MLP": {
+  "kind": "Network"
+ },
+ "TABM": {
+  "kind": "Network"
+ },
+ "Tabpfn": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "accelerated": {
+    "kind": "method",
+    "signature": "(self) -> bool"
+   },
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "foundation"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "tabpfn"
+   },
+   "objection": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, row_count: int | None = None) -> str | None"
+   },
+   "requires": {
+    "kind": "tuple"
+   }
+  },
+  "signature": "()"
+ }
+}

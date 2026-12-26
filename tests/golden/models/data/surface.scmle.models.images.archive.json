@@ -1,0 +1,27 @@
+{
+ "Archive": {
+  "bases": [
+   "scmle.models.images.estimator.Estimator"
+  ],
+  "kind": "class",
+  "members": {
+   "load": {
+    "kind": "classmethod",
+    "signature": "(cls, path: str | pathlib.Path, trusted: bool = False, signing_key: str | bytes | None = None) -> Self"
+   },
+   "save": {
+    "kind": "method",
+    "signature": "(self, path: str | pathlib.Path, signing_key: str | bytes | None = None) -> scmle.models.images.records.Package"
+   }
+  },
+  "signature": "(config: scmle.models.images.Config | None = None) -> None"
+ },
+ "MANIFEST": {
+  "kind": "constant",
+  "value": 2
+ },
+ "digest": {
+  "kind": "function",
+  "signature": "(path: pathlib.Path) -> str"
+ }
+}

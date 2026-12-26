@@ -1,0 +1,101 @@
+{
+ "LIGHTGBM_RANKER": {
+  "kind": "Ranker"
+ },
+ "Linear": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "linear"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "pairwise_linear_ranker"
+   },
+   "space": {
+    "kind": "Space"
+   }
+  },
+  "signature": "()"
+ },
+ "PAIRWISE": {
+  "kind": "Linear"
+ },
+ "Pointwise": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "boosting"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "pointwise_ranker"
+   },
+   "space": {
+    "kind": "Space"
+   }
+  },
+  "signature": "()"
+ },
+ "RANKING": {
+  "kind": "frozenset",
+  "value": [
+   "ranking"
+  ]
+ },
+ "RANKING_ADAPTERS": {
+  "kind": "tuple"
+ },
+ "Ranker": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "boosting"
+   },
+   "library": {
+    "kind": "constant",
+    "value": ""
+   },
+   "space": {
+    "kind": "Space"
+   }
+  },
+  "signature": "(*, name: str | None = None, library: str | None = None, requires: tuple[str, ...] | None = None) -> None"
+ },
+ "XGBOOST_RANKER": {
+  "kind": "Ranker"
+ }
+}

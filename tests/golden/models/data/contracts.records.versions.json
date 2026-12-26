@@ -1,0 +1,90 @@
+{
+ "detect": [
+  {
+   "rest": {
+    "a": 1
+   },
+   "version": 1
+  },
+  {
+   "rest": {
+    "a": 1
+   },
+   "version": 2
+  },
+  {
+   "rest": {
+    "a": 1
+   },
+   "version": 3
+  },
+  {
+   "rest": {
+    "a": 1,
+    "version": 3
+   },
+   "version": 1
+  },
+  {
+   "error": "InputError",
+   "message": "Kind schema version must be an integer"
+  },
+  {
+   "error": "InputError",
+   "message": "Kind schema version must be an integer"
+  },
+  {
+   "error": "InputError",
+   "message": "Kind schema version must be at least 1"
+  }
+ ],
+ "downgrade": [
+  {
+   "old": 1
+  },
+  {
+   "new": 1
+  },
+  {
+   "newest": 1
+  }
+ ],
+ "load": [
+  {
+   "keep": 2,
+   "newest": 1,
+   "schema_version": 3
+  },
+  {
+   "newest": 1,
+   "schema_version": 3
+  },
+  {
+   "newest": 1,
+   "schema_version": 3
+  },
+  {
+   "error": "InputError",
+   "message": "Kind record has schema version 4, newer than this build's 3"
+  },
+  {
+   "error": "InputError",
+   "message": "renaming would overwrite stored keys: ['new']"
+  }
+ ],
+ "load_legacy": {
+  "newest": 1,
+  "schema_version": 3
+ },
+ "upgrade": [
+  {
+   "newest": 1
+  },
+  {
+   "old": 1
+  },
+  {
+   "old": 1
+  }
+ ]
+}

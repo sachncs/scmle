@@ -1,0 +1,235 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 3,
+  "early_stopping": false,
+  "factor": 3.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": true,
+  "probabilities": true,
+  "scale": null,
+  "scaling": false,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "forecast",
+   "multilabel",
+   "multioutput"
+  ]
+ },
+ "class": "scmle.models.multitarget.adapters.Multitarget",
+ "family": "boosting",
+ "fits": {
+  "forecast": {
+   "class": "Panel",
+   "mean": 0.51249999999,
+   "predict": [
+    [
+     0.150828962466,
+     0.279381964676
+    ],
+    [
+     0.427214721199,
+     0.390286369906
+    ],
+    [
+     1.01617170078,
+     0.833208994937
+    ],
+    [
+     0.557216159202,
+     0.658936278247
+    ],
+    [
+     0.494301753002,
+     0.45763492968
+    ],
+    [
+     0.674371944571,
+     0.607073231728
+    ],
+    [
+     0.437757662447,
+     0.581341744283
+    ],
+    [
+     0.57866288534,
+     0.521751261824
+    ],
+    [
+     0.712256704844,
+     0.454345184855
+    ],
+    [
+     0.876682203341,
+     0.446365616735
+    ],
+    [
+     0.511983041155,
+     0.71074567959
+    ],
+    [
+     0.227637142667,
+     0.501403482872
+    ]
+   ]
+  },
+  "multilabel": {
+   "class": "Panel",
+   "mean": 0.525,
+   "predict": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "multioutput": {
+   "class": "Panel",
+   "mean": 0.51249999999,
+   "predict": [
+    [
+     0.150828962466,
+     0.279381964676
+    ],
+    [
+     0.427214721199,
+     0.390286369906
+    ],
+    [
+     1.01617170078,
+     0.833208994937
+    ],
+    [
+     0.557216159202,
+     0.658936278247
+    ],
+    [
+     0.494301753002,
+     0.45763492968
+    ],
+    [
+     0.674371944571,
+     0.607073231728
+    ],
+    [
+     0.437757662447,
+     0.581341744283
+    ],
+    [
+     0.57866288534,
+     0.521751261824
+    ],
+    [
+     0.712256704844,
+     0.454345184855
+    ],
+    [
+     0.876682203341,
+     0.446365616735
+    ],
+    [
+     0.511983041155,
+     0.71074567959
+    ],
+    [
+     0.227637142667,
+     0.501403482872
+    ]
+   ]
+  }
+ },
+ "large": {
+  "forecast": null,
+  "multilabel": null,
+  "multioutput": null
+ },
+ "name": "multi_hist_gradient_boosting",
+ "nominals": {},
+ "objections": {
+  "binary_classification": "does not support binary_classification",
+  "forecast": null,
+  "multiclass_classification": "does not support multiclass_classification",
+  "multilabel": null,
+  "multioutput": null,
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": "does not support regression",
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "learning_rate": 0.196855319156,
+  "max_leaf_nodes": 56
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 0.3,
+    "log": true,
+    "low": 0.02,
+    "name": "learning_rate"
+   },
+   {
+    "high": 64,
+    "log": false,
+    "low": 8,
+    "name": "max_leaf_nodes"
+   }
+  ]
+ }
+}

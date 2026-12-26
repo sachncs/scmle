@@ -1,0 +1,391 @@
+{
+ "Candidates": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "experimental",
+   "families",
+   "models"
+  ],
+  "kind": "class",
+  "members": {
+   "former": {
+    "kind": "dict"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "spelling": {
+    "kind": "Migration"
+   },
+   "vocabulary": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, models: list[str] = <factory>, families: list[str] = <factory>, experimental: list[str] = <factory>) -> None"
+ },
+ "Dataset": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "action",
+   "baseline",
+   "calendar",
+   "comparator",
+   "confidence",
+   "cutoff",
+   "delays",
+   "draft",
+   "embedder",
+   "encoding",
+   "event",
+   "excluded",
+   "group",
+   "horizon",
+   "identifiers",
+   "ingest",
+   "known",
+   "lags",
+   "memory",
+   "modality",
+   "monotonic",
+   "order",
+   "period",
+   "propensity",
+   "query",
+   "reference",
+   "sensitive",
+   "target",
+   "targets",
+   "temporal",
+   "time",
+   "training",
+   "treatment",
+   "unavailable",
+   "unlabeled",
+   "uri",
+   "value",
+   "weight",
+   "windows"
+  ],
+  "kind": "class",
+  "members": {
+   "former": {
+    "kind": "dict"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "moment": {
+    "kind": "classmethod",
+    "signature": "(cls, value: str | None) -> str | None"
+   },
+   "spelling": {
+    "kind": "Migration"
+   },
+   "vocabulary": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, uri: str, target: str, modality: Literal['tabular', 'text', 'document', 'image', 'audio', 'video', 'graph', 'geospatial', 'raster'] = 'tabular', identifiers: list[str] = <factory>, group: str | None = None, time: str | None = None, cutoff: str | None = None, known: dict[str, typing.Literal['prediction', 'outcome']] = <factory>, temporal: bool = False, excluded: list[str] = <factory>, unavailable: list[str] = <factory>, delays: dict[str, int] = <factory>, sensitive: list[str] = <factory>, monotonic: dict[str, int] = <factory>, weight: str | None = None, event: str | None = None, memory: Annotated[float | None, Gt(gt=0)] = None, training: Literal['sample', 'stream'] = 'sample', treatment: str | None = None, horizon: Annotated[int | None, Ge(ge=1)] = None, value: str | None = None, period: Annotated[int | None, Ge(ge=2)] = None, lags: list[int] = <factory>, windows: list[int] = <factory>, calendar: list[str] = <factory>, targets: list[str] = <factory>, encoding: Literal['tfidf', 'embedding'] = 'tfidf', embedder: str = 'sentence-transformers/all-MiniLM-L6-v2', query: str | None = None, order: list[str | int] = <factory>, reference: str | None = None, unlabeled: Literal['block', 'ignore', 'pseudo_label'] = 'block', confidence: Annotated[float, Gt(gt=0.5), Lt(lt=1.0)] = 0.9, baseline: str | None = None, comparator: Literal['frozen_rule', 'selected_model'] = 'frozen_rule', draft: str | None = None, propensity: str | None = None, action: str | None = None, ingest: str | None = None) -> None"
+ },
+ "Parity": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "column",
+   "cost",
+   "criterion",
+   "mitigation",
+   "reduction",
+   "trigger"
+  ],
+  "kind": "class",
+  "members": {
+   "former": {
+    "kind": "dict"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "spelling": {
+    "kind": "Migration"
+   },
+   "vocabulary": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, mitigation: Literal['none', 'group_thresholds', 'reweighing'] = 'none', criterion: Literal['demographic_parity', 'equal_opportunity'] = 'demographic_parity', column: str | None = None, trigger: Annotated[float, Ge(ge=0), Lt(lt=1)] = 0.05, reduction: Annotated[float, Gt(gt=0.0), Le(le=1.0)] = 0.5, cost: Annotated[float, Ge(ge=0), Lt(lt=1)] = 0.03) -> None"
+ },
+ "Problem": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "criteria",
+   "decision",
+   "population"
+  ],
+  "kind": "class",
+  "members": {
+   "former": {
+    "kind": "dict"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "spelling": {
+    "kind": "Migration"
+   },
+   "vocabulary": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, decision: str = '', population: str = '', criteria: dict[str, float] = <factory>) -> None"
+ },
+ "Resources": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "budget",
+   "cluster",
+   "cpu",
+   "enforcement",
+   "executor",
+   "gpu",
+   "memory",
+   "workers"
+  ],
+  "kind": "class",
+  "members": {
+   "former": {
+    "kind": "dict"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "spelling": {
+    "kind": "Migration"
+   },
+   "vocabulary": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, budget: Annotated[int, Gt(gt=0)] = 1800, memory: Annotated[float, Gt(gt=0)] = 8.0, cpu: Annotated[int | None, Ge(ge=1)] = None, workers: Annotated[int, Ge(ge=1)] = 1, executor: Literal['process', 'ray'] = 'process', cluster: str | None = None, gpu: Literal['auto', 'disabled', 'required'] = 'auto', enforcement: Literal['hard', 'cooperative'] = 'hard') -> None"
+ },
+ "Search": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "configurations",
+   "discard",
+   "eta",
+   "leaders",
+   "optimizer",
+   "pruning"
+  ],
+  "kind": "class",
+  "members": {
+   "former": {
+    "kind": "dict"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "spelling": {
+    "kind": "Migration"
+   },
+   "vocabulary": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, leaders: Annotated[int, Ge(ge=0)] = 2, configurations: Annotated[int, Ge(ge=1)] = 6, optimizer: Literal['random', 'grid', 'optuna'] = 'random', discard: Annotated[float, Ge(ge=0), Lt(lt=1)] = 0.5, pruning: Literal['halving', 'hyperband'] = 'halving', eta: Annotated[int, Ge(ge=2)] = 3) -> None"
+ },
+ "Section": {
+  "bases": [
+   "scmle.contracts.records.Spelled"
+  ],
+  "fields": [],
+  "kind": "class",
+  "members": {
+   "former": {
+    "kind": "dict"
+   },
+   "migrate": {
+    "kind": "classmethod",
+    "signature": "(cls, raw: Any) -> Any"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "retired": {
+    "kind": "dict"
+   },
+   "vocabulary": {
+    "kind": "dict"
+   }
+  },
+  "signature": "() -> None"
+ },
+ "Selection": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "credibility",
+   "depth",
+   "headroom",
+   "latency",
+   "maximize",
+   "nested",
+   "pareto",
+   "repeats",
+   "replicates",
+   "rope",
+   "size",
+   "slack",
+   "tiebreaker",
+   "tolerance",
+   "uncertainty",
+   "weighted"
+  ],
+  "kind": "class",
+  "members": {
+   "former": {
+    "kind": "dict"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "spelling": {
+    "kind": "Migration"
+   },
+   "vocabulary": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, maximize: str | None = None, size: Annotated[float | None, Gt(gt=0)] = None, latency: Annotated[float | None, Gt(gt=0)] = None, headroom: Annotated[float, Ge(ge=1.0)] = 1.0, depth: Annotated[int, Ge(ge=1)] = 10, tiebreaker: Literal['simpler_model', 'lower_variance'] = 'simpler_model', tolerance: Annotated[float, Ge(ge=0)] = 0.0, uncertainty: Literal['none', 'one_standard_error', 'bayesian'] = 'none', credibility: Annotated[float, Gt(gt=0.5), Lt(lt=1.0)] = 0.95, rope: Annotated[float, Ge(ge=0)] = 0.0, weighted: bool = True, nested: bool = False, replicates: Annotated[int, Ge(ge=0)] = 0, repeats: Annotated[int, Ge(ge=0)] = 0, pareto: bool = False, slack: Annotated[float, Ge(ge=0)] = 0.0) -> None"
+ },
+ "Stacking": {
+  "bases": [
+   "scmle.contracts.records.Schema"
+  ],
+  "fields": [
+   "size"
+  ],
+  "kind": "class",
+  "members": {
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, size: Annotated[int, Ge(ge=0)] = 3) -> None"
+ },
+ "Strategies": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "leaders",
+   "names"
+  ],
+  "kind": "class",
+  "members": {
+   "former": {
+    "kind": "dict"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "spelling": {
+    "kind": "Migration"
+   },
+   "vocabulary": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, names: list[str] = <factory>, leaders: Annotated[int, Ge(ge=0)] = 2) -> None"
+ },
+ "TYPE_CHECKING": {
+  "kind": "constant",
+  "value": false
+ },
+ "Threshold": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "alarm",
+   "miss",
+   "objective"
+  ],
+  "kind": "class",
+  "members": {
+   "former": {
+    "kind": "dict"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "spelling": {
+    "kind": "Migration"
+   },
+   "vocabulary": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, objective: Literal['none', 'f1', 'accuracy', 'balanced_accuracy', 'cost'] = 'none', alarm: Annotated[float, Gt(gt=0)] = 1.0, miss: Annotated[float, Gt(gt=0)] = 1.0) -> None"
+ },
+ "Validation": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "embargo",
+   "entities",
+   "folds",
+   "horizon",
+   "seed",
+   "strategy",
+   "test",
+   "window"
+  ],
+  "kind": "class",
+  "members": {
+   "former": {
+    "kind": "dict"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "spelling": {
+    "kind": "Migration"
+   },
+   "vocabulary": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, strategy: Literal['auto', 'stratified', 'stratified_events', 'multilabel_stratified', 'treatment_stratified', 'random', 'group', 'temporal', 'rolling', 'grouped_temporal', 'spatial_block'] = 'auto', test: Annotated[float, Gt(gt=0), Lt(lt=1)] = 0.2, folds: Annotated[int, Ge(ge=2)] = 5, seed: int = 42, embargo: Annotated[int, Ge(ge=0)] = 0, horizon: Annotated[int | None, Ge(ge=1)] = None, window: Annotated[int | None, Ge(ge=1)] = None, entities: Literal['known', 'unseen'] = 'known') -> None"
+ },
+ "normalize": {
+  "kind": "function",
+  "signature": "(kind: type['Section'], raw: Any) -> dict[str, typing.Any]"
+ },
+ "spell": {
+  "kind": "function",
+  "signature": "(vocabulary: collections.abc.Mapping[str, str], former: collections.abc.Mapping[str, str] | None = None) -> scmle.contracts.records.Migration"
+ },
+ "succeed": {
+  "kind": "function",
+  "signature": "(vocabulary: collections.abc.Mapping[str, str], exceptions: collections.abc.Mapping[str, str] | None = None) -> dict[str, str]"
+ },
+ "warn": {
+  "kind": "function",
+  "signature": "(kind: type[pydantic.main.BaseModel], names: collections.abc.Mapping[str, str]) -> None"
+ }
+}

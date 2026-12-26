@@ -1,0 +1,176 @@
+{
+ "Blender": {
+  "bases": [
+   "sklearn.base.BaseEstimator",
+   "abc.ABC"
+  ],
+  "kind": "class",
+  "members": {
+   "blend": {
+    "kind": "method",
+    "signature": "(self, meta: Any) -> numpy.ndarray"
+   },
+   "expand": {
+    "kind": "method",
+    "signature": "(self, stacked: numpy.ndarray) -> numpy.ndarray"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, meta: Any, target: Any) -> Self"
+   },
+   "loss": {
+    "kind": "method",
+    "signature": "(self, blend: numpy.ndarray, truth: numpy.ndarray) -> float"
+   },
+   "outputs": {
+    "kind": "method",
+    "signature": "(self, meta: Any) -> numpy.ndarray"
+   },
+   "prepare": {
+    "kind": "method",
+    "signature": "(self, stacked: numpy.ndarray, target: Any) -> tuple[numpy.ndarray, numpy.ndarray]"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(members: int = 2, rounds: int = 25) -> None"
+ },
+ "Blending": {
+  "bases": [
+   "scmle.models.ensembles.Stacking"
+  ],
+  "kind": "class",
+  "members": {
+   "name": {
+    "kind": "constant",
+    "value": "blending"
+   },
+   "stacker": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, members: int) -> Any"
+   }
+  },
+  "signature": "(registry: scmle.contracts.models.Resolver) -> None"
+ },
+ "ClassifierBlender": {
+  "bases": [
+   "sklearn.base.ClassifierMixin",
+   "scmle.models.ensembles.Blender"
+  ],
+  "kind": "class",
+  "members": {
+   "expand": {
+    "kind": "method",
+    "signature": "(self, stacked: numpy.ndarray) -> numpy.ndarray"
+   },
+   "loss": {
+    "kind": "method",
+    "signature": "(self, blend: numpy.ndarray, truth: numpy.ndarray) -> float"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, meta: Any) -> numpy.ndarray"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, meta: Any) -> numpy.ndarray"
+   },
+   "prepare": {
+    "kind": "method",
+    "signature": "(self, stacked: numpy.ndarray, target: Any) -> tuple[numpy.ndarray, numpy.ndarray]"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(members: int = 2, rounds: int = 25) -> None"
+ },
+ "MIN_MEMBERS": {
+  "kind": "constant",
+  "value": 2
+ },
+ "RegressorBlender": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "scmle.models.ensembles.Blender"
+  ],
+  "kind": "class",
+  "members": {
+   "loss": {
+    "kind": "method",
+    "signature": "(self, blend: numpy.ndarray, truth: numpy.ndarray) -> float"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, meta: Any) -> numpy.ndarray"
+   },
+   "prepare": {
+    "kind": "method",
+    "signature": "(self, stacked: numpy.ndarray, target: Any) -> tuple[numpy.ndarray, numpy.ndarray]"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(members: int = 2, rounds: int = 25) -> None"
+ },
+ "STACK_FOLDS": {
+  "kind": "constant",
+  "value": 3
+ },
+ "Stacking": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "assemble": {
+    "kind": "method",
+    "signature": "(self, plan: scmle.contracts.data.profiles.Blueprint, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator | None"
+   },
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "enlist": {
+    "kind": "staticmethod",
+    "signature": "(params: collections.abc.Mapping[str, Any] | None) -> list[dict[str, typing.Any]]"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "ensemble"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "stacking"
+   },
+   "params": {
+    "kind": "dict"
+   },
+   "stacker": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, members: int) -> Any"
+   }
+  },
+  "signature": "(registry: scmle.contracts.models.Resolver) -> None"
+ }
+}

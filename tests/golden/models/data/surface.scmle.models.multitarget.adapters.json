@@ -1,0 +1,122 @@
+{
+ "Forest": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "tree"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "multi_random_forest"
+   }
+  },
+  "signature": "()"
+ },
+ "Logistic": {
+  "bases": [
+   "scmle.models.multitarget.adapters.Multitarget"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "linear"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "multilabel_logistic"
+   },
+   "space": {
+    "kind": "Space"
+   }
+  },
+  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, search_space: scmle.contracts.search.Space | None = None) -> None"
+ },
+ "MULTI": {
+  "kind": "frozenset",
+  "value": [
+   "forecast",
+   "multilabel",
+   "multioutput"
+  ]
+ },
+ "MULTITARGET_ADAPTERS": {
+  "kind": "tuple"
+ },
+ "MULTI_BOOSTING": {
+  "kind": "Multitarget"
+ },
+ "Multitarget": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "classifier": {
+    "kind": "constant",
+    "value": null
+   },
+   "regressor": {
+    "kind": "constant",
+    "value": null
+   }
+  },
+  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, search_space: scmle.contracts.search.Space | None = None) -> None"
+ },
+ "REGRESSION_LIKE": {
+  "kind": "frozenset",
+  "value": [
+   "forecast",
+   "multioutput"
+  ]
+ },
+ "Ridge": {
+  "bases": [
+   "scmle.models.multitarget.adapters.Multitarget"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "linear"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "multioutput_ridge"
+   },
+   "space": {
+    "kind": "Space"
+   }
+  },
+  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, search_space: scmle.contracts.search.Space | None = None) -> None"
+ }
+}

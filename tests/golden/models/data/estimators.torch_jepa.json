@@ -1,0 +1,130 @@
+{
+ "accelerated": false,
+ "available": false,
+ "boundary": "jepa",
+ "candidate": false,
+ "capabilities": {
+  "categorical": false,
+  "cost": 5,
+  "early_stopping": true,
+  "factor": 8.0,
+  "gpu": true,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": 100000,
+  "scaling": true,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "class": "scmle.models.deeplearning.networks.Jepa",
+ "family": "deep_learning",
+ "large": {
+  "binary_classification": "missing dependency: torch",
+  "multiclass_classification": "missing dependency: torch",
+  "regression": "missing dependency: torch"
+ },
+ "name": "torch_jepa",
+ "nominals": {},
+ "objections": {
+  "binary_classification": "missing dependency: torch",
+  "forecast": "does not support forecast",
+  "multiclass_classification": "missing dependency: torch",
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": "missing dependency: torch",
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [
+  "torch"
+ ],
+ "sample": {
+  "batch_size": 64,
+  "ema_decay": 0.997307779432,
+  "embedding_size": 32,
+  "epochs": 40,
+  "hidden_size": 64,
+  "learning_rate": 0.00686228361958,
+  "mask_probability": 0.164169532363,
+  "variance_weight": 0.171481924141,
+  "weight_decay": 0.00208646745365
+ },
+ "space": {
+  "parameters": [
+   {
+    "choices": [
+     32,
+     64,
+     128
+    ],
+    "name": "hidden_size"
+   },
+   {
+    "choices": [
+     16,
+     32,
+     64
+    ],
+    "name": "embedding_size"
+   },
+   {
+    "high": 0.5,
+    "log": false,
+    "low": 0.15,
+    "name": "mask_probability"
+   },
+   {
+    "high": 0.999,
+    "log": false,
+    "low": 0.95,
+    "name": "ema_decay"
+   },
+   {
+    "high": 0.3,
+    "log": false,
+    "low": 0.05,
+    "name": "variance_weight"
+   },
+   {
+    "high": 0.01,
+    "log": true,
+    "low": 0.0001,
+    "name": "learning_rate"
+   },
+   {
+    "high": 0.01,
+    "log": true,
+    "low": 1e-06,
+    "name": "weight_decay"
+   },
+   {
+    "choices": [
+     20,
+     40,
+     80
+    ],
+    "name": "epochs"
+   },
+   {
+    "choices": [
+     "auto",
+     64,
+     128
+    ],
+    "name": "batch_size"
+   }
+  ]
+ }
+}

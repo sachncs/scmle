@@ -1,0 +1,19 @@
+{
+ "Monitor": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "measure": {
+    "kind": "method",
+    "signature": "(self, report: scmle.data.modalities.document.report.Curation) -> float"
+   },
+   "observe": {
+    "kind": "method",
+    "signature": "(self, observed: scmle.data.modalities.document.dataset.Dataset) -> scmle.models.documents.records.Drift"
+   }
+  },
+  "signature": "(reference: scmle.data.modalities.document.report.Curation, threshold: float = 0.25) -> None"
+ }
+}

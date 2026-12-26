@@ -1,0 +1,172 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 1,
+  "early_stopping": false,
+  "factor": 1.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": null,
+  "scaling": true,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "forecast",
+   "multioutput"
+  ]
+ },
+ "class": "scmle.models.multitarget.adapters.Ridge",
+ "family": "linear",
+ "fits": {
+  "forecast": {
+   "class": "Panel",
+   "mean": 0.5125,
+   "predict": [
+    [
+     0.471368204041,
+     0.508235522444
+    ],
+    [
+     0.485442521555,
+     0.510997745113
+    ],
+    [
+     0.465683946217,
+     0.507883319659
+    ],
+    [
+     0.555492636362,
+     0.527572574617
+    ],
+    [
+     0.547397593013,
+     0.524517034705
+    ],
+    [
+     0.514795800955,
+     0.518676456396
+    ],
+    [
+     0.48006158598,
+     0.512428665988
+    ],
+    [
+     0.439592846233,
+     0.502444138013
+    ],
+    [
+     0.574161851517,
+     0.530368957056
+    ],
+    [
+     0.626675713859,
+     0.541419710621
+    ],
+    [
+     0.586854870651,
+     0.533442057705
+    ],
+    [
+     0.496084054101,
+     0.513771208677
+    ]
+   ]
+  },
+  "multioutput": {
+   "class": "Panel",
+   "mean": 0.5125,
+   "predict": [
+    [
+     0.471368204041,
+     0.508235522444
+    ],
+    [
+     0.485442521555,
+     0.510997745113
+    ],
+    [
+     0.465683946217,
+     0.507883319659
+    ],
+    [
+     0.555492636362,
+     0.527572574617
+    ],
+    [
+     0.547397593013,
+     0.524517034705
+    ],
+    [
+     0.514795800955,
+     0.518676456396
+    ],
+    [
+     0.48006158598,
+     0.512428665988
+    ],
+    [
+     0.439592846233,
+     0.502444138013
+    ],
+    [
+     0.574161851517,
+     0.530368957056
+    ],
+    [
+     0.626675713859,
+     0.541419710621
+    ],
+    [
+     0.586854870651,
+     0.533442057705
+    ],
+    [
+     0.496084054101,
+     0.513771208677
+    ]
+   ]
+  }
+ },
+ "large": {
+  "forecast": null,
+  "multioutput": null
+ },
+ "name": "multioutput_ridge",
+ "nominals": {},
+ "objections": {
+  "binary_classification": "does not support binary_classification",
+  "forecast": null,
+  "multiclass_classification": "does not support multiclass_classification",
+  "multilabel": "does not support multilabel",
+  "multioutput": null,
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": "does not support regression",
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "alpha": 16.67666703
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 100.0,
+    "log": true,
+    "low": 0.001,
+    "name": "alpha"
+   }
+  ]
+ }
+}

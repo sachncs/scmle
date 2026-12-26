@@ -1,0 +1,155 @@
+{
+ "error": [
+  "broken",
+  {
+   "field": "x"
+  }
+ ],
+ "failure": {
+  "causes": [
+   "InputError: inner"
+  ],
+  "dump": {
+   "causes": [
+    "InputError: inner"
+   ],
+   "kind": "DataError",
+   "message": "outer"
+  },
+  "kind": "DataError",
+  "message": "outer",
+  "text": null
+ },
+ "kinds": {
+  "ArtifactError": {
+   "category": "artifact",
+   "mro": [
+    "ArtifactError",
+    "ScmleError",
+    "Exception",
+    "BaseException",
+    "object"
+   ]
+  },
+  "BlockedError": {
+   "category": "blocked",
+   "mro": [
+    "BlockedError",
+    "ScmleError",
+    "Exception",
+    "BaseException",
+    "object"
+   ]
+  },
+  "CancelledError": {
+   "category": "cancelled",
+   "mro": [
+    "CancelledError",
+    "ScmleError",
+    "Exception",
+    "BaseException",
+    "object"
+   ]
+  },
+  "ConfigError": {
+   "category": "config",
+   "mro": [
+    "ConfigError",
+    "ScmleError",
+    "Exception",
+    "BaseException",
+    "object"
+   ]
+  },
+  "DataError": {
+   "category": "data",
+   "mro": [
+    "DataError",
+    "ScmleError",
+    "Exception",
+    "BaseException",
+    "object"
+   ]
+  },
+  "InputError": {
+   "category": "input",
+   "mro": [
+    "InputError",
+    "DataError",
+    "ScmleError",
+    "ValueError",
+    "Exception",
+    "BaseException",
+    "object"
+   ]
+  },
+  "KindError": {
+   "category": "input",
+   "mro": [
+    "KindError",
+    "InputError",
+    "DataError",
+    "ScmleError",
+    "ValueError",
+    "TypeError",
+    "Exception",
+    "BaseException",
+    "object"
+   ]
+  },
+  "LeakageError": {
+   "category": "leakage",
+   "mro": [
+    "LeakageError",
+    "ScmleError",
+    "Exception",
+    "BaseException",
+    "object"
+   ]
+  },
+  "OrderError": {
+   "category": "input",
+   "mro": [
+    "OrderError",
+    "InputError",
+    "DataError",
+    "ScmleError",
+    "ValueError",
+    "RuntimeError",
+    "Exception",
+    "BaseException",
+    "object"
+   ]
+  },
+  "ReliabilityError": {
+   "category": "reliability",
+   "mro": [
+    "ReliabilityError",
+    "ScmleError",
+    "Exception",
+    "BaseException",
+    "object"
+   ]
+  },
+  "SchemaError": {
+   "category": "schema",
+   "mro": [
+    "SchemaError",
+    "DataError",
+    "ScmleError",
+    "Exception",
+    "BaseException",
+    "object"
+   ]
+  },
+  "ScmleError": {
+   "category": "internal",
+   "mro": [
+    "ScmleError",
+    "Exception",
+    "BaseException",
+    "object"
+   ]
+  }
+ }
+}

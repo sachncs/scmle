@@ -1,0 +1,77 @@
+{
+ "AUTO": {
+  "kind": "constant",
+  "value": "auto"
+ },
+ "EXPLODE_FACTOR": {
+  "kind": "constant",
+  "value": 100.0
+ },
+ "EXPLODE_FLOOR": {
+  "kind": "constant",
+  "value": 1000.0
+ },
+ "MAX_BATCH": {
+  "kind": "constant",
+  "value": 512
+ },
+ "MIN_BATCH": {
+  "kind": "constant",
+  "value": 32
+ },
+ "MIN_EPOCHS_FOR_TREND": {
+  "kind": "constant",
+  "value": 3
+ },
+ "Monitor": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "losses",
+   "norms",
+   "clipped",
+   "nonfinite"
+  ],
+  "kind": "class",
+  "members": {
+   "clipped": {
+    "kind": "constant",
+    "value": 0
+   },
+   "nonfinite": {
+    "kind": "constant",
+    "value": false
+   },
+   "report": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "step": {
+    "kind": "method",
+    "signature": "(self, loss: float, norm: float, limit: float | None) -> bool"
+   }
+  },
+  "signature": "(losses: list[float] = <factory>, norms: list[float] = <factory>, clipped: int = 0, nonfinite: bool = False) -> None"
+ },
+ "ROWS_PER_BATCH": {
+  "kind": "constant",
+  "value": 32
+ },
+ "STALL_IMPROVEMENT": {
+  "kind": "constant",
+  "value": 0.01
+ },
+ "VANISH_NORM": {
+  "kind": "constant",
+  "value": 1e-07
+ },
+ "anneal": {
+  "kind": "function",
+  "signature": "(step: int, total_steps: int, base: float, warmup_steps: int, kind: str) -> float"
+ },
+ "batching": {
+  "kind": "function",
+  "signature": "(setting: int | str, rows: int) -> int"
+ }
+}

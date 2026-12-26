@@ -1,0 +1,246 @@
+{
+ "booster": [
+  {
+   "class": "HistGradientBoostingClassifier",
+   "nested": {},
+   "params": {
+    "categorical_features": "from_dtype",
+    "class_weight": null,
+    "early_stopping": "auto",
+    "interaction_cst": null,
+    "l2_regularization": 0.0,
+    "learning_rate": 0.1,
+    "loss": "log_loss",
+    "max_bins": 255,
+    "max_depth": null,
+    "max_features": 1.0,
+    "max_iter": 100,
+    "max_leaf_nodes": 31,
+    "min_samples_leaf": 20,
+    "monotonic_cst": null,
+    "n_iter_no_change": 10,
+    "random_state": 1,
+    "scoring": "loss",
+    "tol": 1e-07,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+   }
+  },
+  {
+   "class": "HistGradientBoostingRegressor",
+   "nested": {},
+   "params": {
+    "categorical_features": "from_dtype",
+    "early_stopping": "auto",
+    "interaction_cst": null,
+    "l2_regularization": 0.0,
+    "learning_rate": 0.1,
+    "loss": "squared_error",
+    "max_bins": 255,
+    "max_depth": null,
+    "max_features": 1.0,
+    "max_iter": 100,
+    "max_leaf_nodes": 31,
+    "min_samples_leaf": 20,
+    "monotonic_cst": null,
+    "n_iter_no_change": 10,
+    "quantile": null,
+    "random_state": 1,
+    "scoring": "loss",
+    "tol": 1e-07,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+   }
+  }
+ ],
+ "expected": [
+  [
+   0.623495543683,
+   0.456001576685,
+   0.824592594928,
+   0.568507232407,
+   0.240433558162
+  ],
+  [
+   0.184828535738,
+   -0.625479414492,
+   -0.374053171841,
+   -1.07743593688,
+   -1.26082922419
+  ],
+  [
+   1.0,
+   1.0,
+   1.0
+  ],
+  [
+   0.0,
+   0.0,
+   0.0
+  ]
+ ],
+ "linear": [
+  {
+   "class": "LogisticRegression",
+   "nested": {},
+   "params": {
+    "C": 1.0,
+    "class_weight": null,
+    "dual": false,
+    "fit_intercept": true,
+    "intercept_scaling": 1,
+    "l1_ratio": 0.0,
+    "max_iter": 1000,
+    "n_jobs": null,
+    "penalty": "deprecated",
+    "random_state": 1,
+    "solver": "lbfgs",
+    "tol": 0.0001,
+    "verbose": 0,
+    "warm_start": false
+   }
+  },
+  {
+   "class": "Ridge",
+   "nested": {},
+   "params": {
+    "alpha": 1.0,
+    "copy_X": true,
+    "fit_intercept": true,
+    "max_iter": null,
+    "positive": false,
+    "random_state": null,
+    "solver": "auto",
+    "tol": 0.0001
+   }
+  }
+ ],
+ "model": [
+  {
+   "class": "LogisticRegression",
+   "nested": {},
+   "params": {
+    "C": 1.0,
+    "class_weight": null,
+    "dual": false,
+    "fit_intercept": true,
+    "intercept_scaling": 1,
+    "l1_ratio": 0.0,
+    "max_iter": 1000,
+    "n_jobs": null,
+    "penalty": "deprecated",
+    "random_state": 2,
+    "solver": "lbfgs",
+    "tol": 0.0001,
+    "verbose": 0,
+    "warm_start": false
+   }
+  },
+  {
+   "class": "HistGradientBoostingClassifier",
+   "nested": {},
+   "params": {
+    "categorical_features": "from_dtype",
+    "class_weight": null,
+    "early_stopping": "auto",
+    "interaction_cst": null,
+    "l2_regularization": 0.0,
+    "learning_rate": 0.1,
+    "loss": "log_loss",
+    "max_bins": 255,
+    "max_depth": null,
+    "max_features": 1.0,
+    "max_iter": 100,
+    "max_leaf_nodes": 31,
+    "min_samples_leaf": 20,
+    "monotonic_cst": null,
+    "n_iter_no_change": 10,
+    "random_state": 2,
+    "scoring": "loss",
+    "tol": 1e-07,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+   }
+  },
+  {
+   "error": "ConfigError",
+   "message": "unknown outcome model kind 'forest'; choose from ['boosting', 'linear']"
+  }
+ ],
+ "split": [
+  [
+   true,
+   false,
+   true,
+   true,
+   false
+  ],
+  [
+   false,
+   true,
+   false,
+   false,
+   true
+  ]
+ ],
+ "split_text": [
+  [
+   true,
+   false,
+   true
+  ],
+  [
+   false,
+   true,
+   false
+  ]
+ ],
+ "train": [
+  {
+   "class": "LogisticRegression",
+   "nested": {},
+   "params": {
+    "C": 1.0,
+    "class_weight": null,
+    "dual": false,
+    "fit_intercept": true,
+    "intercept_scaling": 1,
+    "l1_ratio": 0.0,
+    "max_iter": 1000,
+    "n_jobs": null,
+    "penalty": "deprecated",
+    "random_state": 0,
+    "solver": "lbfgs",
+    "tol": 0.0001,
+    "verbose": 0,
+    "warm_start": false
+   }
+  },
+  {
+   "class": "Ridge",
+   "nested": {},
+   "params": {
+    "alpha": 1.0,
+    "copy_X": true,
+    "fit_intercept": true,
+    "max_iter": null,
+    "positive": false,
+    "random_state": null,
+    "solver": "auto",
+    "tol": 0.0001
+   }
+  },
+  {
+   "class": "DummyClassifier",
+   "nested": {},
+   "params": {
+    "constant": null,
+    "random_state": null,
+    "strategy": "prior"
+   }
+  }
+ ]
+}

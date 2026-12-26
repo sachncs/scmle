@@ -1,0 +1,151 @@
+{
+ "ADDED": {
+  "kind": "dict"
+ },
+ "CONFIG_VERSION": {
+  "kind": "constant",
+  "value": 1
+ },
+ "Config": {
+  "bases": [
+   "scmle.contracts.tasks.sections.Section"
+  ],
+  "fields": [
+   "attestations",
+   "charter",
+   "confirmation",
+   "data",
+   "decision",
+   "derivation",
+   "ensemble",
+   "failure",
+   "fairness",
+   "leakage",
+   "ledger",
+   "metric",
+   "models",
+   "problem",
+   "resources",
+   "search",
+   "selection",
+   "strategies",
+   "task",
+   "validation",
+   "version"
+  ],
+  "kind": "class",
+  "members": {
+   "anchor": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "brief": {
+    "kind": "property"
+   },
+   "budgeted": {
+    "kind": "method",
+    "signature": "(self) -> scmle.contracts.tasks.sections.Search"
+   },
+   "canonize": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "digest": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
+   "effective": {
+    "kind": "method",
+    "signature": "(self) -> scmle.contracts.tasks.sections.Strategies"
+   },
+   "expand": {
+    "kind": "classmethod",
+    "signature": "(cls, values: Any) -> Any"
+   },
+   "former": {
+    "kind": "dict"
+   },
+   "lag": {
+    "kind": "classmethod",
+    "signature": "(cls, values: Any) -> Any"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "primary": {
+    "kind": "property"
+   },
+   "retired": {
+    "kind": "dict"
+   },
+   "vocabulary": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, version: int = 1, data: scmle.contracts.tasks.sections.Dataset, task: Literal['auto', 'classification', 'regression', 'survival', 'ordinal', 'ranking', 'multilabel', 'multioutput', 'forecast', 'uplift', 'binary_classification', 'multiclass_classification'] = 'auto', metric: str | None = None, validation: scmle.contracts.tasks.sections.Validation = <factory>, resources: scmle.contracts.tasks.sections.Resources = <factory>, search: scmle.contracts.tasks.sections.Search = <factory>, strategies: scmle.contracts.tasks.sections.Strategies = <factory>, models: scmle.contracts.tasks.sections.Candidates = <factory>, derivation: scmle.contracts.tasks.graph.Derivation = <factory>, ensemble: scmle.contracts.tasks.sections.Stacking = <factory>, selection: scmle.contracts.tasks.sections.Selection = <factory>, decision: scmle.contracts.tasks.sections.Threshold = <factory>, fairness: scmle.contracts.tasks.sections.Parity = <factory>, problem: scmle.contracts.tasks.sections.Problem = <factory>, leakage: Literal['warn', 'block'] = 'warn', charter: str | None = None, ledger: Literal['e-lond', 'lord++', 'saffron'] = 'e-lond', confirmation: Literal['bh', 'by', 'holm', 'bonferroni'] = 'by', failure: Literal['unconfirmed'] = 'unconfirmed', attestations: str | None = None) -> None"
+ },
+ "FAIRNESS_WEIGHT": {
+  "kind": "constant",
+  "value": "fairness_weight"
+ },
+ "FAST_BUDGET_SECONDS": {
+  "kind": "constant",
+  "value": 300
+ },
+ "FAST_SEARCH_CONFIGS": {
+  "kind": "constant",
+  "value": 3
+ },
+ "FAST_SEARCH_MODELS": {
+  "kind": "constant",
+  "value": 1
+ },
+ "MIN_ORDINAL_LEVELS": {
+  "kind": "constant",
+  "value": 3
+ },
+ "MIN_TARGETS": {
+  "kind": "constant",
+  "value": 2
+ },
+ "TIMED": {
+  "kind": "frozenset",
+  "value": [
+   "grouped_temporal",
+   "rolling",
+   "temporal"
+  ]
+ },
+ "exclusive": {
+  "kind": "function",
+  "signature": "(config: scmle.contracts.tasks.config.Config) -> None"
+ },
+ "ordered": {
+  "kind": "function",
+  "signature": "(config: scmle.contracts.tasks.config.Config) -> None"
+ },
+ "parts": {
+  "kind": "function",
+  "signature": "() -> dict[str, type[scmle.contracts.tasks.sections.Section]]"
+ },
+ "renamed": {
+  "kind": "function",
+  "signature": "() -> dict[str, str]"
+ },
+ "streamed": {
+  "kind": "function",
+  "signature": "(config: scmle.contracts.tasks.config.Config) -> None"
+ },
+ "targeted": {
+  "kind": "function",
+  "signature": "(config: scmle.contracts.tasks.config.Config) -> None"
+ },
+ "validate": {
+  "kind": "function",
+  "signature": "(config: scmle.contracts.tasks.config.Config) -> None"
+ }
+}

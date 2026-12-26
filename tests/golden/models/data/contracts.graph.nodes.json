@@ -1,0 +1,239 @@
+{
+ "derive": {
+  "inputs": [
+   "a"
+  ],
+  "name": "a__lag1",
+  "op": "lag",
+  "params": {
+   "k": 1
+  }
+ },
+ "featurize_default": [
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__lag1",
+   "op": "lag",
+   "params": {
+    "k": 1
+   }
+  },
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__lag2",
+   "op": "lag",
+   "params": {
+    "k": 2
+   }
+  },
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__lag3",
+   "op": "lag",
+   "params": {
+    "k": 3
+   }
+  },
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__lag7",
+   "op": "lag",
+   "params": {
+    "k": 7
+   }
+  },
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__mean3",
+   "op": "rolling_mean",
+   "params": {
+    "window": 3
+   }
+  },
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__std3",
+   "op": "rolling_std",
+   "params": {
+    "window": 3
+   }
+  },
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__mean7",
+   "op": "rolling_mean",
+   "params": {
+    "window": 7
+   }
+  },
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__std7",
+   "op": "rolling_std",
+   "params": {
+    "window": 7
+   }
+  }
+ ],
+ "featurize_full": [
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__lag1",
+   "op": "lag",
+   "params": {
+    "k": 1
+   }
+  },
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__lag2",
+   "op": "lag",
+   "params": {
+    "k": 2
+   }
+  },
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__lag12",
+   "op": "lag",
+   "params": {
+    "k": 12
+   }
+  },
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__mean4",
+   "op": "rolling_mean",
+   "params": {
+    "window": 4
+   }
+  },
+  {
+   "inputs": [
+    "sales"
+   ],
+   "name": "sales__std4",
+   "op": "rolling_std",
+   "params": {
+    "window": 4
+   }
+  },
+  {
+   "inputs": [
+    "when"
+   ],
+   "name": "when__month",
+   "op": "datepart",
+   "params": {
+    "part": "month"
+   }
+  },
+  {
+   "inputs": [
+    "when"
+   ],
+   "name": "when__dayofweek",
+   "op": "datepart",
+   "params": {
+    "part": "dayofweek"
+   }
+  }
+ ],
+ "featurize_period_listed": [
+  {
+   "inputs": [
+    "v"
+   ],
+   "name": "v__lag1",
+   "op": "lag",
+   "params": {
+    "k": 1
+   }
+  },
+  {
+   "inputs": [
+    "v"
+   ],
+   "name": "v__lag2",
+   "op": "lag",
+   "params": {
+    "k": 2
+   }
+  },
+  {
+   "inputs": [
+    "v"
+   ],
+   "name": "v__mean3",
+   "op": "rolling_mean",
+   "params": {
+    "window": 3
+   }
+  },
+  {
+   "inputs": [
+    "v"
+   ],
+   "name": "v__std3",
+   "op": "rolling_std",
+   "params": {
+    "window": 3
+   }
+  },
+  {
+   "inputs": [
+    "v"
+   ],
+   "name": "v__mean7",
+   "op": "rolling_mean",
+   "params": {
+    "window": 7
+   }
+  },
+  {
+   "inputs": [
+    "v"
+   ],
+   "name": "v__std7",
+   "op": "rolling_std",
+   "params": {
+    "window": 7
+   }
+  }
+ ],
+ "horizons": [
+  [],
+  [
+   "sales__h1"
+  ],
+  [
+   "sales__h1",
+   "sales__h2",
+   "sales__h3"
+  ]
+ ]
+}

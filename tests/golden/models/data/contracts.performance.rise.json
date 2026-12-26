@@ -1,0 +1,41 @@
+{
+ "operations": [
+  "ingest",
+  "fit",
+  "package",
+  "load",
+  "inference"
+ ],
+ "rise": [
+  0.5,
+  0.0,
+  0.0,
+  0.0,
+  "inf",
+  0.0
+ ],
+ "weigh": [
+  [
+   1.0,
+   []
+  ],
+  [
+   null,
+   []
+  ],
+  [
+   null,
+   [
+    "missing peak memory observation: fit"
+   ]
+  ],
+  {
+   "error": "StatisticsError",
+   "message": "no median for empty data"
+  },
+  [
+   0.0,
+   []
+  ]
+ ]
+}

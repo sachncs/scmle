@@ -1,0 +1,151 @@
+{
+ "KEY": {
+  "kind": "constant",
+  "value": "schema_version"
+ },
+ "Migration": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "renames",
+   "change",
+   "revert"
+  ],
+  "kind": "class",
+  "members": {
+   "apply": {
+    "kind": "staticmethod",
+    "signature": "(layout: dict[str, typing.Any], renames: collections.abc.Mapping[str, str], before: collections.abc.Callable[[dict[str, Any]], dict[str, Any]] | None, after: collections.abc.Callable[[dict[str, Any]], dict[str, Any]] | None) -> dict[str, typing.Any]"
+   },
+   "change": {
+    "kind": "constant",
+    "value": null
+   },
+   "downgrade": {
+    "kind": "method",
+    "signature": "(self, layout: dict[str, typing.Any]) -> dict[str, typing.Any]"
+   },
+   "revert": {
+    "kind": "constant",
+    "value": null
+   },
+   "upgrade": {
+    "kind": "method",
+    "signature": "(self, layout: dict[str, typing.Any]) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(renames: collections.abc.Mapping[str, str] = <factory>, change: collections.abc.Callable[[dict[str, Any]], dict[str, Any]] | None = None, revert: collections.abc.Callable[[dict[str, Any]], dict[str, Any]] | None = None) -> None"
+ },
+ "ORIGIN": {
+  "kind": "constant",
+  "value": 1
+ },
+ "Record": {
+  "bases": [
+   "scmle.contracts.records.Schema"
+  ],
+  "fields": [
+   "schema_version"
+  ],
+  "kind": "class",
+  "members": {
+   "detect": {
+    "kind": "classmethod",
+    "signature": "(cls, layout: dict[str, typing.Any]) -> int"
+   },
+   "latest": {
+    "kind": "classmethod",
+    "signature": "(cls) -> int"
+   },
+   "legacy": {
+    "kind": "constant",
+    "value": null
+   },
+   "migrate": {
+    "kind": "classmethod",
+    "signature": "(cls, raw: Any) -> Any"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, schema_version: Annotated[int, Ge(ge=1)] = 1) -> None"
+ },
+ "Schema": {
+  "bases": [
+   "pydantic.main.BaseModel"
+  ],
+  "fields": [],
+  "kind": "class",
+  "members": {
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "() -> None"
+ },
+ "Spelled": {
+  "bases": [
+   "scmle.contracts.records.Schema"
+  ],
+  "fields": [],
+  "kind": "class",
+  "members": {
+   "migrate": {
+    "kind": "classmethod",
+    "signature": "(cls, raw: Any) -> Any"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "spell": {
+    "kind": "method",
+    "signature": "(self, handler: pydantic_core.core_schema.SerializerFunctionWrapHandler) -> Any"
+   },
+   "spelling": {
+    "kind": "Migration"
+   }
+  },
+  "signature": "() -> None"
+ },
+ "anchor": {
+  "kind": "function",
+  "signature": "(record: scmle.contracts.records.Record) -> dict[str, typing.Any]"
+ },
+ "detect": {
+  "kind": "function",
+  "signature": "(name: str, layout: dict[str, typing.Any], legacy: str | None = None) -> int"
+ },
+ "downgrade": {
+  "kind": "function",
+  "signature": "(migrations: tuple[scmle.contracts.records.Migration, ...], layout: dict[str, typing.Any], version: int = 1) -> dict[str, typing.Any]"
+ },
+ "gather": {
+  "kind": "function",
+  "signature": "(layout: dict[str, typing.Any], folds: collections.abc.Mapping[str, collections.abc.Mapping[str, str]]) -> dict[str, typing.Any]"
+ },
+ "load": {
+  "kind": "function",
+  "signature": "(name: str, migrations: tuple[scmle.contracts.records.Migration, ...], raw: collections.abc.Mapping[str, typing.Any], legacy: str | None = None) -> dict[str, typing.Any]"
+ },
+ "nest": {
+  "kind": "function",
+  "signature": "(renames: collections.abc.Mapping[str, str], parts: collections.abc.Mapping[str, scmle.contracts.records.Migration] | None = None, groups: collections.abc.Mapping[str, collections.abc.Mapping[str, str]] | None = None) -> scmle.contracts.records.Migration"
+ },
+ "scatter": {
+  "kind": "function",
+  "signature": "(layout: dict[str, typing.Any], folds: collections.abc.Mapping[str, collections.abc.Mapping[str, str]]) -> dict[str, typing.Any]"
+ },
+ "shift": {
+  "kind": "function",
+  "signature": "(value: Any, move: collections.abc.Callable[[dict[str, typing.Any]], dict[str, typing.Any]]) -> Any"
+ },
+ "upgrade": {
+  "kind": "function",
+  "signature": "(migrations: tuple[scmle.contracts.records.Migration, ...], layout: dict[str, typing.Any], version: int) -> dict[str, typing.Any]"
+ }
+}

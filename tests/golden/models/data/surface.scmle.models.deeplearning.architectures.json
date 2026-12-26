@@ -1,0 +1,115 @@
+{
+ "ARCHITECTURES": {
+  "kind": "dict"
+ },
+ "ATTENTION_HEADS": {
+  "kind": "constant",
+  "value": 4
+ },
+ "Architecture": {
+  "bases": [
+   "abc.ABC"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, torch: Any, inputs: int, outputs: int, hidden_sizes: tuple[int, ...], dropout: float) -> Any"
+   }
+  },
+  "signature": "()"
+ },
+ "ENSEMBLE_MEMBERS": {
+  "kind": "constant",
+  "value": 8
+ },
+ "Ensemble": {
+  "bases": [
+   "scmle.models.deeplearning.architectures.Architecture"
+  ],
+  "kind": "class",
+  "members": {
+   "affine": {
+    "kind": "staticmethod",
+    "signature": "(torch: Any) -> Any"
+   },
+   "build": {
+    "kind": "method",
+    "signature": "(self, torch: Any, inputs: int, outputs: int, hidden_sizes: tuple[int, ...], dropout: float) -> Any"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "tabm"
+   }
+  },
+  "signature": "()"
+ },
+ "Mlp": {
+  "bases": [
+   "scmle.models.deeplearning.architectures.Architecture"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, torch: Any, inputs: int, outputs: int, hidden_sizes: tuple[int, ...], dropout: float) -> Any"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "mlp"
+   }
+  },
+  "signature": "()"
+ },
+ "Residual": {
+  "bases": [
+   "scmle.models.deeplearning.architectures.Architecture"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, torch: Any, inputs: int, outputs: int, hidden_sizes: tuple[int, ...], dropout: float) -> Any"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "residual"
+   }
+  },
+  "signature": "()"
+ },
+ "Robust": {
+  "bases": [
+   "scmle.models.deeplearning.architectures.Architecture"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, torch: Any, inputs: int, outputs: int, hidden_sizes: tuple[int, ...], dropout: float) -> Any"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "robust_mlp"
+   }
+  },
+  "signature": "()"
+ },
+ "Transformer": {
+  "bases": [
+   "scmle.models.deeplearning.architectures.Architecture"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, torch: Any, inputs: int, outputs: int, hidden_sizes: tuple[int, ...], dropout: float) -> Any"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "ft_transformer"
+   }
+  },
+  "signature": "()"
+ }
+}

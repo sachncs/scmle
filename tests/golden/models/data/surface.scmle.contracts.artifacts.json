@@ -1,0 +1,163 @@
+{
+ "Conformance": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "missing",
+   "extra",
+   "gaps",
+   "unseen"
+  ],
+  "kind": "class",
+  "members": {
+   "extra": {
+    "kind": "member_descriptor"
+   },
+   "gaps": {
+    "kind": "member_descriptor"
+   },
+   "missing": {
+    "kind": "member_descriptor"
+   },
+   "unseen": {
+    "kind": "member_descriptor"
+   },
+   "valid": {
+    "kind": "property"
+   }
+  },
+  "signature": "(missing: tuple[str, ...], extra: tuple[str, ...], gaps: dict[str, int], unseen: dict[str, list[str]]) -> None"
+ },
+ "DIGEST": {
+  "kind": "constant",
+  "value": 16
+ },
+ "DOMAIN": {
+  "kind": "bytes"
+ },
+ "FLOOR": {
+  "kind": "constant",
+  "value": 5
+ },
+ "Interface": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "target",
+   "task",
+   "numeric",
+   "categorical",
+   "dtypes",
+   "categories",
+   "classes",
+   "extras",
+   "series",
+   "derived",
+   "digests",
+   "group",
+   "time",
+   "optional",
+   "targets",
+   "salt"
+  ],
+  "kind": "class",
+  "members": {
+   "admits": {
+    "kind": "method",
+    "signature": "(self, column: str, value: str) -> bool"
+   },
+   "anchor": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "categorical": {
+    "kind": "member_descriptor"
+   },
+   "categories": {
+    "kind": "member_descriptor"
+   },
+   "classes": {
+    "kind": "member_descriptor"
+   },
+   "consumed": {
+    "kind": "property"
+   },
+   "derived": {
+    "kind": "member_descriptor"
+   },
+   "digests": {
+    "kind": "member_descriptor"
+   },
+   "dtypes": {
+    "kind": "member_descriptor"
+   },
+   "extras": {
+    "kind": "member_descriptor"
+   },
+   "features": {
+    "kind": "property"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: dict[str, typing.Any]) -> Self"
+   },
+   "group": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "numeric": {
+    "kind": "member_descriptor"
+   },
+   "optional": {
+    "kind": "member_descriptor"
+   },
+   "salt": {
+    "kind": "member_descriptor"
+   },
+   "series": {
+    "kind": "member_descriptor"
+   },
+   "target": {
+    "kind": "member_descriptor"
+   },
+   "targets": {
+    "kind": "member_descriptor"
+   },
+   "task": {
+    "kind": "member_descriptor"
+   },
+   "time": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(target: str, task: str, numeric: tuple[str, ...], categorical: tuple[str, ...], dtypes: dict[str, str], categories: dict[str, list[str]], classes: tuple[Any, ...] | None, extras: tuple[str, ...] = (), series: tuple[dict[str, typing.Any], ...] = (), derived: tuple[str, ...] = (), digests: dict[str, str] = <factory>, group: str | None = None, time: str | None = None, optional: tuple[str, ...] = (), targets: tuple[str, ...] = (), salt: str = '') -> None"
+ },
+ "KEY": {
+  "kind": "constant",
+  "value": 16
+ },
+ "MARK": {
+  "kind": "constant",
+  "value": "~"
+ },
+ "conceal": {
+  "kind": "function",
+  "signature": "(counts: collections.abc.Mapping[str, int], key: str, floor: int = 5) -> dict[str, str]"
+ },
+ "derive": {
+  "kind": "function",
+  "signature": "(levels: collections.abc.Mapping[str, collections.abc.Mapping[str, int]]) -> str"
+ },
+ "token": {
+  "kind": "function",
+  "signature": "(value: str, key: str) -> str"
+ }
+}

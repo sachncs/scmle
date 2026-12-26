@@ -1,0 +1,69 @@
+{
+ "Event": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "run_id",
+   "kind",
+   "reason",
+   "config_hash",
+   "artifacts",
+   "data",
+   "timestamp"
+  ],
+  "kind": "class",
+  "members": {
+   "artifacts": {
+    "kind": "member_descriptor"
+   },
+   "config_hash": {
+    "kind": "member_descriptor"
+   },
+   "data": {
+    "kind": "member_descriptor"
+   },
+   "kind": {
+    "kind": "member_descriptor"
+   },
+   "reason": {
+    "kind": "member_descriptor"
+   },
+   "run_id": {
+    "kind": "member_descriptor"
+   },
+   "timestamp": {
+    "kind": "member_descriptor"
+   },
+   "to_json": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   }
+  },
+  "signature": "(run_id: str, kind: str, reason: str = '', config_hash: str = '', artifacts: tuple[str, ...] = (), data: dict[str, typing.Any] = <factory>, timestamp: str = <factory>) -> None"
+ },
+ "LOGGER": {
+  "kind": "Logger"
+ },
+ "Log": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "emit": {
+    "kind": "method",
+    "signature": "(self, event: scmle.contracts.events.Event) -> None"
+   },
+   "kinds": {
+    "kind": "method",
+    "signature": "(self) -> collections.abc.Sequence[str]"
+   }
+  },
+  "signature": "(path: pathlib.Path | None = None) -> None"
+ },
+ "stamp": {
+  "kind": "function",
+  "signature": "() -> str"
+ }
+}

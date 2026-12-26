@@ -1,0 +1,347 @@
+{
+ "Ancestry": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "snapshot",
+   "parents",
+   "transformations",
+   "labelling",
+   "generator",
+   "annotator",
+   "adjudication",
+   "partitions",
+   "digests",
+   "evolution"
+  ],
+  "kind": "class",
+  "members": {
+   "adjudication": {
+    "kind": "member_descriptor"
+   },
+   "annotator": {
+    "kind": "member_descriptor"
+   },
+   "digests": {
+    "kind": "member_descriptor"
+   },
+   "evolution": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "generator": {
+    "kind": "member_descriptor"
+   },
+   "labelling": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "parents": {
+    "kind": "member_descriptor"
+   },
+   "partitions": {
+    "kind": "member_descriptor"
+   },
+   "snapshot": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "transformations": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(snapshot: str = '', parents: tuple[str, ...] = (), transformations: tuple[str, ...] = (), labelling: str = '', generator: str = '', annotator: str = '', adjudication: str = '', partitions: tuple[str, ...] = (), digests: collections.abc.Mapping[str, str] = <factory>, evolution: str = '') -> None"
+ },
+ "Confidentiality": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "classification",
+   "identifying",
+   "sensitive",
+   "consent",
+   "retention",
+   "deletion",
+   "access",
+   "redaction"
+  ],
+  "kind": "class",
+  "members": {
+   "access": {
+    "kind": "member_descriptor"
+   },
+   "classification": {
+    "kind": "member_descriptor"
+   },
+   "consent": {
+    "kind": "member_descriptor"
+   },
+   "deletion": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "identifying": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "redaction": {
+    "kind": "member_descriptor"
+   },
+   "retention": {
+    "kind": "member_descriptor"
+   },
+   "sensitive": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(classification: str = 'unclassified', identifying: bool = False, sensitive: tuple[str, ...] = (), consent: str = '', retention: str = '', deletion: str = '', access: str = '', redaction: bool = False) -> None"
+ },
+ "Manifest": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "identifier",
+   "digests",
+   "rows",
+   "columns",
+   "target",
+   "uri",
+   "snapshot",
+   "modality",
+   "task",
+   "schema_version",
+   "source",
+   "lineage",
+   "privacy",
+   "findings"
+  ],
+  "kind": "class",
+  "members": {
+   "anchor": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "columns": {
+    "kind": "member_descriptor"
+   },
+   "digests": {
+    "kind": "member_descriptor"
+   },
+   "findings": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "identifier": {
+    "kind": "member_descriptor"
+   },
+   "lineage": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "modality": {
+    "kind": "member_descriptor"
+   },
+   "privacy": {
+    "kind": "member_descriptor"
+   },
+   "rows": {
+    "kind": "member_descriptor"
+   },
+   "schema_version": {
+    "kind": "member_descriptor"
+   },
+   "snapshot": {
+    "kind": "member_descriptor"
+   },
+   "source": {
+    "kind": "member_descriptor"
+   },
+   "target": {
+    "kind": "member_descriptor"
+   },
+   "task": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "uri": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(identifier: str, digests: collections.abc.Mapping[str, str], rows: int, columns: int, target: str, uri: str = '', snapshot: str = '', modality: str = 'tabular', task: str = '', schema_version: int = 2, source: scmle.contracts.data.provenance.Origin = <factory>, lineage: scmle.contracts.data.provenance.Ancestry = <factory>, privacy: scmle.contracts.data.provenance.Confidentiality = <factory>, findings: 'tuple[findings.Finding, ...]' = ()) -> None"
+ },
+ "Origin": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "owner",
+   "acquisition",
+   "captured",
+   "timezone",
+   "sampling",
+   "units",
+   "definitions",
+   "query",
+   "prefix",
+   "license",
+   "access"
+  ],
+  "kind": "class",
+  "members": {
+   "access": {
+    "kind": "member_descriptor"
+   },
+   "acquisition": {
+    "kind": "member_descriptor"
+   },
+   "captured": {
+    "kind": "member_descriptor"
+   },
+   "definitions": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "license": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "owner": {
+    "kind": "member_descriptor"
+   },
+   "prefix": {
+    "kind": "member_descriptor"
+   },
+   "query": {
+    "kind": "member_descriptor"
+   },
+   "sampling": {
+    "kind": "member_descriptor"
+   },
+   "timezone": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "units": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(owner: str = '', acquisition: str = '', captured: str = '', timezone: str = '', sampling: str = '', units: collections.abc.Mapping[str, str] = <factory>, definitions: collections.abc.Mapping[str, str] = <factory>, query: str = '', prefix: str = '', license: str = '', access: str = '') -> None"
+ },
+ "PARTS": {
+  "kind": "dict"
+ },
+ "Passport": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "identifier",
+   "snapshot",
+   "modality",
+   "task",
+   "samples",
+   "digests",
+   "schema_version",
+   "source",
+   "lineage",
+   "privacy",
+   "findings"
+  ],
+  "kind": "class",
+  "members": {
+   "anchor": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "digests": {
+    "kind": "member_descriptor"
+   },
+   "findings": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "identifier": {
+    "kind": "member_descriptor"
+   },
+   "lineage": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "modality": {
+    "kind": "member_descriptor"
+   },
+   "privacy": {
+    "kind": "member_descriptor"
+   },
+   "samples": {
+    "kind": "member_descriptor"
+   },
+   "schema_version": {
+    "kind": "member_descriptor"
+   },
+   "snapshot": {
+    "kind": "member_descriptor"
+   },
+   "source": {
+    "kind": "member_descriptor"
+   },
+   "task": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(identifier: str, snapshot: str, modality: str, task: str, samples: int, digests: collections.abc.Mapping[str, str], schema_version: int = 2, source: scmle.contracts.data.provenance.Origin = <factory>, lineage: scmle.contracts.data.provenance.Ancestry = <factory>, privacy: scmle.contracts.data.provenance.Confidentiality = <factory>, findings: 'tuple[findings.Finding, ...]' = ()) -> None"
+ },
+ "SHA256_HEX_LENGTH": {
+  "kind": "constant",
+  "value": 64
+ },
+ "VERSION": {
+  "kind": "constant",
+  "value": 2
+ }
+}

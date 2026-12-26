@@ -1,0 +1,127 @@
+{
+ "Classifier": {
+  "bases": [
+   "sklearn.base.ClassifierMixin",
+   "scmle.models.deeplearning.keras_engine.Trainer"
+  ],
+  "kind": "class",
+  "members": {
+   "dimensionality": {
+    "kind": "method",
+    "signature": "(self) -> int"
+   },
+   "objective": {
+    "kind": "method",
+    "signature": "(self) -> Any"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   },
+   "vectorize": {
+    "kind": "method",
+    "signature": "(self, target: Any) -> numpy.ndarray"
+   }
+  },
+  "signature": "(hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, l2: float = 1e-05, epochs: int = 100, batch_size: int = 128, patience: int = 10, validation_fraction: float = 0.1, random_state: int = 0) -> None"
+ },
+ "MIN_EPOCHS_FOR_TREND": {
+  "kind": "constant",
+  "value": 3
+ },
+ "MIN_ROWS_FOR_VALIDATION": {
+  "kind": "constant",
+  "value": 30
+ },
+ "Regressor": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "scmle.models.deeplearning.keras_engine.Trainer"
+  ],
+  "kind": "class",
+  "members": {
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   },
+   "vectorize": {
+    "kind": "method",
+    "signature": "(self, target: Any) -> numpy.ndarray"
+   }
+  },
+  "signature": "(hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, l2: float = 1e-05, epochs: int = 100, batch_size: int = 128, patience: int = 10, validation_fraction: float = 0.1, random_state: int = 0) -> None"
+ },
+ "STALL_IMPROVEMENT": {
+  "kind": "constant",
+  "value": 0.01
+ },
+ "Trainer": {
+  "bases": [
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, keras: Any, width: int) -> Any"
+   },
+   "dimensionality": {
+    "kind": "method",
+    "signature": "(self) -> int"
+   },
+   "emit": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any, sample_weight: Any = None) -> 'Trainer'"
+   },
+   "objective": {
+    "kind": "method",
+    "signature": "(self) -> Any"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "vectorize": {
+    "kind": "method",
+    "signature": "(self, target: Any) -> numpy.ndarray"
+   },
+   "verdict": {
+    "kind": "staticmethod",
+    "signature": "(losses: list[float]) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, l2: float = 1e-05, epochs: int = 100, batch_size: int = 128, patience: int = 10, validation_fraction: float = 0.1, random_state: int = 0) -> None"
+ },
+ "load": {
+  "kind": "function",
+  "signature": "() -> Any"
+ }
+}

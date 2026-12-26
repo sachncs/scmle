@@ -1,0 +1,104 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 4,
+  "early_stopping": false,
+  "factor": 4.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": null,
+  "scaling": false,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "survival"
+  ]
+ },
+ "class": "scmle.models.survival.adapters.Hazard",
+ "family": "boosting",
+ "fits": {
+  "survival": {
+   "class": "Boosting",
+   "mean": 4.4248208273,
+   "predict": [
+    2.65498027113,
+    1.42699606119,
+    2.17215923342,
+    9.13096980638,
+    2.80823576192,
+    5.97705909431,
+    5.48149980776,
+    2.25295460697,
+    2.29894482908,
+    3.38339837559,
+    4.33548116793,
+    1.23334911705
+   ],
+   "survival": [
+    [
+     0.955227402704,
+     0.926292351804,
+     0.269807600123
+    ],
+    [
+     0.992264327752,
+     0.97872516387,
+     0.778955112099
+    ],
+    [
+     0.956064696015,
+     0.942190742653,
+     0.541955644899
+    ]
+   ]
+  }
+ },
+ "large": {
+  "survival": null
+ },
+ "name": "discrete_time_boosting",
+ "nominals": {},
+ "objections": {
+  "binary_classification": "does not support binary_classification",
+  "forecast": "does not support forecast",
+  "multiclass_classification": "does not support multiclass_classification",
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": "does not support regression",
+  "survival": null,
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "learning_rate": 0.196855319156,
+  "max_leaf_nodes": 28
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 0.3,
+    "log": true,
+    "low": 0.02,
+    "name": "learning_rate"
+   },
+   {
+    "high": 32,
+    "log": false,
+    "low": 4,
+    "name": "max_leaf_nodes"
+   }
+  ]
+ }
+}

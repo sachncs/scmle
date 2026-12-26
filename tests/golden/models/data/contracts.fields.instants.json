@@ -1,0 +1,40 @@
+{
+ "parse": [
+  "2026-10-20T12:00:00+00:00",
+  {
+   "error": "InputError",
+   "message": "at must include timezone information"
+  },
+  {
+   "error": "InputError",
+   "message": "at must include timezone information"
+  },
+  {
+   "error": "ValueError",
+   "message": "Invalid isoformat string: 'not a date'"
+  },
+  {
+   "error": "ValueError",
+   "message": "Invalid isoformat string: ''"
+  }
+ ],
+ "validate": [
+  "2026-10-20T12:00:00+00:00",
+  {
+   "error": "InputError",
+   "message": "at must include timezone information"
+  },
+  {
+   "error": "InputError",
+   "message": "at must include timezone information"
+  },
+  {
+   "error": "InputError",
+   "message": "at must be ISO-8601"
+  },
+  {
+   "error": "InputError",
+   "message": "at must not be empty"
+  }
+ ]
+}

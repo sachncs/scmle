@@ -1,0 +1,84 @@
+{
+ "DEFAULT_LAGS": {
+  "kind": "tuple",
+  "value": [
+   1,
+   2,
+   3,
+   7
+  ]
+ },
+ "DEFAULT_WINDOWS": {
+  "kind": "tuple",
+  "value": [
+   3,
+   7
+  ]
+ },
+ "DELAYED_SUFFIX": {
+  "kind": "constant",
+  "value": "__available"
+ },
+ "Derivation": {
+  "bases": [
+   "scmle.contracts.records.Schema"
+  ],
+  "fields": [
+   "nodes",
+   "version"
+  ],
+  "kind": "class",
+  "members": {
+   "fingerprint": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "verify": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   }
+  },
+  "signature": "(*, version: int = 1, nodes: list[scmle.contracts.tasks.graph.Node] = <factory>) -> None"
+ },
+ "GRAPH_VERSION": {
+  "kind": "constant",
+  "value": 1
+ },
+ "HORIZON_SEPARATOR": {
+  "kind": "constant",
+  "value": "__h"
+ },
+ "Node": {
+  "bases": [
+   "scmle.contracts.records.Schema"
+  ],
+  "fields": [
+   "inputs",
+   "name",
+   "op",
+   "params"
+  ],
+  "kind": "class",
+  "members": {
+   "model_config": {
+    "kind": "dict"
+   }
+  },
+  "signature": "(*, name: str, op: str, inputs: list[str], params: dict[str, typing.Any] = <factory>) -> None"
+ },
+ "derive": {
+  "kind": "function",
+  "signature": "(name: str, op: str, source: str, **params: Any) -> dict[str, typing.Any]"
+ },
+ "featurize": {
+  "kind": "function",
+  "signature": "(record: dict[str, typing.Any], value: str) -> list[dict[str, typing.Any]]"
+ },
+ "horizons": {
+  "kind": "function",
+  "signature": "(value: str, horizon: int) -> list[str]"
+ }
+}

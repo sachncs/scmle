@@ -1,0 +1,50 @@
+{
+ "bagged_knn": {
+  "comply": null,
+  "searchable": null,
+  "smoke": null,
+  "task": "binary_classification"
+ },
+ "cox_ph": {
+  "comply": null,
+  "searchable": null,
+  "smoke": null,
+  "task": "survival"
+ },
+ "lightgbm": {
+  "comply": null,
+  "searchable": null,
+  "smoke": null,
+  "task": "binary_classification"
+ },
+ "multilabel_logistic": {
+  "comply": null,
+  "searchable": null,
+  "smoke": null,
+  "task": "multilabel"
+ },
+ "no_tasks": {
+  "comply": {
+   "error": "ConfigError",
+   "message": "lightgbm: declares no supported tasks"
+  }
+ },
+ "ordinal_ridge": {
+  "comply": null,
+  "searchable": null,
+  "smoke": null,
+  "task": "ordinal"
+ },
+ "pairwise_linear_ranker": {
+  "comply": null,
+  "searchable": null,
+  "smoke": null,
+  "task": "ranking"
+ },
+ "uplift_linear_t_learner": {
+  "comply": null,
+  "searchable": null,
+  "smoke": null,
+  "task": "uplift"
+ }
+}

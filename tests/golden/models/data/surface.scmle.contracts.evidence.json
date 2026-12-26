@@ -1,0 +1,165 @@
+{
+ "Disposition": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "ACCEPTED": {
+    "kind": "member",
+    "value": "accepted"
+   },
+   "BLOCKED": {
+    "kind": "member",
+    "value": "blocked"
+   },
+   "REQUIRED": {
+    "kind": "member",
+    "value": "required"
+   }
+  }
+ },
+ "Index": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "canonize": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "ordered": {
+    "kind": "method",
+    "signature": "(self) -> tuple[scmle.contracts.evidence.Record, ...]"
+   },
+   "pending": {
+    "kind": "method",
+    "signature": "(self) -> tuple[scmle.contracts.evidence.Record, ...]"
+   },
+   "preimage": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "ready": {
+    "kind": "method",
+    "signature": "(self) -> bool"
+   },
+   "register": {
+    "kind": "method",
+    "signature": "(self, record: scmle.contracts.evidence.Record) -> None"
+   },
+   "sign": {
+    "kind": "method",
+    "signature": "(self, signing_key: str | bytes) -> str"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "verify": {
+    "kind": "method",
+    "signature": "(self, signing_key: str | bytes) -> bool"
+   }
+  },
+  "signature": "(records: collections.abc.Iterable[scmle.contracts.evidence.Record] = (), signature: str | None = None) -> None"
+ },
+ "Outcome": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "FAIL": {
+    "kind": "member",
+    "value": "fail"
+   },
+   "PASS": {
+    "kind": "member",
+    "value": "pass"
+   },
+   "WAIVED": {
+    "kind": "member",
+    "value": "waived"
+   }
+  }
+ },
+ "Record": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "criterion",
+   "claim",
+   "scope",
+   "inputs",
+   "command",
+   "artifact",
+   "result",
+   "reviewer",
+   "observed",
+   "limitations",
+   "decision"
+  ],
+  "kind": "class",
+  "members": {
+   "artifact": {
+    "kind": "member_descriptor"
+   },
+   "claim": {
+    "kind": "member_descriptor"
+   },
+   "command": {
+    "kind": "member_descriptor"
+   },
+   "criterion": {
+    "kind": "member_descriptor"
+   },
+   "decision": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "inputs": {
+    "kind": "member_descriptor"
+   },
+   "limitations": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "observed": {
+    "kind": "member_descriptor"
+   },
+   "result": {
+    "kind": "member_descriptor"
+   },
+   "reviewer": {
+    "kind": "member_descriptor"
+   },
+   "scope": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(criterion: str, claim: str, scope: collections.abc.Mapping[str, str], inputs: collections.abc.Mapping[str, str], command: str, artifact: collections.abc.Mapping[str, str], result: scmle.contracts.evidence.Outcome, reviewer: str, observed: str, limitations: tuple[str, ...], decision: scmle.contracts.evidence.Disposition) -> None"
+ },
+ "VERSION": {
+  "kind": "constant",
+  "value": 2
+ },
+ "require": {
+  "kind": "function",
+  "signature": "(value: str, field_name: str) -> str"
+ }
+}

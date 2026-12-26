@@ -1,0 +1,79 @@
+{
+ "invalid": [
+  {
+   "high": 1.0,
+   "log": false,
+   "low": 2.0,
+   "name": "x"
+  },
+  {
+   "high": 1.0,
+   "log": true,
+   "low": 0.0,
+   "name": "x"
+  },
+  {
+   "high": 1,
+   "log": false,
+   "low": 3,
+   "name": "x"
+  },
+  {
+   "choices": [],
+   "name": "x"
+  },
+  {
+   "parameters": [
+    {
+     "high": 2,
+     "log": false,
+     "low": 1,
+     "name": "x"
+    },
+    {
+     "high": 2,
+     "log": false,
+     "low": 1,
+     "name": "x"
+    }
+   ]
+  }
+ ],
+ "names": [
+  "rate",
+  "share",
+  "depth",
+  "leaves",
+  "kind"
+ ],
+ "samples": [
+  {
+   "depth": 11,
+   "kind": null,
+   "leaves": 9,
+   "rate": 0.0444288968124,
+   "share": 0.150849173925
+  },
+  {
+   "depth": 9,
+   "kind": "a",
+   "leaves": 16,
+   "rate": 0.0154262400031,
+   "share": 0.582788005903
+  },
+  {
+   "depth": 2,
+   "kind": "a",
+   "leaves": 54,
+   "rate": 0.0736701183129,
+   "share": 0.0698554235746
+  },
+  {
+   "depth": 4,
+   "kind": null,
+   "leaves": 71,
+   "rate": 0.450509806909,
+   "share": 0.12380196115
+  }
+ ]
+}

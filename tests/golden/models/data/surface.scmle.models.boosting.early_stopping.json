@@ -1,0 +1,114 @@
+{
+ "Classifier": {
+  "bases": [
+   "sklearn.base.ClassifierMixin",
+   "scmle.models.boosting.early_stopping.Holdout"
+  ],
+  "kind": "class",
+  "members": {
+   "classes_": {
+    "kind": "property"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(estimator: sklearn.base.BaseEstimator, rounds: int = 25, fraction: float = 0.15, random_state: int = 0) -> None"
+ },
+ "DEFAULT_FRACTION": {
+  "kind": "constant",
+  "value": 0.15
+ },
+ "DEFAULT_ROUNDS": {
+  "kind": "constant",
+  "value": 25
+ },
+ "Holdout": {
+  "bases": [
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "arm": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any, held: numpy.ndarray) -> dict[str, typing.Any]"
+   },
+   "carve": {
+    "kind": "method",
+    "signature": "(self, target: numpy.ndarray) -> tuple[numpy.ndarray, numpy.ndarray]"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any, **fit_params: Any) -> Self"
+   },
+   "library": {
+    "kind": "property"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "recall": {
+    "kind": "method",
+    "signature": "(self) -> int | None"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "take": {
+    "kind": "staticmethod",
+    "signature": "(features: Any, rows: numpy.ndarray) -> Any"
+   }
+  },
+  "signature": "(estimator: sklearn.base.BaseEstimator, rounds: int = 25, fraction: float = 0.15, random_state: int = 0) -> None"
+ },
+ "MIN_ROWS": {
+  "kind": "constant",
+  "value": 60
+ },
+ "Regressor": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "scmle.models.boosting.early_stopping.Holdout"
+  ],
+  "kind": "class",
+  "members": {
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(estimator: sklearn.base.BaseEstimator, rounds: int = 25, fraction: float = 0.15, random_state: int = 0) -> None"
+ },
+ "wrap": {
+  "kind": "function",
+  "signature": "(estimator: sklearn.base.BaseEstimator, rounds: int = 25, seed: int = 0) -> scmle.models.boosting.early_stopping.Holdout"
+ }
+}

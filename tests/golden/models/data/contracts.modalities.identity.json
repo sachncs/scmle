@@ -1,0 +1,59 @@
+{
+ "members": [
+  "audio",
+  "document",
+  "geospatial",
+  "graph",
+  "image",
+  "raster",
+  "tabular",
+  "text",
+  "video"
+ ],
+ "restore": [
+  "audio",
+  "document",
+  "geospatial",
+  "graph",
+  "image",
+  "raster",
+  "tabular",
+  "text",
+  "video",
+  {
+   "name": "sonar"
+  },
+  {
+   "error": "InputError",
+   "message": "unknown modality value: sonar"
+  },
+  {
+   "error": "InputError",
+   "message": "modality value must be a non-empty string"
+  },
+  {
+   "error": "InputError",
+   "message": "modality value must be a non-empty string"
+  },
+  {
+   "error": "InputError",
+   "message": "modality value must be a non-empty string"
+  }
+ ],
+ "serialise": [
+  "tabular",
+  "text",
+  "document",
+  "image",
+  "audio",
+  "video",
+  "graph",
+  "geospatial",
+  "raster",
+  "extension:sonar",
+  {
+   "error": "KindError",
+   "message": "modality must be Modality or Bespoke"
+  }
+ ]
+}

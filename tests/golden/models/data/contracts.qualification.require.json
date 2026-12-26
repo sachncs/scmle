@@ -1,0 +1,44 @@
+{
+ "current": {
+  "decision": "warn",
+  "effect": 0.3,
+  "identifier": "assoc.age",
+  "interval": null,
+  "n": 100,
+  "null": "no association",
+  "p_value": 0.01,
+  "seeds": [
+   7,
+   "assoc.age",
+   0
+  ],
+  "statistic": 2.0,
+  "subset": "X",
+  "tier": "unverified"
+ },
+ "extra": {
+  "error": "InputError",
+  "message": "unexpected field(s): ['surplus']"
+ },
+ "short": {
+  "error": "InputError",
+  "message": "missing field(s): ['statistic']"
+ },
+ "stored": {
+  "decision": "warn",
+  "effect": 0.3,
+  "identifier": "assoc.age",
+  "interval": null,
+  "n": 100,
+  "null": "no association",
+  "p_value": 0.01,
+  "seeds": [
+   7,
+   "assoc.age",
+   0
+  ],
+  "statistic": 2.0,
+  "subset": "X",
+  "tier": "unverified"
+ }
+}

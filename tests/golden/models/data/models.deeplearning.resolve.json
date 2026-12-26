@@ -1,0 +1,164 @@
+{
+ "ft_transformer": {
+  "checkpoint": {
+   "atomic": true,
+   "format": "scmle.tabular-transformer.v1",
+   "schema_version": 1,
+   "trusted": true
+  },
+  "explanation": {
+   "limitations": [
+    "attributions are local sensitivity scores, not causal effects",
+    "feature names and preprocessing semantics are caller-owned"
+   ],
+   "method": "gradient_x_input",
+   "output": "one signed attribution per numeric input feature",
+   "scope": "local"
+  },
+  "extras": [
+   "deeplearning"
+  ],
+  "family": "transformer",
+  "inference": {
+   "deterministic": true,
+   "dtype": "float32",
+   "methods": [
+    "predict",
+    "predict_proba"
+   ],
+   "modality": "tabular",
+   "output": "prediction or class probability",
+   "rank": 2
+  },
+  "limitations": [
+   "experimental opt-in only",
+   "library inference only",
+   "not a text, image, audio, video, or multimodal transformer",
+   "numeric tabular input only"
+  ],
+  "modalities": [
+   "tabular"
+  ],
+  "status": "experimental"
+ },
+ "mlp": {
+  "checkpoint": {
+   "atomic": true,
+   "format": "scmle.tabular-torch.v1",
+   "schema_version": 1,
+   "trusted": true
+  },
+  "explanation": {
+   "limitations": [
+    "attributions are local sensitivity scores, not causal effects",
+    "feature names and preprocessing semantics are caller-owned"
+   ],
+   "method": "gradient_x_input",
+   "output": "one signed attribution per numeric input feature",
+   "scope": "local"
+  },
+  "extras": [
+   "deeplearning"
+  ],
+  "family": "deep_learning",
+  "inference": {
+   "deterministic": true,
+   "dtype": "float32",
+   "methods": [
+    "predict",
+    "predict_proba"
+   ],
+   "modality": "tabular",
+   "output": "prediction or class probability",
+   "rank": 2
+  },
+  "limitations": [
+   "library inference only",
+   "numeric tabular input only"
+  ],
+  "modalities": [
+   "tabular"
+  ],
+  "status": "supported"
+ },
+ "residual": {
+  "checkpoint": {
+   "atomic": true,
+   "format": "scmle.tabular-torch.v1",
+   "schema_version": 1,
+   "trusted": true
+  },
+  "explanation": {
+   "limitations": [
+    "attributions are local sensitivity scores, not causal effects",
+    "feature names and preprocessing semantics are caller-owned"
+   ],
+   "method": "gradient_x_input",
+   "output": "one signed attribution per numeric input feature",
+   "scope": "local"
+  },
+  "extras": [
+   "deeplearning"
+  ],
+  "family": "deep_learning",
+  "inference": {
+   "deterministic": true,
+   "dtype": "float32",
+   "methods": [
+    "predict",
+    "predict_proba"
+   ],
+   "modality": "tabular",
+   "output": "prediction or class probability",
+   "rank": 2
+  },
+  "limitations": [
+   "library inference only",
+   "numeric tabular input only"
+  ],
+  "modalities": [
+   "tabular"
+  ],
+  "status": "supported"
+ },
+ "unknown": {
+  "checkpoint": {
+   "atomic": true,
+   "format": "scmle.tabular-torch.v1",
+   "schema_version": 1,
+   "trusted": true
+  },
+  "explanation": {
+   "limitations": [
+    "attributions are local sensitivity scores, not causal effects",
+    "feature names and preprocessing semantics are caller-owned"
+   ],
+   "method": "gradient_x_input",
+   "output": "one signed attribution per numeric input feature",
+   "scope": "local"
+  },
+  "extras": [
+   "deeplearning"
+  ],
+  "family": "deep_learning",
+  "inference": {
+   "deterministic": true,
+   "dtype": "float32",
+   "methods": [
+    "predict",
+    "predict_proba"
+   ],
+   "modality": "tabular",
+   "output": "prediction or class probability",
+   "rank": 2
+  },
+  "limitations": [
+   "library inference only",
+   "numeric tabular input only"
+  ],
+  "modalities": [
+   "tabular"
+  ],
+  "status": "supported"
+ }
+}

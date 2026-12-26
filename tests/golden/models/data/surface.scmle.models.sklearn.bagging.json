@@ -1,0 +1,103 @@
+{
+ "BAGGING_ADAPTERS": {
+  "kind": "tuple"
+ },
+ "BAG_PARAMS": {
+  "kind": "tuple",
+  "value": [
+   "n_estimators",
+   "max_samples",
+   "max_features",
+   "bootstrap"
+  ]
+ },
+ "Bagger": {
+  "bases": [
+   "scmle.models.sklearn.bagging.Bagging"
+  ],
+  "kind": "class",
+  "members": {
+   "base": {
+    "kind": "Learner"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "bagged_decision_tree"
+   }
+  },
+  "signature": "()"
+ },
+ "Bagging": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "bagging"
+   },
+   "space": {
+    "kind": "Space"
+   }
+  },
+  "signature": "()"
+ },
+ "DEFAULT_MEMBERS": {
+  "kind": "constant",
+  "value": 25
+ },
+ "Logit": {
+  "bases": [
+   "scmle.models.sklearn.bagging.Bagging"
+  ],
+  "kind": "class",
+  "members": {
+   "base": {
+    "kind": "Learner"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "bagged_logistic_regression"
+   }
+  },
+  "signature": "()"
+ },
+ "MAX_COST": {
+  "kind": "constant",
+  "value": 5
+ },
+ "MEMORY_MULTIPLIER": {
+  "kind": "constant",
+  "value": 3
+ },
+ "Neighbours": {
+  "bases": [
+   "scmle.models.sklearn.bagging.Bagging"
+  ],
+  "kind": "class",
+  "members": {
+   "base": {
+    "kind": "Learner"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "bagged_knn"
+   }
+  },
+  "signature": "()"
+ }
+}

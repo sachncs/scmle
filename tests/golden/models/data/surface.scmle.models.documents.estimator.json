@@ -1,0 +1,52 @@
+{
+ "Estimator": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "classes": {
+    "kind": "property"
+   },
+   "digest": {
+    "kind": "property"
+   },
+   "evaluate": {
+    "kind": "method",
+    "signature": "(self, samples: collections.abc.Sequence[scmle.data.modalities.document.sample.Sample]) -> scmle.models.documents.records.Evaluation"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, training_samples: collections.abc.Sequence[scmle.data.modalities.document.sample.Sample]) -> Self"
+   },
+   "fitted": {
+    "kind": "property"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, samples: collections.abc.Sequence[scmle.data.modalities.document.sample.Sample]) -> tuple[typing.Any, ...]"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, samples: collections.abc.Sequence[scmle.data.modalities.document.sample.Sample]) -> tuple[tuple[float, ...], ...]"
+   },
+   "preflight": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   },
+   "transform": {
+    "kind": "method",
+    "signature": "(self, samples: collections.abc.Sequence[scmle.data.modalities.document.sample.Sample]) -> Any"
+   }
+  },
+  "signature": "(config: scmle.models.documents.Config | None = None) -> None"
+ },
+ "MIN_CLASS_COUNT": {
+  "kind": "constant",
+  "value": 2
+ },
+ "TYPE_CHECKING": {
+  "kind": "constant",
+  "value": false
+ }
+}

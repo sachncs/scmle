@@ -1,0 +1,267 @@
+{
+ "Baseline": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "runs",
+   "regression"
+  ],
+  "kind": "class",
+  "members": {
+   "evaluate": {
+    "kind": "method",
+    "signature": "(self, current: scmle.contracts.performance.Run) -> scmle.contracts.performance.Comparison"
+   },
+   "match": {
+    "kind": "method",
+    "signature": "(self, current: scmle.contracts.performance.Run) -> set[scmle.contracts.performance.Operation]"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "regress": {
+    "kind": "method",
+    "signature": "(self, operation: scmle.contracts.performance.Operation, current: scmle.contracts.performance.Run) -> tuple[dict[str, float | None], list[str]]"
+   },
+   "regression": {
+    "kind": "member_descriptor"
+   },
+   "runs": {
+    "kind": "member_descriptor"
+   },
+   "tally": {
+    "kind": "method",
+    "signature": "(self, current: scmle.contracts.performance.Run, expected: set[scmle.contracts.performance.Operation]) -> tuple[str, ...]"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(runs: tuple[scmle.contracts.performance.Run, ...], regression: float = 0.1) -> None"
+ },
+ "Budget": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "seconds",
+   "memory"
+  ],
+  "kind": "class",
+  "members": {
+   "evaluate": {
+    "kind": "method",
+    "signature": "(self, observations: tuple[scmle.contracts.performance.Observation, ...]) -> 'Verdict'"
+   },
+   "memory": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "seconds": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(seconds: collections.abc.Mapping[scmle.contracts.performance.Operation, float], memory: float | None = None) -> None"
+ },
+ "Comparison": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "passed",
+   "baselines",
+   "run",
+   "regressions",
+   "violations"
+  ],
+  "kind": "class",
+  "members": {
+   "baselines": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "passed": {
+    "kind": "member_descriptor"
+   },
+   "regressions": {
+    "kind": "member_descriptor"
+   },
+   "run": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "violations": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(passed: bool, baselines: int, run: str, regressions: dict[str, dict[str, float | None]], violations: tuple[str, ...]) -> None"
+ },
+ "MIN_REFERENCE_RUNS": {
+  "kind": "constant",
+  "value": 2
+ },
+ "Observation": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "operation",
+   "elapsed",
+   "memory",
+   "samples",
+   "machine",
+   "observed",
+   "software"
+  ],
+  "kind": "class",
+  "members": {
+   "elapsed": {
+    "kind": "member_descriptor"
+   },
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "machine": {
+    "kind": "member_descriptor"
+   },
+   "memory": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "observed": {
+    "kind": "member_descriptor"
+   },
+   "operation": {
+    "kind": "member_descriptor"
+   },
+   "samples": {
+    "kind": "member_descriptor"
+   },
+   "software": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(operation: scmle.contracts.performance.Operation, elapsed: float, memory: float | None, samples: int, machine: str, observed: str, software: str) -> None"
+ },
+ "Operation": {
+  "bases": [
+   "enum.StrEnum"
+  ],
+  "kind": "class",
+  "members": {
+   "FIT": {
+    "kind": "member",
+    "value": "fit"
+   },
+   "INFERENCE": {
+    "kind": "member",
+    "value": "inference"
+   },
+   "INGEST": {
+    "kind": "member",
+    "value": "ingest"
+   },
+   "LOAD": {
+    "kind": "member",
+    "value": "load"
+   },
+   "PACKAGE": {
+    "kind": "member",
+    "value": "package"
+   }
+  }
+ },
+ "Run": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "identifier",
+   "observations"
+  ],
+  "kind": "class",
+  "members": {
+   "from_dict": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "identifier": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "observation": {
+    "kind": "method",
+    "signature": "(self, operation: scmle.contracts.performance.Operation) -> scmle.contracts.performance.Observation | None"
+   },
+   "observations": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(identifier: str, observations: tuple[scmle.contracts.performance.Observation, ...]) -> None"
+ },
+ "Verdict": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "passed",
+   "observations",
+   "violations"
+  ],
+  "kind": "class",
+  "members": {
+   "observations": {
+    "kind": "member_descriptor"
+   },
+   "passed": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "violations": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(passed: bool, observations: tuple[scmle.contracts.performance.Observation, ...], violations: tuple[str, ...]) -> None"
+ },
+ "parse": {
+  "kind": "function",
+  "signature": "(value: str, field_name: str) -> datetime.datetime"
+ },
+ "rise": {
+  "kind": "function",
+  "signature": "(reference: float, current: float) -> float"
+ },
+ "weigh": {
+  "kind": "function",
+  "signature": "(operation: scmle.contracts.performance.Operation, reference: list[float | None], current: float | None) -> tuple[float | None, list[str]]"
+ }
+}

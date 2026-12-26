@@ -1,0 +1,22 @@
+{
+ "ROWS": {
+  "kind": "constant",
+  "value": 120
+ },
+ "comply": {
+  "kind": "function",
+  "signature": "(adapter: scmle.contracts.models.Model) -> None"
+ },
+ "searchable": {
+  "kind": "function",
+  "signature": "(adapter: scmle.contracts.models.Model, task: scmle.contracts.tasks.kinds.Task, features: Any, target: Any) -> None"
+ },
+ "smoke": {
+  "kind": "function",
+  "signature": "(adapter: scmle.contracts.models.Model, task: scmle.contracts.tasks.kinds.Task, features: pandas.DataFrame, target: pandas.Series | pandas.DataFrame) -> None"
+ },
+ "toy": {
+  "kind": "function",
+  "signature": "(task: scmle.contracts.tasks.kinds.Task, seed: int = 0) -> tuple[pandas.DataFrame, pandas.Series | pandas.DataFrame]"
+ }
+}

@@ -1,0 +1,83 @@
+{
+ "Criteria": {
+  "bases": [
+   "scmle.contracts.records.Spelled",
+   "scmle.contracts.records.Record"
+  ],
+  "fields": [
+   "calibration",
+   "explanations",
+   "fairness",
+   "metric",
+   "metrics",
+   "release",
+   "schema_version",
+   "small",
+   "task",
+   "uncertainty"
+  ],
+  "kind": "class",
+  "members": {
+   "audit": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   },
+   "canonize": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
+   "check": {
+    "kind": "method",
+    "signature": "(self) -> Self"
+   },
+   "enforce": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   },
+   "gatekeep": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "model_config": {
+    "kind": "dict"
+   },
+   "scope": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   }
+  },
+  "signature": "(*, schema_version: Annotated[int, Ge(ge=1)] = 1, task: scmle.contracts.tasks.kinds.Task, metric: str, metrics: tuple[scmle.contracts.evaluation.parts.Declaration, ...], uncertainty: scmle.contracts.evaluation.parts.Uncertainty, calibration: scmle.contracts.evaluation.parts.Calibration, fairness: scmle.contracts.evaluation.parts.Fairness, small: scmle.contracts.evaluation.parts.Subgroups, explanations: scmle.contracts.evaluation.parts.Explanations, release: scmle.contracts.evaluation.parts.Gates) -> None"
+ },
+ "Registry": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "canonize": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
+   "register": {
+    "kind": "method",
+    "signature": "(self, policy: scmle.contracts.evaluation.policy.Criteria) -> None"
+   },
+   "require": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task) -> scmle.contracts.evaluation.policy.Criteria"
+   },
+   "tabulate": {
+    "kind": "method",
+    "signature": "(self) -> tuple[scmle.contracts.evaluation.policy.Criteria, ...]"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(policies: collections.abc.Iterable[scmle.contracts.evaluation.policy.Criteria] = ()) -> None"
+ }
+}

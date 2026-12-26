@@ -1,0 +1,103 @@
+{
+ "Binary": {
+  "bases": [
+   "scmle.contracts.metrics.Metric"
+  ],
+  "fields": [
+   "name",
+   "scoring",
+   "maximize",
+   "tasks",
+   "function",
+   "methods"
+  ],
+  "kind": "class",
+  "members": {
+   "function": {
+    "kind": "member_descriptor"
+   },
+   "methods": {
+    "kind": "member_descriptor"
+   },
+   "scorer": {
+    "kind": "method",
+    "signature": "(self, positive: Any = None) -> Any"
+   }
+  },
+  "signature": "(name: str, scoring: str, maximize: bool, tasks: frozenset[scmle.contracts.tasks.kinds.Task], function: collections.abc.Callable[..., float] = <function f1_score at <address>>, methods: tuple[str, ...] = ('predict',)) -> None"
+ },
+ "Formula": {
+  "bases": [
+   "scmle.contracts.metrics.Metric"
+  ],
+  "fields": [
+   "name",
+   "scoring",
+   "maximize",
+   "tasks",
+   "function",
+   "method"
+  ],
+  "kind": "class",
+  "members": {
+   "function": {
+    "kind": "member_descriptor"
+   },
+   "method": {
+    "kind": "member_descriptor"
+   },
+   "scorer": {
+    "kind": "method",
+    "signature": "(self, positive: Any = None) -> Any"
+   },
+   "weightable": {
+    "kind": "method",
+    "signature": "(self) -> bool"
+   }
+  },
+  "signature": "(name: str, scoring: str, maximize: bool, tasks: frozenset[scmle.contracts.tasks.kinds.Task], function: collections.abc.Callable[..., float] = <function accuracy_score at <address>>, method: str = 'predict') -> None"
+ },
+ "Metric": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "name",
+   "scoring",
+   "maximize",
+   "tasks"
+  ],
+  "kind": "class",
+  "members": {
+   "maximize": {
+    "kind": "member_descriptor"
+   },
+   "name": {
+    "kind": "member_descriptor"
+   },
+   "naturalise": {
+    "kind": "method",
+    "signature": "(self, scorer_value: float) -> float"
+   },
+   "score": {
+    "kind": "method",
+    "signature": "(self, estimator: scmle.contracts.models.Estimator, features: pandas.DataFrame, target: pandas.Series, positive: Any = None, sample_weight: Any = None) -> float"
+   },
+   "scorer": {
+    "kind": "method",
+    "signature": "(self, positive: Any = None) -> Any"
+   },
+   "scoring": {
+    "kind": "member_descriptor"
+   },
+   "tasks": {
+    "kind": "member_descriptor"
+   },
+   "weightable": {
+    "kind": "method",
+    "signature": "(self) -> bool"
+   }
+  },
+  "signature": "(name: str, scoring: str, maximize: bool, tasks: frozenset[scmle.contracts.tasks.kinds.Task]) -> None"
+ }
+}

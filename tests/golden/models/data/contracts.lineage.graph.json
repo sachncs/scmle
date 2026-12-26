@@ -1,0 +1,38 @@
+{
+ "dangling": {
+  "error": "InputError",
+  "message": "evidence edge refers to an unknown node"
+ },
+ "kinds": [
+  "raw_source",
+  "snapshot",
+  "curation",
+  "feature_graph",
+  "split",
+  "model",
+  "evaluation",
+  "parameter_estimation",
+  "explanation",
+  "bundle",
+  "inference"
+ ],
+ "linearise": [
+  "source",
+  "model"
+ ],
+ "order": [
+  "source",
+  "model"
+ ],
+ "outgoing": {
+  "model": [],
+  "source": [
+   "model"
+  ]
+ },
+ "reachable": [
+  true,
+  false
+ ],
+ "validate": null
+}

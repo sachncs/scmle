@@ -1,0 +1,89 @@
+{
+ "FEATURE_MATRIX_RANK": {
+  "kind": "constant",
+  "value": 2
+ },
+ "MIN_FIT_ROWS": {
+  "kind": "constant",
+  "value": 8
+ },
+ "Network": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "load_state_dict": {
+    "kind": "method",
+    "signature": "(self, state: dict[str, typing.Any]) -> None"
+   },
+   "parameters": {
+    "kind": "method",
+    "signature": "(self) -> Any"
+   },
+   "state_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(torch: Any, inputs: int, hidden_size: int, embedding_size: int) -> None"
+ },
+ "Settings": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "place": {
+    "kind": "method",
+    "signature": "(self, torch: Any) -> str"
+   },
+   "report": {
+    "kind": "method",
+    "signature": "(self, losses: list[float], device: str) -> dict[str, str | int | float | list[float]]"
+   },
+   "validate": {
+    "kind": "staticmethod",
+    "signature": "(features: Any) -> numpy.ndarray"
+   },
+   "vet": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   }
+  },
+  "signature": "(hidden_size: int = 128, embedding_size: int = 64, mask_probability: float = 0.3, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 50, batch_size: int | str = 128, ema_decay: float = 0.99, variance_weight: float = 0.1, device: str = 'auto', random_state: int = 0) -> None"
+ },
+ "Trainer": {
+  "bases": [
+   "scmle.models.deeplearning.jepa_engine.Settings"
+  ],
+  "kind": "class",
+  "members": {
+   "conform": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "explain": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any = None, sample_weight: Any = None) -> 'Trainer'"
+   },
+   "learn": {
+    "kind": "method",
+    "signature": "(self, torch: Any, network: scmle.models.deeplearning.jepa_engine.Network, optimizer: Any, batch: Any, mask: Any) -> float"
+   },
+   "train": {
+    "kind": "method",
+    "signature": "(self, torch: Any, network: scmle.models.deeplearning.jepa_engine.Network, optimizer: Any, tensor: Any, generator: Any, device: str, batch_rows: int) -> float"
+   }
+  },
+  "signature": "(hidden_size: int = 128, embedding_size: int = 64, mask_probability: float = 0.3, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 50, batch_size: int | str = 128, ema_decay: float = 0.99, variance_weight: float = 0.1, device: str = 'auto', random_state: int = 0) -> None"
+ }
+}

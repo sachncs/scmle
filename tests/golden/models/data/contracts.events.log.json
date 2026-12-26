@@ -1,0 +1,46 @@
+{
+ "json": {
+  "artifacts": [
+   "a.json"
+  ],
+  "config_hash": "abc",
+  "data": {
+   "rows": 3
+  },
+  "kind": "started",
+  "reason": "why",
+  "run_id": "run-1",
+  "timestamp": "2026-10-20T12:00:00+00:00"
+ },
+ "kinds": [
+  "started",
+  "finished"
+ ],
+ "lines": [
+  {
+   "artifacts": [
+    "a.json"
+   ],
+   "config_hash": "abc",
+   "data": {
+    "rows": 3
+   },
+   "kind": "started",
+   "reason": "why",
+   "run_id": "run-1",
+   "timestamp": "2026-10-20T12:00:00+00:00"
+  },
+  {
+   "artifacts": [],
+   "config_hash": "",
+   "data": {},
+   "kind": "finished",
+   "reason": "",
+   "run_id": "run-1",
+   "timestamp": "<time>"
+  }
+ ],
+ "memory": [
+  "started"
+ ]
+}

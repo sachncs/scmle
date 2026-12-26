@@ -1,0 +1,52 @@
+{
+ "Estimator": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "classes": {
+    "kind": "property"
+   },
+   "digest": {
+    "kind": "property"
+   },
+   "evaluate": {
+    "kind": "method",
+    "signature": "(self, dataset: scmle.data.modalities.image.dataset.Dataset) -> scmle.models.images.records.Evaluation"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, training_data: scmle.data.modalities.image.dataset.Dataset) -> Self"
+   },
+   "fitted": {
+    "kind": "property"
+   },
+   "label": {
+    "kind": "method",
+    "signature": "(self) -> tuple[str, ...]"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, dataset: scmle.data.modalities.image.dataset.Dataset) -> tuple[typing.Any, ...]"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, dataset: scmle.data.modalities.image.dataset.Dataset) -> tuple[tuple[float, ...], ...]"
+   },
+   "preflight": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   },
+   "transform": {
+    "kind": "method",
+    "signature": "(self, dataset: scmle.data.modalities.image.dataset.Dataset) -> numpy.ndarray"
+   }
+  },
+  "signature": "(config: scmle.models.images.Config | None = None) -> None"
+ },
+ "MIN_CLASS_COUNT": {
+  "kind": "constant",
+  "value": 2
+ }
+}

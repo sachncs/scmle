@@ -1,0 +1,323 @@
+{
+ "normalize": {
+  "config_former": {
+   "data": {
+    "target": "y",
+    "uri": "x.csv"
+   },
+   "derivation": {
+    "nodes": []
+   }
+  },
+  "config_old_layout": {
+   "data": {
+    "target": "y",
+    "uri": "x.csv"
+   },
+   "leakage": "block"
+  },
+  "dataset": {
+   "target": "y",
+   "uri": "x.csv"
+  },
+  "dataset_model": {
+   "action": null,
+   "baseline": null,
+   "calendar": [],
+   "comparator": "frozen_rule",
+   "confidence": 0.9,
+   "cutoff": null,
+   "delays": {},
+   "draft": null,
+   "embedder": "sentence-transformers/all-MiniLM-L6-v2",
+   "encoding": "tfidf",
+   "event": null,
+   "excluded": [],
+   "group": null,
+   "horizon": null,
+   "identifiers": [],
+   "ingest": null,
+   "lags": [],
+   "memory": null,
+   "modality": "tabular",
+   "monotonic": {},
+   "order": [],
+   "period": null,
+   "propensity": null,
+   "query": null,
+   "reference": null,
+   "sensitive": [],
+   "target": "y",
+   "targets": [],
+   "temporal": false,
+   "time": null,
+   "training": "sample",
+   "treatment": null,
+   "unavailable": [],
+   "unlabeled": "block",
+   "uri": "x.csv",
+   "value": null,
+   "weight": null,
+   "windows": []
+  },
+  "dataset_none": {}
+ },
+ "normalize_warnings": [
+  "DeprecationWarning: Config: old names are deprecated and will be removed in the next release (feature_graph -> derivation)",
+  "DeprecationWarning: Config: old names are deprecated and will be removed in the next release (leakage_policy -> leakage)"
+ ],
+ "spell_downgrade": {
+  "kept": 3,
+  "old_name": 1,
+  "split_rows": 2
+ },
+ "spell_former": {
+  "older_name": "name"
+ },
+ "spell_renames": {
+  "old_name": "name"
+ },
+ "spell_upgrade": {
+  "kept": 3,
+  "name": 1,
+  "split": {
+   "rows": 2
+  }
+ },
+ "succeed": {
+  "old_name": "name",
+  "split_rows": "rows"
+ },
+ "succeed_exceptions": {
+  "old_name": "name",
+  "split_rows": "rows"
+ },
+ "vocabularies": {
+  "config": {
+   "former": {
+    "charter_path": "charter",
+    "confirmation_failure_policy": "failure",
+    "confirmation_rule": "confirmation",
+    "feature_graph": "derivation",
+    "leakage_attestations": "attestations",
+    "leakage_policy": "leakage",
+    "ledger_rule": "ledger"
+   },
+   "retired": {
+    "config_hash": "digest",
+    "primary_metric": "primary"
+   },
+   "vocabulary": {
+    "charter_path": "charter",
+    "confirmation_failure_policy": "failure",
+    "confirmation_rule": "confirmation",
+    "feature_graph": "derivation",
+    "leakage_attestations": "attestations",
+    "leakage_policy": "leakage",
+    "ledger_rule": "ledger"
+   }
+  },
+  "data": {
+   "former": {
+    "baseline_column": "baseline",
+    "baseline_subject": "comparator",
+    "embedding_model": "embedder",
+    "event_column": "event",
+    "excluded_columns": "excluded",
+    "feature_delays": "delays",
+    "forecast_calendar": "calendar",
+    "forecast_lags": "lags",
+    "forecast_windows": "windows",
+    "framing_draft": "draft",
+    "group_column": "group",
+    "id_columns": "identifiers",
+    "ingest_plan": "ingest",
+    "logged_action_column": "action",
+    "memory_budget_gb": "memory",
+    "monotonic_constraints": "monotonic",
+    "ordinal_order": "order",
+    "propensity_column": "propensity",
+    "pseudo_label_confidence": "confidence",
+    "query_column": "query",
+    "reference_uri": "reference",
+    "seasonal_period": "period",
+    "sensitive_columns": "sensitive",
+    "text_encoding": "encoding",
+    "time_as_feature": "temporal",
+    "time_column": "time",
+    "treatment_column": "treatment",
+    "unavailable_at_prediction": "unavailable",
+    "value_column": "value",
+    "weight_column": "weight"
+   },
+   "retired": {},
+   "vocabulary": {
+    "baseline_column": "baseline",
+    "baseline_subject": "comparator",
+    "embedding_model": "embedder",
+    "event_column": "event",
+    "excluded_columns": "excluded",
+    "feature_delays": "delays",
+    "forecast_calendar": "forecast.calendar",
+    "forecast_lags": "forecast.lags",
+    "forecast_windows": "forecast.windows",
+    "framing_draft": "draft",
+    "group_column": "group",
+    "id_columns": "identifiers",
+    "ingest_plan": "ingest",
+    "logged_action_column": "action",
+    "memory_budget_gb": "memory",
+    "monotonic_constraints": "monotonic",
+    "ordinal_order": "order",
+    "propensity_column": "propensity",
+    "pseudo_label_confidence": "confidence",
+    "query_column": "query",
+    "reference_uri": "reference",
+    "seasonal_period": "period",
+    "sensitive_columns": "sensitive",
+    "text_encoding": "encoding",
+    "time_as_feature": "temporal",
+    "time_column": "time",
+    "treatment_column": "treatment",
+    "unavailable_at_prediction": "unavailable",
+    "value_column": "value",
+    "weight_column": "weight"
+   }
+  },
+  "decision": {
+   "former": {
+    "false_negative_cost": "miss",
+    "false_positive_cost": "alarm",
+    "threshold_objective": "objective"
+   },
+   "retired": {},
+   "vocabulary": {
+    "false_negative_cost": "costs.fn",
+    "false_positive_cost": "costs.fp",
+    "threshold_objective": "objective"
+   }
+  },
+  "fairness": {
+   "former": {
+    "max_accuracy_cost": "cost",
+    "min_reduction": "reduction",
+    "trigger_gap": "trigger"
+   },
+   "retired": {},
+   "vocabulary": {
+    "max_accuracy_cost": "cost",
+    "min_reduction": "reduction",
+    "trigger_gap": "trigger"
+   }
+  },
+  "models": {
+   "former": {
+    "exclude_families": "families",
+    "exclude_models": "models",
+    "experimental_models": "experimental"
+   },
+   "retired": {},
+   "vocabulary": {
+    "exclude_families": "exclude.families",
+    "exclude_models": "exclude.models",
+    "experimental_models": "experimental"
+   }
+  },
+  "problem": {
+   "former": {
+    "success_criteria": "criteria"
+   },
+   "retired": {},
+   "vocabulary": {
+    "success_criteria": "criteria"
+   }
+  },
+  "resources": {
+   "former": {
+    "cluster_address": "cluster",
+    "cpu_limit": "cpu",
+    "memory_limit_gb": "memory",
+    "time_budget_seconds": "budget"
+   },
+   "retired": {},
+   "vocabulary": {
+    "cluster_address": "cluster",
+    "cpu_limit": "limits.cpu",
+    "memory_limit_gb": "limits.memory",
+    "time_budget_seconds": "budget"
+   }
+  },
+  "search": {
+   "former": {
+    "configs_per_model": "configurations",
+    "prune_fraction": "discard",
+    "top_models": "leaders"
+   },
+   "retired": {},
+   "vocabulary": {
+    "configs_per_model": "configurations",
+    "prune_fraction": "discard",
+    "top_models": "leaders"
+   }
+  },
+  "selection": {
+   "former": {
+    "bayesian_confidence": "credibility",
+    "bias_variance_replicates": "replicates",
+    "latency_safety_factor": "headroom",
+    "max_candidates_checked": "depth",
+    "max_model_mb": "size",
+    "max_p95_latency_ms": "latency",
+    "nested_cv": "nested",
+    "pareto_tolerance": "slack",
+    "sensitivity_repeats": "repeats",
+    "tie_breaker": "tiebreaker",
+    "tie_tolerance": "tolerance"
+   },
+   "retired": {},
+   "vocabulary": {
+    "bayesian_confidence": "credibility",
+    "bias_variance_replicates": "replicates",
+    "latency_safety_factor": "headroom",
+    "max_candidates_checked": "depth",
+    "max_model_mb": "size",
+    "max_p95_latency_ms": "latency",
+    "nested_cv": "nested",
+    "pareto_tolerance": "slack",
+    "sensitivity_repeats": "repeats",
+    "tie_breaker": "tiebreaker",
+    "tie_tolerance": "tolerance"
+   }
+  },
+  "strategies": {
+   "former": {
+    "top_models": "leaders"
+   },
+   "retired": {},
+   "vocabulary": {
+    "top_models": "leaders"
+   }
+  },
+  "validation": {
+   "former": {
+    "embargo_rows": "embargo",
+    "horizon_rows": "horizon",
+    "test_fraction": "test",
+    "window_rows": "window"
+   },
+   "retired": {},
+   "vocabulary": {
+    "embargo_rows": "embargo",
+    "horizon_rows": "rolling.horizon",
+    "test_fraction": "test",
+    "window_rows": "rolling.window"
+   }
+  }
+ },
+ "warn": [
+  [
+   "DeprecationWarning",
+   "Dataset: old names are deprecated and will be removed in the next release (a_old -> a, b_old -> b)"
+  ]
+ ]
+}

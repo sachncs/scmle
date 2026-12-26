@@ -1,0 +1,314 @@
+{
+ "Keras": {
+  "bases": [
+   "scmle.models.deeplearning.estimators.NetworkEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "architecture": {
+    "kind": "constant",
+    "value": "mlp"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, l2: float = 1e-05, epochs: int = 100, batch_size: int = 128, patience: int = 10, validation_fraction: float = 0.1, random_state: int = 0) -> None"
+ },
+ "KerasClassifier": {
+  "bases": [
+   "sklearn.base.ClassifierMixin",
+   "scmle.models.deeplearning.estimators.Keras"
+  ],
+  "kind": "class",
+  "members": {
+   "engine": {
+    "kind": "constant",
+    "value": "scmle.models.deeplearning.keras_engine.Classifier"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "remember": {
+    "kind": "method",
+    "signature": "(self, state: dict[str, typing.Any]) -> None"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, l2: float = 1e-05, epochs: int = 100, batch_size: int = 128, patience: int = 10, validation_fraction: float = 0.1, random_state: int = 0) -> None"
+ },
+ "KerasRegressor": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "scmle.models.deeplearning.estimators.Keras"
+  ],
+  "kind": "class",
+  "members": {
+   "engine": {
+    "kind": "constant",
+    "value": "scmle.models.deeplearning.keras_engine.Regressor"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, l2: float = 1e-05, epochs: int = 100, batch_size: int = 128, patience: int = 10, validation_fraction: float = 0.1, random_state: int = 0) -> None"
+ },
+ "NetworkEstimator": {
+  "bases": [
+   "scmle.models.deeplearning.estimators.Settings"
+  ],
+  "kind": "class",
+  "members": {
+   "CHECKPOINT_SCHEMA_VERSION": {
+    "kind": "constant",
+    "value": 2
+   },
+   "call": {
+    "kind": "method",
+    "signature": "(self, method: str, features: Any) -> numpy.ndarray"
+   },
+   "explain": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> scmle.models.deeplearning.contracts.Contribution"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any, sample_weight: Any = None) -> 'NetworkEstimator'"
+   },
+   "inventory": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
+   "remember": {
+    "kind": "method",
+    "signature": "(self, state: dict[str, typing.Any]) -> None"
+   },
+   "restore": {
+    "kind": "classmethod",
+    "signature": "(cls, path: str | pathlib.Path, signing_key: str | bytes | None = None, trusted: bool = False) -> 'NetworkEstimator'"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "stash": {
+    "kind": "method",
+    "signature": "(self, path: str | pathlib.Path, signing_key: str | bytes | None = None) -> pathlib.Path"
+   }
+  },
+  "signature": "(architecture: str = 'mlp', hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 100, batch_size: int | str = 128, schedule: str = 'cosine', warmup_epochs: int = 1, max_grad_norm: float | None = 5.0, patience: int = 10, validation_fraction: float = 0.1, device: str = 'auto', random_state: int = 0, optimizer: str = 'adam', momentum: float = 0.9, loss: str = 'default', label_smoothing: float = 0.0, focal_gamma: float = 2.0, huber_delta: float = 1.0, accumulation_steps: int = 1) -> None"
+ },
+ "Settings": {
+  "bases": [
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "contract": {
+    "kind": "method",
+    "signature": "(self) -> scmle.models.deeplearning.contracts.Boundary"
+   },
+   "dense": {
+    "kind": "staticmethod",
+    "signature": "(features: Any) -> numpy.ndarray"
+   },
+   "engine": {
+    "kind": "constant",
+    "value": ""
+   },
+   "explanation": {
+    "kind": "method",
+    "signature": "(self) -> scmle.models.deeplearning.contracts.Explainability"
+   },
+   "inference": {
+    "kind": "method",
+    "signature": "(self) -> scmle.models.deeplearning.contracts.Contract"
+   }
+  },
+  "signature": "(architecture: str = 'mlp', hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 100, batch_size: int | str = 128, schedule: str = 'cosine', warmup_epochs: int = 1, max_grad_norm: float | None = 5.0, patience: int = 10, validation_fraction: float = 0.1, device: str = 'auto', random_state: int = 0, optimizer: str = 'adam', momentum: float = 0.9, loss: str = 'default', label_smoothing: float = 0.0, focal_gamma: float = 2.0, huber_delta: float = 1.0, accumulation_steps: int = 1) -> None"
+ },
+ "TabPfnClassifier": {
+  "bases": [
+   "sklearn.base.ClassifierMixin",
+   "scmle.models.deeplearning.estimators.Tabpfn"
+  ],
+  "kind": "class",
+  "members": {
+   "engine": {
+    "kind": "constant",
+    "value": "scmle.models.deeplearning.foundation.Classifier"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "remember": {
+    "kind": "method",
+    "signature": "(self, state: dict[str, typing.Any]) -> None"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(device: str = 'auto', random_state: int = 0, n_estimators: int = 8) -> None"
+ },
+ "TabPfnRegressor": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "scmle.models.deeplearning.estimators.Tabpfn"
+  ],
+  "kind": "class",
+  "members": {
+   "engine": {
+    "kind": "constant",
+    "value": "scmle.models.deeplearning.foundation.Regressor"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(device: str = 'auto', random_state: int = 0, n_estimators: int = 8) -> None"
+ },
+ "Tabpfn": {
+  "bases": [
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "call": {
+    "kind": "method",
+    "signature": "(self, method: str, features: Any) -> numpy.ndarray"
+   },
+   "engine": {
+    "kind": "constant",
+    "value": ""
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, target: Any) -> 'Tabpfn'"
+   },
+   "remember": {
+    "kind": "method",
+    "signature": "(self, state: dict[str, typing.Any]) -> None"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(device: str = 'auto', random_state: int = 0, n_estimators: int = 8) -> None"
+ },
+ "TorchClassifier": {
+  "bases": [
+   "sklearn.base.ClassifierMixin",
+   "scmle.models.deeplearning.estimators.NetworkEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "engine": {
+    "kind": "constant",
+    "value": "scmle.models.deeplearning.engines.Classifier"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "remember": {
+    "kind": "method",
+    "signature": "(self, state: dict[str, typing.Any]) -> None"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(architecture: str = 'mlp', hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 100, batch_size: int | str = 128, schedule: str = 'cosine', warmup_epochs: int = 1, max_grad_norm: float | None = 5.0, patience: int = 10, validation_fraction: float = 0.1, device: str = 'auto', random_state: int = 0, optimizer: str = 'adam', momentum: float = 0.9, loss: str = 'default', label_smoothing: float = 0.0, focal_gamma: float = 2.0, huber_delta: float = 1.0, accumulation_steps: int = 1, class_weight: str | None = None) -> None"
+ },
+ "TorchRegressor": {
+  "bases": [
+   "sklearn.base.RegressorMixin",
+   "scmle.models.deeplearning.estimators.NetworkEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "engine": {
+    "kind": "constant",
+    "value": "scmle.models.deeplearning.engines.Regressor"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(architecture: str = 'mlp', hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 100, batch_size: int | str = 128, schedule: str = 'cosine', warmup_epochs: int = 1, max_grad_norm: float | None = 5.0, patience: int = 10, validation_fraction: float = 0.1, device: str = 'auto', random_state: int = 0, optimizer: str = 'adam', momentum: float = 0.9, loss: str = 'default', label_smoothing: float = 0.0, focal_gamma: float = 2.0, huber_delta: float = 1.0, accumulation_steps: int = 1) -> None"
+ }
+}

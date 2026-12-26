@@ -1,0 +1,166 @@
+{
+ "BINARY_CLASS_COUNT": {
+  "kind": "constant",
+  "value": 2
+ },
+ "Drift": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "reference_hash",
+   "observed_hash",
+   "language",
+   "characters",
+   "duplicates",
+   "threshold"
+  ],
+  "kind": "class",
+  "members": {
+   "characters": {
+    "kind": "member_descriptor"
+   },
+   "duplicates": {
+    "kind": "member_descriptor"
+   },
+   "language": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "observed_hash": {
+    "kind": "member_descriptor"
+   },
+   "reference_hash": {
+    "kind": "member_descriptor"
+   },
+   "shifted": {
+    "kind": "property"
+   },
+   "threshold": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(reference_hash: str, observed_hash: str, language: float, characters: float, duplicates: float, threshold: float) -> None"
+ },
+ "Evaluation": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "samples",
+   "accuracy",
+   "macro_f1",
+   "log_loss",
+   "labels"
+  ],
+  "kind": "class",
+  "members": {
+   "accuracy": {
+    "kind": "member_descriptor"
+   },
+   "labels": {
+    "kind": "member_descriptor"
+   },
+   "log_loss": {
+    "kind": "member_descriptor"
+   },
+   "macro_f1": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "samples": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(samples: int, accuracy: float, macro_f1: float, log_loss: float, labels: tuple[str, ...]) -> None"
+ },
+ "Explanation": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "digest",
+   "input_hash",
+   "method",
+   "terms",
+   "limitations",
+   "citations"
+  ],
+  "kind": "class",
+  "members": {
+   "citations": {
+    "kind": "member_descriptor"
+   },
+   "digest": {
+    "kind": "member_descriptor"
+   },
+   "input_hash": {
+    "kind": "member_descriptor"
+   },
+   "limitations": {
+    "kind": "member_descriptor"
+   },
+   "method": {
+    "kind": "member_descriptor"
+   },
+   "migrations": {
+    "kind": "tuple"
+   },
+   "terms": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(digest: str, input_hash: str | None, method: str, terms: tuple[tuple[str, float], ...], limitations: tuple[str, ...], citations: tuple[scmle.data.modalities.document.elements.Citation, ...] = ()) -> None"
+ },
+ "MIN_CLASS_COUNT": {
+  "kind": "constant",
+  "value": 2
+ },
+ "NGRAM_BOUND_COUNT": {
+  "kind": "constant",
+  "value": 2
+ },
+ "Package": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "path",
+   "digest",
+   "schema_version"
+  ],
+  "kind": "class",
+  "members": {
+   "digest": {
+    "kind": "member_descriptor"
+   },
+   "path": {
+    "kind": "member_descriptor"
+   },
+   "schema_version": {
+    "kind": "member_descriptor"
+   },
+   "to_dict": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(path: str, digest: str, schema_version: int = 1) -> None"
+ }
+}

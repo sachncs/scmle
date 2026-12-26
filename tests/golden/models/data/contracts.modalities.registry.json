@@ -1,0 +1,35 @@
+{
+ "empty": {
+  "declarations": []
+ },
+ "find": null,
+ "json": {
+  "declarations": []
+ },
+ "phases": [
+  "ingestion",
+  "validation",
+  "profiling",
+  "curation",
+  "splitting",
+  "feature_preparation",
+  "modelling",
+  "evaluation",
+  "data_explainability",
+  "model_explainability",
+  "packaging",
+  "inference",
+  "monitoring",
+  "documentation",
+  "recovery_and_resource_tests"
+ ],
+ "require": {
+  "error": "UnsupportedError",
+  "message": "unsupported modality before execution: no declaration exists; modality=tabular"
+ },
+ "statuses": [
+  "supported",
+  "experimental",
+  "extension-only"
+ ]
+}

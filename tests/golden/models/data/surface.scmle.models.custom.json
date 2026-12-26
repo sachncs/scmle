@@ -1,0 +1,58 @@
+{
+ "Registration": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "name",
+   "classifier",
+   "regressor",
+   "space",
+   "family",
+   "scaling",
+   "missing",
+   "sparse",
+   "cost"
+  ],
+  "kind": "class",
+  "members": {
+   "cost": {
+    "kind": "constant",
+    "value": 3
+   },
+   "family": {
+    "kind": "constant",
+    "value": "custom"
+   },
+   "missing": {
+    "kind": "constant",
+    "value": false
+   },
+   "scaling": {
+    "kind": "constant",
+    "value": false
+   },
+   "space": {
+    "kind": "constant",
+    "value": null
+   },
+   "sparse": {
+    "kind": "constant",
+    "value": false
+   }
+  },
+  "signature": "(name: str, classifier: type | None, regressor: type | None, space: scmle.contracts.search.Space | None = None, family: str = 'custom', scaling: bool = False, missing: bool = False, sparse: bool = False, cost: int = 3) -> None"
+ },
+ "rebuild": {
+  "kind": "function",
+  "signature": "(spec: scmle.models.custom.Registration) -> scmle.contracts.models.Model"
+ },
+ "register": {
+  "kind": "function",
+  "signature": "(name: str, classifier: type[sklearn.base.BaseEstimator] | None = None, regressor: type[sklearn.base.BaseEstimator] | None = None, *, search_space: scmle.contracts.search.Space | None = None, family: str = 'custom', needs_scaling: bool = False, handles_missing: bool = False, sparse_input: bool = False, cost: int = 3, replace: bool = False) -> scmle.contracts.models.Model"
+ },
+ "unregister": {
+  "kind": "function",
+  "signature": "(name: str) -> None"
+ }
+}

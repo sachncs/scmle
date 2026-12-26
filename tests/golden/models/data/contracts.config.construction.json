@@ -1,0 +1,379 @@
+{
+ "delays": {
+  "attestations": null,
+  "charter": null,
+  "confirmation": "by",
+  "data": {
+   "action": null,
+   "baseline": null,
+   "comparator": "frozen_rule",
+   "confidence": 0.9,
+   "cutoff": null,
+   "delays": {
+    "a": 2
+   },
+   "draft": null,
+   "embedder": "sentence-transformers/all-MiniLM-L6-v2",
+   "encoding": "tfidf",
+   "event": null,
+   "excluded": [
+    "a"
+   ],
+   "forecast": {
+    "calendar": [],
+    "lags": [],
+    "windows": []
+   },
+   "group": null,
+   "horizon": null,
+   "identifiers": [],
+   "ingest": null,
+   "memory": null,
+   "modality": "tabular",
+   "monotonic": {},
+   "order": [],
+   "period": null,
+   "propensity": null,
+   "query": null,
+   "reference": null,
+   "sensitive": [],
+   "target": "y",
+   "targets": [],
+   "temporal": false,
+   "time": "t",
+   "training": "sample",
+   "treatment": null,
+   "unavailable": [],
+   "unlabeled": "block",
+   "uri": "x.csv",
+   "value": null,
+   "weight": null
+  },
+  "decision": {
+   "costs": {
+    "fn": 1.0,
+    "fp": 1.0
+   },
+   "objective": "none"
+  },
+  "derivation": {
+   "nodes": [
+    {
+     "inputs": [
+      "a"
+     ],
+     "name": "a__available",
+     "op": "lag",
+     "params": {
+      "k": 2
+     }
+    }
+   ],
+   "version": 1
+  },
+  "ensemble": {
+   "size": 3
+  },
+  "failure": "unconfirmed",
+  "fairness": {
+   "column": null,
+   "cost": 0.03,
+   "criterion": "demographic_parity",
+   "mitigation": "none",
+   "reduction": 0.5,
+   "trigger": 0.05
+  },
+  "leakage": "warn",
+  "ledger": "e-lond",
+  "metric": null,
+  "models": {
+   "exclude": {
+    "families": [],
+    "models": []
+   },
+   "experimental": []
+  },
+  "problem": {
+   "criteria": {},
+   "decision": "",
+   "population": ""
+  },
+  "resources": {
+   "budget": 1800,
+   "cluster": null,
+   "enforcement": "hard",
+   "executor": "process",
+   "gpu": "auto",
+   "limits": {
+    "cpu": null,
+    "memory": 8.0
+   },
+   "workers": 1
+  },
+  "search": {
+   "configurations": 6,
+   "discard": 0.5,
+   "eta": 3,
+   "leaders": 2,
+   "optimizer": "random",
+   "pruning": "halving"
+  },
+  "selection": {
+   "credibility": 0.95,
+   "depth": 10,
+   "headroom": 1.0,
+   "latency": null,
+   "maximize": null,
+   "nested": false,
+   "pareto": false,
+   "repeats": 0,
+   "replicates": 0,
+   "rope": 0.0,
+   "size": null,
+   "slack": 0.0,
+   "tiebreaker": "simpler_model",
+   "tolerance": 0.0,
+   "uncertainty": "none",
+   "weighted": true
+  },
+  "strategies": {
+   "leaders": 2,
+   "names": [
+    "class_weight",
+    "random_oversample",
+    "random_undersample",
+    "smote",
+    "borderline_smote",
+    "adasyn",
+    "calibrated",
+    "log_skewed",
+    "interactions",
+    "construct_features",
+    "select_features",
+    "missing_indicators",
+    "iterative_imputation",
+    "target_transform",
+    "target_encoding",
+    "rare_target_weighting"
+   ]
+  },
+  "task": "auto",
+  "validation": {
+   "embargo": 0,
+   "entities": "known",
+   "folds": 5,
+   "rolling": {
+    "horizon": null,
+    "window": null
+   },
+   "seed": 42,
+   "strategy": "auto",
+   "test": 0.2
+  },
+  "version": 1
+ },
+ "forecast": {
+  "error": "ValidationError",
+  "message": "1 validation error for Config\n  Value error, data.horizon applies to forecast tasks only [type=value_error, input_value={'data': {'uri': 'x.csv',... 'calendar': ['month']}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error"
+ },
+ "forecast_task": {
+  "attestations": null,
+  "charter": null,
+  "confirmation": "by",
+  "data": {
+   "action": null,
+   "baseline": null,
+   "comparator": "frozen_rule",
+   "confidence": 0.9,
+   "cutoff": null,
+   "delays": {},
+   "draft": null,
+   "embedder": "sentence-transformers/all-MiniLM-L6-v2",
+   "encoding": "tfidf",
+   "event": null,
+   "excluded": [],
+   "forecast": {
+    "calendar": [],
+    "lags": [
+     1
+    ],
+    "windows": [
+     3
+    ]
+   },
+   "group": null,
+   "horizon": 2,
+   "identifiers": [],
+   "ingest": null,
+   "memory": null,
+   "modality": "tabular",
+   "monotonic": {},
+   "order": [],
+   "period": null,
+   "propensity": null,
+   "query": null,
+   "reference": null,
+   "sensitive": [],
+   "target": "y__h1",
+   "targets": [
+    "y__h1",
+    "y__h2"
+   ],
+   "temporal": false,
+   "time": "t",
+   "training": "sample",
+   "treatment": null,
+   "unavailable": [],
+   "unlabeled": "block",
+   "uri": "x.csv",
+   "value": "y",
+   "weight": null
+  },
+  "decision": {
+   "costs": {
+    "fn": 1.0,
+    "fp": 1.0
+   },
+   "objective": "none"
+  },
+  "derivation": {
+   "nodes": [
+    {
+     "inputs": [
+      "y"
+     ],
+     "name": "y__lag1",
+     "op": "lag",
+     "params": {
+      "k": 1
+     }
+    },
+    {
+     "inputs": [
+      "y"
+     ],
+     "name": "y__mean3",
+     "op": "rolling_mean",
+     "params": {
+      "window": 3
+     }
+    },
+    {
+     "inputs": [
+      "y"
+     ],
+     "name": "y__std3",
+     "op": "rolling_std",
+     "params": {
+      "window": 3
+     }
+    }
+   ],
+   "version": 1
+  },
+  "ensemble": {
+   "size": 3
+  },
+  "failure": "unconfirmed",
+  "fairness": {
+   "column": null,
+   "cost": 0.03,
+   "criterion": "demographic_parity",
+   "mitigation": "none",
+   "reduction": 0.5,
+   "trigger": 0.05
+  },
+  "leakage": "warn",
+  "ledger": "e-lond",
+  "metric": null,
+  "models": {
+   "exclude": {
+    "families": [],
+    "models": []
+   },
+   "experimental": []
+  },
+  "problem": {
+   "criteria": {},
+   "decision": "",
+   "population": ""
+  },
+  "resources": {
+   "budget": 1800,
+   "cluster": null,
+   "enforcement": "hard",
+   "executor": "process",
+   "gpu": "auto",
+   "limits": {
+    "cpu": null,
+    "memory": 8.0
+   },
+   "workers": 1
+  },
+  "search": {
+   "configurations": 6,
+   "discard": 0.5,
+   "eta": 3,
+   "leaders": 2,
+   "optimizer": "random",
+   "pruning": "halving"
+  },
+  "selection": {
+   "credibility": 0.95,
+   "depth": 10,
+   "headroom": 1.0,
+   "latency": null,
+   "maximize": null,
+   "nested": false,
+   "pareto": false,
+   "repeats": 0,
+   "replicates": 0,
+   "rope": 0.0,
+   "size": null,
+   "slack": 0.0,
+   "tiebreaker": "simpler_model",
+   "tolerance": 0.0,
+   "uncertainty": "none",
+   "weighted": true
+  },
+  "strategies": {
+   "leaders": 2,
+   "names": [
+    "class_weight",
+    "random_oversample",
+    "random_undersample",
+    "smote",
+    "borderline_smote",
+    "adasyn",
+    "calibrated",
+    "log_skewed",
+    "interactions",
+    "construct_features",
+    "select_features",
+    "missing_indicators",
+    "iterative_imputation",
+    "target_transform",
+    "target_encoding",
+    "rare_target_weighting"
+   ]
+  },
+  "task": "forecast",
+  "validation": {
+   "embargo": 0,
+   "entities": "known",
+   "folds": 5,
+   "rolling": {
+    "horizon": null,
+    "window": null
+   },
+   "seed": 42,
+   "strategy": "auto",
+   "test": 0.2
+  },
+  "version": 1
+ },
+ "invalid": {
+  "error": "ValidationError",
+  "message": "1 validation error for Config\n  Value error, strategy 'group' requires data.group (or data.query for ranking) [type=value_error, input_value={'data': {'uri': 'x.csv',...: {'strategy': 'group'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error"
+ }
+}

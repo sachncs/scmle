@@ -1,0 +1,112 @@
+{
+ "Extra": {
+  "bases": [
+   "scmle.models.sklearn.trees.Symmetric",
+   "sklearn.ensemble._forest.ExtraTreesClassifier"
+  ],
+  "kind": "class",
+  "members": {
+   "member": {
+    "kind": "class"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   },
+   "stock": {
+    "kind": "class"
+   },
+   "twin": {
+    "kind": "class"
+   }
+  },
+  "signature": "(n_estimators=100, *, criterion='gini', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features='sqrt', max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=False, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, class_weight=None, ccp_alpha=0.0, max_samples=None, monotonic_cst=None)"
+ },
+ "Forest": {
+  "bases": [
+   "scmle.models.sklearn.trees.Symmetric",
+   "sklearn.ensemble._forest.RandomForestClassifier"
+  ],
+  "kind": "class",
+  "members": {
+   "member": {
+    "kind": "class"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   },
+   "stock": {
+    "kind": "class"
+   },
+   "twin": {
+    "kind": "class"
+   }
+  },
+  "signature": "(n_estimators=100, *, criterion='gini', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features='sqrt', max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=True, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, class_weight=None, ccp_alpha=0.0, max_samples=None, monotonic_cst=None)"
+ },
+ "REFUSED": {
+  "kind": "tuple",
+  "value": [
+   "oob_score",
+   "warm_start"
+  ]
+ },
+ "Symmetric": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, labels: Any, sample_weight: Any = None) -> 'Symmetric'"
+   },
+   "member": {
+    "kind": "constant",
+    "value": null
+   }
+  },
+  "signature": "()"
+ },
+ "Tree": {
+  "bases": [
+   "scmle.models.sklearn.trees.Symmetric",
+   "sklearn.tree._classes.DecisionTreeClassifier"
+  ],
+  "kind": "class",
+  "members": {
+   "stock": {
+    "kind": "class"
+   },
+   "twin": {
+    "kind": "class"
+   }
+  },
+  "signature": "(*, criterion='gini', splitter='best', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=None, random_state=None, max_leaf_nodes=None, min_impurity_decrease=0.0, class_weight=None, ccp_alpha=0.0, monotonic_cst=None)"
+ },
+ "adopt": {
+  "kind": "function",
+  "signature": "(target: Any, grown: Any, classes: numpy.ndarray) -> None"
+ },
+ "classify": {
+  "kind": "function",
+  "signature": "(kind: type, grown: Any, classes: numpy.ndarray, own: dict[str, typing.Any]) -> Any"
+ },
+ "indicators": {
+  "kind": "function",
+  "signature": "(labels: Any) -> tuple[numpy.ndarray, numpy.ndarray]"
+ },
+ "reshape": {
+  "kind": "function",
+  "signature": "(grown: Any, count: int) -> Any"
+ },
+ "stock": {
+  "kind": "function",
+  "signature": "(estimator: Any) -> Any"
+ }
+}

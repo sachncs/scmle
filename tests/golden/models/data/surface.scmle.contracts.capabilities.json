@@ -1,0 +1,9 @@
+{
+ "CAPABILITY_SCHEMA_VERSION": {
+  "kind": "constant",
+  "value": 2
+ },
+ "DEFAULT_MODEL_FAMILY_DECLARATIONS": {
+  "kind": "tuple"
+ }
+}

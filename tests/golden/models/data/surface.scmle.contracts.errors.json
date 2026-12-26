@@ -1,0 +1,192 @@
+{
+ "ArtifactError": {
+  "bases": [
+   "scmle.contracts.errors.ScmleError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "artifact"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "BlockedError": {
+  "bases": [
+   "scmle.contracts.errors.ScmleError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "blocked"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "CAUSES": {
+  "kind": "constant",
+  "value": 5
+ },
+ "CancelledError": {
+  "bases": [
+   "scmle.contracts.errors.ScmleError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "cancelled"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "ConfigError": {
+  "bases": [
+   "scmle.contracts.errors.ScmleError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "config"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "DataError": {
+  "bases": [
+   "scmle.contracts.errors.ScmleError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "data"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "Failure": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "kind",
+   "message",
+   "trace",
+   "causes"
+  ],
+  "kind": "class",
+  "members": {
+   "causes": {
+    "kind": "tuple"
+   },
+   "dump": {
+    "kind": "method",
+    "signature": "(self) -> collections.abc.Mapping[str, object]"
+   },
+   "of": {
+    "kind": "classmethod",
+    "signature": "(cls, error: BaseException) -> 'Failure'"
+   },
+   "text": {
+    "kind": "property"
+   },
+   "trace": {
+    "kind": "constant",
+    "value": ""
+   }
+  },
+  "signature": "(kind: str, message: str, trace: str = '', causes: tuple[str, ...] = ()) -> None"
+ },
+ "InputError": {
+  "bases": [
+   "scmle.contracts.errors.DataError",
+   "builtins.ValueError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "input"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "KindError": {
+  "bases": [
+   "scmle.contracts.errors.InputError",
+   "builtins.TypeError"
+  ],
+  "kind": "class",
+  "members": {},
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "LeakageError": {
+  "bases": [
+   "scmle.contracts.errors.ScmleError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "leakage"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "OrderError": {
+  "bases": [
+   "scmle.contracts.errors.InputError",
+   "builtins.RuntimeError"
+  ],
+  "kind": "class",
+  "members": {},
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "ReliabilityError": {
+  "bases": [
+   "scmle.contracts.errors.ScmleError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "reliability"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "SchemaError": {
+  "bases": [
+   "scmle.contracts.errors.DataError"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "schema"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "ScmleError": {
+  "bases": [
+   "builtins.Exception"
+  ],
+  "kind": "class",
+  "members": {
+   "category": {
+    "kind": "constant",
+    "value": "internal"
+   }
+  },
+  "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "TRACE": {
+  "kind": "constant",
+  "value": 8000
+ }
+}

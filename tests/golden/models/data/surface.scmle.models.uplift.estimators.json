@@ -1,0 +1,129 @@
+{
+ "Cross": {
+  "bases": [
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, outcome: Any, treatment: Any = None) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(classify: bool = True, random_state: int = 0, kind: str = 'boosting') -> None"
+ },
+ "Inert": {
+  "bases": [
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, outcome: Any, treatment: Any = None) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "()"
+ },
+ "KINDS": {
+  "kind": "dict"
+ },
+ "MIN_ARM_ROWS": {
+  "kind": "constant",
+  "value": 20
+ },
+ "Pair": {
+  "bases": [
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, outcome: Any, treatment: Any = None) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(classify: bool = True, random_state: int = 0, kind: str = 'boosting') -> None"
+ },
+ "Pool": {
+  "bases": [
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, outcome: Any, treatment: Any = None) -> Self"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "stacked": {
+    "kind": "staticmethod",
+    "signature": "(features: Any, flag: float) -> numpy.ndarray"
+   }
+  },
+  "signature": "(classify: bool = True, random_state: int = 0, kind: str = 'boosting') -> None"
+ },
+ "booster": {
+  "kind": "function",
+  "signature": "(classify: bool, seed: int) -> sklearn.ensemble._hist_gradient_boosting.gradient_boosting.HistGradientBoostingClassifier | sklearn.ensemble._hist_gradient_boosting.gradient_boosting.HistGradientBoostingRegressor"
+ },
+ "expected": {
+  "kind": "function",
+  "signature": "(model: Any, features: Any, classify: bool) -> numpy.ndarray"
+ },
+ "linear": {
+  "kind": "function",
+  "signature": "(classify: bool, seed: int) -> sklearn.linear_model._logistic.LogisticRegression | sklearn.linear_model._ridge.Ridge"
+ },
+ "model": {
+  "kind": "function",
+  "signature": "(kind: str, classify: bool, seed: int) -> Any"
+ },
+ "split": {
+  "kind": "function",
+  "signature": "(treatment: Any) -> tuple[numpy.ndarray, numpy.ndarray]"
+ },
+ "train": {
+  "kind": "function",
+  "signature": "(kind: str, classify: bool, seed: int, features: Any, values: Any) -> Any"
+ }
+}
