@@ -3,6 +3,7 @@
 import abc
 import dataclasses
 from fractions import Fraction
+import logging
 import math
 from typing import Any
 from typing import ClassVar
@@ -11,13 +12,18 @@ from scmle.assurance.ledger import budget
 from scmle.contracts import errors
 from scmle.contracts import qualification
 
+logger = logging.getLogger(__name__)
+
 P_FLOOR = 1e-300
 DEFAULT_KAPPA = 0.5
 DEFAULT_LAMBDA = Fraction(1, 2)
 ELOND = "e-lond"
 LORD_PLUS_PLUS = "lord++"
 SAFFRON = "saffron"
-RULE_NAMES = (ELOND, LORD_PLUS_PLUS, SAFFRON)
+EBH = "e-bh"
+SPENDING = "alpha-spending"
+RULE_NAMES = (ELOND, LORD_PLUS_PLUS, SAFFRON, EBH, SPENDING)
+EVALUE_RULES = (ELOND, EBH, SPENDING)
 
 
 class InvariantError(RuntimeError):
@@ -47,11 +53,27 @@ class Guarantee:
 class Discount:
     """Discount sequence `gamma_j`, nonincreasing, positive up to the horizon.
 
+    Derivation of ``gamma`` from the declared decision horizon. Every rule
+    here needs ``sum_j gamma_j <= 1``. If a project declares that it will
+    take at most ``H`` decisions of a stream, then for any such sequence
+    ``min_{j <= H} gamma_j <= (1 / H) sum_{j <= H} gamma_j <= 1 / H``, so no
+    sequence gives every one of those ``H`` decisions a larger share than
+    ``1 / H``, and ``gamma_j = 1 / H`` attains it: it is the maximin choice
+    over the declared horizon, and it gives the ``H``-th decision ``H + 1``
+    times the open-ended ``gamma_H = 1 / (H (H + 1))``. The cost is that
+    decision ``H + 1`` and later get ``gamma = 0``: the budget is exhausted
+    and those decisions are refused (see `Step.exhausted`), never silently
+    retained.
+    The horizon is a configurable variable; it is stored with the rule
+    settings (`Settings.to_dict`), which the ledger writes in its `open`
+    row, so every later entry is read against the horizon that was declared.
+
     Attributes:
         horizon: With None, ``gamma_j = 1 / (j (j + 1))`` (sums to one, never
-            runs out). With an integer ``H``, ``gamma_j = 1 / H`` for
-            ``j <= H`` and zero afterwards, which is the right choice when the
-            number of hypotheses is known in advance.
+            runs out, but decays like ``j ** -2``). With an integer ``H``,
+            ``gamma_j = 1 / H`` for ``j <= H`` and zero afterwards, the
+            maximin choice derived above when the number of decisions is
+            declared in advance.
     """
 
     horizon: int | None = None
@@ -102,6 +124,24 @@ class Discount:
             return Fraction(count, count + 1)
         return Fraction(min(count, self.horizon), self.horizon)
 
+    def describe(self) -> dict[str, Any]:
+        """Builds the metadata that records how ``gamma`` was derived.
+
+        Returns:
+            A JSON-ready mapping with the declared ``horizon`` (None for the
+            open-ended sequence), the first weight ``gamma_1`` as a ``"p/q"``
+            string and the name of the derivation.
+        """
+        return {
+            "horizon": self.horizon,
+            "gamma_1": str(self.weight(1)),
+            "derivation": (
+                "open-ended 1/(j(j+1))"
+                if self.horizon is None
+                else "maximin 1/H over the declared horizon"
+            ),
+        }
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Evidence:
@@ -144,12 +184,16 @@ class State:
         candidates: 1-based times of the SAFFRON candidates (rejections are
             candidates too); empty for the other rules.
         spent: Level spent so far, as the rule defines it.
+        evidence: The exact e-values seen so far, in order; only online
+            e-BH keeps them (its rejection set at time ``t`` is a function of
+            every e-value up to ``t``), the other rules leave it empty.
     """
 
     tests: int = 0
     rejections: tuple[int, ...] = ()
     candidates: tuple[int, ...] = ()
     spent: Fraction = Fraction(0)
+    evidence: tuple[Fraction, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -164,6 +208,11 @@ class Step:
         wealth_before: Wealth before the test.
         wealth_after: Wealth after the test.
         state: The state after the test.
+        exhausted: Whether the rule had no level left for this hypothesis
+            (``level == 0``): it was refused with "budget exhausted", which
+            is logged, rather than tested and retained.
+        added: Earlier hypotheses rejected at this step. Only online e-BH,
+            which may reject an earlier hypothesis later, fills it.
     """
 
     level: Fraction
@@ -173,6 +222,8 @@ class Step:
     wealth_before: Fraction
     wealth_after: Fraction
     state: State
+    exhausted: bool = False
+    added: tuple[int, ...] = ()
 
 
 def calibrate(p: float, kappa: float = DEFAULT_KAPPA) -> float:
@@ -311,6 +362,44 @@ class Tester(abc.ABC):
         """
         return state.spent + level
 
+    def remaining(self, state: State) -> Fraction:
+        """Gives the budget not yet used, the quantity a caller may query.
+
+        Args:
+            state: The state to measure.
+
+        Returns:
+            The wealth of `state` as the rule defines it (for the e-value
+            rules, the share of ``alpha`` not yet assigned to a decision).
+        """
+        return self.wealth(state)
+
+    def exhausted(self, state: State) -> bool:
+        """Checks whether the next hypothesis would be refused.
+
+        Args:
+            state: The state after the previous hypothesis.
+
+        Returns:
+            True when the rule assigns the next hypothesis a level of zero.
+        """
+        return self.level(state) == 0
+
+    def refuse(self, time: int) -> None:
+        """Logs the explicit "budget exhausted" refusal of one hypothesis.
+
+        Args:
+            time: The 1-based index of the refused hypothesis.
+        """
+        logger.warning(
+            "%s budget exhausted: hypothesis %d is refused, not tested "
+            "(alpha %s, horizon %s)",
+            self.name,
+            time,
+            self.alpha,
+            self.discount.horizon,
+        )
+
     def step(self, state: State, evidence: Evidence) -> Step:
         """Tests the next hypothesis.
 
@@ -319,9 +408,10 @@ class Tester(abc.ABC):
             evidence: The p-value or e-value of the next hypothesis.
 
         Returns:
-            The level, the decision, the wealth and the new state. A rule
-            that needs a kind of evidence the item lacks refuses it with a
-            `ValueError` (see `decide`).
+            The level, the decision, the wealth and the new state. A
+            hypothesis given a level of zero is marked `exhausted` and the
+            refusal is logged. A rule that needs a kind of evidence the item
+            lacks refuses it with a `ValueError` (see `decide`).
 
         Raises:
             InvariantError: If the wealth would turn negative.
@@ -329,6 +419,8 @@ class Tester(abc.ABC):
         level = self.level(state)
         rejected, candidate, e_value = self.decide(level, evidence)
         time = state.tests + 1
+        if level == 0:
+            self.refuse(time)
         moved = State(
             tests=time,
             rejections=(*state.rejections, time)
@@ -350,6 +442,7 @@ class Tester(abc.ABC):
             wealth_before=self.wealth(state),
             wealth_after=after,
             state=moved,
+            exhausted=level == 0,
         )
 
     def credit(self, state: State) -> Fraction:  # noqa: ARG002 -- the default earns no credit; LORD++ and SAFFRON override it with this signature

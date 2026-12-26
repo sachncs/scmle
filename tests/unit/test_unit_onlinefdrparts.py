@@ -16,7 +16,13 @@ W0 = Fraction(1, 20)
 
 
 def test_the_rule_names_and_defaults():
-    assert tester.RULE_NAMES == ("e-lond", "lord++", "saffron")
+    assert tester.RULE_NAMES == (
+        "e-lond",
+        "lord++",
+        "saffron",
+        "e-bh",
+        "alpha-spending",
+    )
     assert tester.DEFAULT_KAPPA == 0.5
     assert Fraction(1, 2) == tester.DEFAULT_LAMBDA
     assert tester.P_FLOOR == 1e-300

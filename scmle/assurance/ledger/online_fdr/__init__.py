@@ -29,6 +29,33 @@ arXiv:2311.06412v1, Section 3.2, Theorem 1; proof in Section 8.1)
     so this module's ledger registers every hypothesis before it is tested and
     never lets an earlier result choose a later hypothesis.
 
+Online e-BH (Fischer, Xu and Ramdas, "An online generalization of the
+(e-)Benjamini-Hochberg procedure", arXiv:2407.20683, Section 2, eqs. (6)-(7),
+Theorem 2.2; read on 2026-12-26)
+    ``k*_t`` is the largest ``k <= t`` with
+    ``sum_{j <= t} 1{e_j >= 1 / (k alpha gamma_j)} >= k`` and
+    ``R_t = {i <= t: e_i >= 1 / (k*_t alpha gamma_i)}``. Theorem 2.2: SupFDR
+    ``<= alpha`` under arbitrary dependence when each true null has
+    ``E[e] <= 1``. Section 2.2: it uniformly improves e-LOND (the e-LOND
+    rejection set is contained in it at every step). A hypothesis may be
+    rejected after it arrived. It is offered behind the same `Tester`
+    interface as e-LOND (both subclass `Calibrated`), as risk 4.4 of
+    plan/research/related_work.md asks.
+
+Alpha-spending (Markov's inequality and the union bound)
+    Hypothesis ``t`` gets ``alpha * gamma_t`` regardless of earlier
+    rejections; ``P(any false rejection) <= alpha sum gamma_t <= alpha``
+    under arbitrary dependence. Promotion decisions use their own stream of
+    this rule (`streams.Allocation`), so true discoveries of other decision
+    types, which raise every later e-LOND level, cannot loosen the promotion
+    level (risk 4.1 of plan/research/related_work.md).
+
+Budget exhaustion. A rule that assigns a hypothesis the level zero (with a
+declared horizon ``H``, every hypothesis after the ``H``-th) refuses it: the
+step is marked `exhausted` and a "budget exhausted" warning is logged, so a
+refusal is never a silent non-rejection. `Tester.remaining` gives the budget
+left in any state.
+
 p-to-e calibration (Vovk and Wang, "E-values: calibration and combination",
 Annals of Statistics 49(3), 2021, doi:10.1214/20-AOS2020)
     A calibrator ``f: [0, 1] -> [0, inf)`` is nonincreasing, upper
@@ -89,17 +116,25 @@ did. For e-LOND there is no spending: the wealth reported is
 assigned to any hypothesis.
 """
 
+from scmle.assurance.ledger.online_fdr.rules import Ebh
+from scmle.assurance.ledger.online_fdr.rules import Calibrated
 from scmle.assurance.ledger.online_fdr.rules import Lond
 from scmle.assurance.ledger.online_fdr.rules import Lord
 from scmle.assurance.ledger.online_fdr.rules import PValueTester
 from scmle.assurance.ledger.online_fdr.rules import replay
 from scmle.assurance.ledger.online_fdr.rules import Saffron
 from scmle.assurance.ledger.online_fdr.rules import Settings
+from scmle.assurance.ledger.online_fdr.rules import Spending
+from scmle.assurance.ledger.online_fdr.streams import Allocation
+from scmle.assurance.ledger.online_fdr.streams import PROMOTION
+from scmle.assurance.ledger.online_fdr.streams import Verdict
 from scmle.assurance.ledger.online_fdr.tester import calibrate
 from scmle.assurance.ledger.online_fdr.tester import DEFAULT_KAPPA
 from scmle.assurance.ledger.online_fdr.tester import DEFAULT_LAMBDA
 from scmle.assurance.ledger.online_fdr.tester import Discount
+from scmle.assurance.ledger.online_fdr.tester import EBH
 from scmle.assurance.ledger.online_fdr.tester import ELOND
+from scmle.assurance.ledger.online_fdr.tester import EVALUE_RULES
 from scmle.assurance.ledger.online_fdr.tester import Evidence
 from scmle.assurance.ledger.online_fdr.tester import Guarantee
 from scmle.assurance.ledger.online_fdr.tester import InvariantError
@@ -108,6 +143,7 @@ from scmle.assurance.ledger.online_fdr.tester import P_FLOOR
 from scmle.assurance.ledger.online_fdr.tester import rational
 from scmle.assurance.ledger.online_fdr.tester import RULE_NAMES
 from scmle.assurance.ledger.online_fdr.tester import SAFFRON
+from scmle.assurance.ledger.online_fdr.tester import SPENDING
 from scmle.assurance.ledger.online_fdr.tester import State
 from scmle.assurance.ledger.online_fdr.tester import Step
 from scmle.assurance.ledger.online_fdr.tester import Tester
@@ -115,12 +151,19 @@ from scmle.assurance.ledger.online_fdr.tester import Tester
 __all__ = [
     "DEFAULT_KAPPA",
     "DEFAULT_LAMBDA",
+    "EBH",
     "ELOND",
+    "EVALUE_RULES",
     "LORD_PLUS_PLUS",
+    "PROMOTION",
     "P_FLOOR",
     "RULE_NAMES",
     "SAFFRON",
+    "SPENDING",
+    "Allocation",
     "Discount",
+    "Calibrated",
+    "Ebh",
     "Evidence",
     "Guarantee",
     "InvariantError",
@@ -129,9 +172,11 @@ __all__ = [
     "PValueTester",
     "Saffron",
     "Settings",
+    "Spending",
     "State",
     "Step",
     "Tester",
+    "Verdict",
     "calibrate",
     "rational",
     "replay",

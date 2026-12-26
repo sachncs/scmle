@@ -69,7 +69,9 @@ def test_validation_messages_are_exact():
     with raises(ValueError, "unexpected or missing rule fields"):
         online_fdr.Settings.from_dict({"rule": "e-lond"})
     with raises(
-        ValueError, "rule must be one of ('e-lond', 'lord++', 'saffron')"
+        ValueError,
+        "rule must be one of ('e-lond', 'lord++', 'saffron', 'e-bh', "
+        "'alpha-spending')",
     ):
         online_fdr.Settings("x", ALPHA)
     with raises(ValueError, "lord++ needs a p-value"):

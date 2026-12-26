@@ -1,8 +1,9 @@
-"""e-LOND, LORD++ and SAFFRON, their settings and a replay."""
+"""e-LOND, online e-BH, alpha-spending, LORD++ and SAFFRON, and a replay."""
 
 from collections.abc import Mapping
 import dataclasses
 from fractions import Fraction
+import math
 from typing import Any
 from typing import Self
 
@@ -12,7 +13,92 @@ from scmle.contracts import errors
 from scmle.contracts import qualification
 
 
-class Lond(tester.Tester):
+class Calibrated(tester.Tester):
+    """Shared parts of the e-value rules: the calibrator and the wealth.
+
+    e-LOND, online e-BH and alpha-spending all read an e-value (a p-value is
+    calibrated into one), all assign the share ``alpha * gamma_t`` of the
+    level to hypothesis ``t`` before its evidence is seen, and all report as
+    wealth the share ``alpha * (1 - sum_{i <= t} gamma_i)`` not yet assigned,
+    which is the remaining budget a caller may query.
+
+    Attributes:
+        kappa: The p-to-e calibrator parameter.
+    """
+
+    def __init__(
+        self,
+        alpha: Any,
+        discount: tester.Discount | None = None,
+        kappa: float = tester.DEFAULT_KAPPA,
+    ) -> None:
+        """Creates the rule.
+
+        Args:
+            alpha: Target error level in [0, 1].
+            discount: The discount sequence (default ``1 / (j (j + 1))``).
+            kappa: The p-to-e calibrator parameter, strictly between 0 and 1.
+
+        Raises:
+            ValueError: If `kappa` is not strictly between 0 and 1.
+        """
+        super().__init__(alpha, discount)
+        level = qualification.finite(kappa, "kappa")
+        if not 0.0 < level < 1.0:
+            raise errors.InputError("kappa must be strictly between 0 and 1")
+        self.kappa = level
+
+    def wealth(self, state: tester.State) -> Fraction:
+        """Computes ``alpha * (1 - sum_{i <= t} gamma_i)``.
+
+        Args:
+            state: The state after ``t`` tests.
+
+        Returns:
+            The share of the level not yet assigned to any hypothesis.
+        """
+        return self.alpha * (1 - self.discount.cumulative(state.tests))
+
+    def read(self, evidence: tester.Evidence) -> float:
+        """Reads the e-value, calibrating a p-value only when none is given.
+
+        Args:
+            evidence: The evidence of the hypothesis.
+
+        Returns:
+            The e-value the rule uses.
+
+        Raises:
+            ValueError: If the evidence holds neither value (`Evidence`
+                forbids this).
+        """
+        if evidence.e is not None:
+            return evidence.e
+        if evidence.p is not None:
+            return tester.calibrate(evidence.p, self.kappa)
+        raise errors.InputError(  # pragma: no cover - Evidence forbids this
+            "evidence needs a p-value or an e-value"
+        )
+
+    def decide(
+        self, level: Fraction, evidence: tester.Evidence
+    ) -> tuple[bool, bool, float | None]:
+        """Rejects when ``e >= 1 / level`` (exactly, ``e * level >= 1``).
+
+        Args:
+            level: The level assigned to the hypothesis.
+            evidence: Its evidence; a p-value is calibrated into an e-value
+                only when no e-value is given.
+
+        Returns:
+            Whether it is rejected, False (these rules have no candidates)
+            and the e-value used.
+        """
+        e_value = self.read(evidence)
+        return Fraction(e_value) * level >= 1, False, e_value
+
+
+class Lond(Calibrated):
     """e-LOND: FDR control under arbitrary dependence from valid e-values."""
 
     name = tester.ELOND
@@ -39,28 +125,6 @@ class Lond(tester.Tester):
         dependence="arbitrary",
     )
 
-    def __init__(
-        self,
-        alpha: Any,
-        discount: tester.Discount | None = None,
-        kappa: float = tester.DEFAULT_KAPPA,
-    ) -> None:
-        """Creates the rule.
-
-        Args:
-            alpha: Target FDR level in [0, 1].
-            discount: The discount sequence (default ``1 / (j (j + 1))``).
-            kappa: The p-to-e calibrator parameter, strictly between 0 and 1.
-
-        Raises:
-            ValueError: If `kappa` is not strictly between 0 and 1.
-        """
-        super().__init__(alpha, discount)
-        level = qualification.finite(kappa, "kappa")
-        if not 0.0 < level < 1.0:
-            raise errors.InputError("kappa must be strictly between 0 and 1")
-        self.kappa = level
-
     def level(self, state: tester.State) -> Fraction:
         """Computes ``alpha * gamma_t * (|R_{t-1}| + 1)``.
 
@@ -76,42 +140,200 @@ class Lond(tester.Tester):
             * (len(state.rejections) + 1)
         )
 
-    def wealth(self, state: tester.State) -> Fraction:
-        """Computes ``alpha * (1 - sum_{i <= t} gamma_i)``.
+
+class Ebh(Calibrated):
+    """Online e-BH: SupFDR control under arbitrary dependence; beats e-LOND.
+
+    With ``k*_t`` the largest ``k`` in ``1..t`` such that
+    ``sum_{j <= t} 1{e_j >= 1 / (k alpha gamma_j)} >= k`` (zero if none), the
+    rejection set after ``t`` hypotheses is
+    ``R_t = {i <= t: e_i >= 1 / (k*_t alpha gamma_i)}``. Adding a hypothesis
+    can only raise every count, so ``k*_t`` never decreases and an earlier
+    hypothesis, once rejected, stays rejected; it may also be rejected later
+    than it arrived (`Step.added`). Hypothesis ``t`` is rejected whenever
+    e-LOND would reject it, because the e-LOND count ``k = |R_{t-1}| + 1`` is
+    then attained, so `level` reports the e-LOND level as the level the
+    hypothesis is sure to be judged at; the decision itself uses every
+    e-value so far.
+    """
+
+    name = tester.EBH
+    guarantee = tester.Guarantee(
+        statement=(
+            "SupFDR <= alpha, so FDR <= alpha at fixed and stopping times, "
+            "under arbitrary dependence between the e-values"
+        ),
+        assumptions=(
+            "every true null has an e-value with E[e] <= 1",
+            "hypotheses are fixed in advance, not chosen from earlier results",
+            (
+                "p-values are converted with a calibrator and must be "
+                "super-uniform: P(p <= s) <= s"
+            ),
+            "the discount sequence is fixed and sums to at most one",
+        ),
+        citation=(
+            "Fischer, Xu and Ramdas, An online generalization of the "
+            "(e-)Benjamini-Hochberg procedure, arXiv:2407.20683, Section 2, "
+            "eqs. (6)-(7) and Theorem 2.2; Section 2.2 shows it uniformly "
+            "improves e-LOND"
+        ),
+        verified=True,
+        dependence="arbitrary",
+    )
+
+    def level(self, state: tester.State) -> Fraction:
+        """Computes the e-LOND level ``alpha * gamma_t * (|R_{t-1}| + 1)``.
 
         Args:
-            state: The state after ``t`` tests.
+            state: The state after the previous hypothesis.
 
         Returns:
-            The share of the level not yet assigned to any hypothesis.
+            The level at which the next hypothesis is sure to be judged.
         """
-        return self.alpha * (1 - self.discount.cumulative(state.tests))
+        return (
+            self.alpha
+            * self.discount.weight(state.tests + 1)
+            * (len(state.rejections) + 1)
+        )
 
-    def decide(
-        self, level: Fraction, evidence: tester.Evidence
-    ) -> tuple[bool, bool, float | None]:
-        """Rejects when ``e >= 1 / level`` (exactly, ``e * level >= 1``).
+    def select(self, values: tuple[Fraction, ...]) -> tuple[int, ...]:
+        """Computes the online e-BH rejection set from every e-value so far.
+
+        Hypothesis ``j`` counts towards ``k`` once ``k`` reaches its need
+        ``ceil(1 / (e_j alpha gamma_j))``, so ``k*`` is the largest ``k`` with
+        at least ``k`` needs at most ``k``.
 
         Args:
-            level: The level assigned to the hypothesis.
-            evidence: Its evidence; a p-value is calibrated into an e-value
-                only when no e-value is given.
+            values: The exact e-values of hypotheses ``1..t``, in order.
 
         Returns:
-            Whether it is rejected, False (e-LOND has no candidates) and the
-            e-value used.
+            The 1-based indices of ``R_t``, increasing.
+        """
+        needs: list[int | None] = []
+        for index, value in enumerate(values, start=1):
+            share = value * self.alpha * self.discount.weight(index)
+            needs.append(None if share <= 0 else math.ceil(1 / share))
+        ordered = sorted(n for n in needs if n is not None)
+        best = 0
+        for count, need in enumerate(ordered, start=1):
+            if need <= count:
+                best = count
+        return tuple(
+            index
+            for index, need in enumerate(needs, start=1)
+            if need is not None and need <= best
+        )
+
+    def step(
+        self, state: tester.State, evidence: tester.Evidence
+    ) -> tester.Step:
+        """Tests the next hypothesis and updates the whole rejection set.
+
+        Args:
+            state: State after the previous hypothesis.
+            evidence: The p-value or e-value of the next hypothesis.
+
+        Returns:
+            The step; `rejected` is the decision on this hypothesis and
+            `added` lists earlier hypotheses rejected only now. A hypothesis
+            with ``gamma_t = 0`` can neither be rejected nor move ``k*``; it
+            is marked `exhausted` and the refusal is logged.
 
         Raises:
-            ValueError: If the evidence holds neither value (`Evidence`
-                forbids this).
+            InvariantError: If an earlier rejection would be withdrawn or the
+                wealth would turn negative.
         """
-        if evidence.e is not None:
-            e_value = evidence.e
-        elif evidence.p is not None:
-            e_value = tester.calibrate(evidence.p, self.kappa)
-        else:  # pragma: no cover - Evidence forbids this
-            raise errors.InputError("evidence needs a p-value or an e-value")
-        return Fraction(e_value) * level >= 1, False, e_value
+        level = self.level(state)
+        e_value = self.read(evidence)
+        time = state.tests + 1
+        if level == 0:
+            self.refuse(time)
+        values = (*state.evidence, Fraction(e_value))
+        chosen = self.select(values)
+        if not set(state.rejections) <= set(chosen):
+            raise tester.InvariantError(
+                f"online e-BH would withdraw a rejection at test {time}"
+            )
+        moved = tester.State(
+            tests=time,
+            rejections=chosen,
+            spent=state.spent + level,
+            evidence=values,
+        )
+        after = self.wealth(moved)
+        if after < 0:
+            raise tester.InvariantError(
+                f"wealth would be negative at test {time}"
+            )
+        earlier = set(state.rejections)
+        return tester.Step(
+            level=level,
+            rejected=time in chosen,
+            candidate=False,
+            e_value=e_value,
+            wealth_before=self.wealth(state),
+            wealth_after=after,
+            state=moved,
+            exhausted=level == 0,
+            added=tuple(i for i in chosen if i != time and i not in earlier),
+        )
+
+
+class Spending(Calibrated):
+    """Alpha-spending over e-values: family-wise error control.
+
+    Hypothesis ``t`` gets the level ``alpha * gamma_t``, fixed before any
+    evidence and independent of every earlier decision, and is rejected when
+    ``e_t >= 1 / (alpha gamma_t)``. By Markov's inequality each true null is
+    rejected with probability at most ``alpha gamma_t E[e_t] <= alpha
+    gamma_t``, and by the union bound the probability of any false rejection
+    is at most ``alpha sum_t gamma_t <= alpha``, under arbitrary dependence.
+    Because a rejection never raises a later level, true discoveries cannot
+    loosen it; this is why promotion decisions are given their own stream of
+    this rule (risk 4.1 of plan/research/related_work.md) instead of sharing
+    the e-LOND stream, whose level grows with every rejection. PROMOTE
+    (Benhamou et al., arXiv:2611.03384, full text as summarised in critic
+    note C.1 of plan/research/related_work.md) gates promotion the same way:
+    a weighted online Bonferroni allocation (masses summing to at most one,
+    no wealth recycling) with a Ville bound on each anytime-valid stream, so
+    it controls FWER, not FDR. This rule applies that allocation to each
+    challenger's final e-value, with Markov's inequality in place of Ville's.
+    """
+
+    name = tester.SPENDING
+    guarantee = tester.Guarantee(
+        statement=(
+            "FWER <= alpha over every decision, under arbitrary dependence "
+            "between the e-values"
+        ),
+        assumptions=(
+            "every true null has an e-value with E[e] <= 1",
+            "hypotheses are fixed in advance, not chosen from earlier results",
+            (
+                "p-values are converted with a calibrator and must be "
+                "super-uniform: P(p <= s) <= s"
+            ),
+            "the discount sequence is fixed and sums to at most one",
+        ),
+        citation=(
+            "Markov's inequality and the union bound (derived in the class "
+            "docstring); calibrator: Vovk and Wang, Ann. Statist. 49(3), 2021"
+        ),
+        verified=True,
+        dependence="arbitrary",
+    )
+
+    def level(self, state: tester.State) -> Fraction:
+        """Computes ``alpha * gamma_t``, whatever was rejected before.
+
+        Args:
+            state: The state after the previous hypothesis.
+
+        Returns:
+            The level of the next hypothesis.
+        """
+        return self.alpha * self.discount.weight(state.tests + 1)
 
 
 class PValueTester(tester.Tester):
@@ -357,12 +579,15 @@ class Settings:
     """Serializable choice of rule and parameters.
 
     Attributes:
-        rule: `e-lond`, `lord++` or `saffron`.
+        rule: `e-lond`, `e-bh`, `alpha-spending`, `lord++` or `saffron`.
         alpha: Target FDR level (the exploration wealth of the budget).
-        horizon: Discount horizon, or None for ``1 / (j (j + 1))``.
+        horizon: The declared decision horizon ``H`` from which ``gamma`` is
+            derived (``gamma_j = 1 / H``, see `tester.Discount`), or None
+            for ``1 / (j (j + 1))``. `to_dict` writes it, so the ledger's
+            `open` row records it.
         w0: Initial wealth of LORD++/SAFFRON (None means ``alpha / 2``).
         lam: SAFFRON candidate threshold.
-        kappa: e-LOND calibrator parameter.
+        kappa: Calibrator parameter of the e-value rules.
     """
 
     rule: str
@@ -393,6 +618,10 @@ class Settings:
         discount = tester.Discount(self.horizon)
         if self.rule == tester.ELOND:
             return Lond(self.alpha, discount, self.kappa)
+        if self.rule == tester.EBH:
+            return Ebh(self.alpha, discount, self.kappa)
+        if self.rule == tester.SPENDING:
+            return Spending(self.alpha, discount, self.kappa)
         if self.rule == tester.LORD_PLUS_PLUS:
             return Lord(self.alpha, discount, self.w0)
         if self.rule == tester.SAFFRON:
