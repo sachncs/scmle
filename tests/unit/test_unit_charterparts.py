@@ -62,7 +62,7 @@ def make_charter(**changes):
 
 
 def test_the_part_constants_hold_their_values():
-    assert parts.FORMAT_VERSION == 11
+    assert parts.FORMAT_VERSION == 12
     assert parts.OLDEST_READABLE_FORMAT == 1
     assert parts.ESTIMAND_KINDS == ("predictive", "causal")
     assert parts.MAX_CONFIRMATION_FRACTION == 0.5

@@ -31,11 +31,23 @@ INGEST_ENTITY_FORMAT = 8
 SUBGROUP_FORMAT = 9
 UNCERTAINTY_FORMAT = 10
 CONFIRMATION_COVERAGE_FORMAT = 11
+REUSE_FORMAT = 12
 BLOCK_FORMATS = (
     ("decision", "a 'decision' block", DECISION_FORMAT),
     ("purpose", "'purpose' (the unit of prediction)", UNIT_FORMAT),
     ("ingest", "'ingest'", INGEST_FORMAT),
     ("uncertainty", "'uncertainty'", UNCERTAINTY_FORMAT),
+)
+# Sub-fields a later format added to an older block: (block, field, what it
+# is, format that introduced it).
+NESTED_FORMATS = (
+    (
+        "uncertainty",
+        "confirmatory",
+        "the coverage claim on the confirmation rows",
+        CONFIRMATION_COVERAGE_FORMAT,
+    ),
+    ("budget", "reuse", "the limits of the reuse session on C", REUSE_FORMAT),
 )
 
 
@@ -138,9 +150,9 @@ def check(path: str | Path, record: dict[str, Any]) -> None:
     format 4 the causal block, format 5 the decision layer, format 6 the unit
     of prediction, format 7 the ingest block and format 8 its entity and
     reconcile sub-blocks, format 9 causal subgroups and attestors, format 10
-    the uncertainty block and format 11 its coverage claim on the
-    confirmation rows; an older wrapper that carries one of them was edited
-    or mislabelled.
+    the uncertainty block, format 11 its coverage claim on the confirmation
+    rows and format 12 the reuse limits of the budget; an older wrapper that
+    carries one of them was edited or mislabelled.
 
     The charter is read at its current schema version, so the checks name
     the current keys whichever version the file stores.
@@ -179,15 +191,13 @@ def check(path: str | Path, record: dict[str, Any]) -> None:
                 f"charter {path} declares format {declared} but carries "
                 f"{described}, which needs format {introduced}"
             )
-    if declared < CONFIRMATION_COVERAGE_FORMAT and (
-        charter.get("uncertainty") or {}
-    ).get("confirmatory"):
-        raise errors.ConfigError(
-            f"charter {path} declares format {declared} but its uncertainty "
-            "block carries 'confirmatory' (the coverage claim on the "
-            "confirmation rows), which needs format "
-            f"{CONFIRMATION_COVERAGE_FORMAT}"
-        )
+    for name, field, described, introduced in NESTED_FORMATS:
+        if declared < introduced and (charter.get(name) or {}).get(field):
+            raise errors.ConfigError(
+                f"charter {path} declares format {declared} but its {name} "
+                f"block carries {field!r} ({described}), which needs format "
+                f"{introduced}"
+            )
     block = charter.get("ingest") or {}
     causal_block = estimand.get("causal") or {}
     later = [
@@ -200,13 +210,13 @@ def check(path: str | Path, record: dict[str, Any]) -> None:
             f"charter {path} declares format {declared} but its causal block "
             f"carries {later}, which need format {SUBGROUP_FORMAT}"
         )
-    for name in ("entity", "reconcile"):
-        if declared < INGEST_ENTITY_FORMAT and name in block:
-            raise errors.ConfigError(
-                f"charter {path} declares format {declared} but its ingest "
-                f"block carries {name!r}, which needs format "
-                f"{INGEST_ENTITY_FORMAT}"
-            )
+    subs = [name for name in ("entity", "reconcile") if name in block]
+    if declared < INGEST_ENTITY_FORMAT and subs:
+        raise errors.ConfigError(
+            f"charter {path} declares format {declared} but its ingest "
+            f"block carries {subs[0]!r}, which needs format "
+            f"{INGEST_ENTITY_FORMAT}"
+        )
 
 
 def read(

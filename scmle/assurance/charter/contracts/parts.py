@@ -14,7 +14,7 @@ from scmle.contracts import evidence
 from scmle.contracts import qualification
 from scmle.contracts import records
 
-FORMAT_VERSION = 11
+FORMAT_VERSION = 12
 OLDEST_READABLE_FORMAT = 1
 ESTIMAND_KINDS = ("predictive", "causal")
 MAX_CONFIRMATION_FRACTION = 0.5

@@ -31,7 +31,7 @@ def test_a_charter_without_the_block_keeps_its_hash_and_format():
     assert charter.digest == PINNED_HASH
     assert "uncertainty" not in charter.to_dict()
     assert charter.edition == 2
-    assert contracts.FORMAT_VERSION == 11
+    assert contracts.FORMAT_VERSION == 12
 
 
 def test_an_empty_block_is_an_empty_record_and_still_format_ten():

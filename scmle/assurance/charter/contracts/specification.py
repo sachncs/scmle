@@ -286,7 +286,10 @@ class Charter:
         an entity or reconcile sub-block; 9 when the causal block carries
         subgroups, attestors or an attestations file; 10 with an
         uncertainty block; 11 when that block asks for the coverage claim on
-        the confirmation rows. The largest applicable value is used.
+        the confirmation rows; 12 when the budget fixes the reuse limits on
+        `C` (`budget.reuse`). The largest applicable value is used, so a
+        charter without the newer parts keeps the format, and the hash, it
+        had.
         """
         found = 2 if self.rules is None else 3
         causal_block = self.estimand.causal
@@ -306,6 +309,8 @@ class Charter:
             found = max(found, 7 if sub is None else 8)
         if self.uncertainty is not None:
             found = max(found, 11 if self.uncertainty.confirmatory else 10)
+        if self.budget.reuse is not None:
+            found = max(found, 12)
         return found
 
     @classmethod
