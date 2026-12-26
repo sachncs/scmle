@@ -442,3 +442,25 @@ be flagged, and a person settles them with an attestation.
 | The screen flags legitimate strong predictors | yes: 2 of 30 on breast cancer |
 | No flag means no leak | no: a leak spread over three or more columns, or over two columns with more than two levels, is not seen; pairs of two-level columns are tested only while there are no more pairs than columns |
 | A person can settle a flag | yes, by provenance: declare it unavailable or attest it |
+
+## Duplicated records across the split
+
+The screen also tests for duplicated records, a leak where a row and its
+copy fall on both sides of the split. It counts how often each record
+occurs over every row, not the subsample, and tests the number of records
+seen twice against the most a sample from any population holds given those
+seen once and three times (`E[f2]^2 <= 1.5 E[f1] E[f3]`), so a table's own
+natural duplicates set its allowance.
+
+The rows it counts can include the test rows: `screen.vet` takes them as
+`counted`, every row the split saw. The test rows enter only as their
+records' multiplicity counts (`f1`, `f2`, `f3`); no value of theirs is
+fitted, and the skill, echo and missingness tests read the development
+rows alone. Counting them matters because a copy and its source on
+opposite sides of the split are each seen once among the development
+rows, so the copies that leak show up only when the test rows are counted
+too (`tests/unit/test_screen_counted.py::TestPlantedDuplicates::test_a_planted_copy_straddling_the_split_blocks`).
+
+On 2026-12-26 the profiler forwards `counted` when it is given it, but
+the pipeline's surveying stage does not yet pass it, so a run counts the
+development rows only.
