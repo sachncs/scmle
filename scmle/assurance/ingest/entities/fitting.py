@@ -1,4 +1,8 @@
-"""Comparison levels, the Fellegi-Sunter model fitted by EM, and grouping."""
+"""Comparison levels, the Fellegi-Sunter model fitted by EM, and grouping.
+
+The EM fit is Winkler's approach, not Fellegi and Sunter's (1969), who
+estimate `m` and `u` by their Methods I and II (see the package docstring).
+"""
 
 from collections.abc import Sequence
 import dataclasses

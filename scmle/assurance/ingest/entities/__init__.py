@@ -2,16 +2,20 @@
 
 Records are compared on a field vector. For comparison level `k` of a field,
 `m_k = Pr(level | match)` and `u_k = Pr(level | non-match)`; the pair weight is
-`sum log2(m_k / u_k)` under conditional independence (Fellegi and Sunter 1969),
-parameters by EM on the blocked pairs (Winkler's approach). Not verified
-against the primary sources: Fellegi and Sunter (JASA 64, 1969) could not be
-retrieved and Winkler's EM paper could not be read. A search on 2026-11-05
-found secondary descriptions (Winkler's census working papers, an ABS note)
-that write the field weight as `log2(m / u)` summed over fields and classify
-with an upper cutoff and a clerical-review band; the conditional-independence
-assumption and the EM details are from memory. Blocking limits
-comparisons to pairs sharing a key in at least one of several passes and
-reports the reduction ratio and, where truth is known, pair completeness.
+`sum log2(m_k / u_k)` under conditional independence of the fields given
+match status (Fellegi and Sunter 1969, JASA 64(328), eqs. 24-28, read; they
+write `log` without a base, and any monotone transform of `m/u` gives the
+same rule, so `log2` is this module's choice). Pairs are classified as link,
+possible link (clerical review) or non-link by an upper and a lower
+threshold on the weight (their Corollary 1, eq. 19). The parameters are
+estimated by EM on the blocked pairs, which is Winkler's approach and not
+Fellegi and Sunter's: they estimate `m` and `u` from a labelled sample
+(Method I) or from moment equations over at least three conditionally
+independent fields (Method II). Winkler's EM paper was not read.
+
+Blocking limits comparisons to pairs sharing a key in at least one of
+several passes and reports the reduction ratio and, where truth is known,
+pair completeness.
 
 The independence assumption is false in practice, so the model's own
 probabilities are not trusted. Precision and recall are estimated from a

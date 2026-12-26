@@ -7,12 +7,18 @@ const lit = [
   ["e-LOND and p-to-e calibration (online FDR)", "Xu and Ramdas, arXiv:2311.06412", "The level rule and the FDR statement under arbitrary dependence.", "The venue was recalled from memory."],
   ["Fixed-sequence threshold (escalation)", "Angelopoulos et al., \"Learn then Test\", arXiv:2110.01052", "Fixed-sequence testing stops at the first acceptance and controls FWER; exact binomial tail for selective classification.", "The paper assumes an i.i.d. calibration set; a docstring said exchangeable and was corrected."],
   ["Selective risk and coverage", "Geifman and El-Yaniv, arXiv:1705.08500; El-Yaniv and Wiener, JMLR 2010", "Definitions of coverage and selective risk; the guarantee with probability 1 - delta over an i.i.d. sample.", "None."],
-  ["Chow's rule", "Described in El-Yaniv and Wiener; Chow 1957 and 1970 not retrieved", "That it is the Bayes-optimal reject rule under 0-1 loss with a known distribution.", "The reading of the cut as the ratio of two costs is this project's own, not checked against Chow."],
+  ["Chow's rule", "Chow 1957, eqs. 22-27 (scan of the journal pages); Chow 1970 not retrieved", "The minimum-risk reject rule abstains when the largest posterior is below (w_m - w_r)/(w_m - w_c); with no cost for a correct answer, c_h for an abstention and c_e for a misread, that is abstaining when 1 - max p > c_h / c_e, the module's cut. Chow assumes c_h < c_e and known posteriors.", "A docstring that said Chow was not available was corrected; with estimated posteriors the rule need not be optimal."],
   ["CV+ and weighted conformal", "Barber, Candes, Ramdas, Tibshirani, arXiv:1905.02928; Tibshirani et al., arXiv:1904.06019", "The interval construction; the CV+ guarantee for exchangeable data and a symmetric algorithm; the weighted quantile needs the exact likelihood ratio.", "\"Coverage near 1 - alpha\" is an empirical expectation in the paper, not a theorem; a docstring that said otherwise was corrected."],
   ["MinT forecast reconciliation", "Wickramasuriya, Athanasopoulos, Hyndman, working-paper version of 2018", "The minimum-trace formula among unbiased maps; shrinkage toward the diagonal.", "The unbiasedness constraint was missing from a docstring. The journal version and the shrinkage source were not read."],
   ["Net benefit and threshold", "Vickers and Elkin 2006, author manuscript", "NB = TP/n - FP/n * pt/(1-pt); the weight is the harm ratio.", "A \"recalled, not re-read\" note was replaced."],
   ["Robustness value and bias formulas", "Cinelli and Hazlett, JRSS-B 2020, eq. 12 and 18 to 22", "The robustness value, standard-error adjustment and benchmark bound, algebraically identical to the code; a table example reproduced.", "One rule from the paper is not implemented."],
-  ["Fellegi-Sunter weights (entity resolution)", "Fellegi and Sunter 1969 not retrieved", "Only secondary descriptions.", "Marked as not verified against the primary source."],
+  ["Fellegi-Sunter weights (entity resolution)", "Fellegi and Sunter 1969, JASA, full text: eqs. 15, 19 and 24-28, Methods I and II", "Conditional independence of the fields given match status; the weight log m - log u summed over fields (any monotone function of m/u gives the same rule, so log2 is the module's choice); link, possible link and non-link by an upper and a lower threshold.", "EM is not theirs: they estimate m and u from a labelled sample or from moment equations. The docstring now attributes EM to Winkler, whose paper was not read."],
+  ["Verification bias (label monitoring)", "Begg and Greenes 1983: abstract only; full text behind a paywall", "Estimates from verified cases only can seriously bias the estimates, and an adjustment needs an assumption about how cases were selected.", "Their own Bayes-rule correction is not the module's inverse-propensity mean. The docstring now says abstract read, full text not retrieved."],
+  ["IPCW concordance (survival)", "Uno et al. 2011, author manuscript, eq. 2.4", "The comparable pairs, the weight Ghat(T_i)^-2 with Ghat the Kaplan-Meier curve of the censoring times, and the truncation at tau.", "Three departures are the module's own and the docstring now names them: tied risks count 1/2 (Uno counts them 0), a covariate-dependent censoring weight, and a floor on G."],
+  ["CRPS, pinball and interval scores", "Gneiting and Raftery 2007, Sections 4.2 and 6.1-6.4", "The CRPS is proper (strictly, with a finite first moment); the pinball loss is proper for its quantile; a sum over levels is proper for those quantiles; the interval score.", "The identity CRPS = 2 x the integral of the pinball loss is not stated in the paper (attributed to Laio and Tamea 2007, not read); the docstring now says so."],
+  ["Conformalized quantile regression", "Romano, Patterson, Candes, arXiv:1905.03222, Theorem 1 and its proof", "The score, the order statistic and the interval.", "Theorem 1 needs the quantile models fit on rows disjoint from the calibration rows. Here the band comes from models refit on all rows, so coverage is an empirical claim checked by a gate, as the docstring now says."],
+  ["Intersection-union test (framing baseline)", "Berger 1982 not retrieved (paywall; the DTIC report was unavailable)", "Not verified; the statement is the standard intersection-union theorem as secondary sources attribute it to Berger.", "The docstring still says it was cited from memory."],
+  ["MASE (forecast scores)", "The M4 organisers' evaluation code (the M4 paper was not retrieved); the M5 authors' preprint", "The M4 scale is the in-sample mean absolute seasonal-naive error, which the module computes when season is the series' M4 frequency.", "Comparable with M4 only with that season; M5 scored the RMSSE and published no MASE. The docstrings now say M4 only."],
 ];
 const oracles = [
   ["Clopper-Pearson interval", "<code>scipy.stats.binomtest(...).proportion_ci(method='exact')</code>", "5", "&lt;= 1e-15"],
@@ -27,18 +33,18 @@ const oracles = [
 <DocsLayout title="Methods checked" description="Which cited statistical methods in scmle were read against their primary papers, which could not be retrieved, and which routines are compared with frozen scipy reference outputs." current="methods">
   <p class="eyebrow"><span></span> Modelling and evidence</p>
   <h1>What was checked<br /><em>against the source.</em></h1>
-  <p class="lead">On 2026-11-05 the primary sources of the methods below were fetched and read in full wherever they could be retrieved, and the code's documentation was corrected where a claim went beyond them. <strong>"Verified" means a statement was read in the source and agrees with the module's text.</strong> It does not mean the code is correct: that is the job of the tests and the certificates.</p>
+  <p class="lead">On 2026-11-05, and again on 2026-12-26 for the sources the first pass left unread, the primary sources of the methods below were fetched and read in full wherever they could be retrieved, and the code's documentation was corrected where a claim went beyond them. <strong>"Verified" means a statement was read in the source and agrees with the module's text.</strong> It does not mean the code is correct: that is the job of the tests and the certificates.</p>
 
   <h2>Cited methods</h2>
   <DocTable label="Cited methods checked against their sources" head={["Method", "Source read", "Verified", "Corrected or not supported"]} rows={lit} />
 
   <h2>Not verified</h2>
   <ul>
-    <li>Begg and Greenes 1983 (label-selection bias): not retrievable. The docstring still says it was written from memory.</li>
-    <li>Chow 1957 and 1970, and Fellegi and Sunter 1969, as above.</li>
-    <li>Uno et al. 2011 (censoring weights), Gneiting and Raftery 2007 (proper scores), Romano et al. arXiv:1905.03222, Berger 1982, and the M4 and M5 papers: not opened in this pass.</li>
+    <li>Chow 1970 and Berger 1982: not retrievable.</li>
+    <li>The full text of Begg and Greenes 1983 and the M4 paper text (the organisers' code was read in its place); the M5 journal text (the authors' preprint was read).</li>
+    <li>Winkler's EM paper for record linkage, and Laio and Tamea 2007 for the CRPS identity.</li>
     <li>Every dataset named for replay or corpora: existence, licence and hash.</li>
-    <li>No R or Python reference package was run: sensemakr, hts, onlineFDR, MAPIE.</li>
+    <li>No R or Python reference package was run: sensemakr, hts, onlineFDR, MAPIE, survC1.</li>
   </ul>
 
   <h2>Oracle comparison</h2>
@@ -47,5 +53,5 @@ const oracles = [
   <p>Six further oracles (chi-square contingency, Fisher exact, Kendall tau, two-sample Kolmogorov-Smirnov, Mann-Whitney and Pearson) have frozen cases but no project function wired to them, so they are not compared. Frozen references from R packages (knockoff and onlineFDR) are pending, because R is not available in the environment that built the table.</p>
   <p>How certificates and gates build on these checks is on <a href={`${base}/docs/qualification/#certificates`}>the qualification instrument</a>.</p>
 
-  <p class="meta">Checked as of 2026-11-05</p>
+  <p class="meta">Sources checked as of 2026-12-26; oracle comparison as of 2026-11-05</p>
 </DocsLayout>
