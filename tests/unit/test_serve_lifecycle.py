@@ -22,6 +22,7 @@ import pytest
 from scmle import cli
 import scmle.artifacts.bundle
 from scmle.contracts import errors
+from scmle.deploy import contract
 from scmle.deploy import parity
 from scmle.inference import guard
 from scmle.operations import signals
@@ -344,8 +345,9 @@ def test_reload_recovers_a_service_whose_first_load_failed(folders):
 
 @POSIX
 def test_hold_reloads_on_sighup_and_drains_on_sigterm(
-    bundle, folders, tmp_path
+    bundle, folders, tmp_path, monkeypatch
 ):
+    monkeypatch.setenv(runtime.LINGER, "0")
     monitor = signals.Monitor()
     adapter = server.Service(bundle, monitor=monitor)
     written = tmp_path / "signals.jsonl"
@@ -434,7 +436,15 @@ def test_a_second_stop_signal_ends_the_linger(bundle):
 
 
 def test_the_linger_comes_from_the_environment(monkeypatch):
+    # C7: the default 0 reset 6 connections in the `default` stop round; it
+    # is now the readiness probe window, 3 x (10 s + 2 s).
     monkeypatch.delenv(runtime.LINGER, raising=False)
+    probes = contract.Probes()
+    window = probes.threshold * (probes.period + probes.timeout)
+    assert runtime.lingering(os.environ) == runtime.WINDOW == window == 36.0
+    monkeypatch.setenv(runtime.LINGER, "")
+    assert runtime.lingering(os.environ) == window
+    monkeypatch.setenv(runtime.LINGER, "0")
     assert runtime.lingering(os.environ) == 0.0
     monkeypatch.setenv(runtime.LINGER, "4.5")
     assert runtime.lingering(os.environ) == 4.5
@@ -501,6 +511,7 @@ def test_the_serve_command_reloads_and_drains_as_a_process(
         stderr=subprocess.PIPE,
         text=True,
         cwd=ROOT,
+        env={**os.environ, runtime.LINGER: "0"},
     )
     try:
         address, lines = announced(process, LISTEN_SECONDS)

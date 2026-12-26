@@ -28,6 +28,7 @@ import urllib.request
 
 from scmle.artifacts import bundle
 from scmle.contracts import errors
+from scmle.deploy import contract
 from scmle.deploy import verify
 from scmle.inference import guard
 from scmle.operations import signals
@@ -47,12 +48,19 @@ INTERVAL = 60.0
 STOPS = (signal.SIGTERM, signal.SIGINT)
 RELOAD = getattr(signal, "SIGHUP", None)
 # Seconds a stopping service stays out of rotation (`/readyz` 503) while it
-# still serves, before it closes its socket: set it to the longest the
-# platform takes to stop routing to a replica that is not ready (failure
-# threshold times probe period plus timeout, 36 s for the deployment spec's
-# probes). The default, 0, closes the socket at once: a container stop
-# (`docker stop` waits 10 s) must not kill a service still lingering.
+# still serves, before it closes its socket.
 LINGER = "SCMLE_LINGER_SECONDS"
+# The linger when `SCMLE_LINGER_SECONDS` is unset: the longest the platform
+# takes to stop routing to a replica that turned unready, `threshold`
+# consecutive readiness probes that each wait a `period` and then time out
+# (3 x (10 s + 2 s) = 36 s for the deployment spec's `Probes`). With 0 the
+# socket closed at once while the router still sent traffic, and the
+# connections the kernel had completed were reset (C7, `default` stop
+# round: 6 resets; 0 in every round lingering by the same formula over the
+# benchmark's shortened probe period, 7.5 s). A container runtime must give
+# the service at least this long before SIGKILL.
+PROBES = contract.Probes()
+WINDOW = PROBES.threshold * (PROBES.period + PROBES.timeout)
 
 
 def number(environ: Mapping[str, str], name: str, default: float) -> float:
@@ -85,14 +93,20 @@ def lingering(environ: Mapping[str, str]) -> float:
         environ: The environment (`SCMLE_LINGER_SECONDS`).
 
     Returns:
-        The seconds; 0 when unset, which closes the socket at once.
+        The seconds; `WINDOW` (the probe window) when unset.
 
     Raises:
         ConfigError: If the setting is not a number or is negative.
     """
-    found = number(environ, LINGER, 0.0)
+    found = number(environ, LINGER, WINDOW)
     if found < 0:
         raise errors.ConfigError(f"{LINGER}: the linger must not be negative")
+    if LINGER not in environ or environ[LINGER] == "":
+        LOGGER.info(
+            "%s unset: lingering %.1f s, the readiness probe window",
+            LINGER,
+            found,
+        )
     return found
 
 
@@ -354,7 +368,7 @@ def hold(
         loader: The loader SIGHUP reloads from; the adapter's own if None.
         linger: Seconds the stopping service stays out of rotation while
             still serving (`withdraw`) before it closes its socket;
-            `SCMLE_LINGER_SECONDS` (default 0) when None.
+            `SCMLE_LINGER_SECONDS` (default `WINDOW`) when None.
 
     Raises:
         ConfigError: If `interval` is not positive or this is not the main
