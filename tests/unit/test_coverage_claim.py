@@ -1,6 +1,7 @@
 """The coverage claim is a hashed document fixed before the rows are read."""
 
 import json
+import types
 
 import numpy
 import pytest
@@ -45,7 +46,7 @@ def test_a_task_without_intervals_has_no_claim():
 
 class FakeBundle:
     conformal = None
-    quantile = object()
+    quantile = types.SimpleNamespace(band=types.SimpleNamespace(scores=(0.0,)))
 
     def predict_interval(self, features, coverage, method):
         from scmle.contracts import errors

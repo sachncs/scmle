@@ -4,8 +4,11 @@ import json
 
 import numpy
 import pandas
+import pytest
 
+from scmle.assurance import coverage_run
 from scmle.assurance import coverage_slices
+from scmle.contracts import errors
 
 
 def test_categorical_levels_are_the_labels_and_a_new_level_is_kept():
@@ -126,3 +129,80 @@ def test_infinite_sizes_give_no_mean():
     sizes = numpy.full(40, numpy.inf)
     found = coverage_slices.summary(inside, sizes, numpy.array(["a"] * 40), 0.9)
     assert found["slices"][0]["mean_size"] is None
+
+
+class TestCalibration:
+    """The slice flag's null follows the calibration size it is given."""
+
+    def test_a_shared_quantile_gives_a_larger_p_value(self):
+        """The beta-binomial is wider than the binomial at the same floor."""
+        labels = numpy.array(["x"] * 200 + ["y"] * 200)
+        inside = numpy.ones(400, dtype=bool)
+        inside[:24] = False
+        sizes = numpy.ones(400)
+        free = coverage_slices.summary(
+            inside, sizes, labels, 0.95, gate=descriptive_gate()
+        )
+        shared = coverage_slices.summary(
+            inside,
+            sizes,
+            labels,
+            0.95,
+            gate=descriptive_gate(),
+            calibration=200,
+        )
+        assert (
+            shared["slices"][0]["flag_p_value"]
+            > (free["slices"][0]["flag_p_value"])
+        )
+
+
+class TestDeclared:
+    """`coverage_run` passes each method's calibration size to the flag."""
+
+    def test_residual_and_pooled_use_the_stored_score_count(self):
+        """Shared-quantile methods get it; `cv_plus` and class sets do not."""
+        seen = []
+
+        class Calibrator:
+            """The stored scores of a pooled calibration."""
+
+            kind = "regression"
+            scores = (0.0,) * 40
+
+        class Bundle:
+            """A bundle that serves fixed intervals and sets."""
+
+            conformal = Calibrator()
+            quantile = None
+
+            def predict_interval(self, features, coverage, method):
+                """A band of width two around zero."""
+                if method == "quantile":
+                    raise errors.ArtifactError("none")
+                return pandas.DataFrame(
+                    {"lower": numpy.full(len(features), -1.0), "upper": 1.0}
+                )
+
+            def predict_set(self, features, level, conditional):
+                """The same one-label set for every row."""
+                return [{"a"}] * len(features)
+
+        original = coverage_slices.summary
+
+        def record(inside, sizes, labels, nominal, calibration=None):
+            """Notes the calibration size and summarises as before."""
+            seen.append(calibration)
+            return original(inside, sizes, labels, nominal)
+
+        features = pandas.DataFrame({"a": numpy.zeros(40)})
+        slices = {"g": numpy.array(["p", "q"] * 20)}
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(coverage_slices, "summary", record)
+            coverage_run.regressions(
+                Bundle(), features, numpy.zeros(40), (0.9,), slices
+            )
+            coverage_run.classwise(
+                Bundle(), features, ["a"] * 40, (0.9,), slices
+            )
+        assert seen == [40, None, 40, None]

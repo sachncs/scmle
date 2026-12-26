@@ -25,7 +25,11 @@ class Bundle:
 
     def __init__(self, kind):
         self.conformal = (
-            None if kind is None else type("Calibration", (), {"kind": kind})()
+            None
+            if kind is None
+            else type(
+                "Calibration", (), {"kind": kind, "scores": (0.0,) * 40}
+            )()
         )
         self.quantile = None
 

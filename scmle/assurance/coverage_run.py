@@ -32,7 +32,7 @@ from scmle.assurance import coverage_slices
 from scmle.contracts import errors
 from scmle.evaluation import coverage
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 REGRESSION_METHODS = ("residual", "cv_plus", "quantile")
 SET_MODES = (None, "class")
@@ -97,6 +97,7 @@ def declare(
     sizes: numpy.ndarray,
     labels: Mapping[str, Any],
     level: float,
+    calibration: int | None = None,
 ) -> dict[str, Any]:
     """The slice descriptions of one method and level, per declared column.
 
@@ -106,6 +107,9 @@ def declare(
         labels: Slice label of each row by column; None for a column that
             cannot be sliced.
         level: The coverage level.
+        calibration: Number of calibration scores behind the method's shared
+            conformal quantile, or None when it has none; it sets the null
+            of the slice flag (`coverage_slices.summary`).
 
     Returns:
         By column, a `coverage_slices.summary`, or a `not_assessable`
@@ -120,7 +124,7 @@ def declare(
             }
         else:
             found[column] = coverage_slices.summary(
-                inside, sizes, assigned, level
+                inside, sizes, assigned, level, calibration=calibration
             )
     return found
 
@@ -146,9 +150,22 @@ def regressions(
         the levels are tried in order and the first level the bundle cannot
         serve (`ArtifactError`) ends that method, so it and the later
         levels are omitted; a method with no served level is omitted.
+        The slice flags of `residual` and `quantile` test against the
+        beta-binomial of their shared quantile of out-of-fold scores
+        (approximate, as the scores come from fold models and the interval
+        from the refit model); `cv_plus` has no shared quantile, so its
+        flags use the binomial.
     """
     values = numpy.asarray(target, dtype=float)
     reports: dict[str, Any] = {}
+    shared = {
+        "residual": None
+        if bundle.conformal is None
+        else len(bundle.conformal.scores),
+        "quantile": None
+        if bundle.quantile is None
+        else len(bundle.quantile.band.scores),
+    }
     for method in REGRESSION_METHODS:
         by_level: dict[str, Any] = {}
         for level in levels:
@@ -157,7 +174,7 @@ def regressions(
                     features, coverage=level, method=method
                 )
             except errors.ArtifactError as error:
-                LOGGER.info(
+                logger.info(
                     "coverage of %s stops at level %g: %s", method, level, error
                 )
                 break
@@ -168,7 +185,7 @@ def regressions(
             by_level[f"{level:g}"] = coverage.report(inside, widths, level)
             if slices:
                 by_level[f"{level:g}"]["declared_slices"] = declare(
-                    inside, widths, slices, level
+                    inside, widths, slices, level, shared.get(method)
                 )
         if by_level:
             reports[method] = by_level
@@ -193,10 +210,14 @@ def classwise(
 
     Returns:
         By `pooled` or `class_conditional` and level, a
-        `coverage.report` with the coverage within each class.
+        `coverage.report` with the coverage within each class. The slice
+        flags of pooled sets test against the beta-binomial of their shared
+        quantile; class-conditional sets have one quantile per class, which
+        no single beta-binomial describes, so their flags use the binomial.
     """
     truth = list(target)
     reports: dict[str, Any] = {}
+    pooled = len(bundle.conformal.scores)
     for mode in SET_MODES:
         by_level: dict[str, Any] = {}
         for level in levels:
@@ -213,7 +234,11 @@ def classwise(
             )
             if slices:
                 by_level[f"{level:g}"]["declared_slices"] = declare(
-                    inside, sizes, slices, level
+                    inside,
+                    sizes,
+                    slices,
+                    level,
+                    pooled if mode is None else None,
                 )
         reports["pooled" if mode is None else "class_conditional"] = by_level
     return reports

@@ -181,8 +181,14 @@ def summary(
     nominal: float,
     level: float = 0.95,
     gate: Gate | None = None,
+    calibration: int | None = None,
 ) -> dict[str, Any]:
     """Coverage, mean size and the margin flag of each slice level.
+
+    With `calibration`, the flag's null is the beta-binomial of a shared
+    conformal quantile of that many scores (`coverage.deficit`); without
+    it, the binomial of independent rows. A shared quantile makes every
+    row's coverage move together, so the binomial flags too often.
 
     Args:
         inside: Whether the interval or set held, per row.
@@ -192,6 +198,8 @@ def summary(
         level: Confidence level of each reported interval.
         gate: The flag's certificate state; read from the stored certificate
             when omitted.
+        calibration: Number of calibration scores behind a shared conformal
+            quantile, or None for independent rows.
 
     Returns:
         For each slice of at least `coverage.MIN_SLICE_ROWS` rows: its
@@ -202,7 +210,9 @@ def summary(
         is gating.
     """
     gate = flag() if gate is None else gate
-    flags_found = coverage.undercovered(inside, labels, nominal)
+    flags_found = coverage.undercovered(
+        inside, labels, nominal, calibration=calibration
+    )
     gating = gate.status == GATING
     flags = numpy.asarray(inside, dtype=bool)
     widths = numpy.asarray(sizes, dtype=float)
