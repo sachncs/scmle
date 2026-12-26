@@ -382,6 +382,10 @@ def name(kind: str) -> str:
 def load(table: Table) -> pandas.DataFrame:
     """Reads a real table from the local caches.
 
+    A classification table is read with its target named, so a class the
+    uniform `cache.ROWS` draw left under `cache.FLOOR` rows is topped up to
+    it, as C14's runs read the same tables (`cache.fetch`).
+
     Args:
         table: The table.
 
@@ -392,7 +396,10 @@ def load(table: Table) -> pandas.DataFrame:
     Raises:
         InputError: If an OpenML table is not cached.
     """
-    frame = cache.fetch(table.source).drop(columns=list(table.drop))
+    label = table.target if table.task == "classification" else None
+    frame = cache.fetch(table.source, target=label).drop(
+        columns=list(table.drop)
+    )
     if table.task == "regression":
         frame[table.target] = pandas.to_numeric(frame[table.target])
     return frame
