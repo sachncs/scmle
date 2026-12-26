@@ -58,7 +58,9 @@ class Governor:
 
     def __init__(self, seconds=1000.0):
         self.seconds = seconds
-        self.reserve = types.SimpleNamespace(shape=(1, 1), parts={})
+        self.reserve = types.SimpleNamespace(
+            shape=(1, 1), parts={}, admit=lambda prepared: None
+        )
 
     def overdue(self, seconds, keep=0.0):
         left = self.seconds - keep

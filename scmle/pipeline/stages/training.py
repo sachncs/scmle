@@ -181,8 +181,10 @@ class Training(interface.Stage):
             The search: a copy of what the journal holds once it is done.
 
         Raises:
-            BlockedError: If preparation left no trial window for the first
-                trial; the message names the smallest budget that fits.
+            BlockedError: If the minimum run does not fit at the measured
+                preparation seconds (`budget.Reserve.admit`), or preparation
+                left no trial window for the first trial; the message names
+                the smallest budget that fits.
         """
         governor = board.services.governor
         partition = board.get(profiling.Partition)
@@ -193,6 +195,12 @@ class Training(interface.Stage):
                 ),
                 board.get(ingestion.Intake).kind.cost,
             )
+        # Admission up front used the point estimate of preparation when
+        # only its upper bound refused (`Reservation.execute`); now that
+        # preparation is measured, the minimum run is checked at the
+        # measured seconds before any trial starts (plan/claims/c14.md,
+        # fix 1). The first-trial gate below stays as the second stop.
+        governor.reserve.admit(board.services.elapsed())
         runner = trials.Runner(
             board, partition, board.get(ingestion.Intake).kind.featurise
         )
