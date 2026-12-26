@@ -98,8 +98,9 @@ class Renderer:
 
         Returns:
             HTML paragraphs, one per check that has results (one per flagged
-            fairness column), or a single paragraph saying no checks were
-            available.
+            fairness column; a learning curve whose refits raised is a
+            `skipped` record and is reported with its reason), or a single
+            paragraph saying no checks were available.
         """
         escape = html.escape
         lines = []
@@ -110,7 +111,11 @@ class Renderer:
                 f"({escape(health['note'])})"
             )
         curve = result.evaluation.get("learning")
-        if curve:
+        if curve and "skipped" in curve:
+            lines.append(
+                f"Learning curve: skipped ({escape(curve['skipped'])})"
+            )
+        elif curve:
             lines.append(
                 f"Learning curve: <b>{escape(curve['verdict'])}</b> "
                 f"(last step {curve['gains']['last']:+.4f}, whole curve "

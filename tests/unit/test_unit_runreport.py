@@ -149,3 +149,14 @@ def test_reliability_skips_checks_without_results():
     assert report.Renderer.reliability(result) == (
         "<p>Robustness: fragile under none</p>"
     )
+
+
+class TestSkippedCurve:
+    """A learning curve whose refits raised is reported as skipped."""
+
+    def test_the_reason_is_named_not_read_as_a_curve(self):
+        """The record has no verdict or gains, only a skip reason."""
+        result = run(evaluation={"learning": {"skipped": "failed: <x>"}})
+        assert report.Renderer.reliability(result) == (
+            "<p>Learning curve: skipped (failed: &lt;x&gt;)</p>"
+        )

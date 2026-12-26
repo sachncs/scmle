@@ -37,16 +37,13 @@ class TestGuard:
         assert found["skipped"].startswith("failed: ValueError: The test_size")
         assert "sensitivity skipped" in caplog.text
 
-    def test_an_unrecorded_failure_is_none(self) -> None:
+    def test_a_failed_learning_curve_is_a_skipped_record(self) -> None:
         stage = packaging.Packaging()
         found = stage.guard(
-            "learning curve",
-            self.refuse,
-            self.board,
-            self.selected,
-            recorded=False,
+            "learning curve", self.refuse, self.board, self.selected
         )
-        assert found is None
+        assert found is not None
+        assert found["skipped"].startswith("failed: ValueError")
 
     def test_a_defect_still_propagates(self) -> None:
         with pytest.raises(KeyError):

@@ -63,9 +63,8 @@ class Diagnostics:
 
     Each report is None when it was not computed (budget spent, too few
     rows, or the task does not allow it). A nested, bias-variance or
-    sensitivity report whose fits raised is a record with a `skipped`
-    reason; a learning curve whose fits raised is None, as the report reads
-    any curve record as a computed curve (`Diagnosis.guard`).
+    sensitivity report or learning curve whose fits raised is a record with
+    a `skipped` reason (`Diagnosis.guard`), which the report names as such.
 
     Attributes:
         curve: The learning curve on the first fold.
@@ -119,9 +118,7 @@ class Diagnosis(calibration.Calibration):
             The learning curve, nested CV, bias-variance and sensitivity.
         """
         return Diagnostics(
-            self.guard(
-                "learning curve", self.chart, board, selected, recorded=False
-            ),
+            self.guard("learning curve", self.chart, board, selected),
             self.guard("nested validation", self.revalidate, board, selected),
             self.guard("bias-variance", self.decompose, board, selected),
             self.guard("sensitivity", self.sensitivity, board, selected),
@@ -135,7 +132,6 @@ class Diagnosis(calibration.Calibration):
         ],
         board: engine.Board,
         selected: experiments.Trial,
-        recorded: bool = True,
     ) -> dict[str, Any] | None:
         """Runs one diagnostic, turning a refused refit into a skip.
 
@@ -148,11 +144,10 @@ class Diagnosis(calibration.Calibration):
             compute: The diagnostic's method.
             board: The run's board.
             selected: The selected trial.
-            recorded: Whether a failure is a `skipped` record (else None).
 
         Returns:
             The diagnostic's own result; on a caught failure a record whose
-            `skipped` reason names the error, or None when not `recorded`.
+            `skipped` reason names the error.
         """
         try:
             return compute(board, selected)
@@ -163,8 +158,6 @@ class Diagnosis(calibration.Calibration):
                 type(error).__name__,
                 error,
             )
-            if not recorded:
-                return None
             return {"skipped": f"failed: {type(error).__name__}: {error}"}
 
     def chart(
