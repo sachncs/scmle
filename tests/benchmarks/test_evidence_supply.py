@@ -628,18 +628,19 @@ class TestDiagnosed:
 
 def test_a_refused_budget_is_retried_once_at_the_named_budget(monkeypatch):
     tried = []
+    named = supply.BUDGET + 30
 
     def refuse(frame, folder, key, task, budget):
         tried.append(budget)
-        if budget < 2 * 90:
+        if budget < supply.HEADROOM * named:
             raise supply.errors.BlockedError(
-                "too small", {"smallest_budget_seconds": 90}
+                "too small", {"smallest_budget_seconds": named}
             )
         return ""
 
     monkeypatch.setattr(supply, "run", refuse)
     assert supply.train(None, pathlib.Path("x"), "k", "regression") == ""
-    assert tried == [supply.BUDGET, supply.HEADROOM * 90]
+    assert tried == [supply.BUDGET, supply.HEADROOM * named]
 
     def always(frame, folder, key, task, budget):
         tried.append(budget)

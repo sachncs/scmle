@@ -93,12 +93,17 @@ TASKS = {
 VALIDATION = "validation"
 DEVELOPMENT = "development"
 ROWS = 300
-# Seconds per run. A 300-row run spends up to ~15 s in preparation on a
-# loaded machine, the budget reserves 8.5 s for the final refit, diagnostics
-# and packaging, and one honest trial takes a few seconds: about 25 s, the
-# smallest budget the run itself named when 20 s was refused. Twice that
-# for headroom on a slower or busier machine.
-BUDGET = 60
+# Seconds per run. The budget must leave time for the diagnostics that see
+# rows, or they are skipped for time and the scan covers nothing (each
+# skip is recorded, `Artifacts.diagnosed`). At 60 s, runs of binary-1 and
+# multiclass-1 on a shared, heavily loaded machine (plan C9 reproduction,
+# 2026-12-26) ended their final evaluation 57 to 190 s late, so every
+# diagnostic was skipped: a run that reaches its diagnostics there needs up
+# to 60 + 190 = 250 s. 300 s is that rounded up to whole minutes, a 20
+# percent margin. A budget is a ceiling: with no leaders the run ends once
+# its few candidates are tried, so an idle machine finishes far sooner. No
+# idle-machine timing has been taken yet (timings are taken last).
+BUDGET = 300
 # A run still refused names the smallest budget that fits
 # (`smallest_budget_seconds`); it is retried once at this multiple of it.
 HEADROOM = 2
