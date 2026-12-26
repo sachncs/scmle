@@ -1,0 +1,228 @@
+{
+ "abstain": {
+  "claim_id": "coverage_nominal",
+  "reasons": [
+   "no rows"
+  ],
+  "schema_version": 1,
+  "status": "not_evaluated"
+ },
+ "assess": {
+  "message": "'prediction'",
+  "raises": "KeyError"
+ },
+ "capped": [
+  "confirmed",
+  "not_confirmed",
+  "confirmed",
+  "not_confirmed"
+ ],
+ "decide": [
+  {
+   "alpha": 0.05,
+   "coverage": 0.833333333333,
+   "covered": 50,
+   "floor": 0.88,
+   "one_sided_lower_limit": 0.733709201627,
+   "p_value": 0.9005980858,
+   "rows": 60,
+   "status": "unverified"
+  },
+  {
+   "alpha": 0.05,
+   "coverage": 1.0,
+   "covered": 60,
+   "floor": 0.88,
+   "one_sided_lower_limit": 0.95129708669,
+   "p_value": 0.000466616754873,
+   "rows": 60,
+   "status": "confirmed"
+  },
+  {
+   "alpha": 0.05,
+   "coverage": null,
+   "covered": 0,
+   "floor": 0.88,
+   "one_sided_lower_limit": 0.0,
+   "p_value": 1.0,
+   "rows": 0,
+   "status": "unverified"
+  }
+ ],
+ "held": {
+  "dtype": "bool",
+  "values": [
+   true,
+   false,
+   false,
+   true,
+   true,
+   true,
+   false,
+   false,
+   true,
+   false,
+   true,
+   true,
+   true,
+   true,
+   false,
+   false,
+   true,
+   true,
+   true,
+   false,
+   true,
+   true,
+   true,
+   true,
+   false,
+   true,
+   true,
+   false,
+   true,
+   false,
+   true,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false,
+   true,
+   true,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false,
+   true,
+   true,
+   false
+  ]
+ },
+ "held_sets": {
+  "dtype": "bool",
+  "values": [
+   true,
+   true,
+   true,
+   false,
+   true,
+   true,
+   true,
+   true,
+   false,
+   true,
+   false,
+   true,
+   false,
+   false,
+   true,
+   false,
+   true,
+   true,
+   true,
+   false,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false,
+   true,
+   true,
+   false,
+   true,
+   true,
+   true,
+   true,
+   false,
+   true
+  ]
+ },
+ "prefreeze": {
+  "coverage_claim_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "primary": {
+   "alpha": 0.05,
+   "level": 0.9,
+   "method": "residual",
+   "tolerance": 0.02
+  },
+  "rule": "one-sided exact binomial test that coverage is at least level - tolerance, at ALPHA, on the one opening of C"
+ },
+ "principal": [
+  {
+   "alpha": 0.05,
+   "level": 0.9,
+   "method": "residual",
+   "tolerance": 0.02
+  },
+  {
+   "alpha": 0.05,
+   "level": 0.9,
+   "method": "pooled",
+   "tolerance": 0.02
+  },
+  null
+ ],
+ "registration": {
+  "__type__": "Commitment",
+  "identifier": "coverage_nominal",
+  "kind": "coverage",
+  "sha256": "d9bbf6d8048a62bc2a8e35ecc77f173408ec273df68d90024cb58ce1329302e5",
+  "statement": "the residual interval or set at level 0.9 covers at least 0.88 of the rows of C"
+ },
+ "rig": [
+  {
+   "__type__": "Commitment",
+   "identifier": "coverage_nominal",
+   "kind": "coverage",
+   "sha256": "d9bbf6d8048a62bc2a8e35ecc77f173408ec273df68d90024cb58ce1329302e5",
+   "statement": "the residual interval or set at level 0.9 covers at least 0.88 of the rows of C"
+  }
+ ],
+ "rig_none": null,
+ "shortfall": [
+  0.716285031828,
+  0.000674765466042
+ ]
+}

@@ -1,7 +1,6 @@
 """Golden tests for scmle.storage."""
 
 import datetime
-import importlib.util
 import sys
 import types
 
@@ -14,6 +13,7 @@ from scmle.storage import mlflow_store
 from scmle.storage import objectstore
 from scmle.storage import stores
 from scmle.storage import tenancy
+from tests.golden import extras
 
 POSIX = pytest.mark.skipif(
     sys.platform == "win32", reason="records POSIX behaviour"
@@ -473,7 +473,26 @@ class TestMlflow:
             ),
         )
 
-    def test_calls(self, golden, tmp_path):
+    def test_extra(self, golden, tmp_path, monkeypatch):
+        extras.Extras.need("tracking", "tracing")
+        extras.Extras.hide(monkeypatch, keep=("tracking",))
+        location = f"sqlite:///{tmp_path}/mlflow.db"
+        first = mlflow_store.Mlflow(location, "golden")
+        again = mlflow_store.Mlflow(location, "golden")
+        other = mlflow_store.Mlflow(location, "other")
+        golden.check(
+            {
+                "experiments": [
+                    first.experiment,
+                    again.experiment,
+                    other.experiment,
+                ],
+                "parents": first.parents,
+                "client": type(first.client).__name__,
+            }
+        )
+
+    def test_calls(self, golden, tmp_path, monkeypatch):
         client = Client()
         store = self.adapter(client)
         store.revise("unknown", state="COMPLETED")
@@ -517,6 +536,7 @@ class TestMlflow:
                 identifier="t3", model="m", status=experiments.Termination.OK
             ),
         )
+        extras.Extras.hide(monkeypatch)
         golden.check(
             {
                 "calls": client.calls,
@@ -528,9 +548,7 @@ class TestMlflow:
                         f"sqlite:///{tmp_path}/mlflow.db"
                     ),
                 ],
-                "missing": golden.attempt(mlflow_store.Mlflow)
-                if importlib.util.find_spec("mlflow") is None
-                else None,
+                "missing": golden.attempt(mlflow_store.Mlflow),
             }
         )
 

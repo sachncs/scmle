@@ -1,0 +1,301 @@
+{
+ "enrolled": [],
+ "inspect": [
+  {
+   "claim": {
+    "adjusted_p_value": 8.42861648306e-31,
+    "assumptions": [
+     "FDR <= alpha * m0 / m under arbitrary dependence (rule by, family of 1 survivors fixed before C was opened)",
+     "1 survivor(s) were withdrawn before C was opened by a rule computed from the exploration set only; the family above is the survivors that remain",
+     "rows of C are independent of rows of X (grouped split by entity, embargo for temporal data)",
+     "C was opened once and its rows were used only by this confirmation",
+     "each statistic is valid under its null on C: Spearman and Kruskal assume independent rows",
+     "exploration FDR is a triage budget, not part of this guarantee"
+    ],
+    "checks": [
+     "h000001:X",
+     "h000001:C"
+    ],
+    "effect": 0.533489959312,
+    "identifier": "h000001",
+    "schema_version": 2,
+    "statement": "f0~target: evidence against 'f0 is not monotonically associated with the target'",
+    "tier": "confirmed"
+   },
+   "confirmation_check": {
+    "decision": "warn",
+    "effect": 0.533489959312,
+    "identifier": "h000001:C",
+    "interval": null,
+    "n": 400,
+    "null": "f0 is not monotonically associated with the target",
+    "p_value": 8.42861648306e-31,
+    "schema_version": 2,
+    "seeds": [
+     7,
+     "confirm.spearman",
+     0
+    ],
+    "statistic": 0.533489959312,
+    "subset": "C",
+    "tier": "confirmed"
+   },
+   "exploration": {
+    "check": {
+     "decision": "warn",
+     "effect": 0.47276512306,
+     "identifier": "h000001:X",
+     "interval": null,
+     "n": 500,
+     "null": "f0 is not monotonically associated with the target",
+     "p_value": 3.30950311734e-29,
+     "schema_version": 2,
+     "seeds": [
+      7,
+      "ledger.spearman",
+      0
+     ],
+     "statistic": 0.47276512306,
+     "subset": "X",
+     "tier": "unverified"
+    },
+    "decision": "reject",
+    "level": "1/20"
+   },
+   "hypothesis": {
+    "column": "f0",
+    "digests": {
+     "code": "<masked>"
+    },
+    "direction": "two-sided",
+    "family": "bivariate",
+    "name": "f0~target",
+    "null": "f0 is not monotonically associated with the target",
+    "schema_version": 2,
+    "statistic": "spearman",
+    "subset": "X"
+   },
+   "outcome": "confirmed",
+   "withdrawn": null
+  },
+  {
+   "claim": {
+    "adjusted_p_value": null,
+    "assumptions": [
+     "withdrawn before C was opened, not tested on C: fragile on X",
+     "exploration finding only; it does not change feature admission or preprocessing"
+    ],
+    "checks": [
+     "h000002:X"
+    ],
+    "effect": 0.450161544646,
+    "identifier": "h000002",
+    "schema_version": 2,
+    "statement": "f1~target: evidence against 'f1 is not monotonically associated with the target'",
+    "tier": "unverified"
+   },
+   "confirmation_check": null,
+   "exploration": {
+    "check": {
+     "decision": "warn",
+     "effect": 0.450161544646,
+     "identifier": "h000002:X",
+     "interval": null,
+     "n": 500,
+     "null": "f1 is not monotonically associated with the target",
+     "p_value": 2.55627806167e-26,
+     "schema_version": 2,
+     "seeds": [
+      7,
+      "ledger.spearman",
+      1
+     ],
+     "statistic": 0.450161544646,
+     "subset": "X",
+     "tier": "unverified"
+    },
+    "decision": "reject",
+    "level": "1/30"
+   },
+   "hypothesis": {
+    "column": "f1",
+    "digests": {
+     "code": "<masked>"
+    },
+    "direction": "two-sided",
+    "family": "bivariate",
+    "name": "f1~target",
+    "null": "f1 is not monotonically associated with the target",
+    "schema_version": 2,
+    "statistic": "spearman",
+    "subset": "X"
+   },
+   "outcome": "confirmed",
+   "withdrawn": "fragile on X"
+  }
+ ],
+ "inventory": [
+  {
+   "adjusted_p_value": 8.42861648306e-31,
+   "claim_id": "h000001",
+   "effect": 0.533489959312,
+   "feature": "f0",
+   "tier": "confirmed",
+   "withdrawn": false
+  },
+  {
+   "adjusted_p_value": null,
+   "claim_id": "h000002",
+   "effect": 0.450161544646,
+   "feature": "f1",
+   "tier": "unverified",
+   "withdrawn": true
+  }
+ ],
+ "steps": [
+  {
+   "detail": "head a05b0c178aae",
+   "name": "claims file names the ledger head",
+   "status": "pass"
+  },
+  {
+   "detail": "1 confirmed of 2 claims",
+   "name": "claims agree with the sealed ledger",
+   "status": "pass"
+  },
+  {
+   "detail": "1 hypotheses, rule by",
+   "name": "confirmation replays from the p-values on C",
+   "status": "pass"
+  },
+  {
+   "detail": "1 tested, 1 withdrawn before C opened",
+   "name": "second-stage accounting is consistent",
+   "status": "pass"
+  },
+  {
+   "detail": "the charter fixes no rules",
+   "name": "chartered rules were used",
+   "status": "skipped"
+  }
+ ],
+ "unkeyed": {
+  "directory": "<tmp>",
+  "findings": [
+   {
+    "detail": "21 rows, head a05b0c178aae",
+    "name": "ledger chain verifies and decisions replay",
+    "status": "pass"
+   },
+   {
+    "detail": "head a05b0c178aae",
+    "name": "claims file names the ledger head",
+    "status": "pass"
+   },
+   {
+    "detail": "df685532bd1c (hash only, not signed)",
+    "name": "charter verifies and matches the ledger",
+    "status": "pass"
+   },
+   {
+    "detail": "the charter fixes no rules",
+    "name": "chartered rules were used",
+    "status": "skipped"
+   },
+   {
+    "detail": "1 confirmed of 2 claims",
+    "name": "claims agree with the sealed ledger",
+    "status": "pass"
+   },
+   {
+    "detail": "1 hypotheses, rule by",
+    "name": "confirmation replays from the p-values on C",
+    "status": "pass"
+   },
+   {
+    "detail": "1 tested, 1 withdrawn before C opened",
+    "name": "second-stage accounting is consistent",
+    "status": "pass"
+   },
+   {
+    "detail": "custody log entry 0 is signed and no key was given: it cannot be verified",
+    "name": "custody log: selection frozen before C opened, C opened once",
+    "status": "fail"
+   },
+   {
+    "detail": "hash equal",
+    "name": "negative control matches the ledger",
+    "status": "pass"
+   },
+   {
+    "detail": "no causal claims or charter file",
+    "name": "causal attestations verify",
+    "status": "skipped"
+   },
+   {
+    "detail": "custody log entry 0 is signed and no key was given: it cannot be verified",
+    "name": "decision files: hashes match the custody log",
+    "status": "fail"
+   }
+  ]
+ },
+ "unknown": {
+  "message": "no claim 'h999999'; the run has: h000001, h000002",
+  "raised": "ArtifactError"
+ },
+ "verify": {
+  "directory": "<tmp>",
+  "findings": [
+   {
+    "detail": "21 rows, head a05b0c178aae",
+    "name": "ledger chain verifies and decisions replay",
+    "status": "pass"
+   },
+   {
+    "detail": "head a05b0c178aae",
+    "name": "claims file names the ledger head",
+    "status": "pass"
+   },
+   {
+    "detail": "df685532bd1c (signature verified)",
+    "name": "charter verifies and matches the ledger",
+    "status": "pass"
+   },
+   {
+    "detail": "the charter fixes no rules",
+    "name": "chartered rules were used",
+    "status": "skipped"
+   },
+   {
+    "detail": "1 confirmed of 2 claims",
+    "name": "claims agree with the sealed ledger",
+    "status": "pass"
+   },
+   {
+    "detail": "1 hypotheses, rule by",
+    "name": "confirmation replays from the p-values on C",
+    "status": "pass"
+   },
+   {
+    "detail": "1 tested, 1 withdrawn before C opened",
+    "name": "second-stage accounting is consistent",
+    "status": "pass"
+   },
+   {
+    "detail": "5 entries, chain verified",
+    "name": "custody log: selection frozen before C opened, C opened once",
+    "status": "pass"
+   },
+   {
+    "detail": "hash equal",
+    "name": "negative control matches the ledger",
+    "status": "pass"
+   },
+   {
+    "detail": "no causal claims or charter file",
+    "name": "causal attestations verify",
+    "status": "skipped"
+   }
+  ]
+ }
+}

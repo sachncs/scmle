@@ -1,15 +1,14 @@
 """Golden tests: budget, limits, deadline, engine, plugins, logs, tracing."""
 
 import collections
+import importlib
 import io
 import json
 import logging
 import math
-import pathlib
 import time
 import warnings
 
-from opentelemetry.sdk.trace.export import in_memory_span_exporter
 import pytest
 
 from scmle.contracts import tasks
@@ -24,8 +23,7 @@ from scmle.runtime import scheduler
 from scmle.runtime import state
 from scmle.runtime import tracing
 from scmle.runtime import worker
-
-DATA = pathlib.Path(__file__).parent / "data"
+from tests.golden import extras
 
 
 class Estimate:
@@ -86,12 +84,8 @@ class Profile:
     recorded = "profilestage"
 
 
-@pytest.mark.skipif(
-    not any(DATA.glob("engines.TestBudget.*")),
-    reason="deferred: scmle/runtime/budget.py is modified in the tree",
-)
 class TestBudget:
-    """Cost models and the post-training reserve (deferred)."""
+    """Cost models and the post-training reserve."""
 
     def test_models(self, golden):
         shapes = [(100, 5, 0), (5000, 40, 2), (20000, 12, 7)]
@@ -368,7 +362,10 @@ class TestTracing:
     """Optional OpenTelemetry spans."""
 
     def test_spans(self, golden):
-        exporter = in_memory_span_exporter.InMemorySpanExporter()
+        extras.Extras.need("tracing")
+        exporter = importlib.import_module(
+            "opentelemetry.sdk.trace.export.in_memory_span_exporter"
+        ).InMemorySpanExporter()
         tracer = tracing.Tracing()
         off = tracer.active
         with tracer.span("noop"):

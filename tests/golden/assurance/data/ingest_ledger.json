@@ -1,0 +1,85 @@
+{
+ "enlist": [
+  {
+   "__type__": "Hypothesis",
+   "identifier": "h000001",
+   "spec": {
+    "__type__": "Test",
+    "column": "orders__count__7d",
+    "digests": {
+     "__type__": "Digests",
+     "code": "effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35"
+    },
+    "direction": "two-sided",
+    "family": "synthesized",
+    "name": "orders__count__7d~target",
+    "null": "orders__count__7d is not monotonically associated with the target",
+    "statistic": "spearman",
+    "subset": "Subset.EXPLORATION"
+   }
+  },
+  {
+   "__type__": "Hypothesis",
+   "identifier": "h000002",
+   "spec": {
+    "__type__": "Test",
+    "column": "orders__time_since_last__7d",
+    "digests": {
+     "__type__": "Digests",
+     "code": "effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35"
+    },
+    "direction": "two-sided",
+    "family": "synthesized",
+    "name": "orders__time_since_last__7d~target",
+    "null": "orders__time_since_last__7d is not monotonically associated with the target",
+    "statistic": "spearman",
+    "subset": "Subset.EXPLORATION"
+   }
+  },
+  {
+   "__type__": "Hypothesis",
+   "identifier": "h000003",
+   "spec": {
+    "__type__": "Test",
+    "column": "orders__sum__amount__7d",
+    "digests": {
+     "__type__": "Digests",
+     "code": "effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35"
+    },
+    "direction": "two-sided",
+    "family": "synthesized",
+    "name": "orders__sum__amount__7d~target",
+    "null": "orders__sum__amount__7d is not monotonically associated with the target",
+    "statistic": "spearman",
+    "subset": "Subset.EXPLORATION"
+   }
+  },
+  {
+   "__type__": "Hypothesis",
+   "identifier": "h000004",
+   "spec": {
+    "__type__": "Test",
+    "column": "orders__mean__amount__7d",
+    "digests": {
+     "__type__": "Digests",
+     "code": "effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35"
+    },
+    "direction": "two-sided",
+    "family": "synthesized",
+    "name": "orders__mean__amount__7d~target",
+    "null": "orders__mean__amount__7d is not monotonically associated with the target",
+    "statistic": "spearman",
+    "subset": "Subset.EXPLORATION"
+   }
+  }
+ ],
+ "plurality": [
+  {
+   "message": "declared family size 10 but 4 synthesized hypotheses are registered",
+   "raises": "MultiplicityError"
+  },
+  {
+   "value": 4
+  }
+ ]
+}

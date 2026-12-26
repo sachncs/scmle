@@ -2,9 +2,7 @@
 
 Each module's public functions, classes (with their public methods, fields
 and enum members) and plain constants are snapshotted by signature, so a
-refactor that renames, drops or re-types an entry point shows up here. The
-causal package and the vulnerability gate are deferred: their tests exist
-but record nothing until their files are written.
+refactor that renames, drops or re-types an entry point shows up here.
 """
 
 import dataclasses
@@ -12,16 +10,12 @@ import enum
 import importlib
 import inspect
 import json
-import os
 import pathlib
 import re
-
-import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 CENSUS = ROOT / "plan" / "census" / "governance.json"
 DATA = pathlib.Path(__file__).parent / "data"
-DEFERRED = os.environ.get("SCMLE_GOLDEN_DEFERRED") == "1"
 HELD = ("scmle/causal/", "scmle/deploy/vuln_gate.py")
 
 
@@ -138,17 +132,9 @@ class TestSurface:
 class TestDeferredSurface:
     """Surfaces of the deferred modules, recorded once they settle."""
 
-    @pytest.mark.skipif(
-        not (DATA / "surface_causal.json").exists() and not DEFERRED,
-        reason="deferred: scmle/causal is being edited",
-    )
     def test_causal(self, golden):
         golden.check("surface_causal", Surface("scmle/causal/").snapshot())
 
-    @pytest.mark.skipif(
-        not (DATA / "surface_vulngate.json").exists() and not DEFERRED,
-        reason="deferred: scmle/deploy/vuln_gate.py is being edited",
-    )
     def test_vulngate(self, golden):
         surface = Surface("scmle/deploy/", held=())
         golden.check("surface_vulngate", surface.read("scmle.deploy.vuln_gate"))

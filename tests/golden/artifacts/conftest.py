@@ -32,6 +32,7 @@ from scmle.contracts import tasks
 import scmle.models.registry
 from scmle.preparation import preprocessing
 from tests import support
+from tests.golden import extras
 
 DATA = pathlib.Path(__file__).parent / "data"
 REPOSITORY = pathlib.Path(__file__).resolve().parents[3]
@@ -318,12 +319,15 @@ class Golden:
 
         Only logistic regression and the dummy baseline may run, and the
         budget is far above what they need, so no step is cut short by the
-        clock and the run is the same on every machine load.
+        clock and the run is the same on every machine load. Every optional
+        extra is hidden while it plans and runs, so its decisions are those
+        of a core-only install whichever extras are installed.
         """
         base = tmp_path_factory.mktemp("trained")
         frame = Trainer.people()
         frame.to_csv(base / "people.csv", index=False)
         with pytest.MonkeyPatch.context() as patch:
+            extras.Extras.hide(patch)
             patch.setenv("SCMLE_CONFIRMATIONS", str(base / "confirmations"))
             patch.setenv("SCMLE_CUSTODY", str(base / "custody"))
             project = Trainer.project(base / "people.csv", base / "project")

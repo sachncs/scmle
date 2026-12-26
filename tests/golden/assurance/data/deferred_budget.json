@@ -1,0 +1,176 @@
+{
+ "adjust": {
+  "bh": {
+   "__type__": "Adjustment",
+   "adjusted": [
+    0.004,
+    0.04,
+    0.0533333333333,
+    0.3
+   ],
+   "alpha": "1/20",
+   "rejected": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "rule": "Correction.BH"
+  },
+  "bonferroni": {
+   "__type__": "Adjustment",
+   "adjusted": [
+    0.004,
+    0.08,
+    0.16,
+    1.0
+   ],
+   "alpha": "1/20",
+   "rejected": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "rule": "Correction.BONFERRONI"
+  },
+  "by": {
+   "__type__": "Adjustment",
+   "adjusted": [
+    0.00833333333333,
+    0.0833333333333,
+    0.111111111111,
+    0.625
+   ],
+   "alpha": "1/20",
+   "rejected": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "rule": "Correction.BY"
+  },
+  "holm": {
+   "__type__": "Adjustment",
+   "adjusted": [
+    0.004,
+    0.06,
+    0.08,
+    0.3
+   ],
+   "alpha": "1/20",
+   "rejected": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "rule": "Correction.HOLM"
+  }
+ },
+ "allot": {
+  "bh": 0.0125,
+  "bonferroni": 0.0125,
+  "by": 0.006,
+  "holm": 0.0125
+ },
+ "alpha": {
+  "confirmation": {
+   "alpha_confirm": "1/20"
+  },
+  "exploration": {
+   "initial": "1/10",
+   "wealth": "1/10"
+  },
+  "permutations": 20,
+  "tolerances": []
+ },
+ "apportion": {
+  "value": {
+   "a": {
+    "__type__": "Alpha",
+    "confirmation": {
+     "__type__": "Confirmation",
+     "alpha": "1/80"
+    },
+    "exploration": {
+     "__type__": "Exploration",
+     "initial": "1/40",
+     "wealth": "1/40"
+    },
+    "permutations": 20,
+    "reuse": null,
+    "tolerances": []
+   },
+   "b": {
+    "__type__": "Alpha",
+    "confirmation": {
+     "__type__": "Confirmation",
+     "alpha": "3/80"
+    },
+    "exploration": {
+     "__type__": "Exploration",
+     "initial": "3/40",
+     "wealth": "3/40"
+    },
+    "permutations": 20,
+    "reuse": null,
+    "tolerances": []
+   }
+  }
+ },
+ "exact": [
+  "1/4",
+  {
+   "value": "-1/1"
+  }
+ ],
+ "gammas": [
+  "1/2",
+  "1/6",
+  "1/12",
+  "1/5"
+ ],
+ "harmonic": [
+  1.0,
+  1.5,
+  2.92896825397
+ ],
+ "harmonics": "25/12",
+ "monotone": [
+  0.1,
+  0.1,
+  0.2
+ ],
+ "parse": [
+  "1/20",
+  {
+   "message": "a: invalid fraction 'x'",
+   "raises": "InputError"
+  }
+ ],
+ "ratchet": [
+  0.3,
+  0.3,
+  0.3
+ ],
+ "remaining": 0.1,
+ "spend": {
+  "value": {
+   "__type__": "Alpha",
+   "confirmation": {
+    "__type__": "Confirmation",
+    "alpha": "1/20"
+   },
+   "exploration": {
+    "__type__": "Exploration",
+    "initial": "1/10",
+    "wealth": "9/100"
+   },
+   "permutations": 20,
+   "reuse": null,
+   "tolerances": []
+  }
+ }
+}

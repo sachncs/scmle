@@ -1,0 +1,183 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 4,
+  "early_stopping": true,
+  "factor": 3.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": true,
+  "probabilities": true,
+  "scale": null,
+  "scaling": false,
+  "serializable": true,
+  "sparse": true,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "class": "scmle.models.boosting.boosters.Booster",
+ "family": "boosting",
+ "fits": {
+  "binary_classification": {
+   "class": "Flattener",
+   "mean": 0.533333333333,
+   "predict": [
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1
+   ],
+   "proba": [
+    [
+     0.507598907777,
+     0.492401092223
+    ],
+    [
+     0.492026925143,
+     0.507973074857
+    ],
+    [
+     0.457761244665,
+     0.542238755335
+    ],
+    [
+     0.509942684349,
+     0.490057315651
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "Flattener",
+   "mean": 1.0,
+   "predict": [
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    1,
+    1,
+    2,
+    2,
+    0,
+    0
+   ],
+   "proba": [
+    [
+     0.274684081113,
+     0.440465133976,
+     0.284850784911
+    ],
+    [
+     0.338303402827,
+     0.390365218124,
+     0.271331379049
+    ],
+    [
+     0.30305066297,
+     0.375193379567,
+     0.321755957463
+    ],
+    [
+     0.315770816413,
+     0.360008321119,
+     0.324220862468
+    ]
+   ]
+  },
+  "regression": {
+   "class": "Regressor",
+   "mean": 0.144619659369,
+   "predict": [
+    0.253975794757,
+    -0.277776110035,
+    1.26272769958,
+    0.234951462963,
+    -1.06065464669,
+    0.823188742515,
+    2.51021702162,
+    1.92614981953,
+    -1.39469718058,
+    -2.55352177723,
+    -1.29669527506,
+    0.03009815461
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": null,
+  "multiclass_classification": null,
+  "regression": null
+ },
+ "name": "catboost",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": null,
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [
+  "catboost"
+ ],
+ "sample": {
+  "depth": 6,
+  "iterations": 297,
+  "l2_leaf_reg": 9.23559513638,
+  "learning_rate": 0.0223173856891
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 500,
+    "log": false,
+    "low": 100,
+    "name": "iterations"
+   },
+   {
+    "high": 8,
+    "log": false,
+    "low": 3,
+    "name": "depth"
+   },
+   {
+    "high": 0.3,
+    "log": true,
+    "low": 0.02,
+    "name": "learning_rate"
+   },
+   {
+    "high": 10.0,
+    "log": true,
+    "low": 1.0,
+    "name": "l2_leaf_reg"
+   }
+  ]
+ }
+}

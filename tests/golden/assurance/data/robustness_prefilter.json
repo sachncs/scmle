@@ -1,0 +1,51 @@
+{
+ "applied": false,
+ "note": "requested but not applied: the stability rule has no current passing certificate for these thresholds, so fragile verdicts are warnings (f6_certificates.json not found at <tmp>/f6_certificates.json: detectors are descriptive)",
+ "withdrawal": {
+  "__type__": "Withdrawal",
+  "accounted": true,
+  "diagnostics": [
+   [
+    "f6-stability",
+    {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.588563314724,
+     "identifier": "f6-stability:a",
+     "interval": [
+      0.343199722746,
+      0.773152194567
+     ],
+     "n": 200,
+     "null": "the finding's sign and size are unaffected by the declared analysis choices",
+     "p_value": 0.047619047619,
+     "seeds": [
+      1,
+      "f6.stability.a",
+      0
+     ],
+     "statistic": 1.0,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    }
+   ]
+  ],
+  "reasons": {},
+  "rule": {
+   "applied": false,
+   "assessed": [
+    "a"
+   ],
+   "fragile": [],
+   "gate": "descriptive",
+   "name": "f6-stability-filter",
+   "note": "requested but not applied: the stability rule has no current passing certificate for these thresholds, so fragile verdicts are warnings (f6_certificates.json not found at <tmp>/f6_certificates.json: detectors are descriptive)",
+   "requested": true,
+   "thresholds": {
+    "agreement": 0.8,
+    "band": 0.5,
+    "exclusion": 0.8
+   }
+  }
+ }
+}

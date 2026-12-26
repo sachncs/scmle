@@ -1,0 +1,69 @@
+{
+ "bound": {
+  "group": {
+   "available": true,
+   "candidates": 0,
+   "corrected_standard_error": 0.0129034879006,
+   "folds": 5,
+   "interval": [
+    0.776174174179,
+    0.847825825821
+   ],
+   "level": 0.95,
+   "mean": 0.812,
+   "naive_standard_error": 0.00860232526704,
+   "note": "overlapping training sets make fold scores dependent; the Nadeau-Bengio corrected error is reported, which overstates the variance for disjoint K-fold folds (see `Nested`); folds are group-disjoint, so entities are independent units",
+   "selection_optimism": 0.0
+  },
+  "stratified": {
+   "available": true,
+   "candidates": 0,
+   "corrected_standard_error": 0.0129034879006,
+   "folds": 5,
+   "interval": [
+    0.776174174179,
+    0.847825825821
+   ],
+   "level": 0.95,
+   "mean": 0.812,
+   "naive_standard_error": 0.00860232526704,
+   "note": "overlapping training sets make fold scores dependent; the Nadeau-Bengio corrected error is reported, which overstates the variance for disjoint K-fold folds (see `Nested`)",
+   "selection_optimism": 0.0
+  },
+  "temporal": {
+   "available": true,
+   "candidates": 0,
+   "corrected_standard_error": 0.0129034879006,
+   "folds": 5,
+   "interval": [
+    0.776174174179,
+    0.847825825821
+   ],
+   "level": 0.95,
+   "mean": 0.812,
+   "naive_standard_error": 0.00860232526704,
+   "note": "overlapping training sets make fold scores dependent; the Nadeau-Bengio corrected error is reported, which overstates the variance for disjoint K-fold folds (see `Nested`); time-ordered windows are more dependent still, so the interval is optimistic",
+   "selection_optimism": 0.0
+  }
+ },
+ "inflation": [
+  0.012,
+  0.0,
+  0.0
+ ],
+ "selected": {
+  "available": true,
+  "candidates": 3,
+  "corrected_standard_error": 0.0129034879006,
+  "folds": 5,
+  "interval": [
+   0.764174174179,
+   0.835825825821
+  ],
+  "level": 0.95,
+  "mean": 0.812,
+  "naive_standard_error": 0.00860232526704,
+  "note": "overlapping training sets make fold scores dependent; the Nadeau-Bengio corrected error is reported, which overstates the variance for disjoint K-fold folds (see `Nested`); the winner was chosen among 3 candidates and the interval is moved by 0.0120 for that, an estimate that assumes the winner is the best mean",
+  "selection_optimism": 0.012
+ }
+}

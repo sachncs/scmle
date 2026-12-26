@@ -1,0 +1,30 @@
+{
+ "compare": {
+  "advantage": -0.108760876088,
+  "better": 0.0,
+  "challenger": 0.833533353335,
+  "champion": 0.942294229423,
+  "decision": "keep",
+  "dropped": 0,
+  "interval": [
+   -0.130371068427,
+   -0.0879855067574
+  ],
+  "metric": "roc_auc",
+  "rows": 400
+ },
+ "settle": {
+  "advantage": -0.108760876088,
+  "better": 0.0,
+  "challenger": 0.833533353335,
+  "champion": 0.942294229423,
+  "decision": "keep",
+  "dropped": 0,
+  "interval": [
+   -0.131072590386,
+   -0.0851846023753
+  ],
+  "metric": "roc_auc",
+  "rows": 400
+ }
+}

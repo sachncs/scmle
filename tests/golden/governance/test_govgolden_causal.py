@@ -1,22 +1,12 @@
-"""Characterisation of the causal package (deferred).
-
-The causal package is being edited, so these tests are written but record
-nothing yet: each is skipped while its data file is missing. Record them
-with SCMLE_GOLDEN_RECORD=1 SCMLE_GOLDEN_DEFERRED=1 once the package
-settles.
-"""
+"""Characterisation of the causal package."""
 
 import dataclasses
-import os
 import pathlib
 
 import numpy
 import pandas
-import pytest
 
 DATA = pathlib.Path(__file__).parent / "data"
-DEFERRED = os.environ.get("SCMLE_GOLDEN_DEFERRED") == "1"
-REASON = "deferred: scmle/causal is being edited"
 
 
 class Draw:
@@ -59,9 +49,6 @@ class Draw:
         return pandas.DataFrame(rows)
 
 
-@pytest.mark.skipif(
-    not (DATA / "causal_battery.json").exists() and not DEFERRED, reason=REASON
-)
 class TestBattery:
     """Holm-corrected falsification tests and stratum replication."""
 
@@ -89,10 +76,6 @@ class TestBattery:
         )
 
 
-@pytest.mark.skipif(
-    not (DATA / "causal_sensitivity.json").exists() and not DEFERRED,
-    reason=REASON,
-)
 class TestSensitivity:
     """E-values and omitted-variable robustness values."""
 
@@ -123,9 +106,6 @@ class TestSensitivity:
         )
 
 
-@pytest.mark.skipif(
-    not (DATA / "causal_aipw.json").exists() and not DEFERRED, reason=REASON
-)
 class TestAipw:
     """Cross-fitted nuisances and the doubly robust estimate."""
 
@@ -156,10 +136,6 @@ class TestAipw:
         )
 
 
-@pytest.mark.skipif(
-    not (DATA / "causal_instruments.json").exists() and not DEFERRED,
-    reason=REASON,
-)
 class TestInstruments:
     """Instrumental variables and over-identification tests."""
 
@@ -185,10 +161,6 @@ class TestInstruments:
         )
 
 
-@pytest.mark.skipif(
-    not (DATA / "causal_discontinuity.json").exists() and not DEFERRED,
-    reason=REASON,
-)
 class TestDiscontinuity:
     """Regression discontinuity and synthetic control."""
 
@@ -210,9 +182,6 @@ class TestDiscontinuity:
         )
 
 
-@pytest.mark.skipif(
-    not (DATA / "causal_tier.json").exists() and not DEFERRED, reason=REASON
-)
 class TestTier:
     """The evidence tier a causal claim earns."""
 

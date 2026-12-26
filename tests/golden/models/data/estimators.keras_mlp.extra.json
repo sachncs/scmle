@@ -1,0 +1,209 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 4,
+  "early_stopping": true,
+  "factor": 4.0,
+  "gpu": true,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": 500000,
+  "scaling": true,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "class": "scmle.models.deeplearning.networks.Keras",
+ "family": "deep_learning",
+ "fits": {
+  "binary_classification": {
+   "class": "KerasClassifier",
+   "mean": 0.575,
+   "predict": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    0
+   ],
+   "proba": [
+    [
+     0.557955622673,
+     0.442044407129
+    ],
+    [
+     0.540153264999,
+     0.459846735001
+    ],
+    [
+     0.559283137321,
+     0.440716892481
+    ],
+    [
+     0.423718482256,
+     0.576281487942
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "KerasClassifier",
+   "mean": 0.8,
+   "predict": [
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "proba": [
+    [
+     0.334678083658,
+     0.385001122952,
+     0.280320852995
+    ],
+    [
+     0.348009228706,
+     0.383466601372,
+     0.268524169922
+    ],
+    [
+     0.30518257618,
+     0.384624570608,
+     0.310192763805
+    ],
+    [
+     0.367345958948,
+     0.359071850777,
+     0.273582190275
+    ]
+   ]
+  },
+  "regression": {
+   "class": "KerasRegressor",
+   "mean": 0.192505434155,
+   "predict": [
+    0.0893787592649,
+    -0.454074680805,
+    1.55920660496,
+    0.142101287842,
+    -1.17405641079,
+    0.633283495903,
+    2.31117630005,
+    2.09245204926,
+    -1.25971221924,
+    -1.82466328144,
+    -1.02219057083,
+    0.0882215499878
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": "dataset too large (1000000000 > 500000 rows)",
+  "multiclass_classification": "dataset too large (1000000000 > 500000 rows)",
+  "regression": "dataset too large (1000000000 > 500000 rows)"
+ },
+ "name": "keras_mlp",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": null,
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [
+  "torch",
+  "keras"
+ ],
+ "sample": {
+  "batch_size": 256,
+  "dropout": 0.303181761176,
+  "hidden_sizes": [
+   256,
+   128
+  ],
+  "l2": 1.08559291721e-05,
+  "learning_rate": 0.000693654425902
+ },
+ "space": {
+  "parameters": [
+   {
+    "choices": [
+     [
+      64
+     ],
+     [
+      128
+     ],
+     [
+      128,
+      64
+     ],
+     [
+      256,
+      128
+     ]
+    ],
+    "name": "hidden_sizes"
+   },
+   {
+    "high": 0.4,
+    "log": false,
+    "low": 0.0,
+    "name": "dropout"
+   },
+   {
+    "high": 0.01,
+    "log": true,
+    "low": 0.0001,
+    "name": "learning_rate"
+   },
+   {
+    "high": 0.01,
+    "log": true,
+    "low": 1e-06,
+    "name": "l2"
+   },
+   {
+    "choices": [
+     64,
+     128,
+     256
+    ],
+    "name": "batch_size"
+   }
+  ]
+ }
+}

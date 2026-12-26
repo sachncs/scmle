@@ -1,0 +1,33 @@
+{
+ "feed": {
+  "direction": "greater",
+  "high": 2.0,
+  "low": -2.0,
+  "null": 0.01
+ },
+ "observe": {
+  "assumptions": [
+   "randomized assignment with the recorded probability",
+   "no interference between units",
+   "stationary effect over the window (else the running average)",
+   "missing outcomes handled by a declared rule (none applied here)"
+  ],
+  "challenger": 200,
+  "evalues": {
+   "bounce": 0.0706506999739,
+   "conversion": -0.29100506896
+  },
+  "level": 0.02,
+  "lower": -0.128715522253,
+  "status": "hold",
+  "tier": "unverified",
+  "units": 400
+ },
+ "simulate": {
+  "crossed_share": 0.5,
+  "mean_units": 1370.5,
+  "median_units": 1370.5,
+  "n_max": 2000,
+  "runs": 4
+ }
+}

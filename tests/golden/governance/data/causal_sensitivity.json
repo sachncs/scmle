@@ -1,0 +1,62 @@
+{
+ "assess": {
+  "class": "Sensitivity",
+  "fields": {
+   "benchmark": "a confounder 1.0 times as strong as x, the observed covariate with the widest bound (an assumption about the unobserved)",
+   "bias": 0.594254849499,
+   "covariate": "x",
+   "estimate": 2.04287521419,
+   "high": 2.79741628113,
+   "holds": true,
+   "low": 1.28833414724,
+   "r2dz": 0.089775085594,
+   "r2yz": 0.599707402829,
+   "rv": 0.55667638411,
+   "rvalpha": 0.513930960086
+  }
+ },
+ "calibrate": [
+  0.3125,
+  0.111111111111
+ ],
+ "ceiling": 0.257559883704,
+ "convert": 1.43907421416,
+ "evalue": [
+  3.41421356237,
+  1.0,
+  3.41421356237
+ ],
+ "evalues": {
+  "limit": 1.68989794856,
+  "point": 3.0
+ },
+ "fit": {
+  "class": "Regression",
+  "fields": {
+   "benchmarks": {
+    "v": [
+     0.00297632497308,
+     0.00200015249194
+    ],
+    "x": [
+     0.0823794623136,
+     0.33373320714
+    ]
+   },
+   "dof": 396,
+   "estimate": 2.04287521419,
+   "r2yd": 0.411422692671,
+   "se": 0.122786856801,
+   "t": 16.6375723543
+  }
+ },
+ "robustify": [
+  1.54361248663,
+  2.54213794174
+ ],
+ "rsquared": 0.0825688073394,
+ "rvalue": [
+  0.258356226242,
+  0.095647758626
+ ]
+}

@@ -1,0 +1,10 @@
+{
+ "code": 1,
+ "err": [
+  "<time> ERROR scmle.cli [run= request=]: input error: clustering needs at least 30 rows"
+ ],
+ "log": [
+  "ERROR input error: clustering needs at least 30 rows"
+ ],
+ "out": []
+}

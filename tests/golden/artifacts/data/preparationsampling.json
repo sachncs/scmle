@@ -1,0 +1,593 @@
+{
+ "applicability": {
+  "adasyn": {
+   "class": "scmle.preparation.strategies.rebalancing.Adasyn",
+   "why": {
+    "empty-dummy-binary_classification": "the baseline model is never transformed",
+    "empty-dummy-regression": "the baseline model is never transformed",
+    "empty-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-knn-regression": "rebalancing is a classification technique",
+    "empty-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-logistic_regression-regression": "rebalancing is a classification technique",
+    "empty-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-random_forest-regression": "rebalancing is a classification technique",
+    "empty-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-ridge-regression": "rebalancing is a classification technique",
+    "skewed-dummy-binary_classification": "the baseline model is never transformed",
+    "skewed-dummy-regression": "the baseline model is never transformed",
+    "skewed-knn-binary_classification": "interpolating one-hot categories is not meaningful",
+    "skewed-knn-regression": "rebalancing is a classification technique",
+    "skewed-logistic_regression-binary_classification": "interpolating one-hot categories is not meaningful",
+    "skewed-logistic_regression-regression": "rebalancing is a classification technique",
+    "skewed-random_forest-binary_classification": "interpolating one-hot categories is not meaningful",
+    "skewed-random_forest-regression": "rebalancing is a classification technique",
+    "skewed-ridge-binary_classification": "interpolating one-hot categories is not meaningful",
+    "skewed-ridge-regression": "rebalancing is a classification technique",
+    "wide-dummy-binary_classification": "the baseline model is never transformed",
+    "wide-dummy-regression": "the baseline model is never transformed",
+    "wide-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-knn-regression": "rebalancing is a classification technique",
+    "wide-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-logistic_regression-regression": "rebalancing is a classification technique",
+    "wide-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-random_forest-regression": "rebalancing is a classification technique",
+    "wide-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-ridge-regression": "rebalancing is a classification technique"
+   }
+  },
+  "borderline_smote": {
+   "class": "scmle.preparation.strategies.rebalancing.Borderline",
+   "why": {
+    "empty-dummy-binary_classification": "the baseline model is never transformed",
+    "empty-dummy-regression": "the baseline model is never transformed",
+    "empty-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-knn-regression": "rebalancing is a classification technique",
+    "empty-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-logistic_regression-regression": "rebalancing is a classification technique",
+    "empty-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-random_forest-regression": "rebalancing is a classification technique",
+    "empty-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-ridge-regression": "rebalancing is a classification technique",
+    "skewed-dummy-binary_classification": "the baseline model is never transformed",
+    "skewed-dummy-regression": "the baseline model is never transformed",
+    "skewed-knn-binary_classification": "interpolating one-hot categories is not meaningful",
+    "skewed-knn-regression": "rebalancing is a classification technique",
+    "skewed-logistic_regression-binary_classification": "interpolating one-hot categories is not meaningful",
+    "skewed-logistic_regression-regression": "rebalancing is a classification technique",
+    "skewed-random_forest-binary_classification": "interpolating one-hot categories is not meaningful",
+    "skewed-random_forest-regression": "rebalancing is a classification technique",
+    "skewed-ridge-binary_classification": "interpolating one-hot categories is not meaningful",
+    "skewed-ridge-regression": "rebalancing is a classification technique",
+    "wide-dummy-binary_classification": "the baseline model is never transformed",
+    "wide-dummy-regression": "the baseline model is never transformed",
+    "wide-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-knn-regression": "rebalancing is a classification technique",
+    "wide-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-logistic_regression-regression": "rebalancing is a classification technique",
+    "wide-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-random_forest-regression": "rebalancing is a classification technique",
+    "wide-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-ridge-regression": "rebalancing is a classification technique"
+   }
+  },
+  "calibrated": {
+   "class": "scmle.preparation.strategies.rebalancing.Recalibration",
+   "why": {
+    "empty-dummy-binary_classification": "the baseline model is never transformed",
+    "empty-dummy-regression": "the baseline model is never transformed",
+    "empty-knn-binary_classification": null,
+    "empty-knn-regression": "calibration applies to classification",
+    "empty-logistic_regression-binary_classification": "logistic regression is already well calibrated",
+    "empty-logistic_regression-regression": "calibration applies to classification",
+    "empty-random_forest-binary_classification": null,
+    "empty-random_forest-regression": "calibration applies to classification",
+    "empty-ridge-binary_classification": null,
+    "empty-ridge-regression": "calibration applies to classification",
+    "skewed-dummy-binary_classification": "the baseline model is never transformed",
+    "skewed-dummy-regression": "the baseline model is never transformed",
+    "skewed-knn-binary_classification": null,
+    "skewed-knn-regression": "calibration applies to classification",
+    "skewed-logistic_regression-binary_classification": "logistic regression is already well calibrated",
+    "skewed-logistic_regression-regression": "calibration applies to classification",
+    "skewed-random_forest-binary_classification": null,
+    "skewed-random_forest-regression": "calibration applies to classification",
+    "skewed-ridge-binary_classification": null,
+    "skewed-ridge-regression": "calibration applies to classification",
+    "wide-dummy-binary_classification": "the baseline model is never transformed",
+    "wide-dummy-regression": "the baseline model is never transformed",
+    "wide-knn-binary_classification": null,
+    "wide-knn-regression": "calibration applies to classification",
+    "wide-logistic_regression-binary_classification": "logistic regression is already well calibrated",
+    "wide-logistic_regression-regression": "calibration applies to classification",
+    "wide-random_forest-binary_classification": null,
+    "wide-random_forest-regression": "calibration applies to classification",
+    "wide-ridge-binary_classification": null,
+    "wide-ridge-regression": "calibration applies to classification"
+   }
+  },
+  "class_weight": {
+   "class": "scmle.preparation.strategies.rebalancing.Weighting",
+   "why": {
+    "empty-dummy-binary_classification": "the baseline model is never transformed",
+    "empty-dummy-regression": "the baseline model is never transformed",
+    "empty-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-knn-regression": "rebalancing is a classification technique",
+    "empty-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-logistic_regression-regression": "rebalancing is a classification technique",
+    "empty-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-random_forest-regression": "rebalancing is a classification technique",
+    "empty-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-ridge-regression": "rebalancing is a classification technique",
+    "skewed-dummy-binary_classification": "the baseline model is never transformed",
+    "skewed-dummy-regression": "the baseline model is never transformed",
+    "skewed-knn-binary_classification": "knn has no class_weight parameter",
+    "skewed-knn-regression": "rebalancing is a classification technique",
+    "skewed-logistic_regression-binary_classification": null,
+    "skewed-logistic_regression-regression": "rebalancing is a classification technique",
+    "skewed-random_forest-binary_classification": null,
+    "skewed-random_forest-regression": "rebalancing is a classification technique",
+    "skewed-ridge-binary_classification": {
+     "message": "ridge: no estimator class for binary_classification",
+     "raised": "ConfigError"
+    },
+    "skewed-ridge-regression": "rebalancing is a classification technique",
+    "wide-dummy-binary_classification": "the baseline model is never transformed",
+    "wide-dummy-regression": "the baseline model is never transformed",
+    "wide-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-knn-regression": "rebalancing is a classification technique",
+    "wide-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-logistic_regression-regression": "rebalancing is a classification technique",
+    "wide-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-random_forest-regression": "rebalancing is a classification technique",
+    "wide-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-ridge-regression": "rebalancing is a classification technique"
+   }
+  },
+  "copula_augment": {
+   "class": "scmle.preparation.strategies.rebalancing.Copula",
+   "why": {
+    "empty-dummy-binary_classification": "the baseline model is never transformed",
+    "empty-dummy-regression": "the baseline model is never transformed",
+    "empty-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-knn-regression": "rebalancing is a classification technique",
+    "empty-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-logistic_regression-regression": "rebalancing is a classification technique",
+    "empty-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-random_forest-regression": "rebalancing is a classification technique",
+    "empty-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-ridge-regression": "rebalancing is a classification technique",
+    "skewed-dummy-binary_classification": "the baseline model is never transformed",
+    "skewed-dummy-regression": "the baseline model is never transformed",
+    "skewed-knn-binary_classification": null,
+    "skewed-knn-regression": "rebalancing is a classification technique",
+    "skewed-logistic_regression-binary_classification": null,
+    "skewed-logistic_regression-regression": "rebalancing is a classification technique",
+    "skewed-random_forest-binary_classification": null,
+    "skewed-random_forest-regression": "rebalancing is a classification technique",
+    "skewed-ridge-binary_classification": null,
+    "skewed-ridge-regression": "rebalancing is a classification technique",
+    "wide-dummy-binary_classification": "the baseline model is never transformed",
+    "wide-dummy-regression": "the baseline model is never transformed",
+    "wide-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-knn-regression": "rebalancing is a classification technique",
+    "wide-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-logistic_regression-regression": "rebalancing is a classification technique",
+    "wide-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-random_forest-regression": "rebalancing is a classification technique",
+    "wide-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-ridge-regression": "rebalancing is a classification technique"
+   }
+  },
+  "jitter_augment": {
+   "class": "scmle.preparation.strategies.rebalancing.Jitter",
+   "why": {
+    "empty-dummy-binary_classification": "the baseline model is never transformed",
+    "empty-dummy-regression": "the baseline model is never transformed",
+    "empty-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-knn-regression": "rebalancing is a classification technique",
+    "empty-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-logistic_regression-regression": "rebalancing is a classification technique",
+    "empty-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-random_forest-regression": "rebalancing is a classification technique",
+    "empty-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-ridge-regression": "rebalancing is a classification technique",
+    "skewed-dummy-binary_classification": "the baseline model is never transformed",
+    "skewed-dummy-regression": "the baseline model is never transformed",
+    "skewed-knn-binary_classification": null,
+    "skewed-knn-regression": "rebalancing is a classification technique",
+    "skewed-logistic_regression-binary_classification": null,
+    "skewed-logistic_regression-regression": "rebalancing is a classification technique",
+    "skewed-random_forest-binary_classification": null,
+    "skewed-random_forest-regression": "rebalancing is a classification technique",
+    "skewed-ridge-binary_classification": null,
+    "skewed-ridge-regression": "rebalancing is a classification technique",
+    "wide-dummy-binary_classification": "the baseline model is never transformed",
+    "wide-dummy-regression": "the baseline model is never transformed",
+    "wide-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-knn-regression": "rebalancing is a classification technique",
+    "wide-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-logistic_regression-regression": "rebalancing is a classification technique",
+    "wide-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-random_forest-regression": "rebalancing is a classification technique",
+    "wide-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-ridge-regression": "rebalancing is a classification technique"
+   }
+  },
+  "random_oversample": {
+   "class": "scmle.preparation.strategies.rebalancing.Oversampling",
+   "why": {
+    "empty-dummy-binary_classification": "the baseline model is never transformed",
+    "empty-dummy-regression": "the baseline model is never transformed",
+    "empty-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-knn-regression": "rebalancing is a classification technique",
+    "empty-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-logistic_regression-regression": "rebalancing is a classification technique",
+    "empty-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-random_forest-regression": "rebalancing is a classification technique",
+    "empty-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-ridge-regression": "rebalancing is a classification technique",
+    "skewed-dummy-binary_classification": "the baseline model is never transformed",
+    "skewed-dummy-regression": "the baseline model is never transformed",
+    "skewed-knn-binary_classification": null,
+    "skewed-knn-regression": "rebalancing is a classification technique",
+    "skewed-logistic_regression-binary_classification": null,
+    "skewed-logistic_regression-regression": "rebalancing is a classification technique",
+    "skewed-random_forest-binary_classification": null,
+    "skewed-random_forest-regression": "rebalancing is a classification technique",
+    "skewed-ridge-binary_classification": null,
+    "skewed-ridge-regression": "rebalancing is a classification technique",
+    "wide-dummy-binary_classification": "the baseline model is never transformed",
+    "wide-dummy-regression": "the baseline model is never transformed",
+    "wide-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-knn-regression": "rebalancing is a classification technique",
+    "wide-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-logistic_regression-regression": "rebalancing is a classification technique",
+    "wide-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-random_forest-regression": "rebalancing is a classification technique",
+    "wide-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-ridge-regression": "rebalancing is a classification technique"
+   }
+  },
+  "random_undersample": {
+   "class": "scmle.preparation.strategies.rebalancing.Undersampling",
+   "why": {
+    "empty-dummy-binary_classification": "the baseline model is never transformed",
+    "empty-dummy-regression": "the baseline model is never transformed",
+    "empty-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-knn-regression": "rebalancing is a classification technique",
+    "empty-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-logistic_regression-regression": "rebalancing is a classification technique",
+    "empty-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-random_forest-regression": "rebalancing is a classification technique",
+    "empty-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-ridge-regression": "rebalancing is a classification technique",
+    "skewed-dummy-binary_classification": "the baseline model is never transformed",
+    "skewed-dummy-regression": "the baseline model is never transformed",
+    "skewed-knn-binary_classification": null,
+    "skewed-knn-regression": "rebalancing is a classification technique",
+    "skewed-logistic_regression-binary_classification": null,
+    "skewed-logistic_regression-regression": "rebalancing is a classification technique",
+    "skewed-random_forest-binary_classification": null,
+    "skewed-random_forest-regression": "rebalancing is a classification technique",
+    "skewed-ridge-binary_classification": null,
+    "skewed-ridge-regression": "rebalancing is a classification technique",
+    "wide-dummy-binary_classification": "the baseline model is never transformed",
+    "wide-dummy-regression": "the baseline model is never transformed",
+    "wide-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-knn-regression": "rebalancing is a classification technique",
+    "wide-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-logistic_regression-regression": "rebalancing is a classification technique",
+    "wide-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-random_forest-regression": "rebalancing is a classification technique",
+    "wide-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-ridge-regression": "rebalancing is a classification technique"
+   }
+  },
+  "smote": {
+   "class": "scmle.preparation.strategies.rebalancing.Classic",
+   "why": {
+    "empty-dummy-binary_classification": "the baseline model is never transformed",
+    "empty-dummy-regression": "the baseline model is never transformed",
+    "empty-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-knn-regression": "rebalancing is a classification technique",
+    "empty-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-logistic_regression-regression": "rebalancing is a classification technique",
+    "empty-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-random_forest-regression": "rebalancing is a classification technique",
+    "empty-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "empty-ridge-regression": "rebalancing is a classification technique",
+    "skewed-dummy-binary_classification": "the baseline model is never transformed",
+    "skewed-dummy-regression": "the baseline model is never transformed",
+    "skewed-knn-binary_classification": "interpolating one-hot categories is not meaningful",
+    "skewed-knn-regression": "rebalancing is a classification technique",
+    "skewed-logistic_regression-binary_classification": "interpolating one-hot categories is not meaningful",
+    "skewed-logistic_regression-regression": "rebalancing is a classification technique",
+    "skewed-random_forest-binary_classification": "interpolating one-hot categories is not meaningful",
+    "skewed-random_forest-regression": "rebalancing is a classification technique",
+    "skewed-ridge-binary_classification": "interpolating one-hot categories is not meaningful",
+    "skewed-ridge-regression": "rebalancing is a classification technique",
+    "wide-dummy-binary_classification": "the baseline model is never transformed",
+    "wide-dummy-regression": "the baseline model is never transformed",
+    "wide-knn-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-knn-regression": "rebalancing is a classification technique",
+    "wide-logistic_regression-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-logistic_regression-regression": "rebalancing is a classification technique",
+    "wide-random_forest-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-random_forest-regression": "rebalancing is a classification technique",
+    "wide-ridge-binary_classification": "classes are balanced enough (1.0:1 < 3:1)",
+    "wide-ridge-regression": "rebalancing is a classification technique"
+   }
+  }
+ },
+ "builds": {
+  "adasyn": {
+   "message": "No samples will be generated with the provided ratio settings.",
+   "raised": "ValueError"
+  },
+  "borderline_smote": {
+   "predict": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "proba": [
+    [
+     0.8,
+     0.2
+    ],
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.6,
+     0.4
+    ],
+    [
+     0.6,
+     0.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "steps": "Preprocessed"
+  },
+  "calibrated": {
+   "predict": [
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "proba": [
+    [
+     0.788601840502,
+     0.211398159498
+    ],
+    [
+     0.780107551129,
+     0.219892448871
+    ],
+    [
+     0.479524969043,
+     0.520475030957
+    ],
+    [
+     0.649116909631,
+     0.350883090369
+    ],
+    [
+     0.933710438471,
+     0.0662895615288
+    ]
+   ],
+   "steps": "Calibrated"
+  },
+  "class_weight": {
+   "predict": [
+    0,
+    0,
+    1,
+    1,
+    0
+   ],
+   "proba": [
+    [
+     0.767794699603,
+     0.232205300397
+    ],
+    [
+     0.848123601448,
+     0.151876398552
+    ],
+    [
+     0.227382580292,
+     0.772617419708
+    ],
+    [
+     0.489353730102,
+     0.510646269898
+    ],
+    [
+     0.949905673907,
+     0.0500943260929
+    ]
+   ],
+   "steps": [
+    [
+     "prep",
+     "ColumnTransformer"
+    ],
+    [
+     "model",
+     "LogisticRegression"
+    ]
+   ]
+  },
+  "copula_augment": {
+   "predict": [
+    0,
+    0,
+    1,
+    1,
+    0
+   ],
+   "proba": [
+    [
+     0.8,
+     0.2
+    ],
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.4,
+     0.6
+    ],
+    [
+     0.4,
+     0.6
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "steps": "Resampled"
+  },
+  "jitter_augment": {
+   "predict": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "proba": [
+    [
+     0.8,
+     0.2
+    ],
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.6,
+     0.4
+    ],
+    [
+     0.6,
+     0.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "steps": "Resampled"
+  },
+  "random_oversample": {
+   "predict": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "proba": [
+    [
+     0.8,
+     0.2
+    ],
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.6,
+     0.4
+    ],
+    [
+     0.6,
+     0.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "steps": "Resampled"
+  },
+  "random_undersample": {
+   "predict": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "proba": [
+    [
+     0.8,
+     0.2
+    ],
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.6,
+     0.4
+    ],
+    [
+     0.6,
+     0.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "steps": "Resampled"
+  },
+  "smote": {
+   "predict": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "proba": [
+    [
+     0.8,
+     0.2
+    ],
+    [
+     1.0,
+     0.0
+    ],
+    [
+     0.6,
+     0.4
+    ],
+    [
+     0.6,
+     0.4
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "steps": "Preprocessed"
+  }
+ }
+}

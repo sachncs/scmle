@@ -1,0 +1,140 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 1,
+  "early_stopping": false,
+  "factor": 2.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": null,
+  "scaling": true,
+  "serializable": true,
+  "sparse": true,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification"
+  ]
+ },
+ "class": "scmle.models.sklearn.classical.Learner",
+ "family": "linear",
+ "fits": {
+  "binary_classification": {
+   "class": "LogisticRegression",
+   "mean": 0.558333333333,
+   "predict": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0
+   ],
+   "proba": [
+    [
+     0.528287016507,
+     0.471712983493
+    ],
+    [
+     0.514394302404,
+     0.485605697596
+    ],
+    [
+     0.533795457229,
+     0.466204542771
+    ],
+    [
+     0.445005149537,
+     0.554994850463
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "LogisticRegression",
+   "mean": 1.46666666667,
+   "predict": [
+    1,
+    2,
+    1,
+    2,
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    1
+   ],
+   "proba": [
+    [
+     0.324581698752,
+     0.35741830249,
+     0.317999998758
+    ],
+    [
+     0.327714440404,
+     0.330923009953,
+     0.341362549644
+    ],
+    [
+     0.303997953884,
+     0.413749208381,
+     0.282252837735
+    ],
+    [
+     0.283084954147,
+     0.357570016232,
+     0.359345029621
+    ]
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": null,
+  "multiclass_classification": null
+ },
+ "name": "logistic_regression",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": "does not support regression",
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "C": 16.67666703
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 100.0,
+    "log": true,
+    "low": 0.001,
+    "name": "C"
+   }
+  ]
+ }
+}

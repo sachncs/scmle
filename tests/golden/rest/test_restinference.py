@@ -1,7 +1,6 @@
 """Golden tests for scmle.inference (evidence, guard, mapping, novelty,
 validation and onnx_export)."""
 
-import importlib.util
 import json
 import threading
 import time
@@ -9,7 +8,6 @@ import types
 
 import numpy
 import pandas
-import pytest
 from sklearn import compose
 from sklearn import impute
 from sklearn import linear_model
@@ -29,6 +27,7 @@ from scmle.inference import onnx_export
 from scmle.inference import validation
 from scmle.models import registry
 from scmle.preparation import preprocessing
+from tests.golden import extras
 
 STAMP = "2026-10-20T10:00:00+00:00"
 
@@ -588,11 +587,8 @@ class TestExport:
             }
         )
 
-    @pytest.mark.skipif(
-        importlib.util.find_spec("skl2onnx") is not None,
-        reason="records the refusal without the onnx extra",
-    )
-    def test_missing(self, golden, tmp_path):
+    def test_missing(self, golden, tmp_path, monkeypatch):
+        extras.Extras.hide(monkeypatch)
         bundle = Exports.bundle()
         held = pandas.DataFrame(
             {"num": [0.0] * 300, "cat": ["a"] * 300, "kind": ["x"] * 300}
@@ -610,5 +606,27 @@ class TestExport:
                     onnx_export.verify, bundle, tmp_path / "m.onnx", held
                 ),
                 "enrol": onnx_export.enrol(),
+            }
+        )
+
+    def test_extra(self, golden, tmp_path, monkeypatch):
+        extras.Extras.need("onnx")
+        extras.Extras.hide(monkeypatch, keep=("onnx",))
+        bundle = Exports.bundle()
+        held = Exports.frame(rows=300, seed=1)
+        path = onnx_export.export(bundle, tmp_path / "m.onnx")
+        checked = onnx_export.verify(bundle, path, held)
+        golden.check(
+            {
+                "load": [type(part).__name__ for part in onnx_export.load()],
+                "export": [path.name, path.stat().st_size > 0],
+                "verify": {
+                    "rows": checked["rows"],
+                    "agreement": checked["label_agreement"],
+                    "close": checked["max_difference"] < 1e-4,
+                },
+                "small": golden.attempt(
+                    onnx_export.verify, bundle, path, held.head(10)
+                ),
             }
         )

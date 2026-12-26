@@ -1,0 +1,208 @@
+{
+ "regression": {
+  "__type__": "Screen",
+  "alpha": 0.05,
+  "ceilings": {
+   "duplication": 1.0,
+   "echo": 0.9,
+   "encoding": 1.0,
+   "missingness": 0.9,
+   "record_purity": 0.9,
+   "skill": 0.95
+  },
+  "family": 5,
+  "findings": [
+   {
+    "__type__": "Finding",
+    "adjusted_p": 1.0,
+    "cap": null,
+    "complete": false,
+    "feature": "x0",
+    "gate": "Authority.DESCRIPTIVE",
+    "lower": null,
+    "mechanism": "skill",
+    "p_value": 1.0,
+    "significant": false,
+    "statistic": 0.75356252345,
+    "suspect": false
+   },
+   {
+    "__type__": "Finding",
+    "adjusted_p": 1.0,
+    "cap": null,
+    "complete": false,
+    "feature": "x1",
+    "gate": "Authority.DESCRIPTIVE",
+    "lower": null,
+    "mechanism": "skill",
+    "p_value": 1.0,
+    "significant": false,
+    "statistic": -0.074324725043,
+    "suspect": false
+   },
+   {
+    "__type__": "Finding",
+    "adjusted_p": 1.0,
+    "cap": null,
+    "complete": false,
+    "feature": "x2",
+    "gate": "Authority.DESCRIPTIVE",
+    "lower": null,
+    "mechanism": "skill",
+    "p_value": 1.0,
+    "significant": false,
+    "statistic": -0.108726106213,
+    "suspect": false
+   },
+   {
+    "__type__": "Finding",
+    "adjusted_p": 1.0,
+    "cap": null,
+    "complete": false,
+    "feature": "leak",
+    "gate": "Authority.DESCRIPTIVE",
+    "lower": null,
+    "mechanism": "skill",
+    "p_value": 1.0,
+    "significant": false,
+    "statistic": -0.0780746330384,
+    "suspect": false
+   },
+   {
+    "__type__": "Finding",
+    "adjusted_p": 1.0,
+    "cap": null,
+    "complete": true,
+    "feature": "(duplicate rows)",
+    "gate": "Authority.DESCRIPTIVE",
+    "lower": null,
+    "mechanism": "duplication",
+    "p_value": 1.0,
+    "significant": false,
+    "statistic": 1.0,
+    "suspect": false
+   }
+  ],
+  "gates": {
+   "duplication": "Authority.DESCRIPTIVE",
+   "echo": "Authority.DESCRIPTIVE",
+   "encoding": "Authority.DESCRIPTIVE",
+   "missingness": "Authority.DESCRIPTIVE",
+   "record_purity": "Authority.DESCRIPTIVE",
+   "skill": "Authority.DESCRIPTIVE"
+  },
+  "notes": [],
+  "permutations": 228,
+  "probe": {},
+  "rationale": "",
+  "rows": 200,
+  "seconds": 1.008765,
+  "unchecked": []
+ },
+ "report": {
+  "__type__": "Screen",
+  "alpha": 0.05,
+  "ceilings": {
+   "duplication": 1.0,
+   "echo": 0.9,
+   "encoding": 1.0,
+   "missingness": 0.9,
+   "record_purity": 0.9,
+   "skill": 0.95
+  },
+  "family": 5,
+  "findings": [
+   {
+    "__type__": "Finding",
+    "adjusted_p": 1.0,
+    "cap": null,
+    "complete": false,
+    "feature": "x0",
+    "gate": "Authority.DESCRIPTIVE",
+    "lower": null,
+    "mechanism": "skill",
+    "p_value": 1.0,
+    "significant": false,
+    "statistic": 0.511722731906,
+    "suspect": false
+   },
+   {
+    "__type__": "Finding",
+    "adjusted_p": 1.0,
+    "cap": null,
+    "complete": false,
+    "feature": "x1",
+    "gate": "Authority.DESCRIPTIVE",
+    "lower": null,
+    "mechanism": "skill",
+    "p_value": 1.0,
+    "significant": false,
+    "statistic": 0.553007135576,
+    "suspect": false
+   },
+   {
+    "__type__": "Finding",
+    "adjusted_p": 1.0,
+    "cap": null,
+    "complete": false,
+    "feature": "x2",
+    "gate": "Authority.DESCRIPTIVE",
+    "lower": null,
+    "mechanism": "skill",
+    "p_value": 1.0,
+    "significant": false,
+    "statistic": 0.478593272171,
+    "suspect": false
+   },
+   {
+    "__type__": "Finding",
+    "adjusted_p": 0.0498544395924,
+    "cap": null,
+    "complete": true,
+    "feature": "leak",
+    "gate": "Authority.DESCRIPTIVE",
+    "lower": 1.0,
+    "mechanism": "skill",
+    "p_value": 0.00436681222707,
+    "significant": true,
+    "statistic": 1.0,
+    "suspect": true
+   },
+   {
+    "__type__": "Finding",
+    "adjusted_p": 1.0,
+    "cap": null,
+    "complete": true,
+    "feature": "(duplicate rows)",
+    "gate": "Authority.DESCRIPTIVE",
+    "lower": null,
+    "mechanism": "duplication",
+    "p_value": 1.0,
+    "significant": false,
+    "statistic": 1.0,
+    "suspect": false
+   }
+  ],
+  "gates": {
+   "duplication": "Authority.DESCRIPTIVE",
+   "echo": "Authority.DESCRIPTIVE",
+   "encoding": "Authority.DESCRIPTIVE",
+   "missingness": "Authority.DESCRIPTIVE",
+   "record_purity": "Authority.DESCRIPTIVE",
+   "skill": "Authority.DESCRIPTIVE"
+  },
+  "notes": [],
+  "permutations": 228,
+  "probe": {},
+  "rationale": "",
+  "rows": 200,
+  "seconds": 1.0526744,
+  "unchecked": []
+ },
+ "suspects": [
+  [
+   "leak",
+   "skill"
+  ]
+ ]
+}

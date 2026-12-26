@@ -1,0 +1,344 @@
+{
+ "calculate": {
+  "__type__": "Outcome",
+  "effect": 0.00474161854046,
+  "n": 200,
+  "note": "",
+  "p": 0.473435475221,
+  "statistic": 0.00474161854046
+ },
+ "calibrate": [
+  5.0,
+  0.707106781187
+ ],
+ "classify": [
+  "numeric",
+  "binary"
+ ],
+ "control": {
+  "__type__": "Control",
+  "exceedance": 0.047619047619,
+  "exceeds": true,
+  "interval": [
+   0,
+   0
+  ],
+  "kind": "resampling",
+  "observed": 1,
+  "p95": 0,
+  "permuted": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "scope": "global"
+ },
+ "explore": [
+  {
+   "__type__": "Outcome",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.WARN",
+    "effect": 0.669153228831,
+    "identifier": "h000001:X",
+    "interval": null,
+    "n": 200,
+    "null": "signal is not monotonically associated with the target",
+    "p_value": 2.48360607904e-27,
+    "seeds": [
+     7,
+     "ledger.spearman",
+     0
+    ],
+    "statistic": 0.669153228831,
+    "subset": "Subset.EXPLORATION",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "decision": "reject",
+   "e_value": 10032949984600.0,
+   "hypothesis": "h000001",
+   "level": "1/20",
+   "reason": "",
+   "wealth_after": "1/20",
+   "wealth_before": "1/10"
+  },
+  {
+   "__type__": "Outcome",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.PASS",
+    "effect": 0.0378864471612,
+    "identifier": "h000002:X",
+    "interval": null,
+    "n": 200,
+    "null": "other is not monotonically associated with the target",
+    "p_value": 0.594290999285,
+    "seeds": [
+     7,
+     "ledger.spearman",
+     1
+    ],
+    "statistic": 0.0378864471612,
+    "subset": "Subset.EXPLORATION",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "decision": "retain",
+   "e_value": 0.648590268119,
+   "hypothesis": "h000002",
+   "level": "1/30",
+   "reason": "",
+   "wealth_after": "1/30",
+   "wealth_before": "1/20"
+  },
+  {
+   "__type__": "Outcome",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.PASS",
+    "effect": 0.00474161854046,
+    "identifier": "h000003:X",
+    "interval": null,
+    "n": 200,
+    "null": "noise is not monotonically associated with the target",
+    "p_value": 0.946870950441,
+    "seeds": [
+     7,
+     "ledger.spearman",
+     2
+    ],
+    "statistic": 0.00474161854046,
+    "subset": "Subset.EXPLORATION",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "decision": "retain",
+   "e_value": 0.513836094317,
+   "hypothesis": "h000003",
+   "level": "1/60",
+   "reason": "",
+   "wealth_after": "1/40",
+   "wealth_before": "1/30"
+  }
+ ],
+ "kruskal": {
+  "__type__": "Outcome",
+  "effect": 0.0025752932502,
+  "n": 200,
+  "note": "",
+  "p": 0.474065801541,
+  "statistic": 0.512483356789
+ },
+ "plan": {
+  "__type__": "Plan",
+  "skipped": [],
+  "specs": [
+   {
+    "__type__": "Test",
+    "column": "signal",
+    "digests": {
+     "__type__": "Digests",
+     "code": "effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35"
+    },
+    "direction": "two-sided",
+    "family": "bivariate",
+    "name": "signal~target",
+    "null": "signal is not monotonically associated with the target",
+    "statistic": "spearman",
+    "subset": "Subset.EXPLORATION"
+   },
+   {
+    "__type__": "Test",
+    "column": "other",
+    "digests": {
+     "__type__": "Digests",
+     "code": "effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35"
+    },
+    "direction": "two-sided",
+    "family": "bivariate",
+    "name": "other~target",
+    "null": "other is not monotonically associated with the target",
+    "statistic": "spearman",
+    "subset": "Subset.EXPLORATION"
+   },
+   {
+    "__type__": "Test",
+    "column": "noise",
+    "digests": {
+     "__type__": "Digests",
+     "code": "effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35"
+    },
+    "direction": "two-sided",
+    "family": "bivariate",
+    "name": "noise~target",
+    "null": "noise is not monotonically associated with the target",
+    "statistic": "spearman",
+    "subset": "Subset.EXPLORATION"
+   }
+  ],
+  "task": "continuous"
+ },
+ "results": [
+  {
+   "__type__": "Outcome",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.WARN",
+    "effect": 0.669153228831,
+    "identifier": "h000001:X",
+    "interval": null,
+    "n": 200,
+    "null": "no monotone association between signal and y",
+    "p_value": 2.48360607904e-27,
+    "seeds": [
+     7,
+     "ledger.spearman",
+     0
+    ],
+    "statistic": 0.669153228831,
+    "subset": "Subset.EXPLORATION",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "decision": "reject",
+   "e_value": 10032949984600.0,
+   "hypothesis": "h000001",
+   "level": "1/20",
+   "reason": "",
+   "wealth_after": "1/20",
+   "wealth_before": "1/10"
+  },
+  {
+   "__type__": "Outcome",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.PASS",
+    "effect": 0.0378864471612,
+    "identifier": "h000002:X",
+    "interval": null,
+    "n": 200,
+    "null": "no monotone association between other and y",
+    "p_value": 0.594290999285,
+    "seeds": [
+     7,
+     "ledger.spearman",
+     1
+    ],
+    "statistic": 0.0378864471612,
+    "subset": "Subset.EXPLORATION",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "decision": "retain",
+   "e_value": 0.648590268119,
+   "hypothesis": "h000002",
+   "level": "1/30",
+   "reason": "",
+   "wealth_after": "1/30",
+   "wealth_before": "1/20"
+  },
+  {
+   "__type__": "Outcome",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.PASS",
+    "effect": 0.00474161854046,
+    "identifier": "h000003:X",
+    "interval": null,
+    "n": 200,
+    "null": "no monotone association between noise and y",
+    "p_value": 0.946870950441,
+    "seeds": [
+     7,
+     "ledger.spearman",
+     2
+    ],
+    "statistic": 0.00474161854046,
+    "subset": "Subset.EXPLORATION",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "decision": "retain",
+   "e_value": 0.513836094317,
+   "hypothesis": "h000003",
+   "level": "1/60",
+   "reason": "",
+   "wealth_after": "1/40",
+   "wealth_before": "1/30"
+  }
+ ],
+ "rows": [
+  "{\"body\": {\"alpha_confirm\": \"1/20\", \"charter_hash\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\", \"guarantee\": {\"assumptions\": [\"every true null has an e-value with E[e] <= 1\", \"hypotheses are fixed in advance, not chosen from earlier results\", \"p-values are converted with a calibrator and must be super-uniform: P(p <= s) <= s\", \"the discount sequence is fixed and sums to at most one\"], \"citation\": \"Xu and Ramdas, Online multiple testing with e-values, arXiv:2311.06412v1, Theorem 1; calibrator: Vovk and Wang, Ann. Statist. 49(3), 2021\", \"dependence\": \"arbitrary\", \"statement\": \"FDR <= alpha at every time, under arbitrary dependence between the e-values\", \"verified\": true}, \"ledger_version\": 2, \"rule\": {\"alpha\": \"1/10\", \"horizon\": null, \"kappa\": 0.5, \"lambda\": \"1/2\", \"rule\": \"e-lond\", \"w0\": null}, \"seed\": 7}, \"hash\": \"2b17fd026772e7548c087d8f7a9023c8a5a1ede19564fb308fc77453b8e66268\", \"kind\": \"open\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 0}",
+  "{\"body\": {\"frozen\": \"293f687714fdfec024a311c4fa15a7c4ff73a70d2756f97de38095451958219a\", \"hypothesis_id\": \"h000001\", \"spec\": {\"column\": \"signal\", \"digests\": {\"code\": \"effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35\"}, \"direction\": \"two-sided\", \"family\": \"bivariate\", \"name\": \"signal~y\", \"null\": \"no monotone association between signal and y\", \"schema_version\": 2, \"statistic\": \"spearman\", \"subset\": \"X\"}}, \"hash\": \"3f58dad0a6096025ad8dc710d654046a9d075896d1aaf72484c7cfc2a3a203bd\", \"kind\": \"register\", \"prev\": \"2b17fd026772e7548c087d8f7a9023c8a5a1ede19564fb308fc77453b8e66268\", \"seq\": 1}",
+  "{\"body\": {\"frozen\": \"ee7f46d35a10fa3c54d95acc2f25c06bb6b77459c803b5660b6eeddb460aa13b\", \"hypothesis_id\": \"h000002\", \"spec\": {\"column\": \"other\", \"digests\": {\"code\": \"effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35\"}, \"direction\": \"two-sided\", \"family\": \"bivariate\", \"name\": \"other~y\", \"null\": \"no monotone association between other and y\", \"schema_version\": 2, \"statistic\": \"spearman\", \"subset\": \"X\"}}, \"hash\": \"907193b0fc71f211da09c69398154f0f852b73a2056be99342ae22afda72885d\", \"kind\": \"register\", \"prev\": \"3f58dad0a6096025ad8dc710d654046a9d075896d1aaf72484c7cfc2a3a203bd\", \"seq\": 2}",
+  "{\"body\": {\"frozen\": \"eb9474d2e1081a62dd6d4f1396c20c73b9c0d5d6e035422090ea525c7ff50328\", \"hypothesis_id\": \"h000003\", \"spec\": {\"column\": \"noise\", \"digests\": {\"code\": \"effd6395d98eaa4900a9cedb930074268f6e629a63ff11b34f30980590388b35\"}, \"direction\": \"two-sided\", \"family\": \"bivariate\", \"name\": \"noise~y\", \"null\": \"no monotone association between noise and y\", \"schema_version\": 2, \"statistic\": \"spearman\", \"subset\": \"X\"}}, \"hash\": \"cbdc8e02473a0203d7981c2e4a18f955e0b53b1ad205aab5de7828ac341ae7bb\", \"kind\": \"register\", \"prev\": \"907193b0fc71f211da09c69398154f0f852b73a2056be99342ae22afda72885d\", \"seq\": 3}",
+  "{\"body\": {\"added\": [], \"check\": {\"decision\": \"warn\", \"effect\": 0.6691532288307209, \"identifier\": \"h000001:X\", \"interval\": null, \"n\": 200, \"null\": \"no monotone association between signal and y\", \"p_value\": 2.4836060790418186e-27, \"schema_version\": 2, \"seeds\": [7, \"ledger.spearman\", 0], \"statistic\": 0.6691532288307209, \"subset\": \"X\", \"tier\": \"unverified\"}, \"decision\": \"reject\", \"e_value\": 10032949984597.426, \"evidence\": {\"e\": 10032949984597.426, \"p\": 2.4836060790418186e-27}, \"frozen\": \"293f687714fdfec024a311c4fa15a7c4ff73a70d2756f97de38095451958219a\", \"hypothesis_id\": \"h000001\", \"level\": \"1/20\", \"reason\": \"\", \"rejected\": true, \"wealth_after\": \"1/20\", \"wealth_before\": \"1/10\"}, \"hash\": \"81c09e4e25851498624aa5df764b4c3cea58610cd461ddc3c8fd9487021e480c\", \"kind\": \"result\", \"prev\": \"cbdc8e02473a0203d7981c2e4a18f955e0b53b1ad205aab5de7828ac341ae7bb\", \"seq\": 4}",
+  "{\"body\": {\"added\": [], \"check\": {\"decision\": \"pass\", \"effect\": 0.03788644716117904, \"identifier\": \"h000002:X\", \"interval\": null, \"n\": 200, \"null\": \"no monotone association between other and y\", \"p_value\": 0.594290999285126, \"schema_version\": 2, \"seeds\": [7, \"ledger.spearman\", 1], \"statistic\": 0.03788644716117904, \"subset\": \"X\", \"tier\": \"unverified\"}, \"decision\": \"retain\", \"e_value\": 0.6485902681192145, \"evidence\": {\"e\": 0.6485902681192145, \"p\": 0.594290999285126}, \"frozen\": \"ee7f46d35a10fa3c54d95acc2f25c06bb6b77459c803b5660b6eeddb460aa13b\", \"hypothesis_id\": \"h000002\", \"level\": \"1/30\", \"reason\": \"\", \"rejected\": false, \"wealth_after\": \"1/30\", \"wealth_before\": \"1/20\"}, \"hash\": \"2601a84d6c0d4126d9622a1f86424d30722116c0dc65831039f2da3186a1599a\", \"kind\": \"result\", \"prev\": \"81c09e4e25851498624aa5df764b4c3cea58610cd461ddc3c8fd9487021e480c\", \"seq\": 5}",
+  "{\"body\": {\"added\": [], \"check\": {\"decision\": \"pass\", \"effect\": 0.004741618540463512, \"identifier\": \"h000003:X\", \"interval\": null, \"n\": 200, \"null\": \"no monotone association between noise and y\", \"p_value\": 0.9468709504411689, \"schema_version\": 2, \"seeds\": [7, \"ledger.spearman\", 2], \"statistic\": 0.004741618540463512, \"subset\": \"X\", \"tier\": \"unverified\"}, \"decision\": \"retain\", \"e_value\": 0.513836094317173, \"evidence\": {\"e\": 0.513836094317173, \"p\": 0.9468709504411689}, \"frozen\": \"eb9474d2e1081a62dd6d4f1396c20c73b9c0d5d6e035422090ea525c7ff50328\", \"hypothesis_id\": \"h000003\", \"level\": \"1/60\", \"reason\": \"\", \"rejected\": false, \"wealth_after\": \"1/40\", \"wealth_before\": \"1/30\"}, \"hash\": \"19714d3cd454c438190cfb23bc165cd45224e4f08175f8004328760c60a1a954\", \"kind\": \"result\", \"prev\": \"2601a84d6c0d4126d9622a1f86424d30722116c0dc65831039f2da3186a1599a\", \"seq\": 6}"
+ ],
+ "spearman": {
+  "__type__": "Outcome",
+  "effect": 0.669153228831,
+  "n": 200,
+  "note": "",
+  "p": 2.48360607904e-27,
+  "statistic": 0.669153228831
+ },
+ "summarize": [
+  {
+   "__type__": "Control",
+   "exceedance": 0.285714285714,
+   "exceeds": false,
+   "interval": [
+    3,
+    3
+   ],
+   "kind": "permuted_target",
+   "observed": 3,
+   "p95": 3,
+   "permuted": [
+    0,
+    1,
+    2,
+    3,
+    0,
+    1,
+    2,
+    3,
+    0,
+    1,
+    2,
+    3,
+    0,
+    1,
+    2,
+    3,
+    0,
+    1,
+    2,
+    3
+   ],
+   "scope": "ledger"
+  },
+  {
+   "message": "a control needs at least 20 re-runs",
+   "raises": "InputError"
+  }
+ ],
+ "verify": {
+  "value": null
+ },
+ "wealth": "1/40"
+}

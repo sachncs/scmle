@@ -1,0 +1,190 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 4,
+  "early_stopping": true,
+  "factor": 4.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": 200000,
+  "scaling": true,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "class": "scmle.models.sklearn.classical.Learner",
+ "family": "neural",
+ "fits": {
+  "binary_classification": {
+   "class": "MLPClassifier",
+   "mean": 0.0,
+   "predict": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "proba": [
+    [
+     0.541971851846,
+     0.458028148154
+    ],
+    [
+     0.546652798821,
+     0.453347201179
+    ],
+    [
+     0.55094661047,
+     0.44905338953
+    ],
+    [
+     0.533063217232,
+     0.466936782768
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "MLPClassifier",
+   "mean": 1.375,
+   "predict": [
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    1
+   ],
+   "proba": [
+    [
+     0.302176403841,
+     0.383027924663,
+     0.314795671496
+    ],
+    [
+     0.310096875347,
+     0.370339862179,
+     0.319563262474
+    ],
+    [
+     0.268301831239,
+     0.409117536923,
+     0.322580631838
+    ],
+    [
+     0.236865801967,
+     0.411699085859,
+     0.351435112175
+    ]
+   ]
+  },
+  "regression": {
+   "class": "MLPRegressor",
+   "mean": 0.141014295239,
+   "predict": [
+    0.313836125249,
+    -0.274041964356,
+    1.3777643411,
+    0.26695775275,
+    -1.21676960214,
+    0.75378898316,
+    2.52900681666,
+    2.01829540765,
+    -1.53225824584,
+    -2.45394307634,
+    -1.34181824103,
+    0.0665672176123
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": "dataset too large (1000000000 > 200000 rows)",
+  "multiclass_classification": "dataset too large (1000000000 > 200000 rows)",
+  "regression": "dataset too large (1000000000 > 200000 rows)"
+ },
+ "name": "neural_network",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": null,
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "alpha": 0.0107601323143,
+  "hidden_layer_sizes": [
+   128,
+   64
+  ],
+  "learning_rate_init": 0.000693654425902
+ },
+ "space": {
+  "parameters": [
+   {
+    "choices": [
+     [
+      32
+     ],
+     [
+      64
+     ],
+     [
+      64,
+      32
+     ],
+     [
+      128,
+      64
+     ]
+    ],
+    "name": "hidden_layer_sizes"
+   },
+   {
+    "high": 0.1,
+    "log": true,
+    "low": 1e-05,
+    "name": "alpha"
+   },
+   {
+    "high": 0.01,
+    "log": true,
+    "low": 0.0001,
+    "name": "learning_rate_init"
+   }
+  ]
+ }
+}

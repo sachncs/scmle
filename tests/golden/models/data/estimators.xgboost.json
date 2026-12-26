@@ -1,6 +1,6 @@
 {
  "accelerated": false,
- "available": true,
+ "available": false,
  "boundary": null,
  "candidate": true,
  "capabilities": {
@@ -26,118 +26,22 @@
  },
  "class": "scmle.models.boosting.boosters.Booster",
  "family": "boosting",
- "fits": {
-  "binary_classification": {
-   "class": "Encoded",
-   "mean": 0.583333333333,
-   "predict": [
-    0,
-    0,
-    1,
-    0,
-    1,
-    0,
-    1,
-    0,
-    1,
-    1,
-    1,
-    0
-   ],
-   "proba": [
-    [
-     0.647946476936,
-     0.352053552866
-    ],
-    [
-     0.61609172821,
-     0.383908301592
-    ],
-    [
-     0.355351030827,
-     0.644648969173
-    ],
-    [
-     0.513541936874,
-     0.486458092928
-    ]
-   ]
-  },
-  "multiclass_classification": {
-   "class": "Encoded",
-   "mean": 1.10833333333,
-   "predict": [
-    1,
-    1,
-    2,
-    1,
-    1,
-    2,
-    1,
-    0,
-    2,
-    2,
-    0,
-    1
-   ],
-   "proba": [
-    [
-     0.339661091566,
-     0.475234210491,
-     0.185104757547
-    ],
-    [
-     0.339661091566,
-     0.475234210491,
-     0.185104757547
-    ],
-    [
-     0.179279118776,
-     0.353261053562,
-     0.467459827662
-    ],
-    [
-     0.288200825453,
-     0.454869955778,
-     0.256929188967
-    ]
-   ]
-  },
-  "regression": {
-   "class": "Regressor",
-   "mean": 0.140978933343,
-   "predict": [
-    0.375224560499,
-    -0.316342622042,
-    1.27531504631,
-    0.184192612767,
-    -0.944622039795,
-    0.754854738712,
-    2.57696604729,
-    1.83509111404,
-    -1.41819834709,
-    -2.60593223572,
-    -1.37369573116,
-    0.0655296370387
-   ]
-  }
- },
  "large": {
-  "binary_classification": null,
-  "multiclass_classification": null,
-  "regression": null
+  "binary_classification": "missing dependency: xgboost",
+  "multiclass_classification": "missing dependency: xgboost",
+  "regression": "missing dependency: xgboost"
  },
  "name": "xgboost",
  "nominals": {},
  "objections": {
-  "binary_classification": null,
+  "binary_classification": "missing dependency: xgboost",
   "forecast": "does not support forecast",
-  "multiclass_classification": null,
+  "multiclass_classification": "missing dependency: xgboost",
   "multilabel": "does not support multilabel",
   "multioutput": "does not support multioutput",
   "ordinal": "does not support ordinal",
   "ranking": "does not support ranking",
-  "regression": null,
+  "regression": "missing dependency: xgboost",
   "survival": "does not support survival",
   "uplift": "does not support uplift"
  },

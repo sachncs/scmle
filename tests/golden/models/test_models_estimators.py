@@ -4,8 +4,9 @@ For each adapter in `registry.Catalog.stock` the record holds its declared
 metadata, its objection for every task, a seeded search sample and, when its
 library is installed and it can stand alone, what a seed-0 estimator built
 for each supported task predicts on the shared toy problem
-(`conformance.toy`). Adapters whose library is missing (PyTorch, Keras,
-CatBoost, TabPFN here) are recorded by metadata and objection only.
+(`conformance.toy`). The record is taken with every optional extra hidden,
+so an adapter that needs one is recorded by metadata and objection only;
+`TestAdapters.test_extra` records it again with its extra installed.
 """
 
 import random
@@ -16,23 +17,19 @@ import pytest
 from scmle.contracts import tasks
 from scmle.models import conformance
 from scmle.models import registry
-from tests.golden.models import conftest
+from tests.golden import extras
 
 CATALOG = registry.Catalog.stock(include_user=False)
 NAMES = sorted(CATALOG.adapters)
 SHOWN = 12
-PARAMS = [
-    pytest.param(
-        name,
-        marks=conftest.Golden.defer(
-            f"estimators.{name}",
-            f"{type(CATALOG.get(name)).__module__} is being edited",
-        ),
-    )
-    if type(CATALOG.get(name)).__module__ in conftest.DEFERRED
-    else name
+OPTIONAL = [
+    name
     for name in NAMES
+    if any(extras.Extras.owner(module) for module in CATALOG.get(name).requires)
 ]
+# Adapters whose fit downloads weights behind a license token: what they
+# predict depends on the machine's credentials, so only metadata is kept.
+LICENSED = frozenset({"tabpfn"})
 
 
 class TestAdapters:
@@ -91,22 +88,42 @@ class TestAdapters:
             )
         return found
 
-    @pytest.mark.parametrize("name", PARAMS)
-    def test_adapter(self, name, golden):
-        adapter = CATALOG.get(name)
+    def record(self, adapter, golden):
+        """The metadata and, when it can run here, the fits of `adapter`."""
         found = self.metadata(adapter)
-        if adapter.available() and adapter.capabilities.standalone:
+        if (
+            adapter.available()
+            and adapter.capabilities.standalone
+            and adapter.name not in LICENSED
+        ):
             found["fits"] = {
                 task.value: golden.attempt(self.exercise, adapter, task)
                 for task in sorted(adapter.capabilities.tasks, key=str)
             }
+        return found
+
+    @pytest.mark.parametrize("name", NAMES)
+    def test_adapter(self, name, golden, monkeypatch):
+        extras.Extras.hide(monkeypatch)
+        found = self.record(CATALOG.get(name), golden)
         golden.check(f"estimators.{name}", found)
+
+    @pytest.mark.parametrize("name", OPTIONAL)
+    def test_extra(self, name, golden, monkeypatch):
+        adapter = CATALOG.get(name)
+        owners = {extras.Extras.owner(module) for module in adapter.requires}
+        owners.discard(None)
+        extras.Extras.need(*sorted(owners))
+        extras.Extras.hide(monkeypatch, keep=owners)
+        found = self.record(adapter, golden)
+        golden.check(f"estimators.{name}.extra", found)
 
 
 class TestCatalog:
     """The catalog that names, filters and loads adapters."""
 
-    def test_candidates(self, golden):
+    def test_candidates(self, golden, monkeypatch):
+        extras.Extras.hide(monkeypatch)
         found = {}
         for task in tasks.Task:
             compatible, rejected = CATALOG.candidates(task, row_count=1000)

@@ -1,0 +1,239 @@
+{
+ "classwise": {
+  "a": {
+   "coverage": 0.887755102041,
+   "covered": 87,
+   "level": 0.95,
+   "lower": 0.808033000969,
+   "mean_width": null,
+   "meets_nominal": false,
+   "nominal": 0.9,
+   "rows": 98,
+   "tolerance": 0.0,
+   "upper": 0.942617621645
+  },
+  "b": {
+   "coverage": 0.847826086957,
+   "covered": 78,
+   "level": 0.95,
+   "lower": 0.757876919946,
+   "mean_width": null,
+   "meets_nominal": false,
+   "nominal": 0.9,
+   "rows": 92,
+   "tolerance": 0.0,
+   "upper": 0.914232461299
+  },
+  "c": {
+   "coverage": 0.872727272727,
+   "covered": 96,
+   "level": 0.95,
+   "lower": 0.79568527508,
+   "mean_width": null,
+   "meets_nominal": false,
+   "nominal": 0.9,
+   "rows": 110,
+   "tolerance": 0.0,
+   "upper": 0.928638341026
+  }
+ },
+ "clopper": [
+  [
+   0.0,
+   0.029513049607
+  ],
+  [
+   0.482824499657,
+   0.653992673379
+  ],
+  [
+   0.970486950393,
+   1.0
+  ]
+ ],
+ "deficit": [
+  2.44511223939e-08,
+  0.0725729652649,
+  0.976288917337
+ ],
+ "grade": [
+  "unverified",
+  "unverified",
+  "attested",
+  "unverified"
+ ],
+ "report": {
+  "by_class": {
+   "a": {
+    "coverage": 0.887755102041,
+    "covered": 87,
+    "level": 0.95,
+    "lower": 0.808033000969,
+    "mean_width": null,
+    "meets_nominal": false,
+    "nominal": 0.9,
+    "rows": 98,
+    "tolerance": 0.0,
+    "upper": 0.942617621645
+   },
+   "b": {
+    "coverage": 0.847826086957,
+    "covered": 78,
+    "level": 0.95,
+    "lower": 0.757876919946,
+    "mean_width": null,
+    "meets_nominal": false,
+    "nominal": 0.9,
+    "rows": 92,
+    "tolerance": 0.0,
+    "upper": 0.914232461299
+   },
+   "c": {
+    "coverage": 0.872727272727,
+    "covered": 96,
+    "level": 0.95,
+    "lower": 0.79568527508,
+    "mean_width": null,
+    "meets_nominal": false,
+    "nominal": 0.9,
+    "rows": 110,
+    "tolerance": 0.0,
+    "upper": 0.928638341026
+   }
+  },
+  "by_slice": {
+   "familywise": 0.05,
+   "flagged": [],
+   "nominal": 0.9,
+   "skipped": 0,
+   "slices": [
+    {
+     "coverage": 0.887755102041,
+     "covered": 87,
+     "flagged": false,
+     "lower": 0.808033000969,
+     "p_value": 0.390486218071,
+     "rows": 98,
+     "slice": "a",
+     "upper": 0.942617621645
+    },
+    {
+     "coverage": 0.847826086957,
+     "covered": 78,
+     "flagged": false,
+     "lower": 0.757876919946,
+     "p_value": 0.0734627415616,
+     "rows": 92,
+     "slice": "b",
+     "upper": 0.914232461299
+    },
+    {
+     "coverage": 0.872727272727,
+     "covered": 96,
+     "flagged": false,
+     "lower": 0.79568527508,
+     "p_value": 0.208674085044,
+     "rows": 110,
+     "slice": "c",
+     "upper": 0.928638341026
+    }
+   ],
+   "tests": 3
+  },
+  "marginal": {
+   "coverage": 0.87,
+   "covered": 261,
+   "level": 0.95,
+   "lower": 0.826595160553,
+   "mean_width": 1.53481092514,
+   "meets_nominal": false,
+   "nominal": 0.9,
+   "rows": 300,
+   "tolerance": 0.02,
+   "upper": 0.905898809368
+  },
+  "tier": "unverified"
+ },
+ "stepdown": [
+  true,
+  false,
+  false,
+  false
+ ],
+ "stratify": {
+  "familywise": 0.05,
+  "flagged": [],
+  "nominal": 0.9,
+  "skipped": 0,
+  "slices": [
+   {
+    "coverage": 0.887755102041,
+    "covered": 87,
+    "flagged": false,
+    "lower": 0.808033000969,
+    "p_value": 0.390486218071,
+    "rows": 98,
+    "slice": "a",
+    "upper": 0.942617621645
+   },
+   {
+    "coverage": 0.847826086957,
+    "covered": 78,
+    "flagged": false,
+    "lower": 0.757876919946,
+    "p_value": 0.0734627415616,
+    "rows": 92,
+    "slice": "b",
+    "upper": 0.914232461299
+   },
+   {
+    "coverage": 0.872727272727,
+    "covered": 96,
+    "flagged": false,
+    "lower": 0.79568527508,
+    "p_value": 0.208674085044,
+    "rows": 110,
+    "slice": "c",
+    "upper": 0.928638341026
+   }
+  ],
+  "tests": 3
+ },
+ "summarise": {
+  "coverage": 0.87,
+  "covered": 261,
+  "level": 0.95,
+  "lower": 0.826595160553,
+  "mean_width": 1.53481092514,
+  "meets_nominal": false,
+  "nominal": 0.9,
+  "rows": 300,
+  "tolerance": 0.02,
+  "upper": 0.905898809368
+ },
+ "undercovered": {
+  "familywise": 0.05,
+  "flagged": [],
+  "floor": 0.85,
+  "margin": 0.05,
+  "nominal": 0.9,
+  "slices": {
+   "a": {
+    "flagged": false,
+    "p_value": 0.886058075591,
+    "rows": 98
+   },
+   "b": {
+    "flagged": false,
+    "p_value": 0.521241557765,
+    "rows": 92
+   },
+   "c": {
+    "flagged": false,
+    "p_value": 0.785206995244,
+    "rows": 110
+   }
+  },
+  "tests": 3
+ }
+}

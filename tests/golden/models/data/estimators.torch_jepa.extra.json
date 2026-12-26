@@ -1,0 +1,226 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": "jepa",
+ "candidate": false,
+ "capabilities": {
+  "categorical": false,
+  "cost": 5,
+  "early_stopping": true,
+  "factor": 8.0,
+  "gpu": true,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": 100000,
+  "scaling": true,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "class": "scmle.models.deeplearning.networks.Jepa",
+ "family": "deep_learning",
+ "fits": {
+  "binary_classification": {
+   "class": "Pipeline",
+   "mean": 0.775,
+   "predict": [
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "proba": [
+    [
+     0.507998883724,
+     0.492001086473
+    ],
+    [
+     0.506500959396,
+     0.493499010801
+    ],
+    [
+     0.494461506605,
+     0.505538463593
+    ],
+    [
+     0.470369726419,
+     0.529630303383
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "Pipeline",
+   "mean": 1.3,
+   "predict": [
+    1,
+    0,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    0
+   ],
+   "proba": [
+    [
+     0.34705260396,
+     0.356400340796,
+     0.29654699564
+    ],
+    [
+     0.346474736929,
+     0.338360488415,
+     0.315164744854
+    ],
+    [
+     0.331291973591,
+     0.39279410243,
+     0.275913953781
+    ],
+    [
+     0.281160950661,
+     0.368185400963,
+     0.350653648376
+    ]
+   ]
+  },
+  "regression": {
+   "class": "Pipeline",
+   "mean": 0.172304427189,
+   "predict": [
+    0.286798119545,
+    -0.345316648483,
+    1.48429238796,
+    0.309219062328,
+    -1.32239711285,
+    0.896494269371,
+    2.55731248856,
+    2.00565099716,
+    -1.61804890633,
+    -2.45539498329,
+    -1.49180734158,
+    -0.00189159810543
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": "dataset too large (1000000000 > 100000 rows)",
+  "multiclass_classification": "dataset too large (1000000000 > 100000 rows)",
+  "regression": "dataset too large (1000000000 > 100000 rows)"
+ },
+ "name": "torch_jepa",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": null,
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [
+  "torch"
+ ],
+ "sample": {
+  "batch_size": 64,
+  "ema_decay": 0.997307779432,
+  "embedding_size": 32,
+  "epochs": 40,
+  "hidden_size": 64,
+  "learning_rate": 0.00686228361958,
+  "mask_probability": 0.164169532363,
+  "variance_weight": 0.171481924141,
+  "weight_decay": 0.00208646745365
+ },
+ "space": {
+  "parameters": [
+   {
+    "choices": [
+     32,
+     64,
+     128
+    ],
+    "name": "hidden_size"
+   },
+   {
+    "choices": [
+     16,
+     32,
+     64
+    ],
+    "name": "embedding_size"
+   },
+   {
+    "high": 0.5,
+    "log": false,
+    "low": 0.15,
+    "name": "mask_probability"
+   },
+   {
+    "high": 0.999,
+    "log": false,
+    "low": 0.95,
+    "name": "ema_decay"
+   },
+   {
+    "high": 0.3,
+    "log": false,
+    "low": 0.05,
+    "name": "variance_weight"
+   },
+   {
+    "high": 0.01,
+    "log": true,
+    "low": 0.0001,
+    "name": "learning_rate"
+   },
+   {
+    "high": 0.01,
+    "log": true,
+    "low": 1e-06,
+    "name": "weight_decay"
+   },
+   {
+    "choices": [
+     20,
+     40,
+     80
+    ],
+    "name": "epochs"
+   },
+   {
+    "choices": [
+     "auto",
+     64,
+     128
+    ],
+    "name": "batch_size"
+   }
+  ]
+ }
+}

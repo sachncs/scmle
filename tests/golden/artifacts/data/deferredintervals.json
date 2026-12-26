@@ -1,0 +1,60 @@
+{
+ "methods": [
+  {
+   "message": "this bundle has no quantile calibration",
+   "raised": "ArtifactError"
+  },
+  {
+   "message": "this bundle has no CV+ fold models; the run stores them for regression with fewer than 1000 calibration rows held out once each (see the cv_plus.skipped event)",
+   "raised": "ArtifactError"
+  },
+  {
+   "message": "unknown interval method 'box'; use 'residual', 'quantile' or 'cv_plus'",
+   "raised": "ArtifactError"
+  }
+ ],
+ "missing": {
+  "message": "this bundle has no regression conformal calibration; the run skips it when the time budget is spent or too few held-out rows exist (see the conformal.skipped event in events.jsonl)",
+  "raised": "ArtifactError"
+ },
+ "require": {
+  "message": "this bundle has no regression conformal calibration; the run skips it when the time budget is spent or too few held-out rows exist (see the conformal.skipped event in events.jsonl)",
+  "raised": "ArtifactError"
+ },
+ "residual": {
+  "columns": [
+   "prediction",
+   "lower",
+   "upper"
+  ],
+  "rows": [
+   [
+    1.25062871618,
+    0.250628716182,
+    2.25062871618
+   ],
+   [
+    0.739220465635,
+    -0.260779534365,
+    1.73922046563
+   ],
+   [
+    2.27171140057,
+    1.27171140057,
+    3.27171140057
+   ]
+  ]
+ },
+ "sets": {
+  "message": "this bundle has no classification conformal calibration; the run skips it when the time budget is spent or too few held-out rows exist (see the conformal.skipped event in events.jsonl)",
+  "raised": "ArtifactError"
+ },
+ "shifted": {
+  "message": "this bundle has no shift weights; call tilt",
+  "raised": "ArtifactError"
+ },
+ "tilt": {
+  "message": "60 calibration rows given but 99 conformal scores are stored",
+  "raised": "ArtifactError"
+ }
+}

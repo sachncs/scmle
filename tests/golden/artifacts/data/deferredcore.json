@@ -1,0 +1,159 @@
+{
+ "argmax": [
+  false,
+  false
+ ],
+ "atypical": {
+  "message": "this bundle has no novelty detector",
+  "raised": "ArtifactError"
+ },
+ "classes": [
+  0,
+  1
+ ],
+ "features": [
+  "num",
+  "cat"
+ ],
+ "labels": [
+  1,
+  0,
+  1,
+  1,
+  0,
+  1
+ ],
+ "missing": {
+  "message": "input is missing required columns: ['cat']",
+  "raised": "SchemaError"
+ },
+ "predict": [
+  1,
+  0,
+  1,
+  1,
+  0,
+  1
+ ],
+ "prepare": {
+  "columns": [
+   "num",
+   "cat"
+  ],
+  "rows": [
+   [
+    0.125730221093,
+    "b"
+   ],
+   [
+    -0.132104863291,
+    "b"
+   ],
+   [
+    0.640422650443,
+    "a"
+   ],
+   [
+    0.104900117153,
+    "b"
+   ],
+   [
+    -0.535669373161,
+    "b"
+   ],
+   [
+    0.361595054909,
+    "a"
+   ]
+  ]
+ },
+ "proba": [
+  [
+   0.339791398242,
+   0.660208601758
+  ],
+  [
+   0.603286896669,
+   0.396713103331
+  ],
+  [
+   0.0537049674165,
+   0.946295032583
+  ],
+  [
+   0.359692866803,
+   0.640307133197
+  ],
+  [
+   0.892345557065,
+   0.107654442935
+  ],
+  [
+   0.154800370449,
+   0.845199629551
+  ]
+ ],
+ "probabilities": [
+  [
+   0.339791398242,
+   0.660208601758
+  ],
+  [
+   0.603286896669,
+   0.396713103331
+  ],
+  [
+   0.0537049674165,
+   0.946295032583
+  ],
+  [
+   0.359692866803,
+   0.640307133197
+  ],
+  [
+   0.892345557065,
+   0.107654442935
+  ],
+  [
+   0.154800370449,
+   0.845199629551
+  ]
+ ],
+ "probable": {
+  "message": "this model does not provide probabilities",
+  "raised": "ArtifactError"
+ },
+ "read": {
+  "columns": [
+   "num",
+   "cat"
+  ],
+  "rows": [
+   [
+    0.125730221093,
+    "b"
+   ],
+   [
+    -0.132104863291,
+    "b"
+   ],
+   [
+    0.640422650443,
+    "a"
+   ]
+  ]
+ },
+ "regressorproba": {
+  "message": "this model does not provide probabilities",
+  "raised": "ArtifactError"
+ },
+ "remember": null,
+ "validate": {
+  "extra": [
+   "extra"
+  ],
+  "gaps": {},
+  "missing": [],
+  "unseen": {}
+ }
+}

@@ -29,7 +29,6 @@ from scmle.assurance.ingest.synthesize import grammar
 from scmle.assurance.ingest.synthesize import selection
 from scmle.contracts import qualification
 from scmle.data.readers import connectors
-from tests.golden.assurance.worlds import Pending
 
 TABLES = ("customers", "orders", "events")
 TODAY = datetime.date(2026, 6, 1)
@@ -692,7 +691,6 @@ class TestSynthesize:
         )
 
 
-@Pending.mark("ingest_ledger", "enlist and plurality write the ledger")
 class TestLedgerFeatures:
     def test_enlist(self, golden, tmp_path):
         from fractions import Fraction

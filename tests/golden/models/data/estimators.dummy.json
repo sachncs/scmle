@@ -1,0 +1,414 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 1,
+  "early_stopping": false,
+  "factor": 1.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": true,
+  "probabilities": true,
+  "scale": null,
+  "scaling": false,
+  "serializable": true,
+  "sparse": true,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "forecast",
+   "multiclass_classification",
+   "multilabel",
+   "multioutput",
+   "ordinal",
+   "ranking",
+   "regression",
+   "survival",
+   "uplift"
+  ]
+ },
+ "class": "scmle.models.sklearn.classical.Dummy",
+ "family": "baseline",
+ "fits": {
+  "binary_classification": {
+   "class": "DummyClassifier",
+   "mean": 1.0,
+   "predict": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "proba": [
+    [
+     0.491666666667,
+     0.508333333333
+    ],
+    [
+     0.491666666667,
+     0.508333333333
+    ],
+    [
+     0.491666666667,
+     0.508333333333
+    ],
+    [
+     0.491666666667,
+     0.508333333333
+    ]
+   ]
+  },
+  "forecast": {
+   "class": "Panel",
+   "mean": 0.5125,
+   "predict": [
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "DummyClassifier",
+   "mean": 1.0,
+   "predict": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "proba": [
+    [
+     0.3,
+     0.358333333333,
+     0.341666666667
+    ],
+    [
+     0.3,
+     0.358333333333,
+     0.341666666667
+    ],
+    [
+     0.3,
+     0.358333333333,
+     0.341666666667
+    ],
+    [
+     0.3,
+     0.358333333333,
+     0.341666666667
+    ]
+   ]
+  },
+  "multilabel": {
+   "class": "Panel",
+   "mean": 1.0,
+   "predict": [
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ]
+  },
+  "multioutput": {
+   "class": "Panel",
+   "mean": 0.5125,
+   "predict": [
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ],
+    [
+     0.508333333333,
+     0.516666666667
+    ]
+   ]
+  },
+  "ordinal": {
+   "class": "Threshold",
+   "mean": 2.0,
+   "predict": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  "ranking": {
+   "class": "Constant",
+   "mean": 0.0,
+   "predict": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "regression": {
+   "class": "DummyRegressor",
+   "mean": 0.15722942638,
+   "predict": [
+    0.15722942638,
+    0.15722942638,
+    0.15722942638,
+    0.15722942638,
+    0.15722942638,
+    0.15722942638,
+    0.15722942638,
+    0.15722942638,
+    0.15722942638,
+    0.15722942638,
+    0.15722942638,
+    0.15722942638
+   ]
+  },
+  "survival": {
+   "class": "Marginal",
+   "mean": 0.0,
+   "predict": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "survival": [
+    [
+     0.65,
+     0.433333333333,
+     0.15
+    ],
+    [
+     0.65,
+     0.433333333333,
+     0.15
+    ],
+    [
+     0.65,
+     0.433333333333,
+     0.15
+    ]
+   ]
+  },
+  "uplift": {
+   "class": "Inert",
+   "mean": 0.0,
+   "predict": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": null,
+  "forecast": null,
+  "multiclass_classification": null,
+  "multilabel": null,
+  "multioutput": null,
+  "ordinal": null,
+  "ranking": null,
+  "regression": null,
+  "survival": null,
+  "uplift": null
+ },
+ "name": "dummy",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": null,
+  "multiclass_classification": null,
+  "multilabel": null,
+  "multioutput": null,
+  "ordinal": null,
+  "ranking": null,
+  "regression": null,
+  "survival": null,
+  "uplift": null
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": null,
+ "space": null
+}

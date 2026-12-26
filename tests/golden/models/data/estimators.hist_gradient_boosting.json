@@ -1,0 +1,186 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": true,
+  "cost": 3,
+  "early_stopping": true,
+  "factor": 3.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": true,
+  "probabilities": true,
+  "scale": null,
+  "scaling": false,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "class": "scmle.models.sklearn.classical.Histogram",
+ "family": "boosting",
+ "fits": {
+  "binary_classification": {
+   "class": "Boosted",
+   "mean": 0.475,
+   "predict": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0
+   ],
+   "proba": [
+    [
+     0.642744417037,
+     0.357255582963
+    ],
+    [
+     0.586060058377,
+     0.413939941623
+    ],
+    [
+     0.380249245968,
+     0.619750754032
+    ],
+    [
+     0.5292914573,
+     0.4707085427
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "Boosted",
+   "mean": 1.09166666667,
+   "predict": [
+    1,
+    1,
+    2,
+    1,
+    2,
+    2,
+    1,
+    1,
+    2,
+    2,
+    2,
+    0
+   ],
+   "proba": [
+    [
+     0.379950623249,
+     0.474211265258,
+     0.145838111493
+    ],
+    [
+     0.408292224466,
+     0.435462614208,
+     0.156245161326
+    ],
+    [
+     0.164161150368,
+     0.293985217873,
+     0.541853631759
+    ],
+    [
+     0.327064235407,
+     0.400871558898,
+     0.272064205694
+    ]
+   ]
+  },
+  "regression": {
+   "class": "HistGradientBoostingRegressor",
+   "mean": 0.153850395843,
+   "predict": [
+    0.354458462513,
+    -0.297207682897,
+    1.33847039192,
+    0.259763908638,
+    -1.06714144634,
+    0.69422819084,
+    2.83160613049,
+    2.12281920927,
+    -1.50849974847,
+    -2.60000641165,
+    -1.21588971083,
+    0.0105635900289
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": null,
+  "multiclass_classification": null,
+  "regression": null
+ },
+ "name": "hist_gradient_boosting",
+ "nominals": {
+  "categorical_features": [
+   0,
+   2
+  ]
+ },
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": null,
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": "monotonic_cst",
+ "params": null,
+ "requires": [],
+ "sample": {
+  "l2_regularization": 0.00014519026995,
+  "learning_rate": 0.196855319156,
+  "max_leaf_nodes": 56,
+  "min_samples_leaf": 31
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 0.3,
+    "log": true,
+    "low": 0.02,
+    "name": "learning_rate"
+   },
+   {
+    "high": 64,
+    "log": false,
+    "low": 8,
+    "name": "max_leaf_nodes"
+   },
+   {
+    "high": 50,
+    "log": false,
+    "low": 5,
+    "name": "min_samples_leaf"
+   },
+   {
+    "high": 1.0,
+    "log": true,
+    "low": 0.0001,
+    "name": "l2_regularization"
+   }
+  ]
+ }
+}

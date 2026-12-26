@@ -1,0 +1,80 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 1,
+  "early_stopping": false,
+  "factor": 2.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": null,
+  "scaling": true,
+  "serializable": true,
+  "sparse": true,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "regression"
+  ]
+ },
+ "class": "scmle.models.sklearn.classical.Learner",
+ "family": "linear",
+ "fits": {
+  "regression": {
+   "class": "Ridge",
+   "mean": 0.15722942638,
+   "predict": [
+    0.235734554648,
+    -0.275983761646,
+    1.26361860062,
+    0.218047867122,
+    -1.06554707523,
+    0.719897293737,
+    2.59502544474,
+    1.86956950359,
+    -1.39408905479,
+    -2.50262356831,
+    -1.22953089694,
+    0.0739513575712
+   ]
+  }
+ },
+ "large": {
+  "regression": null
+ },
+ "name": "ridge",
+ "nominals": {},
+ "objections": {
+  "binary_classification": "does not support binary_classification",
+  "forecast": "does not support forecast",
+  "multiclass_classification": "does not support multiclass_classification",
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": null,
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "alpha": 116.555053794
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 1000.0,
+    "log": true,
+    "low": 0.001,
+    "name": "alpha"
+   }
+  ]
+ }
+}

@@ -61,6 +61,10 @@ CLOCK = (
     "digests",
     "version",
 )
+# Facts of the installed environment rather than of the run: the host and
+# Python release, and the SBOM's package list with the serial number derived
+# from it.
+HOST = ("machine", "components", "serialNumber")
 
 
 class TestProject:
@@ -115,7 +119,7 @@ class TestProject:
                 "files": sorted(p.name for p in run.directory.iterdir()),
                 "saved": sorted(p.name for p in trained.saved.iterdir()),
             },
-            masked=CLOCK,
+            masked=(*CLOCK, *HOST),
         )
 
     def test_report(self, golden, trained):

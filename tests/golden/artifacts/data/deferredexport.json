@@ -1,0 +1,21 @@
+{
+ "digest": "sha256:725fbc4f9fbbeab68e145dbe549851e8b1abfc6dea1eda08cebc1a360249c1c1",
+ "files": [
+  ".dockerignore",
+  "Dockerfile",
+  "README.md",
+  "build.sh",
+  "environment.lock",
+  "model",
+  "model/model_manifest.json",
+  "model/pipeline.joblib",
+  "model/schema.json",
+  "model/signature.json",
+  "provenance.json",
+  "requirements.lock",
+  "requirements.txt",
+  "sbom.cdx.json",
+  "serve.py",
+  "vuln-policy.json"
+ ]
+}

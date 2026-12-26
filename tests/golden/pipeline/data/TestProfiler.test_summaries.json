@@ -1,0 +1,56 @@
+{
+ "allot": [
+  null,
+  null,
+  null
+ ],
+ "summarize": {
+  "binary": [
+   {
+    "class_counts": {
+     "0": 119,
+     "1": 121
+    },
+    "imbalance_ratio": 1.01680672269,
+    "n_classes": 2,
+    "task": "binary_classification"
+   },
+   []
+  ],
+  "multiclass": [
+   {
+    "class_counts": {
+     "x": 84,
+     "y": 79,
+     "z": 77
+    },
+    "imbalance_ratio": 1.09090909091,
+    "n_classes": 3,
+    "task": "multiclass_classification"
+   },
+   []
+  ],
+  "regression": [
+   {
+    "mean": 1.48991351313,
+    "skew": 2.44130855906,
+    "std": 1.48573449313,
+    "task": "regression"
+   },
+   []
+  ]
+ },
+ "withhold": [
+  [
+   {
+    "a": 100,
+    "c": 40
+   },
+   1
+  ],
+  [
+   {},
+   0
+  ]
+ ]
+}

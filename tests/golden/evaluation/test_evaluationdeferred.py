@@ -1,10 +1,6 @@
-"""Golden outputs of the interval code whose recording is deferred.
+"""Golden outputs of the interval code, recorded after the first recording.
 
-The bootstrap, conformal and validation-interval modules (and the modules
-being edited in the working tree) are written here but not recorded: each
-test skips until its data file exists. Record them with
-`SCMLE_GOLDEN_RECORD=1` after creating the file (`echo {} > data/<name>.json`)
-once the modules settle.
+The bootstrap, conformal and validation-interval modules.
 """
 
 import dataclasses
@@ -13,7 +9,6 @@ import types
 
 import numpy
 import pandas
-import pytest
 from sklearn import linear_model
 
 from scmle.contracts import data
@@ -34,18 +29,11 @@ from scmle.models import registry
 from scmle.preparation import preprocessing
 
 DATA = pathlib.Path(__file__).parent / "data"
-REASON = "deferred: bootstrap, conformal or interval code, or being edited"
 PLAN = data.Blueprint(("signal", "noise"), ("group",))
 
 
 class Deferred:
-    """Skip markers keyed by the data file each test records."""
-
-    @staticmethod
-    def until(name):
-        return pytest.mark.skipif(
-            not (DATA / f"{name}.json").exists(), reason=REASON
-        )
+    """Builds the diagnostic inputs of the interval tests."""
 
     @staticmethod
     def inputs(task, seed=0, rows=240, temporal=False):
@@ -87,7 +75,6 @@ TASKS = (tasks.Task.BINARY, tasks.Task.MULTICLASS, tasks.Task.REGRESSION)
 
 
 class TestConformal:
-    @Deferred.until("conformal")
     def test_calibrator(self, golden):
         rng = numpy.random.default_rng(50)
         predicted = rng.normal(size=200)
@@ -151,7 +138,6 @@ class TestConformal:
 
 
 class TestCoverage:
-    @Deferred.until("coverage")
     def test_functions(self, golden):
         rng = numpy.random.default_rng(51)
         covered = rng.random(300) < 0.85
@@ -184,7 +170,6 @@ class TestCoverage:
 
 
 class TestConfidence:
-    @Deferred.until("confidence")
     def test_bound(self, golden):
         folds = [0.81, 0.79, 0.84, 0.80, 0.82]
         candidates = [
@@ -212,7 +197,6 @@ class TestConfidence:
 
 
 class TestCvPlus:
-    @Deferred.until("cvplus")
     def test_ensemble(self, golden):
         rng = numpy.random.default_rng(52)
         rows = 60
@@ -246,7 +230,6 @@ class TestCvPlus:
 
 
 class TestQuantile:
-    @Deferred.until("quantile")
     def test_intervals(self, golden):
         rng = numpy.random.default_rng(53)
         features = pandas.DataFrame({"a": rng.normal(size=120)})
@@ -275,7 +258,6 @@ class TestQuantile:
 
 
 class TestShiftWeights:
-    @Deferred.until("shiftweights")
     def test_weigh(self, golden):
         rng = numpy.random.default_rng(54)
         calibration = rng.normal(size=(150, 2))
@@ -301,7 +283,6 @@ class TestShiftWeights:
 
 
 class TestExchangeability:
-    @Deferred.until("exchangeability")
     def test_compare(self, golden):
         rng = numpy.random.default_rng(55)
         probabilities = numpy.array([[0.7, 0.3], [0.2, 0.8], [0.6, 0.4]] * 20)
@@ -332,7 +313,6 @@ class TestExchangeability:
 
 
 class TestBootstrap:
-    @Deferred.until("bootstrap")
     def test_uncertainty(self, golden):
         found = {}
         for task in TASKS:
@@ -355,7 +335,6 @@ class TestBootstrap:
 
 
 class TestResampling:
-    @Deferred.until("resampling")
     def test_blocks(self, golden):
         rng = numpy.random.default_rng(57)
         series = numpy.cumsum(rng.normal(size=80)) * 0.1
@@ -378,7 +357,6 @@ class TestResampling:
 
 
 class TestReplicas:
-    @Deferred.until("parametersresampling")
     def test_intervals(self, golden):
         rng = numpy.random.default_rng(58)
         estimates = [rng.normal(size=3) for draw in range(30)]

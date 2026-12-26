@@ -1,0 +1,228 @@
+{
+ "betting": [
+  {
+   "alpha": 0.05,
+   "cap": 0.5,
+   "count": 30,
+   "deviation": 0.749331796606,
+   "direction": "greater",
+   "log_capital": 7.15934992385,
+   "null_mean": 0.3,
+   "peak": 7.15934992385,
+   "total": 14.5844913822
+  },
+  1286.07461466,
+  true,
+  2.99573227355
+ ],
+ "confidence": [
+  0.363636363636,
+  0.636363636364
+ ],
+ "decide": {
+  "added": [],
+  "candidate": false,
+  "e_value": 1000.0,
+  "exhausted": false,
+  "level": "1/40",
+  "rejected": true,
+  "state": {
+   "candidates": [],
+   "evidence": [],
+   "rejections": [
+    1
+   ],
+   "spent": "1/40",
+   "tests": 1
+  },
+  "wealth_after": "1/40",
+  "wealth_before": "1/20"
+ },
+ "mixture": [
+  {
+   "alpha": 0.05,
+   "cap": 0.5,
+   "count": 30,
+   "direction": "greater",
+   "horizon": null,
+   "inner": [
+    {
+     "alpha": 0.05,
+     "cap": 0.5,
+     "count": 20,
+     "deviation": 0.482955033812,
+     "direction": "greater",
+     "log_capital": 5.75904289427,
+     "null_mean": 0.3,
+     "peak": 5.75904289427,
+     "total": 10.3523766973
+    },
+    {
+     "alpha": 0.05,
+     "cap": 0.5,
+     "count": 15,
+     "deviation": 0.421510444533,
+     "direction": "greater",
+     "log_capital": 4.22264902425,
+     "null_mean": 0.3,
+     "peak": 4.22264902425,
+     "total": 7.7544370459
+    },
+    {
+     "alpha": 0.05,
+     "cap": 0.5,
+     "count": 10,
+     "deviation": 0.28547557942,
+     "direction": "greater",
+     "log_capital": 2.59252703535,
+     "null_mean": 0.3,
+     "peak": 2.59252703535,
+     "total": 5.02766562309
+    },
+    {
+     "alpha": 0.05,
+     "cap": 0.5,
+     "count": 5,
+     "deviation": 0.0986035579739,
+     "direction": "greater",
+     "log_capital": 1.37507584007,
+     "null_mean": 0.3,
+     "peak": 1.37507584007,
+     "total": 2.54023643082
+    }
+   ],
+   "log_capital": 3.41347891197,
+   "log_weights": [
+    -2.48490664979,
+    -2.99573227355,
+    -3.40119738166,
+    -3.73766961828
+   ],
+   "null_mean": 0.3,
+   "peak": 4.29741002273,
+   "started": 6,
+   "stride": 5,
+   "terms": 4
+  },
+  30.3707177402
+ ],
+ "order": {
+  "message": "decisions follow registration order; 'a' is next",
+  "raised": "InputError"
+ },
+ "paired": [
+  {
+   "margin": 0.0,
+   "scale": 1.0,
+   "test": {
+    "alpha": 0.05,
+    "cap": 0.5,
+    "count": 30,
+    "direction": "greater",
+    "horizon": null,
+    "inner": [
+     {
+      "alpha": 0.05,
+      "cap": 0.5,
+      "count": 30,
+      "deviation": 0.00933230208031,
+      "direction": "greater",
+      "log_capital": 1.4203422206,
+      "null_mean": 0.5,
+      "peak": 1.4203422206,
+      "total": 16.4584491382
+     },
+     {
+      "alpha": 0.05,
+      "cap": 0.5,
+      "count": 5,
+      "deviation": 0.00219926311687,
+      "direction": "greater",
+      "log_capital": 0.247212955837,
+      "null_mean": 0.5,
+      "peak": 0.247212955837,
+      "total": 2.75402364308
+     }
+    ],
+    "log_capital": 0.825348821146,
+    "log_weights": [
+     -0.69314718056,
+     -1.79175946923
+    ],
+    "null_mean": 0.5,
+    "peak": 0.825348821146,
+    "started": 2,
+    "stride": 25,
+    "terms": 64
+   }
+  },
+  2.28267687243
+ ],
+ "refused": {
+  "message": "null_mean must be strictly between 0 and 1",
+  "raised": "InputError"
+ },
+ "roundtrip": {
+  "alpha": 0.05,
+  "cap": 0.5,
+  "count": 30,
+  "deviation": 0.749331796606,
+  "direction": "greater",
+  "log_capital": 7.15934992385,
+  "null_mean": 0.3,
+  "peak": 7.15934992385,
+  "total": 14.5844913822
+ },
+ "tripwire": {
+  "scale": 1.0,
+  "test": {
+   "alpha": 0.05,
+   "cap": 0.5,
+   "count": 30,
+   "direction": "greater",
+   "horizon": null,
+   "inner": [
+    {
+     "alpha": 0.05,
+     "cap": 0.5,
+     "count": 30,
+     "deviation": 0.218007183836,
+     "direction": "greater",
+     "log_capital": 5.77503178346,
+     "null_mean": 0.15,
+     "peak": 5.77503178346,
+     "total": 7.2922456911
+    },
+    {
+     "alpha": 0.05,
+     "cap": 0.5,
+     "count": 5,
+     "deviation": 0.0557438121763,
+     "direction": "greater",
+     "log_capital": 1.37247820175,
+     "null_mean": 0.15,
+     "peak": 1.37247820175,
+     "total": 1.27011821541
+    }
+   ],
+   "log_capital": 5.08595830367,
+   "log_weights": [
+    -0.69314718056,
+    -1.79175946923
+   ],
+   "null_mean": 0.15,
+   "peak": 5.08595830367,
+   "started": 2,
+   "stride": 25,
+   "terms": 64
+  }
+ },
+ "validate": [
+  0.5,
+  {
+   "message": "x must be finite and within [0, 1]",
+   "raised": "InputError"
+  }
+ ],
+ "wealth": "1/40"
+}

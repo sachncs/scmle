@@ -1,9 +1,7 @@
 """Golden behaviour of the coverage claim, its slices and its confirmation.
 
-Deferred: all three modules report through `scmle.evaluation.coverage`
-and `scmle.evaluation.conformal` (validation-interval code under change),
-so their expected files are recorded once that code settles. Each test is
-skipped while its data file is missing.
+All three modules report through `scmle.evaluation.coverage` and
+`scmle.evaluation.conformal`.
 """
 
 import json
@@ -14,9 +12,7 @@ import pandas
 from scmle.assurance import coverage_confirm
 from scmle.assurance import coverage_run
 from scmle.assurance import coverage_slices
-from tests.golden.assurance.worlds import Pending
 
-REASON = "coverage reports go through scmle.evaluation.coverage"
 CLAIM = "c" * 64
 
 
@@ -65,7 +61,6 @@ class World:
         return features, target, labels, slices
 
 
-@Pending.mark("coverage_slices", REASON)
 class TestSlices:
     def test_slices(self, golden, tmp_path):
         rng = numpy.random.default_rng(1)
@@ -116,7 +111,6 @@ class TestSlices:
         )
 
 
-@Pending.mark("coverage_run", REASON)
 class TestRun:
     def test_reports(self, golden):
         features, target, labels, slices = World.rows()
@@ -171,7 +165,6 @@ class TestRun:
         )
 
 
-@Pending.mark("coverage_confirm", REASON)
 class TestConfirm:
     def test_confirmation(self, golden):
         features, target, labels = World.rows()[:3]

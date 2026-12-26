@@ -1,0 +1,8 @@
+{
+ "empty": {
+  "error": "InputError",
+  "message": "no bundle manifest at <tmp>/bundle/model_manifest.json"
+ },
+ "fingerprint": "f9d86028c6e0d64e225186f96acb69338b2c59764df79162107f5c4bb34d1310",
+ "manifest": "model_manifest.json"
+}

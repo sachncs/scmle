@@ -1,0 +1,32 @@
+{
+ "decision_tree": {
+  "comply": null,
+  "searchable": null,
+  "smoke": null,
+  "task": "binary_classification"
+ },
+ "dummy": {
+  "comply": null,
+  "searchable": null,
+  "smoke": null,
+  "task": "binary_classification"
+ },
+ "hist_gradient_boosting": {
+  "comply": null,
+  "searchable": null,
+  "smoke": null,
+  "task": "binary_classification"
+ },
+ "logistic_regression": {
+  "comply": null,
+  "searchable": null,
+  "smoke": null,
+  "task": "binary_classification"
+ },
+ "ridge": {
+  "comply": null,
+  "searchable": null,
+  "smoke": null,
+  "task": "regression"
+ }
+}

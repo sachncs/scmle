@@ -1,11 +1,8 @@
 """Golden tests for scmle.optimization.optimizers."""
 
-import importlib.util
-
-import pytest
-
 from scmle.contracts import search
 from scmle.optimization import optimizers
+from tests.golden import extras
 
 SPACE = search.Space(
     (
@@ -113,16 +110,24 @@ class TestOptimizers:
             }
         )
 
-    @pytest.mark.skipif(
-        importlib.util.find_spec("optuna") is not None,
-        reason="records the refusal without the optimization extra",
-    )
-    def test_parzen(self, golden):
-        golden.check(
-            {
-                "available": optimizers.Parzen.available(),
-                "instantiate": golden.attempt(
-                    optimizers.instantiate, "optuna", SPACE, 0, True
-                ),
-            }
-        )
+    def parzen(self, golden):
+        """Whether the Optuna optimizer is there, and what asking for it does."""
+        return {
+            "available": optimizers.Parzen.available(),
+            "instantiate": golden.attempt(
+                lambda: (
+                    type(
+                        optimizers.instantiate("optuna", SPACE, 0, True)
+                    ).__name__
+                )
+            ),
+        }
+
+    def test_parzen(self, golden, monkeypatch):
+        extras.Extras.hide(monkeypatch)
+        golden.check(self.parzen(golden))
+
+    def test_extra(self, golden, monkeypatch):
+        extras.Extras.need("optimization")
+        extras.Extras.hide(monkeypatch, keep=("optimization",))
+        golden.check(self.parzen(golden))

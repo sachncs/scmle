@@ -21,8 +21,6 @@ import pathlib
 import pydantic
 import pytest
 
-from tests.golden.models import conftest
-
 ROOT = pathlib.Path(__file__).parents[3]
 CENSUS = json.loads(
     (ROOT / "plan" / "census" / "models.json").read_text(encoding="utf-8")
@@ -33,17 +31,6 @@ MODULES = sorted(
     if not path.endswith("__main__.py")
 )
 SCALARS = (str, int, float, bool, type(None))
-PARAMS = [
-    pytest.param(
-        module,
-        marks=conftest.Golden.defer(
-            f"surface.{module}", f"{module} is being edited"
-        ),
-    )
-    if module in conftest.DEFERRED
-    else module
-    for module in MODULES
-]
 
 
 class TestSurface:
@@ -123,7 +110,7 @@ class TestSurface:
             return {"kind": type(value).__name__, "value": items}
         return {"kind": type(value).__name__}
 
-    @pytest.mark.parametrize("module", PARAMS)
+    @pytest.mark.parametrize("module", MODULES)
     def test_surface(self, module, golden):
         found = importlib.import_module(module)
         names = {}

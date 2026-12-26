@@ -6,12 +6,13 @@ Functions are found through `Golden.locate`, so the record stays valid when
 the refactor moves a function onto the class named in the census.
 """
 
+import importlib
 import os
 import warnings
 
-import lightgbm
 import numpy
 import pandas
+import pytest
 from sklearn import linear_model
 from sklearn import tree
 
@@ -19,9 +20,7 @@ from scmle.contracts import tasks
 from scmle.models import registry
 from scmle.models import thresholds
 from scmle.runtime import plugins
-from tests.golden.models import conftest
-
-EDITED = "scmle.models.sklearn.classical is being edited"
+from tests.golden import extras
 
 
 class Samples:
@@ -62,6 +61,8 @@ class TestBoosting:
     """Early stopping wrapper of `scmle.models.boosting.early_stopping`."""
 
     def test_wrap(self, golden):
+        extras.Extras.need("boosting")
+        lightgbm = importlib.import_module("lightgbm")
         wrap = golden.locate(
             "scmle.models.boosting.early_stopping", "wrap", "Holdout"
         )
@@ -135,6 +136,7 @@ class TestConformance:
         return found
 
     def test_checks(self, golden):
+        extras.Extras.need("boosting")
         comply = golden.locate("scmle.models.conformance", "comply", "Audit")
         found = self.audit(
             golden,
@@ -159,7 +161,6 @@ class TestConformance:
         found["no_tasks"] = {"comply": golden.attempt(comply, hollow)}
         golden.check("models.conformance.checks", found)
 
-    @conftest.Golden.defer("models.conformance.classical", EDITED)
     def test_classical(self, golden):
         golden.check(
             "models.conformance.classical",
@@ -179,11 +180,9 @@ class TestConformance:
 class TestCustom:
     """User model registration of `scmle.models.custom`.
 
-    A registered model is a subclass of `classical.Learner`, so its record
-    waits with the classical module.
+    A registered model is a subclass of `classical.Learner`.
     """
 
-    @conftest.Golden.defer("models.custom.register", EDITED)
     def test_register(self, golden):
         module = "scmle.models.custom"
         register = golden.locate(module, "register", "Registration")
@@ -298,7 +297,9 @@ class TestDeepLearning:
             },
         )
 
-    def test_optional(self, golden, monkeypatch):
+    @staticmethod
+    def optional(golden, monkeypatch):
+        """Embeddings and Keras as the visible extras leave them."""
         embeddings = "scmle.models.deeplearning.embeddings"
         embed = golden.locate(embeddings, "embed", "Embedder")
         available = golden.locate(embeddings, "available", "Embedder")
@@ -308,19 +309,28 @@ class TestDeepLearning:
         )
         monkeypatch.setenv("KERAS_BACKEND", "torch")
         present = available()
+        return {
+            "available": present,
+            "describe": describe(),
+            "embed": None
+            if present
+            else type(golden.attempt(embed, "absent-model", ["a"])).__name__,
+            "keras": type(golden.attempt(load)).__name__,
+            "backend": os.environ["KERAS_BACKEND"],
+        }
+
+    def test_optional(self, golden, monkeypatch):
+        extras.Extras.hide(monkeypatch)
         golden.check(
-            "models.deeplearning.optional",
-            {
-                "available": present,
-                "describe": describe(),
-                "embed": None
-                if present
-                else type(
-                    golden.attempt(embed, "absent-model", ["a"])
-                ).__name__,
-                "keras": type(golden.attempt(load)).__name__,
-                "backend": os.environ["KERAS_BACKEND"],
-            },
+            "models.deeplearning.optional", self.optional(golden, monkeypatch)
+        )
+
+    @pytest.mark.parametrize("extra", ["deeplearning", "embeddings"])
+    def test_extra(self, golden, monkeypatch, extra):
+        extras.Extras.need(extra, *extras.Extras.CARRIES.get(extra, ()))
+        extras.Extras.hide(monkeypatch, keep=(extra,))
+        golden.check(
+            f"models.deeplearning.{extra}", self.optional(golden, monkeypatch)
         )
 
 
@@ -470,7 +480,6 @@ class TestRegistry:
 class TestClassical:
     """Committee sizing and seed shifts of `scmle.models.sklearn.classical`."""
 
-    @conftest.Golden.defer("models.classical.helpers", EDITED)
     def test_helpers(self, golden):
         module = "scmle.models.sklearn.classical"
         convene = golden.locate(module, "convene", "Boosted")

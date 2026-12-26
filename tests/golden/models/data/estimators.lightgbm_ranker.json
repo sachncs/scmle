@@ -1,6 +1,6 @@
 {
  "accelerated": false,
- "available": true,
+ "available": false,
  "boundary": null,
  "candidate": true,
  "capabilities": {
@@ -24,28 +24,8 @@
  },
  "class": "scmle.models.ranking.adapters.Ranker",
  "family": "boosting",
- "fits": {
-  "ranking": {
-   "class": "Library",
-   "mean": -2.53309475519,
-   "predict": [
-    -3.20755901207,
-    -3.90997232829,
-    -2.09072947308,
-    -1.97609699855,
-    -4.15982730247,
-    -3.18380201593,
-    -0.693523322486,
-    1.49080380156,
-    -4.63298002197,
-    -3.04176017421,
-    -3.55789548966,
-    -3.38418477769
-   ]
-  }
- },
  "large": {
-  "ranking": null
+  "ranking": "missing dependency: lightgbm"
  },
  "name": "lightgbm_ranker",
  "nominals": {},
@@ -56,7 +36,7 @@
   "multilabel": "does not support multilabel",
   "multioutput": "does not support multioutput",
   "ordinal": "does not support ordinal",
-  "ranking": null,
+  "ranking": "missing dependency: lightgbm",
   "regression": "does not support regression",
   "survival": "does not support survival",
   "uplift": "does not support uplift"

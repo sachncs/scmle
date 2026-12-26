@@ -2,15 +2,12 @@
 
 Every public function of `scmle.deploy` is called on small fixed inputs
 and its result, or the error it raises, is compared with `data/*.json`.
-The vulnerability gate is deferred and records nothing yet.
 """
 
 import datetime
 import json
-import os
 import pathlib
 
-import pytest
 
 from scmle.deploy import attest
 from scmle.deploy import base_image
@@ -38,7 +35,6 @@ from tests import support_release
 from tests import support_runtime
 
 DATA = pathlib.Path(__file__).parent / "data"
-DEFERRED = os.environ.get("SCMLE_GOLDEN_DEFERRED") == "1"
 KEY = "golden-signing-key"
 IMAGE = "sha256:" + "a" * 64
 BUNDLE = "sha256:" + "b" * 64
@@ -878,10 +874,6 @@ class TestVerify:
 class TestDeferredVulnGate:
     """The vulnerability gate, recorded once its file settles."""
 
-    @pytest.mark.skipif(
-        not (DATA / "deploy_vulngate.json").exists() and not DEFERRED,
-        reason="deferred: scmle/deploy/vuln_gate.py is being edited",
-    )
     def test_evaluate(self, golden):
         from scmle.deploy import vuln_gate
 

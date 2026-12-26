@@ -1,0 +1,214 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 4,
+  "early_stopping": true,
+  "factor": 4.0,
+  "gpu": true,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": 500000,
+  "scaling": true,
+  "serializable": true,
+  "sparse": false,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "class": "scmle.models.deeplearning.networks.Network",
+ "family": "deep_learning",
+ "fits": {
+  "binary_classification": {
+   "class": "TorchClassifier",
+   "mean": 0.758333333333,
+   "predict": [
+    1,
+    1,
+    1,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "proba": [
+    [
+     0.490273833275,
+     0.509726107121
+    ],
+    [
+     0.487716794014,
+     0.512283205986
+    ],
+    [
+     0.484918266535,
+     0.515081763268
+    ],
+    [
+     0.500533819199,
+     0.499466121197
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "TorchClassifier",
+   "mean": 1.36666666667,
+   "predict": [
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    1
+   ],
+   "proba": [
+    [
+     0.325041145086,
+     0.381268620491,
+     0.293690174818
+    ],
+    [
+     0.331392616034,
+     0.35619994998,
+     0.312407463789
+    ],
+    [
+     0.322786718607,
+     0.408830344677,
+     0.268382906914
+    ],
+    [
+     0.312263309956,
+     0.364890426397,
+     0.322846233845
+    ]
+   ]
+  },
+  "regression": {
+   "class": "TorchRegressor",
+   "mean": 0.199826130271,
+   "predict": [
+    0.37078589201,
+    -0.157312512398,
+    1.58190536499,
+    0.348478794098,
+    -1.20473694801,
+    0.938574254513,
+    1.88786101341,
+    1.76848459244,
+    -1.31221199036,
+    -1.73375999928,
+    -1.03719711304,
+    0.232146069407
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": "dataset too large (1000000000 > 500000 rows)",
+  "multiclass_classification": "dataset too large (1000000000 > 500000 rows)",
+  "regression": "dataset too large (1000000000 > 500000 rows)"
+ },
+ "name": "torch_tabm",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": null,
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [
+  "torch"
+ ],
+ "sample": {
+  "batch_size": 256,
+  "dropout": 0.303181761176,
+  "hidden_sizes": [
+   128,
+   64
+  ],
+  "learning_rate": 0.000693654425902,
+  "schedule": "constant",
+  "weight_decay": 1.08559291721e-05
+ },
+ "space": {
+  "parameters": [
+   {
+    "choices": [
+     [
+      64
+     ],
+     [
+      128,
+      64
+     ],
+     [
+      256,
+      128
+     ]
+    ],
+    "name": "hidden_sizes"
+   },
+   {
+    "high": 0.4,
+    "log": false,
+    "low": 0.0,
+    "name": "dropout"
+   },
+   {
+    "high": 0.01,
+    "log": true,
+    "low": 0.0001,
+    "name": "learning_rate"
+   },
+   {
+    "high": 0.01,
+    "log": true,
+    "low": 1e-06,
+    "name": "weight_decay"
+   },
+   {
+    "choices": [
+     "auto",
+     64,
+     128,
+     256
+    ],
+    "name": "batch_size"
+   },
+   {
+    "choices": [
+     "cosine",
+     "constant"
+    ],
+    "name": "schedule"
+   }
+  ]
+ }
+}

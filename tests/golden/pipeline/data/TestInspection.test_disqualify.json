@@ -1,0 +1,19 @@
+{
+ "categorical/a": null,
+ "categorical/b": null,
+ "categorical/c": "constant",
+ "categorical/d": "id-like (near-unique text)",
+ "datetime/a": null,
+ "datetime/b": null,
+ "datetime/c": "constant",
+ "datetime/d": null,
+ "missing": "missing >95%",
+ "numeric/a": null,
+ "numeric/b": null,
+ "numeric/c": "constant",
+ "numeric/d": null,
+ "text/a": null,
+ "text/b": null,
+ "text/c": "constant",
+ "text/d": null
+}

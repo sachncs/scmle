@@ -26,6 +26,7 @@ from scmle.preparation import uplift
 from scmle.preparation import weighting
 from scmle.preparation import wrappers
 from scmle.preparation.strategies import registry
+from tests.golden import extras
 
 CATALOG = scmle.models.registry.Catalog.stock()
 
@@ -563,7 +564,18 @@ class TestStrategies:
             plan=types.SimpleNamespace(**values),
         )
 
-    def test_applicability(self, golden):
+    @staticmethod
+    def sampled():
+        """The strategies of the module that reads the 'sampling' extra."""
+        return [
+            name
+            for name in sorted(registry.STRATEGIES)
+            if type(registry.lookup(name)).__module__
+            == "scmle.preparation.strategies.rebalancing"
+        ]
+
+    def applicable(self, golden, names):
+        """Why each of `names` applies or not, per profile, model and task."""
         profiles = {
             "empty": self.portrait(),
             "skewed": self.portrait(
@@ -580,14 +592,8 @@ class TestStrategies:
                 categorical=list("gh"),
             ),
         }
-        found = {
-            "names": sorted(registry.STRATEGIES),
-            "experimental": sorted(registry.EXPERIMENTAL),
-            "optin": sorted(registry.OPT_IN),
-            "defaults": sorted(registry.DEFAULT_NAMES),
-            "unknown": golden.outcome(registry.lookup, "nope"),
-        }
-        for strategy in sorted(registry.STRATEGIES):
+        found = {}
+        for strategy in names:
             item = registry.lookup(strategy)
             found[strategy] = {
                 "class": type(item),
@@ -609,12 +615,13 @@ class TestStrategies:
                     for task in (tasks.Task.BINARY, tasks.Task.REGRESSION)
                 },
             }
-        golden.check("preparationapplicability", found)
+        return found
 
-    def test_builds(self, golden):
+    def built(self, golden, names):
+        """What each of `names` builds and predicts on the mixed table."""
         frame, target = Table.mixed()
         found = {}
-        for strategy in sorted(registry.STRATEGIES):
+        for strategy in names:
             item = registry.lookup(strategy)
             task, model, values = tasks.Task.BINARY, "knn", target
             if strategy in ("target_transform", "rare_target_weighting"):
@@ -629,4 +636,35 @@ class TestStrategies:
                 if isinstance(built, dict)
                 else golden.outcome(Table.fit, built, frame, values, 5)
             )
-        golden.check("preparationbuilds", found)
+        return found
+
+    def test_applicability(self, golden, monkeypatch):
+        extras.Extras.hide(monkeypatch)
+        found = {
+            "names": sorted(registry.STRATEGIES),
+            "experimental": sorted(registry.EXPERIMENTAL),
+            "optin": sorted(registry.OPT_IN),
+            "defaults": sorted(registry.DEFAULT_NAMES),
+            "unknown": golden.outcome(registry.lookup, "nope"),
+            **self.applicable(golden, sorted(registry.STRATEGIES)),
+        }
+        golden.check("preparationapplicability", found)
+
+    def test_builds(self, golden, monkeypatch):
+        extras.Extras.hide(monkeypatch)
+        golden.check(
+            "preparationbuilds",
+            self.built(golden, sorted(registry.STRATEGIES)),
+        )
+
+    def test_sampling(self, golden, monkeypatch):
+        extras.Extras.need("sampling")
+        extras.Extras.hide(monkeypatch, keep=("sampling",))
+        names = self.sampled()
+        golden.check(
+            "preparationsampling",
+            {
+                "applicability": self.applicable(golden, names),
+                "builds": self.built(golden, names),
+            },
+        )

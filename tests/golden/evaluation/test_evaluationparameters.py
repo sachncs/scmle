@@ -1,14 +1,12 @@
 """Golden estimates of `scmle.evaluation.parameter_estimation.infer`.
 
 Every estimator kind runs once on a small fixed fixture, without bootstrap
-replicates (the resampling module is deferred), and the full report is
-recorded. The report envelope is written, read back and digested.
+replicates, and the full report is recorded. The report envelope is written, read back and digested.
 """
 
 import pathlib
 
 import numpy
-import pytest
 
 from scmle.evaluation import parameter_estimation
 from scmle.evaluation.parameter_estimation import Config
@@ -24,10 +22,6 @@ from scmle.evaluation.parameter_estimation import Prior
 from scmle.evaluation.parameter_estimation import weighting
 
 DATA = pathlib.Path(__file__).parent / "data"
-DEFERRED = (
-    "the causal, continuous, references and weighting modules are being "
-    "edited; record once they settle"
-)
 
 CAUSAL = ("consistency", "conditional_exchangeability", "positivity")
 CONTINUOUS = (
@@ -388,9 +382,6 @@ class TestHelpers:
 class TestDeferred:
     """Estimators whose modules are modified in the working tree."""
 
-    @pytest.mark.skipif(
-        not (DATA / "parameterscausal.json").exists(), reason=DEFERRED
-    )
     def test_causal(self, golden):
         features, outcome, clusters = Data.causal()
         estimand = Data.estimand(("t", "age", "risk"))
@@ -453,9 +444,6 @@ class TestDeferred:
         )
         golden.check("parameterscausal", found)
 
-    @pytest.mark.skipif(
-        not (DATA / "parametersweighting.json").exists(), reason=DEFERRED
-    )
     def test_weighting(self, golden):
         features, outcome = Data.linear(seed=11, rows=40)
         treatment = (features[:, 0] > 0).astype(float)

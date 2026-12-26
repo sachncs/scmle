@@ -1,16 +1,12 @@
-"""Golden tests: the profiler and its column inspection (deferred).
+"""Golden tests: the profiler and its column inspection.
 
-`scmle/pipeline/profiler.py` and `scmle/pipeline/inspection.py` are being
-edited elsewhere, so their expected files are not recorded yet: each test
-is skipped until a recording run (SCMLE_GOLDEN_RECORD=1) writes its file.
+`scmle/pipeline/profiler.py` and `scmle/pipeline/inspection.py`.
 """
 
-import os
 import pathlib
 
 import numpy
 import pandas
-import pytest
 
 from scmle.contracts import tasks
 from scmle.data.readers import tabular
@@ -19,21 +15,12 @@ from scmle.pipeline import inspection
 from scmle.pipeline import profiler
 
 DATA = pathlib.Path(__file__).parent / "data"
-RECORD = os.environ.get("SCMLE_GOLDEN_RECORD") == "1"
 SHAPES = ((100, 3, 2), (5_000, 40, 0), (200_000, 300, 12))
 BUDGETS = (10.0, 60.0, 3600.0)
 
 
 class Deferral:
-    """Skips deferred tests and builds their tables."""
-
-    @staticmethod
-    def deferred(stem):
-        """Skips a deferred test until its expected file is recorded."""
-        return pytest.mark.skipif(
-            not (DATA / f"{stem}.json").exists() and not RECORD,
-            reason="deferred: the module is being edited; record it later",
-        )
+    """Builds the tables of the profiler tests."""
 
     @staticmethod
     def table(rows=240, seed=11):
@@ -57,7 +44,6 @@ class Deferral:
 class TestForecast:
     """The profiler's time-cost models."""
 
-    @Deferral.deferred("TestForecast.test_costs")
     def test_costs(self, golden):
         out = {}
         for rows, width, classes in SHAPES:
@@ -83,7 +69,6 @@ class TestForecast:
 class TestProfiler:
     """Target summaries, rare levels and the profile of a table."""
 
-    @Deferral.deferred("TestProfiler.test_summaries")
     def test_summaries(self, golden):
         frame = Deferral.table()
         golden.check(
@@ -113,7 +98,6 @@ class TestProfiler:
             }
         )
 
-    @Deferral.deferred("TestProfiler.test_profile")
     def test_profile(self, golden):
         frame = Deferral.table()
         spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
@@ -127,7 +111,6 @@ class TestProfiler:
 class TestInspection:
     """Why a column cannot be a feature."""
 
-    @Deferral.deferred("TestInspection.test_disqualify")
     def test_disqualify(self, golden):
         frame = Deferral.table()
         out = {}
@@ -148,7 +131,6 @@ class TestInspection:
         )
         golden.check(out)
 
-    @Deferral.deferred("TestInspection.test_checks")
     def test_checks(self, golden):
         frame = Deferral.table()
         spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))

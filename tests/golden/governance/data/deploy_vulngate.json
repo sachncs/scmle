@@ -1,0 +1,28 @@
+{
+ "enforce": {
+  "message": "fail_at_or_above must be one of ('UNKNOWN', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL')",
+  "raises": "GateError"
+ },
+ "evaluate": {
+  "message": "fail_at_or_above must be one of ('UNKNOWN', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL')",
+  "raises": "GateError"
+ },
+ "interpret": [
+  [
+   {
+    "aliases": [],
+    "fixed": [
+     "2.31.0"
+    ],
+    "id": "GHSA-1",
+    "package": "requests==2.0.0",
+    "severity": null
+   }
+  ],
+  [
+   "numpy==2.0.0",
+   "requests==2.0.0"
+  ],
+  "pip-audit"
+ ]
+}

@@ -1,8 +1,8 @@
-"""Deferred goldens: written, not yet recorded.
+"""Goldens recorded after the first recording, once their modules settled.
 
 Each test here pins a module that was being edited in the working tree when
-the goldens were recorded, or a module in a deferred area, or a module whose
-output is a replay of one:
+the goldens were first recorded, or a module in a deferred area, or a module
+whose output is a replay of one:
 
 * `scmle.artifacts.bundle.core`, `scmle.artifacts.bundle.outputs`
   (modified in the working tree);
@@ -14,15 +14,10 @@ output is a replay of one:
 * `scmle.monitoring.champion` and `Understudy.settle` (paired bootstrap of
   `scmle.evaluation.bootstrap`, deferred and modified);
 * the rehearsal parts that launch `scmle serve` (`scmle.serving`, deferred).
-
-Every test is skipped while its expected file is missing, also when
-recording. Record them once those modules are settled, with both
-SCMLE_GOLDEN_DEFERRED=1 and SCMLE_GOLDEN_RECORD=1.
 """
 
 from fractions import Fraction
 import json
-import os
 import pathlib
 
 import numpy
@@ -56,15 +51,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
 class Pending:
-    """Skips a golden until its expected file is recorded."""
-
-    @staticmethod
-    def until(name):
-        return pytest.mark.skipif(
-            not (DATA / f"{name}.json").exists()
-            and os.environ.get("SCMLE_GOLDEN_DEFERRED") != "1",
-            reason=f"deferred golden {name}: record once its module settles",
-        )
+    """Builds the decision plans of the anytime and rollout goldens."""
 
     @staticmethod
     def plan(**overrides):
@@ -84,7 +71,6 @@ class Pending:
 
 
 class TestCore:
-    @Pending.until("deferredcore")
     def test_core(self, golden, fitted, tmp_path):
         bundle, features = fitted.binary()[:2]
         regressor = fitted.regressor()[0]
@@ -117,7 +103,6 @@ class TestCore:
 
 
 class TestOutputs:
-    @Pending.until("deferredoutputs")
     def test_outputs(self, golden, fitted, tmp_path):
         bundle, features = fitted.binary()[:2]
         regressor, rfeatures = fitted.regressor()[:2]
@@ -166,7 +151,6 @@ class TestOutputs:
 
 
 class TestIntervals:
-    @Pending.until("deferredintervals")
     def test_intervals(self, golden, fitted):
         regressor, features = fitted.regressor()[:2]
         binary, bfeatures = fitted.binary()[:2]
@@ -197,7 +181,6 @@ class TestIntervals:
 
 
 class TestAnytime:
-    @Pending.until("deferredanytime")
     def test_anytime(self, golden):
         stream = anytime.Stream(0.0, 1.0, 0.4)
         values = numpy.random.default_rng(1).random(40) * 0.5 + 0.3
@@ -231,7 +214,6 @@ class TestAnytime:
             },
         )
 
-    @Pending.until("deferredrollout")
     def test_rollout(self, golden):
         golden.check(
             "deferredrollout",
@@ -250,7 +232,6 @@ class TestAnytime:
 
 
 class TestSequentialTests:
-    @Pending.until("deferredsequentialtests")
     def test_sequential(self, golden):
         rng = numpy.random.default_rng(3)
         betting = sequential_tests.Betting(0.3, sequential_tests.GREATER, 0.05)
@@ -301,7 +282,6 @@ class TestSequentialTests:
 
 
 class TestClaims:
-    @Pending.until("deferredclaims")
     def test_claims(self, golden, tmp_path):
         make_run(tmp_path)
         rows = claims_audit.inventory(tmp_path)
@@ -331,7 +311,6 @@ class TestClaims:
             },
         )
 
-    @Pending.until("deferredclaimsrules")
     def test_rules(self, golden, tmp_path):
         rules = scmle.assurance.charter.rules.Procedure(
             ledger="lord++", confirmation="bh"
@@ -349,7 +328,6 @@ class TestClaims:
 
 
 class TestChampion:
-    @Pending.until("deferredchampion")
     def test_champion(self, golden, fitted):
         rng = numpy.random.default_rng(0)
         frame = fitted.table(400, 3)
@@ -376,7 +354,6 @@ class TestChampion:
 
 
 class TestServing:
-    @Pending.until("deferredrehearse")
     def test_rehearse(self, golden, monkeypatch):
         monkeypatch.chdir(ROOT)
         golden.check(
@@ -396,10 +373,11 @@ class TestServing:
                 "timestamp",
                 "duration",
                 "latency",
+                # The measured recovery time of the interrupted job.
+                "rto",
             ),
         )
 
-    @Pending.until("deferredexport")
     def test_export(self, golden, tmp_path, monkeypatch):
         monkeypatch.chdir(ROOT)
         exported = harness.export(tmp_path / "service", harness.specify())
@@ -413,7 +391,6 @@ class TestServing:
             },
         )
 
-    @Pending.until("deferredcommand")
     def test_command(self, golden, capsys):
         with pytest.raises(SystemExit) as stopped:
             command.main(["--help"])

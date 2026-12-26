@@ -1,0 +1,7 @@
+{
+ "available": true,
+ "backend": "torch",
+ "describe": {},
+ "embed": null,
+ "keras": "module"
+}

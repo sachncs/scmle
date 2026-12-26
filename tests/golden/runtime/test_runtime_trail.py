@@ -4,15 +4,12 @@ import json
 import pathlib
 import shutil
 
-import pytest
-
 from scmle.trail import builder
 from scmle.trail import chain
 from scmle.trail import show
 from scmle.trail import trace
 
 SAMPLE = pathlib.Path(__file__).parents[2] / "fixtures" / "trail_sample"
-DATA = pathlib.Path(__file__).parent / "data"
 
 
 class Sample:
@@ -142,12 +139,8 @@ class TestTrail:
         )
 
 
-@pytest.mark.skipif(
-    not any(DATA.glob("trail.TestOrigin.*")),
-    reason="deferred: depends on scmle/artifacts/bundle, modified in tree",
-)
 class TestOrigin:
-    """`python -m scmle.trail trace` on a bundle (deferred)."""
+    """`python -m scmle.trail trace` on a bundle."""
 
     def test_trace(self, golden, tmp_path, capsys):
         import scmle.trail.__main__

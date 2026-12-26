@@ -1,0 +1,64 @@
+{
+ "current": [
+  {
+   "config": "cfg",
+   "kind": "started",
+   "previous": "<previous>",
+   "run": "run1",
+   "time": "<time>"
+  },
+  {
+   "approved": false,
+   "gate": "plan",
+   "kind": "decided",
+   "previous": "<previous>",
+   "reason": "no",
+   "reviewer": "ann",
+   "run": "run1",
+   "time": "<time>"
+  },
+  {
+   "kind": "opened",
+   "previous": "<previous>",
+   "run": "run1",
+   "time": "<time>"
+  }
+ ],
+ "digest": "3d4d9f157cff41d327a0da1df69b5eb4c8bc9ef7a30f6ba0e9f21f9af56a66d6",
+ "empty": [
+  [],
+  [],
+  {}
+ ],
+ "entries": [
+  {
+   "config": "cfg",
+   "kind": "started",
+   "previous": "<previous>",
+   "run": "run1",
+   "time": "<time>"
+  },
+  {
+   "approved": false,
+   "gate": "plan",
+   "kind": "decided",
+   "previous": "<previous>",
+   "reason": "no",
+   "reviewer": "ann",
+   "run": "run1",
+   "time": "<time>"
+  },
+  {
+   "kind": "opened",
+   "previous": "<previous>",
+   "run": "run1",
+   "time": "<time>"
+  }
+ ],
+ "genesis": "4623236829d6b0351571dcdd8d7f804eff16a614fd7f5fb7d7a64f9e7567de77",
+ "head": "<tmp>/runs/custody/run1.head",
+ "path": "<tmp>/runs/custody/run1.jsonl",
+ "rejected": {
+  "plan": "ann"
+ }
+}

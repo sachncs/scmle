@@ -1,0 +1,43 @@
+{
+ "strong": {
+  "class": "Assignment",
+  "fields": {
+   "action": "downgrade_tier",
+   "conditions": {
+    "design_diagnostics": false,
+    "estimated_on_c": true,
+    "falsification_battery": false,
+    "replication": true,
+    "sensitivity": false
+   },
+   "reasons": [
+    "a design gate has no passing certificate",
+    "no negative control ran",
+    "the sensitivity analysis has no passing certificate"
+   ],
+   "status": "identified",
+   "tier": {
+    "enum": "Tier",
+    "value": "attested"
+   }
+  }
+ },
+ "weak": {
+  "class": "Assignment",
+  "fields": {
+   "action": "refuse_claim",
+   "conditions": {
+    "design_diagnostics": false,
+    "estimated_on_c": false,
+    "falsification_battery": false,
+    "replication": false,
+    "sensitivity": false
+   },
+   "reasons": [
+    "no eligible identification strategy"
+   ],
+   "status": "not_identified",
+   "tier": null
+  }
+ }
+}

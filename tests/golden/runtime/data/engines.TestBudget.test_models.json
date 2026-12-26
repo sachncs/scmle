@@ -1,0 +1,119 @@
+{
+ "100x5x0": {
+  "boosted": 0.024,
+  "bootstrap": 1.08534,
+  "bootstrapdraws": 0.165555,
+  "cheapest": 1.0023,
+  "factor": 1,
+  "floor": {
+   "diagnostics": 2.11145,
+   "package": 30.0,
+   "refit": 60.0
+  },
+  "grow": 0.002,
+  "predict": 0.00324,
+  "refuse": {
+   "category": "input",
+   "error": "InputError",
+   "message": "provision the reserve before using it"
+  },
+  "reservation": {
+   "diagnostics": 63.08534,
+   "package": 30.014,
+   "refit": 60.0
+  },
+  "shrinkall": {
+   "diagnostics": 63.08534,
+   "package": 30.014,
+   "refit": 60.0
+  },
+  "shrinkhalf": {
+   "diagnostics": 32.598395,
+   "package": 30.007,
+   "refit": 60.0
+  },
+  "shrinknone": {
+   "diagnostics": 2.11145,
+   "package": 30.0,
+   "refit": 60.0
+  }
+ },
+ "20000x12x7": {
+  "boosted": 80.64,
+  "bootstrap": 23.751,
+  "bootstrapdraws": 8.2845,
+  "cheapest": 1.544,
+  "factor": 7,
+  "floor": {
+   "diagnostics": 8.075,
+   "package": 30.0,
+   "refit": 60.0
+  },
+  "grow": 6.72,
+  "predict": 1.656,
+  "refuse": {
+   "category": "input",
+   "error": "InputError",
+   "message": "provision the reserve before using it"
+  },
+  "reservation": {
+   "diagnostics": 85.751,
+   "package": 30.0336,
+   "refit": 60.0
+  },
+  "shrinkall": {
+   "diagnostics": 85.751,
+   "package": 30.0336,
+   "refit": 60.0
+  },
+  "shrinkhalf": {
+   "diagnostics": 46.913,
+   "package": 30.0168,
+   "refit": 60.0
+  },
+  "shrinknone": {
+   "diagnostics": 8.075,
+   "package": 30.0,
+   "refit": 60.0
+  }
+ },
+ "5000x40x2": {
+  "boosted": 9.6,
+  "bootstrap": 7.752,
+  "bootstrapdraws": 1.3005,
+  "cheapest": 1.22,
+  "factor": 1,
+  "floor": {
+   "diagnostics": 2.921,
+   "package": 30.0,
+   "refit": 60.0
+  },
+  "grow": 0.8,
+  "predict": 0.162,
+  "refuse": {
+   "category": "input",
+   "error": "InputError",
+   "message": "provision the reserve before using it"
+  },
+  "reservation": {
+   "diagnostics": 69.752,
+   "package": 30.112,
+   "refit": 60.0
+  },
+  "shrinkall": {
+   "diagnostics": 69.752,
+   "package": 30.112,
+   "refit": 60.0
+  },
+  "shrinkhalf": {
+   "diagnostics": 36.3365,
+   "package": 30.056,
+   "refit": 60.0
+  },
+  "shrinknone": {
+   "diagnostics": 2.921,
+   "package": 30.0,
+   "refit": 60.0
+  }
+ }
+}

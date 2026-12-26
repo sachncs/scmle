@@ -1,0 +1,974 @@
+{
+ "scmle.causal": {
+  "all": null,
+  "classes": {},
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.causal.claim": {
+  "all": null,
+  "classes": {},
+  "constants": {
+   "CLAIM_FILE": "causal_claims.json",
+   "CLAIM_ID": "causal_primary_theta_zero",
+   "KIND": "causal_primary"
+  },
+  "functions": {
+   "credit": "(spec: scmle.assurance.charter.causal.Question, plan: scmle.causal.identification.select.Plan, charter_hash: str, signing_key: str | bytes | None) -> scmle.causal.identification.attest.Applied",
+   "jsonable": "(document: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]",
+   "registration": "(spec: scmle.assurance.charter.causal.Question, plan: scmle.causal.identification.select.Plan, dag: scmle.assurance.admissibility.dag.Dag | None, error_budget: scmle.assurance.ledger.budget.Alpha, exploration_rows: int) -> scmle.assurance.ledger.confirm.records.Commitment",
+   "rig": "(spec: scmle.assurance.charter.causal.Question, x: pandas.DataFrame, target_name: str, error_budget: scmle.assurance.ledger.budget.Alpha, *, dag: scmle.assurance.admissibility.dag.Dag | None = None, attestors: collections.abc.Mapping[str, str] | None = None, seed: int = 0, dag_report: collections.abc.Mapping[str, Any] | None = None, charter_hash: str | None = None, signing_key: str | bytes | None = None) -> scmle.assurance.ledger.confirm.records.Docket | None",
+   "unseal": "(path: str | None) -> scmle.assurance.admissibility.dag.Dag | None"
+  }
+ },
+ "scmle.causal.identification": {
+  "all": null,
+  "classes": {},
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.causal.identification.aipw": {
+  "all": null,
+  "classes": {
+   "Design": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "numeric",
+     "levels"
+    ],
+    "methods": {
+     "build": "classmethod (cls, frame: pandas.DataFrame, columns: tuple[str, ...]) -> 'Design'",
+     "matrix": "method (self, frame: pandas.DataFrame) -> numpy.ndarray"
+    },
+    "signature": "(numeric: tuple[str, ...], levels: tuple[tuple[str, tuple[str, ...]], ...]) -> None"
+   },
+   "Difference": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "estimate",
+     "se",
+     "low",
+     "high",
+     "level",
+     "n",
+     "df"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(estimate: float, se: float, low: float, high: float, level: float, n: int, df: float) -> None"
+   },
+   "Estimate": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "estimand",
+     "estimate",
+     "se",
+     "low",
+     "high",
+     "level",
+     "n",
+     "received",
+     "overlap",
+     "population",
+     "nuisance_digest"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(estimand: str, estimate: float, se: float, low: float, high: float, level: float, n: int, received: int, overlap: dict[str, typing.Any], population: str, nuisance_digest: str) -> None"
+   },
+   "Nuisances": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "design",
+     "scaler",
+     "propensity",
+     "control",
+     "treated",
+     "learner",
+     "digest"
+    ],
+    "methods": {
+     "predict": "method (self, frame: pandas.DataFrame) -> tuple[numpy.ndarray, ...]"
+    },
+    "signature": "(design: scmle.causal.identification.aipw.Design, scaler: sklearn.preprocessing._data.StandardScaler, propensity: Any, control: Any, treated: Any, learner: str, digest: str) -> None"
+   }
+  },
+  "constants": {
+   "CLIP": 1e-06,
+   "LEARNERS": [
+    "linear",
+    "boosted"
+   ],
+   "MIN_ARM": 10,
+   "MIN_SCORED_ARM_ROWS": 2,
+   "OVERLAP_EPS": 0.05,
+   "OVERLAP_SHARE": 0.05
+  },
+  "functions": {
+   "binary": "(values: pandas.Series, name: str) -> numpy.ndarray",
+   "contrast": "(frame: pandas.DataFrame, treatment: str, outcome: str, level: float = 0.95) -> scmle.causal.identification.aipw.Difference",
+   "estimate": "(nuisances: scmle.causal.identification.aipw.Nuisances, frame: pandas.DataFrame, treatment: str, outcome: str, estimand: str = 'ATE', level: float = 0.95, trim: float = 0.0, min_share: float = 0.5) -> scmle.causal.identification.aipw.Estimate",
+   "imbalance": "(matrix: numpy.ndarray, t: numpy.ndarray, e: numpy.ndarray) -> numpy.ndarray",
+   "kish": "(weights: numpy.ndarray) -> float",
+   "prefit": "(frame: pandas.DataFrame, covariates: tuple[str, ...], treatment: str, outcome: str, seed: int = 0, learner: str = 'linear') -> scmle.causal.identification.aipw.Nuisances",
+   "propensities": "(e: numpy.ndarray, t: numpy.ndarray, matrix: numpy.ndarray | None = None, eps: float = 0.05) -> dict[str, typing.Any]",
+   "scores": "(estimand: str, t: numpy.ndarray, y: numpy.ndarray, e: numpy.ndarray, m0: numpy.ndarray, m1: numpy.ndarray) -> tuple[float, numpy.ndarray]",
+   "spawn": "(learner: str, seed: int) -> tuple[typing.Any, typing.Any]"
+  }
+ },
+ "scmle.causal.identification.attest": {
+  "all": null,
+  "classes": {
+   "Applied": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "accepted",
+     "records",
+     "rejected",
+     "evaluated"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(accepted: collections.abc.Mapping[str, str], records: tuple[scmle.causal.identification.attest.Attestation, ...], rejected: collections.abc.Mapping[str, str], evaluated: str) -> None"
+   },
+   "Attestation": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "assumption",
+     "attestor",
+     "statement",
+     "evidence",
+     "date",
+     "expires",
+     "scope",
+     "signature"
+    ],
+    "methods": {
+     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "payload": "method (self) -> dict[str, typing.Any]",
+     "signed": "method (self, key: str | bytes) -> Self",
+     "to_dict": "method (self) -> dict[str, typing.Any]",
+     "verify": "method (self, key: str | bytes | None) -> bool"
+    },
+    "signature": "(assumption: str, attestor: str, statement: str, evidence: str, date: str, expires: str, scope: str, signature: str = '') -> None"
+   }
+  },
+  "constants": {
+   "FORMAT_VERSION": 1
+  },
+  "functions": {
+   "apply": "(attestors: collections.abc.Sequence[scmle.assurance.charter.causal.Attestor], given: collections.abc.Sequence[scmle.causal.identification.attest.Attestation], needed: collections.abc.Sequence[str], scope: str, today: str, key: str | bytes | None) -> scmle.causal.identification.attest.Applied",
+   "load": "(path: str | pathlib.Path) -> tuple[scmle.causal.identification.attest.Attestation, ...]"
+  }
+ },
+ "scmle.causal.identification.battery": {
+  "all": null,
+  "classes": {
+   "Battery": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "alpha",
+     "tests",
+     "rejected",
+     "passed",
+     "ran"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(alpha: float, tests: tuple[scmle.causal.identification.battery.Test, ...], rejected: tuple[str, ...], passed: bool, ran: bool) -> None"
+   },
+   "Replication": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "strata",
+     "sign",
+     "agreeing",
+     "q",
+     "heterogeneity",
+     "alpha",
+     "passed"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(strata: dict[str, tuple[float, float]], sign: int, agreeing: bool, q: float, heterogeneity: float, alpha: float, passed: bool) -> None"
+   },
+   "Test": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "name",
+     "kind",
+     "p_value",
+     "estimate",
+     "se"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(name: str, kind: str, p_value: float, estimate: float | None = None, se: float | None = None) -> None"
+   }
+  },
+  "constants": {
+   "MIN_STRATA": 2
+  },
+  "functions": {
+   "correct": "(tests: list[scmle.causal.identification.battery.Test], alpha: float) -> scmle.causal.identification.battery.Battery",
+   "replicate": "(strata: dict[str, tuple[float, float]], pooled: float, alpha: float = 0.05) -> scmle.causal.identification.battery.Replication",
+   "wald": "(name: str, kind: str, estimate: float, se: float, df: float = inf) -> scmle.causal.identification.battery.Test"
+  }
+ },
+ "scmle.causal.identification.certified": {
+  "all": null,
+  "classes": {
+   "Gate": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "status",
+     "reason",
+     "rows"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(status: str, reason: str, rows: int | None = None) -> None"
+   }
+  },
+  "constants": {
+   "DESCRIPTIVE": "descriptive",
+   "GATING": "gating",
+   "NOT_MEASURED": [
+    "battery_iv",
+    "battery_synth"
+   ],
+   "SUBGROUP_GATE": "subgroup_holm"
+  },
+  "functions": {
+   "certificated": "(path: pathlib.Path | None = None) -> set[str]",
+   "checksum": "() -> dict[str, str]",
+   "fingerprint": "(report: Any) -> str",
+   "gate": "(report: Any, path: pathlib.Path | None = None) -> scmle.causal.identification.certified.Gate"
+  }
+ },
+ "scmle.causal.identification.did": {
+  "all": null,
+  "classes": {
+   "Estimate": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "estimate",
+     "se",
+     "low",
+     "high",
+     "level",
+     "groups",
+     "untreated",
+     "events",
+     "coefficients",
+     "ses",
+     "covariance",
+     "pretrend",
+     "drift",
+     "horizon",
+     "blocks"
+    ],
+    "methods": {
+     "breakdown": "method (self) -> float | None",
+     "joint": "method (self, truth: collections.abc.Sequence[float], events: collections.abc.Sequence[int]) -> float | None",
+     "sensitivity": "method (self, m: float) -> tuple[float, float]",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(estimate: float, se: float, low: float, high: float, level: float, groups: dict[str, int], untreated: int, events: tuple[int, ...], coefficients: tuple[float, ...], ses: tuple[float, ...], covariance: tuple[tuple[float, ...], ...], pretrend: float | None, drift: float | None, horizon: float, blocks: tuple[tuple[float, tuple[tuple[float, ...], ...]], ...]) -> None"
+   },
+   "Joint": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "blocks"
+    ],
+    "methods": {
+     "build": "classmethod (cls, events: collections.abc.Sequence[int], groups: collections.abc.Sequence[typing.Any], sizes: collections.abc.Mapping[typing.Any, int], treated: collections.abc.Mapping[int, collections.abc.Mapping[typing.Any, numpy.ndarray]], control: collections.abc.Mapping[int, numpy.ndarray]) -> 'Joint'",
+     "covariance": "method (self) -> numpy.ndarray",
+     "dof": "method (self, rows: collections.abc.Sequence[int]) -> float",
+     "test": "method (self, gap: collections.abc.Sequence[float], rows: collections.abc.Sequence[int]) -> float | None"
+    },
+    "signature": "(blocks: tuple[tuple[float, tuple[tuple[float, ...], ...]], ...]) -> None"
+   }
+  },
+  "constants": {
+   "MIN_NEVER_TREATED": 2,
+   "MIN_PERIODS": 3
+  },
+  "functions": {
+   "aggregate": "(y: numpy.ndarray, index: collections.abc.Mapping[typing.Any, int], post_cells: collections.abc.Sequence[tuple[typing.Any, int]], weights: numpy.ndarray, members: collections.abc.Mapping[typing.Any, numpy.ndarray], sizes: collections.abc.Mapping[typing.Any, int], never: numpy.ndarray) -> tuple[float, float]",
+   "arms": "(y: numpy.ndarray, index: collections.abc.Mapping[typing.Any, int], n_periods: int, groups: collections.abc.Sequence[typing.Any], sizes: collections.abc.Mapping[typing.Any, int], members: collections.abc.Mapping[typing.Any, numpy.ndarray], never: numpy.ndarray, events: collections.abc.Sequence[int]) -> tuple[dict[int, dict[typing.Any, numpy.ndarray]], dict[int, numpy.ndarray]]",
+   "cohorts": "(frame: pandas.DataFrame, wide: pandas.DataFrame, unit: str, adoption: str, index: dict[typing.Any, int]) -> tuple[pandas.Series, numpy.ndarray, list[typing.Any]]",
+   "estimate": "(frame: pandas.DataFrame, unit: str, time: str, adoption: str, outcome: str, level: float = 0.95) -> scmle.causal.identification.did.Estimate",
+   "pretest": "(events: collections.abc.Sequence[int], coefficients: collections.abc.Sequence[float], joint: scmle.causal.identification.did.Joint) -> float | None",
+   "pretrend": "(events: collections.abc.Sequence[int], coefficients: collections.abc.Sequence[float]) -> float | None",
+   "study": "(y: numpy.ndarray, index: dict[typing.Any, int], groups: list[typing.Any], cells: tuple[dict[typing.Any, int], dict[typing.Any, numpy.ndarray], numpy.ndarray]) -> tuple[list[int], list[float], scmle.causal.identification.did.Joint]",
+   "widen": "(frame: pandas.DataFrame, unit: str, time: str, outcome: str) -> pandas.DataFrame"
+  }
+ },
+ "scmle.causal.identification.iv": {
+  "all": null,
+  "classes": {
+   "Estimate": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "estimate",
+     "se",
+     "wald_low",
+     "wald_high",
+     "stage",
+     "fstat",
+     "weak",
+     "ar_kind",
+     "ar_low",
+     "ar_high",
+     "low",
+     "high",
+     "headline",
+     "level",
+     "n"
+    ],
+    "methods": {
+     "excludes": "method (self, value: float) -> bool",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(estimate: float, se: float, wald_low: float, wald_high: float, stage: float, fstat: float, weak: bool, ar_kind: str, ar_low: float, ar_high: float, low: float, high: float, headline: str, level: float, n: int) -> None"
+   }
+  },
+  "constants": {
+   "FIRST_STAGE_TOLERANCE": 1e-12,
+   "F_THRESHOLD": 10.0
+  },
+  "functions": {
+   "anderson_rubin": "(z: numpy.ndarray, y: numpy.ndarray, d: numpy.ndarray, level: float) -> tuple[str, float, float]",
+   "estimate": "(frame: pandas.DataFrame, treatment: str, outcome: str, instrument: str, controls: tuple[str, ...] = (), level: float = 0.95) -> scmle.causal.identification.iv.Estimate",
+   "exclude": "(result: scmle.causal.identification.iv.Estimate, direct_effect: float) -> float",
+   "residualise": "(columns: list[numpy.ndarray], controls: numpy.ndarray) -> list[numpy.ndarray]"
+  }
+ },
+ "scmle.causal.identification.overid": {
+  "all": null,
+  "classes": {},
+  "constants": {
+   "MIN_INSTRUMENTS": 2,
+   "NOTE": "a rejection means some instrument is invalid or the instruments identify different effects, not which one; a pass does not show validity, and weak instruments give the tests little power"
+  },
+  "functions": {
+   "abstain": "(name: str, count: int) -> dict[str, typing.Any]",
+   "estimate": "(y: NDArray[numpy.float64], d: NDArray[numpy.float64], z: NDArray[numpy.float64]) -> float",
+   "hansen": "(y: ArrayLike, d: ArrayLike, instruments: ArrayLike, controls: ArrayLike | None = None) -> dict[str, typing.Any]",
+   "prepare": "(y: ArrayLike, d: ArrayLike, instruments: ArrayLike, controls: ArrayLike | None) -> tuple[NDArray[numpy.float64], NDArray[numpy.float64], NDArray[numpy.float64]]",
+   "result": "(name: str, statistic: float, count: int, rows: int) -> dict[str, typing.Any]",
+   "sargan": "(y: ArrayLike, d: ArrayLike, instruments: ArrayLike, controls: ArrayLike | None = None) -> dict[str, typing.Any]"
+  }
+ },
+ "scmle.causal.identification.rd": {
+  "all": null,
+  "classes": {
+   "Estimate": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "estimate",
+     "corrected",
+     "se",
+     "low",
+     "high",
+     "level",
+     "bandwidth",
+     "n_left",
+     "n_right",
+     "density",
+     "placebos",
+     "balance",
+     "sensitivity"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(estimate: float, corrected: float, se: float, low: float, high: float, level: float, bandwidth: float, n_left: int, n_right: int, density: float, placebos: dict[str, dict[str, float]], balance: dict[str, dict[str, float]], sensitivity: dict[str, dict[str, float]]) -> None"
+   },
+   "Fit": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "intercept",
+     "variance",
+     "n",
+     "dof"
+    ],
+    "methods": {},
+    "signature": "(intercept: float, variance: float, n: int, dof: float) -> None"
+   }
+  },
+  "constants": {
+   "CV_POINTS": 40,
+   "GRID": [
+    0.1,
+    0.15,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.75,
+    1.0
+   ],
+   "MIN_CV_ERRORS": 5,
+   "MIN_FAR_ROWS": 3,
+   "MIN_NEAR_ROWS": 3,
+   "MIN_SIDE": 15,
+   "SENSITIVITY_MULTIPLES": [
+    0.5,
+    0.75,
+    1.25,
+    1.5
+   ]
+  },
+  "functions": {
+   "choose": "(x: numpy.ndarray, y: numpy.ndarray, left: numpy.ndarray, cutoff: float, bandwidth: float | None) -> float",
+   "crossvalidate": "(x: numpy.ndarray, y: numpy.ndarray) -> float",
+   "discontinuity": "(x: numpy.ndarray, y: numpy.ndarray, cutoff: float, h: float, level: float) -> dict[str, float] | None",
+   "estimate": "(frame: pandas.DataFrame, running: str, outcome: str, cutoff: float, level: float = 0.95, bandwidth: float | None = None, covariates: tuple[str, ...] = ()) -> scmle.causal.identification.rd.Estimate",
+   "falsify": "(frame: pandas.DataFrame, rows: tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray], cutoff: float, h: float, level: float, covariates: tuple[str, ...]) -> tuple[dict[str, dict[str, float]], dict[str, dict[str, float]], dict[str, dict[str, float]]]",
+   "polyfit": "(x: numpy.ndarray, y: numpy.ndarray, h: float, order: int) -> scmle.causal.identification.rd.Fit | None"
+  }
+ },
+ "scmle.causal.identification.run": {
+  "all": [
+   "ADAPTERS",
+   "BATTERY_GATES",
+   "Backdoor",
+   "DESIGN_GATES",
+   "DOCUMENTS",
+   "Differences",
+   "Discontinuity",
+   "Est",
+   "Estimator",
+   "Experiment",
+   "INTERVAL_GATES",
+   "Instrument",
+   "LIMITS",
+   "MIN_STRATUM_ROWS",
+   "NOT_ESTIMATED",
+   "Outcome",
+   "SENSITIVITY_GATES",
+   "Synth",
+   "alphas",
+   "arbitrate",
+   "assemble",
+   "caveats",
+   "certify",
+   "diagnose",
+   "digest",
+   "estimate",
+   "fragility",
+   "identify",
+   "prerequisites",
+   "refuse",
+   "replication",
+   "stratify",
+   "waldify"
+  ],
+  "classes": {},
+  "constants": {
+   "DOCUMENTS": [
+    "identification_plan.json",
+    "identification_report.json",
+    "falsification_report.json",
+    "sensitivity_report.json",
+    "causal_claims.json"
+   ],
+   "LIMITS": "confirmed means: under the attested assumptions the interval has its measured coverage and the battery would have flagged a violation of the certified size; it does not say the assumptions are true, and a confounder the negative controls do not share passes undetected",
+   "MIN_STRATUM_ROWS": 50,
+   "NOT_ESTIMATED": "no estimate was computed on the confirmation set: it was not available to the run, or the claim could not be registered, so the claim is unverified. `identify` computes the estimate on the single opening of C when the ledger hands it the released rows (`scmle.causal.claim`)."
+  },
+  "functions": {}
+ },
+ "scmle.causal.identification.run.adjustment": {
+  "all": null,
+  "classes": {
+   "Backdoor": {
+    "bases": [
+     "Estimator"
+    ],
+    "methods": {
+     "controls": "method (self, c: pandas.DataFrame, level: float) -> list[scmle.causal.identification.battery.Test]",
+     "estimate": "method (self, c: pandas.DataFrame, level: float) -> scmle.causal.identification.run.estimator.Est",
+     "prepare": "method (self) -> None",
+     "reckon": "method (self, c: pandas.DataFrame, level: float, outcome: str | None = None) -> scmle.causal.identification.run.estimator.Est",
+     "sensitivity": "method (self, c: pandas.DataFrame, level: float) -> dict[str, typing.Any]"
+    },
+    "signature": "(*args: Any) -> None"
+   },
+   "Experiment": {
+    "bases": [
+     "Estimator"
+    ],
+    "methods": {
+     "controls": "method (self, c: pandas.DataFrame, level: float) -> list[scmle.causal.identification.battery.Test]",
+     "estimate": "method (self, c: pandas.DataFrame, level: float) -> scmle.causal.identification.run.estimator.Est",
+     "reckon": "method (self, c: pandas.DataFrame, level: float, outcome: str | None = None) -> scmle.causal.identification.run.estimator.Est",
+     "sensitivity": "method (self, c: pandas.DataFrame, level: float) -> dict[str, typing.Any]"
+    },
+    "signature": "(spec: scmle.assurance.charter.causal.Question, x: pandas.DataFrame, seed: int, learner: str, falsify: float) -> None"
+   }
+  },
+  "constants": {
+   "TYPE_CHECKING": false
+  },
+  "functions": {}
+ },
+ "scmle.causal.identification.run.analysis": {
+  "all": null,
+  "classes": {
+   "Trial": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "plan",
+     "spec",
+     "strategy",
+     "adapter",
+     "primary",
+     "level",
+     "alpha",
+     "falsify"
+    ],
+    "methods": {},
+    "signature": "(plan: scmle.causal.identification.select.Plan, spec: scmle.assurance.charter.causal.Question, strategy: str, adapter: scmle.causal.identification.run.estimator.Estimator, primary: scmle.causal.identification.run.estimator.Est, level: float, alpha: float, falsify: float) -> None"
+   }
+  },
+  "constants": {
+   "NOT_ESTIMATED": "no estimate was computed on the confirmation set: it was not available to the run, or the claim could not be registered, so the claim is unverified. `identify` computes the estimate on the single opening of C when the ledger hands it the released rows (`scmle.causal.claim`)."
+  },
+  "functions": {
+   "alphas": "(error_budget: scmle.assurance.ledger.budget.Alpha) -> tuple[float, float]",
+   "caveats": "(spec: scmle.assurance.charter.causal.Question, strategy: str, *, checked: bool) -> list[str]",
+   "chronicle": "(trial: scmle.causal.identification.run.analysis.Trial, notes: list[str], dag_checks: collections.abc.Mapping[str, Any] | None, subgroup_found: collections.abc.Mapping[str, Any] | None) -> dict[str, typing.Any]",
+   "confirm": "(trial: scmle.causal.identification.run.analysis.Trial, c: pandas.DataFrame, attestors: collections.abc.Mapping[str, str] | None, certified: tuple[str, ...], named: tuple[str, ...] | None, dag_checks: collections.abc.Mapping[str, Any] | None, attestation_report: collections.abc.Mapping[str, Any] | None) -> scmle.causal.identification.run.documents.Outcome",
+   "design": "(plan: scmle.causal.identification.select.Plan, spec: scmle.assurance.charter.causal.Question, strategy: str, x: pandas.DataFrame, seed: int, learner: str, alpha_falsify: float, dag_checks: collections.abc.Mapping[str, Any] | None) -> scmle.causal.identification.run.estimator.Estimator | scmle.causal.identification.run.documents.Outcome",
+   "diagnose": "(spec: scmle.assurance.charter.causal.Question, x: pandas.DataFrame, error_budget: scmle.assurance.ledger.budget.Alpha, dag: scmle.assurance.admissibility.dag.Dag | None = None, seed: int = 0, learner: str = 'linear', dag_checks: collections.abc.Mapping[str, Any] | None = None) -> scmle.causal.identification.run.documents.Outcome",
+   "falsify": "(trial: scmle.causal.identification.run.analysis.Trial, c: pandas.DataFrame) -> tuple[scmle.causal.identification.battery.Battery, collections.abc.Mapping[str, typing.Any], list[str]]",
+   "fragility": "(adapter: scmle.causal.identification.run.estimator.Estimator, c: pandas.DataFrame, level: float) -> dict[str, typing.Any]",
+   "grade": "(trial: scmle.causal.identification.run.analysis.Trial, report_battery: scmle.causal.identification.battery.Battery, rep: collections.abc.Mapping[str, typing.Any], sens: collections.abc.Mapping[str, typing.Any], attestors: collections.abc.Mapping[str, str] | None, certified: tuple[str, ...]) -> tuple[scmle.causal.identification.tier.Assignment, tuple[str, ...], bool]",
+   "identify": "(spec: scmle.assurance.charter.causal.Question, x: pandas.DataFrame, c: pandas.DataFrame, error_budget: scmle.assurance.ledger.budget.Alpha, attestors: collections.abc.Mapping[str, str] | None = None, dag: scmle.assurance.admissibility.dag.Dag | None = None, seed: int = 0, learner: str = 'linear', certified: tuple[str, ...] | None = None, dag_checks: collections.abc.Mapping[str, Any] | None = None, attestation_report: collections.abc.Mapping[str, Any] | None = None) -> scmle.causal.identification.run.documents.Outcome"
+  }
+ },
+ "scmle.causal.identification.run.documents": {
+  "all": null,
+  "classes": {
+   "Outcome": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "documents",
+     "decision",
+     "hashes"
+    ],
+    "methods": {},
+    "signature": "(documents: dict[str, dict[str, typing.Any]], decision: scmle.causal.identification.tier.Assignment, hashes: dict[str, str]) -> None"
+   }
+  },
+  "constants": {
+   "DOCUMENTS": [
+    "identification_plan.json",
+    "identification_report.json",
+    "falsification_report.json",
+    "sensitivity_report.json",
+    "causal_claims.json"
+   ],
+   "LIMITS": "confirmed means: under the attested assumptions the interval has its measured coverage and the battery would have flagged a violation of the certified size; it does not say the assumptions are true, and a confounder the negative controls do not share passes undetected"
+  },
+  "functions": {
+   "arbitrate": "(spec: scmle.assurance.charter.causal.Question) -> dict[str, typing.Any]",
+   "assemble": "(plan: scmle.causal.identification.select.Plan, spec: scmle.assurance.charter.causal.Question, report: dict[str, typing.Any], falsification: dict[str, typing.Any], sens: dict[str, typing.Any], decision: scmle.causal.identification.tier.Assignment, strategy: str, needed: tuple[str, ...], attestors: collections.abc.Mapping[str, str] | None = None, certified: tuple[str, ...] = (), subgroups: collections.abc.Mapping[str, Any] | None = None, attestation_report: collections.abc.Mapping[str, Any] | None = None) -> scmle.causal.identification.run.documents.Outcome",
+   "digest": "(document: collections.abc.Mapping[str, typing.Any]) -> str",
+   "prerequisites": "(strategy: str, spec: scmle.assurance.charter.causal.Question) -> tuple[str, ...]",
+   "refuse": "(plan: scmle.causal.identification.select.Plan, spec: scmle.assurance.charter.causal.Question, reason: str | None = None, dag_checks: collections.abc.Mapping[str, Any] | None = None) -> scmle.causal.identification.run.documents.Outcome"
+  }
+ },
+ "scmle.causal.identification.run.estimator": {
+  "all": null,
+  "classes": {
+   "Est": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "estimate",
+     "se",
+     "low",
+     "high",
+     "n",
+     "detail",
+     "df"
+    ],
+    "methods": {
+     "conclusive": "method (self) -> bool"
+    },
+    "signature": "(estimate: float, se: float, low: float, high: float, n: int, detail: collections.abc.Mapping[str, typing.Any] = <factory>, df: float = inf) -> None"
+   },
+   "Estimator": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "controls": "method (self, c: pandas.DataFrame, level: float) -> list[scmle.causal.identification.battery.Test]",
+     "estimate": "method (self, c: pandas.DataFrame, level: float) -> scmle.causal.identification.run.estimator.Est",
+     "prepare": "method (self) -> None",
+     "reckon": "method (self, c: pandas.DataFrame, level: float, outcome: str | None = None) -> scmle.causal.identification.run.estimator.Est",
+     "sensitivity": "method (self, c: pandas.DataFrame, level: float) -> dict[str, typing.Any]"
+    },
+    "signature": "(spec: scmle.assurance.charter.causal.Question, x: pandas.DataFrame, seed: int, learner: str, falsify: float) -> None"
+   }
+  },
+  "constants": {},
+  "functions": {
+   "waldify": "(est: scmle.causal.identification.run.estimator.Est, name: str, kind: str) -> scmle.causal.identification.battery.Test | None"
+  }
+ },
+ "scmle.causal.identification.run.exogeneity": {
+  "all": null,
+  "classes": {
+   "Discontinuity": {
+    "bases": [
+     "Estimator"
+    ],
+    "methods": {
+     "controls": "method (self, c: pandas.DataFrame, level: float) -> list[scmle.causal.identification.battery.Test]",
+     "estimate": "method (self, c: pandas.DataFrame, level: float) -> scmle.causal.identification.run.estimator.Est",
+     "fit": "method (self, c: pandas.DataFrame, level: float, outcome: str | None = None, covariates: tuple[str, ...] = ()) -> scmle.causal.identification.rd.Estimate",
+     "prepare": "method (self) -> None",
+     "pretreatment": "method (self) -> tuple[str, ...]",
+     "reckon": "method (self, c: pandas.DataFrame, level: float, outcome: str | None = None) -> scmle.causal.identification.run.estimator.Est",
+     "sensitivity": "method (self, c: pandas.DataFrame, level: float) -> dict[str, typing.Any]"
+    },
+    "signature": "(*args: Any) -> None"
+   },
+   "Instrument": {
+    "bases": [
+     "Estimator"
+    ],
+    "methods": {
+     "controls": "method (self, c: pandas.DataFrame, level: float) -> list[scmle.causal.identification.battery.Test]",
+     "covariates": "method (self) -> tuple[str, ...]",
+     "estimate": "method (self, c: pandas.DataFrame, level: float) -> scmle.causal.identification.run.estimator.Est",
+     "fit": "method (self, frame: pandas.DataFrame, level: float, outcome: str | None = None) -> scmle.causal.identification.iv.Estimate",
+     "prepare": "method (self) -> None",
+     "reckon": "method (self, c: pandas.DataFrame, level: float, outcome: str | None = None) -> scmle.causal.identification.run.estimator.Est"
+    },
+    "signature": "(spec: scmle.assurance.charter.causal.Question, x: pandas.DataFrame, seed: int, learner: str, falsify: float) -> None"
+   }
+  },
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.causal.identification.run.panel": {
+  "all": null,
+  "classes": {
+   "Differences": {
+    "bases": [
+     "Estimator"
+    ],
+    "methods": {
+     "columns": "method (self) -> tuple[str, str, str]",
+     "controls": "method (self, c: pandas.DataFrame, level: float) -> list[scmle.causal.identification.battery.Test]",
+     "estimate": "method (self, c: pandas.DataFrame, level: float) -> scmle.causal.identification.run.estimator.Est",
+     "fit": "method (self, c: pandas.DataFrame, level: float, outcome: str | None = None) -> scmle.causal.identification.did.Estimate",
+     "prepare": "method (self) -> None",
+     "reckon": "method (self, c: pandas.DataFrame, level: float, outcome: str | None = None) -> scmle.causal.identification.run.estimator.Est",
+     "sensitivity": "method (self, c: pandas.DataFrame, level: float) -> dict[str, typing.Any]"
+    },
+    "signature": "(spec: scmle.assurance.charter.causal.Question, x: pandas.DataFrame, seed: int, learner: str, falsify: float) -> None"
+   },
+   "Synth": {
+    "bases": [
+     "Estimator"
+    ],
+    "methods": {
+     "estimate": "method (self, c: pandas.DataFrame, level: float) -> scmle.causal.identification.run.estimator.Est",
+     "reckon": "method (self, c: pandas.DataFrame, level: float, outcome: str | None = None) -> scmle.causal.identification.run.estimator.Est"
+    },
+    "signature": "(*args: Any) -> None"
+   }
+  },
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.causal.identification.run.strata": {
+  "all": null,
+  "classes": {},
+  "constants": {
+   "MIN_STRATUM_ROWS": 50
+  },
+  "functions": {
+   "certify": "(found: dict[str, typing.Any], named: tuple[str, ...] | None) -> None",
+   "estimate": "(adapter: scmle.causal.identification.run.estimator.Estimator, spec: scmle.assurance.charter.causal.Question, c: pandas.DataFrame, level: float, named: tuple[str, ...] | None) -> dict[str, Any] | None",
+   "examine": "(adapter: scmle.causal.identification.run.estimator.Estimator, c: pandas.DataFrame, level: float, column: str, value: str) -> dict[str, typing.Any]",
+   "replication": "(adapter: scmle.causal.identification.run.estimator.Estimator, c: pandas.DataFrame, level: float, pooled: float, alpha: float) -> dict[str, typing.Any]",
+   "stratify": "(adapter: scmle.causal.identification.run.estimator.Estimator, c: pandas.DataFrame, level: float, subgroups: tuple[scmle.assurance.charter.causal.Subgroup, ...]) -> dict[str, typing.Any]"
+  }
+ },
+ "scmle.causal.identification.select": {
+  "all": null,
+  "classes": {
+   "Method": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "name",
+     "estimands",
+     "assumptions",
+     "design",
+     "family"
+    ],
+    "methods": {},
+    "signature": "(name: str, estimands: tuple[str, ...], assumptions: tuple[str, ...], design: tuple[str, ...], family: str) -> None"
+   },
+   "Plan": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "status",
+     "primary",
+     "multiverse",
+     "verdicts",
+     "order",
+     "chartered"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]",
+     "verdict": "method (self, name: str) -> scmle.causal.identification.select.Verdict"
+    },
+    "signature": "(status: str, primary: str | None, multiverse: tuple[str, ...], verdicts: tuple[scmle.causal.identification.select.Verdict, ...], order: tuple[str, ...], chartered: bool) -> None"
+   },
+   "Verdict": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "strategy",
+     "eligible",
+     "assumptions",
+     "design",
+     "reasons",
+     "checked"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(strategy: str, eligible: bool, assumptions: tuple[str, ...] = (), design: tuple[str, ...] = (), reasons: tuple[str, ...] = (), checked: bool = False) -> None"
+   }
+  },
+  "constants": {
+   "ASSOCIATIONAL": "any summary printed next to this report is associational, not causal",
+   "IDENTIFIED": "identified",
+   "NOT_IDENTIFIED": "not_identified"
+  },
+  "functions": {
+   "judge": "(strategy: scmle.causal.identification.select.Method, spec: scmle.assurance.charter.causal.Question, dag: scmle.assurance.admissibility.dag.Dag | None) -> scmle.causal.identification.select.Verdict",
+   "refusal": "(plan: scmle.causal.identification.select.Plan, spec: scmle.assurance.charter.causal.Question) -> collections.abc.Mapping[str, typing.Any]",
+   "select": "(spec: scmle.assurance.charter.causal.Question, dag: scmle.assurance.admissibility.dag.Dag | None = None) -> scmle.causal.identification.select.Plan",
+   "verify": "(spec: scmle.assurance.charter.causal.Question, dag: scmle.assurance.admissibility.dag.Dag | None) -> tuple[list[str], bool]"
+  }
+ },
+ "scmle.causal.identification.sensitivity": {
+  "all": null,
+  "classes": {
+   "Regression": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "estimate",
+     "se",
+     "dof",
+     "t",
+     "r2yd",
+     "benchmarks"
+    ],
+    "methods": {},
+    "signature": "(estimate: float, se: float, dof: int, t: float, r2yd: float, benchmarks: dict[str, tuple[float, float]]) -> None"
+   },
+   "Sensitivity": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "estimate",
+     "rv",
+     "rvalpha",
+     "benchmark",
+     "r2yz",
+     "r2dz",
+     "bias",
+     "low",
+     "high",
+     "holds",
+     "covariate"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(estimate: float, rv: float, rvalpha: float, benchmark: str, r2yz: float, r2dz: float, bias: float, low: float, high: float, holds: bool, covariate: str | None) -> None"
+   }
+  },
+  "constants": {
+   "D_TO_RR": 0.91,
+   "INFEASIBLE": 0.999,
+   "MIN_RESIDUAL_DOF": 3
+  },
+  "functions": {
+   "assess": "(frame: pandas.DataFrame, treatment: str, outcome: str, covariates: tuple[str, ...], benchmark: str = 'strongest_observed', strength: float = 1.0, level: float = 0.95) -> scmle.causal.identification.sensitivity.Sensitivity",
+   "calibrate": "(r2dxj: float, r2yxj: float, kd: float, ky: float) -> tuple[float, float]",
+   "ceiling": "(fit: scmle.causal.identification.sensitivity.Regression, r2yz: float, r2dz: float) -> float",
+   "convert": "(d: float) -> float",
+   "evalue": "(rr: float) -> float",
+   "evalues": "(estimate: float, low: float, high: float) -> dict[str, float]",
+   "regress": "(frame: pandas.DataFrame, treatment: str, outcome: str, covariates: tuple[str, ...]) -> scmle.causal.identification.sensitivity.Regression",
+   "robustify": "(fit: scmle.causal.identification.sensitivity.Regression, r2yz: float, r2dz: float, level: float = 0.95) -> tuple[float, float]",
+   "rsquared": "(t: float, dof: int) -> float",
+   "rvalue": "(t: float, dof: int, q: float = 1.0, alpha: float | None = None) -> float"
+  }
+ },
+ "scmle.causal.identification.synth": {
+  "all": null,
+  "classes": {
+   "Estimate": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "effect",
+     "gaps",
+     "weights",
+     "pre_rmspe",
+     "post_rmspe",
+     "ratio",
+     "p_value",
+     "donors",
+     "floor",
+     "placebos",
+     "alpha"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(effect: float, gaps: tuple[float, ...], weights: dict[str, float], pre_rmspe: float, post_rmspe: float, ratio: float, p_value: float, donors: int, floor: float, placebos: dict[str, float], alpha: float) -> None"
+   }
+  },
+  "constants": {
+   "MIN_DONOR_WEIGHT": 1e-06,
+   "MIN_PRE_PERIODS": 2
+  },
+  "functions": {
+   "estimate": "(frame: pandas.DataFrame, unit: str, time: str, outcome: str, treated_unit: Any, first_treated: Any, alpha: float = 0.05) -> scmle.causal.identification.synth.Estimate",
+   "gauge": "(pre: numpy.ndarray, post: numpy.ndarray, treated: int, pool: list[int]) -> tuple[float, float, float, numpy.ndarray, numpy.ndarray]",
+   "quorum": "(alpha: float) -> int",
+   "weigh": "(target: numpy.ndarray, donors: numpy.ndarray) -> numpy.ndarray",
+   "widen": "(frame: pandas.DataFrame, unit: str, time: str, outcome: str, treated_unit: Any) -> pandas.DataFrame"
+  }
+ },
+ "scmle.causal.identification.tier": {
+  "all": null,
+  "classes": {
+   "Assignment": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "tier",
+     "status",
+     "conditions",
+     "reasons",
+     "action"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(tier: scmle.contracts.qualification.Tier | None, status: str, conditions: dict[str, bool], reasons: tuple[str, ...], action: str) -> None"
+   },
+   "Inputs": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "identified",
+     "needed",
+     "attestors",
+     "confirmatory",
+     "sound",
+     "gates",
+     "interval",
+     "ran",
+     "passed",
+     "negative",
+     "gate",
+     "replicated",
+     "holds",
+     "sensitivity",
+     "unit",
+     "instrument",
+     "certified",
+     "checked"
+    ],
+    "methods": {},
+    "signature": "(identified: bool, needed: tuple[str, ...], attestors: collections.abc.Mapping[str, str], confirmatory: bool, sound: bool, gates: tuple[str, ...], interval: str, ran: bool, passed: bool, negative: bool, gate: str, replicated: bool | None, holds: bool | None, sensitivity: str | None, unit: bool, instrument: bool, certified: collections.abc.Collection[str], checked: bool = True) -> None"
+   }
+  },
+  "constants": {
+   "CONDITIONS": [
+    "estimated_on_c",
+    "design_diagnostics",
+    "falsification_battery",
+    "replication",
+    "sensitivity"
+   ],
+   "NOT_IDENTIFIED": "not_identified"
+  },
+  "functions": {
+   "assess": "(facts: scmle.causal.identification.tier.Inputs, certified: collections.abc.Collection[str]) -> dict[str, bool]",
+   "decide": "(facts: scmle.causal.identification.tier.Inputs) -> scmle.causal.identification.tier.Assignment",
+   "diagnose": "(facts: scmle.causal.identification.tier.Inputs, conditions: collections.abc.Mapping[str, bool], certified: collections.abc.Collection[str]) -> list[str]",
+   "shortfalls": "(facts: scmle.causal.identification.tier.Inputs, conditions: collections.abc.Mapping[str, bool], certified: collections.abc.Collection[str]) -> list[str]"
+  }
+ }
+}

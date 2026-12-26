@@ -1,20 +1,9 @@
-"""Golden tests: serving configuration from the environment (deferred).
+"""Golden tests: serving configuration from the environment.
 
-`scmle/serving/` is under active change, so these tests are written but
-their expected files are not recorded yet; they skip until recorded.
+`scmle/serving/` reads the service settings, the linger and the drain.
 """
 
-import pathlib
 
-import pytest
-
-DATA = pathlib.Path(__file__).parent / "data"
-
-
-@pytest.mark.skipif(
-    not any(DATA.glob("serving.TestSettings.*")),
-    reason="deferred: scmle/serving/ is excluded from this recording",
-)
 class TestSettings:
     """`scmle.serving.runtime` reads its settings from the environment."""
 

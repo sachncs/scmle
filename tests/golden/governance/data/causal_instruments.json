@@ -1,0 +1,52 @@
+{
+ "abstain": {
+  "degrees_of_freedom": 0,
+  "instruments": 1,
+  "note": "one instrument is just identified: exclusion is not testable",
+  "p_value": null,
+  "statistic": null,
+  "status": "not_testable",
+  "test": "sargan"
+ },
+ "estimate": {
+  "class": "Estimate",
+  "fields": {
+   "ar_high": 1.6140977876,
+   "ar_kind": "bounded",
+   "ar_low": 1.2004963726,
+   "estimate": 1.4226846304,
+   "fstat": 138.10525369,
+   "headline": "wald",
+   "high": 1.62681242238,
+   "level": 0.95,
+   "low": 1.21855683841,
+   "n": 400,
+   "se": 0.104148746404,
+   "stage": 0.728566242125,
+   "wald_high": 1.62681242238,
+   "wald_low": 1.21855683841,
+   "weak": false
+  }
+ },
+ "exclude": 0.137255879038,
+ "hansen": {
+  "degrees_of_freedom": 1,
+  "instruments": 2,
+  "note": "a rejection means some instrument is invalid or the instruments identify different effects, not which one; a pass does not show validity, and weak instruments give the tests little power",
+  "p_value": 0.410668038797,
+  "rows": 400,
+  "statistic": 0.676865885401,
+  "status": "described",
+  "test": "hansen_j"
+ },
+ "sargan": {
+  "degrees_of_freedom": 1,
+  "instruments": 2,
+  "note": "a rejection means some instrument is invalid or the instruments identify different effects, not which one; a pass does not show validity, and weak instruments give the tests little power",
+  "p_value": 0.901265636695,
+  "rows": 400,
+  "statistic": 0.015391551756,
+  "status": "described",
+  "test": "sargan"
+ }
+}

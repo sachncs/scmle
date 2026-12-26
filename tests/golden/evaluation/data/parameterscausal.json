@@ -1,0 +1,1206 @@
+{
+ "aipw_ate": {
+  "covariance": [
+   [
+    0.0196857977948
+   ]
+  ],
+  "diagnostics": {
+   "control_rows": 73,
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 1.0,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 1,
+    "rank": 1,
+    "status": "identified"
+   },
+   "cross_fitting": {
+    "assignment_method": "not_applicable",
+    "fold_count": 1,
+    "limitations": [
+     "propensity and outcome nuisance uncertainty is not propagated",
+     "positivity is diagnosed but not proven",
+     "outcome nuisance models are separate ordinary least squares fits",
+     "this estimator is not Bayesian and does not support time-varying treatment effects",
+     "nuisance models are fitted on the same rows used for scoring"
+    ],
+    "status": "disabled"
+   },
+   "estimator_family": "causal_augmented_ipw",
+   "influence_function": {
+    "method": "centered_stacked_augmented_ipw_score",
+    "variance": 0.0196857977948,
+    "variance_method": "iid_centered_influence_function"
+   },
+   "iterations": 6,
+   "likelihood": "gaussian",
+   "method": "augmented_ipw",
+   "outcome_model_uncertainty": "propagated",
+   "outcome_models": {
+    "control_rank": 3,
+    "method": "separate_ordinary_least_squares",
+    "treated_rank": 3
+   },
+   "positivity": {
+    "clip_threshold": 0.02,
+    "clipped_max": 0.880463020375,
+    "clipped_min": 0.0356321982062,
+    "fraction_clipped": 0.0,
+    "raw_max": 0.880463020375,
+    "raw_min": 0.0356321982062,
+    "status": "diagnosed_not_proven"
+   },
+   "propensity_estimation_uncertainty": "propagated",
+   "propensity_model": {
+    "converged": true,
+    "iterations": 6,
+    "log_likelihood": -67.6486023786,
+    "method": "logistic_mle"
+   },
+   "treated_rows": 47,
+   "treatment_position": 0,
+   "uncertainty_method": "influence_function_with_fitted_nuisance"
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "t",
+    "age",
+    "risk"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.71278899668,
+    "interval": [
+     1.43779412112,
+     1.98778387223
+    ],
+    "name": "ate",
+    "p_value": 2.83405110259e-34,
+    "se": 0.140306086093
+   }
+  ],
+  "policy": {
+   "assumptions": {
+    "causal": [
+     "consistency",
+     "conditional_exchangeability",
+     "positivity"
+    ]
+   },
+   "clip": 0.02,
+   "cluster": null,
+   "confidence": 0.95,
+   "covariance": "iid",
+   "estimator": "aipw_ate",
+   "folds": 1,
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08,
+   "treatment": 0
+  },
+  "reference": {
+   "converged": true,
+   "max_absolute_difference": 1.44406486768e-10,
+   "message": "Optimization terminated successfully.",
+   "method": "scipy.optimize.minimize:BFGS_plus_lstsq",
+   "passed": true,
+   "reference_ate": 1.71278899653,
+   "variance": 0.015300705283,
+   "variance_method": "iid_centered_influence_function",
+   "variance_status": "declared_influence_calculation_not_independently_verified"
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 120,
+   "used": 120
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 120,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "aipw_ate/clustered": {
+  "covariance": [
+   [
+    0.0249947069683
+   ]
+  ],
+  "diagnostics": {
+   "cluster_count": 12,
+   "cluster_sizes": [
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10
+   ],
+   "cluster_uncertainty": {
+    "cluster_count": 12,
+    "cluster_sizes": [
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10
+    ],
+    "independent_sampling_unit": "declared_cluster_label",
+    "maximum_cluster_size": 10,
+    "method": "finite_sample_cluster_robust_sandwich",
+    "minimum_cluster_size": 10,
+    "singleton_cluster_fraction": 0.0,
+    "small_cluster_caution": true
+   },
+   "control_rows": 73,
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 1.0,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 1,
+    "rank": 1,
+    "status": "identified"
+   },
+   "cross_fitting": {
+    "assignment_method": "not_applicable",
+    "fold_count": 1,
+    "limitations": [
+     "propensity and outcome nuisance uncertainty is not propagated",
+     "positivity is diagnosed but not proven",
+     "outcome nuisance models are separate ordinary least squares fits",
+     "this estimator is not Bayesian and does not support time-varying treatment effects",
+     "nuisance models are fitted on the same rows used for scoring"
+    ],
+    "status": "disabled"
+   },
+   "estimator_family": "causal_augmented_ipw",
+   "influence_function": {
+    "method": "centered_stacked_augmented_ipw_score",
+    "variance": 0.0249947069683,
+    "variance_method": "clustered_centered_influence_function"
+   },
+   "iterations": 6,
+   "likelihood": "gaussian",
+   "method": "augmented_ipw",
+   "outcome_model_uncertainty": "propagated",
+   "outcome_models": {
+    "control_rank": 3,
+    "method": "separate_ordinary_least_squares",
+    "treated_rank": 3
+   },
+   "positivity": {
+    "clip_threshold": 0.02,
+    "clipped_max": 0.880463020375,
+    "clipped_min": 0.0356321982062,
+    "fraction_clipped": 0.0,
+    "raw_max": 0.880463020375,
+    "raw_min": 0.0356321982062,
+    "status": "diagnosed_not_proven"
+   },
+   "propensity_estimation_uncertainty": "propagated",
+   "propensity_model": {
+    "converged": true,
+    "iterations": 6,
+    "log_likelihood": -67.6486023786,
+    "method": "logistic_mle"
+   },
+   "treated_rows": 47,
+   "treatment_position": 0,
+   "uncertainty_method": "clustered_centered_influence_function"
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "t",
+    "age",
+    "risk"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.71278899668,
+    "interval": [
+     1.40292428821,
+     2.02265370514
+    ],
+    "name": "ate",
+    "p_value": 2.3812937022e-27,
+    "se": 0.158097144087
+   }
+  ],
+  "policy": {
+   "assumptions": {
+    "causal": [
+     "consistency",
+     "conditional_exchangeability",
+     "positivity"
+    ]
+   },
+   "clip": 0.02,
+   "cluster": "site",
+   "confidence": 0.95,
+   "covariance": "clustered",
+   "estimator": "aipw_ate",
+   "folds": 1,
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08,
+   "treatment": 0
+  },
+  "reference": {
+   "converged": true,
+   "max_absolute_difference": 1.44406486768e-10,
+   "message": "Optimization terminated successfully.",
+   "method": "scipy.optimize.minimize:BFGS_plus_lstsq",
+   "passed": true,
+   "reference_ate": 1.71278899653,
+   "variance": 0.0210455599532,
+   "variance_method": "clustered_centered_influence_function",
+   "variance_status": "declared_influence_calculation_not_independently_verified"
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 120,
+   "used": 120
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 120,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "continuous": {
+  "covariance": [
+   [
+    0.00530261305485,
+    0.00284435719373
+   ],
+   [
+    0.00284435719373,
+    0.00441750947585
+   ]
+  ],
+  "diagnostics": {
+   "capability": {
+    "assumptions": [
+     "consistency",
+     "conditional_exchangeability",
+     "continuous_treatment_positivity",
+     "linear_dose_response",
+     "normal_conditional_treatment_density"
+    ],
+    "contract": "linear_marginal_dose_response",
+    "evidence": [
+     "generalized_propensity_density_diagnostics",
+     "weight_effective_sample_size",
+     "independent_reference_calculation"
+    ],
+    "limitations": [
+     "normal conditional treatment density is required",
+     "linear dose-response is required",
+     "weights without a finite conditional fourth moment are refused",
+     "nonlinear dose-response is unsupported; continuous_aipw_ate is the doubly robust estimator"
+    ],
+    "name": "continuous_treatment_effect",
+    "status": "experimental"
+   },
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 3.90548169336,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 2,
+    "rank": 2,
+    "status": "identified"
+   },
+   "degrees_of_freedom": 3.22718006183,
+   "estimand_interpretation": "the slope is the marginal outcome change for a one-unit increase in continuous treatment under the declared linear dose-response and generalized-propensity-density assumptions",
+   "estimator_family": "causal_continuous_ipw",
+   "iterations": 1,
+   "likelihood": "gaussian",
+   "limitations": [
+    "positivity is diagnosed but not proven",
+    "normal conditional treatment density is imposed",
+    "linear dose-response is imposed",
+    "weights without a finite conditional fourth moment are refused",
+    "nonlinear dose-response is unsupported; continuous_aipw_ate is the doubly robust estimator"
+   ],
+   "method": "stabilized_generalized_propensity_weighted_regression",
+   "nuisance_model_uncertainty": "propagated",
+   "overlap": {
+    "conditional_density_max": 0.362753282644,
+    "conditional_density_min": 0.0109357325413,
+    "conditional_standardized_residual_quantiles": [
+     0.728917802778,
+     1.60773098261,
+     2.28076383357,
+     2.64639230227
+    ],
+    "conditional_treatment_residual_sd": 1.09975232418,
+    "marginal_treatment_mean": 0.0204901325319,
+    "marginal_treatment_sd": 1.20172144794,
+    "status": "diagnosed_not_proven",
+    "treatment_max": 3.44683024286,
+    "treatment_min": -3.2322044871,
+    "unique_treatment_values": 240,
+    "variance_ratio": 1.19403717381
+   },
+   "treatment_density_model": {
+    "conditional_mean_features": "all_declared_non_treatment_features",
+    "method": "ordinary_least_squares_gaussian_density",
+    "residual_degrees_of_freedom": 237,
+    "residual_scale": 1.09975232418
+   },
+   "treatment_name": "dose",
+   "treatment_position": 0,
+   "uncertainty_method": "stacked_estimating_equation_sandwich",
+   "weights": {
+    "cap": 8.0,
+    "capped_max": 4.39043588408,
+    "capped_min": 0.136124053557,
+    "effective_sample_fraction": 0.797670138325,
+    "effective_sample_size": 191.440833198,
+    "fraction_capped": 0.0,
+    "normalization": "stabilized_marginal_over_conditional_density",
+    "quantiles": [
+     0.136124053557,
+     0.917686579272,
+     1.41969312938,
+     3.11352522627,
+     4.39043588408
+    ],
+    "raw_max": 4.39043588408,
+    "raw_min": 0.136124053557
+   }
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "dose",
+    "age",
+    "risk"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 0.806526473258,
+    "interval": [
+     0.583744928322,
+     1.02930801819
+    ],
+    "name": "intercept",
+    "p_value": 0.00112278842775,
+    "se": 0.0728190432157
+   },
+   {
+    "estimate": 1.69786333776,
+    "interval": [
+     1.49452325879,
+     1.90120341673
+    ],
+    "name": "dose_dose_response_slope",
+    "p_value": 7.77954330145e-05,
+    "se": 0.0664643474041
+   }
+  ],
+  "policy": {
+   "assumptions": {
+    "continuous": [
+     "consistency",
+     "conditional_exchangeability",
+     "continuous_treatment_positivity",
+     "linear_dose_response",
+     "normal_conditional_treatment_density"
+    ]
+   },
+   "cap": 8.0,
+   "cluster": null,
+   "confidence": 0.95,
+   "covariance": "iid",
+   "estimator": "continuous_ipw_ate",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08,
+   "treatment": 0
+  },
+  "reference": {
+   "clustered_reference": false,
+   "max_absolute_difference": 0.0,
+   "method": "scipy.linalg.solve:dense_stabilized_gps_regression",
+   "passed": true,
+   "reference_dose_response_slope": 1.69786333776
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 240,
+   "used": 240
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 240,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "crossfit": {
+  "covariance": [
+   [
+    0.0211230410204
+   ]
+  ],
+  "diagnostics": {
+   "control_rows": 73,
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 1.0,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 1,
+    "rank": 1,
+    "status": "identified"
+   },
+   "cross_fitting": {
+    "assignment_method": "row_index_modulo",
+    "fold_assignments": [
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2,
+     0,
+     1,
+     2
+    ],
+    "fold_count": 3,
+    "limitations": [
+     "propensity and outcome nuisance uncertainty is not propagated",
+     "positivity is diagnosed but not proven",
+     "outcome nuisance models are separate ordinary least squares fits",
+     "this estimator is not Bayesian and does not support time-varying treatment effects"
+    ],
+    "nuisance_fits": [
+     {
+      "control_rank": 3,
+      "fold": 0,
+      "propensity_iterations": 5,
+      "propensity_log_likelihood": -46.6631159469,
+      "training_rows": 80,
+      "treated_rank": 3,
+      "validation_rows": 40
+     },
+     {
+      "control_rank": 3,
+      "fold": 1,
+      "propensity_iterations": 6,
+      "propensity_log_likelihood": -40.7063325291,
+      "training_rows": 80,
+      "treated_rank": 3,
+      "validation_rows": 40
+     },
+     {
+      "control_rank": 3,
+      "fold": 2,
+      "propensity_iterations": 5,
+      "propensity_log_likelihood": -45.9414327484,
+      "training_rows": 80,
+      "treated_rank": 3,
+      "validation_rows": 40
+     }
+    ],
+    "status": "enabled",
+    "support": [
+     {
+      "fold": 0,
+      "training_control_rows": 50,
+      "training_treated_rows": 30,
+      "validation_control_rows": 23,
+      "validation_treated_rows": 17
+     },
+     {
+      "fold": 1,
+      "training_control_rows": 52,
+      "training_treated_rows": 28,
+      "validation_control_rows": 21,
+      "validation_treated_rows": 19
+     },
+     {
+      "fold": 2,
+      "training_control_rows": 44,
+      "training_treated_rows": 36,
+      "validation_control_rows": 29,
+      "validation_treated_rows": 11
+     }
+    ],
+    "training_rows_by_fold": {
+     "0": 80,
+     "1": 80,
+     "2": 80
+    },
+    "validation_rows_by_fold": {
+     "0": 40,
+     "1": 40,
+     "2": 40
+    }
+   },
+   "estimator_family": "causal_augmented_ipw",
+   "influence_function": {
+    "method": "centered_augmented_ipw_score",
+    "variance": 0.0211230410204,
+    "variance_method": "iid_centered_influence_function"
+   },
+   "iterations": 6,
+   "likelihood": "gaussian",
+   "method": "augmented_ipw",
+   "outcome_model_uncertainty": "not_propagated",
+   "outcome_models": {
+    "control_rank": "recorded_per_fold",
+    "method": "separate_ordinary_least_squares",
+    "treated_rank": "recorded_per_fold"
+   },
+   "positivity": {
+    "clip_threshold": 0.02,
+    "clipped_max": 0.950495667572,
+    "clipped_min": 0.0335886301557,
+    "fraction_clipped": 0.0,
+    "raw_max": 0.950495667572,
+    "raw_min": 0.0335886301557,
+    "status": "diagnosed_not_proven"
+   },
+   "propensity_estimation_uncertainty": "not_propagated",
+   "propensity_model": {
+    "converged": true,
+    "iterations": 6,
+    "log_likelihood": "recorded_per_fold",
+    "method": "logistic_mle"
+   },
+   "treated_rows": 47,
+   "treatment_position": 0,
+   "uncertainty_method": "influence_function_with_cross_fitted_nuisance"
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "t",
+    "age",
+    "risk"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.58883121692,
+    "interval": [
+     1.30397459992,
+     1.87368783392
+    ],
+    "name": "ate",
+    "p_value": 8.10440570217e-28,
+    "se": 0.145337679287
+   }
+  ],
+  "policy": {
+   "assumptions": {
+    "causal": [
+     "consistency",
+     "conditional_exchangeability",
+     "positivity"
+    ]
+   },
+   "clip": 0.02,
+   "cluster": null,
+   "confidence": 0.95,
+   "covariance": "iid",
+   "estimator": "aipw_ate",
+   "folds": 3,
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08,
+   "treatment": 0
+  },
+  "reference": {
+   "converged": true,
+   "folds": [
+    {
+     "converged": true,
+     "fold": 0,
+     "message": "Optimization terminated successfully."
+    },
+    {
+     "converged": true,
+     "fold": 1,
+     "message": "Optimization terminated successfully."
+    },
+    {
+     "converged": true,
+     "fold": 2,
+     "message": "Optimization terminated successfully."
+    }
+   ],
+   "max_absolute_difference": 4.57215332261e-09,
+   "method": "scipy.optimize.minimize:BFGS_plus_lstsq_per_training_fold",
+   "passed": true,
+   "reference_ate": 1.58883121235,
+   "variance": 0.0211230412206,
+   "variance_method": "iid_centered_influence_function",
+   "variance_status": "declared_influence_calculation_not_independently_verified"
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 120,
+   "used": 120
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 120,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "ipw_ate": {
+  "covariance": [
+   [
+    0.0152268825325
+   ]
+  ],
+  "diagnostics": {
+   "control_rows": 73,
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 1.0,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 1,
+    "rank": 1,
+    "status": "identified"
+   },
+   "effective_sample_size": {
+    "control": 56.2498995457,
+    "treated": 38.0842021852
+   },
+   "estimator_family": "causal_ipw",
+   "influence_function": {
+    "method": "centered_stacked_ipw_influence_function",
+    "variance": 0.0152268825325,
+    "variance_method": "iid_centered_influence_function"
+   },
+   "iterations": 6,
+   "likelihood": "gaussian",
+   "method": "hajek_ipw",
+   "positivity": {
+    "clip_threshold": 0.02,
+    "clipped_max": 0.880463020375,
+    "clipped_min": 0.0356321982062,
+    "fraction_clipped": 0.0,
+    "raw_max": 0.880463020375,
+    "raw_min": 0.0356321982062,
+    "status": "diagnosed_not_proven"
+   },
+   "propensity_estimation_uncertainty": "propagated",
+   "propensity_model": {
+    "converged": true,
+    "iterations": 6,
+    "log_likelihood": -67.6486023786,
+    "method": "logistic_mle"
+   },
+   "treated_rows": 47,
+   "treatment_means": {
+    "control": 0.833202341528,
+    "treated": 2.56978769457
+   },
+   "treatment_position": 0,
+   "uncertainty_method": "influence_function_with_estimated_propensity"
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "t",
+    "age",
+    "risk"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.73658535305,
+    "interval": [
+     1.49473117753,
+     1.97843952857
+    ],
+    "name": "ate",
+    "p_value": 5.55567047306e-45,
+    "se": 0.123397254963
+   }
+  ],
+  "policy": {
+   "assumptions": {
+    "causal": [
+     "consistency",
+     "conditional_exchangeability",
+     "positivity"
+    ]
+   },
+   "clip": 0.02,
+   "cluster": null,
+   "confidence": 0.95,
+   "covariance": "iid",
+   "estimator": "ipw_ate",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08,
+   "treatment": 0
+  },
+  "reference": {
+   "converged": true,
+   "max_absolute_difference": 7.77724329382e-10,
+   "message": "Optimization terminated successfully.",
+   "method": "scipy.optimize.minimize:BFGS_propensity",
+   "passed": true,
+   "reference_ate": 1.73658535227,
+   "variance": 0.0152268825497,
+   "variance_method": "iid_centered_influence_function",
+   "variance_status": "declared_influence_calculation_not_independently_verified"
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 120,
+   "used": 120
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 120,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "ipw_ate/clustered": {
+  "covariance": [
+   [
+    0.0233792040455
+   ]
+  ],
+  "diagnostics": {
+   "cluster_count": 12,
+   "cluster_sizes": [
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10
+   ],
+   "cluster_uncertainty": {
+    "cluster_count": 12,
+    "cluster_sizes": [
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10
+    ],
+    "independent_sampling_unit": "declared_cluster_label",
+    "maximum_cluster_size": 10,
+    "method": "finite_sample_cluster_robust_sandwich",
+    "minimum_cluster_size": 10,
+    "singleton_cluster_fraction": 0.0,
+    "small_cluster_caution": true
+   },
+   "control_rows": 73,
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 1.0,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 1,
+    "rank": 1,
+    "status": "identified"
+   },
+   "effective_sample_size": {
+    "control": 56.2498995457,
+    "treated": 38.0842021852
+   },
+   "estimator_family": "causal_ipw",
+   "influence_function": {
+    "method": "centered_stacked_ipw_influence_function",
+    "variance": 0.0233792040455,
+    "variance_method": "clustered_centered_influence_function"
+   },
+   "iterations": 6,
+   "likelihood": "gaussian",
+   "method": "hajek_ipw",
+   "positivity": {
+    "clip_threshold": 0.02,
+    "clipped_max": 0.880463020375,
+    "clipped_min": 0.0356321982062,
+    "fraction_clipped": 0.0,
+    "raw_max": 0.880463020375,
+    "raw_min": 0.0356321982062,
+    "status": "diagnosed_not_proven"
+   },
+   "propensity_estimation_uncertainty": "propagated",
+   "propensity_model": {
+    "converged": true,
+    "iterations": 6,
+    "log_likelihood": -67.6486023786,
+    "method": "logistic_mle"
+   },
+   "treated_rows": 47,
+   "treatment_means": {
+    "control": 0.833202341528,
+    "treated": 2.56978769457
+   },
+   "treatment_position": 0,
+   "uncertainty_method": "clustered_centered_influence_function"
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "t",
+    "age",
+    "risk"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.73658535305,
+    "interval": [
+     1.43690177058,
+     2.03626893552
+    ],
+    "name": "ate",
+    "p_value": 6.80946190985e-30,
+    "se": 0.152902596595
+   }
+  ],
+  "policy": {
+   "assumptions": {
+    "causal": [
+     "consistency",
+     "conditional_exchangeability",
+     "positivity"
+    ]
+   },
+   "clip": 0.02,
+   "cluster": "site",
+   "confidence": 0.95,
+   "covariance": "clustered",
+   "estimator": "ipw_ate",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08,
+   "treatment": 0
+  },
+  "reference": {
+   "converged": true,
+   "max_absolute_difference": 7.77724329382e-10,
+   "message": "Optimization terminated successfully.",
+   "method": "scipy.optimize.minimize:BFGS_propensity",
+   "passed": true,
+   "reference_ate": 1.73658535227,
+   "variance": 0.0233792040761,
+   "variance_method": "clustered_centered_influence_function",
+   "variance_status": "declared_influence_calculation_not_independently_verified"
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 120,
+   "used": 120
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 120,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "noassumptions": {
+  "error": "InputError",
+  "message": "ipw_ate supports only iid or clustered covariance; hc3 is unsupported"
+ }
+}

@@ -21,6 +21,7 @@ from scmle.pipeline.kinds import prepared
 from scmle.pipeline.kinds import raster
 from scmle.pipeline.kinds import rows
 from scmle.pipeline.kinds import text
+from tests.golden import extras
 
 TASKS = (tasks.Task.BINARY, tasks.Task.MULTICLASS, tasks.Task.REGRESSION)
 SHAPES = ((100, 3, 2), (5_000, 40, 0), (200_000, 300, 12))
@@ -254,7 +255,8 @@ class TestPrepared:
             }
         )
 
-    def test_admit(self, golden):
+    def test_admit(self, golden, monkeypatch):
+        extras.Extras.hide(monkeypatch)
         frame = pandas.DataFrame(
             {"f0": numpy.linspace(0, 1, 40), "label": [0, 1] * 20}
         )
@@ -334,8 +336,6 @@ class TestReading:
 
     def test_image(self, golden, tmp_path):
         pillow = pytest.importorskip("PIL.Image")
-        if golden.missing():
-            pytest.skip("recorded only where the Pillow extra is installed")
         root = tmp_path / "pictures"
         for label, offset in (("cat", 0), ("dog", 100)):
             (root / label).mkdir(parents=True)

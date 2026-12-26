@@ -1,6 +1,7 @@
-"""Golden tests of the image modality (the parts that need no Pillow, and its absence)."""
+"""Golden tests of the image modality: the parts that need no Pillow, its absence, and what it adds."""
 
 import hashlib
+import io
 
 import numpy
 import pandas
@@ -14,6 +15,7 @@ from scmle.data.modalities.image import linkage
 from scmle.data.modalities.image import pixels
 from scmle.data.modalities.image import sample
 from scmle.data.modalities.image import survey
+from tests.golden import extras
 
 
 class Pictures:
@@ -66,7 +68,11 @@ class TestImage:
         }
         golden.check("descriptor", observed)
 
-    def testsample(self, golden):
+    def testsample(self, golden, monkeypatch):
+        extras.Extras.hide(monkeypatch)
+        # The package looks for Pillow once, at import: hide what it found.
+        monkeypatch.setattr(image, "PillowModule", None)
+        monkeypatch.setattr(image, "PILLOW_AVAILABLE", False)
         augmented = sample.Augmentation("mem://img0", "flip", {"axis": 1}, "tool/1")
         samples = (Pictures.sample(0), Pictures.sample(1, "b"), Pictures.sample(2, None, augmented))
         profile = evidence.Profile(
@@ -95,3 +101,19 @@ class TestImage:
             "empty": golden.capture(dataset.Dataset, ()),
         }
         golden.check("sample", observed)
+
+    def testpillow(self, golden, monkeypatch):
+        extras.Extras.need("multimodal")
+        extras.Extras.hide(monkeypatch, keep=("multimodal",))
+        samples = (Pictures.sample(0), Pictures.sample(1, "b"))
+        output = io.BytesIO()
+        image.pillow().fromarray(Pictures.blocks()[2]).save(output, format="PNG")
+        observed = {
+            "decoded": golden.capture(lambda: sample.Sample.parse(output.getvalue(), source="mem://png").to_dict()),
+            "pillow": golden.capture(lambda: type(image.pillow("golden test")).__name__),
+            "examine": golden.capture(sample.examine, b"not an image", None, "mem://x"),
+            "parse": golden.capture(sample.Sample.parse, b"\x89PNG", source="mem://p"),
+            "palette": golden.capture(survey.palette, samples, (8, 8)),
+            "curate": golden.capture(lambda: dataset.Dataset(samples).curate().to_dict()),
+        }
+        golden.check("pillow", observed)

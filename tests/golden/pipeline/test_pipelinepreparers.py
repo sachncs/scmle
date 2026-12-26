@@ -228,8 +228,6 @@ class TestPreparers:
 
     @pytest.mark.parametrize("name", sorted(BUILDERS))
     def test_preparer(self, golden, name):
-        if name == "image" and golden.missing(name):
-            pytest.skip("recorded only where the Pillow extra is installed")
         preparer = BUILDERS[name]()
         out = Views.describe(preparer)
         out["monitor"] = golden.attempt(preparer.monitor, BUILDERS[name]())

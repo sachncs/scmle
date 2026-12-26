@@ -1,0 +1,140 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 1,
+  "early_stopping": false,
+  "factor": 1.5,
+  "gpu": false,
+  "incremental": true,
+  "missing": false,
+  "probabilities": true,
+  "scale": null,
+  "scaling": true,
+  "serializable": true,
+  "sparse": true,
+  "standalone": true,
+  "streaming": true,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification"
+  ]
+ },
+ "class": "scmle.models.sklearn.classical.Learner",
+ "family": "linear",
+ "fits": {
+  "binary_classification": {
+   "class": "SGDClassifier",
+   "mean": 0.641666666667,
+   "predict": [
+    0,
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0
+   ],
+   "proba": [
+    [
+     0.846472576177,
+     0.153527423823
+    ],
+    [
+     0.879898089339,
+     0.120101910661
+    ],
+    [
+     0.311552674622,
+     0.688447325378
+    ],
+    [
+     0.00438027440244,
+     0.995619725598
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "SGDClassifier",
+   "mean": 1.625,
+   "predict": [
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    1,
+    2,
+    2,
+    2,
+    1
+   ],
+   "proba": [
+    [
+     0.189845290037,
+     0.547990969784,
+     0.262163740179
+    ],
+    [
+     0.21241586351,
+     0.51482834671,
+     0.27275578978
+    ],
+    [
+     0.0642557211142,
+     0.470763166209,
+     0.464981112677
+    ],
+    [
+     0.0205275944,
+     0.403572096789,
+     0.575900308811
+    ]
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": null,
+  "multiclass_classification": null
+ },
+ "name": "sgd_logistic",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": "does not support regression",
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "alpha": 0.0116555053794
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 0.1,
+    "log": true,
+    "low": 1e-07,
+    "name": "alpha"
+   }
+  ]
+ }
+}

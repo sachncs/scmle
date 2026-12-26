@@ -1,0 +1,20 @@
+{
+ "require": [
+  {
+   "value": null
+  },
+  {
+   "error": "InputError",
+   "message": "independent explanation ground-truth needs informative attributions for every explained sample"
+  },
+  {
+   "error": "InputError",
+   "message": "independent explanation ground-truth suite is required and did not pass"
+  }
+ ],
+ "screen": [
+  true,
+  false,
+  true
+ ]
+}

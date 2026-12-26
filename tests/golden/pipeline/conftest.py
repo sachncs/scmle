@@ -10,10 +10,6 @@ SCMLE_GOLDEN_RECORD=1 the file is written instead.
 The snapshots pin what the committed code does on fixed inputs; they do
 not show that it is right, only that a refactor which changes it is
 noticed.
-
-A deferred test module (one whose code is being edited elsewhere) is
-marked `skipif` on its missing data file, so it neither fails nor records
-until the module settles and a recording run writes its files.
 """
 
 from collections.abc import Iterator
@@ -35,6 +31,7 @@ import support
 import threadpoolctl
 
 from scmle.contracts import tasks
+from tests.golden import extras
 
 DATA = pathlib.Path(__file__).parent / "data"
 DIGITS = 12
@@ -187,13 +184,6 @@ class Golden:
         """Whether the expected file of a `Class.test` stem was recorded."""
         return (DATA / f"{name}.json").exists()
 
-    def missing(self, label: str = "") -> bool:
-        """Whether this test's expected file is absent and not being
-        recorded: a result that needs an optional extra (Pillow) was
-        recorded only where the extra was installed."""
-        stem = f"{self.name}.{label}" if label else self.name
-        return not RECORD and not (DATA / f"{stem}.json").exists()
-
     def place(self, path: Any) -> None:
         """Masks a further directory prefix as `<tmp>`."""
         self.roots.extend([str(path), str(pathlib.Path(path).resolve())])
@@ -319,7 +309,9 @@ class Bench:
         """A fast binary project and its board after planning.
 
         `Orchestrator.prepare` ingests, profiles and plans without writing
-        files; the board stays open for the session.
+        files; the board stays open for the session. Every optional extra
+        is hidden while it plans, so the decisions are those of a core-only
+        install whichever extras are installed.
         """
         root = tmp_path_factory.mktemp("prepared")
         with (
@@ -328,13 +320,15 @@ class Bench:
         ):
             patch.setenv("SCMLE_CONFIRMATIONS", str(root / "confirmations"))
             patch.setenv("SCMLE_CUSTODY", str(root / "custody"))
-            project = support.make_project(
-                Bench.table(),
-                "y",
-                directory=str(root / "runs"),
-                models=Bench.candidates(),
-            )
-            board = project.orchestrator.prepare()
+            with pytest.MonkeyPatch.context() as hidden:
+                extras.Extras.hide(hidden)
+                project = support.make_project(
+                    Bench.table(),
+                    "y",
+                    directory=str(root / "runs"),
+                    models=Bench.candidates(),
+                )
+                board = project.orchestrator.prepare()
             yield project, board
             board.close()
 

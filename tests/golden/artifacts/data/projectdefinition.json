@@ -237,6 +237,11 @@
    },
    {
     "action": "reject",
+    "reason": "missing dependency: lightgbm",
+    "technique": "lightgbm"
+   },
+   {
+    "action": "reject",
     "reason": "does not support binary_classification",
     "technique": "lightgbm_ranker"
    },
@@ -352,6 +357,11 @@
    },
    {
     "action": "reject",
+    "reason": "missing dependency: xgboost",
+    "technique": "xgboost"
+   },
+   {
+    "action": "reject",
     "reason": "does not support binary_classification",
     "technique": "xgboost_ranker"
    },
@@ -398,17 +408,7 @@
    {
     "action": "reject",
     "reason": "excluded by models.exclude_models",
-    "technique": "lightgbm"
-   },
-   {
-    "action": "reject",
-    "reason": "excluded by models.exclude_models",
     "technique": "random_forest"
-   },
-   {
-    "action": "reject",
-    "reason": "excluded by models.exclude_models",
-    "technique": "xgboost"
    },
    {
     "action": "reject",

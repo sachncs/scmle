@@ -1,0 +1,261 @@
+{
+ "ALL_TASKS": {
+  "kind": "frozenset",
+  "value": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "BINARY": {
+  "kind": "constant",
+  "value": 2
+ },
+ "BUILTIN_ADAPTERS": {
+  "kind": "tuple"
+ },
+ "Boosted": {
+  "bases": [
+   "sklearn.ensemble._hist_gradient_boosting.gradient_boosting.HistGradientBoostingClassifier"
+  ],
+  "kind": "class",
+  "members": {
+   "admits": {
+    "kind": "method",
+    "signature": "(self, labels: Any) -> bool"
+   },
+   "committee": {
+    "kind": "method",
+    "signature": "(self) -> list['Boosted']"
+   },
+   "decision_function": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "estimate": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "fit": {
+    "kind": "method",
+    "signature": "(self, features: Any, labels: Any, sample_weight: Any = None, **params: Any) -> 'Boosted'"
+   },
+   "grow": {
+    "kind": "method",
+    "signature": "(self, features: Any, labels: Any, sample_weight: Any = None, **params: Any) -> None"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "rounds": {
+    "kind": "method",
+    "signature": "(self) -> list[int]"
+   },
+   "set_decision_function_request": {
+    "kind": "RequestMethod"
+   },
+   "set_fit_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_proba_request": {
+    "kind": "RequestMethod"
+   },
+   "set_predict_request": {
+    "kind": "RequestMethod"
+   },
+   "set_score_request": {
+    "kind": "RequestMethod"
+   }
+  },
+  "signature": "(loss='log_loss', *, learning_rate=0.1, max_iter=100, max_leaf_nodes=31, max_depth=None, min_samples_leaf=20, l2_regularization=0.0, max_features=1.0, max_bins=255, categorical_features='from_dtype', monotonic_cst=None, interaction_cst=None, warm_start=False, early_stopping='auto', scoring='loss', validation_fraction=0.1, n_iter_no_change=10, tol=1e-07, verbose=0, random_state=None, class_weight=None)"
+ },
+ "CALIBRATION_FOLDS": {
+  "kind": "constant",
+  "value": 3
+ },
+ "CLASSIFICATION": {
+  "kind": "frozenset",
+  "value": [
+   "binary_classification",
+   "multiclass_classification"
+  ]
+ },
+ "COMMITTEE_ROWS": {
+  "kind": "constant",
+  "value": 10000
+ },
+ "COMMITTEE_SECONDS": {
+  "kind": "constant",
+  "value": 6.0
+ },
+ "DECISION_TREE": {
+  "kind": "Learner"
+ },
+ "Dummy": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "baseline"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "dummy"
+   }
+  },
+  "signature": "()"
+ },
+ "ELASTIC_NET": {
+  "kind": "Learner"
+ },
+ "EXTRA_TREES": {
+  "kind": "Learner"
+ },
+ "FLOOR": {
+  "kind": "constant",
+  "value": 2.22507385851e-308
+ },
+ "HIST_GRADIENT_BOOSTING": {
+  "kind": "Histogram"
+ },
+ "HOLDOUT": {
+  "kind": "constant",
+  "value": 0.1
+ },
+ "Histogram": {
+  "bases": [
+   "scmle.models.sklearn.classical.Learner"
+  ],
+  "kind": "class",
+  "members": {
+   "nominals": {
+    "kind": "method",
+    "signature": "(self, indices: list[int]) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, fixed: collections.abc.Mapping[str, Any] | None = None, search_space: scmle.contracts.search.Space | None = None, monotonic_param: str | None = None) -> None"
+ },
+ "KNN": {
+  "kind": "Learner"
+ },
+ "LOGISTIC_REGRESSION": {
+  "kind": "Learner"
+ },
+ "Learner": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   },
+   "classifier": {
+    "kind": "constant",
+    "value": null
+   },
+   "fixed": {
+    "kind": "mappingproxy"
+   },
+   "regressor": {
+    "kind": "constant",
+    "value": null
+   }
+  },
+  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, fixed: collections.abc.Mapping[str, Any] | None = None, search_space: scmle.contracts.search.Space | None = None, monotonic_param: str | None = None) -> None"
+ },
+ "MEMBERS": {
+  "kind": "constant",
+  "value": 4
+ },
+ "NEURAL_NETWORK": {
+  "kind": "Learner"
+ },
+ "NO_PARAMS": {
+  "kind": "mappingproxy"
+ },
+ "PATIENCE": {
+  "kind": "constant",
+  "value": 20
+ },
+ "RANDOM_FOREST": {
+  "kind": "Learner"
+ },
+ "REGRESSION_ONLY": {
+  "kind": "frozenset",
+  "value": [
+   "regression"
+  ]
+ },
+ "RIDGE": {
+  "kind": "Learner"
+ },
+ "ROUNDS": {
+  "kind": "constant",
+  "value": 500
+ },
+ "SEEDS": {
+  "kind": "constant",
+  "value": 4294967296
+ },
+ "SGD_LOGISTIC": {
+  "kind": "Learner"
+ },
+ "SGD_REGRESSION": {
+  "kind": "Learner"
+ },
+ "SHRINKAGE": {
+  "kind": "constant",
+  "value": 0.05
+ },
+ "STOPPING": {
+  "kind": "dict"
+ },
+ "STRATIFIED": {
+  "kind": "constant",
+  "value": 2
+ },
+ "SUPPORT_VECTOR": {
+  "kind": "Svm"
+ },
+ "Svm": {
+  "bases": [
+   "scmle.models.sklearn.classical.Learner"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
+   }
+  },
+  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, fixed: collections.abc.Mapping[str, Any] | None = None, search_space: scmle.contracts.search.Space | None = None, monotonic_param: str | None = None) -> None"
+ },
+ "TREE_ENSEMBLE_SPACE": {
+  "kind": "Space"
+ },
+ "convene": {
+  "kind": "function",
+  "signature": "(rows: float, columns: int, classes: int) -> int"
+ },
+ "shift": {
+  "kind": "function",
+  "signature": "(state: Any, offset: int) -> Any"
+ }
+}

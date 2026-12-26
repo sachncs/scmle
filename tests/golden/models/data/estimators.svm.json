@@ -1,0 +1,167 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 4,
+  "early_stopping": false,
+  "factor": 4.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": 20000,
+  "scaling": true,
+  "serializable": true,
+  "sparse": true,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ]
+ },
+ "class": "scmle.models.sklearn.classical.Svm",
+ "family": "kernel",
+ "fits": {
+  "binary_classification": {
+   "class": "Calibrated",
+   "mean": 0.608333333333,
+   "predict": [
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "proba": [
+    [
+     0.448112154863,
+     0.551887845137
+    ],
+    [
+     0.442122952198,
+     0.557877047802
+    ],
+    [
+     0.427617975928,
+     0.572382024072
+    ],
+    [
+     0.575312395211,
+     0.424687604789
+    ]
+   ]
+  },
+  "multiclass_classification": {
+   "class": "Calibrated",
+   "mean": 1.5,
+   "predict": [
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2
+   ],
+   "proba": [
+    [
+     0.268626442052,
+     0.431295790321,
+     0.300077767627
+    ],
+    [
+     0.272288596247,
+     0.425247339055,
+     0.302464064698
+    ],
+    [
+     0.269080397303,
+     0.43021200593,
+     0.300707596767
+    ],
+    [
+     0.288154707917,
+     0.347227897259,
+     0.364617394824
+    ]
+   ]
+  },
+  "regression": {
+   "class": "SVR",
+   "mean": 0.168595866647,
+   "predict": [
+    0.243540393131,
+    -0.282640866296,
+    1.26625698872,
+    0.155537695633,
+    -1.05462194308,
+    0.7019785899,
+    2.60992101118,
+    1.93878387775,
+    -1.43908750675,
+    -2.47829588383,
+    -1.32615690691,
+    0.0921302332123
+   ]
+  }
+ },
+ "large": {
+  "binary_classification": "dataset too large (1000000000 > 20000 rows)",
+  "multiclass_classification": "dataset too large (1000000000 > 20000 rows)",
+  "regression": "dataset too large (1000000000 > 20000 rows)"
+ },
+ "name": "svm",
+ "nominals": {},
+ "objections": {
+  "binary_classification": null,
+  "forecast": "does not support forecast",
+  "multiclass_classification": null,
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": null,
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "C": 23.8609321669,
+  "gamma": 0.107601323143
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 100.0,
+    "log": true,
+    "low": 0.01,
+    "name": "C"
+   },
+   {
+    "high": 1.0,
+    "log": true,
+    "low": 0.0001,
+    "name": "gamma"
+   }
+  ]
+ }
+}

@@ -17,7 +17,6 @@ from scmle.cli import training
 from scmle.contracts import errors
 
 SAMPLE = pathlib.Path(__file__).parents[2] / "fixtures" / "trail_sample"
-DATA = pathlib.Path(__file__).parent / "data"
 
 
 class Parsers:
@@ -334,13 +333,8 @@ class TestCommands:
         )
 
 
-@pytest.mark.skipif(
-    not any(DATA.glob("cli.TestDeferred.*")),
-    reason="deferred: cluster, predict and export save or load bundles "
-    "(scmle/artifacts/bundle is modified in the tree); serve is serving",
-)
 class TestDeferred:
-    """Commands whose behaviour runs through deferred modules."""
+    """Commands whose behaviour runs through modules recorded later."""
 
     def test_cluster(self, golden, tmp_path, capsys, caplog):
         table = tmp_path / "rows.csv"

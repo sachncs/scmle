@@ -1,0 +1,99 @@
+{
+ "adapter": {
+  "candidate": true,
+  "capabilities": {
+   "categorical": false,
+   "cost": 2,
+   "early_stopping": false,
+   "factor": 1.0,
+   "gpu": false,
+   "incremental": false,
+   "missing": false,
+   "probabilities": true,
+   "scale": null,
+   "scaling": false,
+   "serializable": true,
+   "sparse": false,
+   "standalone": true,
+   "streaming": false,
+   "tasks": [
+    "binary_classification",
+    "multiclass_classification",
+    "regression"
+   ]
+  },
+  "family": "custom",
+  "name": "golden_custom_tree"
+ },
+ "builtin": {
+  "error": "ConfigError",
+  "message": "'ridge' is a built-in model name"
+ },
+ "duplicate": {
+  "error": "ConfigError",
+  "message": "model 'golden_custom_tree' is already registered"
+ },
+ "listed": true,
+ "neither": {
+  "error": "ConfigError",
+  "message": "golden_empty: give a classifier class, a regressor class, or both"
+ },
+ "predict": [
+  1,
+  0,
+  1,
+  0,
+  1,
+  1,
+  1,
+  1,
+  1,
+  0
+ ],
+ "rebuilt": {
+  "capabilities": {
+   "categorical": false,
+   "cost": 3,
+   "early_stopping": false,
+   "factor": 1.0,
+   "gpu": false,
+   "incremental": false,
+   "missing": false,
+   "probabilities": false,
+   "scale": null,
+   "scaling": false,
+   "serializable": true,
+   "sparse": false,
+   "standalone": true,
+   "streaming": false,
+   "tasks": [
+    "regression"
+   ]
+  },
+  "name": "golden_custom_tree"
+ },
+ "removed": true,
+ "replaced": {
+  "capabilities": {
+   "categorical": false,
+   "cost": 3,
+   "early_stopping": false,
+   "factor": 1.0,
+   "gpu": false,
+   "incremental": false,
+   "missing": false,
+   "probabilities": false,
+   "scale": null,
+   "scaling": false,
+   "serializable": true,
+   "sparse": false,
+   "standalone": true,
+   "streaming": false,
+   "tasks": [
+    "regression"
+   ]
+  },
+  "family": "linear"
+ },
+ "unregister_unknown": null
+}

@@ -21,7 +21,6 @@ from scmle.assurance.robustness.stability import assessment
 from scmle.assurance.robustness.stability import estimation
 from scmle.assurance.robustness.stability import permutation
 from scmle.contracts import qualification
-from tests.golden.assurance.worlds import Pending
 
 RICH = (
     contracts.Choice("imputation", ("median", "complete_case"), "median"),
@@ -445,9 +444,6 @@ class TestQualify:
         )
 
 
-@Pending.mark(
-    "robustness_prefilter", "the prefilter withdraws ledger hypotheses"
-)
 class TestPrefilter:
     def test_withdraw(self, golden, tmp_path):
         frame, codes = World.frame()

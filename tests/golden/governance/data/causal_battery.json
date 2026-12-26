@@ -1,0 +1,133 @@
+{
+ "corrected": {
+  "class": "Battery",
+  "fields": {
+   "alpha": 0.05,
+   "passed": false,
+   "ran": true,
+   "rejected": [
+    "pretrend"
+   ],
+   "tests": [
+    {
+     "class": "Test",
+     "fields": {
+      "estimate": 0.1,
+      "kind": "negative_control",
+      "name": "placebo",
+      "p_value": 0.617075077452,
+      "se": 0.2
+     }
+    },
+    {
+     "class": "Test",
+     "fields": {
+      "estimate": 0.9,
+      "kind": "pretrend",
+      "name": "pretrend",
+      "p_value": 0.00707589879121,
+      "se": 0.3
+     }
+    },
+    {
+     "class": "Test",
+     "fields": {
+      "estimate": 0.01,
+      "kind": "balance",
+      "name": "balance",
+      "p_value": 0.984043372566,
+      "se": 0.5
+     }
+    }
+   ]
+  }
+ },
+ "empty": {
+  "class": "Battery",
+  "fields": {
+   "alpha": 0.05,
+   "passed": false,
+   "ran": false,
+   "rejected": [],
+   "tests": []
+  }
+ },
+ "replicated": {
+  "class": "Replication",
+  "fields": {
+   "agreeing": true,
+   "alpha": 0.05,
+   "heterogeneity": 0.741924745078,
+   "passed": true,
+   "q": 0.597014925373,
+   "sign": 1,
+   "strata": {
+    "a": [
+     1.0,
+     0.2
+    ],
+    "b": [
+     1.2,
+     0.3
+    ],
+    "c": [
+     0.9,
+     0.25
+    ]
+   }
+  }
+ },
+ "split": {
+  "class": "Replication",
+  "fields": {
+   "agreeing": false,
+   "alpha": 0.05,
+   "heterogeneity": 2.08848758376e-45,
+   "passed": false,
+   "q": 200.0,
+   "sign": 1,
+   "strata": {
+    "a": [
+     1.0,
+     0.1
+    ],
+    "b": [
+     -1.0,
+     0.1
+    ]
+   }
+  }
+ },
+ "tests": [
+  {
+   "class": "Test",
+   "fields": {
+    "estimate": 0.1,
+    "kind": "negative_control",
+    "name": "placebo",
+    "p_value": 0.617075077452,
+    "se": 0.2
+   }
+  },
+  {
+   "class": "Test",
+   "fields": {
+    "estimate": 0.9,
+    "kind": "pretrend",
+    "name": "pretrend",
+    "p_value": 0.00707589879121,
+    "se": 0.3
+   }
+  },
+  {
+   "class": "Test",
+   "fields": {
+    "estimate": 0.01,
+    "kind": "balance",
+    "name": "balance",
+    "p_value": 0.984043372566,
+    "se": 0.5
+   }
+  }
+ ]
+}

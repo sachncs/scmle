@@ -30,9 +30,6 @@ import threadpoolctl
 DATA = pathlib.Path(__file__).parent / "data"
 DIGITS = 12
 ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+")
-DEFERRED = frozenset({"scmle.models.sklearn.classical"})
-"""Modules of the group that were modified in the working tree when the
-goldens were recorded; their tests exist but their data is not recorded."""
 PATH = re.compile(r"(/private)?/(Users|tmp|var|home|private)/[^\s'\"),:]+")
 
 
@@ -127,22 +124,6 @@ class Golden:
             return
         expected = json.loads(path.read_text(encoding="utf-8"))
         assert json.loads(text) == expected, name
-
-    @staticmethod
-    def missing(name):
-        """True when the expected file for `name` is not recorded yet."""
-        return not (DATA / f"{name}.json").exists()
-
-    @classmethod
-    def defer(cls, name, reason):
-        """Skip a test until its expected file `name` is recorded.
-
-        Used for tests of modules that were being edited when the goldens
-        were recorded: the test is written, its data is not.
-        """
-        return pytest.mark.skipif(
-            cls.missing(name), reason=f"deferred: {reason}"
-        )
 
     @staticmethod
     def attempt(call, *args, **kwargs):

@@ -1,0 +1,37 @@
+{
+ "curate": {
+  "error": "ViolationError",
+  "message": "could not decode validated image: cannot identify image file <_io.BytesIO object>"
+ },
+ "decoded": {
+  "augmentation": null,
+  "channels": 3,
+  "digests": {
+   "content": "ba2b7aa342bd883a35836a8e856f004bf95eee284624b5bfe087615367a35c49",
+   "file": "2211d32d6ab9974aeb97b18c8bc49581ccdaf89957b4784e2d97b1a676321b54"
+  },
+  "exif": [],
+  "format": "PNG",
+  "group": null,
+  "height": 32,
+  "label": null,
+  "mode": "RGB",
+  "sensitive": [],
+  "size": 122,
+  "source": "mem://png",
+  "width": 32
+ },
+ "examine": {
+  "error": "ViolationError",
+  "message": "could not decode image: cannot identify image file <_io.BytesIO object>"
+ },
+ "palette": {
+  "error": "ViolationError",
+  "message": "could not decode validated image: cannot identify image file <_io.BytesIO object>"
+ },
+ "parse": {
+  "error": "ViolationError",
+  "message": "could not decode image: cannot identify image file <_io.BytesIO object>"
+ },
+ "pillow": "module"
+}

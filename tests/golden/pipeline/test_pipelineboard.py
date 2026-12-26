@@ -30,6 +30,7 @@ from scmle.pipeline.stages import profiling
 from scmle.pipeline.stages import surveying
 from scmle.pipeline.stages import training
 from scmle.runtime import state
+from tests.golden import extras
 
 # Models evaluated by the trial tests: the fastest of the plan.
 MODELS = ("dummy", "logistic_regression", "decision_tree")
@@ -130,7 +131,8 @@ class TestPreparation:
 class TestPlanning:
     """The planning rules, recommendations and capability keys."""
 
-    def test_situation(self, golden, prepared):
+    def test_situation(self, golden, prepared, monkeypatch):
+        extras.Extras.hide(monkeypatch)
         board = prepared[1]
         partition = board.get(profiling.Partition)
         situation = rules.Situation(

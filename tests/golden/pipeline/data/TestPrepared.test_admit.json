@@ -13,13 +13,11 @@
    "extra_trees",
    "hist_gradient_boosting",
    "knn",
-   "lightgbm",
    "logistic_regression",
    "neural_network",
    "random_forest",
    "sgd_logistic",
-   "svm",
-   "xgboost"
+   "svm"
   ]
  }
 }

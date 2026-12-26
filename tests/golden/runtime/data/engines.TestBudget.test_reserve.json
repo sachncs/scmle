@@ -1,0 +1,42 @@
+{
+ "admit": null,
+ "measured": [
+  2000,
+  10,
+  2
+ ],
+ "minimum": 35.5358,
+ "minimummeasured": 25.5158,
+ "parts": {
+  "diagnostics": 18.0548,
+  "package": 6.028,
+  "refit": 12.0
+ },
+ "settle": {
+  "diagnostics": 18.0548,
+  "package": 6.028,
+  "refit": 12.0
+ },
+ "smallest": 8,
+ "smallestmeasured": 12,
+ "tight": {
+  "category": "blocked",
+  "details": {
+   "estimate_seconds": 6.79,
+   "reserve_seconds": {
+    "diagnostics": 2.4638,
+    "package": 0.25,
+    "refit": 0.5
+   },
+   "smallest_budget_seconds": 8
+  },
+  "error": "BlockedError",
+  "message": "the 5.0 s time budget cannot fit the minimum run (preparation, the first honest trial and 3.2 s reserved for the final refit, diagnostics and packaging), estimated at 6.8 s; the smallest budget that fits is about 8 s"
+ },
+ "total": 36.0828,
+ "unprovisioned": {
+  "category": "input",
+  "error": "InputError",
+  "message": "provision the reserve before using it"
+ }
+}

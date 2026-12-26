@@ -1,6 +1,6 @@
 {
  "accelerated": false,
- "available": true,
+ "available": false,
  "boundary": null,
  "candidate": true,
  "capabilities": {
@@ -26,106 +26,10 @@
  },
  "class": "scmle.models.boosting.boosters.Lightgbm",
  "family": "boosting",
- "fits": {
-  "binary_classification": {
-   "class": "Classifier",
-   "mean": 0.441666666667,
-   "predict": [
-    0,
-    0,
-    1,
-    0,
-    0,
-    0,
-    0,
-    1,
-    1,
-    1,
-    1,
-    0
-   ],
-   "proba": [
-    [
-     0.549163191821,
-     0.450836808179
-    ],
-    [
-     0.549163191821,
-     0.450836808179
-    ],
-    [
-     0.447547853721,
-     0.552452146279
-    ],
-    [
-     0.525348710924,
-     0.474651289076
-    ]
-   ]
-  },
-  "multiclass_classification": {
-   "class": "Classifier",
-   "mean": 1.225,
-   "predict": [
-    1,
-    1,
-    1,
-    1,
-    1,
-    1,
-    1,
-    1,
-    2,
-    2,
-    2,
-    1
-   ],
-   "proba": [
-    [
-     0.304182828076,
-     0.366483059736,
-     0.329334112188
-    ],
-    [
-     0.304182828076,
-     0.366483059736,
-     0.329334112188
-    ],
-    [
-     0.292826716144,
-     0.377375415458,
-     0.329797868398
-    ],
-    [
-     0.309763114173,
-     0.347138809465,
-     0.343098076362
-    ]
-   ]
-  },
-  "regression": {
-   "class": "Regressor",
-   "mean": 0.139202123772,
-   "predict": [
-    0.329739469126,
-    -0.333403022197,
-    1.27131732469,
-    0.34099016527,
-    -1.10780178231,
-    0.729778314464,
-    2.6498663019,
-    2.62948842045,
-    -1.4836826498,
-    -2.44446881542,
-    -1.27030130606,
-    0.0642797809287
-   ]
-  }
- },
  "large": {
-  "binary_classification": null,
-  "multiclass_classification": null,
-  "regression": null
+  "binary_classification": "missing dependency: lightgbm",
+  "multiclass_classification": "missing dependency: lightgbm",
+  "regression": "missing dependency: lightgbm"
  },
  "name": "lightgbm",
  "nominals": {
@@ -135,14 +39,14 @@
   ]
  },
  "objections": {
-  "binary_classification": null,
+  "binary_classification": "missing dependency: lightgbm",
   "forecast": "does not support forecast",
-  "multiclass_classification": null,
+  "multiclass_classification": "missing dependency: lightgbm",
   "multilabel": "does not support multilabel",
   "multioutput": "does not support multioutput",
   "ordinal": "does not support ordinal",
   "ranking": "does not support ranking",
-  "regression": null,
+  "regression": "missing dependency: lightgbm",
   "survival": "does not support survival",
   "uplift": "does not support uplift"
  },

@@ -12,6 +12,7 @@ from scmle.runtime import randomness
 from scmle.runtime import retry
 from scmle.runtime import scheduler
 from scmle.runtime import state
+from tests.golden import extras
 
 
 class Square:
@@ -233,7 +234,8 @@ class TestState:
 class TestScheduler:
     """Executor selection and mapping."""
 
-    def test_select(self, golden):
+    def test_select(self, golden, monkeypatch):
+        extras.Extras.hide(monkeypatch)
         serial = scheduler.select(1)
         pool = scheduler.select(3)
         golden.check(

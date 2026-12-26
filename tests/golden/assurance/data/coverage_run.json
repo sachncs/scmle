@@ -1,0 +1,757 @@
+{
+ "claim": [
+  {
+   "charter_hash": null,
+   "levels": [
+    0.8,
+    0.9
+   ],
+   "methods": [
+    "residual",
+    "cv_plus",
+    "quantile"
+   ],
+   "rows_read": "once, by the final evaluation",
+   "rule": "for each method the bundle holds and each level, the exact Clopper-Pearson lower limit of the coverage on the final test rows reaches the level less the tolerance; a shortfall is reported unverified and nothing is retuned",
+   "schema_version": 1,
+   "split_fingerprint": "s",
+   "task": "regression",
+   "tolerance": 0.05
+  },
+  {
+   "charter_hash": "h",
+   "levels": [
+    0.9
+   ],
+   "methods": [
+    "pooled",
+    "class_conditional"
+   ],
+   "rows_read": "once, by the final evaluation",
+   "rule": "for each method the bundle holds and each level, the exact Clopper-Pearson lower limit of the coverage on the final test rows reaches the level less the tolerance; a shortfall is reported unverified and nothing is retuned",
+   "schema_version": 1,
+   "slice_columns": [
+    "region"
+   ],
+   "split_fingerprint": "s",
+   "task": "binary_classification",
+   "tolerance": 0.05
+  },
+  null
+ ],
+ "classwise": {
+  "class_conditional": {
+   "0.8": {
+    "by_class": {
+     "x": {
+      "coverage": 0.571428571429,
+      "covered": 12,
+      "level": 0.95,
+      "lower": 0.34020630928,
+      "mean_width": null,
+      "meets_nominal": false,
+      "nominal": 0.8,
+      "rows": 21,
+      "tolerance": 0.0,
+      "upper": 0.781803143115
+     },
+     "y": {
+      "coverage": 0.470588235294,
+      "covered": 8,
+      "level": 0.95,
+      "lower": 0.229832687266,
+      "mean_width": null,
+      "meets_nominal": false,
+      "nominal": 0.8,
+      "rows": 17,
+      "tolerance": 0.0,
+      "upper": 0.721881699669
+     },
+     "z": {
+      "coverage": 0.227272727273,
+      "covered": 5,
+      "level": 0.95,
+      "lower": 0.0782062603519,
+      "mean_width": null,
+      "meets_nominal": false,
+      "nominal": 0.8,
+      "rows": 22,
+      "tolerance": 0.0,
+      "upper": 0.453703623662
+     }
+    },
+    "declared_slices": {
+     "region": {
+      "descriptive": true,
+      "flag_gate": {
+       "reason": "stale: the code changed since it was measured",
+       "rows": null,
+       "status": "descriptive"
+      },
+      "flag_margin": 0.05,
+      "flagged": [
+       "s"
+      ],
+      "level": 0.95,
+      "nominal": 0.8,
+      "note": "per-slice coverage with its exact interval; the flag marks a slice whose coverage is below nominal by more than the margin (Holm over the family). The Holm flag against the nominal level itself missed its pre-registered bound (G5) and is not used",
+      "skipped_for_support": 1,
+      "slices": [
+       {
+        "coverage": 0.45,
+        "covered": 18,
+        "flag": true,
+        "flag_certified": false,
+        "flag_p_value": 4.8639158385e-05,
+        "lower": 0.29258835004,
+        "mean_size": 1.125,
+        "rows": 40,
+        "slice": "s",
+        "upper": 0.615093205466
+       }
+      ]
+     }
+    },
+    "marginal": {
+     "coverage": 0.416666666667,
+     "covered": 25,
+     "level": 0.95,
+     "lower": 0.29068066647,
+     "mean_width": 1.16666666667,
+     "meets_nominal": false,
+     "nominal": 0.8,
+     "rows": 60,
+     "tolerance": 0.02,
+     "upper": 0.551162202246
+    },
+    "tier": "unverified"
+   },
+   "0.9": {
+    "by_class": {
+     "x": {
+      "coverage": 0.571428571429,
+      "covered": 12,
+      "level": 0.95,
+      "lower": 0.34020630928,
+      "mean_width": null,
+      "meets_nominal": false,
+      "nominal": 0.9,
+      "rows": 21,
+      "tolerance": 0.0,
+      "upper": 0.781803143115
+     },
+     "y": {
+      "coverage": 0.470588235294,
+      "covered": 8,
+      "level": 0.95,
+      "lower": 0.229832687266,
+      "mean_width": null,
+      "meets_nominal": false,
+      "nominal": 0.9,
+      "rows": 17,
+      "tolerance": 0.0,
+      "upper": 0.721881699669
+     },
+     "z": {
+      "coverage": 1.0,
+      "covered": 22,
+      "level": 0.95,
+      "lower": 0.845627487184,
+      "mean_width": null,
+      "meets_nominal": false,
+      "nominal": 0.9,
+      "rows": 22,
+      "tolerance": 0.0,
+      "upper": 1.0
+     }
+    },
+    "declared_slices": {
+     "region": {
+      "descriptive": true,
+      "flag_gate": {
+       "reason": "stale: the code changed since it was measured",
+       "rows": null,
+       "status": "descriptive"
+      },
+      "flag_margin": 0.05,
+      "flagged": [
+       "s"
+      ],
+      "level": 0.95,
+      "nominal": 0.9,
+      "note": "per-slice coverage with its exact interval; the flag marks a slice whose coverage is below nominal by more than the margin (Holm over the family). The Holm flag against the nominal level itself missed its pre-registered bound (G5) and is not used",
+      "skipped_for_support": 1,
+      "slices": [
+       {
+        "coverage": 0.7,
+        "covered": 28,
+        "flag": true,
+        "flag_certified": false,
+        "flag_p_value": 0.0119692178725,
+        "lower": 0.534683714746,
+        "mean_size": 2.0,
+        "rows": 40,
+        "slice": "s",
+        "upper": 0.834372795607
+       }
+      ]
+     }
+    },
+    "marginal": {
+     "coverage": 0.7,
+     "covered": 42,
+     "level": 0.95,
+     "lower": 0.567916866124,
+     "mean_width": 2.0,
+     "meets_nominal": false,
+     "nominal": 0.9,
+     "rows": 60,
+     "tolerance": 0.02,
+     "upper": 0.81154855458
+    },
+    "tier": "unverified"
+   }
+  },
+  "pooled": {
+   "0.8": {
+    "by_class": {
+     "x": {
+      "coverage": 0.571428571429,
+      "covered": 12,
+      "level": 0.95,
+      "lower": 0.34020630928,
+      "mean_width": null,
+      "meets_nominal": false,
+      "nominal": 0.8,
+      "rows": 21,
+      "tolerance": 0.0,
+      "upper": 0.781803143115
+     },
+     "y": {
+      "coverage": 0.470588235294,
+      "covered": 8,
+      "level": 0.95,
+      "lower": 0.229832687266,
+      "mean_width": null,
+      "meets_nominal": false,
+      "nominal": 0.8,
+      "rows": 17,
+      "tolerance": 0.0,
+      "upper": 0.721881699669
+     },
+     "z": {
+      "coverage": 0.0,
+      "covered": 0,
+      "level": 0.95,
+      "lower": 0.0,
+      "mean_width": null,
+      "meets_nominal": false,
+      "nominal": 0.8,
+      "rows": 22,
+      "tolerance": 0.0,
+      "upper": 0.154372512816
+     }
+    },
+    "declared_slices": {
+     "region": {
+      "descriptive": true,
+      "flag_gate": {
+       "reason": "stale: the code changed since it was measured",
+       "rows": null,
+       "status": "descriptive"
+      },
+      "flag_margin": 0.05,
+      "flagged": [
+       "s"
+      ],
+      "level": 0.95,
+      "nominal": 0.8,
+      "note": "per-slice coverage with its exact interval; the flag marks a slice whose coverage is below nominal by more than the margin (Holm over the family). The Holm flag against the nominal level itself missed its pre-registered bound (G5) and is not used",
+      "skipped_for_support": 1,
+      "slices": [
+       {
+        "coverage": 0.4,
+        "covered": 16,
+        "flag": true,
+        "flag_certified": false,
+        "flag_p_value": 0.000651485159159,
+        "lower": 0.248649986588,
+        "mean_size": 1.0,
+        "rows": 40,
+        "slice": "s",
+        "upper": 0.566732947807
+       }
+      ]
+     }
+    },
+    "marginal": {
+     "coverage": 0.333333333333,
+     "covered": 20,
+     "level": 0.95,
+     "lower": 0.216869445431,
+     "mean_width": 1.0,
+     "meets_nominal": false,
+     "nominal": 0.8,
+     "rows": 60,
+     "tolerance": 0.02,
+     "upper": 0.466872674743
+    },
+    "tier": "unverified"
+   },
+   "0.9": {
+    "by_class": {
+     "x": {
+      "coverage": 0.571428571429,
+      "covered": 12,
+      "level": 0.95,
+      "lower": 0.34020630928,
+      "mean_width": null,
+      "meets_nominal": false,
+      "nominal": 0.9,
+      "rows": 21,
+      "tolerance": 0.0,
+      "upper": 0.781803143115
+     },
+     "y": {
+      "coverage": 0.470588235294,
+      "covered": 8,
+      "level": 0.95,
+      "lower": 0.229832687266,
+      "mean_width": null,
+      "meets_nominal": false,
+      "nominal": 0.9,
+      "rows": 17,
+      "tolerance": 0.0,
+      "upper": 0.721881699669
+     },
+     "z": {
+      "coverage": 1.0,
+      "covered": 22,
+      "level": 0.95,
+      "lower": 0.845627487184,
+      "mean_width": null,
+      "meets_nominal": false,
+      "nominal": 0.9,
+      "rows": 22,
+      "tolerance": 0.0,
+      "upper": 1.0
+     }
+    },
+    "declared_slices": {
+     "region": {
+      "descriptive": true,
+      "flag_gate": {
+       "reason": "stale: the code changed since it was measured",
+       "rows": null,
+       "status": "descriptive"
+      },
+      "flag_margin": 0.05,
+      "flagged": [
+       "s"
+      ],
+      "level": 0.95,
+      "nominal": 0.9,
+      "note": "per-slice coverage with its exact interval; the flag marks a slice whose coverage is below nominal by more than the margin (Holm over the family). The Holm flag against the nominal level itself missed its pre-registered bound (G5) and is not used",
+      "skipped_for_support": 1,
+      "slices": [
+       {
+        "coverage": 0.7,
+        "covered": 28,
+        "flag": true,
+        "flag_certified": false,
+        "flag_p_value": 0.0496520328499,
+        "lower": 0.534683714746,
+        "mean_size": 2.0,
+        "rows": 40,
+        "slice": "s",
+        "upper": 0.834372795607
+       }
+      ]
+     }
+    },
+    "marginal": {
+     "coverage": 0.7,
+     "covered": 42,
+     "level": 0.95,
+     "lower": 0.567916866124,
+     "mean_width": 2.0,
+     "meets_nominal": false,
+     "nominal": 0.9,
+     "rows": 60,
+     "tolerance": 0.02,
+     "upper": 0.81154855458
+    },
+    "tier": "unverified"
+   }
+  }
+ },
+ "declare": {
+  "region": {
+   "descriptive": true,
+   "flag_gate": {
+    "reason": "stale: the code changed since it was measured",
+    "rows": null,
+    "status": "descriptive"
+   },
+   "flag_margin": 0.05,
+   "flagged": [],
+   "level": 0.95,
+   "nominal": 0.9,
+   "note": "per-slice coverage with its exact interval; the flag marks a slice whose coverage is below nominal by more than the margin (Holm over the family). The Holm flag against the nominal level itself missed its pre-registered bound (G5) and is not used",
+   "skipped_for_support": 1,
+   "slices": [
+    {
+     "coverage": 0.8,
+     "covered": 32,
+     "flag": false,
+     "flag_certified": false,
+     "flag_p_value": 0.24406673703,
+     "lower": 0.643521981321,
+     "mean_size": 1.0,
+     "rows": 40,
+     "slice": "s",
+     "upper": 0.9094775906
+    }
+   ]
+  }
+ },
+ "regressions": {
+  "cv_plus": {
+   "0.8": {
+    "declared_slices": {
+     "region": {
+      "descriptive": true,
+      "flag_gate": {
+       "reason": "stale: the code changed since it was measured",
+       "rows": null,
+       "status": "descriptive"
+      },
+      "flag_margin": 0.05,
+      "flagged": [],
+      "level": 0.95,
+      "nominal": 0.8,
+      "note": "per-slice coverage with its exact interval; the flag marks a slice whose coverage is below nominal by more than the margin (Holm over the family). The Holm flag against the nominal level itself missed its pre-registered bound (G5) and is not used",
+      "skipped_for_support": 1,
+      "slices": [
+       {
+        "coverage": 0.875,
+        "covered": 35,
+        "flag": false,
+        "flag_certified": false,
+        "flag_p_value": 0.983957760181,
+        "lower": 0.731967082638,
+        "mean_size": 2.4,
+        "rows": 40,
+        "slice": "s",
+        "upper": 0.958140373861
+       }
+      ]
+     }
+    },
+    "marginal": {
+     "coverage": 0.866666666667,
+     "covered": 52,
+     "level": 0.95,
+     "lower": 0.75407777887,
+     "mean_width": 2.4,
+     "meets_nominal": false,
+     "nominal": 0.8,
+     "rows": 60,
+     "tolerance": 0.02,
+     "upper": 0.940635577295
+    },
+    "tier": "unverified"
+   },
+   "0.9": {
+    "declared_slices": {
+     "region": {
+      "descriptive": true,
+      "flag_gate": {
+       "reason": "stale: the code changed since it was measured",
+       "rows": null,
+       "status": "descriptive"
+      },
+      "flag_margin": 0.05,
+      "flagged": [],
+      "level": 0.95,
+      "nominal": 0.9,
+      "note": "per-slice coverage with its exact interval; the flag marks a slice whose coverage is below nominal by more than the margin (Holm over the family). The Holm flag against the nominal level itself missed its pre-registered bound (G5) and is not used",
+      "skipped_for_support": 1,
+      "slices": [
+       {
+        "coverage": 0.9,
+        "covered": 36,
+        "flag": false,
+        "flag_certified": false,
+        "flag_p_value": 0.869831238353,
+        "lower": 0.763362600124,
+        "mean_size": 2.7,
+        "rows": 40,
+        "slice": "s",
+        "upper": 0.972074584706
+       }
+      ]
+     }
+    },
+    "marginal": {
+     "coverage": 0.9,
+     "covered": 54,
+     "level": 0.95,
+     "lower": 0.794942263292,
+     "mean_width": 2.7,
+     "meets_nominal": false,
+     "nominal": 0.9,
+     "rows": 60,
+     "tolerance": 0.02,
+     "upper": 0.962408730891
+    },
+    "tier": "unverified"
+   }
+  },
+  "quantile": {
+   "0.8": {
+    "declared_slices": {
+     "region": {
+      "descriptive": true,
+      "flag_gate": {
+       "reason": "stale: the code changed since it was measured",
+       "rows": null,
+       "status": "descriptive"
+      },
+      "flag_margin": 0.05,
+      "flagged": [],
+      "level": 0.95,
+      "nominal": 0.8,
+      "note": "per-slice coverage with its exact interval; the flag marks a slice whose coverage is below nominal by more than the margin (Holm over the family). The Holm flag against the nominal level itself missed its pre-registered bound (G5) and is not used",
+      "skipped_for_support": 1,
+      "slices": [
+       {
+        "coverage": 0.875,
+        "covered": 35,
+        "flag": false,
+        "flag_certified": false,
+        "flag_p_value": 0.983957760181,
+        "lower": 0.731967082638,
+        "mean_size": 2.4,
+        "rows": 40,
+        "slice": "s",
+        "upper": 0.958140373861
+       }
+      ]
+     }
+    },
+    "marginal": {
+     "coverage": 0.866666666667,
+     "covered": 52,
+     "level": 0.95,
+     "lower": 0.75407777887,
+     "mean_width": 2.4,
+     "meets_nominal": false,
+     "nominal": 0.8,
+     "rows": 60,
+     "tolerance": 0.02,
+     "upper": 0.940635577295
+    },
+    "tier": "unverified"
+   },
+   "0.9": {
+    "declared_slices": {
+     "region": {
+      "descriptive": true,
+      "flag_gate": {
+       "reason": "stale: the code changed since it was measured",
+       "rows": null,
+       "status": "descriptive"
+      },
+      "flag_margin": 0.05,
+      "flagged": [],
+      "level": 0.95,
+      "nominal": 0.9,
+      "note": "per-slice coverage with its exact interval; the flag marks a slice whose coverage is below nominal by more than the margin (Holm over the family). The Holm flag against the nominal level itself missed its pre-registered bound (G5) and is not used",
+      "skipped_for_support": 1,
+      "slices": [
+       {
+        "coverage": 0.9,
+        "covered": 36,
+        "flag": false,
+        "flag_certified": false,
+        "flag_p_value": 0.869831238353,
+        "lower": 0.763362600124,
+        "mean_size": 2.7,
+        "rows": 40,
+        "slice": "s",
+        "upper": 0.972074584706
+       }
+      ]
+     }
+    },
+    "marginal": {
+     "coverage": 0.9,
+     "covered": 54,
+     "level": 0.95,
+     "lower": 0.794942263292,
+     "mean_width": 2.7,
+     "meets_nominal": false,
+     "nominal": 0.9,
+     "rows": 60,
+     "tolerance": 0.02,
+     "upper": 0.962408730891
+    },
+    "tier": "unverified"
+   }
+  },
+  "residual": {
+   "0.8": {
+    "declared_slices": {
+     "region": {
+      "descriptive": true,
+      "flag_gate": {
+       "reason": "stale: the code changed since it was measured",
+       "rows": null,
+       "status": "descriptive"
+      },
+      "flag_margin": 0.05,
+      "flagged": [],
+      "level": 0.95,
+      "nominal": 0.8,
+      "note": "per-slice coverage with its exact interval; the flag marks a slice whose coverage is below nominal by more than the margin (Holm over the family). The Holm flag against the nominal level itself missed its pre-registered bound (G5) and is not used",
+      "skipped_for_support": 1,
+      "slices": [
+       {
+        "coverage": 0.675,
+        "covered": 27,
+        "flag": false,
+        "flag_certified": false,
+        "flag_p_value": 0.226530081011,
+        "lower": 0.508705124522,
+        "mean_size": 1.6,
+        "rows": 40,
+        "slice": "s",
+        "upper": 0.814271033237
+       }
+      ]
+     }
+    },
+    "marginal": {
+     "coverage": 0.633333333333,
+     "covered": 38,
+     "level": 0.95,
+     "lower": 0.498969282356,
+     "mean_width": 1.6,
+     "meets_nominal": false,
+     "nominal": 0.8,
+     "rows": 60,
+     "tolerance": 0.02,
+     "upper": 0.754059389563
+    },
+    "tier": "unverified"
+   },
+   "0.9": {
+    "declared_slices": {
+     "region": {
+      "descriptive": true,
+      "flag_gate": {
+       "reason": "stale: the code changed since it was measured",
+       "rows": null,
+       "status": "descriptive"
+      },
+      "flag_margin": 0.05,
+      "flagged": [],
+      "level": 0.95,
+      "nominal": 0.9,
+      "note": "per-slice coverage with its exact interval; the flag marks a slice whose coverage is below nominal by more than the margin (Holm over the family). The Holm flag against the nominal level itself missed its pre-registered bound (G5) and is not used",
+      "skipped_for_support": 1,
+      "slices": [
+       {
+        "coverage": 0.75,
+        "covered": 30,
+        "flag": false,
+        "flag_certified": false,
+        "flag_p_value": 0.125770320113,
+        "lower": 0.588038019849,
+        "mean_size": 1.8,
+        "rows": 40,
+        "slice": "s",
+        "upper": 0.873085201067
+       }
+      ]
+     }
+    },
+    "marginal": {
+     "coverage": 0.7,
+     "covered": 42,
+     "level": 0.95,
+     "lower": 0.567916866124,
+     "mean_width": 1.8,
+     "meets_nominal": false,
+     "nominal": 0.9,
+     "rows": 60,
+     "tolerance": 0.02,
+     "upper": 0.81154855458
+    },
+    "tier": "unverified"
+   }
+  }
+ },
+ "report": {
+  "claim_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "kind": "regression",
+  "methods": {
+   "cv_plus": {
+    "0.9": {
+     "marginal": {
+      "coverage": 0.9,
+      "covered": 54,
+      "level": 0.95,
+      "lower": 0.794942263292,
+      "mean_width": 2.7,
+      "meets_nominal": false,
+      "nominal": 0.9,
+      "rows": 60,
+      "tolerance": 0.02,
+      "upper": 0.962408730891
+     },
+     "tier": "unverified"
+    }
+   },
+   "quantile": {
+    "0.9": {
+     "marginal": {
+      "coverage": 0.9,
+      "covered": 54,
+      "level": 0.95,
+      "lower": 0.794942263292,
+      "mean_width": 2.7,
+      "meets_nominal": false,
+      "nominal": 0.9,
+      "rows": 60,
+      "tolerance": 0.02,
+      "upper": 0.962408730891
+     },
+     "tier": "unverified"
+    }
+   },
+   "residual": {
+    "0.9": {
+     "marginal": {
+      "coverage": 0.7,
+      "covered": 42,
+      "level": 0.95,
+      "lower": 0.567916866124,
+      "mean_width": 1.8,
+      "meets_nominal": false,
+      "nominal": 0.9,
+      "rows": 60,
+      "tolerance": 0.02,
+      "upper": 0.81154855458
+     },
+     "tier": "unverified"
+    }
+   }
+  },
+  "note": "coverage measured on the final test rows; the tier is 'confirmed' only when the exact lower limit reaches the nominal level less the tolerance",
+  "rows": 60,
+  "rows_read": "once, by the final evaluation"
+ },
+ "report_none": null
+}

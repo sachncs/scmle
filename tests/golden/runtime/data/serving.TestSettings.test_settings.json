@@ -1,0 +1,69 @@
+{
+ "bad": {
+  "cadence": {
+   "interval": 60.0,
+   "path": null,
+   "window": 300.0
+  },
+  "lingering": {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "SCMLE_LINGER_SECONDS must be a number"
+  },
+  "number": 1.0,
+  "settings": {
+   "batch": 10000,
+   "drain": null,
+   "gateway": null,
+   "host": "0.0.0.0",
+   "max_concurrent": 8,
+   "on_null": "impute",
+   "on_unseen": "report",
+   "payload": 16777216,
+   "port": 8000,
+   "scoring_timeout_seconds": 30.0
+  }
+ },
+ "empty": {
+  "cadence": {
+   "interval": 60.0,
+   "path": null,
+   "window": 300.0
+  },
+  "lingering": 36.0,
+  "number": 1.0,
+  "settings": {
+   "batch": 10000,
+   "drain": null,
+   "gateway": null,
+   "host": "0.0.0.0",
+   "max_concurrent": 8,
+   "on_null": "impute",
+   "on_unseen": "report",
+   "payload": 16777216,
+   "port": 8000,
+   "scoring_timeout_seconds": 30.0
+  }
+ },
+ "tuned": {
+  "cadence": {
+   "interval": 60.0,
+   "path": null,
+   "window": 300.0
+  },
+  "lingering": 2.5,
+  "number": 4.0,
+  "settings": {
+   "batch": 10000,
+   "drain": null,
+   "gateway": null,
+   "host": "0.0.0.0",
+   "max_concurrent": 8,
+   "on_null": "impute",
+   "on_unseen": "report",
+   "payload": 16777216,
+   "port": 8000,
+   "scoring_timeout_seconds": 30.0
+  }
+ }
+}

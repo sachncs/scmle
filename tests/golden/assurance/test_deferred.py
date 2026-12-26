@@ -1,10 +1,9 @@
-"""Golden tests of modules under change elsewhere, recorded later.
+"""Golden tests of the modules recorded after the first recording.
 
-Deferred: the hypothesis ledger (`scmle.assurance.ledger`), the leakage
-screen (`scmle.assurance.admissibility.screen`), the admissibility run that
-calls it (`scmle.assurance.admissibility.qualify`) and the custody journal
-(`scmle.assurance.custody.journal`). Each test is skipped until its expected
-file exists; record with `SCMLE_GOLDEN_DEFERRED=1 SCMLE_GOLDEN_RECORD=1`.
+The hypothesis ledger (`scmle.assurance.ledger`), the leakage screen
+(`scmle.assurance.admissibility.screen`), the admissibility run that calls
+it (`scmle.assurance.admissibility.qualify`) and the custody journal
+(`scmle.assurance.custody.journal`).
 """
 
 import datetime
@@ -26,7 +25,6 @@ from scmle.assurance.ledger import explore
 from scmle.assurance.ledger import ledger
 from scmle.assurance.ledger import multiplicity
 from scmle.assurance.ledger import online_fdr
-from tests.golden.assurance.worlds import Pending
 
 FAST = leakage.Config(skill=0.95, ceiling=0.9, permutations=20, bootstrap=50)
 SCOPE = "charter-hash-1"
@@ -70,7 +68,6 @@ class World:
         )
 
 
-@Pending.mark("deferred_budget", "the ledger budget is under change")
 class TestBudget:
     def test_alpha(self, golden):
         alpha = budget.Alpha.create(0.05, 0.1)
@@ -111,7 +108,6 @@ class TestBudget:
         )
 
 
-@Pending.mark("deferred_ledger", "the ledger is under change")
 class TestLedger:
     def test_register(self, golden, tmp_path):
         features, target = World.data()
@@ -177,7 +173,6 @@ class TestLedger:
         )
 
 
-@Pending.mark("deferred_screen", "the leakage screen is under change")
 class TestScreen:
     def test_screen(self, golden):
         rng = numpy.random.default_rng(0)
@@ -203,7 +198,6 @@ class TestScreen:
         )
 
 
-@Pending.mark("deferred_qualify", "the admissibility run calls the screen")
 class TestQualify:
     def test_run(self, golden):
         rng = numpy.random.default_rng(0)
@@ -257,7 +251,6 @@ class TestQualify:
         )
 
 
-@Pending.mark("deferred_journal", "the custody journal is under change")
 class TestJournal:
     def test_entries(self, golden, tmp_path):
         book = journal.Journal.locate(tmp_path / "runs" / "run1")

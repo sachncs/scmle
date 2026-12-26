@@ -1,0 +1,123 @@
+{
+ "binary_classification": {
+  "ci_95": [
+   0.829185480847,
+   0.94417977868
+  ],
+  "dropped": 0,
+  "estimate": 0.900111607143,
+  "evaluation_rows": 120,
+  "independent_units": 120,
+  "metric": "roc_auc",
+  "planned": 2000,
+  "resamples": 2000,
+  "resampling_unit": "rows"
+ },
+ "block": [
+  [
+   6,
+   7,
+   8,
+   9,
+   0,
+   1,
+   5,
+   6,
+   7,
+   6
+  ],
+  [
+   0,
+   0,
+   0,
+   1,
+   1,
+   1,
+   2,
+   2,
+   2,
+   3
+  ]
+ ],
+ "divide": [
+  2.0,
+  "inf"
+ ],
+ "draw": [
+  [
+   8,
+   6,
+   5,
+   2,
+   3,
+   0,
+   0,
+   0,
+   1,
+   8
+  ],
+  [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ]
+ ],
+ "multiclass_classification": {
+  "ci_95": [
+   0.429983907484,
+   0.580396599291
+  ],
+  "dropped": 0,
+  "estimate": 0.501280409114,
+  "evaluation_rows": 120,
+  "independent_units": 120,
+  "metric": "log_loss",
+  "planned": 2000,
+  "resamples": 2000,
+  "resampling_unit": "rows"
+ },
+ "redraw": [
+  4,
+  5,
+  4,
+  5,
+  2,
+  3
+ ],
+ "regression": {
+  "ci_95": [
+   0.384808767481,
+   0.492316833621
+  ],
+  "dropped": 0,
+  "estimate": 0.432976940929,
+  "evaluation_rows": 120,
+  "independent_units": 120,
+  "metric": "rmse",
+  "planned": 2000,
+  "resamples": 2000,
+  "resampling_unit": "rows"
+ },
+ "temporal": {
+  "block_length": 10,
+  "ci_95": [
+   0.823076949692,
+   0.963874018682
+  ],
+  "dropped": 0,
+  "estimate": 0.900111607143,
+  "evaluation_rows": 120,
+  "independent_units": 120,
+  "metric": "roc_auc",
+  "planned": 2000,
+  "resamples": 2000,
+  "resampling_unit": "blocks"
+ }
+}

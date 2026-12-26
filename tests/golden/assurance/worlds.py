@@ -2,10 +2,6 @@
 
 import dataclasses
 from fractions import Fraction
-import os
-import pathlib
-
-import pytest
 
 from scmle.assurance.charter import causal
 from scmle.assurance.charter import contracts
@@ -157,22 +153,4 @@ class Worlds:
             uncertainty=uncertainty.Uncertainty(
                 limit=5, slices=("region",), confirmatory=True
             ),
-        )
-
-
-class Pending:
-    """Marks a deferred test: skipped until its expected file exists.
-
-    `SCMLE_GOLDEN_DEFERRED=1` runs it anyway (with `SCMLE_GOLDEN_RECORD=1`
-    that records it), for when the code it depends on has settled.
-    """
-
-    DATA = pathlib.Path(__file__).parent / "data"
-
-    @staticmethod
-    def mark(name, reason):
-        missing = not (Pending.DATA / f"{name}.json").exists()
-        forced = os.environ.get("SCMLE_GOLDEN_DEFERRED") == "1"
-        return pytest.mark.skipif(
-            missing and not forced, reason=f"deferred: {reason}"
         )

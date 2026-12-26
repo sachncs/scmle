@@ -1,0 +1,105 @@
+{
+ "100x3x2@10.0": {
+  "declines": false,
+  "dismiss": 1.000834,
+  "estimate": 3.8361976,
+  "gauge": 0.197225,
+  "noise": 0.2147875,
+  "point": 2.7332475,
+  "rest": 1.9241851,
+  "sift": 1.5,
+  "spare": 2.9873814
+ },
+ "100x3x2@3600.0": {
+  "declines": false,
+  "dismiss": 1.000834,
+  "estimate": 6.3790802,
+  "gauge": 0.197225,
+  "noise": 0.2147875,
+  "point": 2.7332475,
+  "rest": 1.9241851,
+  "sift": 4.0428826,
+  "spare": 3054.4873814
+ },
+ "100x3x2@60.0": {
+  "declines": false,
+  "dismiss": 1.000834,
+  "estimate": 6.3790802,
+  "gauge": 0.197225,
+  "noise": 0.2147875,
+  "point": 2.7332475,
+  "rest": 1.9241851,
+  "sift": 4.0428826,
+  "spare": 45.4873814
+ },
+ "200000x300x12@10.0": {
+  "declines": false,
+  "dismiss": 1.1554,
+  "estimate": 66.4992,
+  "gauge": 0.0,
+  "noise": 0.0,
+  "point": 45.7884,
+  "rest": 64.9992,
+  "sift": 1.5,
+  "spare": -185.818201
+ },
+ "200000x300x12@3600.0": {
+  "declines": false,
+  "dismiss": 1.1554,
+  "estimate": 749.076065134,
+  "gauge": 61.1206151344,
+  "noise": 82.95625,
+  "point": 189.865265134,
+  "rest": 64.9992,
+  "sift": 540.0,
+  "spare": 2721.60493387
+ },
+ "200000x300x12@60.0": {
+  "declines": false,
+  "dismiss": 1.1554,
+  "estimate": 76.99225,
+  "gauge": 0.0,
+  "noise": 2.99305,
+  "point": 48.78145,
+  "rest": 64.9992,
+  "sift": 9.0,
+  "spare": -146.311251
+ },
+ "5000x40x0@10.0": {
+  "declines": false,
+  "dismiss": 1.0092,
+  "estimate": 4.78276,
+  "gauge": 0.5,
+  "noise": 0.49986,
+  "point": 3.4423,
+  "rest": 2.78276,
+  "sift": 1.5,
+  "spare": 1.716739
+ },
+ "5000x40x0@3600.0": {
+  "declines": false,
+  "dismiss": 1.0092,
+  "estimate": 430.659316,
+  "gauge": 1.4525,
+  "noise": 1.125,
+  "point": 4.3948,
+  "rest": 2.78276,
+  "sift": 426.424056,
+  "spare": 3052.264239
+ },
+ "5000x40x0@60.0": {
+  "declines": false,
+  "dismiss": 1.0092,
+  "estimate": 13.23526,
+  "gauge": 1.4525,
+  "noise": 1.125,
+  "point": 4.3948,
+  "rest": 2.78276,
+  "sift": 9.0,
+  "spare": 43.264239
+ },
+ "cap": [
+  1,
+  1
+ ]
+}

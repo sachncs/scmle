@@ -1,0 +1,19 @@
+{
+ "export": [
+  "m.onnx",
+  true
+ ],
+ "load": [
+  "module",
+  "module"
+ ],
+ "small": {
+  "error": "BlockedError",
+  "message": "the ONNX divergence gate needs at least 299 rows held out from training to rule out a 1% divergence rate at 95% confidence; got 10"
+ },
+ "verify": {
+  "agreement": 1.0,
+  "close": true,
+  "rows": 300.0
+ }
+}

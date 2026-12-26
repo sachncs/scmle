@@ -11,9 +11,7 @@
    "bagged_knn",
    "extra_trees",
    "hist_gradient_boosting",
-   "lightgbm",
    "random_forest",
-   "xgboost",
    "neural_network",
    "svm"
   ],
@@ -23,6 +21,7 @@
    "discrete_time_boosting": "does not support binary_classification",
    "elastic_net": "does not support binary_classification",
    "keras_mlp": "missing dependency: torch, keras",
+   "lightgbm": "missing dependency: lightgbm",
    "lightgbm_ranker": "does not support binary_classification",
    "multi_hist_gradient_boosting": "does not support binary_classification",
    "multi_random_forest": "does not support binary_classification",
@@ -46,6 +45,7 @@
    "uplift_s_learner": "does not support binary_classification",
    "uplift_t_learner": "does not support binary_classification",
    "uplift_x_learner": "does not support binary_classification",
+   "xgboost": "missing dependency: xgboost",
    "xgboost_ranker": "does not support binary_classification"
   }
  },
@@ -115,9 +115,7 @@
    "bagged_knn",
    "extra_trees",
    "hist_gradient_boosting",
-   "lightgbm",
    "random_forest",
-   "xgboost",
    "neural_network",
    "svm"
   ],
@@ -127,6 +125,7 @@
    "discrete_time_boosting": "does not support multiclass_classification",
    "elastic_net": "does not support multiclass_classification",
    "keras_mlp": "missing dependency: torch, keras",
+   "lightgbm": "missing dependency: lightgbm",
    "lightgbm_ranker": "does not support multiclass_classification",
    "multi_hist_gradient_boosting": "does not support multiclass_classification",
    "multi_random_forest": "does not support multiclass_classification",
@@ -150,6 +149,7 @@
    "uplift_s_learner": "does not support multiclass_classification",
    "uplift_t_learner": "does not support multiclass_classification",
    "uplift_x_learner": "does not support multiclass_classification",
+   "xgboost": "missing dependency: xgboost",
    "xgboost_ranker": "does not support multiclass_classification"
   }
  },
@@ -307,9 +307,7 @@
   "compatible": [
    "dummy",
    "pairwise_linear_ranker",
-   "lightgbm_ranker",
-   "pointwise_ranker",
-   "xgboost_ranker"
+   "pointwise_ranker"
   ],
   "rejected": {
    "bagged_decision_tree": "does not support ranking",
@@ -325,6 +323,7 @@
    "keras_mlp": "does not support ranking",
    "knn": "does not support ranking",
    "lightgbm": "does not support ranking",
+   "lightgbm_ranker": "missing dependency: lightgbm",
    "logistic_regression": "does not support ranking",
    "multi_hist_gradient_boosting": "does not support ranking",
    "multi_random_forest": "does not support ranking",
@@ -350,7 +349,8 @@
    "uplift_s_learner": "does not support ranking",
    "uplift_t_learner": "does not support ranking",
    "uplift_x_learner": "does not support ranking",
-   "xgboost": "does not support ranking"
+   "xgboost": "does not support ranking",
+   "xgboost_ranker": "missing dependency: xgboost"
   }
  },
  "regression": {
@@ -365,9 +365,7 @@
    "bagged_knn",
    "extra_trees",
    "hist_gradient_boosting",
-   "lightgbm",
    "random_forest",
-   "xgboost",
    "neural_network",
    "svm"
   ],
@@ -377,6 +375,7 @@
    "cox_ph": "does not support regression",
    "discrete_time_boosting": "does not support regression",
    "keras_mlp": "missing dependency: torch, keras",
+   "lightgbm": "missing dependency: lightgbm",
    "lightgbm_ranker": "does not support regression",
    "logistic_regression": "does not support regression",
    "multi_hist_gradient_boosting": "does not support regression",
@@ -400,6 +399,7 @@
    "uplift_s_learner": "does not support regression",
    "uplift_t_learner": "does not support regression",
    "uplift_x_learner": "does not support regression",
+   "xgboost": "missing dependency: xgboost",
    "xgboost_ranker": "does not support regression"
   }
  },

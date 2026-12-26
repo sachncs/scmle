@@ -1,0 +1,109 @@
+{
+ "export": {
+  "message": "the ONNX divergence gate needs at least 299 rows held out from training to rule out a 1% divergence rate at 95% confidence; got 5",
+  "raised": "BlockedError"
+ },
+ "forecast": {
+  "message": "this bundle is not a forecaster",
+  "raised": "ArtifactError"
+ },
+ "newest": [
+  [
+   2,
+   3
+  ],
+  [
+   3
+  ]
+ ],
+ "pin": true,
+ "rank": {
+  "columns": [
+   "num",
+   "cat",
+   "q",
+   "score",
+   "rank"
+  ],
+  "rows": [
+   [
+    2.0,
+    "a",
+    1,
+    4.96839279084,
+    1
+   ],
+   [
+    0.0,
+    "a",
+    1,
+    1.00145204834,
+    2
+   ],
+   [
+    1.0,
+    "a",
+    2,
+    2.98492241959,
+    1
+   ],
+   [
+    -1.0,
+    "a",
+    2,
+    -0.982018322918,
+    2
+   ]
+  ]
+ },
+ "rankrefused": {
+  "message": "query column 'z' is not in the data",
+  "raised": "ArtifactError"
+ },
+ "regressorscore": {
+  "diagnostics": {
+   "ignored_columns": [],
+   "missing_values": {},
+   "unseen_categories": {}
+  },
+  "model_version": "v1",
+  "predictions": [
+   1.25062871618,
+   0.739220465635
+  ],
+  "schema_valid": true
+ },
+ "score": {
+  "classes": [
+   0,
+   1
+  ],
+  "diagnostics": {
+   "ignored_columns": [
+    "extra"
+   ],
+   "missing_values": {},
+   "unseen_categories": {}
+  },
+  "model_version": "v1",
+  "predictions": [
+   1,
+   0
+  ],
+  "probabilities": [
+   [
+    0.339791398242,
+    0.660208601758
+   ],
+   [
+    0.603286896669,
+    0.396713103331
+   ]
+  ],
+  "schema_valid": true
+ },
+ "survival": {
+  "message": "this bundle is not a survival model",
+  "raised": "ArtifactError"
+ }
+}

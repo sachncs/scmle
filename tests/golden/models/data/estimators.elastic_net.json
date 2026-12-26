@@ -1,0 +1,87 @@
+{
+ "accelerated": false,
+ "available": true,
+ "boundary": null,
+ "candidate": true,
+ "capabilities": {
+  "categorical": false,
+  "cost": 2,
+  "early_stopping": false,
+  "factor": 2.0,
+  "gpu": false,
+  "incremental": false,
+  "missing": false,
+  "probabilities": true,
+  "scale": null,
+  "scaling": true,
+  "serializable": true,
+  "sparse": true,
+  "standalone": true,
+  "streaming": false,
+  "tasks": [
+   "regression"
+  ]
+ },
+ "class": "scmle.models.sklearn.classical.Learner",
+ "family": "linear",
+ "fits": {
+  "regression": {
+   "class": "ElasticNet",
+   "mean": 0.15722942638,
+   "predict": [
+    0.239371856479,
+    -0.236398801415,
+    1.18910899683,
+    0.200935069339,
+    -0.981076946445,
+    0.674601869596,
+    2.41357638996,
+    1.75497080545,
+    -1.29120078483,
+    -2.32765333088,
+    -1.14273039678,
+    0.0836247760522
+   ]
+  }
+ },
+ "large": {
+  "regression": null
+ },
+ "name": "elastic_net",
+ "nominals": {},
+ "objections": {
+  "binary_classification": "does not support binary_classification",
+  "forecast": "does not support forecast",
+  "multiclass_classification": "does not support multiclass_classification",
+  "multilabel": "does not support multilabel",
+  "multioutput": "does not support multioutput",
+  "ordinal": "does not support ordinal",
+  "ranking": "does not support ranking",
+  "regression": null,
+  "survival": "does not support survival",
+  "uplift": "does not support uplift"
+ },
+ "param": null,
+ "params": null,
+ "requires": [],
+ "sample": {
+  "alpha": 2.38609321669,
+  "l1_ratio": 0.732158962646
+ },
+ "space": {
+  "parameters": [
+   {
+    "high": 10.0,
+    "log": true,
+    "low": 0.001,
+    "name": "alpha"
+   },
+   {
+    "high": 0.95,
+    "log": false,
+    "low": 0.05,
+    "name": "l1_ratio"
+   }
+  ]
+ }
+}
