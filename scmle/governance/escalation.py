@@ -484,13 +484,14 @@ def adjudicate(
 ) -> Comparison:
     """Cross-checks ``tau`` against Chow's rule.
 
-    Chow (1957, 1970) was not available to the author. What El-Yaniv and
-    Wiener (JMLR 11, Section 10, read) say of it is that it is the Bayes-optimal
-    reject rule under 0-1 loss when the distribution is completely known, that
-    it rejects when no posterior is sufficiently distinct, and that with
-    posteriors estimated with error it need not be optimal (Fumera et al.
-    2000). The reading ``c_h / c_e`` of the cut as a normalised reject cost is
-    this module's own and was not checked against Chow.
+    Chow (1957, read; eqs. 22-27) rejects when the largest posterior is
+    below ``beta = (w_m - w_r) / (w_m - w_c)``, where ``w_c``, ``w_r`` and
+    ``w_m`` are the costs of a correct answer, a reject and a misread, the
+    same for every class. With ``w_c = 0``, ``w_r = c_h`` and ``w_m = c_e``
+    this is abstaining when ``1 - max_y p(y|x) > c_h / c_e``. Chow assumes
+    ``c_h < c_e`` and posteriors that are known. With estimated posteriors
+    the rule need not be optimal (El-Yaniv and Wiener, JMLR 11, Section 10;
+    Fumera et al. 2000). Chow (1970) was not retrieved.
 
     With calibrated probabilities, abstain when ``1 - max_y p(y|x) > c_h /
     c_e``. A large disagreement with the score rule means the calibration or

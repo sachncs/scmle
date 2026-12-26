@@ -10,14 +10,17 @@ estimate inherits that bias.
 
 Selection. If a label is observed only for a subset chosen by a rule, the mean
 loss over labelled cases is biased (verification bias; Begg and Greenes 1983,
-from memory, not read). With the probability ``pi`` that a case is labelled
-*logged at decision time*, the Horvitz-Thompson mean ``(1/n) sum_i obs_i *
-loss_i / pi_i`` is unbiased for the mean loss over all `n` cases without a
-model of the selection. It needs ``pi_i >= epsilon > 0`` and the logged ``pi``
-to be the true one; `randomization` tests the uniformity of an audit
-slice's own draws. Each term is at most ``bound / epsilon``, so a batch mean is
-rescaled by ``epsilon / bound`` into ``[0, 1]`` before it goes into a betting
-monitor (wider intervals are the price).
+abstract read, full text not retrieved: omitting unverified cases can seriously
+bias estimates, and any adjustment needs an assumption about how cases were
+selected for verification. Their own correction, a Bayes-rule adjustment of
+sensitivity and specificity, is not used here). With the probability ``pi``
+that a case is labelled *logged at decision time*, the Horvitz-Thompson mean
+``(1/n) sum_i obs_i * loss_i / pi_i`` is unbiased for the mean loss over all
+`n` cases without a model of the selection. It needs ``pi_i >= epsilon > 0``
+and the logged ``pi`` to be the true one; `randomization` tests the uniformity
+of an audit slice's own draws. Each term is at most ``bound / epsilon``, so a
+batch mean is rescaled by ``epsilon / bound`` into ``[0, 1]`` before it goes
+into a betting monitor (wider intervals are the price).
 
 Without a logged propensity and without an audit slice the selection cannot be
 tested and is not assumed away: the stream is `unverified` and `actionable`
