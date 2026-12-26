@@ -387,6 +387,7 @@ def test_no_survivors_reason_and_crash_reasons():
     class Dies:
         log = sealed.Journal()
         committed = True
+        ids = (1, 2, 3)
 
         def mint(self):
             return "t"
@@ -617,6 +618,7 @@ def test_a_crash_records_the_custody_head_and_the_level():
     class Dies:
         log = sealed.Journal()
         committed = True
+        ids = (1, 2, 3)
 
         def mint(self):
             return "t"

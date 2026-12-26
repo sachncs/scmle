@@ -482,7 +482,7 @@ def unseal(
             computed.
     """
     registered = () if terms.runner is None else terms.runner.registered
-    ids = sorted(int(i) for i in getattr(source, "ids", ()))
+    ids = sorted(int(i) for i in source.ids)
     ledger.unseen(
         "C", (scmle.assurance.ledger.ledger.digest({"ids": ids}),), log
     )

@@ -259,6 +259,7 @@ def test_a_crash_while_opening_is_a_failure_not_an_exception():
     class Broken:
         log = sealed.Journal()
         committed = True
+        ids = (1, 2, 3)
 
         def mint(self):
             return "t"

@@ -67,6 +67,11 @@ class Source(Protocol):
     log: Any
 
     @property
+    def ids(self) -> tuple[int, ...]:
+        """Row ids of the set; the ledger checks them before it opens."""
+        ...
+
+    @property
     def committed(self) -> bool:
         """Whether the release is already bound to a claim set."""
         ...
