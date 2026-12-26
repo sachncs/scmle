@@ -7,6 +7,17 @@ Holm correction over the slice family fixed beforehand, and the tier the
 measurement earns. Conditional coverage is measured, never
 promised; only class-conditional sets carry a within-class construction.
 
+Split-conformal hits are independent only given the calibration set: every
+test row is covered with the same chance `t`, the coverage of the shared
+quantile, and `t ~ Beta(k, n + 1 - k)` with `k = ceil((n + 1) c)` for `n`
+continuous calibration scores (Vovk 2012, "Conditional validity of
+inductive conformal predictors"; Angelopoulos and Bates 2023, "Conformal
+prediction: a gentle introduction", on the coverage conditional on the
+calibration set). A slice's count is then beta-binomial, not binomial, and
+the slices move together. Given the calibration size, the slice tests use
+that beta-binomial (`deficit`); Holm stays familywise-valid under any
+dependence between the slice tests (Holm 1979).
+
 The slice flag changes a decision, so its false-flag rate and its recall by
 slice size are certificates (`uncertainty_certify.py`). Below the smallest
 certified size a flag is descriptive.
@@ -89,24 +100,42 @@ def stepdown(p_values: Sequence[float], alpha: float) -> list[bool]:
     return rejected
 
 
-def deficit(covered: int, rows: int, nominal: float) -> float:
-    """One-sided exact binomial p-value for "coverage is below nominal".
+def deficit(
+    covered: int, rows: int, nominal: float, calibration: int | None = None
+) -> float:
+    """One-sided exact p-value for "coverage is below nominal".
 
-    The null is that each row is covered with probability at least
-    `nominal`; a small value says the interval or set under-covers.
+    Without `calibration` the null is that each row is covered
+    independently with probability at least `nominal` (binomial). With it,
+    the rows were scored by a split-conformal interval at level `nominal`
+    from `calibration` continuous scores, so their common coverage is
+    `Beta(k, n + 1 - k)`, `k = ceil((n + 1) nominal)` (the module's note),
+    and the count is beta-binomial. A small value says the interval or set
+    under-covers.
 
     Args:
         covered: Number of rows inside their interval or set.
         rows: Number of rows scored.
         nominal: The requested coverage.
+        calibration: Calibration scores behind the split-conformal margin,
+            or None for independent rows.
 
     Returns:
-        The probability of at most `covered` hits in `rows` trials at rate
-        `nominal`; 1.0 when `rows` is zero.
+        The probability of at most `covered` hits in `rows` rows under the
+        null; 1.0 when `rows` is zero. When `k` exceeds `calibration` the
+        margin is infinite and every row is covered, so the value is 0
+        unless every row is.
     """
     if rows == 0:
         return 1.0
-    return float(stats.binom.cdf(covered, rows, nominal))
+    if calibration is None:
+        return float(stats.binom.cdf(covered, rows, nominal))
+    rank = math.ceil((calibration + 1) * nominal)
+    if rank > calibration:
+        return 1.0 if covered >= rows else 0.0
+    return float(
+        stats.betabinom.cdf(covered, rows, rank, calibration + 1 - rank)
+    )
 
 
 def summarise(
@@ -162,12 +191,16 @@ def stratify(
     familywise: float = DEFAULT_FAMILYWISE,
     min_rows: int = MIN_SLICE_ROWS,
     level: float = 0.95,
+    calibration: int | None = None,
 ) -> dict[str, Any]:
     """Coverage by slice with a Holm-corrected under-coverage flag.
 
     The slice family is every level of `labels` with at least `min_rows`
     rows; fix it before the test rows are read. Slices below `min_rows` are
-    counted in `skipped` and never tested.
+    counted in `skipped` and never tested. Each slice is tested with
+    `deficit`: binomial for independent rows, beta-binomial given the
+    calibration size of a split-conformal interval, whose shared quantile
+    makes a binomial test flag too often.
 
     Args:
         covered: Boolean array, one entry per scored row.
@@ -176,6 +209,8 @@ def stratify(
         familywise: Familywise error rate of the Holm step-down.
         min_rows: Smallest slice that is tested.
         level: Confidence level of each reported interval.
+        calibration: Calibration scores behind a split-conformal interval
+            at level `nominal`; None for independent rows.
 
     Returns:
         A mapping with `nominal`, `familywise`, `tests` (the family size),
@@ -204,7 +239,7 @@ def stratify(
                 "coverage": hits / rows,
                 "lower": lower,
                 "upper": upper,
-                "p_value": deficit(hits, rows, nominal),
+                "p_value": deficit(hits, rows, nominal, calibration),
             }
         )
     rejected = stepdown([item["p_value"] for item in found], familywise)
@@ -227,17 +262,19 @@ def undercovered(
     margin: float = SLICE_MARGIN,
     familywise: float = DEFAULT_FAMILYWISE,
     min_rows: int = MIN_SLICE_ROWS,
+    calibration: int | None = None,
 ) -> dict[str, Any]:
     """Slices whose coverage is below nominal by more than a fixed margin.
 
-    `stratify` compares each slice with the nominal level itself, but
-    the conformal quantile varies with the calibration sample, so the slice
-    coverages move together and that test flags too often. Here each
-    slice of at least `min_rows` rows is tested against `nominal - margin`
-    (one-sided exact binomial, "coverage is at least that"), the margin fixed
-    in advance, and Holm at `familywise` is applied over the whole family. A
-    flag therefore says "below nominal by more than the margin"; a shortfall
-    smaller than the margin is not seen.
+    Each slice of at least `min_rows` rows is tested against
+    `nominal - margin` (one-sided exact `deficit`, "coverage is at least
+    that"), the margin fixed in advance, and Holm at `familywise` is
+    applied over the whole family. A flag therefore says "below nominal by
+    more than the margin"; a shortfall smaller than the margin is not seen.
+    The margin does not stand in for the shared conformal quantile: at its
+    boundary a binomial test of split-conformal rows still flags too often,
+    so given `calibration` the null is the beta-binomial of a split-conformal
+    margin at level `nominal - margin`.
 
     Args:
         covered: Boolean array, one entry per scored row.
@@ -246,6 +283,8 @@ def undercovered(
         margin: Slack below nominal that is not flagged.
         familywise: Familywise error rate of the Holm step-down.
         min_rows: Smallest slice that is tested.
+        calibration: Calibration scores behind a split-conformal interval;
+            None for independent rows.
 
     Returns:
         A mapping with `nominal`, `margin`, `floor` (`nominal - margin`),
@@ -263,7 +302,9 @@ def undercovered(
         if rows >= min_rows:
             found[name] = {
                 "rows": rows,
-                "p_value": deficit(int(flags[mask].sum()), rows, floor),
+                "p_value": deficit(
+                    int(flags[mask].sum()), rows, floor, calibration
+                ),
             }
     rejected = stepdown(
         [item["p_value"] for item in found.values()], familywise
