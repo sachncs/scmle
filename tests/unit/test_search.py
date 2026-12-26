@@ -1,5 +1,6 @@
 """Tests for search-space contracts and tunable adapters."""
 
+import os
 import random
 
 import pytest
@@ -9,6 +10,12 @@ from scmle.contracts import search
 from scmle.contracts import tasks
 from scmle.models import conformance
 import scmle.models.registry
+
+LICENSED = {"tabpfn": "TABPFN_TOKEN"}
+"""Adapters whose fit downloads weights behind a licence, by the environment
+variable holding the token: without it the library refuses to download in a
+non-interactive session, so conformance cannot fit them (as the golden
+adapter records keep only their metadata, `tests/golden/models`)."""
 
 
 def test_parameters_sample_inside_their_domains():
@@ -61,6 +68,9 @@ def test_every_tunable_builtin_samples_valid_configurations():
     for adapter in registry.adapters.values():
         if not adapter.available():
             continue  # Optional library not installed in this environment.
+        token = LICENSED.get(adapter.name)
+        if token is not None and not os.environ.get(token):
+            continue  # Its weights need a licence this machine lacks.
         conformance.comply(adapter)
         assert adapter.space is None or len(adapter.space.names()) > 0
 
