@@ -6,6 +6,7 @@ from typing import ClassVar
 from scmle.contracts import errors
 from scmle.pipeline import engine
 from scmle.pipeline import products
+from scmle.pipeline import profiler
 from scmle.pipeline.stages import cost
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import interface
@@ -83,6 +84,14 @@ class Reservation(interface.Stage):
     def execute(self, board: engine.Board) -> Reserve:
         """Provisions the reserve, records it and admits the run.
 
+        The kind's preparation cost is an upper prediction bound, so the
+        run is refused here only when the minimum run at the point estimate
+        does not fit: the kind's cost with the profiler's part at
+        `profiler.Profiler.point` instead of `profiler.estimate`. A run
+        only the bound refuses goes on to measured preparation; the reserve
+        is refitted to it before the first trial, and the first-trial gate
+        refuses a run whose preparation left no trial window.
+
         Args:
             board: The run's board, holding the ingested frame.
 
@@ -90,15 +99,14 @@ class Reservation(interface.Stage):
             The reserve held for the final refit, diagnostics and packaging.
 
         Raises:
-            BlockedError: If preparation, one cheapest trial and the reserve
-                cannot fit in the time budget (`budget.Reserve.admit`).
+            BlockedError: If preparation at its point estimate, one cheapest
+                trial and the reserve cannot fit in the time budget
+                (`budget.Reserve.admit`).
         """
         reserve = board.services.governor.reserve
         intake = board.get(ingestion.Intake)
-        parts = reserve.provision(
-            *cost.dimensions(board.services.spec, intake.frame, None),
-            intake.kind.cost,
-        )
+        shape = cost.dimensions(board.services.spec, intake.frame, None)
+        parts = reserve.provision(*shape, intake.kind.cost)
         board.journal.emit(
             "budget.reserved",
             f"{reserve.total:.1f} s of the "
@@ -106,5 +114,8 @@ class Reservation(interface.Stage):
             "held for the final refit, diagnostics and packaging",
             data={"reserve_seconds": parts},
         )
-        reserve.admit()
+        upper = intake.kind.cost(*shape, reserve.budget)
+        bound = profiler.estimate(*shape, reserve.budget)
+        point = profiler.Profiler.point(*shape, reserve.budget)
+        reserve.admit(central=max(upper - (bound - point), 0.0))
         return Reserve(board.services.governor)

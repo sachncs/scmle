@@ -4,8 +4,9 @@ Before training, the post-training work (final refit, diagnostics,
 packaging) is estimated from measured cost models and held back as a
 `Reserve`, so trials run in a window that closes that many seconds before
 the run's end (`limits.Governor.until`). A run whose minimum (preparation,
-the first honest trial and the reserve's `floor`) cannot fit is refused
-before any work (`Reserve.admit`).
+the first honest trial and the reserve's `floor`) cannot fit, even at the
+point estimate of preparation when one is given, is refused before any work
+(`Reserve.admit`).
 
 Elastic and fixed parts. The bootstrap above its `RESAMPLES_MIN` draws and
 the explanations stop at their deadline, so the seconds held for them are
@@ -18,8 +19,11 @@ leave (`shrink`); the minimum run needs only the floor.
 
 from collections.abc import Callable
 import dataclasses
+import logging
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 # Process start of a trial: 0.93 s for the first one (the forkserver boots
 # and preloads numpy, pandas and sklearn), 0.07 s for later ones (macOS
@@ -124,7 +128,8 @@ PACKAGE_SHARE = 0.05
 # trial window closes early enough for it whenever the budget has room. The
 # floor (admission) leaves it out: it would refuse in-envelope wide tables
 # at 30 s (C14), and `stages.cost.hold` still holds it back from the
-# diagnostics when the reserve is shrunk below it. The constants are `scmle.pipeline.stages.cost`'s
+# diagnostics when the reserve is shrunk below it. The constants are
+# `scmle.pipeline.stages.cost`'s
 # (`BUILD_COLUMN`, `SEAL_COLUMN`), with the same derivation: the largest
 # per-column cost measured under load (2026-12-04, macOS arm64, synthetic
 # 2,000 x 5,000 and amazon_commerce_reviews 1,500 x 10,000), rounded up.
@@ -511,21 +516,47 @@ class Reserve:
             raise errors.InputError("provision the reserve before using it")
         return self.shape
 
-    def admit(self, prepared: float | None = None) -> None:
+    def admit(
+        self, prepared: float | None = None, central: float | None = None
+    ) -> None:
         """Refuses a run whose minimum cannot fit in the budget.
+
+        Up front the preparation estimate is an upper prediction bound, so
+        a run it refuses may still fit once preparation is measured. Given
+        `central`, the point estimate of preparation, the run is refused
+        up front only when the minimum run at that point does not fit;
+        when only the bound refuses, the decision is deferred to measured
+        preparation (the first trial's refit of the reserve,
+        `limits.Governor.skip`, and the first-trial gate after it).
 
         Args:
             prepared: Seconds preparation actually took, or None to use the
                 estimate.
+            central: The point estimate of preparation's seconds, consulted
+                only when `prepared` is None; None refuses on the bound.
 
         Raises:
             BlockedError: If preparation, the first honest trial and the
-                reserve's floor exceed the budget; the message and details
-                name the estimate and the smallest budget that would fit.
+                reserve's floor exceed the budget (at `central` when given);
+                the message and details name the estimate and the smallest
+                budget that would fit the bound.
         """
         estimate = self.minimum(prepared)
         if estimate <= self.budget:
             return
+        if prepared is None and central is not None:
+            point = self.minimum(central)
+            if point <= self.budget:
+                logger.info(
+                    "admitted on the point estimate: minimum run %.1f s at "
+                    "the point, %.1f s at the bound, %.0f s budget; measured "
+                    "preparation decides",
+                    point,
+                    estimate,
+                    self.budget,
+                )
+                return
+            estimate = point
         smallest = self.smallest(prepared)
         least = sum(floor(*self.measured(), self.budget).values())
         raise errors.BlockedError(
