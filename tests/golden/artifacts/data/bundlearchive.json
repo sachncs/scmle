@@ -1,0 +1,156 @@
+{
+ "admit": [
+  {
+   "blas": "<masked>",
+   "calibration": "",
+   "commit": "<masked>",
+   "configuration": "",
+   "dataset": "",
+   "environment": "<masked>",
+   "files": {
+    "pipeline.joblib": "<masked>",
+    "schema.json": "46dcc4fd4ffde0f29062a30e5379e5d90cf1effde4c15337fa549a524db875e8"
+   },
+   "format": 10,
+   "libraries": "<masked>",
+   "metric": "roc_auc",
+   "model": "logistic_regression",
+   "pandas": "<masked>",
+   "params": {},
+   "platform": "<masked>",
+   "python": "<masked>",
+   "scmle": "<masked>",
+   "seed": 0,
+   "sklearn": "<masked>",
+   "split": "",
+   "strategy": "default",
+   "threads": "<masked>",
+   "threshold": null,
+   "tree": "<masked>",
+   "version": "v1"
+  },
+  false
+ ],
+ "authenticate": null,
+ "authenticateuntrusted": {
+  "message": "refusing to load an unauthenticated bundle: it is pickle-based and loading executes code. Sign bundles with $SCMLE_SIGNING_KEY, or pass trusted=True if you trust its source.",
+  "raised": "ArtifactError"
+ },
+ "broken": {
+  "message": "invalid model bundle metadata",
+  "raised": "ArtifactError"
+ },
+ "changed": {
+  "message": "checksum mismatch: gone",
+  "raised": "ArtifactError"
+ },
+ "formats": [
+  {
+   "message": "unsupported bundle format 9: this build reads format 10. A bundle stores the module path and class name of the objects inside it, and those names changed, so a bundle written by an earlier build cannot be loaded; retrain and save it again",
+   "raised": "ArtifactError"
+  },
+  {
+   "message": "unsupported bundle format 11: this build reads format 10. A bundle stores the module path and class name of the objects inside it, and those names changed, so a bundle written by an earlier build cannot be loaded; retrain and save it again",
+   "raised": "ArtifactError"
+  },
+  {
+   "message": "unsupported bundle format None: this build reads format 10. A bundle stores the module path and class name of the objects inside it, and those names changed, so a bundle written by an earlier build cannot be loaded; retrain and save it again",
+   "raised": "ArtifactError"
+  }
+ ],
+ "hydrate": [
+  "builtins.NoneType",
+  "builtins.NoneType",
+  "builtins.NoneType",
+  "builtins.NoneType",
+  "builtins.NoneType"
+ ],
+ "missing": {
+  "message": "not a model bundle (missing <tmp>/empty/model_manifest.json)",
+  "raised": "ArtifactError"
+ },
+ "noschema": {
+  "message": "bundle is missing a schema checksum; re-export it with bundle format 10",
+  "raised": "ArtifactError"
+ },
+ "pipeline": "sklearn.pipeline.Pipeline",
+ "resolve": [
+  null,
+  true
+ ],
+ "restore": [
+  "builtins.NoneType",
+  "builtins.NoneType",
+  "builtins.NoneType",
+  "builtins.NoneType"
+ ],
+ "snapshot": {
+  "layout": true,
+  "manifest": {
+   "blas": "<masked>",
+   "calibration": "",
+   "commit": "<masked>",
+   "configuration": "",
+   "dataset": "",
+   "environment": "<masked>",
+   "files": {
+    "pipeline.joblib": "<masked>",
+    "schema.json": "46dcc4fd4ffde0f29062a30e5379e5d90cf1effde4c15337fa549a524db875e8"
+   },
+   "format": 10,
+   "libraries": "<masked>",
+   "metric": "roc_auc",
+   "model": "logistic_regression",
+   "pandas": "<masked>",
+   "params": {},
+   "platform": "<masked>",
+   "python": "<masked>",
+   "scmle": "<masked>",
+   "seed": 0,
+   "sklearn": "<masked>",
+   "split": "",
+   "strategy": "default",
+   "threads": "<masked>",
+   "threshold": null,
+   "tree": "<masked>",
+   "version": "v1"
+  },
+  "schema": {
+   "categorical": [
+    "cat"
+   ],
+   "categories": {
+    "cat": [
+     "a",
+     "b"
+    ]
+   },
+   "classes": [
+    0,
+    1
+   ],
+   "derived": [],
+   "digests": {},
+   "dtypes": {
+    "cat": "str",
+    "num": "float64"
+   },
+   "extras": [],
+   "group": null,
+   "numeric": [
+    "num"
+   ],
+   "optional": [],
+   "salt": "",
+   "series": [],
+   "target": "y",
+   "targets": [],
+   "task": "binary_classification",
+   "time": null
+  },
+  "text": true
+ },
+ "unpickle": {
+  "a": 1
+ }
+}

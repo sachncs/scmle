@@ -1,0 +1,5 @@
+{
+ "headings": [],
+ "length": true,
+ "reliability": "<p>Fit health: <b>healthy</b> (training gain carries over to validation)</p><p>Learning curve: <b>more data likely helps</b> (last step +0.0078, whole curve +0.0431)</p><p>Development versus test rows: no meaningful shift (separability AUC 0.50)</p><p>Robustness: fragile under none</p>"
+}

@@ -1,0 +1,183 @@
+{
+ "digest": [
+  "015abd7f5cc57a2dd94b7590f04ad8084273905ee33ec5cebeae62276a97f862",
+  null,
+  {
+   "message": "Expecting value: line 1 column 1 (char 0)",
+   "raised": "JSONDecodeError"
+  }
+ ],
+ "fairness": [
+  {
+   "alpha": 0.05,
+   "attribute": "g",
+   "criterion": "demographic_parity",
+   "estimate": 0.049804980498,
+   "gap": 0.3,
+   "small": [],
+   "status": "satisfied",
+   "upper": 0.128762618245
+  },
+  {
+   "attribute": "absent",
+   "reason": "the attribute is not a column of the test rows",
+   "status": "not_assessable"
+  }
+ ],
+ "hashsums": {
+  "decision_threshold.json": null,
+  "net_benefit.json": null,
+  "policy_value.json": null,
+  "rollout_design.json": null
+ },
+ "journal": [
+  {
+   "body": {
+    "charter_hash": "8a4f436848ae30ae54c832f564c1a54804319db0b79931165f48d940a3e31e88",
+    "plan_hash": "43aceaf4ba7699563409ff85bb3839f0e67ce839ea8b3bad4e13d1a85f53e466"
+   },
+   "hash": "a220a387cc658494af862972e44af6fb63588da28d9c7e0aa1f4b55139c43333",
+   "kind": "registered",
+   "previous": "0000000000000000000000000000000000000000000000000000000000000000",
+   "seq": 0
+  }
+ ],
+ "noplan": null,
+ "noroom": {
+  "base_rate": 0.99,
+  "budget": {
+   "assigned": [],
+   "horizon": null,
+   "monitored": [],
+   "promotion": "1/20",
+   "rollback": "1/20",
+   "schema_version": 2
+  },
+  "expected_sample_number": null,
+  "first_experiment_level": 0.025,
+  "fixed_horizon_rows": null,
+  "note": "design only: no experiment has run, so there is no assignment or decision; the first level shown is illustrative; the base rate leaves no room for delta_min, so no sample size was computed",
+  "plan": {
+   "assignment": 0.5,
+   "delta": 0.05,
+   "guardrails": [],
+   "high": 1.0,
+   "horizon": null,
+   "limit": 500,
+   "low": 0.0,
+   "primary": "conv",
+   "promotion": "1/20",
+   "rollback": "1/20",
+   "salt": "scmle",
+   "srm": 0.001,
+   "tolerance": 0.02,
+   "unit": "user"
+  },
+  "plan_hash": "43aceaf4ba7699563409ff85bb3839f0e67ce839ea8b3bad4e13d1a85f53e466",
+  "ran": false
+ },
+ "plan": {
+  "base_rate": 0.4,
+  "budget": {
+   "assigned": [],
+   "horizon": null,
+   "monitored": [],
+   "promotion": "1/20",
+   "rollback": "1/20",
+   "schema_version": 2
+  },
+  "expected_sample_number": {
+   "crossed_share": 0.0,
+   "mean_units": null,
+   "median_units": null,
+   "n_max": 500,
+   "runs": 200
+  },
+  "first_experiment_level": 0.025,
+  "fixed_horizon_rows": 3068,
+  "note": "design only: no experiment has run, so there is no assignment or decision; the first level shown is illustrative",
+  "plan": {
+   "assignment": 0.5,
+   "delta": 0.05,
+   "guardrails": [],
+   "high": 1.0,
+   "horizon": null,
+   "limit": 500,
+   "low": 0.0,
+   "primary": "conv",
+   "promotion": "1/20",
+   "rollback": "1/20",
+   "salt": "scmle",
+   "srm": 0.001,
+   "tolerance": 0.02,
+   "unit": "user"
+  },
+  "plan_hash": "43aceaf4ba7699563409ff85bb3839f0e67ce839ea8b3bad4e13d1a85f53e466",
+  "ran": false
+ },
+ "report": {
+  "cost_model_hash": "b3dc95d6268c324946e73da307ac5e9eb6e9283431d12ea7095811489fb094b4",
+  "fairness": [
+   {
+    "alpha": 0.05,
+    "attribute": "g",
+    "criterion": "demographic_parity",
+    "estimate": 0.049804980498,
+    "gap": 0.3,
+    "small": [],
+    "status": "satisfied",
+    "upper": 0.128762618245
+   },
+   {
+    "attribute": "absent",
+    "reason": "the attribute is not a column of the test rows",
+    "status": "not_assessable"
+   }
+  ],
+  "limits": [
+   "costs, margins and propensities are inputs, not findings",
+   "the rule and the fairness bounds were fixed before these rows were read; each test ran once",
+   "legal admissibility of group thresholds is an attestation"
+  ],
+  "net_benefit": null,
+  "policy_value": {
+   "file": "policy_value.json",
+   "status": "issued"
+  },
+  "rollout": {
+   "plan_hash": "43aceaf4ba7699563409ff85bb3839f0e67ce839ea8b3bad4e13d1a85f53e466",
+   "ran": false
+  },
+  "schema_version": 2,
+  "threshold": null,
+  "unit": "EUR"
+ },
+ "value": {
+  "assumptions": [
+   "the log was randomized with the recorded probabilities",
+   "the rule was frozen before these outcomes were read"
+  ],
+  "clipped": false,
+  "ess": 0.5,
+  "estimator": "snips",
+  "interval": [
+   0.460071639446,
+   0.573261693887
+  ],
+  "reasons": [],
+  "reward": "1 if the positive class occurred",
+  "rows": 600,
+  "status": "issued",
+  "tier": "confirmed",
+  "truncation": 0.0,
+  "value": 0.516666666667
+ },
+ "valuebad": {
+  "reason": "propensities must lie strictly between 0 and 1 and the logged action must be 0 or 1",
+  "status": "not_assessable"
+ },
+ "valuenone": {
+  "reason": "no randomized log: data.action and data.propensity are both needed; propensities are never estimated here",
+  "status": "not_assessable"
+ }
+}

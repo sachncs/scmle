@@ -1,0 +1,159 @@
+{
+ "algorithm": "hmac-sha256",
+ "loaded": {
+  "extras": [
+   null,
+   null,
+   null
+  ],
+  "info": {
+   "blas": "<masked>",
+   "calibration": "",
+   "commit": "<masked>",
+   "configuration": "",
+   "dataset": "",
+   "environment": "<masked>",
+   "files": {
+    "pipeline.joblib": "<masked>",
+    "schema.json": "46dcc4fd4ffde0f29062a30e5379e5d90cf1effde4c15337fa549a524db875e8"
+   },
+   "format": 10,
+   "libraries": "<masked>",
+   "metric": "roc_auc",
+   "model": "logistic_regression",
+   "pandas": "<masked>",
+   "params": {},
+   "platform": "<masked>",
+   "python": "<masked>",
+   "scmle": "<masked>",
+   "seed": 0,
+   "sklearn": "<masked>",
+   "split": "",
+   "strategy": "default",
+   "threads": "<masked>",
+   "threshold": null,
+   "tree": "<masked>",
+   "version": "v1"
+  },
+  "schema": {
+   "categorical": [
+    "cat"
+   ],
+   "categories": {
+    "cat": [
+     "a",
+     "b"
+    ]
+   },
+   "classes": [
+    0,
+    1
+   ],
+   "derived": [],
+   "digests": {},
+   "dtypes": {
+    "cat": "str",
+    "num": "float64"
+   },
+   "extras": [],
+   "group": null,
+   "numeric": [
+    "num"
+   ],
+   "optional": [],
+   "salt": "",
+   "series": [],
+   "target": "y",
+   "targets": [],
+   "task": "binary_classification",
+   "time": null
+  }
+ },
+ "manifest": {
+  "blas": "<masked>",
+  "calibration": "",
+  "commit": "<masked>",
+  "configuration": "",
+  "dataset": "",
+  "environment": "<masked>",
+  "files": {
+   "pipeline.joblib": "<masked>",
+   "schema.json": "46dcc4fd4ffde0f29062a30e5379e5d90cf1effde4c15337fa549a524db875e8"
+  },
+  "format": 10,
+  "libraries": "<masked>",
+  "metric": "roc_auc",
+  "model": "logistic_regression",
+  "pandas": "<masked>",
+  "params": {},
+  "platform": "<masked>",
+  "python": "<masked>",
+  "scmle": "<masked>",
+  "seed": 0,
+  "sklearn": "<masked>",
+  "split": "",
+  "strategy": "default",
+  "threads": "<masked>",
+  "threshold": null,
+  "tree": "<masked>",
+  "version": "v1"
+ },
+ "members": [
+  "model_manifest.json",
+  "pipeline.joblib",
+  "schema.json",
+  "signature.json"
+ ],
+ "resaved": [
+  "model_manifest.json",
+  "pipeline.joblib",
+  "schema.json"
+ ],
+ "schemafile": {
+  "categorical": [
+   "cat"
+  ],
+  "categories": {
+   "cat": [
+    "a",
+    "b"
+   ]
+  },
+  "classes": [
+   0,
+   1
+  ],
+  "derived": [],
+  "digests": {},
+  "dtypes": {
+   "cat": "str",
+   "num": "float64"
+  },
+  "extras": [],
+  "group": null,
+  "numeric": [
+   "num"
+  ],
+  "optional": [],
+  "schema_version": 2,
+  "series": [],
+  "target": "y",
+  "targets": [],
+  "task": "binary_classification",
+  "time": null
+ },
+ "signaturekeys": [
+  "algorithm",
+  "signature"
+ ],
+ "signed": true,
+ "trusted": "logistic_regression",
+ "unsigned": {
+  "message": "refusing to load an unauthenticated bundle: it is pickle-based and loading executes code. Sign bundles with $SCMLE_SIGNING_KEY, or pass trusted=True if you trust its source.",
+  "raised": "ArtifactError"
+ },
+ "wrongkey": {
+  "message": "bundle signature is invalid: the bundle was modified or signed with a different key",
+  "raised": "ArtifactError"
+ }
+}

@@ -1,0 +1,93 @@
+{
+ "counterfactual": {
+  "changed": {
+   "income": [
+    48.3662790814,
+    95.9905510857
+   ]
+  },
+  "distance": 2.41476647093,
+  "found": true,
+  "original": {
+   "age": 62.0,
+   "city": "east",
+   "income": 48.3662790814
+  },
+  "prediction": "yes",
+  "row": {
+   "age": 62.0,
+   "city": "east",
+   "income": 95.9905510857
+  }
+ },
+ "explain": {
+  "columns": [
+   "prediction",
+   "age",
+   "income",
+   "city"
+  ],
+  "rows": [
+   [
+    0.111350560778,
+    -0.0390252329683,
+    -0.172411678028,
+    -0.260516805219
+   ],
+   [
+    0.0101071760516,
+    -0.00172409642453,
+    -0.279021311172,
+    -0.106579342849
+   ],
+   [
+    0.923147897513,
+    0.000955122254032,
+    0.624410167737,
+    -0.0310057031444
+   ],
+   [
+    0.793189457257,
+    0.0377101613351,
+    0.0735758656085,
+    0.438121557795
+   ]
+  ]
+ },
+ "prioritize": {
+  "columns": [
+   "position",
+   "uncertainty"
+  ],
+  "rows": [
+   [
+    13,
+    0.850869231545
+   ],
+   [
+    14,
+    0.669565799115
+   ],
+   [
+    7,
+    0.550941666476
+   ],
+   [
+    4,
+    0.530291349454
+   ],
+   [
+    16,
+    0.456834018615
+   ]
+  ]
+ },
+ "undesired": {
+  "message": "'maybe' is not one of ['no', 'yes']",
+  "raised": "ArtifactError"
+ },
+ "unknown": {
+  "message": "not model features, so they cannot be changed: ['nope']",
+  "raised": "ArtifactError"
+ }
+}

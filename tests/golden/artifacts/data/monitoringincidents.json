@@ -1,0 +1,240 @@
+{
+ "acknowledged": {
+  "acknowledged": "<time>",
+  "acknowledger": "operator",
+  "digests": {
+   "evidence": null
+  },
+  "identifier": "3456dd4b051f97af392a27417f21c8cb0d5128b69cb6570a52ce4669e17e18b3",
+  "observed": "<time>",
+  "opened": "<time>",
+  "owner": "ml-on-call",
+  "reason": "maximum 400 exceeds 250",
+  "resolution": null,
+  "resolved": null,
+  "resolver": null,
+  "rollback": "model-previous",
+  "route": "on-call",
+  "run": "run-42",
+  "runbook": "https://runbooks.example/prediction-latency",
+  "status": "acknowledged",
+  "target": "prediction-latency"
+ },
+ "digest": "ecf9e98ec0641e23113ff3ce8bdc78d0ddd249886517fd4a7f68cc83d4e65667",
+ "early": {
+  "message": "only acknowledged incidents can be resolved",
+  "raised": "InputError"
+ },
+ "fromdict": {
+  "acknowledged": "<time>",
+  "acknowledger": "operator",
+  "digests": {
+   "evidence": "sha256:fix"
+  },
+  "identifier": "3456dd4b051f97af392a27417f21c8cb0d5128b69cb6570a52ce4669e17e18b3",
+  "observed": "<time>",
+  "opened": "<time>",
+  "owner": "ml-on-call",
+  "reason": "maximum 400 exceeds 250",
+  "resolution": "rolled back",
+  "resolved": "<time>",
+  "resolver": "operator",
+  "rollback": "model-previous",
+  "route": "on-call",
+  "run": "run-42",
+  "runbook": "https://runbooks.example/prediction-latency",
+  "status": "resolved",
+  "target": "prediction-latency"
+ },
+ "idempotent": true,
+ "identify": "3456dd4b051f97af392a27417f21c8cb0d5128b69cb6570a52ce4669e17e18b3",
+ "opened": {
+  "acknowledged": null,
+  "acknowledger": null,
+  "digests": {
+   "evidence": null
+  },
+  "identifier": "3456dd4b051f97af392a27417f21c8cb0d5128b69cb6570a52ce4669e17e18b3",
+  "observed": "<time>",
+  "opened": "<time>",
+  "owner": "ml-on-call",
+  "reason": "maximum 400 exceeds 250",
+  "resolution": null,
+  "resolved": null,
+  "resolver": null,
+  "rollback": "model-previous",
+  "route": "on-call",
+  "run": "run-42",
+  "runbook": "https://runbooks.example/prediction-latency",
+  "status": "open",
+  "target": "prediction-latency"
+ },
+ "phases": [
+  "open",
+  "acknowledged",
+  "resolved"
+ ],
+ "proceed": {
+  "message": "incident journal timestamps are invalid",
+  "raised": "InputError"
+ },
+ "read": [
+  {
+   "event_digest": "d049e5b95412394ce02515c6d713ed109dbbd6f9936092618f3836dc38642574",
+   "event_type": "opened",
+   "incident": {
+    "acknowledged": null,
+    "acknowledger": null,
+    "digests": {
+     "evidence": null
+    },
+    "identifier": "3456dd4b051f97af392a27417f21c8cb0d5128b69cb6570a52ce4669e17e18b3",
+    "observed": "<time>",
+    "opened": "<time>",
+    "owner": "ml-on-call",
+    "reason": "maximum 400 exceeds 250",
+    "resolution": null,
+    "resolved": null,
+    "resolver": null,
+    "rollback": "model-previous",
+    "route": "on-call",
+    "run": "run-42",
+    "runbook": "https://runbooks.example/prediction-latency",
+    "schema_version": 2,
+    "status": "open",
+    "target": "prediction-latency"
+   },
+   "previous_digest": ""
+  },
+  {
+   "event_digest": "5e93593065acb92f73fabf237b5199b695bcca94cad6a027213f24e61e7f1210",
+   "event_type": "acknowledged",
+   "incident": {
+    "acknowledged": "<time>",
+    "acknowledger": "operator",
+    "digests": {
+     "evidence": null
+    },
+    "identifier": "3456dd4b051f97af392a27417f21c8cb0d5128b69cb6570a52ce4669e17e18b3",
+    "observed": "<time>",
+    "opened": "<time>",
+    "owner": "ml-on-call",
+    "reason": "maximum 400 exceeds 250",
+    "resolution": null,
+    "resolved": null,
+    "resolver": null,
+    "rollback": "model-previous",
+    "route": "on-call",
+    "run": "run-42",
+    "runbook": "https://runbooks.example/prediction-latency",
+    "schema_version": 2,
+    "status": "acknowledged",
+    "target": "prediction-latency"
+   },
+   "previous_digest": "d049e5b95412394ce02515c6d713ed109dbbd6f9936092618f3836dc38642574"
+  },
+  {
+   "event_digest": "58d562b09c4ea0e379f943d4b05cfdca55883caa2e3d1656323db741384f1636",
+   "event_type": "resolved",
+   "incident": {
+    "acknowledged": "<time>",
+    "acknowledger": "operator",
+    "digests": {
+     "evidence": "sha256:fix"
+    },
+    "identifier": "3456dd4b051f97af392a27417f21c8cb0d5128b69cb6570a52ce4669e17e18b3",
+    "observed": "<time>",
+    "opened": "<time>",
+    "owner": "ml-on-call",
+    "reason": "maximum 400 exceeds 250",
+    "resolution": "rolled back",
+    "resolved": "<time>",
+    "resolver": "operator",
+    "rollback": "model-previous",
+    "route": "on-call",
+    "run": "run-42",
+    "runbook": "https://runbooks.example/prediction-latency",
+    "schema_version": 2,
+    "status": "resolved",
+    "target": "prediction-latency"
+   },
+   "previous_digest": "5e93593065acb92f73fabf237b5199b695bcca94cad6a027213f24e61e7f1210"
+  }
+ ],
+ "records": [
+  {
+   "acknowledged": "<time>",
+   "acknowledger": "operator",
+   "digests": {
+    "evidence": "sha256:fix"
+   },
+   "identifier": "3456dd4b051f97af392a27417f21c8cb0d5128b69cb6570a52ce4669e17e18b3",
+   "observed": "<time>",
+   "opened": "<time>",
+   "owner": "ml-on-call",
+   "reason": "maximum 400 exceeds 250",
+   "resolution": "rolled back",
+   "resolved": "<time>",
+   "resolver": "operator",
+   "rollback": "model-previous",
+   "route": "on-call",
+   "run": "run-42",
+   "runbook": "https://runbooks.example/prediction-latency",
+   "status": "resolved",
+   "target": "prediction-latency"
+  }
+ ],
+ "require": {
+  "acknowledged": "<time>",
+  "acknowledger": "operator",
+  "digests": {
+   "evidence": "sha256:fix"
+  },
+  "identifier": "3456dd4b051f97af392a27417f21c8cb0d5128b69cb6570a52ce4669e17e18b3",
+  "observed": "<time>",
+  "opened": "<time>",
+  "owner": "ml-on-call",
+  "reason": "maximum 400 exceeds 250",
+  "resolution": "rolled back",
+  "resolved": "<time>",
+  "resolver": "operator",
+  "rollback": "model-previous",
+  "route": "on-call",
+  "run": "run-42",
+  "runbook": "https://runbooks.example/prediction-latency",
+  "status": "resolved",
+  "target": "prediction-latency"
+ },
+ "requirefield": [
+  "x",
+  {
+   "message": "f must not be empty",
+   "raised": "InputError"
+  }
+ ],
+ "resolved": {
+  "acknowledged": "<time>",
+  "acknowledger": "operator",
+  "digests": {
+   "evidence": "sha256:fix"
+  },
+  "identifier": "3456dd4b051f97af392a27417f21c8cb0d5128b69cb6570a52ce4669e17e18b3",
+  "observed": "<time>",
+  "opened": "<time>",
+  "owner": "ml-on-call",
+  "reason": "maximum 400 exceeds 250",
+  "resolution": "rolled back",
+  "resolved": "<time>",
+  "resolver": "operator",
+  "rollback": "model-previous",
+  "route": "on-call",
+  "run": "run-42",
+  "runbook": "https://runbooks.example/prediction-latency",
+  "status": "resolved",
+  "target": "prediction-latency"
+ },
+ "unknown": {
+  "message": "\"unknown incident 'missing'\"",
+  "raised": "KeyError"
+ }
+}

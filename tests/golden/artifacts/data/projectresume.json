@@ -1,0 +1,6 @@
+{
+ "model": "logistic_regression",
+ "state": "COMPLETED",
+ "summary": "run_<day>_001: selected logistic_regression (cv roc_auc=0.7644); test: roc_auc=0.7045, pr_auc=0.6611, log_loss=0.6418, f1=0.5714, balanced_accuracy=0.6187, accuracy=0.6250",
+ "tally": {}
+}

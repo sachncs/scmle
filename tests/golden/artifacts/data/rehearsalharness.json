@@ -1,0 +1,108 @@
+{
+ "constants": [
+  "recovery-model",
+  "production",
+  60.0,
+  50,
+  100,
+  0.05,
+  2
+ ],
+ "digest": "sha256:9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4",
+ "invert": {
+  "categorical": [
+   "plan"
+  ],
+  "categories": [
+   "basic",
+   "pro"
+  ],
+  "classes": [
+   0,
+   1
+  ],
+  "coefficients": {
+   "age": -0.8,
+   "balance": 0.5,
+   "plan=basic": 0.4,
+   "plan=pro": -0.9
+  },
+  "comment": "A logistic model written out by hand. Every number below is the model: nothing is fitted, so every platform serves the same function.",
+  "intercept": 0.2,
+  "mean": {
+   "age": 40.0,
+   "balance": 1500.0
+  },
+  "median": {
+   "age": 40.0,
+   "balance": 1000.0
+  },
+  "model_name": "golden_reference",
+  "model_version": "golden-inverted",
+  "numeric": [
+   "age",
+   "balance"
+  ],
+  "scale": {
+   "age": 10.0,
+   "balance": 800.0
+  },
+  "target": "churned"
+ },
+ "records": [
+  {
+   "age": 52.0,
+   "balance": 2300.0,
+   "plan": "pro"
+  },
+  {
+   "age": 31.0,
+   "balance": 400.0,
+   "plan": "basic"
+  }
+ ],
+ "specify": {
+  "categorical": [
+   "plan"
+  ],
+  "categories": [
+   "basic",
+   "pro"
+  ],
+  "classes": [
+   0,
+   1
+  ],
+  "coefficients": {
+   "age": 0.8,
+   "balance": -0.5,
+   "plan=basic": -0.4,
+   "plan=pro": 0.9
+  },
+  "comment": "A logistic model written out by hand. Every number below is the model: nothing is fitted, so every platform serves the same function.",
+  "intercept": -0.2,
+  "mean": {
+   "age": 40.0,
+   "balance": 1500.0
+  },
+  "median": {
+   "age": 40.0,
+   "balance": 1000.0
+  },
+  "model_name": "golden_reference",
+  "model_version": "golden-1",
+  "numeric": [
+   "age",
+   "balance"
+  ],
+  "scale": {
+   "age": 10.0,
+   "balance": 800.0
+  },
+  "target": "churned"
+ },
+ "unready": [
+  true,
+  false
+ ]
+}

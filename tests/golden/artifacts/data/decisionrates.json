@@ -1,0 +1,165 @@
+{
+ "check": {
+  "base_rates": {
+   "0": 0.319444444444,
+   "1": 0.286290322581
+  },
+  "conflicts": [],
+  "differ": false,
+  "refused": false
+ },
+ "constants": [
+  {
+   "demographic_parity": [
+    "selection"
+   ],
+   "equal_opportunity": [
+    "tpr"
+   ],
+   "equalized_odds": [
+    "tpr",
+    "fpr"
+   ],
+   "predictive_parity": [
+    "ppv"
+   ]
+  },
+  [
+   [
+    "demographic_parity",
+    "predictive_parity"
+   ],
+   [
+    "demographic_parity",
+    "equalized_odds"
+   ],
+   [
+    "equalized_odds",
+    "predictive_parity"
+   ]
+  ],
+  {
+   "fpr": "<function>",
+   "ppv": "<function>",
+   "selection": "<function>",
+   "tpr": "<function>"
+  },
+  20,
+  2
+ ],
+ "count": {
+  "0": [
+   322.0,
+   1008.0
+  ],
+  "1": [
+   284.0,
+   992.0
+  ]
+ },
+ "feasible": {
+  "base_rates": {
+   "0": 0.319444444444,
+   "1": 0.286290322581
+  },
+  "conflicts": [],
+  "differ": false,
+  "refused": false
+ },
+ "misaligned": {
+  "message": "groups must have the length of y",
+  "raised": "InputError"
+ },
+ "newcombe": [
+  0.0937435428462,
+  0.30030611903
+ ],
+ "prepared": [
+  [
+   1.0,
+   0.0
+  ],
+  [
+   0.0,
+   1.0
+  ],
+  [
+   "x",
+   "y"
+  ]
+ ],
+ "tabulate": {
+  "demographic_parity": {
+   "selection": {
+    "a": [
+     3.0,
+     4.0
+    ],
+    "b": [
+     2.0,
+     4.0
+    ]
+   }
+  },
+  "equal_opportunity": {
+   "tpr": {
+    "a": [
+     1.0,
+     1.0
+    ],
+    "b": [
+     2.0,
+     3.0
+    ]
+   }
+  },
+  "equalized_odds": {
+   "fpr": {
+    "a": [
+     2.0,
+     3.0
+    ],
+    "b": [
+     0.0,
+     1.0
+    ]
+   },
+   "tpr": {
+    "a": [
+     1.0,
+     1.0
+    ],
+    "b": [
+     2.0,
+     3.0
+    ]
+   }
+  },
+  "predictive_parity": {
+   "ppv": {
+    "a": [
+     1.0,
+     3.0
+    ],
+    "b": [
+     2.0,
+     2.0
+    ]
+   }
+  }
+ },
+ "unknown": {
+  "message": "'calibration'",
+  "raised": "KeyError"
+ },
+ "wilson": [
+  [
+   0.218947538662,
+   0.395850384328
+  ],
+  {
+   "message": "division by zero",
+   "raised": "ZeroDivisionError"
+  }
+ ]
+}

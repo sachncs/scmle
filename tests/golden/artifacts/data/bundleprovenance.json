@@ -1,0 +1,87 @@
+{
+ "aged": [
+  "scikit-learn 0.1 (installed 1.9.1)"
+ ],
+ "incompatible": [],
+ "lock": 76,
+ "manifest": {
+  "blas": "<masked>",
+  "calibration": "",
+  "commit": "<masked>",
+  "configuration": "",
+  "dataset": "",
+  "environment": "<masked>",
+  "files": {},
+  "format": 10,
+  "libraries": "<masked>",
+  "metric": "auc",
+  "model": "lr",
+  "pandas": "<masked>",
+  "params": {},
+  "platform": "<masked>",
+  "python": "<masked>",
+  "scmle": "<masked>",
+  "seed": 3,
+  "sklearn": "<masked>",
+  "split": "",
+  "strategy": "default",
+  "threads": "<masked>",
+  "threshold": null,
+  "tree": "<masked>",
+  "version": "v1"
+ },
+ "obstacles": [
+  [],
+  [
+   "the commit that built the bundle is unknown",
+   "whether the source tree that built the bundle was clean is unknown, so its commit may not hold the code that ran"
+  ],
+  [
+   "the commit that built the bundle is unknown",
+   "the source tree that built the bundle was dirty, so its commit does not hold the code that ran"
+  ]
+ ],
+ "read": {
+  "blas": "<masked>",
+  "calibration": "",
+  "commit": "<masked>",
+  "configuration": "",
+  "dataset": "",
+  "environment": "<masked>",
+  "files": {},
+  "format": 10,
+  "libraries": "<masked>",
+  "metric": "auc",
+  "model": "lr",
+  "pandas": "<masked>",
+  "params": {},
+  "platform": "<masked>",
+  "python": "<masked>",
+  "scmle": "<masked>",
+  "seed": 3,
+  "sklearn": "<masked>",
+  "split": "",
+  "strategy": "default",
+  "threads": "<masked>",
+  "threshold": null,
+  "tree": "<masked>",
+  "version": "v1"
+ },
+ "truncate": [
+  [
+   "1",
+   "9"
+  ],
+  [
+   "2",
+   "0"
+  ],
+  [
+   "3",
+   "0"
+  ],
+  [
+   "x"
+  ]
+ ]
+}

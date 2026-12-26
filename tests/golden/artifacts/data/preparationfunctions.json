@@ -1,0 +1,118 @@
+{
+ "build": [
+  [
+   "numeric",
+   "Pipeline",
+   [
+    "a",
+    "b"
+   ]
+  ],
+  [
+   "categorical",
+   "Pipeline",
+   [
+    "c"
+   ]
+  ]
+ ],
+ "default": [
+  {
+   "cardinality": "onehot",
+   "construct": false,
+   "encoding": "tfidf",
+   "impute": true,
+   "interactions": false,
+   "missing": "median",
+   "model": "sentence-transformers/all-MiniLM-L6-v2",
+   "scale": true,
+   "select": false,
+   "skewed": false,
+   "sparse": false
+  },
+  {
+   "cardinality": "onehot",
+   "construct": false,
+   "encoding": "tfidf",
+   "impute": true,
+   "interactions": false,
+   "missing": "median",
+   "model": "sentence-transformers/all-MiniLM-L6-v2",
+   "scale": false,
+   "select": false,
+   "skewed": false,
+   "sparse": false
+  }
+ ],
+ "encode": [
+  null,
+  [
+   [
+    "cast",
+    "FunctionTransformer"
+   ],
+   [
+    "impute",
+    "SimpleImputer"
+   ],
+   [
+    "encode",
+    "OrdinalEncoder"
+   ]
+  ],
+  [
+   [
+    "cast",
+    "FunctionTransformer"
+   ],
+   [
+    "impute",
+    "SimpleImputer"
+   ],
+   [
+    "encode",
+    "TargetEncoder"
+   ]
+  ],
+  null
+ ],
+ "fitted": [
+  "a",
+  "b",
+  "c_x",
+  "c_y",
+  "c_z"
+ ],
+ "frontend": "ColumnTransformer",
+ "isolate": [],
+ "mask": [
+  null,
+  "NoneType"
+ ],
+ "misalignment": [
+  "feature selection drops columns the signs are indexed by",
+  null,
+  null
+ ],
+ "monotonicity": [
+  0,
+  1,
+  0
+ ],
+ "overflow": [
+  "overflow",
+  "scmle.preparation.preprocessing.Overflow"
+ ],
+ "partition": [
+  [
+   "a",
+   "c"
+  ],
+  []
+ ],
+ "suffix": [
+  "a__target",
+  "b__target",
+  "c__target"
+ ]
+}

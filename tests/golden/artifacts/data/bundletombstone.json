@@ -1,0 +1,13 @@
+{
+ "before": null,
+ "clear": null,
+ "enforce": {
+  "message": "the model at <tmp> was retired (date unknown): erasure",
+  "raised": "RetiredError"
+ },
+ "read": {
+  "order": "o-1",
+  "reason": "erasure"
+ },
+ "text": "{\n  \"order\": \"o-1\",\n  \"reason\": \"erasure\"\n}\n"
+}

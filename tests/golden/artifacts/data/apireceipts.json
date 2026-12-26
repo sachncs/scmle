@@ -1,0 +1,78 @@
+{
+ "bad": {
+  "message": "<tmp>/bad.json is not an erasure receipt",
+  "raised": "ArtifactError"
+ },
+ "format": {
+  "message": "unsupported erasure receipt format 2",
+  "raised": "ArtifactError"
+ },
+ "journal": [
+  {
+   "0": {
+    "removed": true
+   },
+   "1": {
+    "removed": false
+   }
+  },
+  {
+   "steps": []
+  }
+ ],
+ "preimage": {
+  "finished": "<time>",
+  "format": 1,
+  "identifier": "forget-<digest>",
+  "kind": "forget",
+  "reason": "ticket",
+  "request": {
+   "subject": {
+    "digests": [
+     "abc"
+    ]
+   }
+  },
+  "started": "<time>",
+  "steps": [
+   {
+    "action": "remove",
+    "result": {},
+    "target": "/x"
+   }
+  ]
+ },
+ "read": true,
+ "signed": {
+  "finished": "<time>",
+  "format": 1,
+  "identifier": "forget-<digest>",
+  "kind": "forget",
+  "reason": "ticket",
+  "request": {
+   "subject": {
+    "digests": [
+     "abc"
+    ]
+   }
+  },
+  "signature": "a4675329fc7bb0ac7e02dee694b7748cc1da5482d68369d3b9ba95a7317f9229",
+  "started": "<time>",
+  "steps": [
+   {
+    "action": "remove",
+    "result": {},
+    "target": "/x"
+   }
+  ]
+ },
+ "tally": {
+  "remove": 1
+ },
+ "verify": [
+  true,
+  false,
+  false,
+  false
+ ]
+}

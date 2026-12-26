@@ -1,0 +1,33 @@
+{
+ "agreement": {
+  "disagreement": 0.132,
+  "gap": 0.202019887365,
+  "rows": 500
+ },
+ "empty": {
+  "message": "nothing has been observed yet",
+  "raised": "ConfigError"
+ },
+ "served": [
+  1,
+  0,
+  1,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  1,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  1,
+  0
+ ]
+}

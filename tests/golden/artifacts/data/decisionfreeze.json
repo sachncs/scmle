@@ -1,0 +1,84 @@
+{
+ "cost": {
+  "description": {
+   "objective": "cost",
+   "threshold": 0.34,
+   "validation_rows": 200,
+   "validation_score": -0.26
+  },
+  "labels": [
+   1,
+   1,
+   0,
+   0,
+   0,
+   0,
+   1,
+   1,
+   0,
+   0
+  ]
+ },
+ "f1": {
+  "description": {
+   "objective": "f1",
+   "threshold": 0.45,
+   "validation_rows": 200,
+   "validation_score": 0.818791946309
+  },
+  "labels": [
+   0,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   0,
+   0
+  ]
+ },
+ "freeze": {
+  "cost_model_hash": "b3dc95d6268c324946e73da307ac5e9eb6e9283431d12ea7095811489fb094b4",
+  "f11": {
+   "certificate": {
+    "reason": "f11_certificates.json gates A1, A1c passed on the current code",
+    "status": "gating"
+   },
+   "check": {
+    "calibrated": true,
+    "degrees": 10,
+    "level": 0.01,
+    "p_value": 0.273640700578,
+    "statistic": 12.1730682173
+   },
+   "cost": 0.22,
+   "interval": [
+    0.177375,
+    0.257625
+   ],
+   "path": "bayes",
+   "recheck": null,
+   "rule_hash": "7057b1f07b39e80e13a5f1f309a51b4a406528bcf767e663ff9ac2994f1b6666",
+   "stable": [
+    0.1,
+    0.5
+   ],
+   "threshold": 0.333333333333,
+   "tier": "attested"
+  },
+  "objective": "chartered_cost",
+  "threshold": 0.333333333333,
+  "validation_rows": 200
+ },
+ "frozenclass": "scmle.models.thresholds.Classifier",
+ "none": {
+  "message": "'none'",
+  "raised": "KeyError"
+ },
+ "refused": {
+  "message": "the charter has no decision layer",
+  "raised": "ScmleError"
+ }
+}

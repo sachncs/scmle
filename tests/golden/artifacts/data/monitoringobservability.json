@@ -1,0 +1,41 @@
+{
+ "fail": {
+  "breaches": [
+   {
+    "metric": "latency_p95_ms",
+    "observed": 300.0,
+    "threshold": 250.0,
+    "unit": "ms"
+   }
+  ],
+  "future": [
+   "future"
+  ],
+  "metrics": [
+   "old"
+  ],
+  "observed": "<time>",
+  "passed": false,
+  "signals": [
+   "error"
+  ]
+ },
+ "parse": [
+  {
+   "message": "f must be ISO-8601",
+   "raised": "InputError"
+  },
+  {
+   "message": "f must include timezone information",
+   "raised": "InputError"
+  }
+ ],
+ "pass": {
+  "breaches": [],
+  "future": [],
+  "metrics": [],
+  "observed": "<time>",
+  "passed": true,
+  "signals": []
+ }
+}

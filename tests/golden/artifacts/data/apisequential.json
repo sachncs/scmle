@@ -1,0 +1,304 @@
+{
+ "digest": true,
+ "refused": [
+  {
+   "message": "estimand must be Estimand",
+   "raised": "KindError"
+  },
+  {
+   "message": "data must be a pandas DataFrame or a path to a supported tabular file",
+   "raised": "KindError"
+  }
+ ],
+ "result": {
+  "contrast": {
+   "estimate": 1.40594957852,
+   "interval": [
+    0.718298712946,
+    2.09360044409
+   ],
+   "se": 0.350848725282
+  },
+  "covariance": [
+   [
+    0.113736925809,
+    0.0012139162534
+   ],
+   [
+    0.0012139162534,
+    0.0117857347297
+   ]
+  ],
+  "diagnostics": {
+   "cross_fitting": {
+    "folds": 5,
+    "seed": 0
+   },
+   "fit_iterations_final_period": {
+    "denominator": 4,
+    "numerator": 4
+   },
+   "method": "cross_fitted_sequential_aipw",
+   "outcome_model": "least_squares_on_covariate_history",
+   "period_count": 3,
+   "periods": [
+    {
+     "control": 46,
+     "denominator": {
+      "high": 0.76967775512,
+      "low": 0.166097779425
+     },
+     "ess": 73.5978706107,
+     "numerator": {
+      "high": 0.425000000038,
+      "low": 0.425000000038
+     },
+     "period": "0",
+     "rows": 80,
+     "treated": 34,
+     "truncated": 0.0,
+     "untruncated": 2.03844792109,
+     "weight": 2.03844792109
+    },
+    {
+     "control": 47,
+     "denominator": {
+      "high": 0.648944460904,
+      "low": 0.243449131771
+     },
+     "ess": 72.6436098888,
+     "numerator": {
+      "high": 0.529411764458,
+      "low": 0.326086956863
+     },
+     "period": "1",
+     "rows": 80,
+     "treated": 33,
+     "truncated": 0.0,
+     "untruncated": 1.99773612764,
+     "weight": 1.99773612764
+    },
+    {
+     "control": 45,
+     "denominator": {
+      "high": 0.723441573774,
+      "low": 0.245865114775
+     },
+     "ess": 67.731147913,
+     "numerator": {
+      "high": 0.47927304343,
+      "low": 0.38097024164
+     },
+     "period": "2",
+     "rows": 80,
+     "treated": 35,
+     "truncated": 0.0,
+     "untruncated": 3.42110888153,
+     "weight": 3.42110888153
+    }
+   ],
+   "positivity": {
+    "clip": 0.01,
+    "level": 0.001,
+    "outside_within_error": [
+     0,
+     0,
+     0
+    ]
+   },
+   "propensity_model": "deterministic_newton_logistic_with_ridge",
+   "regime_history": {
+    "comparator": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     1,
+     1,
+     1
+    ]
+   },
+   "subject_count": 80,
+   "time_ordering": "strictly_increasing_with_complete_follow_up",
+   "weight_truncation": {
+    "fraction_truncated_final": 0.0,
+    "maximum_weight": 20.0
+   }
+  },
+  "digests": {
+   "frame": "0615894ac11b6c9f247ec01b40cae4153e314e7941ffe7bd8ff1b61cbe4d3a0a"
+  },
+  "estimand": {
+   "assumptions": [
+    "consistency",
+    "positivity",
+    "sequential_exchangeability",
+    "no_unmeasured_time_varying_confounding",
+    "time_varying_covariates_are_pre_treatment",
+    "complete_follow_up"
+   ],
+   "baseline_covariates": [
+    "baseline_score"
+   ],
+   "comparator_treatment": 0,
+   "name": "sustained_treatment_effect",
+   "outcome": "outcome",
+   "population": "subjects with complete follow-up",
+   "subject": "subject_id",
+   "target_treatment": 1,
+   "time": "<masked>",
+   "time_varying_covariates": [
+    "state"
+   ],
+   "treatment": "treatment"
+  },
+  "limitations": {
+   "missingness": {
+    "message": "Complete-case deletion is not a missing-at-random proof; the declared assumptions must cover missingness.",
+    "policy": "reject",
+    "subjects_dropped": 0
+   },
+   "positivity": "A period is refused only when some subject's fitted propensity lies outside the declared support beyond its simultaneous sampling error; fitted propensities outside the support within that error are kept, their weights capped, and counted in the diagnostics.",
+   "regimes": "static always-treated versus always-control histories only",
+   "truncation": "Hard cumulative-weight truncation trades variance for bias; the cap is recorded in policy and diagnostics.",
+   "uncertainty": "The regime means are cross-fitted augmented inverse probability weighted (doubly robust) means: an outcome model per period, fitted by least squares on the covariate history of the subjects following the regime, corrected by the weighted residuals of the next period's model (Bang and Robins 2005). Intervals are Wald intervals from the variance of the influence function, which propagates the estimation of the propensity and outcome models when both are correctly specified; the weight cap and any trimming rule's kept subjects are treated as fixed.",
+   "unsupported": "Dynamic regimes, intermittent follow-up, continuous treatment, flexible (non-linear) outcome models, and marginal structural model contrasts are outside this bounded contract."
+  },
+  "periods": [
+   {
+    "control": 46,
+    "denominator_propensity_max": 0.76967775512,
+    "denominator_propensity_min": 0.166097779425,
+    "ess": 73.5978706107,
+    "numerator_propensity_max": 0.425000000038,
+    "numerator_propensity_min": 0.425000000038,
+    "period": "0",
+    "rows": 80,
+    "treated": 34,
+    "truncated": 0.0,
+    "untruncated": 2.03844792109,
+    "weight": 2.03844792109
+   },
+   {
+    "control": 47,
+    "denominator_propensity_max": 0.648944460904,
+    "denominator_propensity_min": 0.243449131771,
+    "ess": 72.6436098888,
+    "numerator_propensity_max": 0.529411764458,
+    "numerator_propensity_min": 0.326086956863,
+    "period": "1",
+    "rows": 80,
+    "treated": 33,
+    "truncated": 0.0,
+    "untruncated": 1.99773612764,
+    "weight": 1.99773612764
+   },
+   {
+    "control": 45,
+    "denominator_propensity_max": 0.723441573774,
+    "denominator_propensity_min": 0.245865114775,
+    "ess": 67.731147913,
+    "numerator_propensity_max": 0.47927304343,
+    "numerator_propensity_min": 0.38097024164,
+    "period": "2",
+    "rows": 80,
+    "treated": 35,
+    "truncated": 0.0,
+    "untruncated": 3.42110888153,
+    "weight": 3.42110888153
+   }
+  ],
+  "policy": {
+   "clip": 0.01,
+   "confidence": 0.95,
+   "iterations": 100,
+   "minimum_arm_rows": 2,
+   "minimum_effective_sample_size": 2.0,
+   "minimum_subjects": 60,
+   "missingness": "reject",
+   "reference": 1e-06,
+   "seed": 0,
+   "tolerance": 1e-08,
+   "trimming": "none",
+   "weight": 20.0
+  },
+  "reference": {
+   "contrast": 1.40594957852,
+   "method": "independent_scalar_augmented_regime_means",
+   "passed": true,
+   "regimes": [
+    {
+     "absolute_difference": 0.0,
+     "estimate": 2.68931607747,
+     "independent_method": "scalar_augmented_regime_mean",
+     "passed": true,
+     "primary_estimate": 2.68931607747,
+     "regime": "always_treated",
+     "rows": 9
+    },
+    {
+     "absolute_difference": 0.0,
+     "estimate": 1.28336649895,
+     "independent_method": "scalar_augmented_regime_mean",
+     "passed": true,
+     "primary_estimate": 1.28336649895,
+     "regime": "always_control",
+     "rows": 14
+    }
+   ],
+   "tolerance": 1e-06
+  },
+  "regimes": [
+   {
+    "ess": 7.10742733518,
+    "estimate": 2.68931607747,
+    "interval": [
+     2.02832007378,
+     3.35031208115
+    ],
+    "regime": "always_treated",
+    "rows": 9,
+    "standard_error": 0.337249056053,
+    "treatment": 1,
+    "weights": 9.69350372851
+   },
+   {
+    "ess": 9.24601320972,
+    "estimate": 1.28336649895,
+    "interval": [
+     1.07058864616,
+     1.49614435173
+    ],
+    "regime": "always_control",
+    "rows": 14,
+    "standard_error": 0.108562123827,
+    "treatment": 0,
+    "weights": 13.8115513405
+   }
+  ],
+  "rows": {
+   "dropped": 0,
+   "received": 240,
+   "used": 240
+  },
+  "subjects": {
+   "dropped": 0,
+   "received": 80,
+   "used": 80
+  }
+ },
+ "tabulate": [
+  240,
+  6
+ ],
+ "verify": {
+  "compared": 1,
+  "discrepancy": 0.0,
+  "level": "exact",
+  "notes": [
+   "input identity, policy, and digest-bound result verified"
+  ],
+  "reasons": []
+ }
+}

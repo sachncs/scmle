@@ -1,0 +1,167 @@
+{
+ "adapters": {
+  "audio_adapter": {
+   "entitle": {
+    "family": "shared_engine_experimental_candidates",
+    "limitations": [
+     "This representation does not provide transcript, speaker, or semantic event understanding.",
+     "The model is associational and not a causal explanation."
+    ],
+    "modality": "audio",
+    "policy": "built-in WAV decoder; other codecs are rejected",
+    "representation": "bounded_decoded_wav_signal_statistics",
+    "status": "experimental"
+   },
+   "invariant": {
+    "family": "shared_engine_experimental_candidates",
+    "limitations": [
+     "This representation does not provide transcript, speaker, or semantic event understanding.",
+     "The model is associational and not a causal explanation."
+    ],
+    "modality": "audio",
+    "policy": "built-in WAV decoder; other codecs are rejected",
+    "representation": "bounded_decoded_wav_signal_statistics",
+    "status": "experimental"
+   }
+  },
+  "geospatial_adapter": {
+   "entitle": {
+    "family": "shared_engine_experimental_candidates",
+    "limitations": [
+     "This is a bounded geometry baseline, not a geospatial foundation model or spatial causal analysis.",
+     "CRS and spatial split policy remain domain responsibilities."
+    ],
+    "modality": "geospatial",
+    "policy": "caller-declared geometries and CRS",
+    "representation": "declared_crs_geometry_features",
+    "status": "experimental"
+   },
+   "invariant": {
+    "family": "shared_engine_experimental_candidates",
+    "limitations": [
+     "This is a bounded geometry baseline, not a geospatial foundation model or spatial causal analysis.",
+     "CRS and spatial split policy remain domain responsibilities."
+    ],
+    "modality": "geospatial",
+    "policy": "caller-declared geometries and CRS",
+    "representation": "declared_crs_geometry_features",
+    "status": "experimental"
+   }
+  },
+  "graph_adapter": {
+   "entitle": {
+    "family": "shared_engine_experimental_candidates",
+    "limitations": [
+     "Edges are retained for evidence but are not model inputs; this is not GNN or topology attribution support.",
+     "The model is associational and not a causal explanation."
+    ],
+    "modality": "graph",
+    "policy": "caller-declared graph nodes and features",
+    "representation": "declared_inductive_node_features",
+    "status": "experimental"
+   },
+   "invariant": {
+    "family": "shared_engine_experimental_candidates",
+    "limitations": [
+     "Edges are retained for evidence but are not model inputs; this is not GNN or topology attribution support.",
+     "The model is associational and not a causal explanation."
+    ],
+    "modality": "graph",
+    "policy": "caller-declared graph nodes and features",
+    "representation": "declared_inductive_node_features",
+    "status": "experimental"
+   }
+  },
+  "metadata_video_adapter": {
+   "entitle": {
+    "family": "shared_engine_experimental_candidates",
+    "limitations": [
+     "Metadata-only video does not claim visual modelling; a frame decoder is required for frame evidence.",
+     "This is not audio-video understanding, motion recognition, or temporal event localization."
+    ],
+    "modality": "video",
+    "policy": "probed container metadata; no frame decoder",
+    "representation": "bounded_container_metadata",
+    "status": "experimental"
+   },
+   "invariant": null
+  },
+  "raster_adapter": {
+   "entitle": {
+    "family": "shared_engine_experimental_candidates",
+    "limitations": [
+     "Metadata-only rasters do not claim pixel modelling; a decoder is required for pixel evidence.",
+     "This is not raster foundation-model, reprojection, or spatial causal support."
+    ],
+    "modality": "raster",
+    "policy": "metadata-only raster representation",
+    "representation": "bounded_raster_metadata",
+    "status": "experimental"
+   },
+   "invariant": null
+  },
+  "text_adapter": {
+   "entitle": {
+    "family": "shared_engine_experimental_candidates",
+    "limitations": [
+     "This is a lexical baseline, not OCR, layout, table, or semantic document understanding.",
+     "The model is associational and not a causal explanation."
+    ],
+    "modality": "text",
+    "policy": "caller-decoded text or document samples",
+    "representation": "bounded_character_and_token_counts",
+    "status": "experimental"
+   },
+   "invariant": {
+    "family": "shared_engine_experimental_candidates",
+    "limitations": [
+     "This is a lexical baseline, not OCR, layout, table, or semantic document understanding.",
+     "The model is associational and not a causal explanation."
+    ],
+    "modality": "text",
+    "policy": "caller-decoded text or document samples",
+    "representation": "bounded_character_and_token_counts",
+    "status": "experimental"
+   }
+  }
+ },
+ "conform": {
+  "message": "observed adapter must use the same bounded capability",
+  "raised": "UnsupportedError"
+ },
+ "delimit": {
+  "family": "shared_engine_experimental_candidates",
+  "limitations": [
+   "Metadata-only rasters do not claim pixel modelling; a decoder is required for pixel evidence.",
+   "This is not raster foundation-model, reprojection, or spatial causal support."
+  ],
+  "modality": "raster",
+  "policy": "metadata-only raster representation",
+  "representation": "bounded_raster_metadata",
+  "status": "experimental"
+ },
+ "family": "shared_engine_experimental_candidates",
+ "mismatch": {
+  "message": "observed adapter must use the same bounded capability",
+  "raised": "UnsupportedError"
+ },
+ "object": {
+  "message": "adapter must be a Preparer",
+  "raised": "KindError"
+ },
+ "optin": {
+  "message": "non-tabular modelling is experimental; set experimental_opt_in=True explicitly",
+  "raised": "UnsupportedError"
+ },
+ "qualify": {
+  "family": "shared_engine_experimental_candidates",
+  "limitations": [
+   "Metadata-only video does not claim visual modelling; a frame decoder is required for frame evidence.",
+   "This is not audio-video understanding, motion recognition, or temporal event localization."
+  ],
+  "modality": "video",
+  "policy": "probed container metadata; no frame decoder",
+  "representation": "bounded_container_metadata",
+  "status": "experimental"
+ }
+}

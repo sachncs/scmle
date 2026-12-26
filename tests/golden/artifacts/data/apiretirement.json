@@ -1,0 +1,53 @@
+{
+ "mark": {
+  "content": "<masked>",
+  "operation": "<masked>",
+  "reason": "drift",
+  "retired": "<masked>",
+  "signature": "<masked>"
+ },
+ "receipt": {
+  "finished": "<masked>",
+  "format": 1,
+  "identifier": "retire-<digest>",
+  "kind": "retire",
+  "reason": "drift",
+  "request": {
+   "model": "churn",
+   "target": "<tmp>/world/registry",
+   "version": 1
+  },
+  "signature": "<masked>",
+  "started": "<masked>",
+  "steps": [
+   {
+    "action": "retire",
+    "evidence": {
+     "content": "<masked>"
+    },
+    "model": "churn",
+    "registry": "<tmp>/world/registry",
+    "result": {
+     "marked": true,
+     "state": "retired"
+    },
+    "target": "<tmp>/world/registry/churn/v1",
+    "version": 1
+   }
+  ]
+ },
+ "registration": [
+  "<tmp>/world/registry",
+  "churn",
+  1
+ ],
+ "request": {
+  "model": "churn",
+  "target": "<tmp>/world/registry",
+  "version": 1
+ },
+ "unversioned": {
+  "message": "a registered model is named by both its name and version",
+  "raised": "InputError"
+ }
+}

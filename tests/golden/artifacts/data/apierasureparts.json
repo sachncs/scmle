@@ -1,0 +1,1007 @@
+{
+ ".csv": [
+  {
+   "rows": 2,
+   "sha256": "<masked>"
+  },
+  {
+   "rows": 0,
+   "sha256": "<masked>"
+  },
+  {
+   "columns": [
+    "id",
+    "x"
+   ],
+   "rows": [
+    [
+     "b2",
+     "2"
+    ],
+    [
+     "c3",
+     "4"
+    ]
+   ]
+  }
+ ],
+ ".jsonl": [
+  {
+   "rows": 2,
+   "sha256": "<masked>"
+  },
+  {
+   "rows": 0,
+   "sha256": "<masked>"
+  },
+  {
+   "columns": [
+    "id",
+    "x"
+   ],
+   "rows": [
+    [
+     "b2",
+     "2"
+    ],
+    [
+     "c3",
+     "4"
+    ]
+   ]
+  }
+ ],
+ ".parquet": [
+  {
+   "rows": 2,
+   "sha256": "<masked>"
+  },
+  {
+   "rows": 0,
+   "sha256": "<masked>"
+  },
+  {
+   "columns": [
+    "id",
+    "x"
+   ],
+   "rows": [
+    [
+     "b2",
+     "2"
+    ],
+    [
+     "c3",
+     "4"
+    ]
+   ]
+  }
+ ],
+ ".tsv": [
+  {
+   "rows": 2,
+   "sha256": "<masked>"
+  },
+  {
+   "rows": 0,
+   "sha256": "<masked>"
+  },
+  {
+   "columns": [
+    "id",
+    "x"
+   ],
+   "rows": [
+    [
+     "b2",
+     "2"
+    ],
+    [
+     "c3",
+     "4"
+    ]
+   ]
+  }
+ ],
+ "custody": [
+  "analysis_charter.json",
+  "complete.json",
+  "confirmed_claims.json",
+  "custody_log.jsonl",
+  "dataset_manifest.json",
+  "events.jsonl",
+  "evidence_graph.json",
+  "hypothesis_ledger.jsonl",
+  "provenance.json",
+  "release_attestation.json"
+ ],
+ "dossier": [
+  {
+   "action": "retire",
+   "evidence": {
+    "content": "<masked>"
+   },
+   "model": "",
+   "registry": "",
+   "target": "<tmp>/world/project/run_<day>_001/model",
+   "version": 0
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model/conformal.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model/coverage_report.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model/novelty.joblib"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model/pipeline.joblib"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model/reference.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model/schema.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/capability_registry.json"
+  },
+  {
+   "action": "keep",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/complete.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/config.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/coverage_claim.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/coverage_report.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/curation_report.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/dataset_card.json"
+  },
+  {
+   "action": "keep",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/dataset_manifest.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/dataset_profile.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 15,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/diagnostics"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/environment.lock"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/evaluation.json"
+  },
+  {
+   "action": "keep",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/events.jsonl"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/evidence"
+  },
+  {
+   "action": "keep",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/evidence_graph.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/execution_plan.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 6,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/explanations"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/fault_injection_plan.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/leaderboard.parquet"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model_card.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/parameter_estimation_declaration.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/parameter_estimation_declaration.lock"
+  },
+  {
+   "action": "keep",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/provenance.json"
+  },
+  {
+   "action": "keep",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/release_attestation.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/release_evaluation.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/report.html"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/sbom.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/source_registry.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 11,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/stages"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 2,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/trials"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/validation_manifest.json"
+  },
+  {
+   "action": "keep",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/custody/run_<day>_001.jsonl"
+  },
+  {
+   "action": "unlist",
+   "evidence": {},
+   "run": "run_<day>_001",
+   "target": "<tmp>/world/project/experiments.sqlite"
+  }
+ ],
+ "fingerprint": [
+  "f55ff16f66f43360266b95db6f8fec01d76031054306ae4a4b380598f6cfd114",
+  "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
+ ],
+ "identities": 4,
+ "inventory": {
+  "bytes": "<masked>",
+  "files": 1,
+  "sha256": "<masked>"
+ },
+ "load": [
+  {
+   "evidence": {
+    "content": "<masked>"
+   },
+   "model": "churn",
+   "registry": "/r",
+   "target": "/b",
+   "version": 3
+  },
+  {
+   "message": "unknown erasure step 'shred'",
+   "raised": "ArtifactError"
+  }
+ ],
+ "matches": [
+  true,
+  false,
+  true,
+  false
+ ],
+ "model": [
+  {
+   "action": "retire",
+   "evidence": {
+    "content": "<masked>"
+   },
+   "model": "",
+   "registry": "",
+   "target": "<tmp>/world/project/run_<day>_001/model",
+   "version": 0
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model/conformal.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model/coverage_report.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model/novelty.joblib"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model/pipeline.joblib"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model/reference.json"
+  },
+  {
+   "action": "remove",
+   "evidence": {
+    "bytes": "<masked>",
+    "files": 1,
+    "sha256": "<masked>"
+   },
+   "target": "<tmp>/world/project/run_<day>_001/model/schema.json"
+  }
+ ],
+ "read": {
+  "columns": 5,
+  "digests": {
+   "data": "4c3d34a3be7c1750",
+   "schema": "db518f0629a8b4b9"
+  },
+  "findings": [],
+  "identifier": "ds_4c3d34a3",
+  "lineage": {
+   "adjudication": "",
+   "annotator": "",
+   "digests": {
+    "raw-source": "58dfeab011e4e210119cb72c9391966eb864dffe1c4b28e8c6066a2a885304af",
+    "tabular-frame": "4c3d34a3be7c1750"
+   },
+   "evolution": "",
+   "generator": "",
+   "labelling": "",
+   "parents": [],
+   "partitions": [],
+   "snapshot": "<masked>",
+   "transformations": []
+  },
+  "modality": "tabular",
+  "privacy": {
+   "access": "",
+   "classification": "unclassified",
+   "consent": "",
+   "deletion": "",
+   "identifying": false,
+   "redaction": false,
+   "retention": "",
+   "sensitive": []
+  },
+  "rows": 200,
+  "schema_version": 2,
+  "snapshot": "<masked>",
+  "source": {
+   "access": "",
+   "acquisition": "local-file",
+   "captured": "",
+   "definitions": {},
+   "license": "",
+   "owner": "",
+   "prefix": "",
+   "query": "",
+   "sampling": "",
+   "timezone": "",
+   "units": {}
+  },
+  "target": "y",
+  "task": "",
+  "uri": "<tmp>/trained0/people.csv"
+ },
+ "survey": {
+  "bundles": 1,
+  "logs": [],
+  "plan": [
+   {
+    "action": "retire",
+    "evidence": {
+     "content": "<masked>"
+    },
+    "model": "",
+    "registry": "",
+    "target": "<tmp>/world/project/run_<day>_001/model",
+    "version": 0
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/model/conformal.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/model/coverage_report.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/model/novelty.joblib"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/model/pipeline.joblib"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/model/reference.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/model/schema.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/capability_registry.json"
+   },
+   {
+    "action": "keep",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/complete.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/config.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/coverage_claim.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/coverage_report.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/curation_report.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/dataset_card.json"
+   },
+   {
+    "action": "keep",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/dataset_manifest.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/dataset_profile.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 15,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/diagnostics"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/environment.lock"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/evaluation.json"
+   },
+   {
+    "action": "keep",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/events.jsonl"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/evidence"
+   },
+   {
+    "action": "keep",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/evidence_graph.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/execution_plan.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 6,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/explanations"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/fault_injection_plan.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/leaderboard.parquet"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/model_card.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/parameter_estimation_declaration.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/parameter_estimation_declaration.lock"
+   },
+   {
+    "action": "keep",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/provenance.json"
+   },
+   {
+    "action": "keep",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/release_attestation.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/release_evaluation.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/report.html"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/sbom.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/source_registry.json"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 11,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/stages"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 2,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/trials"
+   },
+   {
+    "action": "remove",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/run_<day>_001/validation_manifest.json"
+   },
+   {
+    "action": "keep",
+    "evidence": {
+     "bytes": "<masked>",
+     "files": 1,
+     "sha256": "<masked>"
+    },
+    "target": "<tmp>/world/project/custody/run_<day>_001.jsonl"
+   },
+   {
+    "action": "unlist",
+    "evidence": {},
+    "run": "run_<day>_001",
+    "target": "<tmp>/world/project/experiments.sqlite"
+   }
+  ],
+  "runs": [
+   "<tmp>/world/project/run_<day>_001"
+  ]
+ },
+ "text": [
+  "ok",
+  {
+   "message": "reason must be non-empty text",
+   "raised": "InputError"
+  },
+  {
+   "message": "reason must be non-empty text",
+   "raised": "InputError"
+  }
+ ]
+}

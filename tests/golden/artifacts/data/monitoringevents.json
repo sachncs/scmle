@@ -1,0 +1,207 @@
+{
+ "fingerprint": "5ee25df9bf73b2452fdddba3dade7c4e57f230982c663dd69228d458a50baf4e",
+ "lines": [
+  {
+   "event_id": "e1",
+   "features": {
+    "a": 0.125730221093,
+    "b": 0.357380410659
+   },
+   "model_version": "v1",
+   "prediction": 1,
+   "probability": 0.617389939552,
+   "timestamp": "<masked>",
+   "type": "prediction"
+  },
+  {
+   "event_id": "e2",
+   "features": {
+    "a": -0.132104863291,
+    "b": -1.20831863228
+   },
+   "model_version": "v1",
+   "prediction": 0,
+   "probability": 0.202828596865,
+   "timestamp": "<masked>",
+   "type": "prediction"
+  },
+  {
+   "event_id": "e3",
+   "features": {
+    "a": 0.640422650443,
+    "b": -0.00445413312008
+   },
+   "model_version": "v1",
+   "prediction": 1,
+   "probability": 0.775497890155,
+   "timestamp": "<masked>",
+   "type": "prediction"
+  },
+  {
+   "event_id": "e4",
+   "features": {
+    "a": 0.104900117153,
+    "b": 0.656474935076
+   },
+   "model_version": "v1",
+   "prediction": 1,
+   "probability": 0.665158422554,
+   "timestamp": "<masked>",
+   "type": "prediction"
+  },
+  {
+   "actual": 1,
+   "event_id": "e1",
+   "timestamp": "<masked>",
+   "type": "outcome"
+  },
+  {
+   "actual": 0,
+   "event_id": "e2",
+   "timestamp": "<masked>",
+   "type": "outcome"
+  },
+  {
+   "actual": 1,
+   "event_id": "e9",
+   "timestamp": "<masked>",
+   "type": "outcome"
+  },
+  {
+   "type": "note",
+   "x": 1
+  }
+ ],
+ "loaded": [
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "rows": [
+    [
+     0.125730221093,
+     0.357380410659
+    ],
+    [
+     -0.132104863291,
+     -1.20831863228
+    ],
+    [
+     0.640422650443,
+     -0.00445413312008
+    ],
+    [
+     0.104900117153,
+     0.656474935076
+    ]
+   ]
+  },
+  [
+   1,
+   0,
+   1,
+   1
+  ],
+  [
+   1.0,
+   0.0,
+   "nan",
+   "nan"
+  ]
+ ],
+ "misaligned": {
+  "message": "event_ids must have one id per input row",
+  "raised": "InputError"
+ },
+ "moment": {
+  "message": "observability records must have type inference",
+  "raised": "InputError"
+ },
+ "prune": {
+  "cutoff": "<time>",
+  "observed_at": "<time>",
+  "removed": 0,
+  "retained": 4
+ },
+ "purge": {
+  "cutoff": "<time>",
+  "observed_at": "<time>",
+  "removed": 4,
+  "retained": 0
+ },
+ "recorded": [
+  {
+   "actual": 1,
+   "event_id": "e1",
+   "timestamp": "<masked>"
+  },
+  {
+   "actual": 0,
+   "event_id": "e2",
+   "timestamp": "<masked>"
+  },
+  {
+   "actual": 1,
+   "event_id": "e9",
+   "timestamp": "<masked>"
+  }
+ ],
+ "served": [
+  {
+   "event_id": "e1",
+   "features": {
+    "a": 0.125730221093,
+    "b": 0.357380410659
+   },
+   "model_version": "v1",
+   "prediction": 1,
+   "probability": 0.617389939552,
+   "timestamp": "<masked>"
+  },
+  {
+   "event_id": "e2",
+   "features": {
+    "a": -0.132104863291,
+    "b": -1.20831863228
+   },
+   "model_version": "v1",
+   "prediction": 0,
+   "probability": 0.202828596865,
+   "timestamp": "<masked>"
+  },
+  {
+   "event_id": "e3",
+   "features": {
+    "a": 0.640422650443,
+    "b": -0.00445413312008
+   },
+   "model_version": "v1",
+   "prediction": 1,
+   "probability": 0.775497890155,
+   "timestamp": "<masked>"
+  },
+  {
+   "event_id": "e4",
+   "features": {
+    "a": 0.104900117153,
+    "b": 0.656474935076
+   },
+   "model_version": "v1",
+   "prediction": 1,
+   "probability": 0.665158422554,
+   "timestamp": "<masked>"
+  }
+ ],
+ "sidecar": "p.observability.jsonl",
+ "unwrap": [
+  3,
+  [
+   1,
+   2
+  ],
+  {
+   "a": 0.5
+  }
+ ]
+}

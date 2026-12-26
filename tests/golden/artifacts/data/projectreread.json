@@ -1,0 +1,452 @@
+{
+ "facts": {
+  "config": {
+   "attestations": null,
+   "charter": null,
+   "confirmation": "by",
+   "data": {
+    "action": null,
+    "baseline": null,
+    "comparator": "frozen_rule",
+    "confidence": 0.9,
+    "cutoff": null,
+    "delays": {},
+    "draft": null,
+    "embedder": "sentence-transformers/all-MiniLM-L6-v2",
+    "encoding": "tfidf",
+    "event": null,
+    "excluded": [],
+    "forecast": {
+     "calendar": [],
+     "lags": [],
+     "windows": []
+    },
+    "group": null,
+    "horizon": null,
+    "identifiers": [
+     "id"
+    ],
+    "ingest": null,
+    "memory": "<masked>",
+    "modality": "tabular",
+    "monotonic": {},
+    "order": [],
+    "period": null,
+    "propensity": null,
+    "query": null,
+    "reference": null,
+    "sensitive": [],
+    "target": "y",
+    "targets": [],
+    "temporal": false,
+    "time": "<masked>",
+    "training": "sample",
+    "treatment": null,
+    "unavailable": [],
+    "unlabeled": "block",
+    "uri": "<tmp>/trained0/people.csv",
+    "value": null,
+    "weight": null
+   },
+   "decision": {
+    "costs": {
+     "fn": 1.0,
+     "fp": 1.0
+    },
+    "objective": "none"
+   },
+   "derivation": {
+    "nodes": [],
+    "version": "<masked>"
+   },
+   "ensemble": {
+    "size": 0
+   },
+   "failure": "unconfirmed",
+   "fairness": {
+    "column": null,
+    "cost": 0.03,
+    "criterion": "demographic_parity",
+    "mitigation": "none",
+    "reduction": 0.5,
+    "trigger": 0.05
+   },
+   "leakage": "warn",
+   "ledger": "e-lond",
+   "metric": null,
+   "models": {
+    "exclude": {
+     "families": [],
+     "models": [
+      "bagged_decision_tree",
+      "bagged_knn",
+      "bagged_logistic_regression",
+      "blending",
+      "catboost",
+      "cox_ph",
+      "decision_tree",
+      "discrete_time_boosting",
+      "elastic_net",
+      "extra_trees",
+      "hist_gradient_boosting",
+      "keras_mlp",
+      "knn",
+      "lightgbm",
+      "lightgbm_ranker",
+      "multi_hist_gradient_boosting",
+      "multi_random_forest",
+      "multilabel_logistic",
+      "multioutput_ridge",
+      "neural_network",
+      "ordinal_hist_gradient_boosting",
+      "ordinal_random_forest",
+      "ordinal_ridge",
+      "pairwise_linear_ranker",
+      "pointwise_ranker",
+      "random_forest",
+      "ridge",
+      "sgd_logistic",
+      "sgd_regression",
+      "stacking",
+      "svm",
+      "tabpfn",
+      "torch_ft_transformer",
+      "torch_jepa",
+      "torch_mlp",
+      "torch_realmlp",
+      "torch_residual",
+      "torch_tabm",
+      "uplift_linear_t_learner",
+      "uplift_s_learner",
+      "uplift_t_learner",
+      "uplift_x_learner",
+      "xgboost",
+      "xgboost_ranker"
+     ]
+    },
+    "experimental": []
+   },
+   "problem": {
+    "criteria": {},
+    "decision": "",
+    "population": ""
+   },
+   "resources": {
+    "budget": 600,
+    "cluster": null,
+    "enforcement": "cooperative",
+    "executor": "process",
+    "gpu": "auto",
+    "limits": {
+     "cpu": "<masked>",
+     "memory": "<masked>"
+    },
+    "workers": 1
+   },
+   "search": {
+    "configurations": 6,
+    "discard": 0.5,
+    "eta": 3,
+    "leaders": 0,
+    "optimizer": "random",
+    "pruning": "halving"
+   },
+   "selection": {
+    "credibility": 0.95,
+    "depth": 10,
+    "headroom": 1.0,
+    "latency": "<masked>",
+    "maximize": null,
+    "nested": false,
+    "pareto": false,
+    "repeats": 0,
+    "replicates": 0,
+    "rope": 0.0,
+    "size": null,
+    "slack": 0.0,
+    "tiebreaker": "simpler_model",
+    "tolerance": 0.0,
+    "uncertainty": "none",
+    "weighted": true
+   },
+   "strategies": {
+    "leaders": 0,
+    "names": [
+     "class_weight",
+     "random_oversample",
+     "random_undersample",
+     "smote",
+     "borderline_smote",
+     "adasyn",
+     "calibrated",
+     "log_skewed",
+     "interactions",
+     "construct_features",
+     "select_features",
+     "missing_indicators",
+     "iterative_imputation",
+     "target_transform",
+     "target_encoding",
+     "rare_target_weighting"
+    ]
+   },
+   "task": "auto",
+   "validation": {
+    "embargo": 0,
+    "entities": "known",
+    "folds": 5,
+    "rolling": {
+     "horizon": null,
+     "window": null
+    },
+    "seed": 0,
+    "strategy": "auto",
+    "test": 0.2
+   },
+   "version": "<masked>"
+  },
+  "dataset": {
+   "columns": 5,
+   "digests": "<masked>",
+   "findings": [],
+   "identifier": "ds_4c3d34a3",
+   "lineage": {
+    "adjudication": "",
+    "annotator": "",
+    "digests": "<masked>",
+    "evolution": "",
+    "generator": "",
+    "labelling": "",
+    "parents": [],
+    "partitions": [],
+    "snapshot": "<masked>",
+    "transformations": []
+   },
+   "modality": "tabular",
+   "privacy": {
+    "access": "",
+    "classification": "unclassified",
+    "consent": "",
+    "deletion": "",
+    "identifying": false,
+    "redaction": false,
+    "retention": "",
+    "sensitive": []
+   },
+   "rows": 200,
+   "schema_version": 2,
+   "snapshot": "<masked>",
+   "source": {
+    "access": "",
+    "acquisition": "local-file",
+    "captured": "",
+    "definitions": {},
+    "license": "",
+    "owner": "",
+    "prefix": "",
+    "query": "",
+    "sampling": "",
+    "timezone": "",
+    "units": {}
+   },
+   "target": "y",
+   "task": "",
+   "uri": "<tmp>/trained0/people.csv"
+  },
+  "environment": "<masked>",
+  "parameter_estimation": null,
+  "selected": [
+   "logistic_regression",
+   "default",
+   "{}"
+  ],
+  "split": "bb201869d0183655",
+  "trials": [
+   {
+    "access": [
+     {
+      "evaluate": {
+       "digest": "170ba0778a9a42de",
+       "rows": 32
+      },
+      "fit": {
+       "digest": "95c454d197d73ac0",
+       "rows": 128
+      }
+     },
+     {
+      "evaluate": {
+       "digest": "a9adb01022b97727",
+       "rows": 32
+      },
+      "fit": {
+       "digest": "1bbfbd89ff921d6e",
+       "rows": 128
+      }
+     },
+     {
+      "evaluate": {
+       "digest": "42cde9d521d0c716",
+       "rows": 32
+      },
+      "fit": {
+       "digest": "d7fc30617b2ae60b",
+       "rows": 128
+      }
+     },
+     {
+      "evaluate": {
+       "digest": "c0658c0d055f7d1f",
+       "rows": 32
+      },
+      "fit": {
+       "digest": "678068275bbfe984",
+       "rows": 128
+      }
+     },
+     {
+      "evaluate": {
+       "digest": "98613f13929af904",
+       "rows": 32
+      },
+      "fit": {
+       "digest": "6156631d2b445566",
+       "rows": 128
+      }
+     }
+    ],
+    "deviation": 0.0,
+    "error": "",
+    "evaluation": {
+     "folds": 5,
+     "metric": "roc_auc",
+     "seed": 0,
+     "weighted": false
+    },
+    "failure": "",
+    "folds": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "identifier": "trial_001",
+    "metric": "roc_auc",
+    "model": "dummy",
+    "params": {},
+    "runtime": {
+     "libraries": "<masked>",
+     "python": "<masked>"
+    },
+    "score": 0.5,
+    "seconds": "<masked>",
+    "status": "ok",
+    "strategy": "default",
+    "training": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ]
+   },
+   {
+    "access": [
+     {
+      "evaluate": {
+       "digest": "170ba0778a9a42de",
+       "rows": 32
+      },
+      "fit": {
+       "digest": "95c454d197d73ac0",
+       "rows": 128
+      }
+     },
+     {
+      "evaluate": {
+       "digest": "a9adb01022b97727",
+       "rows": 32
+      },
+      "fit": {
+       "digest": "1bbfbd89ff921d6e",
+       "rows": 128
+      }
+     },
+     {
+      "evaluate": {
+       "digest": "42cde9d521d0c716",
+       "rows": 32
+      },
+      "fit": {
+       "digest": "d7fc30617b2ae60b",
+       "rows": 128
+      }
+     },
+     {
+      "evaluate": {
+       "digest": "c0658c0d055f7d1f",
+       "rows": 32
+      },
+      "fit": {
+       "digest": "678068275bbfe984",
+       "rows": 128
+      }
+     },
+     {
+      "evaluate": {
+       "digest": "98613f13929af904",
+       "rows": 32
+      },
+      "fit": {
+       "digest": "6156631d2b445566",
+       "rows": 128
+      }
+     }
+    ],
+    "deviation": 0.0303753258018,
+    "error": "",
+    "evaluation": {
+     "folds": 5,
+     "metric": "roc_auc",
+     "seed": 0,
+     "weighted": false
+    },
+    "failure": "",
+    "folds": [
+     0.76862745098,
+     0.792156862745,
+     0.8359375,
+     0.7578125,
+     0.82421875
+    ],
+    "identifier": "trial_002",
+    "metric": "roc_auc",
+    "model": "logistic_regression",
+    "params": {},
+    "runtime": {
+     "libraries": "<masked>",
+     "python": "<masked>"
+    },
+    "score": 0.795750612745,
+    "seconds": "<masked>",
+    "status": "ok",
+    "strategy": "default",
+    "training": [
+     0.820512820513,
+     0.817582417582,
+     0.810117302053,
+     0.826490713587,
+     0.80816226784
+    ]
+   }
+  ]
+ },
+ "judge": {
+  "compared": 2,
+  "discrepancy": 0.0,
+  "level": "exact",
+  "notes": [],
+  "reasons": []
+ }
+}

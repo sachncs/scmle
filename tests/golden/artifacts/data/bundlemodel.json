@@ -1,0 +1,186 @@
+{
+ "brier": [
+  0.0,
+  0.89
+ ],
+ "calibrate": {
+  "brier_after": 0.0349850847733,
+  "brier_before": 0.0612707988571,
+  "ece_after": 0.0610028135742,
+  "ece_before": 0.104077983682
+ },
+ "calibrated": "sigmoid on 120 rows",
+ "describe": {
+  "categorical": [
+   "cat"
+  ],
+  "categories": {
+   "cat": [
+    "a",
+    "b"
+   ]
+  },
+  "classes": [
+   "low",
+   "high"
+  ],
+  "derived": [],
+  "digests": {
+   "graph": "g"
+  },
+  "dtypes": {
+   "cat": "str",
+   "num": "float64"
+  },
+  "extras": [],
+  "group": "grp",
+  "numeric": [
+   "num"
+  ],
+  "optional": [],
+  "salt": "",
+  "series": [],
+  "target": "y",
+  "targets": [],
+  "task": "ordinal",
+  "time": "t"
+ },
+ "info": {
+  "blas": "<masked>",
+  "calibration": "",
+  "commit": "<masked>",
+  "configuration": "",
+  "dataset": "",
+  "environment": "<masked>",
+  "files": {},
+  "format": 10,
+  "libraries": "<masked>",
+  "metric": "roc_auc",
+  "model": "logistic_regression",
+  "pandas": "<masked>",
+  "params": {},
+  "platform": "<masked>",
+  "python": "<masked>",
+  "scmle": "<masked>",
+  "seed": 0,
+  "sklearn": "<masked>",
+  "split": "",
+  "strategy": "default",
+  "threads": "<masked>",
+  "threshold": null,
+  "tree": "<masked>",
+  "version": "v1"
+ },
+ "levels": [
+  {
+   "cat": [
+    "a",
+    "b"
+   ]
+  },
+  ""
+ ],
+ "refused": [
+  {
+   "message": "unknown calibration method 'platt'; use sigmoid, isotonic or dirichlet",
+   "raised": "ConfigError"
+  },
+  {
+   "message": "dirichlet calibration needs three or more classes",
+   "raised": "ConfigError"
+  },
+  {
+   "message": "only classifiers can be calibrated",
+   "raised": "ArtifactError"
+  }
+ ],
+ "regressorschema": {
+  "categorical": [
+   "cat"
+  ],
+  "categories": {
+   "cat": [
+    "a",
+    "b"
+   ]
+  },
+  "classes": null,
+  "derived": [],
+  "digests": {},
+  "dtypes": {
+   "cat": "str",
+   "num": "float64"
+  },
+  "extras": [],
+  "group": null,
+  "numeric": [
+   "num"
+  ],
+  "optional": [],
+  "salt": "",
+  "series": [],
+  "target": "y",
+  "targets": [],
+  "task": "regression",
+  "time": null
+ },
+ "schema": {
+  "categorical": [
+   "cat"
+  ],
+  "categories": {
+   "cat": [
+    "a",
+    "b"
+   ]
+  },
+  "classes": [
+   0,
+   1
+  ],
+  "derived": [],
+  "digests": {},
+  "dtypes": {
+   "cat": "str",
+   "num": "float64"
+  },
+  "extras": [],
+  "group": null,
+  "numeric": [
+   "num"
+  ],
+  "optional": [],
+  "salt": "",
+  "series": [],
+  "target": "y",
+  "targets": [],
+  "task": "binary_classification",
+  "time": null
+ },
+ "stamp": {
+  "blas": "<masked>",
+  "calibration": "",
+  "commit": "<masked>",
+  "configuration": "cfg",
+  "dataset": "data",
+  "environment": "<masked>",
+  "files": {},
+  "format": 10,
+  "libraries": "<masked>",
+  "metric": "auc",
+  "model": "lr",
+  "pandas": "<masked>",
+  "params": {},
+  "platform": "<masked>",
+  "python": "<masked>",
+  "scmle": "<masked>",
+  "seed": 7,
+  "sklearn": "<masked>",
+  "split": "split",
+  "strategy": "s",
+  "threads": "<masked>",
+  "threshold": 0.4,
+  "tree": "<masked>",
+  "version": "v2"
+ }
+}

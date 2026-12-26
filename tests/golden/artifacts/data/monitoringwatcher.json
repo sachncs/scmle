@@ -1,0 +1,204 @@
+{
+ "advise": {
+  "action": "retrain",
+  "reasons": [
+   "50% of features drifted strongly: 'a' (PSI 1.92)",
+   "model output drifted strongly (PSI 2.24)"
+  ]
+ },
+ "assess": {
+  "drift": {
+   "features": [
+    {
+     "feature": "a",
+     "missing_rate": 0.0,
+     "psi": 1.92077186178,
+     "raw_psi": 1.98827186178,
+     "reference_missing_rate": 0.0,
+     "status": "high",
+     "unseen_rate": 0.0
+    },
+    {
+     "feature": "b",
+     "missing_rate": 0.0,
+     "psi": 0.0,
+     "raw_psi": 0.0580346745414,
+     "reference_missing_rate": 0.0,
+     "status": "stable",
+     "unseen_rate": 0.0
+    }
+   ],
+   "output_psi": 2.24169244024,
+   "output_raw_psi": 2.30919244024,
+   "output_status": "high",
+   "rows": 300
+  },
+  "performance": {
+   "labeled_fraction": 1.0,
+   "labeled_rows": 300,
+   "metrics": {
+    "accuracy": 0.633333333333,
+    "balanced_accuracy": 0.592592592593,
+    "f1": 0.75,
+    "log_loss": 1.21861418378,
+    "pr_auc": 0.956846656107,
+    "roc_auc": 0.94684624018
+   },
+   "reference_metrics": {
+    "roc_auc": 0.9
+   },
+   "rise": {
+    "roc_auc": 0.0520513779773
+   },
+   "rows": 300,
+   "status": "ok"
+  },
+  "recommendation": {
+   "action": "retrain",
+   "reasons": [
+    "50% of features drifted strongly: 'a' (PSI 1.92)",
+    "model output drifted strongly (PSI 2.24)"
+   ]
+  }
+ },
+ "drift": {
+  "features": [
+   {
+    "feature": "a",
+    "missing_rate": 0.0,
+    "psi": 1.92077186178,
+    "raw_psi": 1.98827186178,
+    "reference_missing_rate": 0.0,
+    "status": "high",
+    "unseen_rate": 0.0
+   },
+   {
+    "feature": "b",
+    "missing_rate": 0.0,
+    "psi": 0.0,
+    "raw_psi": 0.0580346745414,
+    "reference_missing_rate": 0.0,
+    "status": "stable",
+    "unseen_rate": 0.0
+   }
+  ],
+  "output_psi": 2.24169244024,
+  "output_raw_psi": 2.30919244024,
+  "output_status": "high",
+  "rows": 300
+ },
+ "grade": [
+  {
+   "roc_auc": -0.222222222222
+  },
+  "degraded"
+ ],
+ "infer": [
+  0.937967144562,
+  0.994509001282,
+  0.341057194272,
+  0.999586071772,
+  0.999929622543
+ ],
+ "performance": {
+  "labeled_fraction": 1.0,
+  "labeled_rows": 300,
+  "metrics": {
+   "accuracy": 0.633333333333,
+   "balanced_accuracy": 0.592592592593,
+   "f1": 0.75,
+   "log_loss": 1.21861418378,
+   "pr_auc": 0.956846656107,
+   "roc_auc": 0.94684624018
+  },
+  "reference_metrics": {
+   "roc_auc": 0.9
+  },
+  "rise": {
+   "roc_auc": 0.0520513779773
+  },
+  "rows": 300,
+  "status": "ok"
+ },
+ "refused": {
+  "message": "propensity must be above 0 and at most 1",
+  "raised": "InputError"
+ },
+ "reweigh": [
+  1,
+  0,
+  0
+ ],
+ "rules": [
+  null,
+  [
+   "retrain",
+   "50% of features drifted strongly: 'a' (PSI 1.92)"
+  ],
+  [
+   "investigate",
+   "model output drifted strongly (PSI 2.24)"
+  ],
+  null
+ ],
+ "share": 0.5,
+ "status": [
+  "stable",
+  "moderate",
+  "moderate",
+  "high"
+ ],
+ "unlabelled": {
+  "drift": {
+   "features": [
+    {
+     "feature": "a",
+     "missing_rate": 0.0,
+     "psi": 0.0,
+     "raw_psi": 0.0,
+     "reference_missing_rate": 0.0,
+     "status": "stable",
+     "unseen_rate": 0.0
+    },
+    {
+     "feature": "b",
+     "missing_rate": 0.0,
+     "psi": 0.0,
+     "raw_psi": 0.0,
+     "reference_missing_rate": 0.0,
+     "status": "stable",
+     "unseen_rate": 0.0
+    }
+   ],
+   "output_psi": 0.0,
+   "output_raw_psi": 0.0,
+   "output_status": "stable",
+   "rows": 600
+  },
+  "performance": null,
+  "recommendation": {
+   "action": "none",
+   "reasons": []
+  }
+ },
+ "weighted": {
+  "labeled_fraction": 1.0,
+  "labeled_rows": 300,
+  "metrics": {
+   "accuracy": 0.6,
+   "balanced_accuracy": 0.591836734694,
+   "f1": 0.718309859155,
+   "log_loss": 1.39050918509,
+   "pr_auc": 0.92178471305,
+   "roc_auc": 0.919745676048
+  },
+  "reference_metrics": {
+   "roc_auc": 0.9
+  },
+  "rise": {
+   "roc_auc": 0.0219396400536
+  },
+  "rows": 300,
+  "status": "ok"
+ }
+}

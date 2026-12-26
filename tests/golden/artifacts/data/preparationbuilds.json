@@ -1,0 +1,571 @@
+{
+ "adasyn": {
+  "message": "No module named 'imblearn'",
+  "raised": "ModuleNotFoundError"
+ },
+ "borderline_smote": {
+  "message": "No module named 'imblearn'",
+  "raised": "ModuleNotFoundError"
+ },
+ "calibrated": {
+  "predict": [
+   0,
+   0,
+   1,
+   0,
+   0
+  ],
+  "proba": [
+   [
+    0.788601840502,
+    0.211398159498
+   ],
+   [
+    0.780107551129,
+    0.219892448871
+   ],
+   [
+    0.479524969043,
+    0.520475030957
+   ],
+   [
+    0.649116909631,
+    0.350883090369
+   ],
+   [
+    0.933710438471,
+    0.0662895615288
+   ]
+  ],
+  "steps": "Calibrated"
+ },
+ "class_weight": {
+  "predict": [
+   0,
+   0,
+   1,
+   1,
+   0
+  ],
+  "proba": [
+   [
+    0.767794699603,
+    0.232205300397
+   ],
+   [
+    0.848123601448,
+    0.151876398552
+   ],
+   [
+    0.227382580292,
+    0.772617419708
+   ],
+   [
+    0.489353730102,
+    0.510646269898
+   ],
+   [
+    0.949905673907,
+    0.0500943260929
+   ]
+  ],
+  "steps": [
+   [
+    "prep",
+    "ColumnTransformer"
+   ],
+   [
+    "model",
+    "LogisticRegression"
+   ]
+  ]
+ },
+ "construct_features": {
+  "predict": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "proba": [
+   [
+    1.0,
+    0.0
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "steps": [
+   [
+    "construct",
+    "Constructor"
+   ],
+   [
+    "prep",
+    "ColumnTransformer"
+   ],
+   [
+    "model",
+    "KNeighborsClassifier"
+   ]
+  ]
+ },
+ "copula_augment": {
+  "predict": [
+   0,
+   0,
+   1,
+   1,
+   0
+  ],
+  "proba": [
+   [
+    0.8,
+    0.2
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.4,
+    0.6
+   ],
+   [
+    0.4,
+    0.6
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "steps": "Resampled"
+ },
+ "default": {
+  "predict": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "proba": [
+   [
+    0.8,
+    0.2
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "steps": [
+   [
+    "prep",
+    "ColumnTransformer"
+   ],
+   [
+    "model",
+    "KNeighborsClassifier"
+   ]
+  ]
+ },
+ "interactions": {
+  "predict": [
+   0,
+   0,
+   1,
+   0,
+   0
+  ],
+  "proba": [
+   [
+    0.8,
+    0.2
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.4,
+    0.6
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "steps": [
+   [
+    "prep",
+    "ColumnTransformer"
+   ],
+   [
+    "model",
+    "KNeighborsClassifier"
+   ]
+  ]
+ },
+ "iterative_imputation": {
+  "predict": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "proba": [
+   [
+    1.0,
+    0.0
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "steps": [
+   [
+    "prep",
+    "ColumnTransformer"
+   ],
+   [
+    "model",
+    "KNeighborsClassifier"
+   ]
+  ]
+ },
+ "jitter_augment": {
+  "predict": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "proba": [
+   [
+    0.8,
+    0.2
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "steps": "Resampled"
+ },
+ "log_skewed": {
+  "predict": [
+   0,
+   0,
+   1,
+   0,
+   0
+  ],
+  "proba": [
+   [
+    1.0,
+    0.0
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.4,
+    0.6
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "steps": [
+   [
+    "prep",
+    "ColumnTransformer"
+   ],
+   [
+    "model",
+    "KNeighborsClassifier"
+   ]
+  ]
+ },
+ "missing_indicators": {
+  "predict": [
+   0,
+   0,
+   0,
+   1,
+   0
+  ],
+  "proba": [
+   [
+    1.0,
+    0.0
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    0.4,
+    0.6
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "steps": [
+   [
+    "prep",
+    "ColumnTransformer"
+   ],
+   [
+    "model",
+    "KNeighborsClassifier"
+   ]
+  ]
+ },
+ "random_oversample": {
+  "predict": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "proba": [
+   [
+    0.8,
+    0.2
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "steps": "Resampled"
+ },
+ "random_undersample": {
+  "predict": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "proba": [
+   [
+    0.8,
+    0.2
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "steps": "Resampled"
+ },
+ "rare_target_weighting": {
+  "predict": [
+   0.442712577955,
+   0.38699913799,
+   1.51157672671,
+   1.69519957949,
+   0.219590981849
+  ],
+  "steps": "Density"
+ },
+ "select_features": {
+  "predict": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "proba": [
+   [
+    1.0,
+    0.0
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    0.8,
+    0.2
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "steps": [
+   [
+    "prep",
+    "ColumnTransformer"
+   ],
+   [
+    "select",
+    "Selector"
+   ],
+   [
+    "model",
+    "KNeighborsClassifier"
+   ]
+  ]
+ },
+ "smote": {
+  "message": "No module named 'imblearn'",
+  "raised": "ModuleNotFoundError"
+ },
+ "target_encoding": {
+  "predict": [
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "proba": [
+   [
+    0.8,
+    0.2
+   ],
+   [
+    1.0,
+    0.0
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    0.6,
+    0.4
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "steps": [
+   [
+    "prep",
+    "ColumnTransformer"
+   ],
+   [
+    "model",
+    "KNeighborsClassifier"
+   ]
+  ]
+ },
+ "target_transform": {
+  "predict": [
+   0.517894148464,
+   0.483559619423,
+   1.2427395809,
+   1.37820162883,
+   0.384564581483
+  ],
+  "steps": "TransformedTargetRegressor"
+ }
+}

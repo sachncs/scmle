@@ -1,0 +1,203 @@
+{
+ "causal": [
+  {
+   "assumptions": [
+    "iid"
+   ],
+   "description": "",
+   "features": [
+    "x",
+    "t"
+   ],
+   "likelihood": "gaussian",
+   "name": "beta",
+   "outcome": "y",
+   "population": "all rows"
+  },
+  {
+   "bounds": [
+    1e-12,
+    1000000000000.0
+   ],
+   "cap": 20.0,
+   "causal_assumptions": [
+    "consistency",
+    "conditional_exchangeability",
+    "positivity"
+   ],
+   "clip": 0.01,
+   "cluster": null,
+   "confidence": 0.95,
+   "continuous_treatment_assumptions": [],
+   "covariance": "iid",
+   "estimator": "aipw_ate",
+   "folds": 1,
+   "hierarchical_assumptions": [],
+   "hierarchy": "moment_gls",
+   "iterations": 100,
+   "missing": "reject",
+   "prior": null,
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "slope": null,
+   "tolerance": 1e-08,
+   "treatment": 1
+  }
+ ],
+ "decode": {
+  "message": "parameter estimation declaration is invalid",
+  "raised": "ArtifactError"
+ },
+ "enabled": {
+  "enabled": true,
+  "estimand": {
+   "assumptions": [
+    "iid"
+   ],
+   "description": "",
+   "features": [
+    "x",
+    "t"
+   ],
+   "likelihood": "gaussian",
+   "name": "beta",
+   "outcome": "y",
+   "population": "all rows"
+  },
+  "policy": {
+   "cluster": null,
+   "confidence": 0.95,
+   "covariance": "hc3",
+   "estimator": "linear",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08
+  },
+  "schema_version": 2
+ },
+ "fingerprint": "2516d0b1bfe62aebc10bedd7149dfc49c659678032979c88db0d557cd817ef2a",
+ "half": {
+  "message": "parameter estimation requires both an explicit estimand and an estimation policy",
+  "raised": "ConfigError"
+ },
+ "load": [
+  {
+   "assumptions": [
+    "iid"
+   ],
+   "description": "",
+   "features": [
+    "x",
+    "t"
+   ],
+   "likelihood": "gaussian",
+   "name": "beta",
+   "outcome": "y",
+   "population": "all rows"
+  },
+  {
+   "bounds": [
+    1e-12,
+    1000000000000.0
+   ],
+   "cap": 20.0,
+   "causal_assumptions": [],
+   "clip": 0.01,
+   "cluster": null,
+   "confidence": 0.95,
+   "continuous_treatment_assumptions": [],
+   "covariance": "hc3",
+   "estimator": "linear",
+   "folds": 1,
+   "hierarchical_assumptions": [],
+   "hierarchy": "moment_gls",
+   "iterations": 100,
+   "missing": "reject",
+   "prior": null,
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "slope": null,
+   "tolerance": 1e-08,
+   "treatment": null
+  }
+ ],
+ "none": {
+  "enabled": false,
+  "schema_version": 2
+ },
+ "rebuild": [
+  {
+   "assumptions": [
+    "iid"
+   ],
+   "description": "",
+   "features": [
+    "x",
+    "t"
+   ],
+   "likelihood": "gaussian",
+   "name": "beta",
+   "outcome": "y",
+   "population": "all rows"
+  },
+  {
+   "bounds": [
+    1e-12,
+    1000000000000.0
+   ],
+   "cap": 20.0,
+   "causal_assumptions": [],
+   "clip": 0.01,
+   "cluster": null,
+   "confidence": 0.95,
+   "continuous_treatment_assumptions": [],
+   "covariance": "hc3",
+   "estimator": "linear",
+   "folds": 1,
+   "hierarchical_assumptions": [],
+   "hierarchy": "moment_gls",
+   "iterations": 100,
+   "missing": "reject",
+   "prior": null,
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "slope": null,
+   "tolerance": 1e-08,
+   "treatment": null
+  }
+ ],
+ "restore": [
+  [
+   null,
+   null
+  ],
+  {
+   "message": "parameter estimation declaration does not match the run configuration",
+   "raised": "ArtifactError"
+  }
+ ],
+ "trace": {
+  "snapshot_id": "snap_aa3fca3f9759057d1ffde054fb8b911069317124edb7364b6e23a9a11f43687b",
+  "source_identity": "src_07182c597cf3394695e6d9b581ed158c76f3348accbb5ea731ca1c5e8e6e50c9",
+  "source_uri": "memory://frame"
+ },
+ "unreadable": {
+  "message": "parameter estimation declaration cannot be read",
+  "raised": "ConfigError"
+ },
+ "unwrap": {
+  "enabled": false,
+  "project_config_hash": "c",
+  "schema_version": 2
+ },
+ "wrongconfig": {
+  "message": "parameter estimation declaration does not match the run configuration",
+  "raised": "ArtifactError"
+ }
+}

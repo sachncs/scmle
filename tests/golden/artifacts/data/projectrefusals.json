@@ -1,0 +1,375 @@
+{
+ "budget": {
+  "message": "1 validation error for Resources\nbudget\n  Input should be greater than 0 [type=greater_than, input_value=-1, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.14/v/greater_than",
+  "raised": "ValidationError"
+ },
+ "resume": {
+  "message": "run directory not found: <tmp>/none",
+  "raised": "FileNotFoundError"
+ },
+ "target": {
+  "action": null,
+  "address": null,
+  "attestations": null,
+  "baseline": null,
+  "budget": 1800,
+  "calendar": null,
+  "charter": null,
+  "checkpoints": [],
+  "confidence": 0.9,
+  "constraints": null,
+  "cutoff": null,
+  "data": {
+   "columns": [
+    "id",
+    "a",
+    "b",
+    "c",
+    "y"
+   ],
+   "rows": [
+    [
+     "P-0000",
+     0.12573,
+     -1.259066,
+     "y",
+     1
+    ],
+    [
+     "P-0001",
+     -0.132105,
+     1.513924,
+     "y",
+     1
+    ],
+    [
+     "P-0002",
+     0.640423,
+     1.345875,
+     "x",
+     1
+    ],
+    [
+     "P-0003",
+     0.1049,
+     0.781311,
+     "z",
+     0
+    ],
+    [
+     "P-0004",
+     -0.535669,
+     0.264456,
+     "x",
+     1
+    ],
+    [
+     "P-0005",
+     0.361595,
+     -0.313923,
+     "y",
+     0
+    ],
+    [
+     "P-0006",
+     1.304,
+     1.458021,
+     "x",
+     1
+    ],
+    [
+     "P-0007",
+     0.947081,
+     1.960258,
+     "z",
+     1
+    ],
+    [
+     "P-0008",
+     -0.703735,
+     1.801635,
+     "z",
+     0
+    ],
+    [
+     "P-0009",
+     -1.265421,
+     1.315104,
+     "z",
+     0
+    ],
+    [
+     "P-0010",
+     -0.623274,
+     0.35738,
+     "z",
+     0
+    ],
+    [
+     "P-0011",
+     0.041326,
+     -1.208319,
+     "z",
+     1
+    ],
+    [
+     "P-0012",
+     -2.325031,
+     -0.004454,
+     "x",
+     0
+    ],
+    [
+     "P-0013",
+     -0.218792,
+     0.656475,
+     "x",
+     0
+    ],
+    [
+     "P-0014",
+     -1.245911,
+     -1.288361,
+     "x",
+     0
+    ],
+    [
+     "P-0015",
+     -0.732267,
+     0.395122,
+     "z",
+     0
+    ],
+    [
+     "P-0016",
+     -0.544259,
+     0.429864,
+     "z",
+     1
+    ],
+    [
+     "P-0017",
+     -0.3163,
+     0.696043,
+     "z",
+     1
+    ],
+    [
+     "P-0018",
+     0.411631,
+     -1.184118,
+     "z",
+     1
+    ],
+    [
+     "P-0019",
+     1.042513,
+     -0.661703,
+     "z",
+     1
+    ],
+    [
+     "P-0020",
+     -0.128535,
+     -0.436435,
+     "z",
+     1
+    ],
+    [
+     "P-0021",
+     1.366463,
+     -1.169802,
+     "x",
+     1
+    ],
+    [
+     "P-0022",
+     -0.665195,
+     1.739368,
+     "x",
+     0
+    ],
+    [
+     "P-0023",
+     0.35151,
+     -0.495911,
+     "z",
+     0
+    ],
+    [
+     "P-0024",
+     0.90347,
+     0.32897,
+     "x",
+     1
+    ],
+    [
+     "P-0025",
+     0.094012,
+     -0.258573,
+     "z",
+     0
+    ],
+    [
+     "P-0026",
+     -0.743499,
+     1.583473,
+     "z",
+     0
+    ],
+    [
+     "P-0027",
+     -0.921725,
+     1.320361,
+     "z",
+     0
+    ],
+    [
+     "P-0028",
+     -0.457726,
+     0.633353,
+     "y",
+     0
+    ],
+    [
+     "P-0029",
+     0.220195,
+     -2.20351,
+     "x",
+     0
+    ],
+    [
+     "P-0030",
+     -1.009618,
+     0.052029,
+     "y",
+     0
+    ],
+    [
+     "P-0031",
+     -0.209176,
+     0.683686,
+     "z",
+     1
+    ],
+    [
+     "P-0032",
+     -0.159225,
+     1.003962,
+     "y",
+     1
+    ],
+    [
+     "P-0033",
+     0.540846,
+     -0.617907,
+     "z",
+     1
+    ],
+    [
+     "P-0034",
+     0.214659,
+     1.822011,
+     "y",
+     1
+    ],
+    [
+     "P-0035",
+     0.355373,
+     -1.320431,
+     "z",
+     1
+    ],
+    [
+     "P-0036",
+     -0.653829,
+     -0.661528,
+     "x",
+     1
+    ],
+    [
+     "P-0037",
+     -0.129614,
+     0.93505,
+     "y",
+     1
+    ],
+    [
+     "P-0038",
+     0.783975,
+     0.049055,
+     "x",
+     0
+    ],
+    [
+     "P-0039",
+     1.493431,
+     2.002393,
+     "x",
+     1
+    ]
+   ]
+  },
+  "decision": null,
+  "delays": null,
+  "directory": "<tmp>",
+  "draft": null,
+  "encoding": "tfidf",
+  "enforcement": "hard",
+  "ensemble": null,
+  "entities": "known",
+  "estimand": null,
+  "event": null,
+  "excluded": null,
+  "executor": "process",
+  "fairness": null,
+  "folds": 5,
+  "graph": null,
+  "group": null,
+  "holdout": 0.2,
+  "horizon": null,
+  "identifiers": null,
+  "ingest": null,
+  "known": null,
+  "lags": null,
+  "leakage": "warn",
+  "limit": 8.0,
+  "memory": null,
+  "metric": null,
+  "modality": "tabular",
+  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "models": null,
+  "order": null,
+  "period": null,
+  "policy": null,
+  "problem": null,
+  "propensity": null,
+  "query": null,
+  "reference": null,
+  "rows": 0,
+  "search": null,
+  "seed": 42,
+  "selection": null,
+  "sensitive": null,
+  "span": null,
+  "strategies": null,
+  "subject": "frozen_rule",
+  "target": "absent",
+  "task": "auto",
+  "temporal": false,
+  "timestamp": null,
+  "training": "sample",
+  "treatment": null,
+  "unavailable": null,
+  "unlabeled": "block",
+  "validation": "auto",
+  "weight": null,
+  "window": null,
+  "windows": null,
+  "workers": 1
+ },
+ "verify": {
+  "message": "run directory not found: <tmp>/none",
+  "raised": "FileNotFoundError"
+ }
+}

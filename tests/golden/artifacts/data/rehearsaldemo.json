@@ -1,0 +1,64 @@
+{
+ "anchor": {
+  "PYTHONPATH": "<repo>"
+ },
+ "authenticate": false,
+ "constants": [
+  "churn",
+  "churned",
+  0.8,
+  4,
+  2
+ ],
+ "empty": false,
+ "headers": [
+  "Bearer tok",
+  null
+ ],
+ "passed": false,
+ "sanction": {
+  "approved": "<masked>",
+  "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "decision": "approved",
+  "evidence": [
+   "report.json"
+  ],
+  "independent": true,
+  "model": "churn",
+  "reason": "fine",
+  "reviewer": "demo-reviewer",
+  "signature": "<masked>",
+  "version": 4
+ },
+ "serialize": [
+  {
+   "1": 1.5,
+   "b": "x"
+  },
+  {
+   "1": 2.0,
+   "b": "y"
+  }
+ ],
+ "transcript": {
+  "passed": false,
+  "steps": [
+   {
+    "detail": {
+     "rows": 4
+    },
+    "name": "prepare",
+    "ok": true,
+    "seconds": "<masked>"
+   },
+   {
+    "detail": {
+     "reason": "refused"
+    },
+    "name": "score",
+    "ok": false,
+    "seconds": "<masked>"
+   }
+  ]
+ }
+}

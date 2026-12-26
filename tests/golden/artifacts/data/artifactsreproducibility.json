@@ -1,0 +1,95 @@
+{
+ "compare": [
+  [
+   "configurations differ"
+  ],
+  []
+ ],
+ "drift": {
+  "compared": 2,
+  "discrepancy": 0.01,
+  "level": "comparable",
+  "notes": [],
+  "reasons": [
+   "fold scores differ within tolerance"
+  ]
+ },
+ "environment": {
+  "compared": 2,
+  "discrepancy": 0.0,
+  "level": "exact",
+  "notes": [
+   "environments differ; exact replay is not guaranteed"
+  ],
+  "reasons": []
+ },
+ "exact": {
+  "compared": 2,
+  "discrepancy": 0.0,
+  "level": "exact",
+  "notes": [],
+  "reasons": []
+ },
+ "identify": [
+  "t1",
+  "ridge",
+  "single",
+  "{\"alpha\": 1.0}"
+ ],
+ "large": {
+  "compared": 2,
+  "discrepancy": 0.5,
+  "level": "different",
+  "notes": [],
+  "reasons": [
+   "t1: mean score moved 0.5 (allowed 0.1)"
+  ]
+ },
+ "migrate": {
+  "cv_scores": [
+   1.0
+  ],
+  "identifier": "t",
+  "status": "ok"
+ },
+ "reread": {
+  "message": "[Errno 2] No such file or directory: '<tmp>/run/evaluation.json'",
+  "raised": "FileNotFoundError"
+ },
+ "selection": {
+  "compared": 2,
+  "discrepancy": 0.0,
+  "level": "different",
+  "notes": [],
+  "reasons": [
+   "a different candidate was selected"
+  ]
+ },
+ "status": {
+  "compared": 2,
+  "discrepancy": 0.0,
+  "level": "different",
+  "notes": [],
+  "reasons": [
+   "t1: status ok -> failed"
+  ]
+ },
+ "structure": {
+  "compared": 0,
+  "discrepancy": "nan",
+  "level": "different",
+  "notes": [],
+  "reasons": [
+   "splits differ"
+  ]
+ },
+ "tolerant": {
+  "compared": 2,
+  "discrepancy": 0.5,
+  "level": "comparable",
+  "notes": [],
+  "reasons": [
+   "fold scores differ within tolerance"
+  ]
+ }
+}

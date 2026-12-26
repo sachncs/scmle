@@ -1,0 +1,19 @@
+{
+ "json": "{\n  \"x\": 1,\n  \"when\": \"2026-01-02\"\n}",
+ "missing": {
+  "message": "run directory not found: <tmp>/absent",
+  "raised": "FileNotFoundError"
+ },
+ "opened": [
+  true,
+  "<tmp>/runs/run_<day>_001"
+ ],
+ "path": "<tmp>/runs/run_<day>_001/x/y.txt",
+ "pattern": [
+  "run_",
+  16,
+  "001",
+  "002"
+ ],
+ "text": "hello"
+}

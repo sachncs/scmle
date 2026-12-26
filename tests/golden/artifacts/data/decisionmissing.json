@@ -1,0 +1,26 @@
+{
+ "balanced": {
+  "differential": false,
+  "first_unit": null,
+  "label": "missingness_not_handled",
+  "level": 0.05,
+  "log_bayes_factor": 0.0,
+  "missing_units": 0,
+  "note": "the check detects missingness that depends on the arm; the rollout does not handle missing outcomes, so a flag means the observed arms may not be comparable and a person decides",
+  "status": "described"
+ },
+ "contrast": {
+  "differential": false,
+  "first_unit": null,
+  "label": "missingness_not_handled",
+  "level": 0.05,
+  "log_bayes_factor": -1.63650709055,
+  "missing_units": 95,
+  "note": "the check detects missingness that depends on the arm; the rollout does not handle missing outcomes, so a flag means the observed arms may not be comparable and a person decides",
+  "status": "described"
+ },
+ "refused": {
+  "message": "arm and observed must be one-dimensional and equal",
+  "raised": "InputError"
+ }
+}

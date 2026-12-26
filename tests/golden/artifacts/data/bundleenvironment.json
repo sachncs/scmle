@@ -1,0 +1,18 @@
+{
+ "constants": [
+  "clean",
+  "dirty",
+  "unknown",
+  40
+ ],
+ "detect": true,
+ "inventorytype": "builtins.dict",
+ "pools": [
+  "builtins.dict",
+  "builtins.str"
+ ],
+ "revision": true,
+ "source": true,
+ "state": true,
+ "stateoutside": "unknown"
+}

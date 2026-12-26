@@ -1,0 +1,548 @@
+{
+ "changed_snapshot": [
+  {
+   "kind": "snapshot_digest_change",
+   "record": {
+    "details": {
+     "snapshot_id": "snapshot-1"
+    },
+    "evidence_type": "snapshot_digest_change",
+    "observation": "the same snapshot ID was presented with changed data",
+    "scenario": "changed_snapshot"
+   }
+  },
+  {
+   "kind": "run_invalidation",
+   "record": {
+    "details": {
+     "rejected": true
+    },
+    "evidence_type": "run_invalidation",
+    "observation": "conflicting snapshot evidence was rejected",
+    "scenario": "changed_snapshot"
+   }
+  },
+  {
+   "kind": "lineage_record",
+   "record": {
+    "details": {
+     "release_ready": false
+    },
+    "evidence_type": "lineage_record",
+    "observation": "changed snapshot evidence blocked reuse",
+    "scenario": "changed_snapshot"
+   }
+  }
+ ],
+ "corrupt_artifact": [
+  {
+   "kind": "corruption_injection",
+   "record": {
+    "details": {
+     "changed": true
+    },
+    "evidence_type": "corruption_injection",
+    "observation": "artifact bytes were changed after publication",
+    "scenario": "corrupt_artifact"
+   }
+  },
+  {
+   "kind": "digest_mismatch",
+   "record": {
+    "details": {
+     "actual": "414c63deec4fdd75c644b5b840b8c597d8c61ca258e762668355b52352ebe1ea",
+     "expected": "5f31d2ad0f8ce45a85b4a1f9a1bc308de601f202dd93865501440553d12b5765"
+    },
+    "evidence_type": "digest_mismatch",
+    "observation": "content digest rejected the changed artifact",
+    "scenario": "corrupt_artifact"
+   }
+  },
+  {
+   "kind": "quarantine_record",
+   "record": {
+    "details": {
+     "quarantined": true
+    },
+    "evidence_type": "quarantine_record",
+    "observation": "changed artifact was removed from the public path",
+    "scenario": "corrupt_artifact"
+   }
+  }
+ ],
+ "dependency_mismatch": [
+  {
+   "kind": "environment_identity",
+   "record": {
+    "details": {
+     "observed": "<masked>",
+     "required": "numpy==2.3.0"
+    },
+    "evidence_type": "environment_identity",
+    "observation": "required and observed dependency identities were compared",
+    "scenario": "dependency_mismatch"
+   }
+  },
+  {
+   "kind": "dependency_rejection",
+   "record": {
+    "details": {
+     "rejected": true
+    },
+    "evidence_type": "dependency_rejection",
+    "observation": "mismatched dependency prevented execution",
+    "scenario": "dependency_mismatch"
+   }
+  },
+  {
+   "kind": "run_state",
+   "record": {
+    "details": {
+     "state": "blocked_before_execution"
+    },
+    "evidence_type": "run_state",
+    "observation": "run remained blocked before model publication",
+    "scenario": "dependency_mismatch"
+   }
+  }
+ ],
+ "disk_full": [
+  {
+   "kind": "disk_capacity_exhaustion",
+   "record": {
+    "details": {
+     "errno": 28,
+     "rejected": true
+    },
+    "evidence_type": "disk_capacity_exhaustion",
+    "observation": "controlled capacity boundary rejected publication",
+    "scenario": "disk_full"
+   }
+  },
+  {
+   "kind": "artifact_integrity",
+   "record": {
+    "details": {
+     "public_artifact_exists": false
+    },
+    "evidence_type": "artifact_integrity",
+    "observation": "no public artifact was published after capacity failure",
+    "scenario": "disk_full"
+   }
+  },
+  {
+   "kind": "resource_error",
+   "record": {
+    "details": {
+     "error": "ENOSPC"
+    },
+    "evidence_type": "resource_error",
+    "observation": "capacity failure remained a structured resource error",
+    "scenario": "disk_full"
+   }
+  }
+ ],
+ "duplicate_event": [
+  {
+   "kind": "duplicate_event",
+   "record": {
+    "details": {
+     "first": [
+      "event-1"
+     ],
+     "second": [
+      "event-1"
+     ]
+    },
+    "evidence_type": "duplicate_event",
+    "observation": "the same event identity was submitted twice",
+    "scenario": "duplicate_event"
+   }
+  },
+  {
+   "kind": "idempotency_key",
+   "record": {
+    "details": {
+     "accepted": [
+      "event-1"
+     ]
+    },
+    "evidence_type": "idempotency_key",
+    "observation": "event identity was used as the idempotency key",
+    "scenario": "duplicate_event"
+   }
+  },
+  {
+   "kind": "state_transition",
+   "record": {
+    "details": {
+     "committed": [
+      "event-1"
+     ]
+    },
+    "evidence_type": "state_transition",
+    "observation": "duplicate submission left one committed event",
+    "scenario": "duplicate_event"
+   }
+  }
+ ],
+ "incomplete_lineage": [
+  {
+   "kind": "lineage_gap",
+   "record": {
+    "details": {
+     "rejected": true
+    },
+    "evidence_type": "lineage_gap",
+    "observation": "missing lifecycle node was detected before graph publication",
+    "scenario": "incomplete_lineage"
+   }
+  },
+  {
+   "kind": "release_block",
+   "record": {
+    "details": {
+     "release_ready": false
+    },
+    "evidence_type": "release_block",
+    "observation": "incomplete lineage blocked release",
+    "scenario": "incomplete_lineage"
+   }
+  },
+  {
+   "kind": "audit_record",
+   "record": {
+    "details": {
+     "node": "curation"
+    },
+    "evidence_type": "audit_record",
+    "observation": "lineage rejection was retained as an audit observation",
+    "scenario": "incomplete_lineage"
+   }
+  }
+ ],
+ "invalid_signature": [
+  {
+   "kind": "signature_tampering",
+   "record": {
+    "details": {
+     "rejected": true
+    },
+    "evidence_type": "signature_tampering",
+    "observation": "attestation signature was changed before verification",
+    "scenario": "invalid_signature"
+   }
+  },
+  {
+   "kind": "verification_failure",
+   "record": {
+    "details": {
+     "verified": false
+    },
+    "evidence_type": "verification_failure",
+    "observation": "tampered attestation failed cryptographic verification",
+    "scenario": "invalid_signature"
+   }
+  },
+  {
+   "kind": "quarantine_record",
+   "record": {
+    "details": {
+     "quarantined": true
+    },
+    "evidence_type": "quarantine_record",
+    "observation": "untrusted attestation was quarantined",
+    "scenario": "invalid_signature"
+   }
+  }
+ ],
+ "memory_exhaustion": [
+  {
+   "kind": "memory_pressure",
+   "record": {
+    "details": {
+     "bytes": 1280,
+     "rejected": true
+    },
+    "evidence_type": "memory_pressure",
+    "observation": "controlled allocator stopped at the configured memory budget",
+    "scenario": "memory_exhaustion"
+   }
+  },
+  {
+   "kind": "publication_absence",
+   "record": {
+    "details": {
+     "public_result_exists": false
+    },
+    "evidence_type": "publication_absence",
+    "observation": "no result was published after memory exhaustion",
+    "scenario": "memory_exhaustion"
+   }
+  },
+  {
+   "kind": "resource_error",
+   "record": {
+    "details": {
+     "error": "MemoryError"
+    },
+    "evidence_type": "resource_error",
+    "observation": "memory exhaustion remained a terminal resource error",
+    "scenario": "memory_exhaustion"
+   }
+  }
+ ],
+ "partial_write": [
+  {
+   "kind": "write_interruption",
+   "record": {
+    "details": {
+     "temporary_exists": true
+    },
+    "evidence_type": "write_interruption",
+    "observation": "temporary write ended before publication",
+    "scenario": "partial_write"
+   }
+  },
+  {
+   "kind": "atomicity_check",
+   "record": {
+    "details": {
+     "public_exists": false
+    },
+    "evidence_type": "atomicity_check",
+    "observation": "public destination remained absent",
+    "scenario": "partial_write"
+   }
+  },
+  {
+   "kind": "artifact_integrity",
+   "record": {
+    "details": {
+     "public_bytes": 0
+    },
+    "evidence_type": "artifact_integrity",
+    "observation": "no partial bytes were exposed as a complete artifact",
+    "scenario": "partial_write"
+   }
+  }
+ ],
+ "process_death": [
+  {
+   "kind": "process_termination",
+   "record": {
+    "details": {
+     "returncode": -15,
+     "terminated": true
+    },
+    "evidence_type": "process_termination",
+    "observation": "child process terminated before publication continued",
+    "scenario": "process_death"
+   }
+  },
+  {
+   "kind": "checkpoint_resume",
+   "record": {
+    "details": {
+     "restored_step": 3
+    },
+    "evidence_type": "checkpoint_resume",
+    "observation": "durable checkpoint was readable after child termination",
+    "scenario": "process_death"
+   }
+  },
+  {
+   "kind": "artifact_integrity",
+   "record": {
+    "details": {
+     "sha256": "73291ab838bc79df13d284d40b12e8e054f43ee50779f741f0a33173e9202643"
+    },
+    "evidence_type": "artifact_integrity",
+    "observation": "checkpoint digest remained stable after termination",
+    "scenario": "process_death"
+   }
+  }
+ ],
+ "refused": {
+  "message": "scenario must be Contingency",
+  "raised": "KindError"
+ },
+ "rejected_approval": [
+  {
+   "kind": "approval_rejection",
+   "record": {
+    "details": {
+     "rejected": true
+    },
+    "evidence_type": "approval_rejection",
+    "observation": "reviewer rejection was evaluated before promotion",
+    "scenario": "rejected_approval"
+   }
+  },
+  {
+   "kind": "release_block",
+   "record": {
+    "details": {
+     "release_ready": false
+    },
+    "evidence_type": "release_block",
+    "observation": "rejected approval prevented alias movement",
+    "scenario": "rejected_approval"
+   }
+  },
+  {
+   "kind": "audit_record",
+   "record": {
+    "details": {
+     "reviewer": "independent-reviewer"
+    },
+    "evidence_type": "audit_record",
+    "observation": "rejected approval remained reviewable",
+    "scenario": "rejected_approval"
+   }
+  }
+ ],
+ "retry_exhaustion": [
+  {
+   "kind": "retry_history",
+   "record": {
+    "details": {
+     "attempts": 3
+    },
+    "evidence_type": "retry_history",
+    "observation": "all bounded retry attempts were recorded",
+    "scenario": "retry_exhaustion"
+   }
+  },
+  {
+   "kind": "terminal_event",
+   "record": {
+    "details": {
+     "state": "retry_exhausted"
+    },
+    "evidence_type": "terminal_event",
+    "observation": "retry exhaustion produced a terminal safe state",
+    "scenario": "retry_exhaustion"
+   }
+  },
+  {
+   "kind": "partial_publication_check",
+   "record": {
+    "details": {
+     "public_result_exists": false
+    },
+    "evidence_type": "partial_publication_check",
+    "observation": "retry exhaustion did not publish a partial result",
+    "scenario": "retry_exhaustion"
+   }
+  }
+ ],
+ "stale_checkpoint": [
+  {
+   "kind": "checkpoint_identity",
+   "record": {
+    "details": {
+     "source": "source-old"
+    },
+    "evidence_type": "checkpoint_identity",
+    "observation": "checkpoint source identity was compared before resume",
+    "scenario": "stale_checkpoint"
+   }
+  },
+  {
+   "kind": "stale_checkpoint_rejection",
+   "record": {
+    "details": {
+     "rejected": true
+    },
+    "evidence_type": "stale_checkpoint_rejection",
+    "observation": "resume rejected a checkpoint from another source",
+    "scenario": "stale_checkpoint"
+   }
+  },
+  {
+   "kind": "run_state",
+   "record": {
+    "details": {
+     "state": "blocked_before_resume"
+    },
+    "evidence_type": "run_state",
+    "observation": "run remained unstarted after stale checkpoint rejection",
+    "scenario": "stale_checkpoint"
+   }
+  }
+ ],
+ "timeout": [
+  {
+   "kind": "timeout_injection",
+   "record": {
+    "details": {
+     "terminated": true
+    },
+    "evidence_type": "timeout_injection",
+    "observation": "child exceeded the bounded wait and was terminated",
+    "scenario": "timeout"
+   }
+  },
+  {
+   "kind": "cancellation_record",
+   "record": {
+    "details": {
+     "state": "cancelled"
+    },
+    "evidence_type": "cancellation_record",
+    "observation": "cancellation was durably recorded",
+    "scenario": "timeout"
+   }
+  },
+  {
+   "kind": "resource_error",
+   "record": {
+    "details": {
+     "public_result_exists": false
+    },
+    "evidence_type": "resource_error",
+    "observation": "timeout did not publish a partial result",
+    "scenario": "timeout"
+   }
+  }
+ ],
+ "worker_loss": [
+  {
+   "kind": "worker_termination",
+   "record": {
+    "details": {
+     "returncode": -15,
+     "terminated": true
+    },
+    "evidence_type": "worker_termination",
+    "observation": "worker loss was observed and a retry was scheduled",
+    "scenario": "worker_loss"
+   }
+  },
+  {
+   "kind": "idempotent_retry",
+   "record": {
+    "details": {
+     "event_count": 1
+    },
+    "evidence_type": "idempotent_retry",
+    "observation": "retry produced one durable output for one event identity",
+    "scenario": "worker_loss"
+   }
+  },
+  {
+   "kind": "event_deduplication",
+   "record": {
+    "details": {
+     "event_ids": [
+      "event-1"
+     ]
+    },
+    "evidence_type": "event_deduplication",
+    "observation": "replayed event identity was collapsed before publication",
+    "scenario": "worker_loss"
+   }
+  }
+ ]
+}

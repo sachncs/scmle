@@ -1,0 +1,863 @@
+{
+ "again": {
+  "card": {
+   "curation": {
+    "blockers": [],
+    "characters": 100000,
+    "citations": 0,
+    "counts": {
+     "formats": {
+      "text": 6
+     },
+     "labels": {
+      "str:alpha": 3,
+      "str:beta": 3
+     },
+     "languages": {
+      "en": 6
+     },
+     "sensitive": {}
+    },
+    "digests": {
+     "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+    },
+    "documents": 6,
+    "duplicates": [],
+    "findings": {
+     "quality": [],
+     "risk": []
+    },
+    "layout": {
+     "coverage": 0.0,
+     "elements": 0,
+     "providers": []
+    },
+    "ocr": {
+     "high": null,
+     "low": null
+    },
+    "profiles": [
+     {
+      "character_count": 10,
+      "document_id": "document-0",
+      "language": "en",
+      "token_count": 2,
+      "truncated": false
+     },
+     {
+      "character_count": 18,
+      "document_id": "document-1",
+      "language": "en",
+      "token_count": 3,
+      "truncated": false
+     },
+     {
+      "character_count": 20,
+      "document_id": "document-2",
+      "language": "en",
+      "token_count": 4,
+      "truncated": false
+     },
+     {
+      "character_count": 30,
+      "document_id": "document-3",
+      "language": "en",
+      "token_count": 5,
+      "truncated": false
+     },
+     {
+      "character_count": 30,
+      "document_id": "document-4",
+      "language": "en",
+      "token_count": 6,
+      "truncated": false
+     },
+     {
+      "character_count": 42,
+      "document_id": "document-5",
+      "language": "en",
+      "token_count": 7,
+      "truncated": false
+     }
+    ],
+    "ready": true,
+    "samples": 6,
+    "schema_version": 2,
+    "tables": 0,
+    "tokens": 20000,
+    "traceability": 0.0
+   },
+   "digests": {
+    "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+   },
+   "limitations": [
+    "The lifecycle baseline uses character and token counts, not OCR, layout, or semantic embeddings.",
+    "Term-level document explanations require the separate Classifier path."
+   ],
+   "manifest": {
+    "digests": {
+     "content": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+    },
+    "findings": [],
+    "identifier": "document-5b7d5089d3cc32a3",
+    "lineage": {
+     "adjudication": "",
+     "annotator": "",
+     "digests": {},
+     "evolution": "",
+     "generator": "",
+     "labelling": "",
+     "parents": [],
+     "partitions": [],
+     "snapshot": "",
+     "transformations": []
+    },
+    "modality": "document",
+    "privacy": {
+     "access": "",
+     "classification": "unclassified",
+     "consent": "",
+     "deletion": "",
+     "identifying": false,
+     "redaction": false,
+     "retention": "",
+     "sensitive": []
+    },
+    "samples": 6,
+    "schema_version": 2,
+    "snapshot": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c",
+    "source": {
+     "access": "",
+     "acquisition": "",
+     "captured": "",
+     "definitions": {},
+     "license": "",
+     "owner": "",
+     "prefix": "",
+     "query": "",
+     "sampling": "",
+     "timezone": "",
+     "units": {}
+    },
+    "task": "not_declared"
+   },
+   "modality": "document",
+   "privacy": {
+    "required_action": "record consent, PII classification, retention, and access policy before promotion",
+    "status": "not_assessed"
+   },
+   "provenance": {
+    "required_action": "record source ownership and lineage before promotion",
+    "status": "adapter_source_metadata_not_declared"
+   },
+   "samples": 6,
+   "schema_version": 2,
+   "use": "bounded lifecycle validation and baseline comparison"
+  },
+  "curation": {
+   "blockers": [],
+   "characters": 100000,
+   "citations": 0,
+   "counts": {
+    "formats": {
+     "text": 6
+    },
+    "labels": {
+     "str:alpha": 3,
+     "str:beta": 3
+    },
+    "languages": {
+     "en": 6
+    },
+    "sensitive": {}
+   },
+   "digests": {
+    "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+   },
+   "documents": 6,
+   "duplicates": [],
+   "findings": {
+    "quality": [],
+    "risk": []
+   },
+   "layout": {
+    "coverage": 0.0,
+    "elements": 0,
+    "providers": []
+   },
+   "ocr": {
+    "high": null,
+    "low": null
+   },
+   "profiles": [
+    {
+     "character_count": 10,
+     "document_id": "document-0",
+     "language": "en",
+     "token_count": 2,
+     "truncated": false
+    },
+    {
+     "character_count": 18,
+     "document_id": "document-1",
+     "language": "en",
+     "token_count": 3,
+     "truncated": false
+    },
+    {
+     "character_count": 20,
+     "document_id": "document-2",
+     "language": "en",
+     "token_count": 4,
+     "truncated": false
+    },
+    {
+     "character_count": 30,
+     "document_id": "document-3",
+     "language": "en",
+     "token_count": 5,
+     "truncated": false
+    },
+    {
+     "character_count": 30,
+     "document_id": "document-4",
+     "language": "en",
+     "token_count": 6,
+     "truncated": false
+    },
+    {
+     "character_count": 42,
+     "document_id": "document-5",
+     "language": "en",
+     "token_count": 7,
+     "truncated": false
+    }
+   ],
+   "ready": true,
+   "samples": 6,
+   "schema_version": 2,
+   "tables": 0,
+   "tokens": 20000,
+   "traceability": 0.0
+  },
+  "digests": {
+   "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+  },
+  "modality": "document",
+  "path": "<tmp>/modality_curation.json",
+  "samples": 6,
+  "schema_version": 2,
+  "signature": "<masked>"
+ },
+ "conform": [
+  null,
+  {
+   "message": "manifest modality must match adapter",
+   "raised": "InputError"
+  },
+  {
+   "message": "manifest sample_count must match adapter",
+   "raised": "InputError"
+  }
+ ],
+ "emplace": {
+  "message": "[Errno 17] File exists: '<tmp>/.once.json.<random>.tmp' -> '<tmp>/once.json'",
+  "raised": "FileExistsError"
+ },
+ "examine": {
+  "blockers": [],
+  "characters": 100000,
+  "citations": 0,
+  "counts": {
+   "formats": {
+    "text": 6
+   },
+   "labels": {
+    "str:alpha": 3,
+    "str:beta": 3
+   },
+   "languages": {
+    "en": 6
+   },
+   "sensitive": {}
+  },
+  "digests": {
+   "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+  },
+  "documents": 6,
+  "duplicates": [],
+  "findings": {
+   "quality": [],
+   "risk": []
+  },
+  "layout": {
+   "coverage": 0.0,
+   "elements": 0,
+   "providers": []
+  },
+  "ocr": {
+   "high": null,
+   "low": null
+  },
+  "profiles": [
+   {
+    "character_count": 10,
+    "document_id": "document-0",
+    "language": "en",
+    "token_count": 2,
+    "truncated": false
+   },
+   {
+    "character_count": 18,
+    "document_id": "document-1",
+    "language": "en",
+    "token_count": 3,
+    "truncated": false
+   },
+   {
+    "character_count": 20,
+    "document_id": "document-2",
+    "language": "en",
+    "token_count": 4,
+    "truncated": false
+   },
+   {
+    "character_count": 30,
+    "document_id": "document-3",
+    "language": "en",
+    "token_count": 5,
+    "truncated": false
+   },
+   {
+    "character_count": 30,
+    "document_id": "document-4",
+    "language": "en",
+    "token_count": 6,
+    "truncated": false
+   },
+   {
+    "character_count": 42,
+    "document_id": "document-5",
+    "language": "en",
+    "token_count": 7,
+    "truncated": false
+   }
+  ],
+  "ready": true,
+  "samples": 6,
+  "schema_version": 2,
+  "tables": 0,
+  "tokens": 20000,
+  "traceability": 0.0
+ },
+ "refusals": [
+  {
+   "message": "adapter must be a Curator",
+   "raised": "KindError"
+  },
+  {
+   "message": "signing_key must not be empty",
+   "raised": "InputError"
+  }
+ ],
+ "run": {
+  "card": {
+   "curation": {
+    "blockers": [],
+    "characters": 100000,
+    "citations": 0,
+    "counts": {
+     "formats": {
+      "text": 6
+     },
+     "labels": {
+      "str:alpha": 3,
+      "str:beta": 3
+     },
+     "languages": {
+      "en": 6
+     },
+     "sensitive": {}
+    },
+    "digests": {
+     "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+    },
+    "documents": 6,
+    "duplicates": [],
+    "findings": {
+     "quality": [],
+     "risk": []
+    },
+    "layout": {
+     "coverage": 0.0,
+     "elements": 0,
+     "providers": []
+    },
+    "ocr": {
+     "high": null,
+     "low": null
+    },
+    "profiles": [
+     {
+      "character_count": 10,
+      "document_id": "document-0",
+      "language": "en",
+      "token_count": 2,
+      "truncated": false
+     },
+     {
+      "character_count": 18,
+      "document_id": "document-1",
+      "language": "en",
+      "token_count": 3,
+      "truncated": false
+     },
+     {
+      "character_count": 20,
+      "document_id": "document-2",
+      "language": "en",
+      "token_count": 4,
+      "truncated": false
+     },
+     {
+      "character_count": 30,
+      "document_id": "document-3",
+      "language": "en",
+      "token_count": 5,
+      "truncated": false
+     },
+     {
+      "character_count": 30,
+      "document_id": "document-4",
+      "language": "en",
+      "token_count": 6,
+      "truncated": false
+     },
+     {
+      "character_count": 42,
+      "document_id": "document-5",
+      "language": "en",
+      "token_count": 7,
+      "truncated": false
+     }
+    ],
+    "ready": true,
+    "samples": 6,
+    "schema_version": 2,
+    "tables": 0,
+    "tokens": 20000,
+    "traceability": 0.0
+   },
+   "digests": {
+    "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+   },
+   "limitations": [
+    "The lifecycle baseline uses character and token counts, not OCR, layout, or semantic embeddings.",
+    "Term-level document explanations require the separate Classifier path."
+   ],
+   "manifest": {
+    "digests": {
+     "content": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+    },
+    "findings": [],
+    "identifier": "document-5b7d5089d3cc32a3",
+    "lineage": {
+     "adjudication": "",
+     "annotator": "",
+     "digests": {},
+     "evolution": "",
+     "generator": "",
+     "labelling": "",
+     "parents": [],
+     "partitions": [],
+     "snapshot": "",
+     "transformations": []
+    },
+    "modality": "document",
+    "privacy": {
+     "access": "",
+     "classification": "unclassified",
+     "consent": "",
+     "deletion": "",
+     "identifying": false,
+     "redaction": false,
+     "retention": "",
+     "sensitive": []
+    },
+    "samples": 6,
+    "schema_version": 2,
+    "snapshot": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c",
+    "source": {
+     "access": "",
+     "acquisition": "",
+     "captured": "",
+     "definitions": {},
+     "license": "",
+     "owner": "",
+     "prefix": "",
+     "query": "",
+     "sampling": "",
+     "timezone": "",
+     "units": {}
+    },
+    "task": "not_declared"
+   },
+   "modality": "document",
+   "privacy": {
+    "required_action": "record consent, PII classification, retention, and access policy before promotion",
+    "status": "not_assessed"
+   },
+   "provenance": {
+    "required_action": "record source ownership and lineage before promotion",
+    "status": "adapter_source_metadata_not_declared"
+   },
+   "samples": 6,
+   "schema_version": 2,
+   "use": "bounded lifecycle validation and baseline comparison"
+  },
+  "curation": {
+   "blockers": [],
+   "characters": 100000,
+   "citations": 0,
+   "counts": {
+    "formats": {
+     "text": 6
+    },
+    "labels": {
+     "str:alpha": 3,
+     "str:beta": 3
+    },
+    "languages": {
+     "en": 6
+    },
+    "sensitive": {}
+   },
+   "digests": {
+    "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+   },
+   "documents": 6,
+   "duplicates": [],
+   "findings": {
+    "quality": [],
+    "risk": []
+   },
+   "layout": {
+    "coverage": 0.0,
+    "elements": 0,
+    "providers": []
+   },
+   "ocr": {
+    "high": null,
+    "low": null
+   },
+   "profiles": [
+    {
+     "character_count": 10,
+     "document_id": "document-0",
+     "language": "en",
+     "token_count": 2,
+     "truncated": false
+    },
+    {
+     "character_count": 18,
+     "document_id": "document-1",
+     "language": "en",
+     "token_count": 3,
+     "truncated": false
+    },
+    {
+     "character_count": 20,
+     "document_id": "document-2",
+     "language": "en",
+     "token_count": 4,
+     "truncated": false
+    },
+    {
+     "character_count": 30,
+     "document_id": "document-3",
+     "language": "en",
+     "token_count": 5,
+     "truncated": false
+    },
+    {
+     "character_count": 30,
+     "document_id": "document-4",
+     "language": "en",
+     "token_count": 6,
+     "truncated": false
+    },
+    {
+     "character_count": 42,
+     "document_id": "document-5",
+     "language": "en",
+     "token_count": 7,
+     "truncated": false
+    }
+   ],
+   "ready": true,
+   "samples": 6,
+   "schema_version": 2,
+   "tables": 0,
+   "tokens": 20000,
+   "traceability": 0.0
+  },
+  "digests": {
+   "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+  },
+  "modality": "document",
+  "path": "<tmp>/modality_curation.json",
+  "samples": 6,
+  "schema_version": 2,
+  "signature": "<masked>"
+ },
+ "verify": {
+  "card": {
+   "curation": {
+    "blockers": [],
+    "characters": 100000,
+    "citations": 0,
+    "counts": {
+     "formats": {
+      "text": 6
+     },
+     "labels": {
+      "str:alpha": 3,
+      "str:beta": 3
+     },
+     "languages": {
+      "en": 6
+     },
+     "sensitive": {}
+    },
+    "digests": {
+     "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+    },
+    "documents": 6,
+    "duplicates": [],
+    "findings": {
+     "quality": [],
+     "risk": []
+    },
+    "layout": {
+     "coverage": 0.0,
+     "elements": 0,
+     "providers": []
+    },
+    "ocr": {
+     "high": null,
+     "low": null
+    },
+    "profiles": [
+     {
+      "character_count": 10,
+      "document_id": "document-0",
+      "language": "en",
+      "token_count": 2,
+      "truncated": false
+     },
+     {
+      "character_count": 18,
+      "document_id": "document-1",
+      "language": "en",
+      "token_count": 3,
+      "truncated": false
+     },
+     {
+      "character_count": 20,
+      "document_id": "document-2",
+      "language": "en",
+      "token_count": 4,
+      "truncated": false
+     },
+     {
+      "character_count": 30,
+      "document_id": "document-3",
+      "language": "en",
+      "token_count": 5,
+      "truncated": false
+     },
+     {
+      "character_count": 30,
+      "document_id": "document-4",
+      "language": "en",
+      "token_count": 6,
+      "truncated": false
+     },
+     {
+      "character_count": 42,
+      "document_id": "document-5",
+      "language": "en",
+      "token_count": 7,
+      "truncated": false
+     }
+    ],
+    "ready": true,
+    "samples": 6,
+    "schema_version": 2,
+    "tables": 0,
+    "tokens": 20000,
+    "traceability": 0.0
+   },
+   "digests": {
+    "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+   },
+   "limitations": [
+    "The lifecycle baseline uses character and token counts, not OCR, layout, or semantic embeddings.",
+    "Term-level document explanations require the separate Classifier path."
+   ],
+   "manifest": {
+    "digests": {
+     "content": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+    },
+    "findings": [],
+    "identifier": "document-5b7d5089d3cc32a3",
+    "lineage": {
+     "adjudication": "",
+     "annotator": "",
+     "digests": {},
+     "evolution": "",
+     "generator": "",
+     "labelling": "",
+     "parents": [],
+     "partitions": [],
+     "snapshot": "",
+     "transformations": []
+    },
+    "modality": "document",
+    "privacy": {
+     "access": "",
+     "classification": "unclassified",
+     "consent": "",
+     "deletion": "",
+     "identifying": false,
+     "redaction": false,
+     "retention": "",
+     "sensitive": []
+    },
+    "samples": 6,
+    "schema_version": 2,
+    "snapshot": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c",
+    "source": {
+     "access": "",
+     "acquisition": "",
+     "captured": "",
+     "definitions": {},
+     "license": "",
+     "owner": "",
+     "prefix": "",
+     "query": "",
+     "sampling": "",
+     "timezone": "",
+     "units": {}
+    },
+    "task": "not_declared"
+   },
+   "modality": "document",
+   "privacy": {
+    "required_action": "record consent, PII classification, retention, and access policy before promotion",
+    "status": "not_assessed"
+   },
+   "provenance": {
+    "required_action": "record source ownership and lineage before promotion",
+    "status": "adapter_source_metadata_not_declared"
+   },
+   "samples": 6,
+   "schema_version": 2,
+   "use": "bounded lifecycle validation and baseline comparison"
+  },
+  "curation": {
+   "blockers": [],
+   "characters": 100000,
+   "citations": 0,
+   "counts": {
+    "formats": {
+     "text": 6
+    },
+    "labels": {
+     "str:alpha": 3,
+     "str:beta": 3
+    },
+    "languages": {
+     "en": 6
+    },
+    "sensitive": {}
+   },
+   "digests": {
+    "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+   },
+   "documents": 6,
+   "duplicates": [],
+   "findings": {
+    "quality": [],
+    "risk": []
+   },
+   "layout": {
+    "coverage": 0.0,
+    "elements": 0,
+    "providers": []
+   },
+   "ocr": {
+    "high": null,
+    "low": null
+   },
+   "profiles": [
+    {
+     "character_count": 10,
+     "document_id": "document-0",
+     "language": "en",
+     "token_count": 2,
+     "truncated": false
+    },
+    {
+     "character_count": 18,
+     "document_id": "document-1",
+     "language": "en",
+     "token_count": 3,
+     "truncated": false
+    },
+    {
+     "character_count": 20,
+     "document_id": "document-2",
+     "language": "en",
+     "token_count": 4,
+     "truncated": false
+    },
+    {
+     "character_count": 30,
+     "document_id": "document-3",
+     "language": "en",
+     "token_count": 5,
+     "truncated": false
+    },
+    {
+     "character_count": 30,
+     "document_id": "document-4",
+     "language": "en",
+     "token_count": 6,
+     "truncated": false
+    },
+    {
+     "character_count": 42,
+     "document_id": "document-5",
+     "language": "en",
+     "token_count": 7,
+     "truncated": false
+    }
+   ],
+   "ready": true,
+   "samples": 6,
+   "schema_version": 2,
+   "tables": 0,
+   "tokens": 20000,
+   "traceability": 0.0
+  },
+  "digests": {
+   "dataset": "5b7d5089d3cc32a35532537703d4d19ae7fa51141de67ca3b580a2745fadb11c"
+  },
+  "modality": "document",
+  "path": "<tmp>/modality_curation.json",
+  "samples": 6,
+  "schema_version": 2,
+  "signature": "<masked>"
+ }
+}

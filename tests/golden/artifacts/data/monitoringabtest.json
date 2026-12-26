@@ -1,0 +1,59 @@
+{
+ "better": {
+  "advantage": 0.146349173206,
+  "control_rows": 800,
+  "control_score": 0.800205740666,
+  "decision": "adopt",
+  "dropped": 0,
+  "interval": [
+   0.119908654445,
+   0.172824009716
+  ],
+  "metric": "roc_auc",
+  "treatment_rows": 800,
+  "treatment_score": 0.946554913873
+ },
+ "few": {
+  "advantage": 0.0777142857143,
+  "control_rows": 60,
+  "control_score": 0.851428571429,
+  "decision": "inconclusive",
+  "dropped": 0,
+  "interval": [
+   -0.0278875839212,
+   0.170431597222
+  ],
+  "metric": "roc_auc",
+  "treatment_rows": 60,
+  "treatment_score": 0.929142857143
+ },
+ "same": {
+  "advantage": 0.00248752125944,
+  "control_rows": 800,
+  "control_score": 0.944067392613,
+  "decision": "inconclusive",
+  "dropped": 0,
+  "interval": [
+   -0.0172474427128,
+   0.0195426442929
+  ],
+  "metric": "roc_auc",
+  "treatment_rows": 800,
+  "treatment_score": 0.946554913873
+ },
+ "tally": 0.944060150376,
+ "worse": {
+  "advantage": -0.151722583993,
+  "control_rows": 800,
+  "control_score": 0.944067392613,
+  "decision": "keep",
+  "dropped": 0,
+  "interval": [
+   -0.186385095223,
+   -0.128309657964
+  ],
+  "metric": "roc_auc",
+  "treatment_rows": 800,
+  "treatment_score": 0.79234480862
+ }
+}

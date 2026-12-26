@@ -1,0 +1,49 @@
+{
+ "coverage": "{\"a\": 1, \"b\": 2}",
+ "files": [
+  "pipeline.joblib",
+  "schema.json",
+  "calibrator.joblib",
+  "novelty.joblib",
+  "quantile.joblib",
+  "cv_plus.joblib",
+  "coverage_report.json",
+  "shift_weights.joblib",
+  "series_history.parquet"
+ ],
+ "loaded": [
+  {
+   "q": 1
+  },
+  {
+   "c": 1
+  },
+  {
+   "w": 1
+  },
+  {
+   "n": 1
+  },
+  {
+   "k": 1
+  },
+  {
+   "a": 1,
+   "b": 2
+  },
+  {
+   "columns": [
+    "num"
+   ],
+   "rows": [
+    [
+     1.0
+    ]
+   ]
+  }
+ ],
+ "modified": {
+  "message": "checksum mismatch: coverage report was modified",
+  "raised": "ArtifactError"
+ }
+}

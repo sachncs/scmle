@@ -1,0 +1,178 @@
+{
+ "centre": [
+  [
+   1.0,
+   -0.666666666667,
+   -0.5,
+   -0.4,
+   0.333333333333,
+   0.285714285714,
+   0.25,
+   -1.77777777778,
+   0.4,
+   0.363636363636,
+   -1.66666666667,
+   -0.461538461538,
+   0.428571428571,
+   -0.4,
+   0.375,
+   -0.352941176471,
+   0.333333333333,
+   0.315789473684,
+   -0.3,
+   -0.285714285714,
+   -0.272727272727,
+   -0.260869565217,
+   0.25,
+   0.24,
+   0.230769230769,
+   -0.222222222222,
+   0.214285714286,
+   0.206896551724,
+   0.2,
+   0.193548387097,
+   0.1875,
+   -0.181818181818,
+   -0.176470588235,
+   0.171428571429,
+   0.166666666667,
+   -0.162162162162,
+   -0.157894736842,
+   0.153846153846,
+   0.15,
+   -0.146341463415,
+   -1.85714285714,
+   1.81395348837,
+   -1.77272727273,
+   -0.266666666667,
+   -0.260869565217,
+   0.255319148936,
+   -0.25,
+   0.244897959184,
+   -0.24,
+   0.235294117647
+  ],
+  [
+   5.0,
+   50
+  ]
+ ],
+ "decision": {
+  "assumptions": [
+   "randomized assignment with the recorded probability",
+   "no interference between units",
+   "stationary effect over the window (else the running average)",
+   "missing outcomes handled by a declared rule (none applied here)"
+  ],
+  "challenger": 2757,
+  "evalues": {
+   "bounce": 6.34880843237,
+   "conversion": 1.80204242829
+  },
+  "level": 0.02,
+  "lower": 0.00251404364323,
+  "status": "hold",
+  "tier": "unverified",
+  "units": 5500
+ },
+ "digest": "8baa73198470c7bb4c3ce142a8fd651affc0310d878bb9bd159e37a573fb4874",
+ "feed": {
+  "direction": "greater",
+  "high": 2.0,
+  "low": -2.0,
+  "null": 0.01
+ },
+ "feedguard": {
+  "direction": "less",
+  "high": 2.0,
+  "low": -2.0,
+  "null": 0.05
+ },
+ "first": {
+  "assumptions": [
+   "randomized assignment with the recorded probability",
+   "no interference between units",
+   "stationary effect over the window (else the running average)",
+   "missing outcomes handled by a declared rule (none applied here)"
+  ],
+  "challenger": 726,
+  "evalues": {
+   "bounce": 0.193033827489,
+   "conversion": -0.242166676612
+  },
+  "level": 0.02,
+  "lower": -0.0447378135301,
+  "status": "hold",
+  "tier": "unverified",
+  "units": 1500
+ },
+ "harm": {
+  "assumptions": [
+   "randomized assignment with the recorded probability",
+   "no interference between units",
+   "stationary effect over the window (else the running average)",
+   "missing outcomes handled by a declared rule (none applied here)"
+  ],
+  "challenger": 2000,
+  "evalues": {
+   "bounce": -0.738364994562,
+   "conversion": 4.218186982
+  },
+  "level": 0.02,
+  "lower": 0.01091494293,
+  "status": "hold",
+  "tier": "unverified",
+  "units": 4000
+ },
+ "journal": [
+  {
+   "body": {
+    "a": 1
+   },
+   "hash": "978e6a3828797af6e9ed7f62e36e2812b4ddc9f7d46fdbc99d8696cb6a9d3d53",
+   "kind": "plan",
+   "previous": "0000000000000000000000000000000000000000000000000000000000000000",
+   "seq": 0
+  },
+  {
+   "body": {
+    "b": [
+     1,
+     2
+    ]
+   },
+   "hash": "35129f89bc6e9959805b5b9b2409f2599a8741044cf83ee4d8cad9a5a00c7383",
+   "kind": "observe",
+   "previous": "978e6a3828797af6e9ed7f62e36e2812b4ddc9f7d46fdbc99d8696cb6a9d3d53",
+   "seq": 1
+  }
+ ],
+ "reread": true,
+ "second": {
+  "assumptions": [
+   "randomized assignment with the recorded probability",
+   "no interference between units",
+   "stationary effect over the window (else the running average)",
+   "missing outcomes handled by a declared rule (none applied here)"
+  ],
+  "challenger": 2757,
+  "evalues": {
+   "bounce": 6.34880843237,
+   "conversion": 1.80204242829
+  },
+  "level": 0.02,
+  "lower": 0.00251404364323,
+  "status": "hold",
+  "tier": "unverified",
+  "units": 5500
+ },
+ "verified": [
+  true,
+  true
+ ],
+ "watchdog": [
+  "hold",
+  "hold",
+  "hold"
+ ]
+}

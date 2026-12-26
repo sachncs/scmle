@@ -1,0 +1,106 @@
+{
+ "demographic_parity": {
+  "equalize": {
+   "benefit": 0.272526315789,
+   "constrained": false,
+   "cuts": {
+    "0": 0.05,
+    "1": 0.05
+   },
+   "gap": 0.00469668416903,
+   "target": null
+  },
+  "frontier": [
+   {
+    "development_gap": 0.0263387002568,
+    "feasible": true,
+    "max_gap": 0.5,
+    "net_benefit": 0.0716666666667
+   },
+   {
+    "development_gap": 0.000200370485027,
+    "feasible": true,
+    "max_gap": 0.05,
+    "net_benefit": 0.105833333333
+   },
+   {
+    "development_gap": 0.000200370485027,
+    "feasible": true,
+    "max_gap": 0.001,
+    "net_benefit": 0.105833333333
+   }
+  ],
+  "resample": {
+   "alpha": 0.05,
+   "criterion": "demographic_parity",
+   "estimate": 0.0418974684191,
+   "gap": 0.05,
+   "small": [],
+   "status": "not_satisfied",
+   "upper": 0.0884458976391
+  },
+  "satisfy": {
+   "alpha": 0.05,
+   "criterion": "demographic_parity",
+   "estimate": 0.0418974684191,
+   "gap": 0.05,
+   "small": [],
+   "status": "not_satisfied",
+   "upper": 0.0841274118314
+  }
+ },
+ "equal_opportunity": {
+  "equalize": {
+   "benefit": 0.272526315789,
+   "constrained": false,
+   "cuts": {
+    "0": 0.05,
+    "1": 0.05
+   },
+   "gap": 0.0,
+   "target": null
+  },
+  "frontier": [
+   {
+    "development_gap": 0.167535235041,
+    "feasible": true,
+    "max_gap": 0.5,
+    "net_benefit": 0.0716666666667
+   },
+   {
+    "development_gap": 0.000105494134526,
+    "feasible": true,
+    "max_gap": 0.05,
+    "net_benefit": 0.102166666667
+   },
+   {
+    "development_gap": 0.000105494134526,
+    "feasible": true,
+    "max_gap": 0.001,
+    "net_benefit": 0.102166666667
+   }
+  ],
+  "resample": {
+   "alpha": 0.05,
+   "criterion": "equal_opportunity",
+   "estimate": 0.231823360621,
+   "gap": 0.05,
+   "small": [],
+   "status": "not_satisfied",
+   "upper": 0.285594079392
+  },
+  "satisfy": {
+   "alpha": 0.05,
+   "criterion": "equal_opportunity",
+   "estimate": 0.231823360621,
+   "gap": 0.05,
+   "small": [],
+   "status": "not_satisfied",
+   "upper": 0.300588394919
+  }
+ },
+ "predictive": {
+  "message": "group thresholds cannot target predictive parity",
+  "raised": "InputError"
+ }
+}

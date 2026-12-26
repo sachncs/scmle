@@ -1,0 +1,158 @@
+{
+ "info": {
+  "blas": "<masked>",
+  "calibration": "",
+  "commit": "<masked>",
+  "configuration": "<masked>",
+  "dataset": "4c3d34a3be7c1750",
+  "environment": "<masked>",
+  "files": {
+   "conformal.json": "<masked>",
+   "coverage_report.json": "<masked>",
+   "novelty.joblib": "<masked>",
+   "pipeline.joblib": "<masked>",
+   "reference.json": "<masked>",
+   "schema.json": "9fea73004e37ef087f2199eeb784707cf50dbaec2b0bb1674ff92e1774e49b86"
+  },
+  "format": 10,
+  "libraries": "<masked>",
+  "metric": "roc_auc",
+  "model": "logistic_regression",
+  "pandas": "<masked>",
+  "params": {},
+  "platform": "<masked>",
+  "python": "<masked>",
+  "scmle": "<masked>",
+  "seed": 0,
+  "sklearn": "<masked>",
+  "split": "bb201869d0183655",
+  "strategy": "default",
+  "threads": "<masked>",
+  "threshold": null,
+  "tree": "<masked>",
+  "version": "<masked>"
+ },
+ "missing": {
+  "message": "input is missing required columns: ['b', 'c']",
+  "raised": "SchemaError"
+ },
+ "predict": [
+  1,
+  1,
+  1,
+  0,
+  0,
+  1,
+  1,
+  1
+ ],
+ "schema": {
+  "categorical": [
+   "c"
+  ],
+  "categories": {
+   "c": [
+    "x",
+    "y",
+    "z"
+   ]
+  },
+  "classes": [
+   0,
+   1
+  ],
+  "derived": [],
+  "digests": "<masked>",
+  "dtypes": {
+   "a": "float64",
+   "b": "float64",
+   "c": "str"
+  },
+  "extras": [],
+  "group": null,
+  "numeric": [
+   "a",
+   "b"
+  ],
+  "optional": [],
+  "salt": "",
+  "series": [],
+  "target": "y",
+  "targets": [],
+  "task": "binary_classification",
+  "time": "<masked>"
+ },
+ "score": {
+  "classes": [
+   0,
+   1
+  ],
+  "diagnostics": {
+   "ignored_columns": [
+    "id"
+   ],
+   "missing_values": {},
+   "unseen_categories": {}
+  },
+  "model_version": "v1",
+  "out_of_distribution": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "predictions": [
+   1,
+   1,
+   1,
+   0,
+   0,
+   1,
+   1,
+   1
+  ],
+  "probabilities": [
+   [
+    0.498868524815,
+    0.501131475185
+   ],
+   [
+    0.448421651861,
+    0.551578348139
+   ],
+   [
+    0.229169743882,
+    0.770830256118
+   ],
+   [
+    0.597906230427,
+    0.402093769573
+   ],
+   [
+    0.771900348269,
+    0.228099651731
+   ],
+   [
+    0.380221219583,
+    0.619778780417
+   ],
+   [
+    0.170675895522,
+    0.829324104478
+   ],
+   [
+    0.168338805226,
+    0.831661194774
+   ]
+  ],
+  "schema_valid": true
+ },
+ "untrusted": {
+  "message": "refusing to load an unauthenticated bundle: it is pickle-based and loading executes code. Sign bundles with $SCMLE_SIGNING_KEY, or pass trusted=True if you trust its source.",
+  "raised": "ArtifactError"
+ }
+}

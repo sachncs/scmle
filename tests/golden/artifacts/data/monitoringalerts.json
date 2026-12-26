@@ -1,0 +1,120 @@
+{
+ "alert": {
+  "created": "<time>",
+  "details": {
+   "rollback_target": "model-0",
+   "run_id": "run-1"
+  },
+  "digest": "519755e65655d14b2afe6f08f008d29e319497c669f23fed85f09ee0f882d6d3",
+  "identifier": "3c473ca75173c25509fffcabd2e959b25ade781ad532adc4b536190e553b91b3",
+  "route": "on-call",
+  "severity": "high",
+  "title": "model SLO breached"
+ },
+ "delivered": [
+  "3c473ca75173c25509fffcabd2e959b25ade781ad532adc4b536190e553b91b3"
+ ],
+ "first": {
+  "alert": "3c473ca75173c25509fffcabd2e959b25ade781ad532adc4b536190e553b91b3",
+  "attempts": 1,
+  "observed": "<masked>",
+  "reason": "local journal append committed",
+  "route": "on-call",
+  "status": "delivered"
+ },
+ "insecure": {
+  "message": "webhook URL must use HTTPS",
+  "raised": "InputError"
+ },
+ "journal": [
+  {
+   "alert": {
+    "created": "<time>",
+    "details": {
+     "rollback_target": "model-0",
+     "run_id": "run-1"
+    },
+    "digests": {
+     "evidence": "519755e65655d14b2afe6f08f008d29e319497c669f23fed85f09ee0f882d6d3"
+    },
+    "identifier": "3c473ca75173c25509fffcabd2e959b25ade781ad532adc4b536190e553b91b3",
+    "route": "on-call",
+    "severity": "high",
+    "title": "model SLO breached"
+   },
+   "delivery": {
+    "alert": "3c473ca75173c25509fffcabd2e959b25ade781ad532adc4b536190e553b91b3",
+    "attempts": 1,
+    "observed": "<masked>",
+    "reason": "local journal append committed",
+    "route": "on-call",
+    "status": "delivered"
+   }
+  },
+  {
+   "alert": {
+    "created": "<time>",
+    "details": {},
+    "digests": {
+     "evidence": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    "identifier": "5250d59c0e63305ac739f4bc89ef6cfd09c0897edc0a54766b2fd1b4134076fa",
+    "route": "pager",
+    "severity": "low",
+    "title": "t"
+   },
+   "delivery": {
+    "alert": "5250d59c0e63305ac739f4bc89ef6cfd09c0897edc0a54766b2fd1b4134076fa",
+    "attempts": 0,
+    "observed": "<masked>",
+    "reason": "no sink is configured for the alert route",
+    "route": "pager",
+    "status": "failed"
+   }
+  }
+ ],
+ "jsonl": {
+  "alert": "3c473ca75173c25509fffcabd2e959b25ade781ad532adc4b536190e553b91b3",
+  "attempts": 1,
+  "observed": "<masked>",
+  "reason": "local journal append committed",
+  "route": "on-call",
+  "status": "delivered"
+ },
+ "missing": {
+  "alert": "5250d59c0e63305ac739f4bc89ef6cfd09c0897edc0a54766b2fd1b4134076fa",
+  "attempts": 0,
+  "observed": "<masked>",
+  "reason": "no sink is configured for the alert route",
+  "route": "pager",
+  "status": "failed"
+ },
+ "second": {
+  "alert": "3c473ca75173c25509fffcabd2e959b25ade781ad532adc4b536190e553b91b3",
+  "attempts": 0,
+  "observed": "<masked>",
+  "reason": "successful delivery already recorded",
+  "route": "on-call",
+  "status": "deduplicated"
+ },
+ "sink": [
+  {
+   "alert": {
+    "created": "<time>",
+    "details": {
+     "rollback_target": "model-0",
+     "run_id": "run-1"
+    },
+    "digests": {
+     "evidence": "519755e65655d14b2afe6f08f008d29e319497c669f23fed85f09ee0f882d6d3"
+    },
+    "identifier": "3c473ca75173c25509fffcabd2e959b25ade781ad532adc4b536190e553b91b3",
+    "route": "on-call",
+    "severity": "high",
+    "title": "model SLO breached"
+   },
+   "delivered_at": "<time>",
+   "type": "alert"
+  }
+ ]
+}

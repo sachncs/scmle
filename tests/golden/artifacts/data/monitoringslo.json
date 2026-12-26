@@ -1,0 +1,190 @@
+{
+ "breach": {
+  "maximum": 400.0,
+  "observed": "<time>",
+  "reason": "maximum 400 exceeds 250",
+  "remaining": 0.0,
+  "samples": 3,
+  "status": "breached",
+  "target": {
+   "kind": "latency",
+   "maximum": 250.0,
+   "metric": "p95_latency_ms",
+   "name": "prediction-latency",
+   "owner": "ml-on-call",
+   "route": "on-call",
+   "runbook": "https://runbooks.example/prediction-latency",
+   "samples": 2,
+   "window": 7
+  },
+  "windowed": 3
+ },
+ "future": {
+  "maximum": null,
+  "observed": "<time>",
+  "reason": "future metric samples cannot support an SLO decision",
+  "remaining": null,
+  "samples": 2,
+  "status": "invalid",
+  "target": {
+   "kind": "latency",
+   "maximum": 250.0,
+   "metric": "p95_latency_ms",
+   "name": "prediction-latency",
+   "owner": "ml-on-call",
+   "route": "on-call",
+   "runbook": "https://runbooks.example/prediction-latency",
+   "samples": 2,
+   "window": 7
+  },
+  "windowed": 0
+ },
+ "parse": [
+  {
+   "message": "f must be ISO-8601",
+   "raised": "InputError"
+  },
+  {
+   "message": "f must include timezone information",
+   "raised": "InputError"
+  }
+ ],
+ "partition": [
+  [
+   {
+    "kind": "latency",
+    "labels": {},
+    "name": "p95_latency_ms",
+    "timestamp": "<time>",
+    "unit": "ms",
+    "value": 100.0
+   },
+   {
+    "kind": "latency",
+    "labels": {},
+    "name": "p95_latency_ms",
+    "timestamp": "<time>",
+    "unit": "ms",
+    "value": 200.0
+   },
+   {
+    "kind": "latency",
+    "labels": {},
+    "name": "p95_latency_ms",
+    "timestamp": "<time>",
+    "unit": "ms",
+    "value": 400.0
+   }
+  ],
+  [],
+  [
+   {
+    "kind": "latency",
+    "labels": {},
+    "name": "p95_latency_ms",
+    "timestamp": "<time>",
+    "unit": "ms",
+    "value": 100.0
+   },
+   {
+    "kind": "latency",
+    "labels": {},
+    "name": "p95_latency_ms",
+    "timestamp": "<time>",
+    "unit": "ms",
+    "value": 200.0
+   },
+   {
+    "kind": "latency",
+    "labels": {},
+    "name": "p95_latency_ms",
+    "timestamp": "<time>",
+    "unit": "ms",
+    "value": 400.0
+   }
+  ]
+ ],
+ "pass": {
+  "maximum": 200.0,
+  "observed": "<time>",
+  "reason": "maximum 200 is within 250",
+  "remaining": 0.2,
+  "samples": 2,
+  "status": "pass",
+  "target": {
+   "kind": "latency",
+   "maximum": 250.0,
+   "metric": "p95_latency_ms",
+   "name": "prediction-latency",
+   "owner": "ml-on-call",
+   "route": "on-call",
+   "runbook": "https://runbooks.example/prediction-latency",
+   "samples": 2,
+   "window": 7
+  },
+  "windowed": 2
+ },
+ "require": [
+  "x",
+  {
+   "message": "f must not be empty",
+   "raised": "InputError"
+  },
+  {
+   "message": "f must not be empty",
+   "raised": "InputError"
+  }
+ ],
+ "required": false,
+ "short": {
+  "maximum": null,
+  "observed": "<time>",
+  "reason": "1 in-window samples; 2 required",
+  "remaining": null,
+  "samples": 1,
+  "status": "insufficient_data",
+  "target": {
+   "kind": "latency",
+   "maximum": 250.0,
+   "metric": "p95_latency_ms",
+   "name": "prediction-latency",
+   "owner": "ml-on-call",
+   "route": "on-call",
+   "runbook": "https://runbooks.example/prediction-latency",
+   "samples": 2,
+   "window": 7
+  },
+  "windowed": 1
+ },
+ "stale": {
+  "maximum": null,
+  "observed": "<time>",
+  "reason": "0 in-window samples; 2 required",
+  "remaining": null,
+  "samples": 2,
+  "status": "insufficient_data",
+  "target": {
+   "kind": "latency",
+   "maximum": 250.0,
+   "metric": "p95_latency_ms",
+   "name": "prediction-latency",
+   "owner": "ml-on-call",
+   "route": "on-call",
+   "runbook": "https://runbooks.example/prediction-latency",
+   "samples": 2,
+   "window": 7
+  },
+  "windowed": 0
+ },
+ "target": {
+  "kind": "latency",
+  "maximum": 250.0,
+  "metric": "p95_latency_ms",
+  "name": "prediction-latency",
+  "owner": "ml-on-call",
+  "route": "on-call",
+  "runbook": "https://runbooks.example/prediction-latency",
+  "samples": 2,
+  "window": 7
+ }
+}

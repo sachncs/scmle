@@ -1,0 +1,18 @@
+{
+ "names": {
+  "BUNDLE_FORMAT": 10,
+  "CALIBRATOR_FILE": "calibrator.joblib",
+  "CONFORMAL_FILE": "conformal.json",
+  "COVERAGE_FILE": "coverage_report.json",
+  "CV_PLUS_FILE": "cv_plus.joblib",
+  "HISTORY_FILE": "series_history.parquet",
+  "MANIFEST_FILE": "model_manifest.json",
+  "MODEL_FILE": "pipeline.joblib",
+  "NOVELTY_FILE": "novelty.joblib",
+  "QUANTILE_FILE": "quantile.joblib",
+  "REFERENCE_FILE": "reference.json",
+  "SCHEMA_FILE": "schema.json",
+  "SHIFT_WEIGHTS_FILE": "shift_weights.joblib"
+ },
+ "shasum": "328de8f1895f8bb09f6e6b4c2012ef2b2a6f067cd002794b750aa040a6f6d8bd"
+}

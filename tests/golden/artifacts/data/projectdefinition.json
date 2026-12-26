@@ -1,0 +1,547 @@
+{
+ "configure": {
+  "attestations": null,
+  "charter": null,
+  "confirmation": "by",
+  "data": {
+   "action": null,
+   "baseline": null,
+   "comparator": "frozen_rule",
+   "confidence": 0.9,
+   "cutoff": null,
+   "delays": {},
+   "draft": null,
+   "embedder": "sentence-transformers/all-MiniLM-L6-v2",
+   "encoding": "tfidf",
+   "event": null,
+   "excluded": [],
+   "forecast": {
+    "calendar": [],
+    "lags": [],
+    "windows": []
+   },
+   "group": null,
+   "horizon": null,
+   "identifiers": [
+    "id"
+   ],
+   "ingest": null,
+   "memory": "<masked>",
+   "modality": "tabular",
+   "monotonic": {},
+   "order": [],
+   "period": null,
+   "propensity": null,
+   "query": null,
+   "reference": null,
+   "sensitive": [],
+   "target": "y",
+   "targets": [],
+   "temporal": false,
+   "time": "<masked>",
+   "training": "sample",
+   "treatment": null,
+   "unavailable": [],
+   "unlabeled": "block",
+   "uri": "<in-memory>",
+   "value": null,
+   "weight": null
+  },
+  "decision": {
+   "costs": {
+    "fn": 1.0,
+    "fp": 1.0
+   },
+   "objective": "none"
+  },
+  "derivation": {
+   "nodes": [],
+   "version": "<masked>"
+  },
+  "ensemble": {
+   "size": 3
+  },
+  "failure": "unconfirmed",
+  "fairness": {
+   "column": null,
+   "cost": 0.03,
+   "criterion": "demographic_parity",
+   "mitigation": "none",
+   "reduction": 0.5,
+   "trigger": 0.05
+  },
+  "leakage": "warn",
+  "ledger": "e-lond",
+  "metric": null,
+  "models": {
+   "exclude": {
+    "families": [],
+    "models": []
+   },
+   "experimental": []
+  },
+  "problem": {
+   "criteria": {},
+   "decision": "",
+   "population": ""
+  },
+  "resources": {
+   "budget": 1800,
+   "cluster": null,
+   "enforcement": "hard",
+   "executor": "process",
+   "gpu": "auto",
+   "limits": {
+    "cpu": "<masked>",
+    "memory": "<masked>"
+   },
+   "workers": 1
+  },
+  "search": {
+   "configurations": 6,
+   "discard": 0.5,
+   "eta": 3,
+   "leaders": 2,
+   "optimizer": "random",
+   "pruning": "halving"
+  },
+  "selection": {
+   "credibility": 0.95,
+   "depth": 10,
+   "headroom": 1.0,
+   "latency": "<masked>",
+   "maximize": null,
+   "nested": false,
+   "pareto": false,
+   "repeats": 0,
+   "replicates": 0,
+   "rope": 0.0,
+   "size": null,
+   "slack": 0.0,
+   "tiebreaker": "simpler_model",
+   "tolerance": 0.0,
+   "uncertainty": "none",
+   "weighted": true
+  },
+  "strategies": {
+   "leaders": 2,
+   "names": [
+    "class_weight",
+    "random_oversample",
+    "random_undersample",
+    "smote",
+    "borderline_smote",
+    "adasyn",
+    "calibrated",
+    "log_skewed",
+    "interactions",
+    "construct_features",
+    "select_features",
+    "missing_indicators",
+    "iterative_imputation",
+    "target_transform",
+    "target_encoding",
+    "rare_target_weighting"
+   ]
+  },
+  "task": "auto",
+  "validation": {
+   "embargo": 0,
+   "entities": "known",
+   "folds": 5,
+   "rolling": {
+    "horizon": null,
+    "window": null
+   },
+   "seed": 0,
+   "strategy": "auto",
+   "test": 0.2
+  },
+  "version": "<masked>"
+ },
+ "describe": {
+  "action": null,
+  "baseline": null,
+  "comparator": "frozen_rule",
+  "confidence": 0.9,
+  "cutoff": null,
+  "delays": {},
+  "draft": null,
+  "embedder": "sentence-transformers/all-MiniLM-L6-v2",
+  "encoding": "tfidf",
+  "event": null,
+  "excluded": [],
+  "forecast": {
+   "calendar": [],
+   "lags": [],
+   "windows": []
+  },
+  "group": null,
+  "horizon": null,
+  "identifiers": [
+   "id"
+  ],
+  "ingest": null,
+  "memory": "<masked>",
+  "modality": "tabular",
+  "monotonic": {},
+  "order": [],
+  "period": null,
+  "propensity": null,
+  "query": null,
+  "reference": null,
+  "sensitive": [],
+  "target": "y",
+  "targets": [],
+  "temporal": false,
+  "time": "<masked>",
+  "training": "sample",
+  "treatment": null,
+  "unavailable": [],
+  "unlabeled": "block",
+  "uri": "<in-memory>",
+  "value": null,
+  "weight": null
+ },
+ "plan": {
+  "budget": 600,
+  "candidates": [
+   "dummy",
+   "logistic_regression"
+  ],
+  "decisions": [
+   {
+    "action": "reject",
+    "reason": "missing dependency: catboost",
+    "technique": "catboost"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "cox_ph"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "discrete_time_boosting"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "elastic_net"
+   },
+   {
+    "action": "reject",
+    "reason": "missing dependency: torch, keras",
+    "technique": "keras_mlp"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "lightgbm_ranker"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "multi_hist_gradient_boosting"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "multi_random_forest"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "multilabel_logistic"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "multioutput_ridge"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "ordinal_hist_gradient_boosting"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "ordinal_random_forest"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "ordinal_ridge"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "pairwise_linear_ranker"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "pointwise_ranker"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "ridge"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "sgd_regression"
+   },
+   {
+    "action": "reject",
+    "reason": "missing dependency: tabpfn",
+    "technique": "tabpfn"
+   },
+   {
+    "action": "reject",
+    "reason": "model is experimental-only; add it to models.experimental_models for explicit opt-in",
+    "technique": "torch_ft_transformer"
+   },
+   {
+    "action": "reject",
+    "reason": "model is experimental-only; add it to models.experimental_models for explicit opt-in",
+    "technique": "torch_jepa"
+   },
+   {
+    "action": "reject",
+    "reason": "missing dependency: torch",
+    "technique": "torch_mlp"
+   },
+   {
+    "action": "reject",
+    "reason": "missing dependency: torch",
+    "technique": "torch_realmlp"
+   },
+   {
+    "action": "reject",
+    "reason": "missing dependency: torch",
+    "technique": "torch_residual"
+   },
+   {
+    "action": "reject",
+    "reason": "missing dependency: torch",
+    "technique": "torch_tabm"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "uplift_linear_t_learner"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "uplift_s_learner"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "uplift_t_learner"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "uplift_x_learner"
+   },
+   {
+    "action": "reject",
+    "reason": "does not support binary_classification",
+    "technique": "xgboost_ranker"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "decision_tree"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "sgd_logistic"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "bagged_decision_tree"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "bagged_logistic_regression"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "knn"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "bagged_knn"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "extra_trees"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "hist_gradient_boosting"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "lightgbm"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "random_forest"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "xgboost"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "neural_network"
+   },
+   {
+    "action": "reject",
+    "reason": "excluded by models.exclude_models",
+    "technique": "svm"
+   },
+   {
+    "action": "defer",
+    "reason": "no comparable history on other datasets",
+    "technique": "meta_learning"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: classes are balanced enough (1.1:1 < 3:1)",
+    "technique": "class_weight"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: classes are balanced enough (1.1:1 < 3:1)",
+    "technique": "random_oversample"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: classes are balanced enough (1.1:1 < 3:1)",
+    "technique": "random_undersample"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: classes are balanced enough (1.1:1 < 3:1)",
+    "technique": "smote"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: classes are balanced enough (1.1:1 < 3:1)",
+    "technique": "borderline_smote"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: classes are balanced enough (1.1:1 < 3:1)",
+    "technique": "adasyn"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: logistic regression is already well calibrated",
+    "technique": "calibrated"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: no right-skewed non-negative numeric feature",
+    "technique": "log_skewed"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: strategy search disabled (strategies.top_models=0)",
+    "technique": "interactions"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: strategy search disabled (strategies.top_models=0)",
+    "technique": "construct_features"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: fewer than 6 features",
+    "technique": "select_features"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: no numeric feature is missing in >= 1%",
+    "technique": "missing_indicators"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: no numeric feature is missing in >= 1%",
+    "technique": "iterative_imputation"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: target transforms are a regression technique",
+    "technique": "target_transform"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: no high-cardinality categorical feature",
+    "technique": "target_encoding"
+   },
+   {
+    "action": "reject",
+    "reason": "not applicable: regression only (classification uses class weighting)",
+    "technique": "rare_target_weighting"
+   },
+   {
+    "action": "defer",
+    "reason": "disabled (search.top_models=0) or no tunable candidate",
+    "technique": "hyperparameter_tuning"
+   },
+   {
+    "action": "defer",
+    "reason": "disabled (ensemble.size < 2)",
+    "technique": "stacking"
+   },
+   {
+    "action": "defer",
+    "reason": "disabled (ensemble.size < 2)",
+    "technique": "blending"
+   },
+   {
+    "action": "include",
+    "reason": "baseline candidate (cost 1)",
+    "technique": "dummy"
+   },
+   {
+    "action": "include",
+    "reason": "linear candidate (cost 1)",
+    "technique": "logistic_regression"
+   }
+  ],
+  "identifier": "<masked>",
+  "metric": "roc_auc",
+  "task": "binary_classification",
+  "validation": "stratified",
+  "warnings": []
+ },
+ "recommendations": [
+  {
+   "message": "only 160 development rows: scores are noisy, so treat small differences between models as ties and prefer the 'one_standard_error' selection rule",
+   "setting": "selection.uncertainty",
+   "topic": "small data"
+  }
+ ]
+}

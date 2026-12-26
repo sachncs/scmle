@@ -1,0 +1,177 @@
+{
+ "estimate": {
+  "covariance": [
+   [
+    0.000120947388841,
+    2.31655010036e-05
+   ],
+   [
+    2.31655010036e-05,
+    0.000140647926265
+   ]
+  ],
+  "diagnostics": {
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 1.47664461767,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 2,
+    "rank": 2,
+    "status": "identified"
+   },
+   "data_columns": {
+    "cluster": null,
+    "features": [
+     "signal"
+    ],
+    "outcome": "outcome",
+    "treatment": null
+   },
+   "data_identity": {
+    "snapshot_id": "snap_d603041aff07dbddb3ea9d5d5294f9c5945d5267fae5a61ebc6301f0db3e9877",
+    "source_identity": null,
+    "source_uri": "<in-memory>"
+   },
+   "degrees_of_freedom": 78,
+   "iterations": 1,
+   "likelihood": "gaussian",
+   "missingness": {
+    "columns": [
+     "signal",
+     "outcome"
+    ],
+    "missing_counts": {},
+    "policy": "reject"
+   },
+   "residual_sum_of_squares": 0.746284594338,
+   "rmse": 0.096584457493
+  },
+  "digests": {
+   "frame": "2a6fdcc160c65c12e8dd56070fba5fc79e2608aaf15d439e1258c1b6bb68458d"
+  },
+  "estimand": {
+   "assumptions": [
+    "the conditional mean is linear"
+   ],
+   "description": "",
+   "features": [
+    "signal"
+   ],
+   "likelihood": "gaussian",
+   "name": "signal_slope",
+   "outcome": "outcome",
+   "population": "the declared project dataset"
+  },
+  "parameters": [
+   {
+    "estimate": 1.23809890928,
+    "interval": [
+     1.21620435298,
+     1.25999346557
+    ],
+    "name": "intercept",
+    "p_value": 4.26497676407e-88,
+    "standard_error": 0.0109976083237
+   },
+   {
+    "estimate": 1.98520940938,
+    "interval": [
+     1.96159894295,
+     2.0088198758
+    ],
+    "name": "signal",
+    "p_value": 1.77012075637e-101,
+    "standard_error": 0.0118595078424
+   }
+  ],
+  "policy": {
+   "bounds": [
+    1e-12,
+    1000000000000.0
+   ],
+   "cap": 20.0,
+   "causal_assumptions": [],
+   "clip": 0.01,
+   "cluster": null,
+   "confidence": 0.95,
+   "continuous_treatment_assumptions": [],
+   "covariance": "hc3",
+   "estimator": "linear",
+   "folds": 1,
+   "hierarchical_assumptions": [],
+   "hierarchy": "moment_gls",
+   "iterations": 100,
+   "missing": "reject",
+   "prior": null,
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "slope": null,
+   "tolerance": 1e-08,
+   "treatment": null
+  },
+  "reference": {
+   "max_absolute_difference": 6.66133814775e-16,
+   "method": "numpy.linalg.lstsq",
+   "passed": true
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 80,
+   "used": 80
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 80,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "files": [
+  "parameter_estimation.json"
+ ],
+ "refuse": {
+  "category": "input",
+  "details": {},
+  "estimand": {
+   "assumptions": [
+    "the conditional mean is linear"
+   ],
+   "description": "",
+   "features": [
+    "signal"
+   ],
+   "likelihood": "gaussian",
+   "name": "signal_slope",
+   "outcome": "outcome",
+   "population": "the declared project dataset"
+  },
+  "policy": {
+   "cluster": null,
+   "confidence": 0.95,
+   "covariance": "hc3",
+   "estimator": "linear",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08
+  },
+  "reason": "too few rows",
+  "schema_version": 1,
+  "status": "refused"
+ }
+}

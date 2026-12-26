@@ -1,0 +1,28 @@
+{
+ "leftovers": [],
+ "refused": [
+  {
+   "message": "signing-key rotation requires non-empty current and new keys",
+   "raised": "ArtifactError"
+  },
+  {
+   "message": "cannot rotate an unauthenticated model bundle",
+   "raised": "ArtifactError"
+  },
+  {
+   "message": "cannot rotate an incomplete model bundle",
+   "raised": "ArtifactError"
+  }
+ ],
+ "rotated": true,
+ "sign": "620774e1987f19b08a836379de7a25f7884f2ffdff0a697e19beeee5687852c6",
+ "verify": [
+  true,
+  {
+   "message": "bundle signature is invalid: the bundle was modified or signed with a different key",
+   "raised": "ArtifactError"
+  },
+  false,
+  false
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "artifact": [
+  "kind",
+  {
+   "details": {
+    "a": "\u00e9",
+    "b": 1
+   },
+   "evidence_type": "kind",
+   "observation": "seen",
+   "scenario": "timeout"
+  }
+ ],
+ "cap": [
+  null,
+  {
+   "message": "[Errno 28] controlled capacity exhausted",
+   "raised": "OSError"
+  }
+ ],
+ "ration": [
+  null,
+  {
+   "message": "controlled memory budget exhausted",
+   "raised": "MemoryError"
+  }
+ ],
+ "unreachable": {
+  "message": "controlled connector failure",
+  "raised": "OSError"
+ },
+ "written": "{\"a\":1,\"b\":2}"
+}

@@ -1,0 +1,64 @@
+{
+ "both": {
+  "message": "Project got old and new names for ['time_budget']",
+  "raised": "ConfigError"
+ },
+ "former": {
+  "baseline_column": "baseline",
+  "baseline_subject": "subject",
+  "cluster_address": "address",
+  "embargo_rows": "rows",
+  "embedding_model": "model",
+  "estimation_policy": "policy",
+  "event_column": "event",
+  "excluded_columns": "excluded",
+  "feature_delays": "delays",
+  "feature_graph": "graph",
+  "forecast_calendar": "calendar",
+  "forecast_lags": "lags",
+  "forecast_windows": "windows",
+  "framing_draft": "draft",
+  "group_column": "group",
+  "horizon_rows": "span",
+  "id_columns": "identifiers",
+  "ingest_plan": "ingest",
+  "leakage_attestations": "attestations",
+  "leakage_policy": "leakage",
+  "logged_action_column": "action",
+  "memory_budget_gb": "memory",
+  "memory_limit_gb": "limit",
+  "monotonic_constraints": "constraints",
+  "ordinal_order": "order",
+  "output_dir": "directory",
+  "propensity_column": "propensity",
+  "pseudo_label_confidence": "confidence",
+  "query_column": "query",
+  "seasonal_period": "period",
+  "sensitive_columns": "sensitive",
+  "test_fraction": "holdout",
+  "text_encoding": "encoding",
+  "time_as_feature": "temporal",
+  "time_budget": "budget",
+  "time_column": "timestamp",
+  "treatment_column": "treatment",
+  "unavailable_at_prediction": "unavailable",
+  "weight_column": "weight",
+  "window_rows": "window"
+ },
+ "modern": {
+  "budget": 5,
+  "seed": 1
+ },
+ "recall": "budget",
+ "unchanged": {
+  "budget": 5
+ },
+ "unknown": {
+  "message": "'Project' object has no attribute 'nothing'",
+  "raised": "AttributeError"
+ },
+ "warnings": [
+  "Project: old keywords are deprecated and will be removed in the next release (time_budget -> budget)",
+  "Project.time_budget is deprecated and will be removed in the next release; use Project.budget"
+ ]
+}

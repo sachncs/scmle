@@ -1,0 +1,78 @@
+{
+ "agree": {
+  "adjusted_rand": 1.0,
+  "normalized_mutual_info": 1.0
+ },
+ "agreement": {
+  "adjusted_rand": 1.0,
+  "normalized_mutual_info": 1.0
+ },
+ "check": {
+  "message": "unknown column(s): ['absent']",
+  "raised": "InputError"
+ },
+ "describe": "{\n  \"agreement\": {\n    \"adjusted_rand\": 1.0,\n    \"normalized_mutual_info\": 1.0\n  },\n  \"best\": {\n    \"calinski_harabasz\": 674.7485370325031,\n    \"clusters\": 3,\n    \"davies_bouldin\": 0.33295026148261936,\n    \"method\": \"kmeans\",\n    \"silhouette\": 0.7564088055353347,\n    \"stability\": 1.0\n  },\n  \"candidates\": [\n    {\n      \"calinski_harabasz\": 162.3066783656618,\n      \"clusters\": 2,\n      \"davies_bouldin\": 0.6118338151754568,\n      \"method\": \"kmeans\",\n      \"silhouette\": 0.5843706332461257,\n      \"stability\": 1.0\n    },\n    {\n      \"calinski_harabasz\": 674.7485370325031,\n      \"clusters\": 3,\n      \"davies_bouldin\": 0.33295026148261936,\n      \"method\": \"kmeans\",\n      \"silhouette\": 0.7564088055353347,\n      \"stability\": 1.0\n    },\n    {\n      \"calinski_harabasz\": 538.2637091398175,\n      \"clusters\": 4,\n      \"davies_bouldin\": 0.664887986666603,\n      \"method\": \"kmeans\",\n      \"silhouette\": 0.6231023095206751,\n      \"stability\": 0.8002025492446188\n    },\n    {\n      \"calinski_harabasz\": 162.3066783656618,\n      \"clusters\": 2,\n      \"davies_bouldin\": 0.6118338151754568,\n      \"method\": \"agglomerative\",\n      \"silhouette\": 0.5843706332461257,\n      \"stability\": 1.0\n    },\n    {\n      \"calinski_harabasz\": 674.7485370325031,\n      \"clusters\": 3,\n      \"davies_bouldin\": 0.33295026148261936,\n      \"method\": \"agglomerative\",\n      \"silhouette\": 0.7564088055353347,\n      \"stability\": 1.0\n    },\n    {\n      \"calinski_harabasz\": 519.4441297434112,\n      \"clusters\": 4,\n      \"davies_bouldin\": 0.6463161925734717,\n      \"method\": \"agglomerative\",\n      \"silhouette\": 0.6323067348685304,\n      \"stability\": 0.9377400571327588\n    }\n  ],\n  \"columns\": [\n    \"u\",\n    \"v\"\n  ],\n  \"metrics\": {\n    \"calinski_harabasz\": 674.7485370325031,\n    \"davies_bouldin\": 0.33295026148261936,\n    \"silhouette\": 0.7564088055353347,\n    \"stability\": 1.0\n  },\n  \"rows\": 120,\n  \"sizes\": {\n    \"0\": 40,\n    \"1\": 40,\n    \"2\": 40\n  },\n  \"stable\": true,\n  \"task\": \"clustering\"\n}",
+ "evaluate": {
+  "adjusted_rand": 1.0,
+  "calinski_harabasz": 674.748537033,
+  "davies_bouldin": 0.332950261483,
+  "normalized_mutual_info": 1.0,
+  "silhouette": 0.756408805535
+ },
+ "finite": {
+  "a": null,
+  "b": [
+   1.0,
+   null
+  ],
+  "c": 2
+ },
+ "labels": [
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1
+ ],
+ "metrics": {
+  "calinski_harabasz": 674.748537033,
+  "davies_bouldin": 0.332950261483,
+  "silhouette": 0.756408805535,
+  "stability": 1.0
+ },
+ "read": [
+  "u",
+  "v",
+  "id",
+  "truth"
+ ],
+ "unknown": {
+  "message": "unknown method(s) ['nope']; use ('kmeans', 'gaussian_mixture', 'agglomerative')",
+  "raised": "InputError"
+ }
+}

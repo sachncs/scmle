@@ -1,0 +1,99 @@
+{
+ "actionable": {
+  "audit_slice": true,
+  "complete": true,
+  "logged_propensity": true,
+  "unverified": false
+ },
+ "assessment": [
+  "unverified",
+  "unverified",
+  "no_loop_detected"
+ ],
+ "circularity": {
+  "decision": "pass",
+  "effect": 0.0,
+  "identifier": "f6-shift-mmd",
+  "interval": null,
+  "n": 160,
+  "null": "exploration rows and the reference sample come from one distribution",
+  "p_value": 0.36,
+  "seeds": [
+   0,
+   "f6-shift-mmd",
+   0
+  ],
+  "statistic": -6.51035151926e-05,
+  "subset": "X",
+  "tier": "unverified"
+ },
+ "classify": [
+  "complete",
+  "logged_propensity",
+  "audit_slice",
+  "unverified"
+ ],
+ "matured": [
+  true,
+  false,
+  {
+   "message": "window must not be negative",
+   "raised": "InputError"
+  }
+ ],
+ "randomization": [
+  {
+   "audited": 280,
+   "cases": 5000,
+   "p_value": 0.0554751361001,
+   "passed": true,
+   "rate": 0.05
+  },
+  {
+   "audited": 399,
+   "cases": 5000,
+   "p_value": 3.92931683434e-19,
+   "passed": false,
+   "rate": 0.05
+  },
+  {
+   "message": "rate must be strictly between 0 and 1",
+   "raised": "InputError"
+  }
+ ],
+ "signed": {
+  "cases": 2000,
+  "labelled": 1045,
+  "mean": -0.360277777778,
+  "mechanism": "logged_propensity",
+  "scale": 6.66666666667,
+  "scaled": -0.0540416666667
+ },
+ "weigh": [
+  {
+   "cases": 2000,
+   "labelled": 1045,
+   "mean": 0.163333333333,
+   "mechanism": "logged_propensity",
+   "scale": 6.66666666667,
+   "scaled": 0.0245
+  },
+  {
+   "cases": 4,
+   "labelled": 4,
+   "mean": 0.5,
+   "mechanism": "complete",
+   "scale": 1.0,
+   "scaled": 0.5
+  },
+  {
+   "cases": 2000,
+   "labelled": 89,
+   "mean": 0.22,
+   "mechanism": "audit_slice",
+   "scale": 20.0,
+   "scaled": 0.011
+  }
+ ],
+ "worst": "audit_slice"
+}
