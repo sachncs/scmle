@@ -5,8 +5,9 @@ known truth, calls one product surface as a user would, and returns 0/1
 records (or ranks in [0, 1)). The nominal values that are not the level
 the product was asked for are exact here: `attained` (the finite-sample
 rank of a split-conformal margin), `mondrian` (its mixture over class
-sizes), `holm` (the familywise rate of exact slice tests) and `risk` (the
-expected least-squares error the cross-validation interval targets).
+sizes), `holm` (the familywise rate of exact slice tests, over the beta
+mixture of the shared quantile for conformal slices) and `risk` (the
+least-squares error each cross-validation interval targets).
 """
 
 import dataclasses
@@ -14,6 +15,7 @@ import math
 
 import numpy
 import pandas
+from scipy import integrate
 from scipy import stats
 from sklearn import linear_model
 
@@ -80,35 +82,79 @@ def mondrian() -> float:
     )
 
 
-def holm(rows: int, null: float, tests: int) -> float:
+def holm(
+    rows: int, null: float, tests: int, calibration: int | None = None
+) -> float:
     """Exact familywise rate of the slice flags when every slice is at null.
 
-    Holm rejects any slice exactly when the smallest one-sided binomial
-    p-value is at most `familywise / tests`; the slices are independent.
+    Holm rejects any slice exactly when the smallest one-sided p-value
+    (`coverage.deficit`) is at most `familywise / tests`, that is when some
+    slice's count is at most the largest count `h` whose p-value reaches
+    the cut. Independent rows give independent slices. Rows of one
+    split-conformal interval share its coverage `t ~ Beta(k, n + 1 - k)`,
+    `k = ceil((n + 1) null)`, and are independent only given `t`.
 
     Args:
         rows: Rows per slice.
-        null: Each row's chance of being covered.
+        null: Each row's chance of being covered, or the level of the
+            split-conformal interval.
         tests: Slices.
+        calibration: Calibration scores `n` of the split-conformal
+            interval; None for independent rows.
 
     Returns:
-        `1 - (1 - r)^tests`, `r` the chance one slice's p-value reaches the
-        cut.
+        `1 - (1 - P(X <= h))^tests` for `X ~ Binomial(rows, null)`; with
+        `calibration`, its average over `t` of
+        `1 - (1 - P(Binomial(rows, t) <= h))^tests`.
     """
     cut = scmle.evaluation.coverage.DEFAULT_FAMILYWISE / tests
-    tail = stats.binom.cdf(numpy.arange(rows + 1), rows, null)
-    reach = tail[tail <= cut]
-    one = float(reach.max()) if reach.size else 0.0
-    return 1 - (1 - one) ** tests
+    counts = numpy.arange(rows + 1)
+    tail = numpy.array(
+        [
+            scmle.evaluation.coverage.deficit(int(h), rows, null, calibration)
+            for h in counts
+        ]
+    )
+    reach = counts[tail <= cut]
+    if not reach.size:
+        return 0.0
+    top = int(reach.max())
+    if calibration is None:
+        return 1 - (1 - float(stats.binom.cdf(top, rows, null))) ** tests
+    rank = math.ceil((calibration + 1) * null)
+    if rank > calibration:
+        return 0.0
+    return float(
+        integrate.quad(
+            lambda t: (
+                (1 - (1 - stats.binom.cdf(top, rows, t)) ** tests)
+                * stats.beta.pdf(t, rank, calibration + 1 - rank)
+            ),
+            0.0,
+            1.0,
+            points=(null,),
+            limit=200,
+        )[0]
+    )
 
 
-def risk() -> float:
-    """Expected squared error of least squares on a validation fold's rows.
+def risk(coef: numpy.ndarray | None = None) -> float:
+    """Squared prediction error of least squares on fresh rows.
+
+    Args:
+        coef: The coefficients of the fit on all rows; None for the
+            expected error of a fit on one fold's training rows.
 
     Returns:
-        `1 + p / (n - p - 1)` for `p = FEATURES` Gaussian features, unit
-        noise and `n` training rows of one fold, the Nadeau-Bengio target.
+        With `coef`, `1 + |coef - WEIGHTS|^2`: unit noise plus the excess
+        error under independent standard Gaussian features, the error
+        `Err_XY` of the fit on all rows that the nested cross-validation
+        interval targets (Bates, Hastie and Tibshirani 2023). Without it,
+        `1 + p / (n - p - 1)` for `p = FEATURES` and `n` training rows of
+        one fold, the Nadeau-Bengio target.
     """
+    if coef is not None:
+        return 1.0 + float(((coef - WEIGHTS) ** 2).sum())
     rows = VALIDATION_ROWS * (FOLDS - 1) // FOLDS
     return 1 + FEATURES / (rows - FEATURES - 1)
 
@@ -217,27 +263,53 @@ def crossfit(rng: numpy.random.Generator) -> dict[str, float]:
     return {"covered": float(low[0] <= y[TRAIN] <= high[0])}
 
 
-def validate(rng: numpy.random.Generator) -> dict[str, float]:
-    """The Nadeau-Bengio interval of a cross-validated squared error."""
+def validate(rng: numpy.random.Generator, nested: bool) -> dict[str, float]:
+    """A cross-validation interval of a least-squares error.
+
+    Args:
+        rng: Source of the rows and the folds.
+        nested: The nested cross-validation interval (`confidence.Nested`)
+            when True, else the Nadeau-Bengio interval of the five fold
+            scores (`confidence.bound`) the pipeline reports.
+
+    Returns:
+        Whether the interval held its target (`risk`).
+    """
     x = rng.standard_normal((VALIDATION_ROWS, FEATURES))
     y = x @ WEIGHTS + rng.standard_normal(VALIDATION_ROWS)
-    fold = folds(rng, VALIDATION_ROWS)
-    scores = []
-    for k in range(FOLDS):
-        held, kept = fold == k, fold != k
-        coef = numpy.linalg.lstsq(x[kept], y[kept], rcond=None)[0]
-        scores.append(float(((y[held] - x[held] @ coef) ** 2).mean()))
-    share = VALIDATION_ROWS / FOLDS
-    found = confidence.bound(
-        scores,
-        VALIDATION_ROWS - share,
-        share,
-        "random",
-        candidate_scores=None,
-        greater_is_better=False,
+    if not nested:
+        fold = folds(rng, VALIDATION_ROWS)
+        scores = []
+        for k in range(FOLDS):
+            held, kept = fold == k, fold != k
+            coef = numpy.linalg.lstsq(x[kept], y[kept], rcond=None)[0]
+            scores.append(float(((y[held] - x[held] @ coef) ** 2).mean()))
+        share = VALIDATION_ROWS / FOLDS
+        found = confidence.bound(
+            scores,
+            VALIDATION_ROWS - share,
+            share,
+            "random",
+            candidate_scores=None,
+            greater_is_better=False,
+        )
+        low, high = found["interval"]
+        return {"covered": float(low <= risk() <= high)}
+    found = confidence.Nested(FOLDS).interval(
+        VALIDATION_ROWS,
+        lambda train, test: (
+            (
+                y[test]
+                - x[test]
+                @ numpy.linalg.lstsq(x[train], y[train], rcond=None)[0]
+            )
+            ** 2
+        ),
+        rng,
     )
     low, high = found["interval"]
-    return {"covered": float(low <= risk() <= high)}
+    full = numpy.linalg.lstsq(x, y, rcond=None)[0]
+    return {"covered": float(low <= risk(full) <= high)}
 
 
 def settings(rng: numpy.random.Generator) -> leakage.Config:
@@ -322,11 +394,12 @@ def partition(rng: numpy.random.Generator, conformed: bool) -> dict[str, float]:
         first = rng.uniform(size=labels.size) < conformal.DEFAULT_COVERAGE
         second = rng.uniform(size=labels.size) < floor
     names = labels.tolist()
+    calibration = CALIBRATION if conformed else None
     nominal = scmle.evaluation.coverage.stratify(
-        first, names, conformal.DEFAULT_COVERAGE
+        first, names, conformal.DEFAULT_COVERAGE, calibration=calibration
     )
     margin = scmle.evaluation.coverage.undercovered(
-        second, names, conformal.DEFAULT_COVERAGE
+        second, names, conformal.DEFAULT_COVERAGE, calibration=calibration
     )
     return {
         "coverage.flagged": float(bool(nominal["flagged"])),

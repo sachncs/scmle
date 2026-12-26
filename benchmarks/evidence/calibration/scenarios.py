@@ -175,7 +175,13 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
     checks.Scenario(
         "validation.interval",
         EVALUATION + "confidence.py:bound",
-        intervals.validate,
+        functools.partial(intervals.validate, nested=False),
+        (checks.Rate("covered", confidence.LEVEL, -1),),
+    ),
+    checks.Scenario(
+        "validation.nested",
+        EVALUATION + "confidence.py:Nested.interval",
+        functools.partial(intervals.validate, nested=True),
         (checks.Rate("covered", confidence.LEVEL, -1),),
     ),
     checks.Scenario(
@@ -333,7 +339,9 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
         "screen.null",
         "scmle/assurance/admissibility/screen/__init__.py:screen",
         intervals.scan,
-        (checks.Rate("rejected", leakage.CERTIFIED.alpha, 1),),
+        # Benjamini-Yekutieli over discrete permutation p-values: under the
+        # global null its familywise rate is at most alpha, an FDR bound.
+        (checks.Rate("rejected", leakage.CERTIFIED.alpha, 1, exact=False),),
     ),
     *(
         checks.Scenario(
@@ -349,13 +357,17 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
                         intervals.SLICE_ROWS,
                         conformal.DEFAULT_COVERAGE,
                         intervals.SLICES,
+                        intervals.CALIBRATION if name == "conformal" else None,
                     ),
                     1,
                 ),
                 checks.Rate(
                     "floor.flagged",
                     intervals.holm(
-                        intervals.SLICE_ROWS, FLOOR, intervals.SLICES
+                        intervals.SLICE_ROWS,
+                        FLOOR,
+                        intervals.SLICES,
+                        intervals.CALIBRATION if name == "conformal" else None,
                     ),
                     1,
                     SLICED + "undercovered",
