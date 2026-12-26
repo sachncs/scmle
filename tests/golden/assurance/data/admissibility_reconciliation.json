@@ -1,0 +1,565 @@
+{
+ "checks": [
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.0,
+   "identifier": "reconciliation.rows",
+   "interval": [
+    0.0,
+    0.0
+   ],
+   "n": 1,
+   "null": "the extract equals warehouse within 0.01, or a named mechanism explains the gap",
+   "p_value": null,
+   "seeds": [
+    0,
+    "f4-reconciliation",
+    0
+   ],
+   "statistic": 0.0,
+   "subset": "Subset.ALL",
+   "tier": "Tier.ATTESTED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.WARN",
+   "effect": 0.05,
+   "identifier": "reconciliation.revenue",
+   "interval": [
+    0.05,
+    0.1
+   ],
+   "n": 1,
+   "null": "the extract equals ledger within 0.01, or a named mechanism explains the gap",
+   "p_value": null,
+   "seeds": [
+    0,
+    "f4-reconciliation",
+    1
+   ],
+   "statistic": 0.05,
+   "subset": "Subset.ALL",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.WARN",
+   "effect": 0.2,
+   "identifier": "reconciliation.orders",
+   "interval": [
+    0.2,
+    0.2
+   ],
+   "n": 1,
+   "null": "the extract equals ledger within 0.01, or a named mechanism explains the gap",
+   "p_value": null,
+   "seeds": [
+    0,
+    "f4-reconciliation",
+    2
+   ],
+   "statistic": 0.2,
+   "subset": "Subset.ALL",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.005,
+   "identifier": "reconciliation.late",
+   "interval": [
+    0.005,
+    0.007
+   ],
+   "n": 1,
+   "null": "the extract equals ledger within 0.01, or a named mechanism explains the gap",
+   "p_value": null,
+   "seeds": [
+    0,
+    "f4-reconciliation",
+    3
+   ],
+   "statistic": 0.005,
+   "subset": "Subset.ALL",
+   "tier": "Tier.ATTESTED"
+  }
+ ],
+ "explanation": [
+  {
+   "amount": 5.0,
+   "attestor": "ops",
+   "detail": "test rows dropped",
+   "mechanism": "filter"
+  },
+  {
+   "__type__": "Explanation",
+   "amount": 5.0,
+   "attestor": "ops",
+   "detail": "test rows dropped",
+   "mechanism": "Mechanism.FILTER"
+  }
+ ],
+ "gap": [
+  0.0,
+  0.05,
+  0.2,
+  0.005
+ ],
+ "passed": false,
+ "reconcile": {
+  "__type__": "Reconciliation",
+  "results": [
+   {
+    "__type__": "Verdict",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.0,
+     "identifier": "reconciliation.rows",
+     "interval": [
+      0.0,
+      0.0
+     ],
+     "n": 1,
+     "null": "the extract equals warehouse within 0.01, or a named mechanism explains the gap",
+     "p_value": null,
+     "seeds": [
+      0,
+      "f4-reconciliation",
+      0
+     ],
+     "statistic": 0.0,
+     "subset": "Subset.ALL",
+     "tier": "Tier.ATTESTED"
+    },
+    "gap": 0.0,
+    "item": {
+     "__type__": "Item",
+     "explanations": [],
+     "extract": 100.0,
+     "name": "rows",
+     "origin": "warehouse",
+     "source": 100.0
+    },
+    "residual": 0.0,
+    "status": "Status.MATCHED",
+    "tier": "Tier.ATTESTED"
+   },
+   {
+    "__type__": "Verdict",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.WARN",
+     "effect": 0.05,
+     "identifier": "reconciliation.revenue",
+     "interval": [
+      0.05,
+      0.1
+     ],
+     "n": 1,
+     "null": "the extract equals ledger within 0.01, or a named mechanism explains the gap",
+     "p_value": null,
+     "seeds": [
+      0,
+      "f4-reconciliation",
+      1
+     ],
+     "statistic": 0.05,
+     "subset": "Subset.ALL",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "gap": 0.05,
+    "item": {
+     "__type__": "Item",
+     "explanations": [
+      {
+       "__type__": "Explanation",
+       "amount": 5.0,
+       "attestor": "ops",
+       "detail": "test rows dropped",
+       "mechanism": "Mechanism.FILTER"
+      }
+     ],
+     "extract": 95.0,
+     "name": "revenue",
+     "origin": "ledger",
+     "source": 100.0
+    },
+    "residual": 0.1,
+    "status": "Status.UNEXPLAINED",
+    "tier": "Tier.UNVERIFIED"
+   },
+   {
+    "__type__": "Verdict",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.WARN",
+     "effect": 0.2,
+     "identifier": "reconciliation.orders",
+     "interval": [
+      0.2,
+      0.2
+     ],
+     "n": 1,
+     "null": "the extract equals ledger within 0.01, or a named mechanism explains the gap",
+     "p_value": null,
+     "seeds": [
+      0,
+      "f4-reconciliation",
+      2
+     ],
+     "statistic": 0.2,
+     "subset": "Subset.ALL",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "gap": 0.2,
+    "item": {
+     "__type__": "Item",
+     "explanations": [],
+     "extract": 80.0,
+     "name": "orders",
+     "origin": "ledger",
+     "source": 100.0
+    },
+    "residual": 0.2,
+    "status": "Status.UNEXPLAINED",
+    "tier": "Tier.UNVERIFIED"
+   },
+   {
+    "__type__": "Verdict",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.005,
+     "identifier": "reconciliation.late",
+     "interval": [
+      0.005,
+      0.007
+     ],
+     "n": 1,
+     "null": "the extract equals ledger within 0.01, or a named mechanism explains the gap",
+     "p_value": null,
+     "seeds": [
+      0,
+      "f4-reconciliation",
+      3
+     ],
+     "statistic": 0.005,
+     "subset": "Subset.ALL",
+     "tier": "Tier.ATTESTED"
+    },
+    "gap": 0.005,
+    "item": {
+     "__type__": "Item",
+     "explanations": [
+      {
+       "__type__": "Explanation",
+       "amount": 0.2,
+       "attestor": null,
+       "detail": "lag",
+       "mechanism": "Mechanism.LATE_ARRIVAL"
+      }
+     ],
+     "extract": 99.5,
+     "name": "late",
+     "origin": "ledger",
+     "source": 100.0
+    },
+    "residual": 0.007,
+    "status": "Status.MATCHED",
+    "tier": "Tier.ATTESTED"
+   }
+  ],
+  "tolerance": 0.01
+ },
+ "settle": [
+  {
+   "__type__": "Verdict",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.PASS",
+    "effect": 0.0,
+    "identifier": "reconciliation.rows",
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "n": 1,
+    "null": "the extract equals warehouse within 0, or a named mechanism explains the gap",
+    "p_value": null,
+    "seeds": [
+     0,
+     "f4-reconciliation",
+     0
+    ],
+    "statistic": 0.0,
+    "subset": "Subset.ALL",
+    "tier": "Tier.ATTESTED"
+   },
+   "gap": 0.0,
+   "item": {
+    "__type__": "Item",
+    "explanations": [],
+    "extract": 100.0,
+    "name": "rows",
+    "origin": "warehouse",
+    "source": 100.0
+   },
+   "residual": 0.0,
+   "status": "Status.MATCHED",
+   "tier": "Tier.ATTESTED"
+  },
+  {
+   "__type__": "Verdict",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.WARN",
+    "effect": 0.05,
+    "identifier": "reconciliation.revenue",
+    "interval": [
+     0.05,
+     0.1
+    ],
+    "n": 1,
+    "null": "the extract equals ledger within 0, or a named mechanism explains the gap",
+    "p_value": null,
+    "seeds": [
+     0,
+     "f4-reconciliation",
+     0
+    ],
+    "statistic": 0.05,
+    "subset": "Subset.ALL",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "gap": 0.05,
+   "item": {
+    "__type__": "Item",
+    "explanations": [
+     {
+      "__type__": "Explanation",
+      "amount": 5.0,
+      "attestor": "ops",
+      "detail": "test rows dropped",
+      "mechanism": "Mechanism.FILTER"
+     }
+    ],
+    "extract": 95.0,
+    "name": "revenue",
+    "origin": "ledger",
+    "source": 100.0
+   },
+   "residual": 0.1,
+   "status": "Status.UNEXPLAINED",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Verdict",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.WARN",
+    "effect": 0.2,
+    "identifier": "reconciliation.orders",
+    "interval": [
+     0.2,
+     0.2
+    ],
+    "n": 1,
+    "null": "the extract equals ledger within 0, or a named mechanism explains the gap",
+    "p_value": null,
+    "seeds": [
+     0,
+     "f4-reconciliation",
+     0
+    ],
+    "statistic": 0.2,
+    "subset": "Subset.ALL",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "gap": 0.2,
+   "item": {
+    "__type__": "Item",
+    "explanations": [],
+    "extract": 80.0,
+    "name": "orders",
+    "origin": "ledger",
+    "source": 100.0
+   },
+   "residual": 0.2,
+   "status": "Status.UNEXPLAINED",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Verdict",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.WARN",
+    "effect": 0.005,
+    "identifier": "reconciliation.late",
+    "interval": [
+     0.005,
+     0.007
+    ],
+    "n": 1,
+    "null": "the extract equals ledger within 0, or a named mechanism explains the gap",
+    "p_value": null,
+    "seeds": [
+     0,
+     "f4-reconciliation",
+     0
+    ],
+    "statistic": 0.005,
+    "subset": "Subset.ALL",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "gap": 0.005,
+   "item": {
+    "__type__": "Item",
+    "explanations": [
+     {
+      "__type__": "Explanation",
+      "amount": 0.2,
+      "attestor": null,
+      "detail": "lag",
+      "mechanism": "Mechanism.LATE_ARRIVAL"
+     }
+    ],
+    "extract": 99.5,
+    "name": "late",
+    "origin": "ledger",
+    "source": 100.0
+   },
+   "residual": 0.007,
+   "status": "Status.UNEXPLAINED",
+   "tier": "Tier.UNVERIFIED"
+  }
+ ],
+ "settle_tolerant": {
+  "__type__": "Verdict",
+  "check": {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.005,
+   "identifier": "reconciliation.late",
+   "interval": [
+    0.005,
+    0.007
+   ],
+   "n": 1,
+   "null": "the extract equals ledger within 0.01, or a named mechanism explains the gap",
+   "p_value": null,
+   "seeds": [
+    0,
+    "f4-reconciliation",
+    0
+   ],
+   "statistic": 0.005,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.ATTESTED"
+  },
+  "gap": 0.005,
+  "item": {
+   "__type__": "Item",
+   "explanations": [
+    {
+     "__type__": "Explanation",
+     "amount": 0.2,
+     "attestor": null,
+     "detail": "lag",
+     "mechanism": "Mechanism.LATE_ARRIVAL"
+    }
+   ],
+   "extract": 99.5,
+   "name": "late",
+   "origin": "ledger",
+   "source": 100.0
+  },
+  "residual": 0.007,
+  "status": "Status.MATCHED",
+  "tier": "Tier.ATTESTED"
+ },
+ "to_dict": {
+  "format_version": 3,
+  "passed": false,
+  "results": [
+   {
+    "explanations": [],
+    "extract": 100.0,
+    "gap": 0.0,
+    "name": "rows",
+    "residual": 0.0,
+    "source": 100.0,
+    "source_name": "warehouse",
+    "status": "matched",
+    "tier": "attested"
+   },
+   {
+    "explanations": [
+     {
+      "amount": 5.0,
+      "attestor": "ops",
+      "detail": "test rows dropped",
+      "mechanism": "filter"
+     }
+    ],
+    "extract": 95.0,
+    "gap": 0.05,
+    "name": "revenue",
+    "residual": 0.1,
+    "source": 100.0,
+    "source_name": "ledger",
+    "status": "unexplained",
+    "tier": "unverified"
+   },
+   {
+    "explanations": [],
+    "extract": 80.0,
+    "gap": 0.2,
+    "name": "orders",
+    "residual": 0.2,
+    "source": 100.0,
+    "source_name": "ledger",
+    "status": "unexplained",
+    "tier": "unverified"
+   },
+   {
+    "explanations": [
+     {
+      "amount": 0.2,
+      "attestor": null,
+      "detail": "lag",
+      "mechanism": "late_arrival"
+     }
+    ],
+    "extract": 99.5,
+    "gap": 0.005,
+    "name": "late",
+    "residual": 0.007,
+    "source": 100.0,
+    "source_name": "ledger",
+    "status": "matched",
+    "tier": "attested"
+   }
+  ],
+  "tolerance": 0.01
+ },
+ "verdict": {
+  "explanations": [
+   {
+    "amount": 5.0,
+    "attestor": "ops",
+    "detail": "test rows dropped",
+    "mechanism": "filter"
+   }
+  ],
+  "extract": 95.0,
+  "gap": 0.05,
+  "name": "revenue",
+  "residual": 0.1,
+  "source": 100.0,
+  "source_name": "ledger",
+  "status": "unexplained",
+  "tier": "unverified"
+ }
+}

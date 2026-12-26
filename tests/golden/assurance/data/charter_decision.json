@@ -1,0 +1,98 @@
+{
+ "budget": {
+  "__type__": "Decision",
+  "assigned": [],
+  "horizon": null,
+  "monitored": [],
+  "promotion": "1/50",
+  "rollback": "1/100"
+ },
+ "check": [
+  0.5,
+  {
+   "value": 1.5
+  }
+ ],
+ "confine": [
+  0.5,
+  {
+   "message": "x must be strictly between 0 and 1",
+   "raises": "InputError"
+  }
+ ],
+ "constraint": {
+  "message": "group thresholds need an attestation that they are permitted",
+  "raises": "InputError"
+ },
+ "gates": {
+  "clip": null,
+  "ess": 0.2,
+  "penalty": 0.0,
+  "propensity": 0.01
+ },
+ "guardrail": {
+  "__type__": "Guardrail",
+  "direction": "higher",
+  "high": 500,
+  "low": 0,
+  "margin": 20.0,
+  "name": "latency"
+ },
+ "layer": {
+  "fairness": [
+   {
+    "attestation": "legal",
+    "attribute": "sex",
+    "criterion": "equal_opportunity",
+    "gap": 0.05,
+    "mechanism": "group_thresholds",
+    "minimum": 50
+   }
+  ],
+  "model": {
+   "baselines": [
+    "treat_none",
+    "treat_all",
+    "incumbent"
+   ],
+   "calibration": 0.01,
+   "cost": 2.0,
+   "gates": {
+    "clip": 20.0,
+    "ess": 0.2,
+    "penalty": 0.01,
+    "propensity": 0.01
+   },
+   "unit": "EUR per case"
+  },
+  "rollout": {
+   "assignment": 0.5,
+   "delta": 0.005,
+   "guardrails": [
+    {
+     "direction": "higher",
+     "high": 500,
+     "low": 0,
+     "margin": 20.0,
+     "name": "latency"
+    }
+   ],
+   "high": 1.0,
+   "horizon": null,
+   "limit": 1000,
+   "low": 0.0,
+   "primary": "conversion",
+   "promotion": "1/50",
+   "rollback": "1/100",
+   "salt": "scmle",
+   "srm": 0.001,
+   "tolerance": 0.01,
+   "unit": "user"
+  }
+ },
+ "policy": {
+  "message": "missing field(s): ['baselines', 'calibration', 'cost', 'gates']",
+  "raises": "InputError"
+ },
+ "roundtrip": true
+}

@@ -1,0 +1,1393 @@
+{
+ "checks": [
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": -0.0450361389004,
+   "identifier": "dag.ci.C.M|T,Y",
+   "interval": null,
+   "n": 300,
+   "null": "C is independent of M given T, Y",
+   "p_value": 0.438904363384,
+   "seeds": [
+    3,
+    "dag.ci",
+    0
+   ],
+   "statistic": -0.774044690721,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": -0.0272193630217,
+   "identifier": "dag.ci.C.V|T,Y",
+   "interval": null,
+   "n": 300,
+   "null": "C is independent of V given T, Y",
+   "p_value": 0.6400539124,
+   "seeds": [
+    3,
+    "dag.ci",
+    1
+   ],
+   "statistic": -0.467623421879,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.0371966091267,
+   "identifier": "dag.ci.C.W|T,Y",
+   "interval": null,
+   "n": 300,
+   "null": "C is independent of W given T, Y",
+   "p_value": 0.522713886102,
+   "seeds": [
+    3,
+    "dag.ci",
+    2
+   ],
+   "statistic": 0.639167632365,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": -0.0635950038956,
+   "identifier": "dag.ci.C.Z|T,Y",
+   "interval": null,
+   "n": 300,
+   "null": "C is independent of Z given T, Y",
+   "p_value": 0.274061937496,
+   "seeds": [
+    3,
+    "dag.ci",
+    3
+   ],
+   "statistic": -1.09375615708,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": -0.0451140188293,
+   "identifier": "dag.ci.M.V|T",
+   "interval": null,
+   "n": 300,
+   "null": "M is independent of V given T",
+   "p_value": 0.437336881077,
+   "seeds": [
+    3,
+    "dag.ci",
+    4
+   ],
+   "statistic": -0.776698145799,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": -0.0237189866883,
+   "identifier": "dag.ci.M.W|T",
+   "interval": null,
+   "n": 300,
+   "null": "M is independent of W given T",
+   "p_value": 0.683161036041,
+   "seeds": [
+    3,
+    "dag.ci",
+    5
+   ],
+   "statistic": -0.408153429539,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.00746886062211,
+   "identifier": "dag.ci.M.Z|T",
+   "interval": null,
+   "n": 300,
+   "null": "M is independent of Z given T",
+   "p_value": 0.897752090375,
+   "seeds": [
+    3,
+    "dag.ci",
+    6
+   ],
+   "statistic": 0.128501526365,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.10754047727,
+   "identifier": "dag.ci.T.V|Z",
+   "interval": null,
+   "n": 300,
+   "null": "T is independent of V given Z",
+   "p_value": 0.0632572928443,
+   "seeds": [
+    3,
+    "dag.ci",
+    7
+   ],
+   "statistic": 1.85737871297,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": -0.00883020920238,
+   "identifier": "dag.ci.T.W|Z",
+   "interval": null,
+   "n": 300,
+   "null": "T is independent of W given Z",
+   "p_value": 0.879246395887,
+   "seeds": [
+    3,
+    "dag.ci",
+    8
+   ],
+   "statistic": -0.151924612204,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.0697356968237,
+   "identifier": "dag.ci.V.C|",
+   "interval": null,
+   "n": 300,
+   "null": "V is independent of C",
+   "p_value": 0.22868347864,
+   "seeds": [
+    3,
+    "dag.ci",
+    9
+   ],
+   "statistic": 1.20375709158,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.0657698238898,
+   "identifier": "dag.ci.V.M|",
+   "interval": null,
+   "n": 300,
+   "null": "V is independent of M",
+   "p_value": 0.256335434482,
+   "seeds": [
+    3,
+    "dag.ci",
+    10
+   ],
+   "statistic": 1.13509519529,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.0990771690432,
+   "identifier": "dag.ci.V.T|",
+   "interval": null,
+   "n": 300,
+   "null": "V is independent of T",
+   "p_value": 0.0866968774624,
+   "seeds": [
+    3,
+    "dag.ci",
+    11
+   ],
+   "statistic": 1.71308513979,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.0448662184179,
+   "identifier": "dag.ci.V.W|",
+   "interval": null,
+   "n": 300,
+   "null": "V is independent of W",
+   "p_value": 0.439090562142,
+   "seeds": [
+    3,
+    "dag.ci",
+    12
+   ],
+   "statistic": 0.773729853167,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.062159976326,
+   "identifier": "dag.ci.V.Y|",
+   "interval": null,
+   "n": 300,
+   "null": "V is independent of Y",
+   "p_value": 0.283437806572,
+   "seeds": [
+    3,
+    "dag.ci",
+    13
+   ],
+   "statistic": 1.07262855714,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.0503747046987,
+   "identifier": "dag.ci.V.Z|",
+   "interval": null,
+   "n": 300,
+   "null": "V is independent of Z",
+   "p_value": 0.384914194122,
+   "seeds": [
+    3,
+    "dag.ci",
+    14
+   ],
+   "statistic": 0.86887739641,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": -0.036575584903,
+   "identifier": "dag.ci.Y.T|M,Z",
+   "interval": null,
+   "n": 300,
+   "null": "Y is independent of T given M, Z",
+   "p_value": 0.52968518393,
+   "seeds": [
+    3,
+    "dag.ci",
+    15
+   ],
+   "statistic": -0.628486658332,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.00645871280835,
+   "identifier": "dag.ci.Y.V|M,Z",
+   "interval": null,
+   "n": 300,
+   "null": "Y is independent of V given M, Z",
+   "p_value": 0.911669018541,
+   "seeds": [
+    3,
+    "dag.ci",
+    16
+   ],
+   "statistic": 0.110933577986,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.0430943786882,
+   "identifier": "dag.ci.Y.W|M,Z",
+   "interval": null,
+   "n": 300,
+   "null": "Y is independent of W given M, Z",
+   "p_value": 0.458918438617,
+   "seeds": [
+    3,
+    "dag.ci",
+    17
+   ],
+   "statistic": 0.740628968392,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.0256609148456,
+   "identifier": "dag.ci.Z.V|W",
+   "interval": null,
+   "n": 300,
+   "null": "Z is independent of V given W",
+   "p_value": 0.658790253732,
+   "seeds": [
+    3,
+    "dag.ci",
+    18
+   ],
+   "statistic": 0.441584014452,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  }
+ ],
+ "correlate": 0.530833029075,
+ "describe": {
+  "alpha": 0.05,
+  "dag_hash": "fa5e57c9cb9c146dc79739e80c9b23608fd1ce46a40cbaaefa053886cb4bb3f4",
+  "falsified": 0,
+  "not_falsified": 19,
+  "note": "tests can falsify an implication, never confirm the graph",
+  "per_test_level": 0.00263157894737,
+  "skipped": 0,
+  "status": "hypothesis"
+ },
+ "entail": [
+  [
+   {
+    "__type__": "Statement",
+    "given": [
+     "T",
+     "Y"
+    ],
+    "x": "C",
+    "y": "M"
+   },
+   {
+    "__type__": "Statement",
+    "given": [
+     "T",
+     "Y"
+    ],
+    "x": "C",
+    "y": "V"
+   },
+   {
+    "__type__": "Statement",
+    "given": [
+     "T",
+     "Y"
+    ],
+    "x": "C",
+    "y": "W"
+   },
+   {
+    "__type__": "Statement",
+    "given": [
+     "T",
+     "Y"
+    ],
+    "x": "C",
+    "y": "Z"
+   },
+   {
+    "__type__": "Statement",
+    "given": [
+     "T"
+    ],
+    "x": "M",
+    "y": "V"
+   },
+   {
+    "__type__": "Statement",
+    "given": [
+     "T"
+    ],
+    "x": "M",
+    "y": "W"
+   },
+   {
+    "__type__": "Statement",
+    "given": [
+     "T"
+    ],
+    "x": "M",
+    "y": "Z"
+   },
+   {
+    "__type__": "Statement",
+    "given": [
+     "Z"
+    ],
+    "x": "T",
+    "y": "V"
+   },
+   {
+    "__type__": "Statement",
+    "given": [
+     "Z"
+    ],
+    "x": "T",
+    "y": "W"
+   },
+   {
+    "__type__": "Statement",
+    "given": [],
+    "x": "V",
+    "y": "C"
+   },
+   {
+    "__type__": "Statement",
+    "given": [],
+    "x": "V",
+    "y": "M"
+   },
+   {
+    "__type__": "Statement",
+    "given": [],
+    "x": "V",
+    "y": "T"
+   },
+   {
+    "__type__": "Statement",
+    "given": [],
+    "x": "V",
+    "y": "W"
+   },
+   {
+    "__type__": "Statement",
+    "given": [],
+    "x": "V",
+    "y": "Y"
+   },
+   {
+    "__type__": "Statement",
+    "given": [],
+    "x": "V",
+    "y": "Z"
+   },
+   {
+    "__type__": "Statement",
+    "given": [
+     "M",
+     "Z"
+    ],
+    "x": "Y",
+    "y": "T"
+   },
+   {
+    "__type__": "Statement",
+    "given": [
+     "M",
+     "Z"
+    ],
+    "x": "Y",
+    "y": "V"
+   },
+   {
+    "__type__": "Statement",
+    "given": [
+     "M",
+     "Z"
+    ],
+    "x": "Y",
+    "y": "W"
+   },
+   {
+    "__type__": "Statement",
+    "given": [
+     "W"
+    ],
+    "x": "Z",
+    "y": "V"
+   }
+  ],
+  []
+ ],
+ "falsified": [],
+ "falsify": {
+  "__type__": "Falsification",
+  "alpha": 0.05,
+  "digest": "fa5e57c9cb9c146dc79739e80c9b23608fd1ce46a40cbaaefa053886cb4bb3f4",
+  "level": 0.00263157894737,
+  "nodes": [],
+  "outcomes": [
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": -0.0450361389004,
+     "identifier": "dag.ci.C.M|T,Y",
+     "interval": null,
+     "n": 300,
+     "null": "C is independent of M given T, Y",
+     "p_value": 0.438904363384,
+     "seeds": [
+      3,
+      "dag.ci",
+      0
+     ],
+     "statistic": -0.774044690721,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "T",
+      "Y"
+     ],
+     "x": "C",
+     "y": "M"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": -0.0450361389004,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.438904363384,
+     "statistic": -0.774044690721,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": -0.0272193630217,
+     "identifier": "dag.ci.C.V|T,Y",
+     "interval": null,
+     "n": 300,
+     "null": "C is independent of V given T, Y",
+     "p_value": 0.6400539124,
+     "seeds": [
+      3,
+      "dag.ci",
+      1
+     ],
+     "statistic": -0.467623421879,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "T",
+      "Y"
+     ],
+     "x": "C",
+     "y": "V"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": -0.0272193630217,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.6400539124,
+     "statistic": -0.467623421879,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.0371966091267,
+     "identifier": "dag.ci.C.W|T,Y",
+     "interval": null,
+     "n": 300,
+     "null": "C is independent of W given T, Y",
+     "p_value": 0.522713886102,
+     "seeds": [
+      3,
+      "dag.ci",
+      2
+     ],
+     "statistic": 0.639167632365,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "T",
+      "Y"
+     ],
+     "x": "C",
+     "y": "W"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": 0.0371966091267,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.522713886102,
+     "statistic": 0.639167632365,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": -0.0635950038956,
+     "identifier": "dag.ci.C.Z|T,Y",
+     "interval": null,
+     "n": 300,
+     "null": "C is independent of Z given T, Y",
+     "p_value": 0.274061937496,
+     "seeds": [
+      3,
+      "dag.ci",
+      3
+     ],
+     "statistic": -1.09375615708,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "T",
+      "Y"
+     ],
+     "x": "C",
+     "y": "Z"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": -0.0635950038956,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.274061937496,
+     "statistic": -1.09375615708,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": -0.0451140188293,
+     "identifier": "dag.ci.M.V|T",
+     "interval": null,
+     "n": 300,
+     "null": "M is independent of V given T",
+     "p_value": 0.437336881077,
+     "seeds": [
+      3,
+      "dag.ci",
+      4
+     ],
+     "statistic": -0.776698145799,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "T"
+     ],
+     "x": "M",
+     "y": "V"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": -0.0451140188293,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.437336881077,
+     "statistic": -0.776698145799,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": -0.0237189866883,
+     "identifier": "dag.ci.M.W|T",
+     "interval": null,
+     "n": 300,
+     "null": "M is independent of W given T",
+     "p_value": 0.683161036041,
+     "seeds": [
+      3,
+      "dag.ci",
+      5
+     ],
+     "statistic": -0.408153429539,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "T"
+     ],
+     "x": "M",
+     "y": "W"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": -0.0237189866883,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.683161036041,
+     "statistic": -0.408153429539,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.00746886062211,
+     "identifier": "dag.ci.M.Z|T",
+     "interval": null,
+     "n": 300,
+     "null": "M is independent of Z given T",
+     "p_value": 0.897752090375,
+     "seeds": [
+      3,
+      "dag.ci",
+      6
+     ],
+     "statistic": 0.128501526365,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "T"
+     ],
+     "x": "M",
+     "y": "Z"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": 0.00746886062211,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.897752090375,
+     "statistic": 0.128501526365,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.10754047727,
+     "identifier": "dag.ci.T.V|Z",
+     "interval": null,
+     "n": 300,
+     "null": "T is independent of V given Z",
+     "p_value": 0.0632572928443,
+     "seeds": [
+      3,
+      "dag.ci",
+      7
+     ],
+     "statistic": 1.85737871297,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "Z"
+     ],
+     "x": "T",
+     "y": "V"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": 0.10754047727,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.0632572928443,
+     "statistic": 1.85737871297,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": -0.00883020920238,
+     "identifier": "dag.ci.T.W|Z",
+     "interval": null,
+     "n": 300,
+     "null": "T is independent of W given Z",
+     "p_value": 0.879246395887,
+     "seeds": [
+      3,
+      "dag.ci",
+      8
+     ],
+     "statistic": -0.151924612204,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "Z"
+     ],
+     "x": "T",
+     "y": "W"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": -0.00883020920238,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.879246395887,
+     "statistic": -0.151924612204,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.0697356968237,
+     "identifier": "dag.ci.V.C|",
+     "interval": null,
+     "n": 300,
+     "null": "V is independent of C",
+     "p_value": 0.22868347864,
+     "seeds": [
+      3,
+      "dag.ci",
+      9
+     ],
+     "statistic": 1.20375709158,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [],
+     "x": "V",
+     "y": "C"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": 0.0697356968237,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.22868347864,
+     "statistic": 1.20375709158,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.0657698238898,
+     "identifier": "dag.ci.V.M|",
+     "interval": null,
+     "n": 300,
+     "null": "V is independent of M",
+     "p_value": 0.256335434482,
+     "seeds": [
+      3,
+      "dag.ci",
+      10
+     ],
+     "statistic": 1.13509519529,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [],
+     "x": "V",
+     "y": "M"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": 0.0657698238898,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.256335434482,
+     "statistic": 1.13509519529,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.0990771690432,
+     "identifier": "dag.ci.V.T|",
+     "interval": null,
+     "n": 300,
+     "null": "V is independent of T",
+     "p_value": 0.0866968774624,
+     "seeds": [
+      3,
+      "dag.ci",
+      11
+     ],
+     "statistic": 1.71308513979,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [],
+     "x": "V",
+     "y": "T"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": 0.0990771690432,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.0866968774624,
+     "statistic": 1.71308513979,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.0448662184179,
+     "identifier": "dag.ci.V.W|",
+     "interval": null,
+     "n": 300,
+     "null": "V is independent of W",
+     "p_value": 0.439090562142,
+     "seeds": [
+      3,
+      "dag.ci",
+      12
+     ],
+     "statistic": 0.773729853167,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [],
+     "x": "V",
+     "y": "W"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": 0.0448662184179,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.439090562142,
+     "statistic": 0.773729853167,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.062159976326,
+     "identifier": "dag.ci.V.Y|",
+     "interval": null,
+     "n": 300,
+     "null": "V is independent of Y",
+     "p_value": 0.283437806572,
+     "seeds": [
+      3,
+      "dag.ci",
+      13
+     ],
+     "statistic": 1.07262855714,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [],
+     "x": "V",
+     "y": "Y"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": 0.062159976326,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.283437806572,
+     "statistic": 1.07262855714,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.0503747046987,
+     "identifier": "dag.ci.V.Z|",
+     "interval": null,
+     "n": 300,
+     "null": "V is independent of Z",
+     "p_value": 0.384914194122,
+     "seeds": [
+      3,
+      "dag.ci",
+      14
+     ],
+     "statistic": 0.86887739641,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [],
+     "x": "V",
+     "y": "Z"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": 0.0503747046987,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.384914194122,
+     "statistic": 0.86887739641,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": -0.036575584903,
+     "identifier": "dag.ci.Y.T|M,Z",
+     "interval": null,
+     "n": 300,
+     "null": "Y is independent of T given M, Z",
+     "p_value": 0.52968518393,
+     "seeds": [
+      3,
+      "dag.ci",
+      15
+     ],
+     "statistic": -0.628486658332,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "M",
+      "Z"
+     ],
+     "x": "Y",
+     "y": "T"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": -0.036575584903,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.52968518393,
+     "statistic": -0.628486658332,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.00645871280835,
+     "identifier": "dag.ci.Y.V|M,Z",
+     "interval": null,
+     "n": 300,
+     "null": "Y is independent of V given M, Z",
+     "p_value": 0.911669018541,
+     "seeds": [
+      3,
+      "dag.ci",
+      16
+     ],
+     "statistic": 0.110933577986,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "M",
+      "Z"
+     ],
+     "x": "Y",
+     "y": "V"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": 0.00645871280835,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.911669018541,
+     "statistic": 0.110933577986,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.0430943786882,
+     "identifier": "dag.ci.Y.W|M,Z",
+     "interval": null,
+     "n": 300,
+     "null": "Y is independent of W given M, Z",
+     "p_value": 0.458918438617,
+     "seeds": [
+      3,
+      "dag.ci",
+      17
+     ],
+     "statistic": 0.740628968392,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "M",
+      "Z"
+     ],
+     "x": "Y",
+     "y": "W"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": 0.0430943786882,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.458918438617,
+     "statistic": 0.740628968392,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   },
+   {
+    "__type__": "Outcome",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.0256609148456,
+     "identifier": "dag.ci.Z.V|W",
+     "interval": null,
+     "n": 300,
+     "null": "Z is independent of V given W",
+     "p_value": 0.658790253732,
+     "seeds": [
+      3,
+      "dag.ci",
+      18
+     ],
+     "statistic": 0.441584014452,
+     "subset": "Subset.EXPLORATION",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "reason": "",
+    "statement": {
+     "__type__": "Statement",
+     "given": [
+      "W"
+     ],
+     "x": "Z",
+     "y": "V"
+    },
+    "test": {
+     "__type__": "Independence",
+     "df": 0,
+     "effect": 0.0256609148456,
+     "kind": "Procedure.FISHER_Z",
+     "n": 300,
+     "p_value": 0.658790253732,
+     "statistic": 0.441584014452,
+     "strata": 0
+    },
+    "verdict": "Verdict.NOT_FALSIFIED"
+   }
+  ]
+ },
+ "fisher_z": {
+  "__type__": "Independence",
+  "df": 0,
+  "effect": -0.00883020920238,
+  "kind": "Procedure.FISHER_Z",
+  "n": 300,
+  "p_value": 0.879246395887,
+  "statistic": -0.151924612204,
+  "strata": 0
+ },
+ "nominal": [
+  true,
+  false
+ ],
+ "residuals": {
+  "dtype": "float64",
+  "values": [
+   [
+    -2.41359971107
+   ],
+   [
+    0.876075493535
+   ],
+   [
+    2.44224299476
+   ],
+   [
+    -0.109669631989
+   ],
+   [
+    0.48652061991
+   ],
+   [
+    -1.28156976514
+   ]
+  ]
+ },
+ "statement": [
+  "C is independent of M given T, Y",
+  "C is independent of V given T, Y",
+  "C is independent of W given T, Y",
+  "C is independent of Z given T, Y",
+  "M is independent of V given T",
+  "M is independent of W given T",
+  "M is independent of Z given T",
+  "T is independent of V given Z",
+  "T is independent of W given Z",
+  "V is independent of C",
+  "V is independent of M",
+  "V is independent of T",
+  "V is independent of W",
+  "V is independent of Y",
+  "V is independent of Z",
+  "Y is independent of T given M, Z",
+  "Y is independent of V given M, Z",
+  "Y is independent of W given M, Z",
+  "Z is independent of V given W"
+ ],
+ "stratified_chi2": {
+  "__type__": "Independence",
+  "df": 4,
+  "effect": 0.0,
+  "kind": "Procedure.STRATIFIED_CHI2",
+  "n": 120,
+  "p_value": 1.0,
+  "statistic": 0.0,
+  "strata": 0
+ },
+ "test": [
+  {
+   "__type__": "Independence",
+   "df": 0,
+   "effect": 0.00351581417811,
+   "kind": "Procedure.FISHER_Z",
+   "n": 300,
+   "p_value": 0.951766492312,
+   "statistic": 0.0604886035102,
+   "strata": 0
+  },
+  {
+   "__type__": "Independence",
+   "df": 2,
+   "effect": 0.0,
+   "kind": "Procedure.STRATIFIED_CHI2",
+   "n": 120,
+   "p_value": 1.0,
+   "statistic": 0.0,
+   "strata": 0
+  }
+ ],
+ "wrong": {
+  "alpha": 0.05,
+  "dag_hash": "7cb086619948f183e3b46d57fc5249741c080a65c63abcb8784e2156e05e3d55",
+  "falsified": 5,
+  "not_falsified": 0,
+  "note": "tests can falsify an implication, never confirm the graph",
+  "per_test_level": 0.01,
+  "skipped": 0,
+  "status": "hypothesis"
+ }
+}

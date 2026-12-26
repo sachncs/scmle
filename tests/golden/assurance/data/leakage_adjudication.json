@@ -1,0 +1,34 @@
+{
+ "constants": {
+  "certified": {
+   "__type__": "Config",
+   "alpha": 0.05,
+   "bootstrap": 200,
+   "ceiling": 0.9,
+   "confidence": 0.95,
+   "folds": 5,
+   "max_leaf_nodes": 8,
+   "min_samples_leaf": 5,
+   "minimum": 100,
+   "permutations": 199,
+   "seed": 0,
+   "skill": 0.95,
+   "strata": 8
+  },
+  "defects": [
+   "leak_copy",
+   "leak_noisy_copy",
+   "leak_threshold",
+   "leak_missing_for_class"
+  ],
+  "detector": "f4-leakage-skill"
+ },
+ "empty": "Authority.DESCRIPTIVE",
+ "failed": "Authority.DESCRIPTIVE",
+ "fingerprint_shape": [
+  64,
+  true
+ ],
+ "regression": "Authority.DESCRIPTIVE",
+ "stale": "Authority.DESCRIPTIVE"
+}

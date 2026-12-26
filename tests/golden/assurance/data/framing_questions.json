@@ -1,0 +1,66 @@
+{
+ "ask": [
+  [
+   {
+    "__type__": "Question",
+    "form": "probability",
+    "high": 0.5,
+    "low": 0.05,
+    "slot": "threshold",
+    "tipping": 0.363636363637,
+    "verdicts": [
+     "model_better",
+     "baseline_better"
+    ]
+   }
+  ],
+  [
+   {
+    "high": 0.2,
+    "low": 0.1,
+    "slot": "flat",
+    "verdict": "issue"
+   }
+  ]
+ ],
+ "ask_derivable": [
+  [],
+  [
+   {
+    "high": 0.2,
+    "low": 0.1,
+    "slot": "flat",
+    "verdict": "issue"
+   }
+  ]
+ ],
+ "grade": {
+  "attested_False": "Tier.UNVERIFIED",
+  "attested_True": "Tier.ATTESTED",
+  "confirmed_False": "Tier.UNVERIFIED",
+  "confirmed_True": "Tier.CONFIRMED",
+  "unverified_False": "Tier.UNVERIFIED",
+  "unverified_True": "Tier.UNVERIFIED"
+ },
+ "grade_data": "Tier.UNVERIFIED",
+ "judge": [
+  "model_better",
+  "model_better",
+  "baseline_better"
+ ],
+ "tipover": [
+  {
+   "__type__": "Question",
+   "form": "probability",
+   "high": 0.5,
+   "low": 0.05,
+   "slot": "threshold",
+   "tipping": 0.363636363637,
+   "verdicts": [
+    "model_better",
+    "baseline_better"
+   ]
+  },
+  null
+ ]
+}

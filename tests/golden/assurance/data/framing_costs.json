@@ -1,0 +1,108 @@
+{
+ "alarm": 1.0,
+ "benefits": {
+  "all": [
+   0.151851851852,
+   0.0458333333333,
+   -0.0904761904762
+  ],
+  "model": [
+   0.0944444444444,
+   0.0458333333333,
+   -0.0166666666667
+  ],
+  "none": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "threshold": [
+   0.1,
+   0.2,
+   0.3
+  ]
+ },
+ "dichotomous": [
+  {
+   "dtype": "float64",
+   "values": [
+    0.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "message": "y must hold only 0 and 1",
+   "raises": "InputError"
+  }
+ ],
+ "digest": "4be6f8ecd843e8e7a811c1a0a618ff40cefe67094787ec1209f34c32cbba79d7",
+ "dominated": {
+  "message": "one action dominates (c_FP and c_FN must both be positive): c_FP=0.0, c_FN=0.0",
+  "raises": "DominatedError"
+ },
+ "miss": 5.0,
+ "net_benefit": 0.0458333333333,
+ "net_benefit_all": 0.0458333333333,
+ "net_benefit_none": 0.0,
+ "odds": [
+  0.25,
+  {
+   "message": "t must be strictly between 0 and 1",
+   "raises": "InputError"
+  }
+ ],
+ "pair": [
+  {
+   "dtype": "float64",
+   "values": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "dtype": "float64",
+   "values": [
+    1.0,
+    1.0
+   ]
+  }
+ ],
+ "price": 0.866666666667,
+ "roundtrip": true,
+ "tariff": {
+  "basis": "human",
+  "c_00": 0.0,
+  "c_01": 5.0,
+  "c_10": 1.0,
+  "c_11": 0.0,
+  "high": 0.5,
+  "low": 0.05,
+  "sources": [
+   "human",
+   "human",
+   "human",
+   "human"
+  ]
+ },
+ "threshold": 0.166666666667,
+ "trace": {
+  "all": [
+   0.151851851852,
+   -0.526666666667
+  ],
+  "model": [
+   0.144444444444,
+   -0.253333333333
+  ],
+  "none": [
+   0.0,
+   0.0
+  ],
+  "threshold": [
+   0.1,
+   0.5
+  ]
+ },
+ "unreviewed": []
+}

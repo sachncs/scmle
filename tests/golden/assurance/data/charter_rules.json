@@ -1,0 +1,43 @@
+{
+ "bad_procedure": {
+  "message": "ledger must be one of ('e-lond', 'lord++', 'saffron', 'e-bh', 'alpha-spending')",
+  "raises": "InputError"
+ },
+ "bad_uncertainty": {
+  "message": "limit must be at least 1",
+  "raises": "InputError"
+ },
+ "procedure": {
+  "agreement": 0.8,
+  "band": 0.5,
+  "confirmation": "by",
+  "exclusion": 0.8,
+  "failure": "unconfirmed",
+  "ledger": "e-lond",
+  "stability": true
+ },
+ "procedure_roundtrip": {
+  "__type__": "Procedure",
+  "agreement": 0.8,
+  "band": 0.5,
+  "confirmation": "by",
+  "exclusion": 0.8,
+  "failure": "unconfirmed",
+  "ledger": "e-lond",
+  "stability": true
+ },
+ "uncertainty": {
+  "limit": 5,
+  "slices": [
+   "region"
+  ]
+ },
+ "uncertainty_roundtrip": {
+  "__type__": "Uncertainty",
+  "confirmatory": false,
+  "limit": 5,
+  "slices": [
+   "region"
+  ]
+ }
+}

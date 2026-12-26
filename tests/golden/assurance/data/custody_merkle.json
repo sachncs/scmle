@@ -1,0 +1,31 @@
+{
+ "canonical": [
+  "i:1",
+  "f:1.5",
+  "s:s",
+  "null",
+  "b:1",
+  "null",
+  "i:3",
+  "t:2026-01-01T00:00:00"
+ ],
+ "combine": "672d8e6fb87b6bf8ffc3e6fbfec9fd4968558e271d388ce00e44ee9bb012ec8b",
+ "digest": "9c8c52c9f7f4a580190ac206b8088dafb1ccb1eb17bf73db7e2f726e2f6016c7",
+ "fingerprints": [
+  "b2ab970034a55119a88f502bda7900ae56a791cf9c2cea719cee9f0f7e7b5344",
+  "deae0930132cb9491aa9a83889d80d097dc003417768774cf2023d30d91e4450",
+  "fa546a63c45b1c312047dc7d13fe255e2701c80f1d881605b52c92a80fba64a9"
+ ],
+ "fold": [
+  "0c96bc736298265698a643f01d83ded1bf9173c581a1f136e6116fb803f1397c",
+  "b2ab970034a55119a88f502bda7900ae56a791cf9c2cea719cee9f0f7e7b5344",
+  "2495cda985a2493a5cfbdc77d6dc6d3f0ac2761ddd36f5854caf875a29d4b8ac"
+ ],
+ "merkleize": "0c96bc736298265698a643f01d83ded1bf9173c581a1f136e6116fb803f1397c",
+ "tagged": [
+  "i:1",
+  "f:1.0",
+  "s:1",
+  "s:None"
+ ]
+}

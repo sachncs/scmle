@@ -1,0 +1,825 @@
+{
+ "anchor": {
+  "charter": {
+   "budget": {
+    "confirmation": {
+     "alpha_confirm": "1/20"
+    },
+    "exploration": {
+     "initial": "1/10",
+     "wealth": "1/10"
+    },
+    "permutations": 20,
+    "tolerances": []
+   },
+   "costs": {
+    "basis": "human",
+    "c_00": 0.0,
+    "c_01": 5.0,
+    "c_10": 1.0,
+    "c_11": 0.0,
+    "high": 0.5,
+    "low": 0.05,
+    "sources": [
+     "human",
+     "human",
+     "human",
+     "human"
+    ]
+   },
+   "effect": 0.2,
+   "estimand": {
+    "intercurrent": [
+     {
+      "event": "none",
+      "strategy": "not applicable"
+     }
+    ],
+    "kind": "predictive",
+    "moment": "as_of",
+    "population": "all rows of warehouse://crm/accounts",
+    "summary": "net benefit over thresholds [0.05, 0.5]",
+    "target": "churn"
+   },
+   "gates": [],
+   "multiverse": [],
+   "population": "same as warehouse://crm/accounts",
+   "power": 0.8,
+   "question": "Predict churn for each customer.",
+   "quota": 10,
+   "schema_version": 2,
+   "seed": 0,
+   "sets": {
+    "confirmation": 0.25,
+    "embargo": 0
+   },
+   "triggers": [],
+   "unit": "customer_id"
+  },
+  "charter_hash": "9a06c66682bc85cb4e9a125b780bbb4b464957be8a8e1a2629a9855c51191e08",
+  "checks": [
+   {
+    "blocking": false,
+    "detail": "missing share 0.000; constant=False",
+    "name": "target_complete",
+    "ok": true
+   },
+   {
+    "blocking": true,
+    "detail": "0 rows have the moment at or after the target time",
+    "name": "moment_before_target",
+    "ok": true
+   },
+   {
+    "blocking": false,
+    "detail": "duplicate share 0.0000",
+    "name": "unit_unique",
+    "ok": true
+   }
+  ],
+  "discarded": [],
+  "fields": {
+   "baseline_decision_column": "template",
+   "deployment_population": "template",
+   "intercurrent_events": "template",
+   "population": "template",
+   "prediction_moment": "template",
+   "question": "template",
+   "target": "template",
+   "unit": "template"
+  },
+  "label": "a drafted charter is a draft: nothing here shows it is correct; llm fields are unverified until a person signs",
+  "llm": null,
+  "open_items": [
+   "population",
+   "deployment_population",
+   "intercurrent_events",
+   "baseline_decision_column"
+  ],
+  "schema_version": 1,
+  "status": "issued_with_questions"
+ },
+ "assemble": {
+  "value": [
+   {
+    "__type__": "Charter",
+    "budget": {
+     "__type__": "Alpha",
+     "confirmation": {
+      "__type__": "Confirmation",
+      "alpha": "1/20"
+     },
+     "exploration": {
+      "__type__": "Exploration",
+      "initial": "1/10",
+      "wealth": "1/10"
+     },
+     "permutations": 20,
+     "reuse": null,
+     "tolerances": []
+    },
+    "costs": {
+     "__type__": "Tariff",
+     "basis": "Basis.HUMAN",
+     "c_00": 0.0,
+     "c_01": 5.0,
+     "c_10": 1.0,
+     "c_11": 0.0,
+     "high": 0.5,
+     "low": 0.05,
+     "sources": [
+      "Basis.HUMAN",
+      "Basis.HUMAN",
+      "Basis.HUMAN",
+      "Basis.HUMAN"
+     ]
+    },
+    "decision": null,
+    "effect": 0.2,
+    "estimand": {
+     "__type__": "Estimand",
+     "causal": null,
+     "intercurrent": [
+      {
+       "__type__": "Event",
+       "event": "none",
+       "strategy": "not applicable"
+      }
+     ],
+     "kind": "predictive",
+     "moment": "as_of",
+     "population": "all rows of warehouse://crm/accounts",
+     "summary": "net benefit over thresholds [0.05, 0.5]",
+     "target": "churn"
+    },
+    "gates": [],
+    "ingest": null,
+    "multiverse": [],
+    "population": "same as warehouse://crm/accounts",
+    "power": 0.8,
+    "purpose": null,
+    "question": "Predict churn for each customer.",
+    "quota": 10,
+    "rules": null,
+    "seed": 0,
+    "sets": {
+     "__type__": "Sizes",
+     "confirmation": 0.25,
+     "embargo": 0
+    },
+    "triggers": [],
+    "uncertainty": null,
+    "unit": "customer_id"
+   },
+   [
+    "population",
+    "deployment_population",
+    "intercurrent_events"
+   ]
+  ]
+ },
+ "attribute": {
+  "target": "Filling.DATA",
+  "unit": "Filling.LLM"
+ },
+ "audit": [
+  {
+   "__type__": "Probe",
+   "blocking": false,
+   "detail": "missing share 0.000; constant=False",
+   "name": "target_complete",
+   "ok": true
+  },
+  {
+   "__type__": "Probe",
+   "blocking": true,
+   "detail": "missing missing",
+   "name": "target_exists",
+   "ok": false
+  }
+ ],
+ "deterministic": {
+  "charter": {
+   "budget": {
+    "confirmation": {
+     "alpha_confirm": "1/20"
+    },
+    "exploration": {
+     "initial": "1/10",
+     "wealth": "1/10"
+    },
+    "permutations": 20,
+    "tolerances": []
+   },
+   "costs": {
+    "basis": "human",
+    "c_00": 0.0,
+    "c_01": 5.0,
+    "c_10": 1.0,
+    "c_11": 0.0,
+    "high": 0.5,
+    "low": 0.05,
+    "sources": [
+     "human",
+     "human",
+     "human",
+     "human"
+    ]
+   },
+   "effect": 0.2,
+   "estimand": {
+    "intercurrent": [
+     {
+      "event": "none",
+      "strategy": "not applicable"
+     }
+    ],
+    "kind": "predictive",
+    "moment": "as_of",
+    "population": "all rows of warehouse://crm/accounts",
+    "summary": "net benefit over thresholds [0.05, 0.5]",
+    "target": "churn"
+   },
+   "gates": [],
+   "multiverse": [],
+   "population": "same as warehouse://crm/accounts",
+   "power": 0.8,
+   "question": "Predict churn for each customer.",
+   "quota": 10,
+   "schema_version": 2,
+   "seed": 0,
+   "sets": {
+    "confirmation": 0.25,
+    "embargo": 0
+   },
+   "triggers": [],
+   "unit": "customer_id"
+  },
+  "charter_hash": "9a06c66682bc85cb4e9a125b780bbb4b464957be8a8e1a2629a9855c51191e08",
+  "checks": [
+   {
+    "blocking": false,
+    "detail": "missing share 0.000; constant=False",
+    "name": "target_complete",
+    "ok": true
+   },
+   {
+    "blocking": true,
+    "detail": "0 rows have the moment at or after the target time",
+    "name": "moment_before_target",
+    "ok": true
+   },
+   {
+    "blocking": false,
+    "detail": "duplicate share 0.0000",
+    "name": "unit_unique",
+    "ok": true
+   }
+  ],
+  "discarded": [],
+  "fields": {
+   "baseline_decision_column": "template",
+   "deployment_population": "template",
+   "intercurrent_events": "template",
+   "population": "template",
+   "prediction_moment": "template",
+   "question": "template",
+   "target": "template",
+   "unit": "template"
+  },
+  "label": "a drafted charter is a draft: nothing here shows it is correct; llm fields are unverified until a person signs",
+  "llm": null,
+  "pending": [
+   "population",
+   "deployment_population",
+   "intercurrent_events",
+   "baseline_decision_column"
+  ],
+  "schema_version": 2,
+  "status": "issued_with_questions"
+ },
+ "deterministic_sha": "71ac02fa9b05a2a530e60780750babf73e51a6f2e495d3dd1cb33bc452658504",
+ "emit": [
+  "decision_cost_model.json",
+  "framing_draft.json",
+  "framing_questions.json"
+ ],
+ "emit_refused": [
+  "framing_draft.json",
+  "framing_questions.json",
+  "framing_refusal.json"
+ ],
+ "framer_refused": {
+  "charter": null,
+  "charter_hash": null,
+  "checks": [],
+  "discarded": [],
+  "fields": {},
+  "label": "a drafted charter is a draft: nothing here shows it is correct; llm fields are unverified until a person signs",
+  "llm": null,
+  "pending": [],
+  "schema_version": 2,
+  "status": "refused"
+ },
+ "interview": [
+  {
+   "net_benefit_all": [
+    0.215789473684,
+    0.110447761194,
+    -0.0275862068966,
+    -0.216326530612,
+    -0.49
+   ],
+   "net_benefit_baseline": [
+    0.0439473684211,
+    0.0142537313433,
+    -0.0246551724138,
+    -0.0778571428571,
+    -0.155
+   ],
+   "net_benefit_none": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "selective_labels": {
+    "alpha": 0.01,
+    "difference": 0.0,
+    "flagged": false,
+    "missing": {
+     "control": 0.0,
+     "treated": 0.0
+    },
+    "p_value": 1.0,
+    "tolerance": 0.2
+   },
+   "thresholds": [
+    0.05,
+    0.1625,
+    0.275,
+    0.3875,
+    0.5
+   ]
+  },
+  [],
+  []
+ ],
+ "linkage": [
+  {
+   "fields": {
+    "prediction_moment": {
+     "columns": [
+      "as_of"
+     ],
+     "status": "resolved",
+     "text": "as_of"
+    },
+    "target": {
+     "columns": [
+      "churn"
+     ],
+     "status": "resolved",
+     "text": "churn"
+    },
+    "unit": {
+     "columns": [
+      "customer_id"
+     ],
+     "status": "resolved",
+     "text": "customer_id"
+    }
+   },
+   "gating": false,
+   "schema_version": 1
+  },
+  {
+   "fields": {
+    "prediction_moment": {
+     "columns": [],
+     "status": "unresolved",
+     "text": "as_of"
+    },
+    "target": {
+     "columns": [],
+     "status": "unresolved",
+     "text": "churn"
+    },
+    "unit": {
+     "columns": [],
+     "status": "unresolved",
+     "text": "customer_id"
+    }
+   },
+   "gating": false,
+   "schema_version": 1
+  }
+ ],
+ "llm": {
+  "charter": {
+   "budget": {
+    "confirmation": {
+     "alpha_confirm": "1/20"
+    },
+    "exploration": {
+     "initial": "1/10",
+     "wealth": "1/10"
+    },
+    "permutations": 20,
+    "tolerances": []
+   },
+   "effect": 0.2,
+   "estimand": {
+    "intercurrent": [
+     {
+      "event": "none",
+      "strategy": "not applicable"
+     }
+    ],
+    "kind": "predictive",
+    "moment": "as_of",
+    "population": "region == 'n'",
+    "summary": "net benefit",
+    "target": "churn"
+   },
+   "gates": [],
+   "multiverse": [],
+   "population": "same",
+   "power": 0.8,
+   "question": "Who leaves?",
+   "quota": 10,
+   "schema_version": 2,
+   "seed": 0,
+   "sets": {
+    "confirmation": 0.25,
+    "embargo": 0
+   },
+   "triggers": [],
+   "unit": "customer_id"
+  },
+  "charter_hash": "e5c21ac467aedbfa290a61bfdad0026301be740d5ee0ca9ab31ed9805f733afa",
+  "checks": [
+   {
+    "blocking": false,
+    "detail": "missing share 0.000; constant=False",
+    "name": "target_complete",
+    "ok": true
+   },
+   {
+    "blocking": true,
+    "detail": "0 rows have the moment at or after the target time",
+    "name": "moment_before_target",
+    "ok": true
+   },
+   {
+    "blocking": false,
+    "detail": "duplicate share 0.0000",
+    "name": "unit_unique",
+    "ok": true
+   },
+   {
+    "blocking": false,
+    "detail": "selects 0.445 of the rows",
+    "name": "population_coverage",
+    "ok": true
+   }
+  ],
+  "discarded": [],
+  "fields": {
+   "baseline_decision_column": "template",
+   "cost_model": "template",
+   "deployment_population": "llm",
+   "intercurrent_events": "template",
+   "population": "llm",
+   "prediction_moment": "template",
+   "question": "human",
+   "summary_measure": "llm",
+   "target": "llm",
+   "unit": "template"
+  },
+  "label": "a drafted charter is a draft: nothing here shows it is correct; llm fields are unverified until a person signs",
+  "llm": {
+   "agreement": {
+    "population": 1.0,
+    "prediction_moment": 1.0,
+    "target": 1.0,
+    "unit": 1.0
+   },
+   "ambiguity": 0.0,
+   "model_id": "recorded-model",
+   "prompt": "Fill these charter slots as JSON: question, target, prediction_moment, unit, population, deployment_population, summary_measure. Columns: customer_id, as_of, resolved_at, region, churn, current_rule. Request: Who leaves?",
+   "samples": [
+    {
+     "deployment_population": "same",
+     "population": "region == 'n'",
+     "prediction_moment": "as_of",
+     "question": "q",
+     "summary_measure": "net benefit",
+     "target": "churn",
+     "unit": [
+      "customer_id"
+     ]
+    },
+    {
+     "deployment_population": "same",
+     "population": "region == 'n'",
+     "prediction_moment": "as_of",
+     "question": "q",
+     "summary_measure": "net benefit",
+     "target": "churn",
+     "unit": [
+      "customer_id"
+     ]
+    },
+    {
+     "deployment_population": "same",
+     "population": "region == 'n'",
+     "prediction_moment": "as_of",
+     "question": "q",
+     "summary_measure": "net benefit",
+     "target": "churn",
+     "unit": [
+      "customer_id"
+     ]
+    },
+    {
+     "deployment_population": "same",
+     "population": "region == 'n'",
+     "prediction_moment": "as_of",
+     "question": "q",
+     "summary_measure": "net benefit",
+     "target": "churn",
+     "unit": [
+      "customer_id"
+     ]
+    },
+    {
+     "deployment_population": "same",
+     "population": "region == 'n'",
+     "prediction_moment": "as_of",
+     "question": "q",
+     "summary_measure": "net benefit",
+     "target": "churn",
+     "unit": [
+      "customer_id"
+     ]
+    },
+    {
+     "deployment_population": "same",
+     "population": "region == 'n'",
+     "prediction_moment": "as_of",
+     "question": "q",
+     "summary_measure": "net benefit",
+     "target": "churn",
+     "unit": [
+      "customer_id"
+     ]
+    },
+    {
+     "deployment_population": "same",
+     "population": "region == 'n'",
+     "prediction_moment": "as_of",
+     "question": "q",
+     "summary_measure": "net benefit",
+     "target": "churn",
+     "unit": [
+      "customer_id"
+     ]
+    },
+    {
+     "deployment_population": "same",
+     "population": "region == 'n'",
+     "prediction_moment": "as_of",
+     "question": "q",
+     "summary_measure": "net benefit",
+     "target": "churn",
+     "unit": [
+      "customer_id"
+     ]
+    },
+    {
+     "deployment_population": "same",
+     "population": "region == 'n'",
+     "prediction_moment": "as_of",
+     "question": "q",
+     "summary_measure": "net benefit",
+     "target": "churn",
+     "unit": [
+      "customer_id"
+     ]
+    },
+    {
+     "deployment_population": "same",
+     "population": "region == 'n'",
+     "prediction_moment": "as_of",
+     "question": "q",
+     "summary_measure": "net benefit",
+     "target": "churn",
+     "unit": [
+      "customer_id"
+     ]
+    }
+   ],
+   "samples_hash": "ba724d814c8ffa4f050529b3b0edcc801a1b6811c44409879188c1e6799f0f18",
+   "tau": 0.1,
+   "tier": "unverified"
+  },
+  "pending": [
+   "intercurrent_events",
+   "cost_model",
+   "baseline_decision_column"
+  ],
+  "schema_version": 2,
+  "status": "issued_with_questions"
+ },
+ "mentioned": [
+  "region",
+  "churn"
+ ],
+ "mismatch": [
+  null,
+  {
+   "__type__": "Draft",
+   "baseline": null,
+   "charter": null,
+   "checks": [],
+   "discarded": [],
+   "fields": {},
+   "llm": null,
+   "pending": [],
+   "questions": [],
+   "refusal": {
+    "missing_columns": [
+     "zz"
+    ],
+    "reason": "request names columns the source does not have"
+   },
+   "robust": [],
+   "status": "refused"
+  }
+ ],
+ "normalise": [
+  "customerid",
+  "asof",
+  "churnflag"
+ ],
+ "order": [
+  {
+   "__type__": "Probe",
+   "blocking": true,
+   "detail": "0 rows have the moment at or after the target time",
+   "name": "moment_before_target",
+   "ok": true
+  },
+  {
+   "__type__": "Probe",
+   "blocking": true,
+   "detail": "None missing",
+   "name": "moment_exists",
+   "ok": false
+  }
+ ],
+ "piloted": {
+  "charter": {
+   "budget": {
+    "confirmation": {
+     "alpha_confirm": "1/20"
+    },
+    "exploration": {
+     "initial": "1/10",
+     "wealth": "1/10"
+    },
+    "permutations": 20,
+    "tolerances": []
+   },
+   "costs": {
+    "basis": "human",
+    "c_00": 0.0,
+    "c_01": 5.0,
+    "c_10": 1.0,
+    "c_11": 0.0,
+    "high": 0.5,
+    "low": 0.05,
+    "sources": [
+     "human",
+     "human",
+     "human",
+     "human"
+    ]
+   },
+   "effect": 0.2,
+   "estimand": {
+    "intercurrent": [
+     {
+      "event": "none",
+      "strategy": "not applicable"
+     }
+    ],
+    "kind": "predictive",
+    "moment": "as_of",
+    "population": "all rows of warehouse://crm/accounts",
+    "summary": "net benefit over thresholds [0.05, 0.5]",
+    "target": "churn"
+   },
+   "gates": [],
+   "multiverse": [],
+   "population": "same as warehouse://crm/accounts",
+   "power": 0.8,
+   "question": "Predict churn for each customer.",
+   "quota": 10,
+   "schema_version": 2,
+   "seed": 0,
+   "sets": {
+    "confirmation": 0.25,
+    "embargo": 0
+   },
+   "triggers": [],
+   "unit": "customer_id"
+  },
+  "charter_hash": "9a06c66682bc85cb4e9a125b780bbb4b464957be8a8e1a2629a9855c51191e08",
+  "checks": [
+   {
+    "blocking": false,
+    "detail": "missing share 0.000; constant=False",
+    "name": "target_complete",
+    "ok": true
+   },
+   {
+    "blocking": true,
+    "detail": "0 rows have the moment at or after the target time",
+    "name": "moment_before_target",
+    "ok": true
+   },
+   {
+    "blocking": false,
+    "detail": "duplicate share 0.0000",
+    "name": "unit_unique",
+    "ok": true
+   }
+  ],
+  "discarded": [],
+  "fields": {
+   "deployment_population": "template",
+   "intercurrent_events": "template",
+   "population": "template",
+   "prediction_moment": "template",
+   "question": "template",
+   "target": "template",
+   "unit": "template"
+  },
+  "label": "a drafted charter is a draft: nothing here shows it is correct; llm fields are unverified until a person signs",
+  "llm": null,
+  "pending": [
+   "population",
+   "deployment_population",
+   "intercurrent_events"
+  ],
+  "schema_version": 2,
+  "status": "issued_with_questions"
+ },
+ "prefill": {
+  "prediction_moment": "as_of",
+  "question": "Predict churn for each customer.",
+  "target": "churn",
+  "unit": [
+   "customer_id"
+  ]
+ },
+ "refused": {
+  "charter": null,
+  "charter_hash": null,
+  "checks": [],
+  "discarded": [],
+  "fields": {},
+  "label": "a drafted charter is a draft: nothing here shows it is correct; llm fields are unverified until a person signs",
+  "llm": null,
+  "pending": [],
+  "schema_version": 2,
+  "status": "refused"
+ },
+ "screen": null,
+ "vet": [
+  {
+   "__type__": "Probe",
+   "blocking": false,
+   "detail": "missing share 0.000; constant=False",
+   "name": "target_complete",
+   "ok": true
+  },
+  {
+   "__type__": "Probe",
+   "blocking": true,
+   "detail": "0 rows have the moment at or after the target time",
+   "name": "moment_before_target",
+   "ok": true
+  },
+  {
+   "__type__": "Probe",
+   "blocking": false,
+   "detail": "duplicate share 0.0000",
+   "name": "unit_unique",
+   "ok": true
+  }
+ ]
+}

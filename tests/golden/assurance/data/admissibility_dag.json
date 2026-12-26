@@ -1,0 +1,370 @@
+{
+ "adjusts": [
+  true,
+  false,
+  false,
+  false
+ ],
+ "ancestors": {
+  "C": [
+   "M",
+   "T",
+   "W",
+   "Y",
+   "Z"
+  ],
+  "M": [
+   "T",
+   "W",
+   "Z"
+  ],
+  "T": [
+   "W",
+   "Z"
+  ],
+  "V": [],
+  "W": [],
+  "Y": [
+   "M",
+   "T",
+   "W",
+   "Z"
+  ],
+  "Z": [
+   "W"
+  ]
+ },
+ "ancestry": {
+  "C": [
+   "T",
+   "Y"
+  ],
+  "M": [
+   "T"
+  ],
+  "T": [
+   "Z"
+  ],
+  "Y": [
+   "M",
+   "Z"
+  ],
+  "Z": [
+   "W"
+  ]
+ },
+ "artifact": {
+  "edges": [
+   [
+    "M",
+    "Y"
+   ],
+   [
+    "T",
+    "C"
+   ],
+   [
+    "T",
+    "M"
+   ],
+   [
+    "W",
+    "Z"
+   ],
+   [
+    "Y",
+    "C"
+   ],
+   [
+    "Z",
+    "T"
+   ],
+   [
+    "Z",
+    "Y"
+   ]
+  ],
+  "format_version": 1,
+  "hash": "fa5e57c9cb9c146dc79739e80c9b23608fd1ce46a40cbaaefa053886cb4bb3f4",
+  "latent": [],
+  "nodes": [
+   "C",
+   "M",
+   "T",
+   "V",
+   "W",
+   "Y",
+   "Z"
+  ],
+  "prompt": "none",
+  "source": "expert",
+  "status": "hypothesis"
+ },
+ "candidates": [
+  "V",
+  "W",
+  "Z"
+ ],
+ "children": {
+  "C": [],
+  "M": [
+   "Y"
+  ],
+  "T": [
+   "C",
+   "M"
+  ],
+  "V": [],
+  "W": [
+   "Z"
+  ],
+  "Y": [
+   "C"
+  ],
+  "Z": [
+   "T",
+   "Y"
+  ]
+ },
+ "cycle": {
+  "message": "the graph has a cycle",
+  "raises": "InputError"
+ },
+ "deconfound": [
+  "Z"
+ ],
+ "descendants": {
+  "C": [],
+  "M": [
+   "C",
+   "Y"
+  ],
+  "T": [
+   "C",
+   "M",
+   "Y"
+  ],
+  "V": [],
+  "W": [
+   "C",
+   "M",
+   "T",
+   "Y",
+   "Z"
+  ],
+  "Y": [
+   "C"
+  ],
+  "Z": [
+   "C",
+   "M",
+   "T",
+   "Y"
+  ]
+ },
+ "digest": "fa5e57c9cb9c146dc79739e80c9b23608fd1ce46a40cbaaefa053886cb4bb3f4",
+ "graph": {
+  "__type__": "Dag",
+  "edges": [
+   [
+    "M",
+    "Y"
+   ],
+   [
+    "T",
+    "C"
+   ],
+   [
+    "T",
+    "M"
+   ],
+   [
+    "W",
+    "Z"
+   ],
+   [
+    "Y",
+    "C"
+   ],
+   [
+    "Z",
+    "T"
+   ],
+   [
+    "Z",
+    "Y"
+   ]
+  ],
+  "latent": [],
+  "nodes": [
+   "C",
+   "M",
+   "T",
+   "V",
+   "W",
+   "Y",
+   "Z"
+  ],
+  "prompt": "none",
+  "source": "expert"
+ },
+ "latent": null,
+ "observed": [
+  "C",
+  "M",
+  "T",
+  "V",
+  "W",
+  "Y",
+  "Z"
+ ],
+ "parents": {
+  "C": [
+   "T",
+   "Y"
+  ],
+  "M": [
+   "T"
+  ],
+  "T": [
+   "Z"
+  ],
+  "V": [],
+  "W": [],
+  "Y": [
+   "M",
+   "Z"
+  ],
+  "Z": [
+   "W"
+  ]
+ },
+ "reach": [
+  "C",
+  "M",
+  "T",
+  "Y",
+  "Z"
+ ],
+ "require": {
+  "message": "not nodes of the graph: ['nope']",
+  "raises": "InputError"
+ },
+ "restore": {
+  "__type__": "Dag",
+  "edges": [
+   [
+    "M",
+    "Y"
+   ],
+   [
+    "T",
+    "C"
+   ],
+   [
+    "T",
+    "M"
+   ],
+   [
+    "W",
+    "Z"
+   ],
+   [
+    "Y",
+    "C"
+   ],
+   [
+    "Z",
+    "T"
+   ],
+   [
+    "Z",
+    "Y"
+   ]
+  ],
+  "latent": [],
+  "nodes": [
+   "C",
+   "M",
+   "T",
+   "V",
+   "W",
+   "Y",
+   "Z"
+  ],
+  "prompt": "none",
+  "source": "expert"
+ },
+ "separated": [
+  true,
+  false,
+  true,
+  false
+ ],
+ "status": "hypothesis",
+ "successors": {
+  "M": [
+   "Y"
+  ],
+  "T": [
+   "C",
+   "M"
+  ],
+  "W": [
+   "Z"
+  ],
+  "Y": [
+   "C"
+  ],
+  "Z": [
+   "T",
+   "Y"
+  ]
+ },
+ "to_dict": {
+  "edges": [
+   [
+    "M",
+    "Y"
+   ],
+   [
+    "T",
+    "C"
+   ],
+   [
+    "T",
+    "M"
+   ],
+   [
+    "W",
+    "Z"
+   ],
+   [
+    "Y",
+    "C"
+   ],
+   [
+    "Z",
+    "T"
+   ],
+   [
+    "Z",
+    "Y"
+   ]
+  ],
+  "format_version": 1,
+  "latent": [],
+  "nodes": [
+   "C",
+   "M",
+   "T",
+   "V",
+   "W",
+   "Y",
+   "Z"
+  ],
+  "prompt": "none",
+  "source": "expert",
+  "status": "hypothesis"
+ }
+}

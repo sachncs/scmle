@@ -1,0 +1,147 @@
+{
+ "signed": {
+  "algorithm": "hmac-sha256",
+  "charter": {
+   "budget": {
+    "confirmation": {
+     "alpha_confirm": "1/20"
+    },
+    "exploration": {
+     "initial": "1/10",
+     "wealth": "1/10"
+    },
+    "permutations": 20,
+    "tolerances": []
+   },
+   "effect": 0.2,
+   "estimand": {
+    "intercurrent": [
+     {
+      "event": "account closed",
+      "strategy": "treat as outcome"
+     }
+    ],
+    "kind": "predictive",
+    "moment": "first day of each billing month",
+    "population": "active subscribers in 2024",
+    "summary": "ROC AUC",
+    "target": "churned within 30 days of the prediction moment"
+   },
+   "gates": [
+    "leakage.skill"
+   ],
+   "multiverse": [
+    {
+     "default": "median",
+     "name": "imputation",
+     "options": [
+      "median",
+      "mice"
+     ]
+    }
+   ],
+   "population": "stated marginals: all active subscribers",
+   "power": 0.8,
+   "question": "Which customers churn within 30 days?",
+   "quota": 10,
+   "schema_version": 2,
+   "seed": 7,
+   "sets": {
+    "confirmation": 0.25,
+    "embargo": 0
+   },
+   "triggers": [
+    {
+     "action": "quarantine_column",
+     "certificate": "cert.leakage.skill",
+     "check": "leakage.skill",
+     "trigger": "lower bound above floor at the budgeted level"
+    }
+   ],
+   "unit": "customer-month"
+  },
+  "charter_hash": "df685532bd1c21ef568e17997220f2b97da7c38d0a7a9752b9dcfecea49fa158",
+  "format": 2,
+  "signature": "84b122969eac183f26747ba923f4a3ee76d8626ec1304b3b700450c1af82b4f9"
+ },
+ "steps": {
+  "check": {
+   "code": {
+    "value": 0
+   },
+   "err": "<timestamp> INFO scmle.cli.intake [run= request=]: charter df685532bd1c21ef568e17997220f2b97da7c38d0a7a9752b9dcfecea49fa158 unsigned or unchecked\n<timestamp> INFO scmle.cli.intake [run= request=]: feasibility: feasible (500 rows >= 333 needed for power 0.8)\n",
+   "out": ""
+  },
+  "check_template": {
+   "code": {
+    "value": 1
+   },
+   "err": "<timestamp> ERROR scmle.cli [run= request=]: config error: invalid analysis charter: population must not be empty\n",
+   "out": ""
+  },
+  "init": {
+   "code": {
+    "value": 0
+   },
+   "err": "<timestamp> INFO scmle.cli.intake [run= request=]: wrote template charter <tmp>/template.json\n",
+   "out": ""
+  },
+  "init_again": {
+   "code": {
+    "value": 1
+   },
+   "err": "<timestamp> ERROR scmle.cli [run= request=]: config error: <tmp>/template.json exists; pass --force\n",
+   "out": ""
+  },
+  "sign": {
+   "code": {
+    "value": 0
+   },
+   "err": "<timestamp> INFO scmle.cli.intake [run= request=]: signed <tmp>/signed.json\n",
+   "out": ""
+  },
+  "sign_unkeyed": {
+   "code": {
+    "value": 1
+   },
+   "err": "<timestamp> ERROR scmle.cli [run= request=]: config error: no signing key: set SCMLE_SIGNING_KEY or pass --key-file\n",
+   "out": ""
+  }
+ },
+ "template": {
+  "budget": {
+   "confirmation": {
+    "alpha_confirm": "1/20"
+   },
+   "exploration": {
+    "initial": "1/10",
+    "wealth": "1/10"
+   },
+   "permutations": 20,
+   "tolerances": []
+  },
+  "effect": 0.2,
+  "estimand": {
+   "intercurrent": [],
+   "kind": "predictive",
+   "moment": "",
+   "population": "",
+   "summary": "",
+   "target": ""
+  },
+  "gates": [],
+  "multiverse": [],
+  "population": "",
+  "power": 0.8,
+  "question": "",
+  "quota": 10,
+  "schema_version": 2,
+  "seed": 0,
+  "sets": {
+   "confirmation": 0.25,
+   "embargo": 0
+  },
+  "triggers": [],
+  "unit": ""
+ }
+}

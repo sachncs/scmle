@@ -1,0 +1,769 @@
+{
+ "audit": {
+  "__type__": "Audit",
+  "missing": [
+   "other"
+  ],
+  "stale": [],
+  "uncertified": [
+   "det"
+  ]
+ },
+ "authorise": [
+  {
+   "message": "'det' is not certified for 'd1'",
+   "raises": "CertificateError"
+  },
+  {
+   "message": "'det' is not certified for 'd3'",
+   "raises": "CertificateError"
+  }
+ ],
+ "bad_standard": {
+  "message": "recall must be within [0, 1]",
+  "raises": "InputError"
+ },
+ "certificates": [
+  {
+   "__type__": "Certification",
+   "created": "2026-01-01T00:00:00+00:00",
+   "detector": "det",
+   "digests": {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "corpus": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "outcomes": [
+    {
+     "__type__": "Outcome",
+     "alarms": [
+      0.0,
+      0.00382675848556
+     ],
+     "certificate": {
+      "__type__": "Certificate",
+      "alarms": 0,
+      "clean": 1000,
+      "defect": "d3",
+      "detected": 100,
+      "detector": "det",
+      "planted": 200,
+      "seeds": [
+       0,
+       "t",
+       0
+      ]
+     },
+     "passed": false,
+     "recall": [
+      0.431360859604,
+      0.568639140396
+     ]
+    }
+   ],
+   "policy": {
+    "__type__": "Standard",
+    "alarms": 0.05,
+    "confidence": 0.95,
+    "method": "wilson",
+    "recall": 0.9
+   },
+   "seeds": [
+    0,
+    1
+   ]
+  }
+ ],
+ "certification": {
+  "created": "2026-01-01T00:00:00+00:00",
+  "detector": "det",
+  "digests": {
+   "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "corpus": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "outcomes": [
+   {
+    "alarms": [
+     0.0,
+     0.00382675848556
+    ],
+    "certificate": {
+     "alarms": 0,
+     "clean": 1000,
+     "defect": "d1",
+     "detected": 200,
+     "detector": "det",
+     "planted": 200,
+     "schema_version": 2,
+     "seeds": [
+      0,
+      "t",
+      0
+     ]
+    },
+    "passed": true,
+    "recall": [
+     0.981154673623,
+     1.0
+    ],
+    "schema_version": 2
+   },
+   {
+    "alarms": [
+     0.0,
+     0.00382675848556
+    ],
+    "certificate": {
+     "alarms": 0,
+     "clean": 1000,
+     "defect": "d2",
+     "detected": 200,
+     "detector": "det",
+     "planted": 200,
+     "schema_version": 2,
+     "seeds": [
+      0,
+      "t",
+      0
+     ]
+    },
+    "passed": true,
+    "recall": [
+     0.981154673623,
+     1.0
+    ],
+    "schema_version": 2
+   }
+  ],
+  "policy": {
+   "alarms": 0.05,
+   "confidence": 0.95,
+   "method": "wilson",
+   "recall": 0.9,
+   "schema_version": 3
+  },
+  "schema_version": 2,
+  "seeds": [
+   0,
+   1
+  ]
+ },
+ "certified": [
+  [
+   "d1",
+   "d2"
+  ],
+  []
+ ],
+ "constants": [
+  1,
+  [
+   "wilson",
+   "exact"
+  ],
+  1e-09
+ ],
+ "current": [
+  [
+   {
+    "__type__": "Certification",
+    "created": "2026-01-01T00:00:00+00:00",
+    "detector": "det",
+    "digests": {
+     "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "corpus": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "outcomes": [
+     {
+      "__type__": "Outcome",
+      "alarms": [
+       0.0,
+       0.00382675848556
+      ],
+      "certificate": {
+       "__type__": "Certificate",
+       "alarms": 0,
+       "clean": 1000,
+       "defect": "d3",
+       "detected": 100,
+       "detector": "det",
+       "planted": 200,
+       "seeds": [
+        0,
+        "t",
+        0
+       ]
+      },
+      "passed": false,
+      "recall": [
+       0.431360859604,
+       0.568639140396
+      ]
+     }
+    ],
+    "policy": {
+     "__type__": "Standard",
+     "alarms": 0.05,
+     "confidence": 0.95,
+     "method": "wilson",
+     "recall": 0.9
+    },
+    "seeds": [
+     0,
+     1
+    ]
+   }
+  ],
+  []
+ ],
+ "demote": {
+  "block_descriptive": "Decision.WARN",
+  "block_gating": "Decision.BLOCK",
+  "pass_descriptive": "Decision.PASS",
+  "pass_gating": "Decision.PASS",
+  "quarantine_descriptive": "Decision.WARN",
+  "quarantine_gating": "Decision.QUARANTINE",
+  "warn_descriptive": "Decision.WARN",
+  "warn_gating": "Decision.WARN"
+ },
+ "flatten": {
+  "created": "2026-01-01T00:00:00+00:00",
+  "detector": "det",
+  "outcomes": [
+   {
+    "alarms": [
+     0.0,
+     0.00382675848556
+    ],
+    "certificate": {
+     "alarms": 0,
+     "clean": 1000,
+     "defect": "d1",
+     "detected": 200,
+     "detector": "det",
+     "planted": 200,
+     "schema_version": 2,
+     "seeds": [
+      0,
+      "t",
+      0
+     ]
+    },
+    "passed": true,
+    "recall": [
+     0.981154673623,
+     1.0
+    ],
+    "schema_version": 2
+   },
+   {
+    "alarms": [
+     0.0,
+     0.00382675848556
+    ],
+    "certificate": {
+     "alarms": 0,
+     "clean": 1000,
+     "defect": "d2",
+     "detected": 200,
+     "detector": "det",
+     "planted": 200,
+     "schema_version": 2,
+     "seeds": [
+      0,
+      "t",
+      0
+     ]
+    },
+    "passed": true,
+    "recall": [
+     0.981154673623,
+     1.0
+    ],
+    "schema_version": 2
+   }
+  ],
+  "policy": {
+   "alarms": 0.05,
+   "confidence": 0.95,
+   "method": "wilson",
+   "recall": 0.9,
+   "schema_version": 3
+  },
+  "schema_version": 2,
+  "seeds": [
+   0,
+   1
+  ]
+ },
+ "from_dict": {
+  "certificates": [
+   {
+    "created": "2026-01-01T00:00:00+00:00",
+    "detector": "det",
+    "digests": {
+     "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "corpus": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "outcomes": [
+     {
+      "alarms": [
+       0.0,
+       0.00382675848556
+      ],
+      "certificate": {
+       "alarms": 0,
+       "clean": 1000,
+       "defect": "d3",
+       "detected": 100,
+       "detector": "det",
+       "planted": 200,
+       "schema_version": 2,
+       "seeds": [
+        0,
+        "t",
+        0
+       ]
+      },
+      "passed": false,
+      "recall": [
+       0.431360859604,
+       0.568639140396
+      ],
+      "schema_version": 2
+     }
+    ],
+    "policy": {
+     "alarms": 0.05,
+     "confidence": 0.95,
+     "method": "wilson",
+     "recall": 0.9,
+     "schema_version": 3
+    },
+    "schema_version": 2,
+    "seeds": [
+     0,
+     1
+    ]
+   }
+  ],
+  "schema_version": 1
+ },
+ "key": [
+  "det",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  [
+   0,
+   1
+  ]
+ ],
+ "load": {
+  "certificates": [
+   {
+    "created": "2026-01-01T00:00:00+00:00",
+    "detector": "det",
+    "digests": {
+     "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "corpus": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "outcomes": [
+     {
+      "alarms": [
+       0.0,
+       0.00382675848556
+      ],
+      "certificate": {
+       "alarms": 0,
+       "clean": 1000,
+       "defect": "d3",
+       "detected": 100,
+       "detector": "det",
+       "planted": 200,
+       "schema_version": 2,
+       "seeds": [
+        0,
+        "t",
+        0
+       ]
+      },
+      "passed": false,
+      "recall": [
+       0.431360859604,
+       0.568639140396
+      ],
+      "schema_version": 2
+     }
+    ],
+    "policy": {
+     "alarms": 0.05,
+     "confidence": 0.95,
+     "method": "wilson",
+     "recall": 0.9,
+     "schema_version": 3
+    },
+    "schema_version": 2,
+    "seeds": [
+     0,
+     1
+    ]
+   }
+  ],
+  "schema_version": 1
+ },
+ "nest": {
+  "created": "2026-01-01T00:00:00+00:00",
+  "detector": "det",
+  "digests": {},
+  "outcomes": [
+   {
+    "alarms": [
+     0.0,
+     0.00382675848556
+    ],
+    "certificate": {
+     "alarms": 0,
+     "clean": 1000,
+     "defect": "d1",
+     "detected": 200,
+     "detector": "det",
+     "planted": 200,
+     "schema_version": 2,
+     "seeds": [
+      0,
+      "t",
+      0
+     ]
+    },
+    "passed": true,
+    "recall": [
+     0.981154673623,
+     1.0
+    ],
+    "schema_version": 2
+   },
+   {
+    "alarms": [
+     0.0,
+     0.00382675848556
+    ],
+    "certificate": {
+     "alarms": 0,
+     "clean": 1000,
+     "defect": "d2",
+     "detected": 200,
+     "detector": "det",
+     "planted": 200,
+     "schema_version": 2,
+     "seeds": [
+      0,
+      "t",
+      0
+     ]
+    },
+    "passed": true,
+    "recall": [
+     0.981154673623,
+     1.0
+    ],
+    "schema_version": 2
+   }
+  ],
+  "policy": {
+   "alarms": 0.05,
+   "confidence": 0.95,
+   "method": "wilson",
+   "recall": 0.9,
+   "schema_version": 3
+  },
+  "schema_version": 2,
+  "seeds": [
+   0,
+   1
+  ]
+ },
+ "only_good": [
+  "Authority.GATING",
+  "Authority.GATING",
+  {
+   "__type__": "Audit",
+   "missing": [],
+   "stale": [],
+   "uncertified": []
+  },
+  {
+   "__type__": "Audit",
+   "missing": [],
+   "stale": [
+    "det"
+   ],
+   "uncertified": []
+  }
+ ],
+ "outcome_measure": [
+  {
+   "__type__": "Outcome",
+   "alarms": [
+    0.0,
+    0.00269824323976
+   ],
+   "certificate": {
+    "__type__": "Certificate",
+    "alarms": 0,
+    "clean": 1000,
+    "defect": "d1",
+    "detected": 200,
+    "detector": "det",
+    "planted": 200,
+    "seeds": [
+     0,
+     "t",
+     0
+    ]
+   },
+   "passed": true,
+   "recall": [
+    0.986652839345,
+    1.0
+   ]
+  },
+  {
+   "__type__": "Outcome",
+   "alarms": [
+    0.0,
+    0.00269824323976
+   ],
+   "certificate": {
+    "__type__": "Certificate",
+    "alarms": 0,
+    "clean": 1000,
+    "defect": "d2",
+    "detected": 200,
+    "detector": "det",
+    "planted": 200,
+    "seeds": [
+     0,
+     "t",
+     0
+    ]
+   },
+   "passed": true,
+   "recall": [
+    0.986652839345,
+    1.0
+   ]
+  }
+ ],
+ "roundtrip": true,
+ "stamp": {
+  "created": "2026-01-01T00:00:00+00:00",
+  "detector": "det",
+  "digests": {
+   "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "corpus": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "method": "wilson",
+  "outcomes": [
+   {
+    "alarms": [
+     0.0,
+     0.00382675848556
+    ],
+    "certificate": {
+     "alarms": 0,
+     "clean": 1000,
+     "defect": "d1",
+     "detected": 200,
+     "detector": "det",
+     "planted": 200,
+     "schema_version": 2,
+     "seeds": [
+      0,
+      "t",
+      0
+     ]
+    },
+    "passed": true,
+    "recall": [
+     0.981154673623,
+     1.0
+    ],
+    "schema_version": 2
+   },
+   {
+    "alarms": [
+     0.0,
+     0.00382675848556
+    ],
+    "certificate": {
+     "alarms": 0,
+     "clean": 1000,
+     "defect": "d2",
+     "detected": 200,
+     "detector": "det",
+     "planted": 200,
+     "schema_version": 2,
+     "seeds": [
+      0,
+      "t",
+      0
+     ]
+    },
+    "passed": true,
+    "recall": [
+     0.981154673623,
+     1.0
+    ],
+    "schema_version": 2
+   }
+  ],
+  "policy": {
+   "alarms": 0.05,
+   "confidence": 0.95,
+   "method": "wilson",
+   "recall": 0.9,
+   "schema_version": 3
+  },
+  "schema_version": 2,
+  "seeds": [
+   0,
+   1
+  ]
+ },
+ "state": [
+  "Freshness.CURRENT",
+  "Freshness.STALE",
+  "Freshness.MISSING"
+ ],
+ "status": [
+  "Authority.DESCRIPTIVE",
+  "Authority.DESCRIPTIVE",
+  "Authority.DESCRIPTIVE"
+ ],
+ "store": {
+  "certificates": [
+   {
+    "created": "2026-01-01T00:00:00+00:00",
+    "detector": "det",
+    "digests": {
+     "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "corpus": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "outcomes": [
+     {
+      "alarms": [
+       0.0,
+       0.00382675848556
+      ],
+      "certificate": {
+       "alarms": 0,
+       "clean": 1000,
+       "defect": "d3",
+       "detected": 100,
+       "detector": "det",
+       "planted": 200,
+       "schema_version": 2,
+       "seeds": [
+        0,
+        "t",
+        0
+       ]
+      },
+      "passed": false,
+      "recall": [
+       0.431360859604,
+       0.568639140396
+      ],
+      "schema_version": 2
+     }
+    ],
+    "policy": {
+     "alarms": 0.05,
+     "confidence": 0.95,
+     "method": "wilson",
+     "recall": 0.9,
+     "schema_version": 3
+    },
+    "schema_version": 2,
+    "seeds": [
+     0,
+     1
+    ]
+   }
+  ],
+  "schema_version": 1
+ },
+ "unstamp": {
+  "created": "2026-01-01T00:00:00+00:00",
+  "detector": "det",
+  "digests": {
+   "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "corpus": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "outcomes": [
+   {
+    "alarms": [
+     0.0,
+     0.00382675848556
+    ],
+    "certificate": {
+     "alarms": 0,
+     "clean": 1000,
+     "defect": "d1",
+     "detected": 200,
+     "detector": "det",
+     "planted": 200,
+     "schema_version": 2,
+     "seeds": [
+      0,
+      "t",
+      0
+     ]
+    },
+    "passed": true,
+    "recall": [
+     0.981154673623,
+     1.0
+    ],
+    "schema_version": 2
+   },
+   {
+    "alarms": [
+     0.0,
+     0.00382675848556
+    ],
+    "certificate": {
+     "alarms": 0,
+     "clean": 1000,
+     "defect": "d2",
+     "detected": 200,
+     "detector": "det",
+     "planted": 200,
+     "schema_version": 2,
+     "seeds": [
+      0,
+      "t",
+      0
+     ]
+    },
+    "passed": true,
+    "recall": [
+     0.981154673623,
+     1.0
+    ],
+    "schema_version": 2
+   }
+  ],
+  "policy": {
+   "alarms": 0.05,
+   "confidence": 0.95,
+   "method": "wilson",
+   "recall": 0.9,
+   "schema_version": 3
+  },
+  "schema_version": 2,
+  "seeds": [
+   0,
+   1
+  ]
+ }
+}

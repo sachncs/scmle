@@ -1,0 +1,404 @@
+{
+ "anchor": {
+  "charter_hash": "8888888888888888888888888888888888888888888888888888888888888888",
+  "confirmation_ids": [
+   8,
+   9,
+   10
+  ],
+  "data_hash": "9999999999999999999999999999999999999999999999999999999999999999",
+  "embargo_ids": [
+   11
+  ],
+  "embargo_rows": 0,
+  "exploration_ids": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "final_test_ids": [
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "folds": [
+   {
+    "fit": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "val": [
+     4,
+     5,
+     6,
+     7
+    ]
+   },
+   {
+    "fit": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "val": [
+     0,
+     1,
+     2,
+     3
+    ]
+   }
+  ],
+  "isolation": [
+   [
+    "C",
+    "vault process"
+   ]
+  ],
+  "manifest_version": 2,
+  "notes": [
+   "note"
+  ],
+  "row_roots": [
+   [
+    "confirmation",
+    "fb2d8c991cb06f46fc7493e696ca1654568fba978bb76582d9d661c4afd89f5a"
+   ]
+  ],
+  "scope": "confirmatory",
+  "seed": 1,
+  "strategy": "stratified"
+ },
+ "body": {
+  "digests": {
+   "charter": "8888888888888888888888888888888888888888888888888888888888888888",
+   "data": "9999999999999999999999999999999999999999999999999999999999999999"
+  },
+  "embargo": 0,
+  "folds": [
+   {
+    "fit": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "val": [
+     4,
+     5,
+     6,
+     7
+    ]
+   },
+   {
+    "fit": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "val": [
+     0,
+     1,
+     2,
+     3
+    ]
+   }
+  ],
+  "isolation": [
+   [
+    "C",
+    "vault process"
+   ]
+  ],
+  "manifest_version": 2,
+  "notes": [
+   "note"
+  ],
+  "roots": [
+   [
+    "confirmation",
+    "fb2d8c991cb06f46fc7493e696ca1654568fba978bb76582d9d661c4afd89f5a"
+   ]
+  ],
+  "schema_version": 2,
+  "scope": "confirmatory",
+  "seed": 1,
+  "sets": {
+   "confirmation": [
+    8,
+    9,
+    10
+   ],
+   "embargo": [
+    11
+   ],
+   "exploration": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "final": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+   ]
+  },
+  "strategy": "stratified"
+ },
+ "from_dict": {
+  "__type__": "Manifest",
+  "digests": {
+   "__type__": "Digests",
+   "charter": "8888888888888888888888888888888888888888888888888888888888888888",
+   "data": "9999999999999999999999999999999999999999999999999999999999999999"
+  },
+  "embargo": 0,
+  "folds": [
+   [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     4,
+     5,
+     6,
+     7
+    ]
+   ],
+   [
+    [
+     4,
+     5,
+     6,
+     7
+    ],
+    [
+     0,
+     1,
+     2,
+     3
+    ]
+   ]
+  ],
+  "isolation": [
+   [
+    "C",
+    "vault process"
+   ]
+  ],
+  "notes": [
+   "note"
+  ],
+  "roots": [
+   [
+    "confirmation",
+    "fb2d8c991cb06f46fc7493e696ca1654568fba978bb76582d9d661c4afd89f5a"
+   ]
+  ],
+  "scope": "confirmatory",
+  "seed": 1,
+  "sets": {
+   "__type__": "Sets",
+   "confirmation": [
+    8,
+    9,
+    10
+   ],
+   "embargo": [
+    11
+   ],
+   "exploration": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "final": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+   ]
+  },
+  "strategy": "stratified"
+ },
+ "ids": [
+  [
+   3,
+   1,
+   2
+  ],
+  {
+   "value": [
+    1,
+    1
+   ]
+  },
+  {
+   "message": "x must hold integers",
+   "raises": "InputError"
+  },
+  {
+   "message": "x must be a tuple",
+   "raises": "InputError"
+  }
+ ],
+ "restore": true,
+ "rowids": {
+  "confirmation": [
+   8,
+   9,
+   10
+  ],
+  "exploration": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "final_test": [
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ]
+ },
+ "sha256": "e6c05c1ce055f0f0ef7b38de658e0c39df5c09d53ce7654fae02edc2cab55749",
+ "to_dict": {
+  "digests": {
+   "charter": "8888888888888888888888888888888888888888888888888888888888888888",
+   "data": "9999999999999999999999999999999999999999999999999999999999999999"
+  },
+  "embargo": 0,
+  "folds": [
+   {
+    "fit": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "val": [
+     4,
+     5,
+     6,
+     7
+    ]
+   },
+   {
+    "fit": [
+     4,
+     5,
+     6,
+     7
+    ],
+    "val": [
+     0,
+     1,
+     2,
+     3
+    ]
+   }
+  ],
+  "isolation": [
+   [
+    "C",
+    "vault process"
+   ]
+  ],
+  "manifest_version": 2,
+  "notes": [
+   "note"
+  ],
+  "roots": [
+   [
+    "confirmation",
+    "fb2d8c991cb06f46fc7493e696ca1654568fba978bb76582d9d661c4afd89f5a"
+   ]
+  ],
+  "schema_version": 2,
+  "scope": "confirmatory",
+  "seed": 1,
+  "sets": {
+   "confirmation": [
+    8,
+    9,
+    10
+   ],
+   "embargo": [
+    11
+   ],
+   "exploration": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "final": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+   ]
+  },
+  "sha256": "e6c05c1ce055f0f0ef7b38de658e0c39df5c09d53ce7654fae02edc2cab55749",
+  "strategy": "stratified"
+ },
+ "verify": {
+  "value": null
+ },
+ "verify_changed": {
+  "message": "rows of confirmation differ from the manifest: a value changed",
+  "raises": "ArtifactError"
+ }
+}

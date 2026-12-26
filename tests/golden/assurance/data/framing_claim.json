@@ -1,0 +1,355 @@
+{
+ "actions": {
+  "dtype": "float64",
+  "values": [
+   0.0,
+   0.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.0,
+   1.0,
+   1.0
+  ]
+ },
+ "cap": [
+  [
+   "Tier.CONFIRMED",
+   {
+    "charter_signed": true,
+    "cost_entries_not_from_a_person": [],
+    "draft": "no framing draft was named: no field is known to be LLM-filled",
+    "llm_fields": [],
+    "tier_ceiling": "confirmed"
+   }
+  ],
+  [
+   "Tier.CONFIRMED",
+   {
+    "charter_signed": false,
+    "cost_entries_not_from_a_person": [],
+    "draft": "no framing draft was named: no field is known to be LLM-filled",
+    "llm_fields": [],
+    "tier_ceiling": "confirmed"
+   }
+  ],
+  {
+   "message": "cannot read framing draft <tmp>/absent.json: [Errno 2] No such file or directory: '<tmp>/absent.json'",
+   "raises": "ConfigError"
+  }
+ ],
+ "describe": {
+  "coefficients": [
+   1.47983550307,
+   0.254765780962
+  ],
+  "columns": [
+   "x1",
+   "x2"
+  ],
+  "cut": 0.166666666667,
+  "intercept": -0.958168076395,
+  "kind": "standardised_logistic",
+  "means": [
+   -0.040177304089,
+   -0.025381827421
+  ],
+  "medians": [
+   -0.066557209282,
+   0.017542087382
+  ],
+  "ridge": 1.0,
+  "scales": [
+   0.959193726994,
+   0.993302417539
+  ]
+ },
+ "jsonable": {
+  "a": 1.5,
+  "b": [
+   1,
+   2
+  ],
+  "c": "3"
+ },
+ "matrix": {
+  "dtype": "float64",
+  "values": [
+   [
+    -0.794160866285,
+    -1.04671220895
+   ],
+   [
+    -1.33881368841,
+    1.22843977263
+   ],
+   [
+    -0.217040950276,
+    -0.0291090095478
+   ],
+   [
+    0.480218468065,
+    -0.67750571701
+   ],
+   [
+    1.22626306186,
+    -0.618802603176
+   ]
+  ]
+ },
+ "output": {
+  "__type__": "Output",
+  "documents": {
+   "baseline_report.json": {
+    "checks": [],
+    "claim": {
+     "adjusted_p_value": null,
+     "assumptions": [
+      "outcomes observed independently of the baseline decision",
+      "the action rule was frozen on X before C was opened",
+      "cluster-robust standard error, asymptotic in the clusters",
+      "cost model 266e3c5c1338 fixed before C"
+     ],
+     "checks": [
+      "baseline:not_computed"
+     ],
+     "effect": 0.0,
+     "identifier": "baseline_vs_current_process",
+     "schema_version": 2,
+     "statement": "net benefit of the model exceeds net benefit of the current process over thresholds [0.1000, 0.4000]",
+     "tier": "unverified"
+    },
+    "digests": {
+     "registration": "300431b94ab1544c21eaf71b23f993a588e8f3f62f43703f0ef016e9c9918046"
+    },
+    "endpoints": [],
+    "guarantee": "Pr(claim | no true gain at some t in the range) <= alpha under independent C, read once, a rule frozen on X and outcomes observed independently of the baseline; the cluster-robust error is asymptotic in the clusters",
+    "issued": false,
+    "p_value_intersection_union": null,
+    "reasons": [
+     "15 clusters is below the measured minimum of 20 for a calibrated test"
+    ],
+    "rule": {
+     "coefficients": [
+      1.47983550307,
+      0.254765780962
+     ],
+     "columns": [
+      "x1",
+      "x2"
+     ],
+     "cut": 0.166666666667,
+     "intercept": -0.958168076395,
+     "kind": "standardised_logistic",
+     "means": [
+      -0.040177304089,
+      -0.025381827421
+     ],
+     "medians": [
+      -0.066557209282,
+      0.017542087382
+     ],
+     "ridge": 1.0,
+     "scales": [
+      0.959193726994,
+      0.993302417539
+     ]
+    },
+    "schema_version": 2,
+    "selection_on_x": {
+     "alpha": 0.01,
+     "difference": 0.0,
+     "flagged": false,
+     "missing": {
+      "control": 0.0,
+      "treated": 0.0
+     },
+     "p_value": 1.0,
+     "tolerance": 0.2
+    },
+    "selective_labels": {
+     "alpha": 0.01,
+     "difference": 0.0,
+     "flagged": false,
+     "missing": {
+      "control": 0.0,
+      "treated": 0.0
+     },
+     "p_value": 1.0,
+     "tolerance": 0.2
+    },
+    "status": "not_issued",
+    "tier_ceiling": "confirmed"
+   }
+  },
+  "statuses": {
+   "baseline_vs_current_process": "not_issued"
+  }
+ },
+ "refused": {
+  "checks": [],
+  "claim": {
+   "claim_id": "baseline_vs_current_process",
+   "statement": "not evaluated: outcomes are observed depending on the baseline decision on the exploration and unlabeled rows (selective labels); the naive comparison is biased and was not run",
+   "tier": "unverified"
+  },
+  "digests": {
+   "registration": "300431b94ab1544c21eaf71b23f993a588e8f3f62f43703f0ef016e9c9918046"
+  },
+  "endpoints": [],
+  "issued": false,
+  "p_value_intersection_union": null,
+  "reasons": [
+   "outcomes are observed depending on the baseline decision on the exploration and unlabeled rows (selective labels); the naive comparison is biased and was not run"
+  ],
+  "schema_version": 2,
+  "selective_labels": {
+   "alpha": 0.01,
+   "difference": 1.0,
+   "flagged": true,
+   "missing": {
+    "control": 1.0,
+    "treated": 0.0
+   },
+   "p_value": 4.39098777761e-87,
+   "tolerance": 0.2
+  },
+  "status": "not_issued"
+ },
+ "registered": [
+  {
+   "__type__": "Commitment",
+   "identifier": "baseline_vs_current_process",
+   "kind": "baseline",
+   "sha256": "300431b94ab1544c21eaf71b23f993a588e8f3f62f43703f0ef016e9c9918046",
+   "statement": "net benefit of the frozen rule exceeds net benefit of the current process over thresholds [0.1000, 0.4000]"
+  }
+ ],
+ "selection": [
+  {
+   "alpha": 0.01,
+   "difference": 0.0,
+   "flagged": false,
+   "missing": {
+    "control": 0.0,
+    "treated": 0.0
+   },
+   "p_value": 1.0,
+   "tolerance": 0.2
+  },
+  {
+   "alpha": 0.01,
+   "difference": 1.0,
+   "flagged": true,
+   "missing": {
+    "control": 1.0,
+    "treated": 0.0
+   },
+   "p_value": 4.39098777761e-87,
+   "tolerance": 0.2
+  }
+ ],
+ "solidify": {
+  "__type__": "Regression",
+  "coefficients": [
+   1.47983550308,
+   0.254765780962
+  ],
+  "columns": [
+   "x1",
+   "x2"
+  ],
+  "cut": 0.166666666667,
+  "intercept": -0.958168076395,
+  "means": [
+   -0.0401773040893,
+   -0.0253818274211
+  ],
+  "medians": [
+   -0.0665572092818,
+   0.0175420873822
+  ],
+  "scales": [
+   0.959193726994,
+   0.993302417539
+  ]
+ },
+ "stopped": {
+  "__type__": "Output",
+  "documents": {
+   "baseline_report.json": {
+    "checks": [],
+    "claim": {
+     "claim_id": "baseline_vs_current_process",
+     "statement": "not evaluated: outcomes are observed depending on the baseline decision on the exploration and unlabeled rows (selective labels); the naive comparison is biased and was not run",
+     "tier": "unverified"
+    },
+    "digests": {
+     "registration": "300431b94ab1544c21eaf71b23f993a588e8f3f62f43703f0ef016e9c9918046"
+    },
+    "endpoints": [],
+    "issued": false,
+    "p_value_intersection_union": null,
+    "reasons": [
+     "outcomes are observed depending on the baseline decision on the exploration and unlabeled rows (selective labels); the naive comparison is biased and was not run"
+    ],
+    "rule": {
+     "coefficients": [
+      1.47983550307,
+      0.254765780962
+     ],
+     "columns": [
+      "x1",
+      "x2"
+     ],
+     "cut": 0.166666666667,
+     "intercept": -0.958168076395,
+     "kind": "standardised_logistic",
+     "means": [
+      -0.040177304089,
+      -0.025381827421
+     ],
+     "medians": [
+      -0.066557209282,
+      0.017542087382
+     ],
+     "ridge": 1.0,
+     "scales": [
+      0.959193726994,
+      0.993302417539
+     ]
+    },
+    "schema_version": 2,
+    "selection_on_x": {
+     "alpha": 0.01,
+     "difference": 1.0,
+     "flagged": true,
+     "missing": {
+      "control": 1.0,
+      "treated": 0.0
+     },
+     "p_value": 4.39098777761e-87,
+     "tolerance": 0.2
+    },
+    "selective_labels": {
+     "alpha": 0.01,
+     "difference": 1.0,
+     "flagged": true,
+     "missing": {
+      "control": 1.0,
+      "treated": 0.0
+     },
+     "p_value": 4.39098777761e-87,
+     "tolerance": 0.2
+    },
+    "status": "not_issued",
+    "tier_ceiling": "attested"
+   }
+  },
+  "statuses": {
+   "baseline_vs_current_process": "not_issued"
+  }
+ }
+}

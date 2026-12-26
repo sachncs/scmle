@@ -1,0 +1,348 @@
+{
+ "assess_hole": {
+  "__type__": "Assessment",
+  "conditional": {
+   "__type__": "Conditional",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.WARN",
+    "effect": 0.51548739751,
+    "identifier": "leakage.conditional.hole",
+    "interval": null,
+    "n": 200,
+    "null": "given the other features, the feature has no predictive skill beyond permutation within strata",
+    "p_value": 0.047619047619,
+    "seeds": [
+     0,
+     "leakage.conditional.hole",
+     1
+    ],
+    "statistic": 1.0,
+    "subset": "Subset.EXPLORATION",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "feature": "hole",
+   "null": 0.48451260249,
+   "p_value": 0.047619047619,
+   "signal": true,
+   "skill": 1.0,
+   "strata": 1
+  },
+  "escalated": true,
+  "feature": "hole",
+  "missingness": {
+   "__type__": "Missingness",
+   "association": 1.0,
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.WARN",
+    "effect": 1.0,
+    "identifier": "leakage.missingness.hole",
+    "interval": null,
+    "n": 200,
+    "null": "whether the value is recorded is independent of the outcome",
+    "p_value": 2.08848758376e-45,
+    "seeds": [
+     0,
+     "leakage.missingness.hole",
+     0
+    ],
+    "statistic": 1.0,
+    "subset": "Subset.EXPLORATION",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "feature": "hole",
+   "method": "chi2",
+   "missing": 111,
+   "n": 200,
+   "p_value": 2.08848758376e-45,
+   "suspect": true
+  },
+  "skill": {
+   "__type__": "Skill",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.WARN",
+    "effect": 0.518787326652,
+    "identifier": "leakage.skill.hole",
+    "interval": [
+     1.0,
+     1.0
+    ],
+    "n": 200,
+    "null": "the feature has no predictive skill beyond a target permuted within its blocks",
+    "p_value": 0.047619047619,
+    "seeds": [
+     0,
+     "leakage.skill.hole",
+     1
+    ],
+    "statistic": 1.0,
+    "subset": "Subset.EXPLORATION",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "feature": "hole",
+   "floor": 1.0,
+   "n": 200,
+   "null": 0.481212673348,
+   "p_value": 0.047619047619,
+   "power": false,
+   "skill": 1.0,
+   "suspect": true
+  },
+  "suspect": true
+ },
+ "assess_leak": {
+  "__type__": "Assessment",
+  "conditional": {
+   "__type__": "Conditional",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.WARN",
+    "effect": 0.366512298816,
+    "identifier": "leakage.conditional.leak",
+    "interval": null,
+    "n": 200,
+    "null": "given the other features, the feature has no predictive skill beyond permutation within strata",
+    "p_value": 0.047619047619,
+    "seeds": [
+     0,
+     "leakage.conditional.leak",
+     1
+    ],
+    "statistic": 1.0,
+    "subset": "Subset.EXPLORATION",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "feature": "leak",
+   "null": 0.633487701184,
+   "p_value": 0.047619047619,
+   "signal": true,
+   "skill": 1.0,
+   "strata": 8
+  },
+  "escalated": true,
+  "feature": "leak",
+  "missingness": null,
+  "skill": {
+   "__type__": "Skill",
+   "check": {
+    "__type__": "Check",
+    "decision": "Decision.WARN",
+    "effect": 0.518222998279,
+    "identifier": "leakage.skill.leak",
+    "interval": [
+     1.0,
+     1.0
+    ],
+    "n": 200,
+    "null": "the feature has no predictive skill beyond a target permuted within its blocks",
+    "p_value": 0.047619047619,
+    "seeds": [
+     0,
+     "leakage.skill.leak",
+     1
+    ],
+    "statistic": 1.0,
+    "subset": "Subset.EXPLORATION",
+    "tier": "Tier.UNVERIFIED"
+   },
+   "feature": "leak",
+   "floor": 1.0,
+   "n": 200,
+   "null": 0.481777001721,
+   "p_value": 0.047619047619,
+   "power": false,
+   "skill": 1.0,
+   "suspect": true
+  },
+  "suspect": true
+ },
+ "condition": {
+  "__type__": "Conditional",
+  "check": {
+   "__type__": "Check",
+   "decision": "Decision.WARN",
+   "effect": 0.366512298816,
+   "identifier": "leakage.conditional.leak",
+   "interval": null,
+   "n": 200,
+   "null": "given the other features, the feature has no predictive skill beyond permutation within strata",
+   "p_value": 0.047619047619,
+   "seeds": [
+    0,
+    "leakage.conditional.leak",
+    1
+   ],
+   "statistic": 1.0,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  "feature": "leak",
+  "null": 0.633487701184,
+  "p_value": 0.047619047619,
+  "signal": true,
+  "skill": 1.0,
+  "strata": 8
+ },
+ "probe_blocked": {
+  "__type__": "Skill",
+  "check": {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.155941896953,
+   "identifier": "leakage.skill.good",
+   "interval": [
+    0.56146654108,
+    0.647737625266
+   ],
+   "n": 200,
+   "null": "the feature has no predictive skill beyond a target permuted within its blocks",
+   "p_value": 0.047619047619,
+   "seeds": [
+    0,
+    "leakage.skill.good",
+    1
+   ],
+   "statistic": 0.647737625266,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  "feature": "good",
+  "floor": 0.56146654108,
+  "n": 200,
+  "null": 0.491795728313,
+  "p_value": 0.047619047619,
+  "power": false,
+  "skill": 0.647737625266,
+  "suspect": false
+ },
+ "probe_grouped": {
+  "__type__": "Skill",
+  "check": {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.18043071161,
+   "identifier": "leakage.skill.good",
+   "interval": [
+    0.635180528733,
+    0.675372001215
+   ],
+   "n": 200,
+   "null": "the feature has no predictive skill beyond a target permuted within its blocks",
+   "p_value": 0.047619047619,
+   "seeds": [
+    0,
+    "leakage.skill.good",
+    1
+   ],
+   "statistic": 0.675372001215,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  "feature": "good",
+  "floor": 0.635180528733,
+  "n": 200,
+  "null": 0.494941289604,
+  "p_value": 0.047619047619,
+  "power": false,
+  "skill": 0.675372001215,
+  "suspect": false
+ },
+ "probe_leak": {
+  "__type__": "Skill",
+  "check": {
+   "__type__": "Check",
+   "decision": "Decision.WARN",
+   "effect": 0.518222998279,
+   "identifier": "leakage.skill.leak",
+   "interval": [
+    1.0,
+    1.0
+   ],
+   "n": 200,
+   "null": "the feature has no predictive skill beyond a target permuted within its blocks",
+   "p_value": 0.047619047619,
+   "seeds": [
+    0,
+    "leakage.skill.leak",
+    1
+   ],
+   "statistic": 1.0,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  "feature": "leak",
+  "floor": 1.0,
+  "n": 200,
+  "null": 0.481777001721,
+  "p_value": 0.047619047619,
+  "power": false,
+  "skill": 1.0,
+  "suspect": true
+ },
+ "probe_noise": {
+  "__type__": "Skill",
+  "check": {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.0858234639134,
+   "identifier": "leakage.skill.noise",
+   "interval": [
+    0.530707634538,
+    0.58087863144
+   ],
+   "n": 200,
+   "null": "the feature has no predictive skill beyond a target permuted within its blocks",
+   "p_value": 0.047619047619,
+   "seeds": [
+    0,
+    "leakage.skill.noise",
+    1
+   ],
+   "statistic": 0.58087863144,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  "feature": "noise",
+  "floor": 0.530707634538,
+  "n": 200,
+  "null": 0.495055167527,
+  "p_value": 0.047619047619,
+  "power": false,
+  "skill": 0.58087863144,
+  "suspect": false
+ },
+ "probe_regression": {
+  "__type__": "Skill",
+  "check": {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.994013556756,
+   "identifier": "leakage.skill.good",
+   "interval": [
+    0.805743045519,
+    0.834630191575
+   ],
+   "n": 200,
+   "null": "the feature has no predictive skill beyond a target permuted within its blocks",
+   "p_value": 0.047619047619,
+   "seeds": [
+    0,
+    "leakage.skill.good",
+    1
+   ],
+   "statistic": 0.834630191575,
+   "subset": "Subset.EXPLORATION",
+   "tier": "Tier.UNVERIFIED"
+  },
+  "feature": "good",
+  "floor": 0.805743045519,
+  "n": 200,
+  "null": -0.159383365181,
+  "p_value": 0.047619047619,
+  "power": false,
+  "skill": 0.834630191575,
+  "suspect": false
+ }
+}

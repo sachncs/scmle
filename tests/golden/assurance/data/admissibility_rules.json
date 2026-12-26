@@ -1,0 +1,636 @@
+{
+ "adjudicate_permissive_C": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "C",
+  "reasons": [
+   "not available at serving"
+  ],
+  "suspected": true,
+  "tier": "Tier.CONFIRMED"
+ },
+ "adjudicate_permissive_M": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "M",
+  "reasons": [
+   "availability at serving is unknown",
+   "as-of rule is unverified",
+   "leakage suspicion with no as-of evidence"
+  ],
+  "suspected": true,
+  "tier": "Tier.UNVERIFIED"
+ },
+ "adjudicate_permissive_T": {
+  "__type__": "Decision",
+  "admission": "Admission.ADMIT",
+  "name": "T",
+  "reasons": [
+   "leakage suspicion kept: log-derived as-of precedes the moment",
+   "treatment or outcome node"
+  ],
+  "suspected": true,
+  "tier": "Tier.CONFIRMED"
+ },
+ "adjudicate_permissive_Z": {
+  "__type__": "Decision",
+  "admission": "Admission.ADMIT_FLAGGED",
+  "name": "Z",
+  "reasons": [
+   "leakage suspicion; as-of is attested, not logged",
+   "keeps the back-door set valid"
+  ],
+  "suspected": true,
+  "tier": "Tier.ATTESTED"
+ },
+ "adjudicate_strict_C": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "C",
+  "reasons": [
+   "not available at serving"
+  ],
+  "suspected": true,
+  "tier": "Tier.CONFIRMED"
+ },
+ "adjudicate_strict_M": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "M",
+  "reasons": [
+   "availability at serving is unknown",
+   "as-of rule is unverified",
+   "leakage suspicion with no as-of evidence"
+  ],
+  "suspected": true,
+  "tier": "Tier.UNVERIFIED"
+ },
+ "adjudicate_strict_T": {
+  "__type__": "Decision",
+  "admission": "Admission.ADMIT",
+  "name": "T",
+  "reasons": [
+   "leakage suspicion kept: log-derived as-of precedes the moment",
+   "treatment or outcome node"
+  ],
+  "suspected": true,
+  "tier": "Tier.CONFIRMED"
+ },
+ "adjudicate_strict_Z": {
+  "__type__": "Decision",
+  "admission": "Admission.ADMIT_FLAGGED",
+  "name": "Z",
+  "reasons": [
+   "leakage suspicion; as-of is attested, not logged",
+   "keeps the back-door set valid"
+  ],
+  "suspected": true,
+  "tier": "Tier.ATTESTED"
+ },
+ "authority": [
+  "Authority.GATING",
+  "Authority.GATING",
+  "Authority.DESCRIPTIVE"
+ ],
+ "bad_kind": {
+  "message": "kind must be one of ('predictive', 'causal')",
+  "raises": "InputError"
+ },
+ "build_causal": {
+  "__type__": "Admissibility",
+  "adjustment": [
+   "Z"
+  ],
+  "dag_hash": "fa5e57c9cb9c146dc79739e80c9b23608fd1ce46a40cbaaefa053886cb4bb3f4",
+  "decisions": [
+   {
+    "__type__": "Decision",
+    "admission": "Admission.ADMIT",
+    "name": "T",
+    "reasons": [
+     "known before the moment and available at serving",
+     "treatment or outcome node"
+    ],
+    "suspected": false,
+    "tier": "Tier.CONFIRMED"
+   },
+   {
+    "__type__": "Decision",
+    "admission": "Admission.ADMIT",
+    "name": "Z",
+    "reasons": [
+     "known before the moment and available at serving",
+     "keeps the back-door set valid"
+    ],
+    "suspected": false,
+    "tier": "Tier.ATTESTED"
+   },
+   {
+    "__type__": "Decision",
+    "admission": "Admission.QUARANTINE",
+    "name": "M",
+    "reasons": [
+     "availability at serving is unknown",
+     "as-of rule is unverified",
+     "descendant of the treatment"
+    ],
+    "suspected": false,
+    "tier": "Tier.UNVERIFIED"
+   },
+   {
+    "__type__": "Decision",
+    "admission": "Admission.QUARANTINE",
+    "name": "C",
+    "reasons": [
+     "not available at serving"
+    ],
+    "suspected": false,
+    "tier": "Tier.CONFIRMED"
+   },
+   {
+    "__type__": "Decision",
+    "admission": "Admission.ADMIT_FLAGGED",
+    "name": "V",
+    "reasons": [
+     "availability at serving is unknown",
+     "as-of rule is unverified",
+     "keeps the back-door set valid"
+    ],
+    "suspected": false,
+    "tier": "Tier.UNVERIFIED"
+   }
+  ],
+  "kind": "causal",
+  "mode": "Mode.PERMISSIVE"
+ },
+ "build_predictive": {
+  "__type__": "Admissibility",
+  "adjustment": null,
+  "dag_hash": null,
+  "decisions": [
+   {
+    "__type__": "Decision",
+    "admission": "Admission.ADMIT",
+    "name": "T",
+    "reasons": [
+     "known before the moment and available at serving"
+    ],
+    "suspected": false,
+    "tier": "Tier.CONFIRMED"
+   },
+   {
+    "__type__": "Decision",
+    "admission": "Admission.ADMIT_FLAGGED",
+    "name": "Z",
+    "reasons": [
+     "leakage suspicion; as-of is attested, not logged"
+    ],
+    "suspected": true,
+    "tier": "Tier.ATTESTED"
+   },
+   {
+    "__type__": "Decision",
+    "admission": "Admission.QUARANTINE",
+    "name": "M",
+    "reasons": [
+     "availability at serving is unknown",
+     "as-of rule is unverified"
+    ],
+    "suspected": false,
+    "tier": "Tier.UNVERIFIED"
+   },
+   {
+    "__type__": "Decision",
+    "admission": "Admission.QUARANTINE",
+    "name": "C",
+    "reasons": [
+     "not available at serving"
+    ],
+    "suspected": false,
+    "tier": "Tier.CONFIRMED"
+   },
+   {
+    "__type__": "Decision",
+    "admission": "Admission.QUARANTINE",
+    "name": "V",
+    "reasons": [
+     "availability at serving is unknown",
+     "as-of rule is unverified"
+    ],
+    "suspected": false,
+    "tier": "Tier.UNVERIFIED"
+   }
+  ],
+  "kind": "predictive",
+  "mode": "Mode.STRICT"
+ },
+ "clock_permissive_C": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "C",
+  "reasons": [
+   "not available at serving"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "clock_permissive_M": {
+  "__type__": "Decision",
+  "admission": "Admission.ADMIT_FLAGGED",
+  "name": "M",
+  "reasons": [
+   "availability at serving is unknown",
+   "as-of rule is unverified"
+  ],
+  "suspected": false,
+  "tier": "Tier.UNVERIFIED"
+ },
+ "clock_permissive_T": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "T",
+  "reasons": [
+   "known 0 s before the moment, less than the declared 60 s"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "clock_permissive_Z": {
+  "__type__": "Decision",
+  "admission": "Admission.ADMIT",
+  "name": "Z",
+  "reasons": [
+   "known before the moment and available at serving"
+  ],
+  "suspected": false,
+  "tier": "Tier.ATTESTED"
+ },
+ "clock_strict_C": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "C",
+  "reasons": [
+   "not available at serving"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "clock_strict_M": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "M",
+  "reasons": [
+   "availability at serving is unknown",
+   "as-of rule is unverified"
+  ],
+  "suspected": false,
+  "tier": "Tier.UNVERIFIED"
+ },
+ "clock_strict_T": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "T",
+  "reasons": [
+   "known 0 s before the moment, less than the declared 60 s"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "clock_strict_Z": {
+  "__type__": "Decision",
+  "admission": "Admission.ADMIT",
+  "name": "Z",
+  "reasons": [
+   "known before the moment and available at serving"
+  ],
+  "suspected": false,
+  "tier": "Tier.ATTESTED"
+ },
+ "decision": {
+  "__type__": "Decision",
+  "admission": "Admission.ADMIT",
+  "name": "T",
+  "reasons": [
+   "known before the moment and available at serving"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "diagnose_permissive_C": "not available at serving",
+ "diagnose_permissive_M": null,
+ "diagnose_permissive_T": "known 0 s before the moment, less than the declared 60 s",
+ "diagnose_permissive_Z": null,
+ "diagnose_strict_C": "not available at serving",
+ "diagnose_strict_M": null,
+ "diagnose_strict_T": "known 0 s before the moment, less than the declared 60 s",
+ "diagnose_strict_Z": null,
+ "forecastable_permissive_C": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "C",
+  "reasons": [
+   "not available at serving"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "forecastable_permissive_M": {
+  "__type__": "Decision",
+  "admission": "Admission.ADMIT_FLAGGED",
+  "name": "M",
+  "reasons": [
+   "availability at serving is unknown",
+   "as-of rule is unverified"
+  ],
+  "suspected": false,
+  "tier": "Tier.UNVERIFIED"
+ },
+ "forecastable_permissive_T": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "T",
+  "reasons": [
+   "known 0 s before the moment, less than the declared 7200 s"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "forecastable_permissive_Z": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "Z",
+  "reasons": [
+   "known 3600 s before the moment, less than the declared 7200 s"
+  ],
+  "suspected": false,
+  "tier": "Tier.ATTESTED"
+ },
+ "forecastable_strict_C": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "C",
+  "reasons": [
+   "not available at serving"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "forecastable_strict_M": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "M",
+  "reasons": [
+   "availability at serving is unknown",
+   "as-of rule is unverified"
+  ],
+  "suspected": false,
+  "tier": "Tier.UNVERIFIED"
+ },
+ "forecastable_strict_T": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "T",
+  "reasons": [
+   "known 0 s before the moment, less than the declared 7200 s"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "forecastable_strict_Z": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "Z",
+  "reasons": [
+   "known 3600 s before the moment, less than the declared 7200 s"
+  ],
+  "suspected": false,
+  "tier": "Tier.ATTESTED"
+ },
+ "names": {
+  "admit": [
+   "T"
+  ],
+  "admit_flagged": [
+   "Z"
+  ],
+  "quarantine": [
+   "M",
+   "C",
+   "V"
+  ]
+ },
+ "to_dict": [
+  {
+   "adjustment": null,
+   "decisions": [
+    {
+     "admission": "admit",
+     "name": "T",
+     "reasons": [
+      "known before the moment and available at serving"
+     ],
+     "suspected": false,
+     "tier": "confirmed"
+    },
+    {
+     "admission": "admit_flagged",
+     "name": "Z",
+     "reasons": [
+      "leakage suspicion; as-of is attested, not logged"
+     ],
+     "suspected": true,
+     "tier": "attested"
+    },
+    {
+     "admission": "quarantine",
+     "name": "M",
+     "reasons": [
+      "availability at serving is unknown",
+      "as-of rule is unverified"
+     ],
+     "suspected": false,
+     "tier": "unverified"
+    },
+    {
+     "admission": "quarantine",
+     "name": "C",
+     "reasons": [
+      "not available at serving"
+     ],
+     "suspected": false,
+     "tier": "confirmed"
+    },
+    {
+     "admission": "quarantine",
+     "name": "V",
+     "reasons": [
+      "availability at serving is unknown",
+      "as-of rule is unverified"
+     ],
+     "suspected": false,
+     "tier": "unverified"
+    }
+   ],
+   "digests": {
+    "dag": null
+   },
+   "format_version": 3,
+   "kind": "predictive",
+   "mode": "strict"
+  },
+  {
+   "adjustment": [
+    "Z"
+   ],
+   "decisions": [
+    {
+     "admission": "admit",
+     "name": "T",
+     "reasons": [
+      "known before the moment and available at serving",
+      "treatment or outcome node"
+     ],
+     "suspected": false,
+     "tier": "confirmed"
+    },
+    {
+     "admission": "admit",
+     "name": "Z",
+     "reasons": [
+      "known before the moment and available at serving",
+      "keeps the back-door set valid"
+     ],
+     "suspected": false,
+     "tier": "attested"
+    },
+    {
+     "admission": "quarantine",
+     "name": "M",
+     "reasons": [
+      "availability at serving is unknown",
+      "as-of rule is unverified",
+      "descendant of the treatment"
+     ],
+     "suspected": false,
+     "tier": "unverified"
+    },
+    {
+     "admission": "quarantine",
+     "name": "C",
+     "reasons": [
+      "not available at serving"
+     ],
+     "suspected": false,
+     "tier": "confirmed"
+    },
+    {
+     "admission": "admit_flagged",
+     "name": "V",
+     "reasons": [
+      "availability at serving is unknown",
+      "as-of rule is unverified",
+      "keeps the back-door set valid"
+     ],
+     "suspected": false,
+     "tier": "unverified"
+    }
+   ],
+   "digests": {
+    "dag": "fa5e57c9cb9c146dc79739e80c9b23608fd1ce46a40cbaaefa053886cb4bb3f4"
+   },
+   "format_version": 3,
+   "kind": "causal",
+   "mode": "permissive"
+  }
+ ],
+ "trace_permissive_C": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "C",
+  "reasons": [
+   "not available at serving",
+   "descendant of the treatment"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "trace_permissive_M": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "M",
+  "reasons": [
+   "availability at serving is unknown",
+   "as-of rule is unverified",
+   "descendant of the treatment"
+  ],
+  "suspected": false,
+  "tier": "Tier.UNVERIFIED"
+ },
+ "trace_permissive_T": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "T",
+  "reasons": [
+   "known 0 s before the moment, less than the declared 60 s",
+   "adjusting for it opens a back-door path (collider)"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "trace_permissive_Z": {
+  "__type__": "Decision",
+  "admission": "Admission.ADMIT",
+  "name": "Z",
+  "reasons": [
+   "known before the moment and available at serving",
+   "keeps the back-door set valid"
+  ],
+  "suspected": false,
+  "tier": "Tier.ATTESTED"
+ },
+ "trace_strict_C": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "C",
+  "reasons": [
+   "not available at serving",
+   "descendant of the treatment"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "trace_strict_M": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "M",
+  "reasons": [
+   "availability at serving is unknown",
+   "as-of rule is unverified",
+   "descendant of the treatment"
+  ],
+  "suspected": false,
+  "tier": "Tier.UNVERIFIED"
+ },
+ "trace_strict_T": {
+  "__type__": "Decision",
+  "admission": "Admission.QUARANTINE",
+  "name": "T",
+  "reasons": [
+   "known 0 s before the moment, less than the declared 60 s",
+   "adjusting for it opens a back-door path (collider)"
+  ],
+  "suspected": false,
+  "tier": "Tier.CONFIRMED"
+ },
+ "trace_strict_Z": {
+  "__type__": "Decision",
+  "admission": "Admission.ADMIT",
+  "name": "Z",
+  "reasons": [
+   "known before the moment and available at serving",
+   "keeps the back-door set valid"
+  ],
+  "suspected": false,
+  "tier": "Tier.ATTESTED"
+ }
+}

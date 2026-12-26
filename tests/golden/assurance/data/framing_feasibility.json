@@ -1,0 +1,57 @@
+{
+ "assess": {
+  "__type__": "Verdict",
+  "deff": 1.0,
+  "deviation": 0.713900835948,
+  "effective": 500.0,
+  "interval": [
+   0.660980689895,
+   0.776103613946
+  ],
+  "reason": "500 rows < 679 needed for power 0.8 at effect 0.14007547682331742; detectable effect is 0.163",
+  "required": 679,
+  "rho": 0.0,
+  "scope": "exploratory_unconfirmed",
+  "verdict": "downgrade"
+ },
+ "intraclass": [
+  0.0,
+  20.0
+ ],
+ "judge": [
+  {
+   "__type__": "Feasibility",
+   "confirmation": 2000,
+   "mde": 0.0815864061073,
+   "power": 0.952053814719,
+   "reason": "2000 rows >= 1332 needed for power 0.8",
+   "required": 1332,
+   "scope": "confirmatory",
+   "verdict": "Verdict.FEASIBLE"
+  },
+  {
+   "__type__": "Feasibility",
+   "confirmation": 50,
+   "mde": 0.515997738813,
+   "power": 0.0178676321764,
+   "reason": "50 rows < 1332 needed for power 0.8 at effect 0.1; detectable effect is 0.516",
+   "required": 1332,
+   "scope": "exploratory_unconfirmed",
+   "verdict": "Verdict.DOWNGRADE"
+  }
+ ],
+ "verdict": {
+  "deff": 1.0,
+  "deviation": 0.713900835948,
+  "effective": 500.0,
+  "interval": [
+   0.660980689895,
+   0.776103613946
+  ],
+  "reason": "500 rows < 679 needed for power 0.8 at effect 0.14007547682331742; detectable effect is 0.163",
+  "required": 679,
+  "rho": 0.0,
+  "scope": "exploratory_unconfirmed",
+  "verdict": "downgrade"
+ }
+}

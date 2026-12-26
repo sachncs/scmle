@@ -1,0 +1,145 @@
+{
+ "bound": [
+  [
+   0.0,
+   0.113513393174
+  ],
+  [
+   0.886486606826,
+   1.0
+  ],
+  [
+   0.0777208978206,
+   0.239238995945
+  ]
+ ],
+ "checksum": [
+  "5e9ae866add9a85d69c3481d059bb9f158a39e5670ba11f95112fc409630894e",
+  {
+   "message": "corpus part must be a 64-character lowercase SHA-256",
+   "raises": "InputError"
+  }
+ ],
+ "digest": [
+  "8ff436def1451285599a1b1ad70800493b8dcafde2912e1a38345633054e4c26",
+  "8ff436def1451285599a1b1ad70800493b8dcafde2912e1a38345633054e4c26",
+  "8795b1c438f59538c9f384a0cd430eecc44422596db895a1d5c17f27da4ccf1c"
+ ],
+ "documentation": [
+  1,
+  4
+ ],
+ "fingerprint": "46caa0df94ef2ce54cbfd1603475a2d9ef0d005da5ec20bd279ec7f852b8f096",
+ "fingerprint_empty": {
+  "message": "code_hash needs at least one object",
+  "raises": "InputError"
+ },
+ "intervals": {
+  "exact": [
+   0.015742179851,
+   0.203864748733
+  ],
+  "wilson": [
+   0.0258360257746,
+   0.198642335243
+  ]
+ },
+ "owned": [
+  true,
+  false,
+  false,
+  false
+ ],
+ "references": [
+  [
+   "LIMIT"
+  ],
+  [
+   "g",
+   "h",
+   "i"
+  ],
+  [
+   "g",
+   "h"
+  ],
+  [
+   "g"
+  ],
+  [
+   "numpy",
+   "mean"
+  ],
+  [
+   "numpy"
+  ]
+ ],
+ "registry": {
+  "f5-duplicates": {
+   "digest_length": 64,
+   "types": [
+    "duplicate_exact",
+    "duplicate_near"
+   ]
+  },
+  "f5-label-noise": {
+   "digest_length": 64,
+   "types": [
+    "label_flip_symmetric",
+    "label_flip_class_conditional"
+   ]
+  },
+  "f5-missingness": {
+   "digest_length": 64,
+   "types": [
+    "missing_mar",
+    "missing_mnar"
+   ]
+  },
+  "f5-outlier-triage": {
+   "digest_length": 64,
+   "types": [
+    "outlier_error"
+   ]
+  },
+  "f5-sentinel": {
+   "digest_length": 64,
+   "types": [
+    "sentinel"
+   ]
+  }
+ },
+ "require": [
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  {
+   "message": "x must be a 64-character lowercase SHA-256",
+   "raises": "InputError"
+  }
+ ],
+ "resolve": [
+  [
+   "<class Sample>"
+  ],
+  [
+   null
+  ]
+ ],
+ "steady": [
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  false,
+  false,
+  true
+ ],
+ "trace_digest": [
+  {
+   "message": "digest needs entries of package code or constants",
+   "raises": "InputError"
+  },
+  64
+ ]
+}

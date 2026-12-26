@@ -1,0 +1,208 @@
+{
+ "advantage": {
+  "dtype": "float64",
+  "values": [
+   -0.0,
+   0.25,
+   0.25,
+   1.0,
+   -0.0,
+   -0.25,
+   -0.25,
+   0.0,
+   -0.0,
+   0.25
+  ]
+ },
+ "authority_missing": {
+  "__type__": "Warrant",
+  "reason": "framing_certificates.json not found at <tmp>/framing_certificates.json",
+  "status": "Authority.DESCRIPTIVE"
+ },
+ "evaluate": {
+  "__type__": "Outcome",
+  "checks": [],
+  "claim": {
+   "__type__": "Claim",
+   "adjusted_p_value": null,
+   "assumptions": [
+    "outcomes observed independently of the baseline decision",
+    "the action rule was frozen on X before C was opened",
+    "cluster-robust standard error, asymptotic in the clusters",
+    "cost model 266e3c5c1338 fixed before C"
+   ],
+   "checks": [
+    "baseline:not_computed"
+   ],
+   "effect": 0.0,
+   "identifier": "baseline_vs_current_process",
+   "statement": "net benefit of the model exceeds net benefit of the current process over thresholds [0.1000, 0.4000]",
+   "tier": "Tier.UNVERIFIED"
+  },
+  "endpoints": [],
+  "issued": false,
+  "p_value": null,
+  "reasons": [
+   "15 clusters is below the measured minimum of 20 for a calibrated test"
+  ],
+  "registration_hash": "a438c0564e624a011e7193e585b0f98d424f82810f820f7e78e9449d04885d92",
+  "selectivity": {
+   "__type__": "Selectivity",
+   "alpha": 0.01,
+   "difference": 0.0,
+   "flagged": false,
+   "missing_rate_b0": 0.0,
+   "missing_rate_b1": 0.0,
+   "p_value": 1.0,
+   "tolerance": 0.2
+  },
+  "status": "not_issued"
+ },
+ "evaluate_again": {
+  "message": "the baseline claim was already evaluated on C; a second look at the confirmation set is not allowed",
+  "raises": "BaselineError"
+ },
+ "evaluate_observed": {
+  "__type__": "Outcome",
+  "checks": [],
+  "claim": {
+   "__type__": "Claim",
+   "adjusted_p_value": null,
+   "assumptions": [
+    "outcomes observed independently of the baseline decision",
+    "the action rule was frozen on X before C was opened",
+    "cluster-robust standard error, asymptotic in the clusters",
+    "cost model 266e3c5c1338 fixed before C"
+   ],
+   "checks": [
+    "baseline:not_computed"
+   ],
+   "effect": 0.0,
+   "identifier": "baseline_vs_current_process",
+   "statement": "net benefit of the model exceeds net benefit of the current process over thresholds [0.1000, 0.4000]",
+   "tier": "Tier.UNVERIFIED"
+  },
+  "endpoints": [],
+  "issued": false,
+  "p_value": null,
+  "reasons": [
+   "15 clusters is below the measured minimum of 20 for a calibrated test"
+  ],
+  "registration_hash": "a438c0564e624a011e7193e585b0f98d424f82810f820f7e78e9449d04885d92",
+  "selectivity": {
+   "__type__": "Selectivity",
+   "alpha": 0.01,
+   "difference": 0.0362408708833,
+   "flagged": false,
+   "missing_rate_b0": 0.158192090395,
+   "missing_rate_b1": 0.121951219512,
+   "p_value": 0.239043841504,
+   "tolerance": 0.2
+  },
+  "status": "not_issued"
+ },
+ "evaluate_other_rule": {
+  "message": "the rule or the cost model differs from what was registered before C was opened",
+  "raises": "BaselineError"
+ },
+ "factorize": [
+  {
+   "dtype": "int64",
+   "values": [
+    1,
+    0,
+    1,
+    2
+   ]
+  },
+  3
+ ],
+ "fingerprint": "3034a8c43d78fec0557ebfa9dbc305cdc7ee23abcf858374f43768700292d43a",
+ "gauge": {
+  "net_benefit_all": [
+   0.165585819282,
+   0.0897299846716,
+   -0.00129701686122,
+   -0.112552240957,
+   -0.251621271077
+  ],
+  "net_benefit_baseline": [
+   0.0743623000432,
+   0.042919467044,
+   0.00518806744488,
+   -0.0409280876207,
+   -0.0985732814527
+  ],
+  "net_benefit_none": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "selective_labels": {
+   "alpha": 0.01,
+   "difference": 0.0362408708833,
+   "flagged": false,
+   "missing": {
+    "control": 0.158192090395,
+    "treated": 0.121951219512
+   },
+   "p_value": 0.239043841504,
+   "tolerance": 0.2
+  },
+  "thresholds": [
+   0.1,
+   0.175,
+   0.25,
+   0.325,
+   0.4
+  ]
+ },
+ "registration": {
+  "__type__": "Registration",
+  "alpha": 0.05,
+  "cost_model_hash": "266e3c5c133818a13112d6cfac933f9846b778360ee0c490eec265dbe7b4ea85",
+  "rule_hash": "3034a8c43d78fec0557ebfa9dbc305cdc7ee23abcf858374f43768700292d43a",
+  "t_hi": 0.4,
+  "t_lo": 0.1
+ },
+ "registration_digest": "a438c0564e624a011e7193e585b0f98d424f82810f820f7e78e9449d04885d92",
+ "screen": {
+  "__type__": "Selectivity",
+  "alpha": 0.01,
+  "difference": 0.0362408708833,
+  "flagged": false,
+  "missing_rate_b0": 0.158192090395,
+  "missing_rate_b1": 0.121951219512,
+  "p_value": 0.239043841504,
+  "tolerance": 0.2
+ },
+ "ttest": {
+  "__type__": "Clustered",
+  "clusters": 15,
+  "df": 14,
+  "mean": 0.0733333333333,
+  "n": 300,
+  "p_value": 0.0253632982927,
+  "se": 0.0343155139457,
+  "statistic": 2.13703147356
+ },
+ "ttest_bad": {
+  "message": "at least two clusters are needed",
+  "raises": "InputError"
+ },
+ "vector": [
+  {
+   "dtype": "float64",
+   "values": [
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "message": "x must be a non-empty 1-d array",
+   "raises": "InputError"
+  }
+ ]
+}

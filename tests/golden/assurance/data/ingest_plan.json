@@ -1,0 +1,453 @@
+{
+ "declarations": [
+  {
+   "__type__": "Reference",
+   "child": "orders",
+   "child_columns": [
+    "customer_id"
+   ],
+   "parent": "customers",
+   "parent_columns": [
+    "customer_id"
+   ]
+  }
+ ],
+ "declarations_bad": {
+  "message": "'child_columns'",
+  "raises": "KeyError"
+ },
+ "persist": [
+  "<tmp>/other/x.json",
+  "{\n  \"a\": 1\n}\n"
+ ],
+ "summary": {
+  "accepted_links": 2,
+  "partial": false,
+  "questions": [
+   "customers['customer_id'] -> orders['order_id']: exact containment but no name support",
+   "events['qty'] -> customers['customer_id']: exact containment but no name support",
+   "events['qty'] -> orders['order_id']: exact containment but no name support"
+  ],
+  "source_queries": 77,
+  "verdict": "match"
+ },
+ "written": {
+  "grain_report.json": {
+   "partial": false,
+   "tables": {
+    "customers": {
+     "keys": [
+      {
+       "columns": [
+        "customer_id"
+       ],
+       "distinct": 20,
+       "g3": 0.0,
+       "nulls": 0.0,
+       "rows": 20,
+       "small": true
+      }
+     ],
+     "levels": 2,
+     "partial": false,
+     "rows": 20,
+     "table": "customers",
+     "ties": [],
+     "tolerances": {
+      "key": 0.0,
+      "null": 0.0
+     }
+    },
+    "events": {
+     "keys": [
+      {
+       "columns": [
+        "order_id",
+        "created",
+        "qty"
+       ],
+       "distinct": 300,
+       "g3": 0.0,
+       "nulls": 0.0,
+       "rows": 300,
+       "small": true
+      },
+      {
+       "columns": [
+        "order_id",
+        "recorded",
+        "qty"
+       ],
+       "distinct": 300,
+       "g3": 0.0,
+       "nulls": 0.0,
+       "rows": 300,
+       "small": true
+      }
+     ],
+     "levels": 3,
+     "partial": false,
+     "rows": 300,
+     "table": "events",
+     "ties": [
+      [
+       [
+        "order_id",
+        "created",
+        "qty"
+       ],
+       [
+        "order_id",
+        "recorded",
+        "qty"
+       ]
+      ]
+     ],
+     "tolerances": {
+      "key": 0.0,
+      "null": 0.0
+     }
+    },
+    "orders": {
+     "keys": [
+      {
+       "columns": [
+        "order_id"
+       ],
+       "distinct": 120,
+       "g3": 0.0,
+       "nulls": 0.0,
+       "rows": 120,
+       "small": true
+      },
+      {
+       "columns": [
+        "created",
+        "amount"
+       ],
+       "distinct": 120,
+       "g3": 0.0,
+       "nulls": 0.0,
+       "rows": 120,
+       "small": true
+      },
+      {
+       "columns": [
+        "created",
+        "recorded"
+       ],
+       "distinct": 120,
+       "g3": 0.0,
+       "nulls": 0.0,
+       "rows": 120,
+       "small": true
+      },
+      {
+       "columns": [
+        "customer_id",
+        "created"
+       ],
+       "distinct": 120,
+       "g3": 0.0,
+       "nulls": 0.0,
+       "rows": 120,
+       "small": true
+      },
+      {
+       "columns": [
+        "recorded",
+        "amount"
+       ],
+       "distinct": 120,
+       "g3": 0.0,
+       "nulls": 0.0,
+       "rows": 120,
+       "small": true
+      }
+     ],
+     "levels": 3,
+     "partial": false,
+     "rows": 120,
+     "table": "orders",
+     "ties": [
+      [
+       [
+        "created",
+        "amount"
+       ],
+       [
+        "created",
+        "recorded"
+       ],
+       [
+        "customer_id",
+        "created"
+       ],
+       [
+        "recorded",
+        "amount"
+       ]
+      ]
+     ],
+     "tolerances": {
+      "key": 0.0,
+      "null": 0.0
+     }
+    }
+   },
+   "verdict": {
+    "blocks": false,
+    "columns": [
+     "customer_id"
+    ],
+    "questions": [],
+    "reason": "unit columns are a key",
+    "unit": "customer",
+    "verdict": "match"
+   }
+  },
+  "ingest_budget.json": {
+   "allowed": {
+    "features": 200,
+    "queries": null,
+    "scanned": null,
+    "seconds": null
+   },
+   "partial": false,
+   "source_queries": 77,
+   "spent": {
+    "queries": 79,
+    "rows_scanned": 13220,
+    "seconds": 0.0
+   },
+   "stopped": []
+  },
+  "ingest_catalog.json": {
+   "fingerprint": "fd933528a8f94da2b465dc8a72a848ae5368ce92a299d02977742ed9d6438802",
+   "partial": false,
+   "tables": [
+    {
+     "columns": [
+      {
+       "distinct": 20,
+       "kind": "number",
+       "maximum": "19",
+       "minimum": "0",
+       "name": "customer_id",
+       "present": 20
+      },
+      {
+       "distinct": 3,
+       "kind": "text",
+       "maximum": "c",
+       "minimum": "a",
+       "name": "segment",
+       "present": 20
+      }
+     ],
+     "name": "customers",
+     "rows": 20
+    },
+    {
+     "columns": [
+      {
+       "distinct": 120,
+       "kind": "number",
+       "maximum": "119",
+       "minimum": "0",
+       "name": "order_id",
+       "present": 120
+      },
+      {
+       "distinct": 20,
+       "kind": "number",
+       "maximum": "19",
+       "minimum": "0",
+       "name": "customer_id",
+       "present": 120
+      },
+      {
+       "distinct": 111,
+       "kind": "number",
+       "maximum": "99.3",
+       "minimum": "0.3",
+       "name": "created",
+       "present": 120
+      },
+      {
+       "distinct": 114,
+       "kind": "number",
+       "maximum": "100.7",
+       "minimum": "1.2",
+       "name": "recorded",
+       "present": 120
+      },
+      {
+       "distinct": 88,
+       "kind": "number",
+       "maximum": "199.0",
+       "minimum": "8.0",
+       "name": "amount",
+       "present": 120
+      }
+     ],
+     "name": "orders",
+     "rows": 120
+    },
+    {
+     "columns": [
+      {
+       "distinct": 112,
+       "kind": "number",
+       "maximum": "119",
+       "minimum": "0",
+       "name": "order_id",
+       "present": 300
+      },
+      {
+       "distinct": 258,
+       "kind": "number",
+       "maximum": "99.8",
+       "minimum": "0.0",
+       "name": "created",
+       "present": 300
+      },
+      {
+       "distinct": 256,
+       "kind": "number",
+       "maximum": "132.1",
+       "minimum": "0.4",
+       "name": "recorded",
+       "present": 300
+      },
+      {
+       "distinct": 4,
+       "kind": "number",
+       "maximum": "4.0",
+       "minimum": "1.0",
+       "name": "qty",
+       "present": 300
+      }
+     ],
+     "name": "events",
+     "rows": 300
+    }
+   ]
+  },
+  "join_graph.json": {
+   "links": [
+    {
+     "cardinality": "many_to_one",
+     "child": "events",
+     "columns": {
+      "child": [
+       "order_id"
+      ],
+      "parent": [
+       "order_id"
+      ]
+     },
+     "containment": 1.0,
+     "decision": "accepted",
+     "declared": false,
+     "distinct": 112,
+     "joinable": true,
+     "named": true,
+     "parent": "orders",
+     "score": 1.5,
+     "why": "exact containment and names agree"
+    },
+    {
+     "cardinality": "many_to_one",
+     "child": "orders",
+     "columns": {
+      "child": [
+       "customer_id"
+      ],
+      "parent": [
+       "customer_id"
+      ]
+     },
+     "containment": 1.0,
+     "decision": "accepted",
+     "declared": false,
+     "distinct": 20,
+     "joinable": true,
+     "named": true,
+     "parent": "customers",
+     "score": 1.5,
+     "why": "exact containment and names agree"
+    },
+    {
+     "cardinality": "one_to_one",
+     "child": "customers",
+     "columns": {
+      "child": [
+       "customer_id"
+      ],
+      "parent": [
+       "order_id"
+      ]
+     },
+     "containment": 1.0,
+     "decision": "candidate",
+     "declared": false,
+     "distinct": 20,
+     "joinable": false,
+     "named": false,
+     "parent": "orders",
+     "score": 1.0,
+     "why": "exact containment but no name support"
+    },
+    {
+     "cardinality": "many_to_one",
+     "child": "events",
+     "columns": {
+      "child": [
+       "qty"
+      ],
+      "parent": [
+       "customer_id"
+      ]
+     },
+     "containment": 1.0,
+     "decision": "candidate",
+     "declared": false,
+     "distinct": 4,
+     "joinable": false,
+     "named": false,
+     "parent": "customers",
+     "score": 1.0,
+     "why": "exact containment but no name support"
+    },
+    {
+     "cardinality": "many_to_one",
+     "child": "events",
+     "columns": {
+      "child": [
+       "qty"
+      ],
+      "parent": [
+       "order_id"
+      ]
+     },
+     "containment": 1.0,
+     "decision": "candidate",
+     "declared": false,
+     "distinct": 4,
+     "joinable": false,
+     "named": false,
+     "parent": "orders",
+     "score": 1.0,
+     "why": "exact containment but no name support"
+    }
+   ],
+   "partial": false,
+   "questions": [
+    "customers['customer_id'] -> orders['order_id']: exact containment but no name support",
+    "events['qty'] -> customers['customer_id']: exact containment but no name support",
+    "events['qty'] -> orders['order_id']: exact containment but no name support"
+   ]
+  }
+ }
+}

@@ -1,0 +1,254 @@
+{
+ "authority": {
+  "__type__": "Warrant",
+  "reason": "ingest_certificates.json not found at <tmp>/ingest_certificates.json",
+  "status": "Authority.DESCRIPTIVE"
+ },
+ "blocks": [
+  false,
+  true
+ ],
+ "broken": {
+  "format_version": 3,
+  "passed": false,
+  "results": [
+   {
+    "explanations": [],
+    "extract": 100.0,
+    "gap": 0.166666666667,
+    "name": "orders.row_count",
+    "residual": 0.166666666667,
+    "source": 120.0,
+    "source_name": "source query at read time",
+    "status": "unexplained",
+    "tier": "unverified"
+   },
+   {
+    "explanations": [],
+    "extract": 10864.0,
+    "gap": 0.136269677214,
+    "name": "orders.sum.amount",
+    "residual": 0.136269677214,
+    "source": 12578.0,
+    "source_name": "source query at read time",
+    "status": "unexplained",
+    "tier": "unverified"
+   }
+  ],
+  "tolerance": 0.0,
+  "unreconciled": []
+ },
+ "check": [
+  {
+   "extract": 10,
+   "gap": 0.0,
+   "limit": 0.0,
+   "name": "rows",
+   "passed": true,
+   "source": 10
+  },
+  {
+   "extract": 9,
+   "gap": 0.1,
+   "limit": 0.0,
+   "name": "rows",
+   "passed": false,
+   "source": 10
+  }
+ ],
+ "compare": [
+  {
+   "extract": 120.0,
+   "gap": 0.0,
+   "limit": 0.0,
+   "name": "orders.row_count",
+   "passed": true,
+   "source": 120.0
+  },
+  {
+   "extract": 12578.0,
+   "gap": 0.0,
+   "limit": 0.0,
+   "name": "orders.sum.amount",
+   "passed": true,
+   "source": 12578.0
+  },
+  {
+   "extract": "2f5afde9a6ced51e102e7c26b5635e8a964fee08c5a390b5f56083aa1422cda8",
+   "gap": 0.0,
+   "limit": 0.0,
+   "name": "orders.checksum.amount",
+   "passed": true,
+   "source": "2f5afde9a6ced51e102e7c26b5635e8a964fee08c5a390b5f56083aa1422cda8"
+  }
+ ],
+ "crosscheck": {
+  "format_version": 3,
+  "passed": true,
+  "results": [
+   {
+    "explanations": [],
+    "extract": 120.0,
+    "gap": 0.0,
+    "name": "orders.row_count",
+    "residual": 0.0,
+    "source": 120.0,
+    "source_name": "source query at read time",
+    "status": "matched",
+    "tier": "attested"
+   },
+   {
+    "explanations": [],
+    "extract": 12578.0,
+    "gap": 0.0,
+    "name": "orders.sum.amount",
+    "residual": 0.0,
+    "source": 12578.0,
+    "source_name": "source query at read time",
+    "status": "matched",
+    "tier": "attested"
+   },
+   {
+    "explanations": [],
+    "extract": 120.0,
+    "gap": 0.0,
+    "name": "fanout.orders-customers",
+    "residual": 0.0,
+    "source": 120.0,
+    "source_name": "source query at read time",
+    "status": "matched",
+    "tier": "attested"
+   },
+   {
+    "explanations": [],
+    "extract": 12578.0,
+    "gap": 0.0,
+    "name": "feature_total.amount",
+    "residual": 0.0,
+    "source": 12578.0,
+    "source_name": "source query at read time",
+    "status": "matched",
+    "tier": "attested"
+   }
+  ],
+  "tolerance": 0.0,
+  "unreconciled": []
+ },
+ "fingerprint_shape": 64,
+ "locate": {
+  "dtype": "float64",
+  "index": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "name": "amount",
+  "values": [
+   117.0,
+   127.0,
+   63.0,
+   107.0
+  ]
+ },
+ "locate_missing": {
+  "message": "the reconcile block names column 'nope' that view 'orders' lacks",
+  "raises": "ConfigError"
+ },
+ "passed": [
+  true,
+  false
+ ],
+ "query": {
+  "row_count": [
+   120.0,
+   120.0
+  ],
+  "sum.amount": [
+   12578.0,
+   12578.0
+  ]
+ },
+ "reconcile": {
+  "checks": [
+   {
+    "extract": 120,
+    "gap": 0.0,
+    "limit": 0.0,
+    "name": "orders.row_count",
+    "passed": true,
+    "source": 120
+   },
+   {
+    "extract": 12578.0,
+    "gap": 0.0,
+    "limit": 0.0,
+    "name": "orders.sum.amount",
+    "passed": true,
+    "source": 12578.0
+   },
+   {
+    "extract": "2f5afde9a6ced51e102e7c26b5635e8a964fee08c5a390b5f56083aa1422cda8",
+    "gap": 0.0,
+    "limit": 0.0,
+    "name": "orders.checksum.amount",
+    "passed": true,
+    "source": "2f5afde9a6ced51e102e7c26b5635e8a964fee08c5a390b5f56083aa1422cda8"
+   },
+   {
+    "extract": 20,
+    "gap": 1.0,
+    "limit": 0.0,
+    "name": "customers.row_count",
+    "passed": false,
+    "source": 21
+   }
+  ],
+  "passed": false,
+  "source": "totals declared in the charter",
+  "tolerance": 0.0
+ },
+ "require": [
+  {
+   "value": null
+  },
+  {
+   "value": null
+  }
+ ],
+ "sha": "a67a350e7a5de1781d3bd33ebc9b0272ae5456e4284d05cbe672b4ffba646b0a",
+ "survey": [
+  {
+   "extract": 120.0,
+   "gap": 0.0,
+   "limit": 0.0,
+   "name": "orders.row_count",
+   "passed": true,
+   "source": 120.0
+  },
+  {
+   "extract": 12578.0,
+   "gap": 0.0,
+   "limit": 0.0,
+   "name": "orders.sum.amount",
+   "passed": true,
+   "source": 12578.0
+  },
+  {
+   "extract": "2f5afde9a6ced51e102e7c26b5635e8a964fee08c5a390b5f56083aa1422cda8",
+   "gap": 0.0,
+   "limit": 0.0,
+   "name": "orders.checksum.amount",
+   "passed": true,
+   "source": "2f5afde9a6ced51e102e7c26b5635e8a964fee08c5a390b5f56083aa1422cda8"
+  },
+  {
+   "extract": 20.0,
+   "gap": 0.0,
+   "limit": 0.0,
+   "name": "customers.row_count",
+   "passed": true,
+   "source": 20.0
+  }
+ ]
+}

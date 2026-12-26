@@ -1,0 +1,719 @@
+{
+ "attestation": [
+  true,
+  false,
+  {
+   "__type__": "Attestation",
+   "attestor": "A. Owner",
+   "date": "2026-01-01",
+   "evidence": "ticket DATA-1",
+   "expires": "2026-12-31",
+   "role": "data owner",
+   "scope": "charter-hash-1",
+   "statement": "recorded before the moment"
+  }
+ ],
+ "backward": {
+  "fields": [
+   {
+    "as_of": {
+     "kind": "lag",
+     "lead_seconds": 3600.0
+    },
+    "as_of_source": "attested",
+    "attestation": {
+     "date": "2026-01-01",
+     "evidence": "ticket DATA-1",
+     "expires": "2026-12-31",
+     "name_or_id": "A. Owner",
+     "role": "data owner",
+     "scope": "charter-hash-1",
+     "statement": "recorded before the moment"
+    },
+    "available_at_serving": "yes",
+    "definition_history": [],
+    "log_check": null,
+    "name": "Z",
+    "origin": "derived",
+    "overwritten": "on_update",
+    "writer": "etl",
+    "written_at": "batch_time"
+   }
+  ]
+ },
+ "covering_get": {
+  "__type__": "Pedigree",
+  "attestation": null,
+  "availability": "Availability.UNKNOWN",
+  "definitions": [],
+  "lead": {
+   "__type__": "Lead",
+   "kind": "Cutoff.UNKNOWN",
+   "seconds": null
+  },
+  "name": "X",
+  "origin": "Origin.DERIVED",
+  "overwritten": "Overwritten.UNKNOWN",
+  "provenance": "Provenance.NONE",
+  "reconstruction": null,
+  "stamp": "Stamp.UNKNOWN",
+  "writer": "undeclared"
+ },
+ "demote": {
+  "attestation": {
+   "date": "2026-01-01",
+   "evidence": "ticket DATA-1",
+   "expires": "2026-12-31",
+   "name_or_id": "A. Owner",
+   "role": "data owner",
+   "scope": "charter-hash-1",
+   "statement": "recorded before the moment"
+  },
+  "availability": "yes",
+  "definitions": [],
+  "lead": {
+   "kind": "lag",
+   "lead_seconds": 3600.0
+  },
+  "name": "Z",
+  "origin": "derived",
+  "overwritten": "on_update",
+  "provenance": "attested",
+  "reconstruction": null,
+  "stamp": "batch_time",
+  "writer": "etl"
+ },
+ "dictionary": {
+  "fields": [
+   {
+    "attestation": null,
+    "availability": "yes",
+    "definitions": [
+     "v1"
+    ],
+    "lead": {
+     "kind": "timestamp",
+     "seconds": 0.0
+    },
+    "name": "T",
+    "origin": "instrument",
+    "overwritten": "never",
+    "provenance": "log",
+    "reconstruction": {
+     "mismatched": 0,
+     "rows": 50,
+     "tolerance": 0.0
+    },
+    "stamp": "event_time",
+    "writer": "sensor"
+   },
+   {
+    "attestation": {
+     "attestor": "A. Owner",
+     "date": "2026-01-01",
+     "evidence": "ticket DATA-1",
+     "expires": "2026-12-31",
+     "role": "data owner",
+     "scope": "charter-hash-1",
+     "statement": "recorded before the moment"
+    },
+    "availability": "yes",
+    "definitions": [],
+    "lead": {
+     "kind": "lag",
+     "seconds": 3600.0
+    },
+    "name": "Z",
+    "origin": "derived",
+    "overwritten": "on_update",
+    "provenance": "attested",
+    "reconstruction": null,
+    "stamp": "batch_time",
+    "writer": "etl"
+   },
+   {
+    "attestation": null,
+    "availability": "unknown",
+    "definitions": [],
+    "lead": {
+     "kind": "unknown",
+     "seconds": null
+    },
+    "name": "M",
+    "origin": "manual",
+    "overwritten": "unknown",
+    "provenance": "none",
+    "reconstruction": null,
+    "stamp": "unknown",
+    "writer": "clerk"
+   },
+   {
+    "attestation": null,
+    "availability": "no",
+    "definitions": [],
+    "lead": {
+     "kind": "timestamp",
+     "seconds": 0.0
+    },
+    "name": "C",
+    "origin": "system_default",
+    "overwritten": "never",
+    "provenance": "log",
+    "reconstruction": {
+     "mismatched": 2,
+     "rows": 100,
+     "tolerance": 0.05
+    },
+    "stamp": "event_time",
+    "writer": "app"
+   },
+   {
+    "attestation": null,
+    "availability": "unknown",
+    "definitions": [],
+    "lead": {
+     "kind": "unknown",
+     "seconds": null
+    },
+    "name": "X",
+    "origin": "derived",
+    "overwritten": "unknown",
+    "provenance": "none",
+    "reconstruction": null,
+    "stamp": "unknown",
+    "writer": "undeclared"
+   }
+  ],
+  "schema_version": 2
+ },
+ "digest": "a41ac4a8e9c5c10663be4397e63104be6d5815bcae00dff44e80a02ac915053e",
+ "forward": {
+  "fields": [
+   {
+    "attestation": {
+     "attestor": "A. Owner",
+     "date": "2026-01-01",
+     "evidence": "ticket DATA-1",
+     "expires": "2026-12-31",
+     "role": "data owner",
+     "scope": "charter-hash-1",
+     "statement": "recorded before the moment"
+    },
+    "availability": "yes",
+    "definitions": [],
+    "lead": {
+     "kind": "lag",
+     "seconds": 3600.0
+    },
+    "name": "Z",
+    "origin": "derived",
+    "overwritten": "on_update",
+    "provenance": "attested",
+    "reconstruction": null,
+    "stamp": "batch_time",
+    "writer": "etl"
+   }
+  ]
+ },
+ "from_dict": [
+  {
+   "__type__": "Pedigree",
+   "attestation": null,
+   "availability": "Availability.YES",
+   "definitions": [
+    "v1"
+   ],
+   "lead": {
+    "__type__": "Lead",
+    "kind": "Cutoff.TIMESTAMP",
+    "seconds": 0.0
+   },
+   "name": "T",
+   "origin": "Origin.INSTRUMENT",
+   "overwritten": "Overwritten.NEVER",
+   "provenance": "Provenance.LOG",
+   "reconstruction": {
+    "__type__": "Reconstruction",
+    "mismatched": 0,
+    "rows": 50,
+    "tolerance": 0.0
+   },
+   "stamp": "Stamp.EVENT_TIME",
+   "writer": "sensor"
+  },
+  {
+   "__type__": "Pedigree",
+   "attestation": {
+    "__type__": "Attestation",
+    "attestor": "A. Owner",
+    "date": "2026-01-01",
+    "evidence": "ticket DATA-1",
+    "expires": "2026-12-31",
+    "role": "data owner",
+    "scope": "charter-hash-1",
+    "statement": "recorded before the moment"
+   },
+   "availability": "Availability.YES",
+   "definitions": [],
+   "lead": {
+    "__type__": "Lead",
+    "kind": "Cutoff.LAG",
+    "seconds": 3600.0
+   },
+   "name": "Z",
+   "origin": "Origin.DERIVED",
+   "overwritten": "Overwritten.ON_UPDATE",
+   "provenance": "Provenance.ATTESTED",
+   "reconstruction": null,
+   "stamp": "Stamp.BATCH_TIME",
+   "writer": "etl"
+  },
+  {
+   "__type__": "Pedigree",
+   "attestation": null,
+   "availability": "Availability.UNKNOWN",
+   "definitions": [],
+   "lead": {
+    "__type__": "Lead",
+    "kind": "Cutoff.UNKNOWN",
+    "seconds": null
+   },
+   "name": "M",
+   "origin": "Origin.MANUAL",
+   "overwritten": "Overwritten.UNKNOWN",
+   "provenance": "Provenance.NONE",
+   "reconstruction": null,
+   "stamp": "Stamp.UNKNOWN",
+   "writer": "clerk"
+  },
+  {
+   "__type__": "Pedigree",
+   "attestation": null,
+   "availability": "Availability.NO",
+   "definitions": [],
+   "lead": {
+    "__type__": "Lead",
+    "kind": "Cutoff.TIMESTAMP",
+    "seconds": 0.0
+   },
+   "name": "C",
+   "origin": "Origin.SYSTEM_DEFAULT",
+   "overwritten": "Overwritten.NEVER",
+   "provenance": "Provenance.LOG",
+   "reconstruction": {
+    "__type__": "Reconstruction",
+    "mismatched": 2,
+    "rows": 100,
+    "tolerance": 0.05
+   },
+   "stamp": "Stamp.EVENT_TIME",
+   "writer": "app"
+  }
+ ],
+ "get_missing": {
+  "message": "'nope'",
+  "raises": "KeyError"
+ },
+ "lead": [
+  {
+   "__type__": "Lead",
+   "kind": "Cutoff.UNKNOWN",
+   "seconds": null
+  },
+  true,
+  {
+   "kind": "lag",
+   "seconds": 3600.0
+  },
+  {
+   "__type__": "Lead",
+   "kind": "Cutoff.LAG",
+   "seconds": 2
+  }
+ ],
+ "parse": "2026-02-03",
+ "parse_bad": {
+  "message": "d must be an ISO date (YYYY-MM-DD)",
+  "raises": "InputError"
+ },
+ "promote": {
+  "attestation": {
+   "attestor": "A. Owner",
+   "date": "2026-01-01",
+   "evidence": "ticket DATA-1",
+   "expires": "2026-12-31",
+   "role": "data owner",
+   "scope": "charter-hash-1",
+   "statement": "recorded before the moment"
+  },
+  "availability": "yes",
+  "definitions": [],
+  "lead": {
+   "kind": "lag",
+   "seconds": 3600.0
+  },
+  "name": "Z",
+  "origin": "derived",
+  "overwritten": "on_update",
+  "provenance": "attested",
+  "reconstruction": null,
+  "stamp": "batch_time",
+  "writer": "etl"
+ },
+ "reconstruction": [
+  0.02,
+  true,
+  {
+   "mismatched": 2,
+   "rows": 100,
+   "tolerance": 0.05
+  }
+ ],
+ "roundtrip": {
+  "__type__": "Dictionary",
+  "fields": [
+   {
+    "__type__": "Pedigree",
+    "attestation": null,
+    "availability": "Availability.YES",
+    "definitions": [
+     "v1"
+    ],
+    "lead": {
+     "__type__": "Lead",
+     "kind": "Cutoff.TIMESTAMP",
+     "seconds": 0.0
+    },
+    "name": "T",
+    "origin": "Origin.INSTRUMENT",
+    "overwritten": "Overwritten.NEVER",
+    "provenance": "Provenance.LOG",
+    "reconstruction": {
+     "__type__": "Reconstruction",
+     "mismatched": 0,
+     "rows": 50,
+     "tolerance": 0.0
+    },
+    "stamp": "Stamp.EVENT_TIME",
+    "writer": "sensor"
+   },
+   {
+    "__type__": "Pedigree",
+    "attestation": {
+     "__type__": "Attestation",
+     "attestor": "A. Owner",
+     "date": "2026-01-01",
+     "evidence": "ticket DATA-1",
+     "expires": "2026-12-31",
+     "role": "data owner",
+     "scope": "charter-hash-1",
+     "statement": "recorded before the moment"
+    },
+    "availability": "Availability.YES",
+    "definitions": [],
+    "lead": {
+     "__type__": "Lead",
+     "kind": "Cutoff.LAG",
+     "seconds": 3600.0
+    },
+    "name": "Z",
+    "origin": "Origin.DERIVED",
+    "overwritten": "Overwritten.ON_UPDATE",
+    "provenance": "Provenance.ATTESTED",
+    "reconstruction": null,
+    "stamp": "Stamp.BATCH_TIME",
+    "writer": "etl"
+   },
+   {
+    "__type__": "Pedigree",
+    "attestation": null,
+    "availability": "Availability.UNKNOWN",
+    "definitions": [],
+    "lead": {
+     "__type__": "Lead",
+     "kind": "Cutoff.UNKNOWN",
+     "seconds": null
+    },
+    "name": "M",
+    "origin": "Origin.MANUAL",
+    "overwritten": "Overwritten.UNKNOWN",
+    "provenance": "Provenance.NONE",
+    "reconstruction": null,
+    "stamp": "Stamp.UNKNOWN",
+    "writer": "clerk"
+   },
+   {
+    "__type__": "Pedigree",
+    "attestation": null,
+    "availability": "Availability.NO",
+    "definitions": [],
+    "lead": {
+     "__type__": "Lead",
+     "kind": "Cutoff.TIMESTAMP",
+     "seconds": 0.0
+    },
+    "name": "C",
+    "origin": "Origin.SYSTEM_DEFAULT",
+    "overwritten": "Overwritten.NEVER",
+    "provenance": "Provenance.LOG",
+    "reconstruction": {
+     "__type__": "Reconstruction",
+     "mismatched": 2,
+     "rows": 100,
+     "tolerance": 0.05
+    },
+    "stamp": "Stamp.EVENT_TIME",
+    "writer": "app"
+   },
+   {
+    "__type__": "Pedigree",
+    "attestation": null,
+    "availability": "Availability.UNKNOWN",
+    "definitions": [],
+    "lead": {
+     "__type__": "Lead",
+     "kind": "Cutoff.UNKNOWN",
+     "seconds": null
+    },
+    "name": "X",
+    "origin": "Origin.DERIVED",
+    "overwritten": "Overwritten.UNKNOWN",
+    "provenance": "Provenance.NONE",
+    "reconstruction": null,
+    "stamp": "Stamp.UNKNOWN",
+    "writer": "undeclared"
+   }
+  ]
+ },
+ "table": {
+  "__type__": "Dictionary",
+  "fields": [
+   {
+    "__type__": "Pedigree",
+    "attestation": null,
+    "availability": "Availability.YES",
+    "definitions": [
+     "v1"
+    ],
+    "lead": {
+     "__type__": "Lead",
+     "kind": "Cutoff.TIMESTAMP",
+     "seconds": 0.0
+    },
+    "name": "T",
+    "origin": "Origin.INSTRUMENT",
+    "overwritten": "Overwritten.NEVER",
+    "provenance": "Provenance.LOG",
+    "reconstruction": {
+     "__type__": "Reconstruction",
+     "mismatched": 0,
+     "rows": 50,
+     "tolerance": 0.0
+    },
+    "stamp": "Stamp.EVENT_TIME",
+    "writer": "sensor"
+   },
+   {
+    "__type__": "Pedigree",
+    "attestation": {
+     "__type__": "Attestation",
+     "attestor": "A. Owner",
+     "date": "2026-01-01",
+     "evidence": "ticket DATA-1",
+     "expires": "2026-12-31",
+     "role": "data owner",
+     "scope": "charter-hash-1",
+     "statement": "recorded before the moment"
+    },
+    "availability": "Availability.YES",
+    "definitions": [],
+    "lead": {
+     "__type__": "Lead",
+     "kind": "Cutoff.LAG",
+     "seconds": 3600.0
+    },
+    "name": "Z",
+    "origin": "Origin.DERIVED",
+    "overwritten": "Overwritten.ON_UPDATE",
+    "provenance": "Provenance.ATTESTED",
+    "reconstruction": null,
+    "stamp": "Stamp.BATCH_TIME",
+    "writer": "etl"
+   },
+   {
+    "__type__": "Pedigree",
+    "attestation": null,
+    "availability": "Availability.UNKNOWN",
+    "definitions": [],
+    "lead": {
+     "__type__": "Lead",
+     "kind": "Cutoff.UNKNOWN",
+     "seconds": null
+    },
+    "name": "M",
+    "origin": "Origin.MANUAL",
+    "overwritten": "Overwritten.UNKNOWN",
+    "provenance": "Provenance.NONE",
+    "reconstruction": null,
+    "stamp": "Stamp.UNKNOWN",
+    "writer": "clerk"
+   },
+   {
+    "__type__": "Pedigree",
+    "attestation": null,
+    "availability": "Availability.NO",
+    "definitions": [],
+    "lead": {
+     "__type__": "Lead",
+     "kind": "Cutoff.TIMESTAMP",
+     "seconds": 0.0
+    },
+    "name": "C",
+    "origin": "Origin.SYSTEM_DEFAULT",
+    "overwritten": "Overwritten.NEVER",
+    "provenance": "Provenance.LOG",
+    "reconstruction": {
+     "__type__": "Reconstruction",
+     "mismatched": 2,
+     "rows": 100,
+     "tolerance": 0.05
+    },
+    "stamp": "Stamp.EVENT_TIME",
+    "writer": "app"
+   },
+   {
+    "__type__": "Pedigree",
+    "attestation": null,
+    "availability": "Availability.UNKNOWN",
+    "definitions": [],
+    "lead": {
+     "__type__": "Lead",
+     "kind": "Cutoff.UNKNOWN",
+     "seconds": null
+    },
+    "name": "X",
+    "origin": "Origin.DERIVED",
+    "overwritten": "Overwritten.UNKNOWN",
+    "provenance": "Provenance.NONE",
+    "reconstruction": null,
+    "stamp": "Stamp.UNKNOWN",
+    "writer": "undeclared"
+   }
+  ]
+ },
+ "tier": {
+  "C": "Tier.CONFIRMED",
+  "M": "Tier.UNVERIFIED",
+  "T": "Tier.CONFIRMED",
+  "Z": "Tier.ATTESTED"
+ },
+ "tiers": {
+  "C": "Tier.CONFIRMED",
+  "M": "Tier.UNVERIFIED",
+  "T": "Tier.CONFIRMED",
+  "X": "Tier.UNVERIFIED",
+  "Z": "Tier.ATTESTED"
+ },
+ "to_dict": [
+  {
+   "attestation": null,
+   "availability": "yes",
+   "definitions": [
+    "v1"
+   ],
+   "lead": {
+    "kind": "timestamp",
+    "seconds": 0.0
+   },
+   "name": "T",
+   "origin": "instrument",
+   "overwritten": "never",
+   "provenance": "log",
+   "reconstruction": {
+    "mismatched": 0,
+    "rows": 50,
+    "tolerance": 0.0
+   },
+   "stamp": "event_time",
+   "writer": "sensor"
+  },
+  {
+   "attestation": {
+    "attestor": "A. Owner",
+    "date": "2026-01-01",
+    "evidence": "ticket DATA-1",
+    "expires": "2026-12-31",
+    "role": "data owner",
+    "scope": "charter-hash-1",
+    "statement": "recorded before the moment"
+   },
+   "availability": "yes",
+   "definitions": [],
+   "lead": {
+    "kind": "lag",
+    "seconds": 3600.0
+   },
+   "name": "Z",
+   "origin": "derived",
+   "overwritten": "on_update",
+   "provenance": "attested",
+   "reconstruction": null,
+   "stamp": "batch_time",
+   "writer": "etl"
+  },
+  {
+   "attestation": null,
+   "availability": "unknown",
+   "definitions": [],
+   "lead": {
+    "kind": "unknown",
+    "seconds": null
+   },
+   "name": "M",
+   "origin": "manual",
+   "overwritten": "unknown",
+   "provenance": "none",
+   "reconstruction": null,
+   "stamp": "unknown",
+   "writer": "clerk"
+  },
+  {
+   "attestation": null,
+   "availability": "no",
+   "definitions": [],
+   "lead": {
+    "kind": "timestamp",
+    "seconds": 0.0
+   },
+   "name": "C",
+   "origin": "system_default",
+   "overwritten": "never",
+   "provenance": "log",
+   "reconstruction": {
+    "mismatched": 2,
+    "rows": 100,
+    "tolerance": 0.05
+   },
+   "stamp": "event_time",
+   "writer": "app"
+  }
+ ],
+ "undeclared": {
+  "__type__": "Pedigree",
+  "attestation": null,
+  "availability": "Availability.UNKNOWN",
+  "definitions": [],
+  "lead": {
+   "__type__": "Lead",
+   "kind": "Cutoff.UNKNOWN",
+   "seconds": null
+  },
+  "name": "X",
+  "origin": "Origin.DERIVED",
+  "overwritten": "Overwritten.UNKNOWN",
+  "provenance": "Provenance.NONE",
+  "reconstruction": null,
+  "stamp": "Stamp.UNKNOWN",
+  "writer": "undeclared"
+ }
+}

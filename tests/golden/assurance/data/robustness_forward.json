@@ -1,0 +1,208 @@
+{
+ "check": {
+  "__type__": "Forward",
+  "findings": [
+   {
+    "__type__": "Finding",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": 0.629403735093,
+     "identifier": "f6-forward:f",
+     "interval": [
+      0.585179789867,
+      0.720394425683
+     ],
+     "n": 200,
+     "null": "the finding's effect on the forward set is zero",
+     "p_value": null,
+     "seeds": [
+      0,
+      "f6-forward.f",
+      0
+     ],
+     "statistic": 0.629403735093,
+     "subset": "Subset.FORWARD",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "effect_f": 0.629403735093,
+    "effect_x": 0.5,
+    "label": "holds",
+    "name": "f"
+   },
+   {
+    "__type__": "Finding",
+    "check": {
+     "__type__": "Check",
+     "decision": "Decision.PASS",
+     "effect": -0.00635265881647,
+     "identifier": "f6-forward:g",
+     "interval": [
+      -0.125037740426,
+      0.133662849243
+     ],
+     "n": 200,
+     "null": "the finding's effect on the forward set is zero",
+     "p_value": null,
+     "seeds": [
+      0,
+      "f6-forward.g",
+      0
+     ],
+     "statistic": -0.00635265881647,
+     "subset": "Subset.FORWARD",
+     "tier": "Tier.UNVERIFIED"
+    },
+    "effect_f": -0.00635265881647,
+    "effect_x": 0.0,
+    "label": "inconclusive",
+    "name": "g"
+   },
+   {
+    "__type__": "Finding",
+    "check": null,
+    "effect_f": null,
+    "effect_x": 0.3,
+    "label": "inconclusive",
+    "name": "gone"
+   }
+  ],
+  "opened": true,
+  "reason": "F was opened once and nothing was fitted on it",
+  "status": "checked"
+ },
+ "evaluate": {
+  "__type__": "Finding",
+  "check": {
+   "__type__": "Check",
+   "decision": "Decision.PASS",
+   "effect": 0.629403735093,
+   "identifier": "f6-forward:f",
+   "interval": [
+    0.585179789867,
+    0.720394425683
+   ],
+   "n": 200,
+   "null": "the finding's effect on the forward set is zero",
+   "p_value": null,
+   "seeds": [
+    0,
+    "f6-forward.f",
+    0
+   ],
+   "statistic": 0.629403735093,
+   "subset": "Subset.FORWARD",
+   "tier": "Tier.UNVERIFIED"
+  },
+  "effect_f": 0.629403735093,
+  "effect_x": 0.5,
+  "label": "holds",
+  "name": "f"
+ },
+ "no_source": {
+  "__type__": "Forward",
+  "findings": [],
+  "opened": false,
+  "reason": "no forward set was sealed",
+  "status": "skipped"
+ },
+ "not_temporal": {
+  "__type__": "Forward",
+  "findings": [],
+  "opened": false,
+  "reason": "the data are not temporal: no forward check",
+  "status": "skipped"
+ },
+ "opens": [
+  "sealed",
+  "bound",
+  "token_issued",
+  "open"
+ ],
+ "skipped": {
+  "__type__": "Forward",
+  "findings": [],
+  "opened": false,
+  "reason": "not temporal",
+  "status": "skipped"
+ },
+ "to_dict": {
+  "findings": [
+   {
+    "check": {
+     "decision": "pass",
+     "effect": 0.629403735093,
+     "identifier": "f6-forward:f",
+     "interval": [
+      0.585179789867,
+      0.720394425683
+     ],
+     "n": 200,
+     "null": "the finding's effect on the forward set is zero",
+     "p_value": null,
+     "schema_version": 2,
+     "seeds": [
+      0,
+      "f6-forward.f",
+      0
+     ],
+     "statistic": 0.629403735093,
+     "subset": "F",
+     "tier": "unverified"
+    },
+    "effects": {
+     "forward": 0.629403735093,
+     "observed": 0.5
+    },
+    "label": "holds",
+    "name": "f"
+   },
+   {
+    "check": {
+     "decision": "pass",
+     "effect": -0.00635265881647,
+     "identifier": "f6-forward:g",
+     "interval": [
+      -0.125037740426,
+      0.133662849243
+     ],
+     "n": 200,
+     "null": "the finding's effect on the forward set is zero",
+     "p_value": null,
+     "schema_version": 2,
+     "seeds": [
+      0,
+      "f6-forward.g",
+      0
+     ],
+     "statistic": -0.00635265881647,
+     "subset": "F",
+     "tier": "unverified"
+    },
+    "effects": {
+     "forward": -0.00635265881647,
+     "observed": 0.0
+    },
+    "label": "inconclusive",
+    "name": "g"
+   },
+   {
+    "check": null,
+    "effects": {
+     "forward": null,
+     "observed": 0.3
+    },
+    "label": "inconclusive",
+    "name": "gone"
+   }
+  ],
+  "opened": true,
+  "reason": "F was opened once and nothing was fitted on it",
+  "status": "checked"
+ },
+ "verdict": [
+  "holds",
+  "unstable_over_time",
+  "inconclusive"
+ ]
+}

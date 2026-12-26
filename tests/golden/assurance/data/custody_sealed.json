@@ -1,0 +1,184 @@
+{
+ "again": {
+  "message": "test set was already used for final evaluation",
+  "raises": "LeakageError"
+ },
+ "authenticate": "e6fca9e3c149a26dc82b803f8d320055dc85a2b9cff2caf974e95d931c502403",
+ "commitment": "6a4d66a6bc8616caf76e16e6eebaf7e76a57bd56d61d7a388e4c37db85f7b989",
+ "committed": [
+  false,
+  true
+ ],
+ "digest": "6a4d66a6bc8616caf76e16e6eebaf7e76a57bd56d61d7a388e4c37db85f7b989",
+ "entries": [
+  {
+   "actor": "orchestrator",
+   "detail": {
+    "rows": 3
+   },
+   "event": "sealed",
+   "hash": "54d2696e02cea389a5e545f8a33f3e8c1e20fb5214f3e181bd6854da7f7c05a9",
+   "mac": "50aaef0b071db144ba62dfb0adb2b243cefeff7084ea17cd1a9b731cceaed78d",
+   "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+   "seq": 0,
+   "set": "C"
+  },
+  {
+   "actor": "confirmation",
+   "detail": {},
+   "event": "open",
+   "hash": "4f3f0aa9bc4ab05f2f80774513a1656ed6fcf5d4bd96a65cd6038ec3c928f29a",
+   "mac": "64e2d316e0561f4be75e5b58083bb790b52524b35afda4b900be760ec3963c8f",
+   "prev": "54d2696e02cea389a5e545f8a33f3e8c1e20fb5214f3e181bd6854da7f7c05a9",
+   "seq": 1,
+   "set": "C"
+  }
+ ],
+ "file": [
+  "{\"actor\": \"orchestrator\", \"detail\": {\"rows\": 3}, \"event\": \"sealed\", \"hash\": \"54d2696e02cea389a5e545f8a33f3e8c1e20fb5214f3e181bd6854da7f7c05a9\", \"mac\": \"50aaef0b071db144ba62dfb0adb2b243cefeff7084ea17cd1a9b731cceaed78d\", \"prev\": \"0000000000000000000000000000000000000000000000000000000000000000\", \"seq\": 0, \"set\": \"C\"}",
+  "{\"actor\": \"confirmation\", \"detail\": {}, \"event\": \"open\", \"hash\": \"4f3f0aa9bc4ab05f2f80774513a1656ed6fcf5d4bd96a65cd6038ec3c928f29a\", \"mac\": \"64e2d316e0561f4be75e5b58083bb790b52524b35afda4b900be760ec3963c8f\", \"prev\": \"54d2696e02cea389a5e545f8a33f3e8c1e20fb5214f3e181bd6854da7f7c05a9\", \"seq\": 1, \"set\": \"C\"}"
+ ],
+ "first": {
+  "actor": "orchestrator",
+  "detail": {
+   "rows": 3
+  },
+  "event": "sealed",
+  "hash": "54d2696e02cea389a5e545f8a33f3e8c1e20fb5214f3e181bd6854da7f7c05a9",
+  "mac": "50aaef0b071db144ba62dfb0adb2b243cefeff7084ea17cd1a9b731cceaed78d",
+  "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+  "seq": 0,
+  "set": "C"
+ },
+ "hashed": "8baa73198470c7bb4c3ce142a8fd651affc0310d878bb9bd159e37a573fb4874",
+ "head": "4f3f0aa9bc4ab05f2f80774513a1656ed6fcf5d4bd96a65cd6038ec3c928f29a",
+ "level": "in-process protocol",
+ "locker_ids": [
+  10,
+  11,
+  12
+ ],
+ "memory": [
+  {
+   "actor": "orchestrator",
+   "detail": {
+    "rows": 3
+   },
+   "event": "sealed",
+   "hash": "54d2696e02cea389a5e545f8a33f3e8c1e20fb5214f3e181bd6854da7f7c05a9",
+   "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+   "seq": 0,
+   "set": "C"
+  },
+  {
+   "actor": "orchestrator",
+   "detail": {
+    "claims_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "ledger_hash": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll"
+   },
+   "event": "bound",
+   "hash": "871113c7dbb55d46758320934c188e8e9926f43792c3d23260332eb1cfe05197",
+   "prev": "54d2696e02cea389a5e545f8a33f3e8c1e20fb5214f3e181bd6854da7f7c05a9",
+   "seq": 1,
+   "set": "C"
+  },
+  {
+   "actor": "orchestrator",
+   "detail": {},
+   "event": "token_issued",
+   "hash": "974c41caed1c8375c2caf732e919146bd37c596631a87e0101e5a1f74931686d",
+   "prev": "871113c7dbb55d46758320934c188e8e9926f43792c3d23260332eb1cfe05197",
+   "seq": 2,
+   "set": "C"
+  },
+  {
+   "actor": "orchestrator",
+   "detail": {
+    "rows": 3
+   },
+   "event": "open",
+   "hash": "68bcb9f8a9076ca2959f13127ad962d483dddc558f1d67c151bea8b38ca0078e",
+   "prev": "974c41caed1c8375c2caf732e919146bd37c596631a87e0101e5a1f74931686d",
+   "seq": 3,
+   "set": "C"
+  },
+  {
+   "actor": "orchestrator",
+   "detail": {
+    "reason": "test set was already used for final evaluation"
+   },
+   "event": "denied",
+   "hash": "513c7a8679adf8a296831b2a32dafe1803032d2b5361a78af86a70d0b65ae8ef",
+   "prev": "68bcb9f8a9076ca2959f13127ad962d483dddc558f1d67c151bea8b38ca0078e",
+   "seq": 4,
+   "set": "C"
+  }
+ ],
+ "opened": [
+  true,
+  [
+   {
+    "columns": [
+     "a"
+    ],
+    "dtypes": [
+     "float64"
+    ],
+    "index": [
+     0,
+     1,
+     2
+    ],
+    "rows": [
+     [
+      1.0
+     ],
+     [
+      2.0
+     ],
+     [
+      3.0
+     ]
+    ]
+   },
+   {
+    "dtype": "int64",
+    "index": [
+     0,
+     1,
+     2
+    ],
+    "name": null,
+    "values": [
+     0,
+     1,
+     0
+    ]
+   }
+  ]
+ ],
+ "reload": [
+  {
+   "actor": "orchestrator",
+   "detail": {
+    "rows": 3
+   },
+   "event": "sealed",
+   "hash": "54d2696e02cea389a5e545f8a33f3e8c1e20fb5214f3e181bd6854da7f7c05a9",
+   "mac": "50aaef0b071db144ba62dfb0adb2b243cefeff7084ea17cd1a9b731cceaed78d",
+   "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+   "seq": 0,
+   "set": "C"
+  },
+  {
+   "actor": "confirmation",
+   "detail": {},
+   "event": "open",
+   "hash": "4f3f0aa9bc4ab05f2f80774513a1656ed6fcf5d4bd96a65cd6038ec3c928f29a",
+   "mac": "64e2d316e0561f4be75e5b58083bb790b52524b35afda4b900be760ec3963c8f",
+   "prev": "54d2696e02cea389a5e545f8a33f3e8c1e20fb5214f3e181bd6854da7f7c05a9",
+   "seq": 1,
+   "set": "C"
+  }
+ ]
+}

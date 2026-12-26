@@ -1,0 +1,214 @@
+{
+ "apply": {
+  "__type__": "Applied",
+  "rejected": {
+   "late": "valid 2026-01-01 to 2026-02-01, not on 2026-06-01",
+   "other": "scope 'elsewhere' is not this charter ('charter-hash-1')"
+  },
+  "valid": {
+   "copy": {
+    "__type__": "Affidavit",
+    "attestation": {
+     "__type__": "Attestation",
+     "attestor": "A. Owner",
+     "date": "2026-01-01",
+     "evidence": "ticket DATA-1",
+     "expires": "2026-12-31",
+     "role": "data owner",
+     "scope": "charter-hash-1",
+     "statement": "recorded before the moment"
+    },
+    "column": "copy",
+    "seconds": 3600.0
+   }
+  }
+ },
+ "apply_bad_day": {
+  "message": "today must be an ISO date (YYYY-MM-DD)",
+  "raises": "InputError"
+ },
+ "backward": {
+  "attestations": [
+   {
+    "column": "copy",
+    "date": "2026-01-01",
+    "evidence": "ticket DATA-1",
+    "expires": "2026-12-31",
+    "lead_seconds": 3600.0,
+    "name_or_id": "A. Owner",
+    "role": "data owner",
+    "scope": "charter-hash-1",
+    "statement": "recorded before the moment"
+   },
+   {
+    "column": "other",
+    "date": "2026-01-01",
+    "evidence": "ticket DATA-1",
+    "expires": "2026-12-31",
+    "lead_seconds": 0.0,
+    "name_or_id": "A. Owner",
+    "role": "data owner",
+    "scope": "elsewhere",
+    "statement": "recorded before the moment"
+   },
+   {
+    "column": "late",
+    "date": "2026-01-01",
+    "evidence": "ticket DATA-1",
+    "expires": "2026-02-01",
+    "lead_seconds": 1.0,
+    "name_or_id": "A. Owner",
+    "role": "data owner",
+    "scope": "charter-hash-1",
+    "statement": "recorded before the moment"
+   }
+  ]
+ },
+ "bad_record": {
+  "message": "column must be a non-empty string",
+  "raises": "InputError"
+ },
+ "field": {
+  "__type__": "Pedigree",
+  "attestation": {
+   "__type__": "Attestation",
+   "attestor": "A. Owner",
+   "date": "2026-01-01",
+   "evidence": "ticket DATA-1",
+   "expires": "2026-12-31",
+   "role": "data owner",
+   "scope": "charter-hash-1",
+   "statement": "recorded before the moment"
+  },
+  "availability": "Availability.YES",
+  "definitions": [],
+  "lead": {
+   "__type__": "Lead",
+   "kind": "Cutoff.LAG",
+   "seconds": 3600.0
+  },
+  "name": "copy",
+  "origin": "Origin.DERIVED",
+  "overwritten": "Overwritten.UNKNOWN",
+  "provenance": "Provenance.ATTESTED",
+  "reconstruction": null,
+  "stamp": "Stamp.UNKNOWN",
+  "writer": "attested legitimate predictor"
+ },
+ "forward": {
+  "attestations": [
+   {
+    "attestor": "A",
+    "column": "copy",
+    "date": "2026-01-01",
+    "evidence": "e",
+    "expires": "2026-12-31",
+    "role": "r",
+    "scope": "charter-hash-1",
+    "seconds": 5,
+    "statement": "s"
+   }
+  ]
+ },
+ "from_dict": {
+  "__type__": "Affidavit",
+  "attestation": {
+   "__type__": "Attestation",
+   "attestor": "A. Owner",
+   "date": "2026-01-01",
+   "evidence": "ticket DATA-1",
+   "expires": "2026-12-31",
+   "role": "data owner",
+   "scope": "charter-hash-1",
+   "statement": "recorded before the moment"
+  },
+  "column": "copy",
+  "seconds": 3600.0
+ },
+ "load": [
+  {
+   "__type__": "Affidavit",
+   "attestation": {
+    "__type__": "Attestation",
+    "attestor": "A. Owner",
+    "date": "2026-01-01",
+    "evidence": "ticket DATA-1",
+    "expires": "2026-12-31",
+    "role": "data owner",
+    "scope": "charter-hash-1",
+    "statement": "recorded before the moment"
+   },
+   "column": "copy",
+   "seconds": 3600.0
+  },
+  {
+   "__type__": "Affidavit",
+   "attestation": {
+    "__type__": "Attestation",
+    "attestor": "A. Owner",
+    "date": "2026-01-01",
+    "evidence": "ticket DATA-1",
+    "expires": "2026-12-31",
+    "role": "data owner",
+    "scope": "elsewhere",
+    "statement": "recorded before the moment"
+   },
+   "column": "other",
+   "seconds": 0.0
+  },
+  {
+   "__type__": "Affidavit",
+   "attestation": {
+    "__type__": "Attestation",
+    "attestor": "A. Owner",
+    "date": "2026-01-01",
+    "evidence": "ticket DATA-1",
+    "expires": "2026-02-01",
+    "role": "data owner",
+    "scope": "charter-hash-1",
+    "statement": "recorded before the moment"
+   },
+   "column": "late",
+   "seconds": 1.0
+  }
+ ],
+ "load_duplicate": {
+  "message": "at most one attestation per column",
+  "raises": "InputError"
+ },
+ "load_legacy": [
+  {
+   "__type__": "Affidavit",
+   "attestation": {
+    "__type__": "Attestation",
+    "attestor": "A",
+    "date": "2026-01-01",
+    "evidence": "e",
+    "expires": "2026-12-31",
+    "role": "r",
+    "scope": "charter-hash-1",
+    "statement": "s"
+   },
+   "column": "copy",
+   "seconds": 5.0
+  }
+ ],
+ "load_missing": {
+  "message": "cannot read attestations <tmp>/absent.json: [Errno 2] No such file or directory: '<tmp>/absent.json'",
+  "raises": "InputError"
+ },
+ "to_dict": {
+  "attestor": "A. Owner",
+  "column": "copy",
+  "date": "2026-01-01",
+  "evidence": "ticket DATA-1",
+  "expires": "2026-12-31",
+  "role": "data owner",
+  "scope": "charter-hash-1",
+  "seconds": 3600.0,
+  "statement": "recorded before the moment"
+ },
+ "travel_other": {
+  "attestations": "x"
+ }
+}

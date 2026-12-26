@@ -1,0 +1,136 @@
+{
+ "adjusters": [
+  [
+   "age",
+   "region"
+  ],
+  null
+ ],
+ "bad": {
+  "message": "estimand must be one of ('ATE', 'ATT', 'LATE', 'ATT_DID', 'ATT_SC', 'LATE_RD')",
+  "raises": "InputError"
+ },
+ "check": {
+  "value": null
+ },
+ "iv": {
+  "value": {
+   "__type__": "Question",
+   "adoption": null,
+   "assumptions": [
+    "unconfoundedness_given:age,region",
+    "positivity",
+    "no_interference"
+   ],
+   "attestations": null,
+   "attestors": [],
+   "controls": [
+    {
+     "__type__": "Control",
+     "kind": "outcome",
+     "variable": "prior"
+    }
+   ],
+   "cutoff": null,
+   "dag": null,
+   "estimand": "LATE",
+   "instrument": "z",
+   "outcome": "spend",
+   "retained": 0.5,
+   "running_variable": null,
+   "sensitivity": {
+    "__type__": "Confounding",
+    "benchmark": "strongest_observed",
+    "multiple": 1.0,
+    "strength": 1.0
+   },
+   "strata": [
+    "region"
+   ],
+   "strategies": [
+    "iv_2sls"
+   ],
+   "subgroups": [],
+   "time": null,
+   "treatment": "coupon",
+   "trim": 0.0,
+   "unit": null
+  }
+ },
+ "parts": [
+  {
+   "__type__": "Control",
+   "kind": "outcome",
+   "variable": "x"
+  },
+  {
+   "__type__": "Subgroup",
+   "column": "region",
+   "values": [
+    "n",
+    "s"
+   ]
+  },
+  {
+   "assumptions": [
+    "positivity"
+   ],
+   "name": "A",
+   "role": "owner"
+  },
+  {
+   "benchmark": "strongest_observed",
+   "multiple": 1.0,
+   "strength": 1.0
+  }
+ ],
+ "question": {
+  "adoption": null,
+  "assumptions": [
+   "unconfoundedness_given:age,region",
+   "positivity",
+   "no_interference"
+  ],
+  "controls": [
+   {
+    "kind": "outcome",
+    "variable": "prior"
+   }
+  ],
+  "cutoff": null,
+  "dag": null,
+  "estimand": "ATE",
+  "instrument": null,
+  "outcome": "spend",
+  "retained": 0.5,
+  "running_variable": null,
+  "sensitivity": {
+   "benchmark": "strongest_observed",
+   "multiple": 1.0,
+   "strength": 1.0
+  },
+  "strata": [
+   "region"
+  ],
+  "strategies": [
+   "backdoor_aipw"
+  ],
+  "time": null,
+  "treatment": "coupon",
+  "trim": 0.0,
+  "unit": null
+ },
+ "reconcile": {
+  "value": null
+ },
+ "roundtrip": true,
+ "vet": [
+  {
+   "value": null
+  },
+  {
+   "message": "unknown assumption 'magic'; allowed: ('positivity', 'no_interference', 'randomized_assignment', 'parallel_trends', 'no_anticipation', 'instrument_relevance', 'exclusion', 'independence', 'monotonicity', 'continuity_at_cutoff', 'no_manipulation', 'synthetic_hull') and 'unconfoundedness_given:<columns>'",
+   "raises": "InputError"
+  }
+ ]
+}

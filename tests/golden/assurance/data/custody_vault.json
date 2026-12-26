@@ -1,0 +1,48 @@
+{
+ "again": {
+  "message": "test set was already used for final evaluation",
+  "raises": "LeakageError"
+ },
+ "rows": [
+  {
+   "columns": [
+    "a"
+   ],
+   "dtypes": [
+    "float64"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     1.0
+    ],
+    [
+     2.0
+    ]
+   ]
+  },
+  {
+   "dtype": "int64",
+   "index": [
+    0,
+    1
+   ],
+   "name": null,
+   "values": [
+    0,
+    1
+   ]
+  }
+ ],
+ "unbound": {
+  "message": "test set is locked: not bound to a frozen selection",
+  "raises": "LeakageError"
+ },
+ "wrong": {
+  "message": "test set was already used for final evaluation",
+  "raises": "LeakageError"
+ }
+}

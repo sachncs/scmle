@@ -1,0 +1,86 @@
+{
+ "assess": [
+  {
+   "__type__": "Feasibility",
+   "confirmation": 400,
+   "mde": 0.182432750096,
+   "power": 0.883558700849,
+   "reason": "400 rows >= 333 needed for power 0.8",
+   "required": 333,
+   "scope": "confirmatory",
+   "verdict": "Verdict.FEASIBLE"
+  },
+  {
+   "__type__": "Feasibility",
+   "confirmation": 50,
+   "mde": 0.515997738813,
+   "power": 0.0818370832971,
+   "reason": "50 rows < 333 needed for power 0.8 at effect 0.2; detectable effect is 0.516",
+   "required": 333,
+   "scope": "exploratory_unconfirmed",
+   "verdict": "Verdict.DOWNGRADE"
+  },
+  {
+   "__type__": "Feasibility",
+   "confirmation": 5,
+   "mde": 1.63172812215,
+   "power": 0.00351699904406,
+   "reason": "5 confirmation rows is below the 30 needed for a normal approximation",
+   "required": 5326,
+   "scope": "exploratory_unconfirmed",
+   "verdict": "Verdict.INFEASIBLE"
+  },
+  {
+   "__type__": "Feasibility",
+   "confirmation": 400,
+   "mde": 0.182432750096,
+   "power": 0.883558700849,
+   "reason": "minority count 20 gives a Wilson half-width of 0.201 > 0.05",
+   "required": 333,
+   "scope": "exploratory_unconfirmed",
+   "verdict": "Verdict.DOWNGRADE"
+  }
+ ],
+ "combine": 3.64865500192,
+ "confine": [
+  0.5,
+  {
+   "message": "x must be strictly between 0.0 and 1",
+   "raises": "InputError"
+  }
+ ],
+ "countable": [
+  3,
+  {
+   "message": "k_max must be an integer of at least 1",
+   "raises": "InputError"
+  }
+ ],
+ "detect": 0.182432750096,
+ "detectability": 0.883558700849,
+ "halfwidth": [
+  0.0630216184517,
+  0.113284140313
+ ],
+ "n_required_correlation": 1326,
+ "n_required_mean": 333,
+ "n_required_two_proportions": 1164,
+ "require": [
+  0.3,
+  {
+   "message": "x must be a finite number greater than 0",
+   "raises": "InputError"
+  }
+ ],
+ "resolution": 0.181100957665,
+ "roundtrip": {
+  "__type__": "Feasibility",
+  "confirmation": 400,
+  "mde": 0.182432750096,
+  "power": 0.883558700849,
+  "reason": "400 rows >= 333 needed for power 0.8",
+  "required": 333,
+  "scope": "confirmatory",
+  "verdict": "Verdict.FEASIBLE"
+ }
+}

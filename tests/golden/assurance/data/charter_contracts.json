@@ -1,0 +1,1022 @@
+{
+ "bad_choice": {
+  "message": "default must be one of the options",
+  "raises": "InputError"
+ },
+ "bad_kind": {
+  "message": "kind must be one of ('predictive', 'causal')",
+  "raises": "InputError"
+ },
+ "bad_sizes": {
+  "message": "confirmation must be in (0, 0.5] so exploration keeps a majority",
+  "raises": "InputError"
+ },
+ "bare": {
+  "budget": {
+   "confirmation": {
+    "alpha_confirm": "1/20"
+   },
+   "exploration": {
+    "initial": "1/10",
+    "wealth": "1/10"
+   },
+   "permutations": 20,
+   "tolerances": []
+  },
+  "effect": 0.2,
+  "estimand": {
+   "intercurrent": [
+    {
+     "event": "account closed",
+     "strategy": "treat as outcome"
+    }
+   ],
+   "kind": "predictive",
+   "moment": "first day of each billing month",
+   "population": "active subscribers in 2024",
+   "summary": "ROC AUC",
+   "target": "churned within 30 days of the prediction moment"
+  },
+  "gates": [
+   "leakage.skill"
+  ],
+  "multiverse": [
+   {
+    "default": "median",
+    "name": "imputation",
+    "options": [
+     "median",
+     "mice"
+    ]
+   }
+  ],
+  "population": "stated marginals: all active subscribers",
+  "power": 0.8,
+  "question": "Which customers churn within 30 days?",
+  "quota": 10,
+  "schema_version": 2,
+  "seed": 7,
+  "sets": {
+   "confirmation": 0.25,
+   "embargo": 0
+  },
+  "triggers": [
+   {
+    "action": "quarantine_column",
+    "certificate": "cert.leakage.skill",
+    "check": "leakage.skill",
+    "trigger": "lower bound above floor at the budgeted level"
+   }
+  ],
+  "unit": "customer-month"
+ },
+ "bare_anchor": {
+  "decision_map": [
+   {
+    "action": "quarantine_column",
+    "certificate_id": "cert.leakage.skill",
+    "check_id": "leakage.skill",
+    "trigger": "lower bound above floor at the budgeted level"
+   }
+  ],
+  "deployment_population": "stated marginals: all active subscribers",
+  "error_budget": {
+   "confirmation": {
+    "alpha_confirm": "1/20"
+   },
+   "detector_tolerances": [],
+   "exploration": {
+    "initial": "1/10",
+    "wealth": "1/10"
+   },
+   "permutations_b": 20
+  },
+  "estimand": {
+   "intercurrent_events": [
+    {
+     "event": "account closed",
+     "strategy": "treat as outcome"
+    }
+   ],
+   "kind": "predictive",
+   "population": "active subscribers in 2024",
+   "prediction_moment": "first day of each billing month",
+   "summary_measure": "ROC AUC",
+   "target": "churned within 30 days of the prediction moment"
+  },
+  "gating_checks": [
+   "leakage.skill"
+  ],
+  "k_max": 10,
+  "min_effect": 0.2,
+  "multiverse": [
+   {
+    "default": "median",
+    "name": "imputation",
+    "options": [
+     "median",
+     "mice"
+    ]
+   }
+  ],
+  "power": 0.8,
+  "question": "Which customers churn within 30 days?",
+  "seed": 7,
+  "sets": {
+   "confirmation_fraction": 0.25,
+   "embargo_rows": 0
+  },
+  "unit": "customer-month"
+ },
+ "bare_digest": "df685532bd1c21ef568e17997220f2b97da7c38d0a7a9752b9dcfecea49fa158",
+ "bare_edition": 2,
+ "constants": [
+  [
+   "predictive",
+   "causal"
+  ],
+  11,
+  1,
+  [
+   "new_entity",
+   "known_entity_future"
+  ],
+  0.5
+ ],
+ "cover": {
+  "value": null
+ },
+ "deserialize": {
+  "budget": {
+   "confirmation": {
+    "alpha_confirm": "1/20"
+   },
+   "exploration": {
+    "initial": "1/10",
+    "wealth": "1/10"
+   },
+   "permutations": 20,
+   "tolerances": []
+  },
+  "costs": {
+   "basis": "human",
+   "c_00": 0.0,
+   "c_01": 5.0,
+   "c_10": 1.0,
+   "c_11": 0.0,
+   "high": 0.5,
+   "low": 0.05,
+   "sources": [
+    "human",
+    "human",
+    "human",
+    "human"
+   ]
+  },
+  "decision": {
+   "fairness": [
+    {
+     "attestation": "legal",
+     "attribute": "sex",
+     "criterion": "equal_opportunity",
+     "gap": 0.05,
+     "mechanism": "group_thresholds",
+     "minimum": 50
+    }
+   ],
+   "model": {
+    "baselines": [
+     "treat_none",
+     "treat_all",
+     "incumbent"
+    ],
+    "calibration": 0.01,
+    "cost": 2.0,
+    "gates": {
+     "clip": 20.0,
+     "ess": 0.2,
+     "penalty": 0.01,
+     "propensity": 0.01
+    },
+    "unit": "EUR per case"
+   },
+   "rollout": {
+    "assignment": 0.5,
+    "delta": 0.005,
+    "guardrails": [
+     {
+      "direction": "higher",
+      "high": 500,
+      "low": 0,
+      "margin": 20.0,
+      "name": "latency"
+     }
+    ],
+    "high": 1.0,
+    "horizon": null,
+    "limit": 1000,
+    "low": 0.0,
+    "primary": "conversion",
+    "promotion": "1/50",
+    "rollback": "1/100",
+    "salt": "scmle",
+    "srm": 0.001,
+    "tolerance": 0.01,
+    "unit": "user"
+   }
+  },
+  "effect": 0.2,
+  "estimand": {
+   "causal": {
+    "adoption": null,
+    "assumptions": [
+     "unconfoundedness_given:age,region",
+     "positivity",
+     "no_interference"
+    ],
+    "controls": [
+     {
+      "kind": "outcome",
+      "variable": "prior"
+     }
+    ],
+    "cutoff": null,
+    "dag": null,
+    "estimand": "ATE",
+    "instrument": null,
+    "outcome": "spend",
+    "retained": 0.5,
+    "running_variable": null,
+    "sensitivity": {
+     "benchmark": "strongest_observed",
+     "multiple": 1.0,
+     "strength": 1.0
+    },
+    "strata": [
+     "region"
+    ],
+    "strategies": [
+     "backdoor_aipw"
+    ],
+    "time": null,
+    "treatment": "coupon",
+    "trim": 0.0,
+    "unit": null
+   },
+   "intercurrent": [
+    {
+     "event": "account closed",
+     "strategy": "treat as outcome"
+    }
+   ],
+   "kind": "causal",
+   "moment": "first day of each billing month",
+   "population": "active subscribers in 2024",
+   "summary": "ROC AUC",
+   "target": "churned within 30 days of the prediction moment"
+  },
+  "gates": [
+   "leakage.skill"
+  ],
+  "ingest": {
+   "entity": {
+    "column": "entity_group",
+    "fields": [
+     {
+      "fuzzy": true,
+      "name": "name"
+     },
+     {
+      "fuzzy": true,
+      "name": "zip"
+     }
+    ],
+    "passes": [
+     {
+      "field": "zip",
+      "kind": "exact",
+      "size": 3
+     }
+    ]
+   },
+   "features": 50,
+   "lag": 0.0,
+   "queries": 100,
+   "reconcile": {
+    "tables": [
+     {
+      "checksum": null,
+      "column": null,
+      "rows": 10,
+      "sums": [
+       {
+        "column": "amount",
+        "total": 55.0
+       }
+      ],
+      "view": "orders"
+     }
+    ]
+   },
+   "reconciliation": 0.0,
+   "scanned": 10000,
+   "seconds": 60.0,
+   "strict": false,
+   "tolerances": {
+    "key": 0.0,
+    "link": 0.0,
+    "null": 0.0
+   },
+   "windows": [
+    7.0,
+    30.0,
+    90.0
+   ]
+  },
+  "multiverse": [
+   {
+    "default": "median",
+    "name": "imputation",
+    "options": [
+     "median",
+     "mice"
+    ]
+   }
+  ],
+  "population": "stated marginals: all active subscribers",
+  "power": 0.8,
+  "purpose": "known_entity_future",
+  "question": "Which customers churn within 30 days?",
+  "quota": 10,
+  "rules": {
+   "agreement": 0.8,
+   "band": 0.5,
+   "confirmation": "by",
+   "exclusion": 0.8,
+   "failure": "unconfirmed",
+   "ledger": "e-lond",
+   "stability": true
+  },
+  "schema_version": 2,
+  "seed": 7,
+  "sets": {
+   "confirmation": 0.25,
+   "embargo": 0
+  },
+  "triggers": [
+   {
+    "action": "quarantine_column",
+    "certificate": "cert.leakage.skill",
+    "check": "leakage.skill",
+    "trigger": "lower bound above floor at the budgeted level"
+   }
+  ],
+  "uncertainty": {
+   "confirmatory": true,
+   "limit": 5,
+   "slices": [
+    "region"
+   ]
+  },
+  "unit": "customer-month"
+ },
+ "deserialize_broken": {
+  "message": "cannot read charter <tmp>/broken.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+  "raises": "ConfigError"
+ },
+ "full": {
+  "budget": {
+   "confirmation": {
+    "alpha_confirm": "1/20"
+   },
+   "exploration": {
+    "initial": "1/10",
+    "wealth": "1/10"
+   },
+   "permutations": 20,
+   "tolerances": []
+  },
+  "costs": {
+   "basis": "human",
+   "c_00": 0.0,
+   "c_01": 5.0,
+   "c_10": 1.0,
+   "c_11": 0.0,
+   "high": 0.5,
+   "low": 0.05,
+   "sources": [
+    "human",
+    "human",
+    "human",
+    "human"
+   ]
+  },
+  "decision": {
+   "fairness": [
+    {
+     "attestation": "legal",
+     "attribute": "sex",
+     "criterion": "equal_opportunity",
+     "gap": 0.05,
+     "mechanism": "group_thresholds",
+     "minimum": 50
+    }
+   ],
+   "model": {
+    "baselines": [
+     "treat_none",
+     "treat_all",
+     "incumbent"
+    ],
+    "calibration": 0.01,
+    "cost": 2.0,
+    "gates": {
+     "clip": 20.0,
+     "ess": 0.2,
+     "penalty": 0.01,
+     "propensity": 0.01
+    },
+    "unit": "EUR per case"
+   },
+   "rollout": {
+    "assignment": 0.5,
+    "delta": 0.005,
+    "guardrails": [
+     {
+      "direction": "higher",
+      "high": 500,
+      "low": 0,
+      "margin": 20.0,
+      "name": "latency"
+     }
+    ],
+    "high": 1.0,
+    "horizon": null,
+    "limit": 1000,
+    "low": 0.0,
+    "primary": "conversion",
+    "promotion": "1/50",
+    "rollback": "1/100",
+    "salt": "scmle",
+    "srm": 0.001,
+    "tolerance": 0.01,
+    "unit": "user"
+   }
+  },
+  "effect": 0.2,
+  "estimand": {
+   "causal": {
+    "adoption": null,
+    "assumptions": [
+     "unconfoundedness_given:age,region",
+     "positivity",
+     "no_interference"
+    ],
+    "controls": [
+     {
+      "kind": "outcome",
+      "variable": "prior"
+     }
+    ],
+    "cutoff": null,
+    "dag": null,
+    "estimand": "ATE",
+    "instrument": null,
+    "outcome": "spend",
+    "retained": 0.5,
+    "running_variable": null,
+    "sensitivity": {
+     "benchmark": "strongest_observed",
+     "multiple": 1.0,
+     "strength": 1.0
+    },
+    "strata": [
+     "region"
+    ],
+    "strategies": [
+     "backdoor_aipw"
+    ],
+    "time": null,
+    "treatment": "coupon",
+    "trim": 0.0,
+    "unit": null
+   },
+   "intercurrent": [
+    {
+     "event": "account closed",
+     "strategy": "treat as outcome"
+    }
+   ],
+   "kind": "causal",
+   "moment": "first day of each billing month",
+   "population": "active subscribers in 2024",
+   "summary": "ROC AUC",
+   "target": "churned within 30 days of the prediction moment"
+  },
+  "gates": [
+   "leakage.skill"
+  ],
+  "ingest": {
+   "entity": {
+    "column": "entity_group",
+    "fields": [
+     {
+      "fuzzy": true,
+      "name": "name"
+     },
+     {
+      "fuzzy": true,
+      "name": "zip"
+     }
+    ],
+    "passes": [
+     {
+      "field": "zip",
+      "kind": "exact",
+      "size": 3
+     }
+    ]
+   },
+   "features": 50,
+   "lag": 0.0,
+   "queries": 100,
+   "reconcile": {
+    "tables": [
+     {
+      "checksum": null,
+      "column": null,
+      "rows": 10,
+      "sums": [
+       {
+        "column": "amount",
+        "total": 55.0
+       }
+      ],
+      "view": "orders"
+     }
+    ]
+   },
+   "reconciliation": 0.0,
+   "scanned": 10000,
+   "seconds": 60.0,
+   "strict": false,
+   "tolerances": {
+    "key": 0.0,
+    "link": 0.0,
+    "null": 0.0
+   },
+   "windows": [
+    7.0,
+    30.0,
+    90.0
+   ]
+  },
+  "multiverse": [
+   {
+    "default": "median",
+    "name": "imputation",
+    "options": [
+     "median",
+     "mice"
+    ]
+   }
+  ],
+  "population": "stated marginals: all active subscribers",
+  "power": 0.8,
+  "purpose": "known_entity_future",
+  "question": "Which customers churn within 30 days?",
+  "quota": 10,
+  "rules": {
+   "agreement": 0.8,
+   "band": 0.5,
+   "confirmation": "by",
+   "exclusion": 0.8,
+   "failure": "unconfirmed",
+   "ledger": "e-lond",
+   "stability": true
+  },
+  "schema_version": 2,
+  "seed": 7,
+  "sets": {
+   "confirmation": 0.25,
+   "embargo": 0
+  },
+  "triggers": [
+   {
+    "action": "quarantine_column",
+    "certificate": "cert.leakage.skill",
+    "check": "leakage.skill",
+    "trigger": "lower bound above floor at the budgeted level"
+   }
+  ],
+  "uncertainty": {
+   "confirmatory": true,
+   "limit": 5,
+   "slices": [
+    "region"
+   ]
+  },
+  "unit": "customer-month"
+ },
+ "full_anchor": {
+  "cost_model": {
+   "c_00": 0.0,
+   "c_01": 5.0,
+   "c_10": 1.0,
+   "c_11": 0.0,
+   "range_source": "human",
+   "sources": [
+    "human",
+    "human",
+    "human",
+    "human"
+   ],
+   "t_hi": 0.5,
+   "t_lo": 0.05
+  },
+  "decision": {
+   "fairness": [
+    {
+     "attestation": "legal",
+     "attribute": "sex",
+     "criterion": "equal_opportunity",
+     "max_gap": 0.05,
+     "mechanism": "group_thresholds",
+     "min_group": 50
+    }
+   ],
+   "model": {
+    "baselines": [
+     "treat_none",
+     "treat_all",
+     "incumbent"
+    ],
+    "calibration_level": 0.01,
+    "off_policy": {
+     "clip": 20.0,
+     "ess_floor": 0.2,
+     "min_propensity": 0.01,
+     "penalty": 0.01
+    },
+    "treatment_cost": 2.0,
+    "unit": "EUR per case"
+   },
+   "rollout": {
+    "alpha_promote": "1/50",
+    "alpha_rollback": "1/100",
+    "assignment_prob": 0.5,
+    "delta_min": 0.005,
+    "guardrails": [
+     {
+      "high": 500,
+      "higher_is_worse": true,
+      "low": 0,
+      "margin": 20.0,
+      "name": "latency"
+     }
+    ],
+    "high": 1.0,
+    "horizon": null,
+    "low": 0.0,
+    "n_max": 1000,
+    "primary": "conversion",
+    "salt": "scmle",
+    "srm_level": 0.001,
+    "tolerance": 0.01,
+    "unit": "user"
+   }
+  },
+  "decision_map": [
+   {
+    "action": "quarantine_column",
+    "certificate_id": "cert.leakage.skill",
+    "check_id": "leakage.skill",
+    "trigger": "lower bound above floor at the budgeted level"
+   }
+  ],
+  "deployment_population": "stated marginals: all active subscribers",
+  "error_budget": {
+   "confirmation": {
+    "alpha_confirm": "1/20"
+   },
+   "detector_tolerances": [],
+   "exploration": {
+    "initial": "1/10",
+    "wealth": "1/10"
+   },
+   "permutations_b": 20
+  },
+  "estimand": {
+   "causal": {
+    "adoption": null,
+    "assumptions": [
+     "unconfoundedness_given:age,region",
+     "positivity",
+     "no_interference"
+    ],
+    "cutoff": null,
+    "dag": null,
+    "estimand": "ATE",
+    "instrument": null,
+    "min_share": 0.5,
+    "negative_controls": [
+     {
+      "kind": "outcome",
+      "variable": "prior"
+     }
+    ],
+    "outcome": "spend",
+    "running_variable": null,
+    "sensitivity": {
+     "benchmark": "strongest_observed",
+     "m_max": 1.0,
+     "strength": 1.0
+    },
+    "strata": [
+     "region"
+    ],
+    "strategies": [
+     "backdoor_aipw"
+    ],
+    "time": null,
+    "treatment": "coupon",
+    "trim": 0.0,
+    "unit": null
+   },
+   "intercurrent_events": [
+    {
+     "event": "account closed",
+     "strategy": "treat as outcome"
+    }
+   ],
+   "kind": "causal",
+   "population": "active subscribers in 2024",
+   "prediction_moment": "first day of each billing month",
+   "summary_measure": "ROC AUC",
+   "target": "churned within 30 days of the prediction moment"
+  },
+  "gating_checks": [
+   "leakage.skill"
+  ],
+  "ingest": {
+   "delta_rec": 0.0,
+   "entity": {
+    "column": "entity_group",
+    "fields": [
+     {
+      "fuzzy": true,
+      "name": "name"
+     },
+     {
+      "fuzzy": true,
+      "name": "zip"
+     }
+    ],
+    "passes": [
+     {
+      "field": "zip",
+      "kind": "exact",
+      "size": 3
+     }
+    ]
+   },
+   "eps_fk": 0.0,
+   "eps_key": 0.0,
+   "eps_null": 0.0,
+   "feature_budget": 50,
+   "lag": 0.0,
+   "max_queries": 100,
+   "max_rows_scanned": 10000,
+   "max_seconds": 60.0,
+   "reconcile": {
+    "tables": [
+     {
+      "checksum": null,
+      "checksum_column": null,
+      "rows": 10,
+      "sums": [
+       {
+        "column": "amount",
+        "total": 55.0
+       }
+      ],
+      "view": "orders"
+     }
+    ]
+   },
+   "strict": false,
+   "windows": [
+    7.0,
+    30.0,
+    90.0
+   ]
+  },
+  "k_max": 10,
+  "min_effect": 0.2,
+  "multiverse": [
+   {
+    "default": "median",
+    "name": "imputation",
+    "options": [
+     "median",
+     "mice"
+    ]
+   }
+  ],
+  "power": 0.8,
+  "question": "Which customers churn within 30 days?",
+  "rules": {
+   "band": 0.5,
+   "confirmation_rule": "by",
+   "failure_policy": "unconfirmed",
+   "ledger_rule": "e-lond",
+   "q_min": 0.8,
+   "s_min": 0.8,
+   "stability_filter": true
+  },
+  "seed": 7,
+  "sets": {
+   "confirmation_fraction": 0.25,
+   "embargo_rows": 0
+  },
+  "uncertainty": {
+   "coverage_on_confirmation": true,
+   "cv_plus_max_bytes": 5,
+   "slice_columns": [
+    "region"
+   ]
+  },
+  "unit": "customer-month",
+  "unit_of_prediction": "known_entity_future"
+ },
+ "full_digest": "12af93a31d2295171c753f612653cba0809f83643965638ebb4c47ac6ddd7fca",
+ "full_edition": 11,
+ "lint": {
+  "value": null
+ },
+ "lint_unknown": {
+  "message": "unknown check leakage.skill in the charter",
+  "raises": "InputError"
+ },
+ "parse": "12af93a31d2295171c753f612653cba0809f83643965638ebb4c47ac6ddd7fca",
+ "parse_template": {
+  "message": "invalid analysis charter: population must not be empty",
+  "raises": "ConfigError"
+ },
+ "parts": [
+  {
+   "__type__": "Event",
+   "event": "e",
+   "strategy": "s"
+  },
+  {
+   "__type__": "Trigger",
+   "action": "Edict.QUARANTINE_COLUMN",
+   "certificate": "cert.leakage.skill",
+   "check": "leakage.skill",
+   "trigger": "lower bound above floor at the budgeted level"
+  },
+  {
+   "message": "missing field(s): ['embargo']",
+   "raises": "InputError"
+  },
+  {
+   "__type__": "Choice",
+   "default": "median",
+   "name": "imputation",
+   "options": [
+    "median",
+    "mice"
+   ]
+  },
+  {
+   "__type__": "Estimand",
+   "causal": {
+    "__type__": "Question",
+    "adoption": null,
+    "assumptions": [
+     "unconfoundedness_given:age,region",
+     "positivity",
+     "no_interference"
+    ],
+    "attestations": null,
+    "attestors": [],
+    "controls": [
+     {
+      "__type__": "Control",
+      "kind": "outcome",
+      "variable": "prior"
+     }
+    ],
+    "cutoff": null,
+    "dag": null,
+    "estimand": "ATE",
+    "instrument": null,
+    "outcome": "spend",
+    "retained": 0.5,
+    "running_variable": null,
+    "sensitivity": {
+     "__type__": "Confounding",
+     "benchmark": "strongest_observed",
+     "multiple": 1.0,
+     "strength": 1.0
+    },
+    "strata": [
+     "region"
+    ],
+    "strategies": [
+     "backdoor_aipw"
+    ],
+    "subgroups": [],
+    "time": null,
+    "treatment": "coupon",
+    "trim": 0.0,
+    "unit": null
+   },
+   "intercurrent": [
+    {
+     "__type__": "Event",
+     "event": "account closed",
+     "strategy": "treat as outcome"
+    }
+   ],
+   "kind": "causal",
+   "moment": "first day of each billing month",
+   "population": "active subscribers in 2024",
+   "summary": "ROC AUC",
+   "target": "churned within 30 days of the prediction moment"
+  }
+ ],
+ "peek": "12af93a31d2295171c753f612653cba0809f83643965638ebb4c47ac6ddd7fca",
+ "positive": [
+  2.0,
+  {
+   "message": "n must be greater than 0",
+   "raises": "InputError"
+  },
+  {
+   "message": "n must be a finite number",
+   "raises": "InputError"
+  }
+ ],
+ "revive": [
+  null,
+  {
+   "__type__": "Procedure",
+   "agreement": 0.8,
+   "band": 0.5,
+   "confirmation": "by",
+   "exclusion": 0.8,
+   "failure": "unconfirmed",
+   "ledger": "e-lond",
+   "stability": false
+  }
+ ],
+ "roundtrip": true,
+ "template": {
+  "budget": {
+   "confirmation": {
+    "alpha_confirm": "1/20"
+   },
+   "exploration": {
+    "initial": "1/10",
+    "wealth": "1/10"
+   },
+   "permutations": 20,
+   "tolerances": []
+  },
+  "effect": 0.2,
+  "estimand": {
+   "intercurrent": [],
+   "kind": "predictive",
+   "moment": "",
+   "population": "",
+   "summary": "",
+   "target": ""
+  },
+  "gates": [],
+  "multiverse": [],
+  "population": "",
+  "power": 0.8,
+  "question": "",
+  "quota": 10,
+  "schema_version": 2,
+  "seed": 0,
+  "sets": {
+   "confirmation": 0.25,
+   "embargo": 0
+  },
+  "triggers": [],
+  "unit": ""
+ },
+ "texts": [
+  [
+   "a",
+   "b"
+  ],
+  {
+   "message": "n must not be empty",
+   "raises": "InputError"
+  }
+ ]
+}

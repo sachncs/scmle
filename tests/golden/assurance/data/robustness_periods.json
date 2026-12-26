@@ -1,0 +1,244 @@
+{
+ "adjust": [
+  [
+   {
+    "__type__": "Drift",
+    "adjusted_p_value": 2.66312687741e-08,
+    "column": "a",
+    "effect": 0.391666666667,
+    "kind": "numeric",
+    "p_value": 1.3315634387e-08,
+    "rejected": true,
+    "sparse": false,
+    "statistic": 0.391666666667
+   },
+   {
+    "__type__": "Drift",
+    "adjusted_p_value": 0.587975918518,
+    "column": "b",
+    "effect": 0.1,
+    "kind": "numeric",
+    "p_value": 0.587975918518,
+    "rejected": false,
+    "sparse": false,
+    "statistic": 0.1
+   }
+  ]
+ ],
+ "assess": {
+  "__type__": "Periods",
+  "column": "when",
+  "periods": [
+   {
+    "__type__": "Period",
+    "end": "2024-02-29 00:00:00",
+    "features": [],
+    "index": 0,
+    "rows": 60,
+    "start": "2024-01-01 00:00:00"
+   },
+   {
+    "__type__": "Period",
+    "end": "2024-04-29 00:00:00",
+    "features": [
+     {
+      "__type__": "Drift",
+      "adjusted_p_value": 0.566595926245,
+      "column": "a",
+      "effect": 0.166666666667,
+      "kind": "numeric",
+      "p_value": 0.377730617497,
+      "rejected": false,
+      "sparse": false,
+      "statistic": 0.166666666667
+     },
+     {
+      "__type__": "Drift",
+      "adjusted_p_value": 0.152150484458,
+      "column": "b",
+      "effect": 0.233333333333,
+      "kind": "numeric",
+      "p_value": 0.0760752422288,
+      "rejected": false,
+      "sparse": false,
+      "statistic": 0.233333333333
+     }
+    ],
+    "index": 1,
+    "rows": 60,
+    "start": "2024-03-01 00:00:00"
+   },
+   {
+    "__type__": "Period",
+    "end": "2024-06-28 00:00:00",
+    "features": [
+     {
+      "__type__": "Drift",
+      "adjusted_p_value": 0.00167091318344,
+      "column": "a",
+      "effect": 0.366666666667,
+      "kind": "numeric",
+      "p_value": 0.000556971061145,
+      "rejected": true,
+      "sparse": false,
+      "statistic": 0.366666666667
+     },
+     {
+      "__type__": "Drift",
+      "adjusted_p_value": 0.615614775385,
+      "column": "b",
+      "effect": 0.15,
+      "kind": "numeric",
+      "p_value": 0.513012312821,
+      "rejected": false,
+      "sparse": false,
+      "statistic": 0.15
+     }
+    ],
+    "index": 2,
+    "rows": 60,
+    "start": "2024-04-30 00:00:00"
+   },
+   {
+    "__type__": "Period",
+    "end": "2024-08-27 00:00:00",
+    "features": [
+     {
+      "__type__": "Drift",
+      "adjusted_p_value": 0.000673925397566,
+      "column": "a",
+      "effect": 0.4,
+      "kind": "numeric",
+      "p_value": 0.000112320899594,
+      "rejected": true,
+      "sparse": false,
+      "statistic": 0.4
+     },
+     {
+      "__type__": "Drift",
+      "adjusted_p_value": 0.81328129915,
+      "column": "b",
+      "effect": 0.116666666667,
+      "kind": "numeric",
+      "p_value": 0.81328129915,
+      "rejected": false,
+      "sparse": false,
+      "statistic": 0.116666666667
+     }
+    ],
+    "index": 3,
+    "rows": 60,
+    "start": "2024-06-29 00:00:00"
+   }
+  ],
+  "reason": "2 of 3 later periods differ from the first (Benjamini-Hochberg over 6 tests at 0.05)",
+  "status": "Status.FAIL"
+ },
+ "assess_none": {
+  "column": null,
+  "periods": [],
+  "reason": "the data have no time column",
+  "status": "unverifiable"
+ },
+ "check": [
+  "",
+  "the data have no time column",
+  "the time column 'nope' is not among the exploration columns"
+ ],
+ "count": [
+  0,
+  2,
+  10
+ ],
+ "order": {
+  "dtype": "int64",
+  "index": [
+   0,
+   1,
+   2
+  ],
+  "name": null,
+  "values": [
+   3,
+   1,
+   2
+  ]
+ },
+ "represent": [
+  [
+   {
+    "__type__": "Cell",
+    "column": "g",
+    "count": 92,
+    "deployment": null,
+    "interval": [
+     0.389479430029,
+     0.531723898008
+    ],
+    "level": "u",
+    "rows": 200,
+    "share": 0.46,
+    "status": "Status.UNVERIFIABLE"
+   },
+   {
+    "__type__": "Cell",
+    "column": "g",
+    "count": 108,
+    "deployment": null,
+    "interval": [
+     0.468276101992,
+     0.610520569971
+    ],
+    "level": "v",
+    "rows": 200,
+    "share": 0.54,
+    "status": "Status.UNVERIFIABLE"
+   }
+  ],
+  [
+   {
+    "__type__": "Cell",
+    "column": "g",
+    "count": 92,
+    "deployment": 0.7,
+    "interval": [
+     0.389479430029,
+     0.531723898008
+    ],
+    "level": "u",
+    "rows": 200,
+    "share": 0.46,
+    "status": "Status.FAIL"
+   },
+   {
+    "__type__": "Cell",
+    "column": "g",
+    "count": 108,
+    "deployment": 0.3,
+    "interval": [
+     0.468276101992,
+     0.610520569971
+    ],
+    "level": "v",
+    "rows": 200,
+    "share": 0.54,
+    "status": "Status.FAIL"
+   }
+  ]
+ ],
+ "represent_bad": {
+  "message": "alpha must be within (0, 1)",
+  "raises": "InputError"
+ },
+ "shares": {
+  "u": 0.46,
+  "v": 0.54
+ },
+ "unverifiable": {
+  "__type__": "Periods",
+  "column": null,
+  "periods": [],
+  "reason": "no time",
+  "status": "Status.UNVERIFIABLE"
+ }
+}

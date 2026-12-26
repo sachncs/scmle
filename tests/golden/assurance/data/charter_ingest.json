@@ -1,0 +1,187 @@
+{
+ "bad_pass": {
+  "message": "kind must be one of ('exact', 'prefix', 'soundex')",
+  "raises": "InputError"
+ },
+ "fold": {
+  "entity": {
+   "column": "entity_group",
+   "fields": [
+    {
+     "fuzzy": true,
+     "name": "name"
+    },
+    {
+     "fuzzy": true,
+     "name": "zip"
+    }
+   ],
+   "passes": [
+    {
+     "field": "zip",
+     "kind": "exact",
+     "size": 3
+    }
+   ]
+  },
+  "features": 50,
+  "lag": 0.0,
+  "queries": 100,
+  "reconcile": {
+   "tables": [
+    {
+     "checksum": null,
+     "column": null,
+     "rows": 10,
+     "sums": [
+      {
+       "column": "amount",
+       "total": 55.0
+      }
+     ],
+     "view": "orders"
+    }
+   ]
+  },
+  "reconciliation": 0.0,
+  "scanned": 10000,
+  "seconds": 60.0,
+  "strict": false,
+  "tolerances": {
+   "key": 0.0,
+   "link": 0.0,
+   "null": 0.0
+  },
+  "windows": [
+   7.0,
+   30.0,
+   90.0
+  ]
+ },
+ "ingestion": {
+  "entity": {
+   "column": "entity_group",
+   "fields": [
+    {
+     "fuzzy": true,
+     "name": "name"
+    },
+    {
+     "fuzzy": true,
+     "name": "zip"
+    }
+   ],
+   "passes": [
+    {
+     "field": "zip",
+     "kind": "exact",
+     "size": 3
+    }
+   ]
+  },
+  "features": 50,
+  "lag": 0.0,
+  "queries": 100,
+  "reconcile": {
+   "tables": [
+    {
+     "checksum": null,
+     "column": null,
+     "rows": 10,
+     "sums": [
+      {
+       "column": "amount",
+       "total": 55.0
+      }
+     ],
+     "view": "orders"
+    }
+   ]
+  },
+  "reconciliation": 0.0,
+  "scanned": 10000,
+  "seconds": 60.0,
+  "strict": false,
+  "tolerances": {
+   "key": 0.0,
+   "link": 0.0,
+   "null": 0.0
+  },
+  "windows": [
+   7.0,
+   30.0,
+   90.0
+  ]
+ },
+ "nonnegative": [
+  0.0,
+  {
+   "message": "x must not be negative",
+   "raises": "InputError"
+  }
+ ],
+ "roundtrip": true,
+ "tolerances": {
+  "__type__": "Tolerances",
+  "key": 0.0,
+  "link": 0.0,
+  "null": 0.0
+ },
+ "totals": {
+  "message": "missing field(s): ['checksum', 'column', 'sums']",
+  "raises": "InputError"
+ },
+ "unfold": {
+  "entity": {
+   "column": "entity_group",
+   "fields": [
+    {
+     "fuzzy": true,
+     "name": "name"
+    },
+    {
+     "fuzzy": true,
+     "name": "zip"
+    }
+   ],
+   "passes": [
+    {
+     "field": "zip",
+     "kind": "exact",
+     "size": 3
+    }
+   ]
+  },
+  "eps_fk": 0.0,
+  "eps_key": 0.0,
+  "eps_null": 0.0,
+  "features": 50,
+  "lag": 0.0,
+  "queries": 100,
+  "reconcile": {
+   "tables": [
+    {
+     "checksum": null,
+     "column": null,
+     "rows": 10,
+     "sums": [
+      {
+       "column": "amount",
+       "total": 55.0
+      }
+     ],
+     "view": "orders"
+    }
+   ]
+  },
+  "reconciliation": 0.0,
+  "scanned": 10000,
+  "seconds": 60.0,
+  "strict": false,
+  "windows": [
+   7.0,
+   30.0,
+   90.0
+  ]
+ }
+}
