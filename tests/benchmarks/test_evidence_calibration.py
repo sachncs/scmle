@@ -658,3 +658,55 @@ def test_a_temporal_trial_that_resamples_rows_stops_the_measurement(
     rng = numpy.random.default_rng(0)
     with pytest.raises(errors.BlockedError, match="blocks"):
         resampling.measure(rng, "temporal_regression", "rmse")
+
+
+class TestLattice:
+    """The randomized rank of a discrete test fills the rank bins evenly."""
+
+    # Binomial counts of the density test under its null: a window of 60
+    # rows (the RD world's bandwidth holds about this many) split at one
+    # half. Twenty thousand trials give each of the `checks.BINS` bins an
+    # expected 2000 ranks; a chi-square goodness-of-fit test on nine degrees
+    # of freedom then rejects a uniform spread with chance 0.001 only, so
+    # FLOOR is the p-value that would call the spread nonuniform by chance
+    # once in a thousand runs.
+    TOTAL = 60
+    TRIALS = 20_000
+    FLOOR = 0.001
+
+    def ranks(self, randomized: bool) -> numpy.ndarray:
+        """Ranks of the binomial test's p-value over the trials."""
+        rng = numpy.random.default_rng(5)
+        found = []
+        for count in rng.binomial(self.TOTAL, 0.5, self.TRIALS):
+            p = stats.binomtest(int(count), self.TOTAL, 0.5).pvalue
+            if randomized:
+                mass = checks.Lattice.binomial(int(count), self.TOTAL)
+                found.append(checks.Lattice.rank(p, mass, rng.uniform()))
+            else:
+                found.append(checks.rank(p))
+        return numpy.asarray(found)
+
+    def spread(self, ranks: numpy.ndarray) -> float:
+        """The chi-square p-value of the rank bin counts against uniform."""
+        counts = numpy.histogram(ranks, bins=checks.BINS, range=(0, 1))[0]
+        return float(stats.chisquare(counts).pvalue)
+
+    def test_the_atom_is_the_mass_of_the_tied_counts(self) -> None:
+        assert checks.Lattice.binomial(3, 10) == pytest.approx(
+            2 * stats.binom.pmf(3, 10, 0.5)
+        )
+        assert checks.Lattice.binomial(5, 10) == pytest.approx(
+            stats.binom.pmf(5, 10, 0.5)
+        )
+
+    def test_the_plain_rank_is_nonuniform_and_the_randomized_one_uniform(
+        self,
+    ) -> None:
+        assert self.spread(self.ranks(False)) < self.FLOOR
+        assert self.spread(self.ranks(True)) >= self.FLOOR
+
+    def test_the_density_rank_is_in_range(self) -> None:
+        records = effects.jump(numpy.random.default_rng(2))
+        assert 0.0 <= records["density.rank"] < 1.0
+        assert records["density.rejected"] in (0.0, 1.0)

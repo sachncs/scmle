@@ -54,7 +54,11 @@ POST = 5
 
 
 def jump(rng: numpy.random.Generator) -> dict[str, float]:
-    """Sharp RD with a smooth covariate, placebo cutoffs and a flat density."""
+    """Sharp RD with a smooth covariate, placebo cutoffs and a flat density.
+
+    The density rank is the randomized rank of the binomial count
+    (`checks.Lattice`); the other ranks are of continuous p-values.
+    """
     x = rng.uniform(-1, 1, RD_ROWS)
     mean = 0.5 * x - 0.3 * x**2 + JUMP * (x >= 0)
     frame = pandas.DataFrame(
@@ -70,12 +74,18 @@ def jump(rng: numpy.random.Generator) -> dict[str, float]:
         "balance": found.balance.get("z", {}).get("p"),
         "left": found.placebos.get("left_median", {}).get("p"),
         "right": found.placebos.get("right_median", {}).get("p"),
-        "density": found.density,
     }
     for name, p in tests.items():
         if p is not None:
             records[f"{name}.rejected"] = float(p <= 1 - checks.LEVEL)
             records[f"{name}.rank"] = checks.rank(p)
+    # The density test is an exact binomial count, so its p-value sits on a
+    # lattice; its rank is the randomized one (`checks.Lattice`).
+    records["density.rejected"] = float(found.density <= 1 - checks.LEVEL)
+    mass = checks.Lattice.binomial(found.n_right, found.n_left + found.n_right)
+    records["density.rank"] = checks.Lattice.rank(
+        found.density, mass, float(rng.uniform())
+    )
     return records
 
 

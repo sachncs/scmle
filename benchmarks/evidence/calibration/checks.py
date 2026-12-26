@@ -374,3 +374,52 @@ def search(null: float, truth: float, level: float) -> int:
 def rank(p: float) -> float:
     """The complement of a p-value, uniform on [0, 1) under the null."""
     return min(1.0 - p, math.nextafter(1.0, 0.0))
+
+
+class Lattice:
+    """Randomized ranks of tests whose p-values sit on a lattice.
+
+    An exact discrete test (a binomial count, a permutation count) gives
+    p-values on a grid, with positive mass at each grid point, so `rank` of
+    its p-value is not uniform even when the test's size is nominal: bins
+    that hold no grid point stay empty and the bin holding ``p = 1`` (rank
+    0) overfills. The randomized probability integral transform
+    ``rank = 1 - p + U * P(p_value = p)``, with ``U`` uniform on [0, 1)
+    and drawn independently of the data, is exactly uniform under the null
+    (the randomized PIT for discrete data of Czado, Gneiting and Held 2009,
+    Biometrics 65(4)). Its rejection record stays on the plain p-value.
+    """
+
+    @classmethod
+    def rank(cls, p: float, mass: float, draw: float) -> float:
+        """The randomized rank of a discrete p-value.
+
+        Args:
+            p: The test's p-value, the null chance of a statistic at least
+                as extreme as the one seen.
+            mass: The null chance that the p-value equals `p`.
+            draw: A uniform draw on [0, 1), independent of the data.
+
+        Returns:
+            The rank in [0, 1), uniform under the null.
+        """
+        return min(1.0 - p + draw * mass, math.nextafter(1.0, 0.0))
+
+    @classmethod
+    def binomial(cls, count: int, total: int) -> float:
+        """The atom of the two-sided binomial test at one half.
+
+        `scipy.stats.binomtest` at ``p = 0.5`` gives the same p-value to
+        every count at the same distance from ``total / 2``, so the atom is
+        the null chance of that distance.
+
+        Args:
+            count: The count seen.
+            total: The number of trials.
+
+        Returns:
+            The null chance that the test's p-value equals the one seen.
+        """
+        counts = numpy.arange(total + 1)
+        tied = numpy.abs(2 * counts - total) == abs(2 * count - total)
+        return float(stats.binom.pmf(counts[tied], total, 0.5).sum())
