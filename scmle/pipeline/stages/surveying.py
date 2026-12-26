@@ -92,6 +92,10 @@ class Surveying(labelling.Labelling):
             task,
             intake.read,
             len(frame),
+            # The duplication test counts every row the split saw, so a
+            # copy and its source on opposite sides of the split are seen
+            # as a pair; the test rows enter as multiplicity counts only.
+            counted=frame,
         )
         profile = graft(spec, profile)
         if notes:

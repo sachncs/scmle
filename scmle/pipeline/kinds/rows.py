@@ -584,6 +584,7 @@ class Rows(abc.ABC):
         task: tasks.Task,
         seconds: float = 0.0,
         total: int | None = None,
+        counted: pandas.DataFrame | None = None,
     ) -> scmle.contracts.data.Portrait:
         """The profiler's portrait of the rows, with the kind's findings.
 
@@ -594,6 +595,9 @@ class Rows(abc.ABC):
             task: The resolved task.
             seconds: Seconds the read took.
             total: Rows in the whole dataset when `frame` is a subset.
+            counted: Every row the split saw (development and test), whose
+                records the leakage screen's duplication test counts
+                (`profiler.Profiler.profile`); None counts `frame` alone.
 
         Returns:
             The portrait of the rows without `KEY`, the kind's `texts`
@@ -605,6 +609,9 @@ class Rows(abc.ABC):
             task,
             seconds,
             total,
+            None
+            if counted is None
+            else counted.drop(columns=[KEY], errors="ignore"),
         )
         return dataclasses.replace(
             portrait,

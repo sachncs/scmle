@@ -316,6 +316,7 @@ class Kind(Protocol):
         task: tasks.Task,
         seconds: float = 0.0,
         total: int | None = None,
+        counted: pandas.DataFrame | None = None,
     ) -> scmle.contracts.data.Portrait:
         """Profiles rows into findings and a feature plan.
 
@@ -326,6 +327,9 @@ class Kind(Protocol):
             task: The resolved task.
             seconds: Seconds the read took.
             total: Rows in the whole dataset when `frame` is a subset.
+            counted: Every row the split saw (development and test), whose
+                records the leakage screen's duplication test counts
+                (`profiler.Profiler.profile`); None counts `frame` alone.
 
         Returns:
             The portrait: findings, statistics and the feature plan.
@@ -470,6 +474,7 @@ class Tabular:
         task: tasks.Task,
         seconds: float = 0.0,
         total: int | None = None,
+        counted: pandas.DataFrame | None = None,
     ) -> scmle.contracts.data.Portrait:
         """Profiles the rows with the column profiler.
 
@@ -480,12 +485,15 @@ class Tabular:
             task: The resolved task.
             seconds: Seconds the read took.
             total: Rows in the whole dataset when `frame` is a subset.
+            counted: Every row the split saw (development and test), whose
+                records the leakage screen's duplication test counts
+                (`profiler.Profiler.profile`); None counts `frame` alone.
 
         Returns:
             The profiler's portrait (`profiler.Profiler.profile`).
         """
         return profiler.Profiler(spec).profile(
-            frame, manifest, task, seconds, total
+            frame, manifest, task, seconds, total, counted
         )
 
     def constrain(
