@@ -4,6 +4,7 @@ from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
 import functools
+import logging
 from typing import Any
 from typing import cast
 
@@ -27,6 +28,8 @@ from scmle.pipeline.stages import cost
 from scmle.pipeline.stages import ingestion
 from scmle.pipeline.stages import profiling
 from scmle.preparation import strategies
+
+logger = logging.getLogger(__name__)
 
 
 def recipe(
@@ -59,7 +62,10 @@ class Diagnostics:
     """The post-selection diagnostics of the selected model.
 
     Each report is None when it was not computed (budget spent, too few
-    rows, or the task does not allow it).
+    rows, or the task does not allow it). A nested, bias-variance or
+    sensitivity report whose fits raised is a record with a `skipped`
+    reason; a learning curve whose fits raised is None, as the report reads
+    any curve record as a computed curve (`Diagnosis.guard`).
 
     Attributes:
         curve: The learning curve on the first fold.
@@ -101,6 +107,10 @@ class Diagnosis(calibration.Calibration):
     ) -> Diagnostics:
         """Computes the diagnostics, in the order their fits are budgeted.
 
+        A diagnostic whose refits raise (`guard`) is skipped, never the run:
+        these refits train on slices far smaller than the selected fit's,
+        where a model can refuse a split its full fit accepts.
+
         Args:
             board: The run's board, holding the split, metric and budget.
             selected: The selected trial.
@@ -109,11 +119,53 @@ class Diagnosis(calibration.Calibration):
             The learning curve, nested CV, bias-variance and sensitivity.
         """
         return Diagnostics(
-            self.chart(board, selected),
-            self.revalidate(board, selected),
-            self.decompose(board, selected),
-            self.sensitivity(board, selected),
+            self.guard(
+                "learning curve", self.chart, board, selected, recorded=False
+            ),
+            self.guard("nested validation", self.revalidate, board, selected),
+            self.guard("bias-variance", self.decompose, board, selected),
+            self.guard("sensitivity", self.sensitivity, board, selected),
         )
+
+    def guard(
+        self,
+        name: str,
+        compute: Callable[
+            [engine.Board, experiments.Trial], dict[str, Any] | None
+        ],
+        board: engine.Board,
+        selected: experiments.Trial,
+        recorded: bool = True,
+    ) -> dict[str, Any] | None:
+        """Runs one diagnostic, turning a refused refit into a skip.
+
+        Only `ValueError` (scikit-learn's refusal of a split, a class count
+        or a shape, and NumPy's `LinAlgError`) and `ArithmeticError` are
+        caught; anything else is a defect and propagates.
+
+        Args:
+            name: The diagnostic's name, for the log and the reason.
+            compute: The diagnostic's method.
+            board: The run's board.
+            selected: The selected trial.
+            recorded: Whether a failure is a `skipped` record (else None).
+
+        Returns:
+            The diagnostic's own result; on a caught failure a record whose
+            `skipped` reason names the error, or None when not `recorded`.
+        """
+        try:
+            return compute(board, selected)
+        except (ValueError, ArithmeticError) as error:
+            logger.warning(
+                "%s skipped: its refits raised %s: %s",
+                name,
+                type(error).__name__,
+                error,
+            )
+            if not recorded:
+                return None
+            return {"skipped": f"failed: {type(error).__name__}: {error}"}
 
     def chart(
         self,
