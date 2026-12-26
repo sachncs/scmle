@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 
 import numpy
 import pandas
+import sklearn.ensemble
+import sklearn.pipeline
 
 from scmle.artifacts.bundle import provenance
 from scmle.contracts import artifacts
@@ -25,6 +27,14 @@ import scmle.inference.novelty
 if TYPE_CHECKING:
     from scmle.evaluation import cv_plus
     from scmle.evaluation import shift_weights
+
+# The classifiers whose `predict` is the most probable class of their own
+# `predict_proba` (scikit-learn's `ForestClassifier.predict`), so `labels`
+# may read the labels from probabilities already computed.
+FORESTS = (
+    sklearn.ensemble.RandomForestClassifier,
+    sklearn.ensemble.ExtraTreesClassifier,
+)
 
 
 class Core:
@@ -180,9 +190,33 @@ class Core:
             back from codes for ordinal tasks, values for regression, one column
             per target for multi-target models).
         """
-        predictions: numpy.ndarray = self.pipeline.predict(
-            self.prepare(data, mapping)
-        )
+        return self.labels(self.prepare(data, mapping))
+
+    def labels(
+        self,
+        frame: pandas.DataFrame,
+        probabilities: numpy.ndarray | None = None,
+    ) -> numpy.ndarray:
+        """Predicts labels or values from columns `prepare` returned.
+
+        Args:
+            frame: The prepared feature columns.
+            probabilities: The pipeline's own class probabilities for the
+                same rows, if already computed. When `argmax` holds, the
+                labels are read from them instead of running the model a
+                second time; otherwise they are ignored.
+
+        Returns:
+            The predictions, as `predict` documents them.
+        """
+        predictions: numpy.ndarray
+        if probabilities is not None and self.argmax():
+            final = self.pipeline.steps[-1][1]
+            predictions = final.classes_.take(
+                numpy.argmax(probabilities, axis=1), axis=0
+            )
+        else:
+            predictions = self.pipeline.predict(frame)
         if self.schema.targets:
             return numpy.asarray(predictions)
         if self.schema.task == tasks.Task.ORDINAL.value:
@@ -192,6 +226,31 @@ class Core:
             ]
             return decoded
         return predictions
+
+    def argmax(self) -> bool:
+        """Whether the labels are the most probable class of the pipeline.
+
+        True only for a scikit-learn pipeline ending in a single-output
+        forest classifier, with no calibrator and no ordinal or multi-target
+        decoding: scikit-learn's `ForestClassifier.predict` is
+        `classes_.take(argmax(predict_proba(X), axis=1))`, and `Pipeline`
+        passes the same transformed rows to both. Any other model (a
+        threshold, a calibrator, a wrapper) keeps its own `predict`.
+
+        Returns:
+            Whether `labels` may read the labels from the probabilities.
+        """
+        if self.calibrator is not None or self.schema.targets:
+            return False
+        if self.schema.task == tasks.Task.ORDINAL.value:
+            return False
+        if not isinstance(self.pipeline, sklearn.pipeline.Pipeline):
+            return False
+        final = self.pipeline.steps[-1][1]
+        return (
+            isinstance(final, FORESTS)
+            and getattr(final, "n_outputs_", None) == 1
+        )
 
     def predict_proba(
         self,
@@ -212,6 +271,16 @@ class Core:
             ArtifactError: For regression models or estimators without
                 probabilities.
         """
+        self.probable()
+        return self.probabilities(self.prepare(data, mapping))
+
+    def probable(self) -> None:
+        """Refuses a model that has no class probabilities.
+
+        Raises:
+            ArtifactError: For regression models or estimators without
+                probabilities.
+        """
         if self.schema.task in (
             "regression",
             tasks.Task.MULTIOUTPUT.value,
@@ -219,7 +288,22 @@ class Core:
             raise errors.ArtifactError(
                 "this model does not provide probabilities"
             )
-        frame = self.prepare(data, mapping)
+
+    def probabilities(self, frame: pandas.DataFrame) -> numpy.ndarray:
+        """Predicts class probabilities from columns `prepare` returned.
+
+        Args:
+            frame: The prepared feature columns.
+
+        Returns:
+            One row per input row and one column per class, calibrated if a
+            calibrator is attached.
+
+        Raises:
+            ArtifactError: For regression models or estimators without
+                probabilities.
+        """
+        self.probable()
         probabilities: numpy.ndarray
         if self.calibrator is not None:
             probabilities = self.calibrator.predict_proba(frame)

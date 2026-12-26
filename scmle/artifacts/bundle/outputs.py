@@ -50,6 +50,10 @@ class Outputs(core.Core):
         """Predicts and reports the schema diagnostics in one structured result.
 
         Required columns that are missing or malformed raise `SchemaError`.
+        The rows are prepared once and every output reads that one frame. A
+        model whose labels are its most probable class (`Core.argmax`) runs
+        once: the labels are read from the probabilities, so a served
+        request makes one model pass, not two (C7, `plan/claims/c7.md`).
 
         Args:
             data: DataFrame or path to a supported tabular dataset.
@@ -65,7 +69,13 @@ class Outputs(core.Core):
         if mapping is not None:
             frame = mapping.apply(frame, [*self.features, self.schema.target])
         report = self.validate(frame)
-        predictions = self.predict(frame)
+        prepared = self.prepare(frame)
+        probabilities = (
+            None
+            if self.schema.classes is None
+            else self.probabilities(prepared)
+        )
+        predictions = self.labels(prepared, probabilities)
         result: dict[str, Any] = {
             "predictions": numpy.asarray(predictions).tolist(),
             "model_version": self.info.version,
@@ -76,11 +86,11 @@ class Outputs(core.Core):
                 "unseen_categories": report.unseen,
             },
         }
-        if self.schema.classes is not None:
+        if self.schema.classes is not None and probabilities is not None:
             result["classes"] = list(self.schema.classes)
-            result["probabilities"] = self.predict_proba(frame).tolist()
+            result["probabilities"] = probabilities.tolist()
         if self.novelty is not None:
-            result["out_of_distribution"] = self.atypical(frame)[
+            result["out_of_distribution"] = self.novelty.score(prepared)[
                 "out_of_distribution"
             ].tolist()
         return result

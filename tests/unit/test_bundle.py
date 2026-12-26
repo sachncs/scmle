@@ -664,3 +664,66 @@ def test_an_empty_bytes_key_is_rejected_when_resolved():
         scmle.contracts.signing.keying(b"")
     with pytest.raises(ValueError, match="empty"):
         scmle.contracts.signing.keying("")
+
+
+class TestSinglePassScoring:
+    """C7: `score` prepares the rows once and runs a forest once."""
+
+    @staticmethod
+    def separate(bundle, rows):
+        """The predictions and probabilities as two separate calls give."""
+        return bundle.predict(rows), bundle.predict_proba(rows)
+
+    @staticmethod
+    def count(bundle, monkeypatch, names):
+        """Counts `prepare` and the named methods of the pipeline.
+
+        Args:
+            bundle: The bundle to watch.
+            monkeypatch: The pytest fixture that undoes the patches.
+            names: Pipeline methods to count.
+
+        Returns:
+            The call count of each, filled in as `score` runs.
+        """
+        calls = dict.fromkeys(["prepare", *names], 0)
+        owners = [(bundle, "prepare")] + [(bundle.pipeline, n) for n in names]
+        for owner, name in owners:
+            real = getattr(owner, name)
+
+            def counted(*args, real=real, name=name, **kwargs):
+                calls[name] += 1
+                return real(*args, **kwargs)
+
+            monkeypatch.setattr(owner, name, counted)
+        return calls
+
+    def test_a_forest_scores_with_one_preparation_and_one_pass(
+        self, trained, monkeypatch
+    ):
+        bundle, features = trained
+        rows = features.head(40)
+        predictions, probabilities = self.separate(bundle, rows)
+        assert bundle.argmax()
+        names = ["predict", "predict_proba"]
+        calls = self.count(bundle, monkeypatch, names)
+        result = bundle.score(rows)
+        assert calls == {"prepare": 1, "predict": 0, "predict_proba": 1}
+        assert result["predictions"] == predictions.tolist()
+        assert result["probabilities"] == probabilities.tolist()
+
+    def test_a_calibrated_model_keeps_its_own_labels(
+        self, trained, monkeypatch
+    ):
+        # The calibrator wraps the pipeline and inspects its
+        # `predict_proba`, so only `predict` is watched here.
+        bundle, features = trained
+        bundle.calibrate(features, (features.num > 0.3).astype(int))
+        rows = features.head(40)
+        predictions, probabilities = self.separate(bundle, rows)
+        assert not bundle.argmax()
+        calls = self.count(bundle, monkeypatch, ["predict"])
+        result = bundle.score(rows)
+        assert calls == {"prepare": 1, "predict": 1}
+        assert result["predictions"] == predictions.tolist()
+        assert result["probabilities"] == probabilities.tolist()
