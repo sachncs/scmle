@@ -45,13 +45,13 @@ dependencies = [
 boosting = ["lightgbm>=4.6", "xgboost>=3.0"]
 catboost = ["catboost>=1.2.8"]  # no free-threaded (3.14t) wheel yet
 # Keras 3 runs on the PyTorch backend inside the same worker process.
-deeplearning = ["torch>=2.8", "keras>=3.5", "filelock>=4.2.1"]
+deeplearning = ["torch>=2.8", "keras>=3.5", "filelock>=4.3.0"]
 # TabPFN needs an accepted Prior Labs license and TABPFN_TOKEN for its weights,
 # so it is not part of the `all` extra.
-tabpfn = ["tabpfn>=2.0", "filelock>=4.2.1"]
+tabpfn = ["tabpfn>=2.0", "filelock>=4.3.0"]
 # Pretrained sentence embeddings for text columns (downloads a model on first
 # use); not part of `all` because it pulls the transformers stack.
-embeddings = ["sentence-transformers>=3.0", "filelock>=4.2.1"]
+embeddings = ["sentence-transformers>=3.0", "filelock>=4.3.0"]
 # ONNX export (onnxmltools adds LightGBM and XGBoost); onnxruntime has no
 # free-threaded (3.14t) wheel yet. Any model can ship with `scmle package`.
 onnx = ["skl2onnx>=1.17", "onnxruntime>=1.20", "onnxmltools>=1.13"]
@@ -59,14 +59,14 @@ optimization = ["optuna>=4.0"]
 sampling = ["imbalanced-learn>=0.14.1"]
 polars = ["polars>=1.0"]
 spreadsheets = ["openpyxl>=3.1"]
-tracking = ["mlflow>=3.0"]
+tracking = ["mlflow>=3.18.0"]
 benchmarks = ["huggingface_hub>=0.25"]
 # OpenML tasks and splits for benchmarks/sota; not part of `all`.
 sota = ["openml>=0.15"]
 distributed = ["ray>=2.40"]
 multimodal = ["pillow>=13.0"]
 # PDF input for the `document` kind; text and Markdown need no extra.
-documents = ["pypdf>=5"]
+documents = ["pypdf>=7.2.0"]
 # OpenTelemetry spans for requests, scoring and pipeline stages, exported
 # over OTLP/HTTP when `scmle --trace` or SCMLE_TRACING asks for them.
 tracing = [
@@ -317,6 +317,21 @@ explicit = true
 
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+# Floors on transitive dependencies, each the first release pip-audit names as
+# fixing every known vulnerability in the version locked before it
+# (plan/claims/c9.md, cause 3): docutils 0.23 (2 findings), mlflow-skinny
+# 3.17.2 (1, follows mlflow), sqlparse 0.6.0 (1) and transformers 5.20.1 (1).
+# The direct dependencies take their floors the same way, in the extras
+# above: filelock 4.3.0 (30 findings in 4.2.4), mlflow 3.18.0 (1 in 3.17.2)
+# and pypdf 7.2.0 (1 in 7.1.1).
+[tool.uv]
+constraint-dependencies = [
+    "docutils>=0.23.1",
+    "mlflow-skinny>=3.18.0",
+    "sqlparse>=0.6.1",
+    "transformers>=5.25.0",
+]
 
 # Each package imports only the layers below it (register phase 3, DES-13);
 # `|` separates siblings, which may not import each other. `exhaustive` fails
