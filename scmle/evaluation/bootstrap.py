@@ -2,17 +2,18 @@
 
 `Uncertainty` resamples the evaluation rows (whole groups, time blocks or
 rows) and re-scores cached predictions (`Cache`), so a bootstrap of
-thousands of resamples predicts once. ROC AUC, RMSE and the label metrics
-(accuracy, balanced accuracy, F1, macro F1) get a studentized (bootstrap-t)
-interval with a standard error clustered by unit (`studentize`); other
-metrics get the percentile interval. A series is
-resampled in circular blocks of the Politis-White length of the metric's
-influence series, with the block shrinkage of the variance undone
-(`resampling`). Its cost model sizes the resamples to the time left
-(`Uncertainty.cost`).
+thousands of resamples predicts once. ROC AUC, PR AUC, RMSE, the label
+metrics (accuracy, balanced accuracy, F1, macro F1) and, over whole
+queries, the ranking metrics get a studentized (bootstrap-t) interval with
+a standard error clustered by unit (`studentize`); other metrics get the
+percentile interval. A series is resampled in circular blocks of the
+Politis-White length of the metric's influence series, with the block
+shrinkage of the variance undone (`resampling`). Its cost model sizes the
+resamples to the time left (`Uncertainty.cost`).
 """
 
 import dataclasses
+import math
 from typing import Any
 from typing import cast
 
@@ -262,6 +263,8 @@ def redraw(
 # 816 -> 836, 818 -> 827 and 848 -> 845. The percentile interval missed
 # because its spread moves with the estimate; dividing each resample by its
 # own standard error removes that. The label metrics: `resampling.LABELS`.
+# The ranking metrics, means of per-query scores, when whole queries are
+# resampled: `resampling.Queries`.
 LINEAR = {
     "roc_auc": resampling.rank,
     "rmse": resampling.square,
@@ -269,6 +272,8 @@ LINEAR = {
     "f1_macro": resampling.average,
     "accuracy": resampling.match,
     "balanced_accuracy": resampling.balance,
+    "pr_auc": resampling.Precision.average,
+    **dict.fromkeys(resampling.Queries.names, resampling.Queries.pool),
 }
 
 
@@ -282,8 +287,11 @@ def studentize(
 
     Args:
         name: Metric name; only those in `LINEAR` are supported.
-        values: Positive-class scores (ROC AUC) or predictions (RMSE).
-        truth: Positive flags (ROC AUC) or observed values (RMSE).
+        values: The first array of `expose`: positive-class scores (ROC
+            AUC), predictions (RMSE, the label metrics) or query scores
+            (ranking).
+        truth: Its second: positive flags (ROC AUC), observed values or
+            labels, or row weights (ranking).
         units: Independent unit of each row.
 
     Returns:
@@ -327,14 +335,16 @@ def expose(
         replay: Cached predictions of the evaluation rows.
         target: Their labels, in the same order.
         name: Metric name.
-        positive: The positive class of `f1`; None for `classes_[1]`.
+        positive: The positive class of `f1` and `pr_auc`; None for
+            `classes_[1]`.
 
     Returns:
         Predictions and values for `rmse`; a classifier's predicted and
         true labels for `f1_macro`, `accuracy` and `balanced_accuracy`, and
         its predicted and true positive flags for a binary `f1`;
         positive-class probabilities and positive flags for binary
-        `roc_auc`; None otherwise.
+        `roc_auc` and `pr_auc`; None otherwise (a ranking metric's arrays
+        come from `resampling.Queries.gather`).
     """
     if name == "rmse":
         return replay.predictions.to_numpy(float), target.to_numpy(float)
@@ -342,12 +352,16 @@ def expose(
     binary = classes is not None and len(classes) == 2  # noqa: PLR2004 -- two classes
     if classes is None or replay.predictions.ndim > 1 or name not in LINEAR:
         return None
-    if name == "roc_auc":
+    if name in ("roc_auc", "pr_auc"):
         if replay.probabilities is None or not binary:
             return None
+        chosen = (
+            classes[1] if positive is None or name == "roc_auc" else positive
+        )
+        column = list(classes).index(chosen)
         return (
-            replay.probabilities.to_numpy()[:, 1],
-            (target == classes[1]).to_numpy(),
+            replay.probabilities.to_numpy()[:, column],
+            (target == chosen).to_numpy(),
         )
     if name == "f1" and binary:
         chosen = classes[1] if positive is None else positive
@@ -402,7 +416,10 @@ def pivot(
     """The closed-form inputs and full-sample statistic of a bootstrap-t.
 
     Blocks overlap and the full sample has no blocks to cluster by, so a
-    temporal bootstrap keeps the percentile interval (both are None).
+    temporal bootstrap keeps the percentile interval (both are None). A
+    ranking metric has a closed form only when groups are resampled and
+    every query lies within one group (`resampling.Queries.nested`), so
+    that whole queries are drawn; a bootstrap of rows splits queries.
 
     Args:
         inputs: The evaluation data.
@@ -411,11 +428,20 @@ def pivot(
         groups: The evaluation groups, indexed from zero, if any.
 
     Returns:
-        `expose`'s arrays (None when the metric has no closed form) and
+        `expose`'s arrays (`resampling.Queries.gather`'s for a ranking
+        metric; None when the metric has no closed form) and
         `studentize`'s full-sample estimate and standard error.
     """
     name, positive = inputs.metric.name, inputs.positive
-    exposed = None if inputs.temporal else expose(cache, target, name, positive)
+    exposed = (
+        None
+        if inputs.temporal
+        else resampling.Queries.gather(
+            inputs, cache.predictions, target, groups
+        )
+        if name in resampling.Queries.names
+        else expose(cache, target, name, positive)
+    )
     centre = (
         None
         if exposed is None
@@ -509,7 +535,9 @@ class Uncertainty(diagnostics.Diagnostic):
     otherwise, so intervals are not falsely narrow. A series is drawn in
     circular blocks of the Politis-White length of the metric's influence
     series (`resampling.choose`), and the interval's half-widths are scaled
-    by `resampling.widen` and `resampling.student`.
+    by `resampling.widen` and `resampling.student`; a percentile interval
+    of rows or groups is scaled by the small-sample factor of its units
+    (`correct`).
     """
 
     name = "metric_uncertainty"
@@ -616,8 +644,9 @@ class Uncertainty(diagnostics.Diagnostic):
     def compute(self, inputs: diagnostics.Input) -> dict[str, Any]:
         """Bootstraps the primary metric on the evaluation rows.
 
-        ROC AUC (binary), RMSE and the label metrics (`LINEAR`), resampled
-        by rows or groups, get the studentized (bootstrap-t) interval: each
+        ROC AUC and PR AUC (binary), RMSE, the label metrics and, over
+        whole queries, the ranking metrics (`LINEAR`), resampled by rows
+        or groups, get the studentized (bootstrap-t) interval: each
         resample is scored in closed form (`studentize`) together with its
         standard error, which is also cheaper than the scorer. Other
         metrics, and temporal blocks, get the percentile interval of the
@@ -710,7 +739,8 @@ class Uncertainty(diagnostics.Diagnostic):
         Returns:
             None unless `floor` resamples were attempted and a `KEPT`
             share of them scored; else `bound`, widened for a series
-            (`resampling.expand`) and at a bound of the metric's range
+            (`resampling.expand`), for a percentile interval of rows or
+            groups (`correct`) and at a bound of the metric's range
             (`resampling.edge`).
         """
         scores, ratios, attempted = found
@@ -722,7 +752,70 @@ class Uncertainty(diagnostics.Diagnostic):
         interval = resampling.expand(
             interval, estimate, rows, block, level, name
         )
+        if block is None and not self.studentized(ratios, centre):
+            interval = self.correct(interval, estimate, units, name)
         return resampling.edge(interval, estimate, (units, block), level, name)
+
+    def studentized(
+        self, ratios: list[float], centre: tuple[float, float] | None
+    ) -> bool:
+        """Whether `bound` gives the bootstrap-t interval.
+
+        Args:
+            ratios: The studentized resamples (`resample`).
+            centre: The full-sample metric and its standard error, or None.
+
+        Returns:
+            True when `centre` has a positive error and every ratio is
+            finite.
+        """
+        return (
+            centre is not None
+            and centre[1] > 0
+            and bool(numpy.isfinite(ratios).all())
+        )
+
+    def correct(
+        self, interval: list[float], estimate: float, units: int, name: str
+    ) -> list[float]:
+        """Widens a percentile interval of `K` independent units.
+
+        The percentile interval of a mean of `K` resampled units spreads
+        as the plug-in standard deviation, `sqrt((K - 1) / K)` of the
+        unbiased standard error, and is read against `z` rather than
+        `t_(K-1)`; for a smooth metric the same holds to first order. So
+        its half-widths are scaled by `sqrt(K / (K - 1)) t_(K-1) / z`
+        (`resampling.student`). For `K = 15` the unscaled interval covers
+        about `P(|t_14| < 1.96 sqrt(14 / 15)) = 0.921`; on the mean of 15
+        Beta(5, 2) units (2,000 trials, 1,000 resamples each) it covered
+        0.918 unscaled and 0.947 scaled. At `K = 60` groups the factor is
+        1.03, at 300 rows 1.005. The bootstrap-t interval needs no factor:
+        its pivot quantiles are resampled, and on the same units it
+        covered 0.960 alone and 0.971 with the factor.
+
+        Args:
+            interval: The percentile interval, low then high.
+            estimate: The full-sample metric.
+            units: Independent units, groups or rows, `K`.
+            name: Metric name, whose `RANGES` entry bounds the result.
+
+        Returns:
+            `estimate - c (estimate - low)` and `estimate + c (high -
+            estimate)` for that factor `c`, clipped to the metric's
+            `RANGES` (unclipped for a metric not listed); `interval`
+            itself for fewer than `resampling.LEAST` units.
+        """
+        if units < resampling.LEAST:
+            return interval
+        scale = math.sqrt(units / (units - 1)) * resampling.student(
+            units, self.confidence
+        )
+        low, high = interval
+        floor, ceiling = resampling.RANGES.get(name, (-numpy.inf, numpy.inf))
+        return [
+            float(max(estimate - scale * (estimate - low), floor)),
+            float(min(estimate + scale * (high - estimate), ceiling)),
+        ]
 
     def bound(
         self,
@@ -748,11 +841,7 @@ class Uncertainty(diagnostics.Diagnostic):
         """
         tail = (100 - self.confidence) / 2
         low, high = numpy.percentile(scores, [tail, 100 - tail])
-        if (
-            centre is not None
-            and centre[1] > 0
-            and numpy.isfinite(ratios).all()
-        ):
+        if centre is not None and self.studentized(ratios, centre):
             top, bottom = numpy.percentile(ratios, [100 - tail, tail])
             floor, ceiling = resampling.RANGES[name]
             low = max(centre[0] - top * centre[1], floor)

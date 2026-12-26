@@ -24,7 +24,8 @@ freedom.
 ROC AUC (`rank`, DeLong), RMSE (`square`, the delta method) and the
 label metrics (`LABELS`: `apportion`, `harmonize`, `average`, `match`,
 `balance`) have closed-form influences, which the bootstrap studentizes
-(`bootstrap.studentize`). A zero-width interval at a bound of the metric's
+(`bootstrap.studentize`), as do the ranking metrics (`Queries`, a mean of
+per-query scores). A zero-width interval at a bound of the metric's
 range gets the exact zero-failure bound instead (`edge`).
 """
 
@@ -38,6 +39,7 @@ from scipy import stats
 from scmle.contracts import errors
 from scmle.contracts import models
 from scmle.evaluation import diagnostics
+from scmle.evaluation import ranking
 
 # Rows of the series the influence is computed on: the jackknife scores the
 # metric once per row on the others, so it costs STRETCH^2 = 1e6 rows
@@ -552,6 +554,221 @@ def balance(
             for label in numpy.unique(truth)
         ]
     )
+
+
+class Precision:
+    """Average precision (PR AUC) and each row's influence.
+
+    scikit-learn's average precision is `AP = (1 / P) sum_i y_i r_i` over
+    the `P` positive rows, with `r_i = A_i / B_i` the precision at row
+    `i`'s score: `A_i` positives and `B_i` rows scored at least `s_i`
+    (ties included, as its thresholds group them). Weighting the rows by
+    `w` and differentiating at `w = 1` (the infinitesimal jackknife,
+    Efron 1982, ch. 6) gives row `k` the influence
+
+        `[y_k (r_k - AP) + sum_(i: s_i <= s_k) y_i (y_k - r_i) / B_i] / P`,
+
+    the first term its own precision and its weight in `P`, the sum its
+    weight in the precision of every positive it is ranked at or above.
+    The influences sum to zero, and their clustered sum of squares is the
+    delta-method variance of AP (`bootstrap.studentize`).
+
+    The percentile interval of AP on 60 groups covered 0.918 in the C3
+    `binary_groups` world: AP is biased at small `n` and its spread moves
+    with the estimate (the delta-method error correlated -0.77 with the
+    estimate over 1,500 draws), which the bootstrap-t pivot divides out.
+    Measured on that world after the change: 938 of 1,000 trials of the
+    harness's `measure` (2,000 resamples, a model refitted per trial),
+    943 of 1,000 at 1,000 resamples against one fixed model, and 0.945
+    and 0.948 over two runs of 1,500 trials at 1,000 resamples (against
+    0.933 and 0.929 for the percentile interval, and 0.929 for BCa with a
+    grouped-jackknife acceleration, on the same draws). Rows
+    (`binary_rows`): 946 of 1,000.
+    """
+
+    @staticmethod
+    def average(
+        values: numpy.ndarray, truth: numpy.ndarray
+    ) -> tuple[float, numpy.ndarray] | None:
+        """Average precision and each row's influence.
+
+        Args:
+            values: Scores of the positive class.
+            truth: Whether each row is positive.
+
+        Returns:
+            Average precision, as `sklearn.metrics.average_precision_score`,
+            and each row's influence; None when no row is positive.
+        """
+        scores = numpy.asarray(values, dtype=float)
+        flags = numpy.asarray(truth, dtype=bool).astype(float)
+        positives = flags.sum()
+        if positives <= 0:
+            return None
+        order = numpy.argsort(scores, kind="stable")
+        ordered = scores[order]
+        below = numpy.searchsorted(ordered, scores, "left")
+        through = numpy.searchsorted(ordered, scores, "right")
+        lower = numpy.concatenate([[0.0], numpy.cumsum(flags[order])])
+        reached = len(scores) - below
+        found = positives - lower[below]
+        precision = found / reached
+        value = float((flags * precision).sum() / positives)
+        shares = numpy.concatenate(
+            [[0.0], numpy.cumsum((flags / reached)[order])]
+        )
+        weighted = numpy.concatenate(
+            [[0.0], numpy.cumsum((flags * precision / reached)[order])]
+        )
+        effects = (
+            flags * (precision - value)
+            + flags * shares[through]
+            - weighted[through]
+        ) / positives
+        return value, effects
+
+
+class Queries:
+    """A ranking metric as the mean of its queries' scores (bootstrap-t).
+
+    NDCG, MAP, MRR and precision and recall at 10 (`ranking.FUNCTIONS`)
+    are each the unweighted mean of one score per scorable query, and a
+    query's score depends only on its own documents. Given the cached
+    predictions, a bootstrap that draws whole queries (each drawn copy its
+    own query, `separate`) therefore draws whole per-query scores, and the
+    resample metric is the mean of the `K` drawn scores. Its influence is
+    closed-form: query `q` moves the mean by `(score_q - mean) / K`, whose
+    clustered sum of squares is the variance of the mean
+    (`bootstrap.studentize`).
+
+    Each row carries its query's score and the weight `1 / n_q` of its
+    query's `n_q` rows (0 for a query that cannot be scored), so a drawn
+    copy of a query adds weight 1, and the metric is the ratio of sums
+    `sum w s / sum w` (`apportion`), whose row influences
+    `w (s - mean) / K` sum to `(score_q - mean) / K` per query.
+
+    The percentile interval of this mean of `K = 15` queries (the C3
+    ranking world) has the spread `sqrt((K - 1) / K)` of the standard
+    error read against `z` rather than `t_(K-1)`, so it covers about
+    `P(|t_14| < 1.96 sqrt(14 / 15)) = 0.921` (recorded 0.908 to 0.917);
+    the bootstrap-t interval reads its quantiles off the resampled pivots,
+    which carry the `t`-like tails of a standard error estimated from `K`
+    units. Measured on that world (800 trials each, 2,000 resamples):
+    NDCG 0.949, MAP 0.950, precision at 10 0.958, recall at 10 0.945.
+    """
+
+    names = frozenset(ranking.FUNCTIONS)
+
+    @staticmethod
+    def spread(
+        name: str,
+        relevance: numpy.ndarray,
+        predictions: numpy.ndarray,
+        queries: numpy.ndarray,
+    ) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """Each row's query score and weight.
+
+        Args:
+            name: A key of `ranking.FUNCTIONS`.
+            relevance: Relevance grade of each row.
+            predictions: Predicted score of each row.
+            queries: Query label of each row.
+
+        Returns:
+            The score of each row's query (0 where the query cannot be
+            scored) and the row's weight, `1 / n_q` for a scorable query
+            of `n_q` rows and 0 otherwise.
+        """
+        function = ranking.FUNCTIONS[name]
+        grades = numpy.asarray(relevance, dtype=float)
+        values = numpy.asarray(predictions, dtype=float)
+        scores = numpy.zeros(len(grades))
+        weights = numpy.zeros(len(grades))
+        for rows in ranking.group(queries):
+            found = function(grades[rows], values[rows], numpy.zeros(len(rows)))
+            if numpy.isfinite(found):
+                scores[rows] = found
+                weights[rows] = 1.0 / len(rows)
+        return scores, weights
+
+    @staticmethod
+    def pool(
+        scores: numpy.ndarray, weights: numpy.ndarray
+    ) -> tuple[float, numpy.ndarray] | None:
+        """The mean of the drawn query scores and each row's influence.
+
+        Args:
+            scores: Each row's query score (`spread`).
+            weights: Each row's weight (`spread`).
+
+        Returns:
+            `sum w s / sum w` and each row's influence (`apportion`); None
+            when no scorable query was drawn.
+        """
+        return apportion(scores * weights, weights)
+
+    @classmethod
+    def gather(
+        cls,
+        inputs: diagnostics.Input,
+        predictions: pandas.Series | pandas.DataFrame,
+        target: pandas.Series,
+        groups: pandas.Series | None,
+    ) -> tuple[numpy.ndarray, numpy.ndarray] | None:
+        """The query scores and row weights of the evaluation rows.
+
+        Args:
+            inputs: The evaluation data, with the metric and the query
+                column.
+            predictions: The cached predictions of the evaluation rows.
+            target: Their relevance grades, indexed from zero.
+            groups: The evaluation groups, indexed from zero, if any.
+
+        Returns:
+            `spread` of the rows when groups are resampled and every query
+            lies within one group (`nested`), so whole queries are drawn;
+            None otherwise (a bootstrap of rows splits queries, and the
+            resample metric is then not a mean of fixed query scores).
+        """
+        column = getattr(inputs.estimator, "query_column", None)
+        if (
+            groups is None
+            or column is None
+            or column not in inputs.features.columns
+            or predictions.ndim > 1
+        ):
+            return None
+        queries = inputs.features[column].to_numpy()
+        if not cls.nested(queries, groups.to_numpy()):
+            return None
+        return cls.spread(
+            inputs.metric.name,
+            target.to_numpy(float),
+            predictions.to_numpy(float),
+            queries,
+        )
+
+    @staticmethod
+    def nested(queries: numpy.ndarray, groups: numpy.ndarray) -> bool:
+        """Whether every query lies within one group.
+
+        Only then does a bootstrap of groups draw whole queries, so that
+        the per-query scores are fixed and `pool` is the resample metric.
+
+        Args:
+            queries: Query label of each row.
+            groups: Group label of each row.
+
+        Returns:
+            True when no query spans two groups.
+        """
+        frame = pandas.DataFrame(
+            {
+                "query": pandas.Series(numpy.asarray(queries)).astype(str),
+                "group": numpy.asarray(groups),
+            }
+        )
+        return not frame.drop_duplicates().duplicated("query").any()
 
 
 def edge(
