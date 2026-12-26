@@ -281,6 +281,13 @@ class Exploration(admission.Admission):
             ),
             diagnostics=found.checks,
             second_stage=stage,
+            # The ledger head is anchored in the same folder as the record
+            # of spent confirmation sets, outside the run directory, so a
+            # truncated ledger or a fresh run directory cannot restore the
+            # exploration wealth (`ledger.Anchor`).
+            registry=None
+            if board.services.store is None
+            else board.services.store.directory.parent,
         )
 
     def defer(self, board: engine.Board, pending: "Escrow") -> bool:
