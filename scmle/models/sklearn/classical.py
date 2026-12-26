@@ -16,6 +16,8 @@ is given, so class-level declarations are left alone.
 
 from collections.abc import Mapping
 import inspect
+import logging
+import math
 import types
 from typing import Any
 
@@ -42,6 +44,7 @@ import scmle.models.survival.estimators
 import scmle.models.uplift.estimators
 from scmle.runtime import budget
 
+logger = logging.getLogger(__name__)
 CLASSIFICATION = frozenset({tasks.Task.BINARY, tasks.Task.MULTICLASS})
 REGRESSION_ONLY = frozenset({tasks.Task.REGRESSION})
 ALL_TASKS = CLASSIFICATION | REGRESSION_ONLY
@@ -69,7 +72,10 @@ STOPPING: Mapping[str, Any] = {
     "validation_fraction": HOLDOUT,
     "n_iter_no_change": PATIENCE,
 }
-# A stratified stopping split puts one row of each class on both sides.
+# A stratified stopping split puts one row of each class on both sides, so
+# the rarest class needs two rows; scikit-learn's stratified holdout also
+# needs at least one row per class on each side in total, which `Boosted.admits`
+# checks against `ceil(validation_fraction * rows)`.
 STRATIFIED = 2
 # The boosted classifier averages `MEMBERS` fits whose seeds, and so whose
 # held-out stopping tenths, differ. With members' predictions of variance
@@ -107,6 +113,10 @@ SEEDS = 2**32
 # underflowed to zero then scores about -708 rather than minus infinity, and
 # every probability a double can represent normally keeps its exact log.
 FLOOR = float(numpy.finfo(numpy.float64).tiny)
+
+# A binary problem has two class columns in predict_proba; its decision
+# function is the single log-odds column, not one column per class.
+BINARY = 2
 
 
 class Learner(models.Model):
@@ -276,8 +286,10 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
     """Boosted classifier whose early stopping follows the rarest class.
 
     scikit-learn draws the stopping rows stratified and refuses a class with
-    a single training row, which a small fold or learning-curve slice of a
-    real table can hold. Such a fit runs all `max_iter` rounds instead; the
+    a single training row, or a holdout (or a remainder) with fewer rows
+    than there are classes, which a small fold or learning-curve slice of a
+    real table can hold: 30 rows of 4 classes hold out `ceil(0.1 * 30) = 3`.
+    Such a fit runs all `max_iter` rounds instead (`admits`); the
     configured `early_stopping` is left as it was, and whether this fit
     was allowed to stop on held-out rows is recorded as `stopped_`.
 
@@ -405,7 +417,7 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
         if not getattr(self, "members_", []):
             return numpy.asarray(super().decision_function(features))
         logs = numpy.log(numpy.maximum(self.predict_proba(features), FLOOR))
-        if logs.shape[1] == 2:
+        if logs.shape[1] == BINARY:
             return numpy.asarray(logs[:, 1] - logs[:, 0])
         return numpy.asarray(logs)
 
@@ -416,7 +428,7 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
         sample_weight: Any = None,
         **params: Any,
     ) -> None:
-        """Fits one model, stopping early only with `STRATIFIED` rows a class.
+        """Fits one model, stopping early only when `admits` allows it.
 
         Args:
             features: Training features.
@@ -425,15 +437,52 @@ class Boosted(ensemble.HistGradientBoostingClassifier):  # type: ignore[misc]  #
             **params: Passed to scikit-learn's `fit`.
         """
         configured: Any = self.get_params()["early_stopping"]
-        counts = numpy.unique(numpy.asarray(labels), return_counts=True)[1]
-        rarest = int(numpy.min(counts))
-        self.stopped_ = bool(configured) and rarest >= STRATIFIED
+        self.stopped_ = bool(configured) and self.admits(labels)
+        if bool(configured) and not self.stopped_:
+            logger.info(
+                "boosting without early stopping: %d rows of %d classes "
+                "cannot be split stratified at validation_fraction %s",
+                len(labels),
+                len(numpy.unique(numpy.asarray(labels))),
+                self.validation_fraction,
+            )
         if not self.stopped_:
             self.early_stopping = False
         try:
             super().fit(features, labels, sample_weight, **params)
         finally:
             self.early_stopping = configured
+
+    def admits(self, labels: Any) -> bool:
+        """Whether scikit-learn can draw a stratified stopping holdout.
+
+        `train_test_split` holds out `ceil(validation_fraction * rows)` rows
+        for a fractional size (the count itself for an integer), stratified
+        by class, and refuses a holdout or a remainder smaller than the
+        number of classes, or a class of fewer than `STRATIFIED` rows. With
+        `validation_fraction` None scikit-learn stops on the training loss
+        and draws no holdout, so only the class counts are checked.
+
+        Args:
+            labels: Training labels.
+
+        Returns:
+            True when the rarest class has at least `STRATIFIED` rows and
+            both sides of the holdout have at least one row per class.
+        """
+        counts = numpy.unique(numpy.asarray(labels), return_counts=True)[1]
+        classes = int(counts.size)
+        rows = int(counts.sum())
+        if int(numpy.min(counts)) < STRATIFIED:
+            return False
+        fraction = self.validation_fraction
+        if fraction is None:
+            return True
+        if isinstance(fraction, float):
+            held = math.ceil(fraction * rows)
+        else:
+            held = int(fraction)
+        return held >= classes and rows - held >= classes
 
 
 def convene(rows: float, columns: int, classes: int) -> int:
