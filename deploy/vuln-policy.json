@@ -1,7 +1,18 @@
 {
   "comment": "Findings at or above this severity block a build. A scanner that gives no severity (pip-audit) blocks on any finding. An exception needs an id, a reason and an expiry date; an expired exception blocks again.",
   "fail_at_or_above": "HIGH",
-  "exceptions": [],
+  "exceptions": [
+    {
+      "id": "CVE-2026-92786",
+      "reason": "lightgbm 4.7.0 has no fixed release (4.7.0 is the latest and advisory GHSA-fhjh-xqqj-cjf5 lists it as last affected). Reachability: the out-of-bounds write needs a crafted text model passed to SHAP prediction (pred_contrib). scmle never asks LightGBM for feature contributions, and under SCMLE_ENV=production a bundle is deserialized only after its signature and checksums verify, so a crafted model is refused before it reaches the parser. lightgbm comes only with the optional boosting extra. Review again when a fixed release ships or at expiry.",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "CVE-2026-137940",
+      "reason": "pillow 13.0.0 has no fixed release (13.0.0 is the latest and advisory GHSA-rr9w-vmjp-9cg9 lists it as last affected; the upstream fix, python-pillow/Pillow#10641, is not yet released). Reachability: the crash needs an ImageMath integer divide or modulo by -1 on a mode-I image, and scmle never calls ImageMath. pillow comes only with the optional multimodal extra. Review again when a fixed release ships or at expiry.",
+      "expires": "2027-03-31"
+    }
+  ],
   "unscanned_exceptions": [
     {
       "name": "scmle",
