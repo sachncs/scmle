@@ -6,11 +6,24 @@ from fractions import Fraction
 import json
 from pathlib import Path
 from typing import Any
+from typing import Protocol
 
 from scmle.assurance.ledger import online_fdr
 from scmle.assurance.ledger.ledger import records
 from scmle.contracts import qualification
 import scmle.contracts.evidence
+
+
+class Keeper(Protocol):
+    """Where the head of a chain is kept outside its file (`anchor.Anchor`)."""
+
+    def write(self, chain: "Chain") -> None:
+        """Records the chain's current head.
+
+        Args:
+            chain: The chain whose head is recorded.
+        """
+        ...
 
 
 class Chain:
@@ -31,12 +44,30 @@ class Chain:
         self.diagnostics: list[qualification.Check] = []
         self.confirmation: dict[str, Any] | None = None
         self.claims: dict[str, dict[str, Any]] = {}
+        self.freezes: dict[str, str | None] = {}
+        self.exposures: list[dict[str, Any]] = []
+        self.refusals: list[dict[str, Any]] = []
+        self.anchor: Keeper | None = None
         self.seed = 0
+        self.version = records.LEDGER_VERSION
 
     @property
     def head(self) -> str:
         """Hash of the last row (the genesis hash for an empty ledger)."""
         return str(self.rows[-1]["hash"]) if self.rows else records.GENESIS
+
+    @property
+    def sealed(self) -> str | None:
+        """Hash of the confirmation row, or None before the confirmation.
+
+        Refusal rows may follow the confirmation, so the head moves after a
+        refused second opening while this hash stays the one the claims
+        file names.
+        """
+        for row in reversed(self.rows):
+            if row["kind"] == records.CONFIRMATION:
+                return str(row["hash"])
+        return None
 
     @property
     def wealth(self) -> Fraction:
@@ -82,8 +113,9 @@ class Chain:
             LedgerError: If the ledger version is unsupported or the stored
                 rule is invalid.
         """
-        if body.get("ledger_version") != records.LEDGER_VERSION:
+        if body.get("ledger_version") not in records.READABLE:
             raise records.LedgerError("unsupported ledger version")
+        self.version = int(body["ledger_version"])
         try:
             self.config = online_fdr.Settings.from_dict(body["rule"])
         except (KeyError, ValueError) as error:
@@ -103,13 +135,20 @@ class Chain:
 
         Raises:
             LedgerError: If the survivors are frozen, the registration is
-                invalid, its id is not the next sequential one or its name
-                is already registered.
+                invalid, its id is not the next sequential one, its name
+                is already registered or its freeze hash is not the hash of
+                its candidate and test (`Test.freeze`). Only a version 1
+                ledger, which predates the freeze hash, may omit it.
         """
         self.guard()
         try:
             spec = records.Test.from_dict(body["spec"])
             hypothesis_id = str(body["hypothesis_id"])
+            frozen = (
+                None
+                if self.version == 1 and "frozen" not in body
+                else str(body["frozen"])
+            )
         except (KeyError, ValueError) as error:
             raise records.LedgerError(
                 f"invalid registration: {error}"
@@ -120,7 +159,13 @@ class Chain:
             raise records.LedgerError(
                 f"hypothesis name {spec.name!r} is registered"
             )
+        if frozen is not None and frozen != spec.freeze():
+            raise records.LedgerError(
+                f"registration {hypothesis_id} does not freeze its own "
+                "candidate and test"
+            )
         self.hypotheses[hypothesis_id] = records.Hypothesis(hypothesis_id, spec)
+        self.freezes[hypothesis_id] = frozen
 
     def replay(self, body: Mapping[str, Any]) -> None:
         """Replays one result through the rule and stores it.
@@ -130,9 +175,11 @@ class Chain:
 
         Raises:
             LedgerError: If the survivors are frozen, the hypothesis is
-                unregistered or already tested, the evidence is invalid, the
-                replayed level, decision or wealth differs from the stored
-                one, the e-value is not the calibrated p-value, or the
+                unregistered or already tested, the result does not name the
+                freeze hash of its registration (its evidence was opened
+                before, or apart from, its freeze), the evidence is invalid,
+                the replayed level, decision or wealth differs from the
+                stored one, the e-value is not the calibrated p-value, or the
                 decision is invalid.
         """
         self.guard()
@@ -146,6 +193,12 @@ class Chain:
         if hypothesis_id in self.results:
             raise records.LedgerError(
                 f"hypothesis {hypothesis_id} was already tested"
+            )
+        if body.get("frozen") != self.freezes[hypothesis_id]:
+            raise records.LedgerError(
+                f"the evidence of {hypothesis_id} was opened before its "
+                "freeze: the result does not name the hash its registration "
+                "froze"
             )
         evidence = body["evidence"]
         try:
@@ -321,7 +374,7 @@ class Replay(Chain):
             LedgerError: If the survivors are not frozen, the row names
                 different survivors, or (when claims are registered) its
                 ``claims`` mapping does not name exactly the registered
-                claims.
+                claims, each with the hash it was frozen with.
         """
         if self.remaining is None:
             raise records.LedgerError("confirmation needs frozen survivors")
@@ -336,7 +389,66 @@ class Replay(Chain):
                     "the confirmation must state the outcome of every "
                     "registered claim"
                 )
+            for claim_id, known in self.claims.items():
+                entry = recorded[claim_id]
+                if (
+                    not isinstance(entry, Mapping)
+                    or entry.get("sha256") != known["sha256"]
+                ):
+                    raise records.LedgerError(
+                        f"the evidence of claim {claim_id!r} was opened "
+                        "against a registration other than its freeze"
+                    )
         self.confirmation = dict(body)
+
+    def observe(self, body: Mapping[str, Any]) -> None:
+        """Stores which data a set of candidates has seen.
+
+        Args:
+            body: The `exposure` row's content: the split label, the data
+                fingerprints and the candidates (`records.EVERY` for every
+                candidate of the run).
+
+        Raises:
+            LedgerError: If the split is blank, no fingerprint is given or a
+                named candidate is neither a hypothesis nor a claim.
+        """
+        split = scmle.contracts.evidence.require(str(body["split"]), "split")
+        prints = [str(p) for p in body["fingerprints"]]
+        if not prints:
+            raise records.LedgerError("an exposure names at least one print")
+        candidates = body["candidates"]
+        if candidates != records.EVERY:
+            unknown = [
+                c
+                for c in candidates
+                if c not in self.hypotheses and c not in self.claims
+            ]
+            if unknown:
+                raise records.LedgerError(
+                    f"exposure names unknown candidates {unknown}"
+                )
+            candidates = [str(c) for c in candidates]
+        self.exposures.append(
+            {"split": split, "fingerprints": prints, "candidates": candidates}
+        )
+
+    def decline(self, body: Mapping[str, Any]) -> None:
+        """Stores a refused opening; it may follow the confirmation.
+
+        Args:
+            body: The `refusal` row's content: the split and the reason.
+        """
+        self.refusals.append(
+            {
+                "split": scmle.contracts.evidence.require(
+                    str(body["split"]), "split"
+                ),
+                "reason": scmle.contracts.evidence.require(
+                    str(body["reason"]), "reason"
+                ),
+            }
+        )
 
     def commit(self, kind: str, body: dict[str, Any]) -> dict[str, Any]:
         """Chains a new row, ingests it and persists it.
@@ -347,7 +459,9 @@ class Replay(Chain):
 
         Returns:
             The stored row, with its sequence number, previous hash and own
-            hash.
+            hash. The new head is then recorded by the anchor, if any, after
+            the row is on disk (so an interrupted write leaves the file one
+            row ahead of its anchor, never behind).
 
         Raises:
             LedgerError: If `ingest` refuses the row; nothing is then written
@@ -365,6 +479,8 @@ class Replay(Chain):
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open("a", encoding="utf-8", newline="\n") as handle:
                 handle.write(json.dumps(row, sort_keys=True) + "\n")
+        if self.anchor is not None:
+            self.anchor.write(self)
         return row
 
     def ingest(self, row: Mapping[str, Any]) -> None:
@@ -375,8 +491,8 @@ class Replay(Chain):
 
         Raises:
             LedgerError: On a broken link, wrong order or replay mismatch, an
-                unknown row kind, a row after the confirmation, or a row
-                whose body is malformed.
+                unknown row kind, a row other than a refusal after the
+                confirmation, or a row whose body is malformed.
         """
         if set(row) != {"seq", "kind", "body", "prev", "hash"}:
             raise records.LedgerError(
@@ -396,7 +512,7 @@ class Replay(Chain):
             raise records.LedgerError("the first ledger row must be 'open'")
         if self.rows and kind == records.OPEN:
             raise records.LedgerError("a ledger has exactly one 'open' row")
-        if self.confirmation is not None:
+        if self.confirmation is not None and kind != records.REFUSAL:
             raise records.LedgerError("no row may follow the confirmation")
         handlers: dict[str, Callable[[Mapping[str, Any]], None]] = {
             records.OPEN: self.apply,
@@ -407,6 +523,8 @@ class Replay(Chain):
             records.CLAIM: self.lodge,
             records.SURVIVORS: self.survive,
             records.CONFIRMATION: self.conclude,
+            records.EXPOSURE: self.observe,
+            records.REFUSAL: self.decline,
         }
         if kind not in handlers:
             raise records.LedgerError(f"unknown ledger row kind {kind!r}")

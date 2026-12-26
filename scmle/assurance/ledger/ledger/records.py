@@ -15,7 +15,12 @@ from scmle.contracts import signing
 import scmle.contracts.evidence
 
 GENESIS = "0" * 64
-LEDGER_VERSION = 1
+# Version 2 binds every result to the freeze hash of its registration and
+# adds the `exposure` and `refusal` rows. A version 1 ledger (the committed
+# trails) still loads and replays, but its rows carry no freeze hash, so it
+# cannot show that evidence opened after the freeze.
+LEDGER_VERSION = 2
+READABLE = (1, LEDGER_VERSION)
 FILE_NAME = "hypothesis_ledger.jsonl"
 REJECT = "reject"
 RETAIN = "retain"
@@ -28,6 +33,11 @@ DIAGNOSTIC = "diagnostic"
 CLAIM = "claim"
 SURVIVORS = "survivors"
 CONFIRMATION = "confirmation"
+EXPOSURE = "exposure"
+REFUSAL = "refusal"
+# The candidate set an exposure row names when every candidate of the run has
+# seen the data (the exploration set, from which all of them were chosen).
+EVERY = "*"
 
 
 class LedgerError(errors.ArtifactError):
@@ -156,6 +166,21 @@ class Test:
             column=column,
             digests=Digests(code=bivariate.fingerprint(statistic)),
         )
+
+    def freeze(self) -> str:
+        """Hashes the frozen candidate and its test.
+
+        The register row stores this hash before any evidence is computed,
+        and the result row must name it (`chain.Chain.replay`), so a result
+        computed for another specification, or before the registration, is
+        refused (Guo, arXiv:2610.01751, freezes each candidate and its test
+        before its evidence opens).
+
+        Returns:
+            The digest of the candidate (`column`) and the full
+            specification at the current schema version.
+        """
+        return digest({"candidate": self.column, "test": self.to_dict()})
 
     def to_dict(self) -> dict[str, Any]:
         """Builds the JSON-ready record at the current schema version.

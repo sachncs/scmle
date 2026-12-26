@@ -3,7 +3,9 @@
 This is the single entry point the pipeline calls. It takes exploration data
 and, separately, the sealed confirmation set as an argument:
 
-1. open the ledger (a new file or the run's existing one);
+1. open the ledger (a new file or the run's existing one), anchored outside
+   the run directory when a registry is given, and record that every
+   candidate of the run has seen `X`;
 2. explore: one registered hypothesis per usable feature, tested under the
    online rule on `X`;
 3. negative control: re-run the whole exploration `B` times with the target
@@ -197,6 +199,7 @@ def govern(
     | None = None,
     claim_runner: confirm.Docket | None = None,
     reuse: thresholdout.Session | None = None,
+    registry: str | Path | None = None,
 ) -> Governance:
     """Explores `X` under the ledger, runs the control and confirms on `C`.
 
@@ -225,6 +228,9 @@ def govern(
             same opening of `C` (see `confirm.confirm`).
         reuse: Reuse session answered on the same opening of `C`; required
             by, and only allowed with, the `thresholdout` policy.
+        registry: Folder outside the run directory that anchors the ledger
+            head (`scout`) and records spent confirmation sets (`finalise`),
+            or None.
 
     Returns:
         The governed run; artifacts are written when `run_dir` is given.
@@ -246,6 +252,7 @@ def govern(
         policy=policy,
         diagnostics=diagnostics,
         second_stage=second_stage,
+        registry=registry,
     )
     return finalise(
         explored,
@@ -253,6 +260,7 @@ def govern(
         confirmation_rule=confirmation_rule,
         policy=policy,
         claim_runner=claim_runner,
+        registry=registry,
         reuse=reuse,
     )
 
@@ -266,8 +274,14 @@ def survey(
     features: pandas.DataFrame,
     codes: pandas.Series,
     strata: numpy.ndarray | None,
+    data: str,
+    registry: str | Path | None = None,
 ) -> tuple[scmle.assurance.ledger.ledger.Ledger, controls.Control]:
     """Opens the ledger, then runs the exploration and its negative control.
+
+    The ledger records, before anything is tested, that every candidate of
+    the run has seen `X` (``exposure``), so promotion evidence can never
+    come from these rows.
 
     Args:
         charter: The governing `Charter`.
@@ -279,13 +293,19 @@ def survey(
         features: Exploration features.
         codes: The target, coded as numbers.
         strata: Permutation labels for the permuted-target control.
+        data: Fingerprint of the exploration rows (`usage.fingerprint`).
+        registry: Folder outside the run directory that anchors the ledger
+            head (`ledger.Anchor`), or None to rely on the file alone.
 
     Returns:
         The ledger, holding the diagnostics, the results and the control,
         and the negative control.
 
     Raises:
-        LedgerError: If the ledger holds no online rule configuration.
+        LedgerError: If the ledger holds no online rule configuration, or
+            does not pass through its anchored head (a truncated ledger or
+            a new run directory for a charter and data that already spent
+            wealth).
     """
     if run_dir is None:
         ledger = scmle.assurance.ledger.ledger.Ledger.create(
@@ -298,9 +318,18 @@ def survey(
             seed=charter.seed,
         )
     else:
-        ledger = scmle.assurance.ledger.ledger.Ledger.open(
-            run_dir, charter, rule=rule
+        anchor = (
+            None
+            if registry is None
+            else scmle.assurance.ledger.ledger.Anchor.place(
+                registry, run_dir, charter.digest, data
+            )
         )
+        ledger = scmle.assurance.ledger.ledger.Ledger.open(
+            run_dir, charter, rule=rule, anchor=anchor
+        )
+    if ledger.confirmation is None:
+        ledger.expose("X", (data,))
     if diagnostics and not ledger.diagnostics:
         for source_name, found in diagnostics:
             ledger.inspect(found, source_name)
@@ -367,6 +396,7 @@ def scout(
         [Sequence[scmle.assurance.ledger.ledger.Hypothesis]], confirm.Withdrawal
     ]
     | None = None,
+    registry: str | Path | None = None,
 ) -> Explored:
     """Runs the part of `govern` that precedes the opening of `C`.
 
@@ -391,6 +421,10 @@ def scout(
             are skipped when the ledger already holds diagnostics).
         second_stage: Pre-registered withdrawal rule that receives the
             survivors and computes its answer from `X` alone, or None.
+        registry: Folder outside the run directory that anchors the ledger
+            head, keyed by the charter and the data, or None. With it, a
+            truncated ledger or a new run directory does not restore the
+            exploration wealth: the run is refused (`ledger.Anchor`).
 
     Returns:
         The exploration state: the ledger with its results and negative
@@ -399,9 +433,9 @@ def scout(
         needs to open `C`.
 
     Raises:
-        LedgerError: If the ledger holds no online rule configuration. An
-            unavailable `policy` is refused by `confirm.enforce` with a
-            `ConfigError`.
+        LedgerError: If the ledger holds no online rule configuration or
+            does not pass through its anchored head. An unavailable
+            `policy` is refused by `confirm.enforce` with a `ConfigError`.
     """
     confirm.enforce(policy)
     kind = explore.classify(target, classification)
@@ -412,8 +446,18 @@ def scout(
         else None
     )
     plan = explore.hypothesize(features, kind, exclude)
+    data = usage.fingerprint(features, target)
     ledger, control = survey(
-        charter, run_dir, rule, diagnostics, plan, features, codes, strata
+        charter,
+        run_dir,
+        rule,
+        diagnostics,
+        plan,
+        features,
+        codes,
+        strata,
+        data,
+        registry,
     )
     return Explored(
         ledger=ledger,
@@ -425,7 +469,7 @@ def scout(
         classification=classification,
         classes=classes,
         directory=run_dir,
-        data=None if run_dir is None else usage.fingerprint(features, target),
+        data=None if run_dir is None else data,
     )
 
 
@@ -460,10 +504,11 @@ def finalise(
         The governed run. When the exploration has a run directory, the
         claims file and the negative control record are written there after
         the confirmation returns; a second confirmation raises
-        `LeakageError` and writes nothing, and so does a confirmation of
+        `LeakageError` and writes no file, and so does a confirmation of
         a set another run recorded in `registry` already spent under the
-        same charter on the same data (`usage`). A withdrawal that is not
-        accounted is not passed to the confirmation.
+        same charter on the same data (`usage`); either refusal is logged
+        and recorded in the ledger as a ``refusal`` row. A withdrawal that
+        is not accounted is not passed to the confirmation.
     """
     charter = explored.charter
     classification = explored.classification
@@ -555,8 +600,13 @@ def replication(
     Thresholdout keeps each answer within its tolerance of the population
     agreement with probability at least ``1 - confidence`` (see
     `thresholdout`); a train answer says the agreement found on `X` holds on
-    `C`, a holdout answer that it does not. The analyst stops at the
-    session's query limit or its overfitting budget.
+    `C`, a holdout answer that it does not. The analyst asks every
+    survivor column; the gate, not the analyst, enforces the session's query
+    limit and overfitting budget, which the charter may set
+    (``budget.reuse``, `budget.Reuse`; the `thresholdout` defaults
+    otherwise). A query past either is refused by the gate and the
+    transcript records the session as `exhausted` with the gate's message
+    (C1 ``confirm.reuse_exhausted``).
 
     Args:
         explored: The state returned by `scout`; gives the survivors, the
@@ -600,12 +650,12 @@ def replication(
 
     def analyst(guard: thresholdout.Thresholdout) -> dict[str, Any]:
         found: dict[str, Any] = {}
-        for column in columns[: guard.terms.queries]:
-            if guard.left == 0:
-                break
+        for column in columns:
             answer = guard.query(agreement(column))
             found[column] = {"agreement": answer.value, "origin": answer.origin}
         return found
+
+    limits = explored.charter.budget.reuse
 
     journal = (
         None
@@ -615,6 +665,8 @@ def replication(
     return thresholdout.Session(
         (features, target),
         analyst,
+        queries=thresholdout.QUERIES if limits is None else limits.queries,
+        budget=thresholdout.BUDGET if limits is None else limits.budget,
         seed=explored.charter.seed,
         journal=journal,
     )

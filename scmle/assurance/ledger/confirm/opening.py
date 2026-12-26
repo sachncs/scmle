@@ -7,6 +7,14 @@ where the rows of `C` answer the session's adaptive queries through
 Thresholdout (Dwork et al. 2015) within its derived tolerance and budget.
 The transcript is attached to the confirmation row. The family's own test is
 not repeated: a crash while testing it still leaves its claims unverified.
+
+Refusals. A second opening of `C` (the ledger already holds its
+confirmation, or another run spent the set), and evidence from rows a frozen
+candidate has already seen (`Ledger.unseen`: checked on the split label and
+row ids before `C` opens and on the opened rows' content before any evidence
+is computed), are refused with a `LeakageError`; each refusal is logged,
+written to the custody log as ``denied`` and recorded in the ledger as a
+``refusal`` row.
 """
 
 from collections.abc import Callable
@@ -234,8 +242,10 @@ def confirm(
     Raises:
         LeakageError: If the confirmation was already performed, in this run
             or, by `register`, in another run of the same charter on the same
-            data. The attempt
-            is written to the custody log. A `LeakageError` from opening the
+            data, or a frozen candidate has seen the rows of `C`
+            (`Ledger.unseen`).
+            The attempt is written to the custody log and recorded in the
+            ledger as a refusal. A `LeakageError` from opening the
             set is also propagated. A `LedgerError` from registering claims,
             freezing the survivors or building the withdrawal accounting
             (a withdrawn id that is not a survivor) is not caught either.
@@ -245,9 +255,9 @@ def confirm(
         claim_runner = records.merge(claim_runner, reuse.docket())
     if ledger.confirmation is not None:
         deny(custody_log or (source.log if source is not None else None))
-        raise errors.LeakageError(
-            "the confirmation set was already used for the confirmation"
-        )
+        reason = "the confirmation set was already used for the confirmation"
+        ledger.refuse("C", reason)
+        raise errors.LeakageError(reason)
     record = enter(ledger, withdrawal, claim_runner)
     blocked = screen(ledger, source, record, require_control)
     terms = records.Terms(rule, alpha_confirm, encode, record, claim_runner)
@@ -257,6 +267,7 @@ def confirm(
     spent = None if register is None else register.record()
     if spent is not None:
         deny(log)
+        ledger.refuse("C", spent)
         raise errors.LeakageError(spent)
     return unseal(ledger, source, log, blocked, terms, policy)
 
@@ -465,9 +476,16 @@ def unseal(
         `pipeline_failure` outcome with unverified claims, not an exception.
 
     Raises:
-        LeakageError: If opening the set raises it.
+        LeakageError: If opening the set raises it, or a frozen candidate has
+            seen the rows of `C` (`Ledger.unseen`): before the opening by the
+            row ids, after it by the content, before any evidence is
+            computed.
     """
     registered = () if terms.runner is None else terms.runner.registered
+    ids = sorted(int(i) for i in getattr(source, "ids", ()))
+    ledger.unseen(
+        "C", (scmle.assurance.ledger.ledger.digest({"ids": ids}),), log
+    )
     claims_hash = preregister(
         log, ledger, ledger.freeze(), terms.rule, terms.record, registered
     )
@@ -488,6 +506,7 @@ def unseal(
         # reason
         crashed = crash(ledger, "opening C", failure, policy)
         return halt(ledger, crashed, terms, log)
+    ledger.unseen("C", (usage.fingerprint(*rows),), log)
     ran = evaluate(terms.runner, rows, log)
     if blocked is not None:
         outcome, reason, held = blocked

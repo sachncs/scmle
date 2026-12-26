@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from fractions import Fraction
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -12,9 +13,12 @@ from scmle.assurance.ledger import bivariate
 from scmle.assurance.ledger import online_fdr
 from scmle.assurance.ledger.ledger import chain
 from scmle.assurance.ledger.ledger import records
-import scmle.assurance.ledger.online_fdr
+import scmle.assurance.ledger.ledger.anchor
+from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.runtime import randomness
+
+logger = logging.getLogger(__name__)
 
 
 class Journal(chain.Replay):
@@ -22,6 +26,9 @@ class Journal(chain.Replay):
 
     def register(self, spec: records.Test) -> records.Hypothesis:
         """Registers a hypothesis before any data is touched.
+
+        The register row stores the freeze hash of the candidate and its
+        test (`Test.freeze`); its result must name that hash.
 
         Args:
             spec: The specification of the hypothesis.
@@ -40,7 +47,11 @@ class Journal(chain.Replay):
         hypothesis_id = f"h{len(self.hypotheses) + 1:06d}"
         self.commit(
             records.REGISTER,
-            {"hypothesis_id": hypothesis_id, "spec": spec.to_dict()},
+            {
+                "hypothesis_id": hypothesis_id,
+                "spec": spec.to_dict(),
+                "frozen": spec.freeze(),
+            },
         )
         return self.hypotheses[hypothesis_id]
 
@@ -226,6 +237,7 @@ class Journal(chain.Replay):
             records.RESULT,
             {
                 "hypothesis_id": hypothesis.identifier,
+                "frozen": self.freezes[hypothesis.identifier],
                 "check": None if check is None else check.to_dict(),
                 "evidence": {"p": p, "e": step.e_value},
                 "e_value": step.e_value,
@@ -377,10 +389,18 @@ class Ledger(Journal):
         cls,
         run_dir: str | Path,
         charter: Any,
-        rule: str = scmle.assurance.ledger.online_fdr.ELOND,
+        rule: str = online_fdr.ELOND,
         horizon: int | None = None,
+        anchor: "scmle.assurance.ledger.ledger.anchor.Anchor | None" = None,
     ) -> "Ledger":
         """Opens the run's ledger, creating it on first use.
+
+        With an `anchor` (the head kept outside the run directory, see
+        `anchor`), the chain read from the run directory must pass through
+        the anchored head: a truncated or deleted ledger, or a new run
+        directory for a charter and data that already spent wealth, is
+        refused and logged instead of starting again with the full
+        exploration wealth. Every later row re-anchors the head.
 
         Args:
             run_dir: Run directory; the file is `hypothesis_ledger.jsonl`.
@@ -391,6 +411,8 @@ class Ledger(Journal):
             rule: `e-lond` (default, arbitrary dependence), `lord++` or
                 `saffron` (independence only).
             horizon: Discount horizon (None for ``1 / (j (j + 1))``).
+            anchor: Where the head is kept outside the run directory, or
+                None to rely on the file alone.
 
         Returns:
             The existing ledger loaded from the run directory, or a new one
@@ -399,7 +421,8 @@ class Ledger(Journal):
         Raises:
             LedgerError: If an existing ledger belongs to another charter or
                 was created with a different rule configuration (rule, level,
-                horizon or other parameters), or fails to load (see `load`).
+                horizon or other parameters), fails to load (see `load`), or
+                does not pass through the anchored head (`Anchor.verify`).
                 An unknown `rule` or invalid `horizon` is refused with a
                 `ValueError` by `online_fdr.Settings`.
         """
@@ -420,15 +443,21 @@ class Ledger(Journal):
                 raise records.LedgerError(
                     "ledger was created with a different rule"
                 )
-            return ledger
-        directory.mkdir(parents=True, exist_ok=True)
-        return cls.create(
-            path,
-            charter_hash=charter.digest,
-            config=config,
-            alpha_confirm=charter.budget.confirmation.alpha,
-            seed=charter.seed,
-        )
+        else:
+            if anchor is not None:
+                anchor.verify(cls(None))
+            directory.mkdir(parents=True, exist_ok=True)
+            ledger = cls.create(
+                path,
+                charter_hash=charter.digest,
+                config=config,
+                alpha_confirm=charter.budget.confirmation.alpha,
+                seed=charter.seed,
+            )
+        if anchor is not None:
+            anchor.verify(ledger)
+            ledger.anchor = anchor
+        return ledger
 
     def negatives(self, summary: Mapping[str, Any]) -> None:
         """Logs the negative-control summary; call before `freeze`.
@@ -440,6 +469,112 @@ class Ledger(Journal):
             records.CONTROL,
             {**summary, "sha256": records.digest(dict(summary))},
         )
+
+    def expose(
+        self,
+        split: str,
+        fingerprints: tuple[str, ...],
+        candidates: tuple[str, ...] | None = None,
+    ) -> None:
+        """Records that candidates have seen a split of the data.
+
+        Recording the same exposure again writes nothing, so a resumed run
+        does not repeat it.
+
+        Args:
+            split: Label of the split (``X`` for exploration).
+            fingerprints: Fingerprints identifying the rows (a content
+                fingerprint, a digest of the row ids).
+            candidates: Hypothesis or claim ids that saw the rows, or None
+                for every candidate of the run, present and future (all of
+                them are chosen with the exploration set in view).
+        """
+        body = {
+            "split": split,
+            "fingerprints": list(fingerprints),
+            "candidates": (
+                records.EVERY if candidates is None else list(candidates)
+            ),
+        }
+        if body in self.exposures:
+            return
+        self.commit(records.EXPOSURE, body)
+
+    def seen(self, split: str, fingerprints: tuple[str, ...]) -> list[str]:
+        """Lists the frozen candidates that have seen the given data.
+
+        The frozen candidates are the survivors and the registered claims;
+        a candidate has seen the data when an exposure names it (or every
+        candidate) and carries the split label or one of the fingerprints.
+
+        Args:
+            split: Label of the split about to give evidence.
+            fingerprints: Fingerprints of its rows.
+
+        Returns:
+            The ids of the candidates that saw the data (``*`` for every
+            candidate), in ledger order and without repeats.
+        """
+        wanted = set(fingerprints)
+        frozen = set(self.remaining.hypotheses if self.remaining else ())
+        frozen |= set(self.claims)
+        found: dict[str, None] = {}
+        for exposure in self.exposures:
+            if exposure["split"] != split and not wanted & set(
+                exposure["fingerprints"]
+            ):
+                continue
+            named = exposure["candidates"]
+            if named == records.EVERY:
+                found[records.EVERY] = None
+            else:
+                found.update(dict.fromkeys(c for c in named if c in frozen))
+        return list(found)
+
+    def unseen(
+        self, split: str, fingerprints: tuple[str, ...], log: Any = None
+    ) -> None:
+        """Requires that no frozen candidate has seen the evidence data.
+
+        Promotion evidence may come only from data the frozen candidates
+        have not seen (an e-value or p-value computed on seen data is not
+        valid under its null). A refusal is logged, written to `log` and
+        recorded in the ledger (`refuse`).
+
+        Args:
+            split: Label of the split about to give evidence.
+            fingerprints: Fingerprints of its rows.
+            log: The custody log that receives a ``denied`` event, or None.
+
+        Raises:
+            LeakageError: If a frozen candidate has seen the data.
+        """
+        exposed = self.seen(split, fingerprints)
+        if not exposed:
+            return
+        reason = (
+            f"promotion evidence from {split} refused: the frozen "
+            f"candidates {exposed} have already seen these rows"
+        )
+        self.refuse(split, reason, log)
+        raise errors.LeakageError(reason)
+
+    def refuse(self, split: str, reason: str, log: Any = None) -> None:
+        """Logs and records a refused opening of a split.
+
+        The refusal row may follow the confirmation, so a second opening of
+        the confirmation set is recorded in the same chain.
+
+        Args:
+            split: Label of the split whose opening was refused.
+            reason: Why it was refused.
+            log: The custody log that receives a ``denied`` event (actor
+                ``ledger``), or None.
+        """
+        logger.warning("refused opening %s: %s", split, reason)
+        if log is not None:
+            log.append(split, "denied", "ledger", {"reason": reason})
+        self.commit(records.REFUSAL, {"split": split, "reason": reason})
 
     def inspect(self, check: qualification.Check, source: str) -> None:
         """Logs a detector check run on `X`; call before `freeze`.

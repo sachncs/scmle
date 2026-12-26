@@ -195,6 +195,63 @@ class Tolerance:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class Reuse:
+    """How far the reuse session may query the confirmation set.
+
+    Under the `thresholdout` failure policy the charter run asks one
+    agreement query per survivor column on the single opening of `C`
+    (`governed.replication`). These limits fix, before exploration, how many
+    answers Thresholdout gives and how many of them may come from the
+    holdout; a query past either is refused by the gate and the transcript
+    records the session as exhausted. The tolerance of each answer follows
+    from them (`thresholdout.Terms`): fewer queries and a smaller budget
+    mean fewer possible transcripts and so a tighter bound for the same
+    holdout.
+
+    Attributes:
+        queries: Largest number of answers, at least 1.
+        budget: Largest number of holdout (overfitting) answers, from 1 to
+            `queries`.
+    """
+
+    queries: int
+    budget: int
+
+    def __post_init__(self) -> None:
+        """Validates the limits.
+
+        Raises:
+            ValueError: If `queries` or `budget` is not an integer of at
+                least 1, or `budget` exceeds `queries`.
+        """
+        qualification.count(self.queries, "queries", minimum=1)
+        qualification.count(self.budget, "budget", minimum=1)
+        if self.budget > self.queries:
+            raise errors.InputError("budget must not exceed queries")
+
+    def encode(self) -> dict[str, Any]:
+        """Builds the JSON-ready record.
+
+        Returns:
+            A mapping of the two limits.
+        """
+        return dataclasses.asdict(self)
+
+    @classmethod
+    def decode(cls, record: Mapping[str, Any]) -> Self:
+        """Rebuilds the limits, rejecting unknown or missing fields.
+
+        Args:
+            record: A mapping holding exactly `queries` and `budget`.
+
+        Returns:
+            The limits. An unknown or missing field, or a value the
+            constructor refuses, raises a `ValueError`.
+        """
+        return cls(**qualification.require(cls, record))
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class Alpha:
     """Everything a run may spend, fixed in the charter.
 
@@ -203,6 +260,10 @@ class Alpha:
         exploration: Alpha-wealth for the exploration phase.
         permutations: Permutations `B` for negative controls (at least 20).
         tolerances: Certificate thresholds per detector.
+        reuse: Limits of the reuse session on `C` under the `thresholdout`
+            failure policy, or None for the `thresholdout` defaults. It is
+            serialised only when set, so a budget without it keeps its
+            record and the charter its hash.
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
@@ -219,12 +280,14 @@ class Alpha:
     exploration: Exploration
     permutations: int
     tolerances: tuple[Tolerance, ...]
+    reuse: Reuse | None = None
 
     def __post_init__(self) -> None:
         """Validates the budget.
 
         Raises:
-            ValueError: If a detector appears twice among the tolerances.
+            ValueError: If a detector appears twice among the tolerances, or
+                `reuse` is neither None nor a `Reuse`.
                 A `permutations` below the minimum or not an integer, or
                 tolerances that are not a tuple, are refused by the
                 `qualification` checks with a `ValueError`.
@@ -236,6 +299,8 @@ class Alpha:
         names = [t.detector for t in self.tolerances]
         if len(set(names)) != len(names):
             raise errors.InputError("duplicate detector in tolerances")
+        if self.reuse is not None and not isinstance(self.reuse, Reuse):
+            raise errors.InputError("reuse must be a Reuse")
 
     @classmethod
     def create(
@@ -244,6 +309,7 @@ class Alpha:
         wealth_exploration: Number,
         permutations: int = MIN_PERMUTATIONS,
         tolerances: tuple[Tolerance, ...] = (),
+        reuse: Reuse | None = None,
     ) -> Self:
         """Builds a fresh budget from plain numbers.
 
@@ -252,6 +318,7 @@ class Alpha:
             wealth_exploration: Initial exploration wealth, in [0, 1].
             permutations: Negative-control permutations.
             tolerances: Certificate thresholds per detector.
+            reuse: Limits of the reuse session on `C`, or None.
 
         Returns:
             A budget whose exploration wealth equals its initial wealth.
@@ -268,6 +335,7 @@ class Alpha:
             exploration=Exploration(initial=wealth, wealth=wealth),
             permutations=permutations,
             tolerances=tuple(tolerances),
+            reuse=reuse,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -275,9 +343,9 @@ class Alpha:
 
         Returns:
             A nested mapping in which fractions are written as ``"p/q"``
-            strings.
+            strings; `reuse` appears only when set.
         """
-        return {
+        record: dict[str, Any] = {
             "confirmation": {"alpha_confirm": str(self.confirmation.alpha)},
             "exploration": {
                 "initial": str(self.exploration.initial),
@@ -286,22 +354,26 @@ class Alpha:
             "permutations": self.permutations,
             "tolerances": [t.to_dict() for t in self.tolerances],
         }
+        if self.reuse is not None:
+            record["reuse"] = self.reuse.encode()
+        return record
 
     @classmethod
     def from_dict(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a budget exactly, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping as written by `to_dict`.
+            record: A mapping as written by `to_dict`; `reuse` may be
+                absent.
 
         Returns:
             The budget described by the record.
 
         Raises:
-            ValueError: If the record or its confirmation or exploration
-                part has unexpected or missing fields.
+            ValueError: If the record or its confirmation, exploration or
+                reuse part has unexpected or missing fields.
         """
-        record = qualification.require(cls, record)
+        record = qualification.require(cls, {"reuse": None, **record})
         confirmation = record["confirmation"]
         exploration = record["exploration"]
         names = {"alpha_confirm"}
@@ -320,6 +392,11 @@ class Alpha:
             permutations=record["permutations"],
             tolerances=tuple(
                 Tolerance.from_dict(item) for item in record["tolerances"]
+            ),
+            reuse=(
+                None
+                if record["reuse"] is None
+                else Reuse.decode(record["reuse"])
             ),
         )
 
