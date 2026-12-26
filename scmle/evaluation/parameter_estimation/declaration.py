@@ -19,6 +19,7 @@ EstimatorKind = Literal[
     "ipw_ate",
     "aipw_ate",
     "continuous_ipw_ate",
+    "continuous_aipw_ate",
     "hierarchical_linear",
 ]
 
@@ -64,8 +65,11 @@ DEFAULT_REML_VARIANCE_BOUNDS = (1e-12, 1e12)
 COVARIANCE_CONDITION_THRESHOLD = 1e12
 
 
+CONTINUOUS_ESTIMATORS = frozenset({"continuous_ipw_ate", "continuous_aipw_ate"})
+
+
 CAUSAL_ESTIMATORS = frozenset(
-    {"bayesian_ate", "ipw_ate", "aipw_ate", "continuous_ipw_ate"}
+    {"bayesian_ate", "ipw_ate", "aipw_ate", *CONTINUOUS_ESTIMATORS}
 )
 
 

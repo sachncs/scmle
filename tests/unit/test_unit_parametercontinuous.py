@@ -48,7 +48,7 @@ def test_the_capability_texts_are_fixed():
     assert continuous.LIMITS[0] == "positivity is diagnosed but not proven"
     assert len(continuous.LIMITS) == 5
     assert (
-        "weights without a finite fourth moment are refused"
+        "weights without a finite conditional fourth moment are refused"
         in continuous.LIMITS
     )
 

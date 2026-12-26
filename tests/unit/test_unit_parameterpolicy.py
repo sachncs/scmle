@@ -62,7 +62,12 @@ def test_the_declaration_constants_are_fixed():
         "ipw_ate",
         "aipw_ate",
         "continuous_ipw_ate",
+        "continuous_aipw_ate",
     } == declaration.CAUSAL_ESTIMATORS
+    assert {
+        "continuous_ipw_ate",
+        "continuous_aipw_ate",
+    } == declaration.CONTINUOUS_ESTIMATORS
     assert {"ipw_ate", "aipw_ate"} == declaration.PROPENSITY_ESTIMATORS
     assert declaration.SCALE_FLOOR == 1e-12
     assert declaration.CLIP_TOLERANCE == 1e-12

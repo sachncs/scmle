@@ -11,10 +11,13 @@ residual variance) and the weighted dose-response regression, so the
 estimated generalized propensity score is propagated.
 
 Tails. For a Gaussian treatment model with marginal variance `tau^2` and
-conditional variance `sigma^2`, the stabilised weight's k-th moment is
-finite only when ``tau^2 / sigma^2 < k / (k - 1)`` (`TAIL`). A sandwich
-variance needs the fourth moment, so a fit whose estimated ratio reaches
-4 / 3 is refused rather than given an interval that cannot be trusted.
+conditional variance `sigma^2`, the stabilised weight's k-th moment given
+the confounders is finite only when ``tau^2 / sigma^2 < k / (k - 1)``, so a
+fit whose estimated ratio reaches `TAIL` = 4 / 3 is refused. That bound is
+necessary, not sufficient: over unbounded confounders the unconditional
+moment needs more (see `TAIL`): with Gaussian confounders an accepted fit
+whose ratio exceeds 16 / 15 has weights without a finite fourth moment, so
+its sandwich is noisy and coverage is an empirical claim.
 """
 
 from collections.abc import Mapping
@@ -43,13 +46,17 @@ from scmle.evaluation.parameter_estimation.report import Fit
 
 logger = logging.getLogger(__name__)
 
-# The largest marginal-over-conditional treatment variance ratio whose
-# stabilised Gaussian density-ratio weights keep a finite fourth moment:
-# E[w^k | x] is an integral of exp(-k (a - m)^2 / (2 tau^2) + (k - 1)
-# (a - mu(x))^2 / (2 sigma^2)), finite iff k / tau^2 > (k - 1) / sigma^2,
-# that is tau^2 / sigma^2 < k / (k - 1); k = 4 gives 4 / 3. The sandwich
-# variance is an average of squared weighted scores, so its own variance,
-# and with it the interval's calibration, needs the fourth moment.
+# The refusal bound on the marginal-over-conditional treatment variance
+# ratio R = tau^2 / sigma^2. E[w^k | x] is an integral of exp(-k (a - m)^2 /
+# (2 tau^2) + (k - 1) (a - mu(x))^2 / (2 sigma^2)), finite iff k / tau^2 >
+# (k - 1) / sigma^2, that is R < k / (k - 1); k = 4 gives 4 / 3, the
+# conditional fourth moment the sandwich's own variance needs. The bound is
+# necessary only. When the confounders are jointly Gaussian with the
+# treatment, the unconditional E[w^k] adds the integral over x, and the
+# quadratic form in (a, x) is positive definite iff R < k^2 / (k^2 - 1):
+# 4 / 3 is then where the second moment ends, the fourth needs R < 16 / 15,
+# and on the C3 world (R = 1.16) moments exist only below order 2.69. A
+# stricter bound would refuse that world; it is left to the evidence.
 TAIL = 4.0 / 3.0
 
 EVIDENCE = (
@@ -60,15 +67,21 @@ EVIDENCE = (
 CAPABILITY_LIMITS = (
     "normal conditional treatment density is required",
     "linear dose-response is required",
-    "weights without a finite fourth moment are refused",
-    ("nonlinear dose-response and continuous-treatment AIPW are unsupported"),
+    "weights without a finite conditional fourth moment are refused",
+    (
+        "nonlinear dose-response is unsupported; continuous_aipw_ate is "
+        "the doubly robust estimator"
+    ),
 )
 LIMITS = (
     "positivity is diagnosed but not proven",
     "normal conditional treatment density is imposed",
     "linear dose-response is imposed",
-    "weights without a finite fourth moment are refused",
-    ("nonlinear dose-response and continuous-treatment AIPW are unsupported"),
+    "weights without a finite conditional fourth moment are refused",
+    (
+        "nonlinear dose-response is unsupported; continuous_aipw_ate is "
+        "the doubly robust estimator"
+    ),
 )
 
 

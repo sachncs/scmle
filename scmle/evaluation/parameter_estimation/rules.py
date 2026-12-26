@@ -6,6 +6,9 @@ from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation.declaration import CAUSAL_ESTIMATORS
 from scmle.evaluation.parameter_estimation.declaration import CausalAssumption
 from scmle.evaluation.parameter_estimation.declaration import (
+    CONTINUOUS_ESTIMATORS,
+)
+from scmle.evaluation.parameter_estimation.declaration import (
     ContinuousTreatmentAssumption,
 )
 from scmle.evaluation.parameter_estimation.declaration import CovarianceKind
@@ -75,12 +78,13 @@ class Rules:
             "ipw_ate",
             "aipw_ate",
             "continuous_ipw_ate",
+            "continuous_aipw_ate",
             "hierarchical_linear",
         ):
             raise errors.InputError(
                 "estimator must be linear, logistic, bayesian_linear, "
-                "bayesian_ate, ipw_ate, aipw_ate, continuous_ipw_ate, or "
-                "hierarchical_linear"
+                "bayesian_ate, ipw_ate, aipw_ate, continuous_ipw_ate, "
+                "continuous_aipw_ate, or hierarchical_linear"
             )
         if self.covariance not in ("iid", "hc3", "clustered"):
             raise errors.InputError("covariance must be iid, hc3, or clustered")
@@ -172,7 +176,7 @@ class Rules:
         ):
             raise errors.InputError(
                 "treatment_position is supported only by bayesian_ate, "
-                "ipw_ate, aipw_ate, or continuous_ipw_ate"
+                "ipw_ate, aipw_ate, continuous_ipw_ate, or continuous_aipw_ate"
             )
         if (
             self.estimator not in PROPENSITY_ESTIMATORS
@@ -187,19 +191,20 @@ class Rules:
                 "ipw_ate, or aipw_ate"
             )
         if (
-            self.estimator != "continuous_ipw_ate"
+            self.estimator not in CONTINUOUS_ESTIMATORS
             and self.continuous_treatment_assumptions
         ):
             raise errors.InputError(
                 "continuous treatment assumptions are supported only by "
-                "continuous_ipw_ate"
+                "continuous_ipw_ate or continuous_aipw_ate"
             )
         if (
-            self.estimator != "continuous_ipw_ate"
+            self.estimator not in CONTINUOUS_ESTIMATORS
             and self.cap != DEFAULT_CONTINUOUS_WEIGHT_CAP
         ):
             raise errors.InputError(
-                "continuous_weight_cap is supported only by continuous_ipw_ate"
+                "continuous_weight_cap is supported only by continuous_ipw_ate "
+                "or continuous_aipw_ate"
             )
         if self.estimator != "aipw_ate" and self.folds != 1:
             raise errors.InputError(

@@ -10,6 +10,9 @@ from scmle.contracts import records
 from scmle.evaluation.parameter_estimation.declaration import CAUSAL_ESTIMATORS
 from scmle.evaluation.parameter_estimation.declaration import CausalAssumption
 from scmle.evaluation.parameter_estimation.declaration import (
+    CONTINUOUS_ESTIMATORS,
+)
+from scmle.evaluation.parameter_estimation.declaration import (
     ContinuousTreatmentAssumption,
 )
 from scmle.evaluation.parameter_estimation.declaration import CovarianceKind
@@ -100,7 +103,7 @@ class Config(Rules):
         causal_assumptions: Declared assumptions for the binary-treatment
             causal estimators.
         continuous_treatment_assumptions: Declared assumptions for
-            ``continuous_ipw_ate``.
+            ``continuous_ipw_ate`` and ``continuous_aipw_ate``.
         cap: Upper cap on the continuous-treatment weights;
             greater than 1.
         hierarchical_assumptions: Declared assumptions for
@@ -254,10 +257,10 @@ class Config(Rules):
             raise errors.InputError(
                 f"{self.estimator} requires treatment_position"
             )
-        if self.estimator == "continuous_ipw_ate":
+        if self.estimator in CONTINUOUS_ESTIMATORS:
             if self.causal_assumptions:
                 raise errors.InputError(
-                    "continuous_ipw_ate requires "
+                    f"{self.estimator} requires "
                     "continuous_treatment_assumptions"
                 )
             if (
@@ -267,7 +270,7 @@ class Config(Rules):
                 != REQUIRED_CONTINUOUS_TREATMENT_ASSUMPTIONS
             ):
                 raise errors.InputError(
-                    "continuous_ipw_ate requires consistency, "
+                    f"{self.estimator} requires consistency, "
                     "conditional_exchangeability, "
                     "continuous_treatment_positivity, "
                     "linear_dose_response, and "
@@ -349,12 +352,12 @@ class Config(Rules):
             "bayesian_ate",
             "ipw_ate",
             "aipw_ate",
-            "continuous_ipw_ate",
+            *CONTINUOUS_ESTIMATORS,
         }:
             values.pop("treatment")
         if self.estimator not in {"bayesian_ate", "ipw_ate", "aipw_ate"}:
             values.pop("causal_assumptions")
-        if self.estimator != "continuous_ipw_ate":
+        if self.estimator not in CONTINUOUS_ESTIMATORS:
             values.pop("continuous_treatment_assumptions")
             values.pop("cap")
         if self.estimator not in {"ipw_ate", "aipw_ate"}:

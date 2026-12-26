@@ -8,6 +8,7 @@ import numpy
 from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation.bayesian import conform
 from scmle.evaluation.parameter_estimation.config import Config
+from scmle.evaluation.parameter_estimation.declaration import CAUSAL_ESTIMATORS
 from scmle.evaluation.parameter_estimation.declaration import Estimand
 from scmle.evaluation.parameter_estimation.declaration import Prior
 from scmle.evaluation.parameter_estimation.inputs import check
@@ -215,7 +216,7 @@ def sample(
     matrix, values, design, coefficients = data
     if not policy.replicates:
         return
-    if policy.estimator in {"ipw_ate", "aipw_ate", "continuous_ipw_ate"}:
+    if policy.estimator in CAUSAL_ESTIMATORS - {"bayesian_ate"}:
         report["sampling"] = causal_bootstrap_sensitivity(
             matrix, values, estimand, policy, coefficients, clusters
         )

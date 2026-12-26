@@ -19,6 +19,9 @@ from scmle.evaluation.parameter_estimation.bayesian import bayes
 from scmle.evaluation.parameter_estimation.causal import balance
 from scmle.evaluation.parameter_estimation.config import Config
 from scmle.evaluation.parameter_estimation.continuous import reweight
+from scmle.evaluation.parameter_estimation.declaration import (
+    CONTINUOUS_ESTIMATORS,
+)
 from scmle.evaluation.parameter_estimation.declaration import Estimand
 from scmle.evaluation.parameter_estimation.declaration import Estimate
 from scmle.evaluation.parameter_estimation.hierarchical import nest
@@ -34,6 +37,7 @@ from scmle.evaluation.parameter_estimation.linear import logistic
 from scmle.evaluation.parameter_estimation.linear import ols
 from scmle.evaluation.parameter_estimation.report import Estimation
 from scmle.evaluation.parameter_estimation.report import Fit
+from scmle.evaluation.parameter_estimation.robust import Robust
 from scmle.evaluation.parameter_estimation.sensitivity import perturb
 
 
@@ -67,8 +71,13 @@ def compute(
         return bayes(matrix, design, values, policy, estimand, names)
     if policy.estimator in {"ipw_ate", "aipw_ate"}:
         return balance(matrix, values, policy, cluster_values)
-    if policy.estimator == "continuous_ipw_ate":
-        return reweight(matrix, values, policy, estimand, cluster_values)
+    if policy.estimator in CONTINUOUS_ESTIMATORS:
+        method = (
+            Robust.fit
+            if policy.estimator == "continuous_aipw_ate"
+            else reweight
+        )
+        return method(matrix, values, policy, estimand, cluster_values)
     return nest(design, values, policy, cluster_values, names)
 
 
@@ -92,7 +101,8 @@ def infer(
         clusters: Optional cluster labels, one per input row. Required for
             clustered covariance and ``hierarchical_linear``; rejected by
             the Bayesian estimators; for ``ipw_ate``, ``aipw_ate`` and
-            ``continuous_ipw_ate`` allowed only with clustered covariance.
+            the continuous-treatment estimators allowed only with clustered
+            covariance.
         shift_reference: Optional feature matrix from the target population,
             with the same columns as `features`, for standardized mean-shift
             diagnostics.

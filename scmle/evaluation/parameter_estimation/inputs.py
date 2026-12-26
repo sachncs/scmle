@@ -57,7 +57,7 @@ def admit(
             "random_slope_position is outside the feature matrix"
         )
     if (
-        policy.estimator in {"ipw_ate", "aipw_ate", "continuous_ipw_ate"}
+        policy.estimator in CAUSAL_ESTIMATORS - {"bayesian_ate"}
         and input_clusters is not None
         and policy.covariance != "clustered"
     ):
@@ -72,6 +72,7 @@ def admit(
         "ipw_ate": "gaussian",
         "aipw_ate": "gaussian",
         "continuous_ipw_ate": "gaussian",
+        "continuous_aipw_ate": "gaussian",
         "hierarchical_linear": "gaussian",
     }[policy.estimator]
     if estimand.likelihood != expected_likelihood:
