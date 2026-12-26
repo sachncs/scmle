@@ -1,0 +1,225 @@
+{
+ "builder": "Builder",
+ "classes": {
+  "backtest": "Backtest",
+  "batch": "Batch",
+  "catalog": "Cataloging",
+  "charter": "Charter",
+  "claims": "Claims",
+  "cluster": "Clustering",
+  "delete": "Deletion",
+  "deploy": "Deployment",
+  "estimate": "Estimation",
+  "export-onnx": "Export",
+  "forget": "Forgetting",
+  "frame": "Frame",
+  "ingest": "Ingest",
+  "loop": "Loop",
+  "operate": "Operation",
+  "package": "Packaging",
+  "plan": "Plan",
+  "predict": "Prediction",
+  "records": "Records",
+  "resume": "Resumption",
+  "retire": "Retirement",
+  "run": "Run",
+  "serve": "Serve",
+  "store": "Storage",
+  "trail": "Trail"
+ },
+ "exits": [
+  0,
+  1,
+  2,
+  64,
+  70
+ ],
+ "extras": {
+  "Builder": "training"
+ },
+ "helps": {
+  "backtest": "compare the forecast families on a series by rolling-origin backtest, or say why the series cannot be backtested",
+  "batch": "score a file with the online serving path, streamed in chunks, and write a manifest with the model version and artifact digest; an interrupted run resumes",
+  "catalog": "catalog a local table or opaque raw bytes",
+  "charter": "create, check or sign an analysis charter",
+  "claims": "list, show or verify the claims and ledger of a charter run",
+  "cluster": "find groups in unlabeled rows and save a bundle that predicts cluster labels",
+  "delete": "delete runs or a project folder, keeping custody records",
+  "deploy": "live checks of a service, the promotion gate, deployment records",
+  "estimate": "estimate a declared parameter with its interval, or say why not",
+  "export-onnx": "export a saved model bundle as ONNX (needs the onnx extra)",
+  "forget": "forget a dataset or a data subject everywhere it was used",
+  "frame": "draft an unsigned charter and the questions only a person can answer",
+  "ingest": "profile a relational source: tables, keys, grain and joins",
+  "loop": "observe batches, step the closed loop, list and answer escalations",
+  "operate": "run the unattended controller on an inbox; grant or revoke authority",
+  "package": "package a saved model bundle as a ready-to-run service folder",
+  "plan": "analyze the data and print the proposed plan",
+  "predict": "predict with a saved model bundle (trusted bundles only)",
+  "records": "upgrade stored records to the current schema version",
+  "resume": "continue a cancelled, failed or crashed run, reusing its trials",
+  "retire": "retire a model bundle or a registered version",
+  "run": "execute the full workflow",
+  "serve": "serve a saved model bundle over HTTP (trusted bundles only); SIGHUP reloads it, SIGTERM drains and stops",
+  "store": "maintain a local object store (adopt objects into a tenant)",
+  "trail": "build, verify or show the business trail of a deployed model"
+ },
+ "missing": {
+  "error": "AttributeError",
+  "message": "module 'scmle.cli' has no attribute 'Nonexistent'"
+ },
+ "names": [
+  "plan",
+  "run",
+  "resume",
+  "estimate",
+  "backtest",
+  "catalog",
+  "predict",
+  "batch",
+  "serve",
+  "export-onnx",
+  "package",
+  "ingest",
+  "charter",
+  "claims",
+  "frame",
+  "loop",
+  "operate",
+  "deploy",
+  "trail",
+  "records",
+  "cluster",
+  "forget",
+  "retire",
+  "delete",
+  "store"
+ ],
+ "registry": [
+  [
+   "plan",
+   "training",
+   "Plan"
+  ],
+  [
+   "run",
+   "training",
+   "Run"
+  ],
+  [
+   "resume",
+   "training",
+   "Resumption"
+  ],
+  [
+   "estimate",
+   "training",
+   "Estimation"
+  ],
+  [
+   "backtest",
+   "training",
+   "Backtest"
+  ],
+  [
+   "catalog",
+   "intake",
+   "Cataloging"
+  ],
+  [
+   "predict",
+   "delivery",
+   "Prediction"
+  ],
+  [
+   "batch",
+   "delivery",
+   "Batch"
+  ],
+  [
+   "serve",
+   "delivery",
+   "Serve"
+  ],
+  [
+   "export-onnx",
+   "delivery",
+   "Export"
+  ],
+  [
+   "package",
+   "delivery",
+   "Packaging"
+  ],
+  [
+   "ingest",
+   "intake",
+   "Ingest"
+  ],
+  [
+   "charter",
+   "intake",
+   "Charter"
+  ],
+  [
+   "claims",
+   "governance",
+   "Claims"
+  ],
+  [
+   "frame",
+   "intake",
+   "Frame"
+  ],
+  [
+   "loop",
+   "governance",
+   "Loop"
+  ],
+  [
+   "operate",
+   "rollout",
+   "Operation"
+  ],
+  [
+   "deploy",
+   "rollout",
+   "Deployment"
+  ],
+  [
+   "trail",
+   "governance",
+   "Trail"
+  ],
+  [
+   "records",
+   "maintenance",
+   "Records"
+  ],
+  [
+   "cluster",
+   "clustering",
+   "Clustering"
+  ],
+  [
+   "forget",
+   "erasure",
+   "Forgetting"
+  ],
+  [
+   "retire",
+   "erasure",
+   "Retirement"
+  ],
+  [
+   "delete",
+   "erasure",
+   "Deletion"
+  ],
+  [
+   "store",
+   "storage",
+   "Storage"
+  ]
+ ]
+}

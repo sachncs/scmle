@@ -1,0 +1,60 @@
+{
+ "disk": "<tmp>",
+ "environment": [
+  "available_extras",
+  "cpu_cores",
+  "disk_gb",
+  "gpu_available",
+  "memory_gb",
+  "network_available"
+ ],
+ "inventory": [
+  "all",
+  "benchmarks",
+  "boosting",
+  "catboost",
+  "deeplearning",
+  "distributed",
+  "documents",
+  "embeddings",
+  "multimodal",
+  "onnx",
+  "optimization",
+  "polars",
+  "sampling",
+  "sota",
+  "spreadsheets",
+  "tabpfn",
+  "tracing",
+  "tracking"
+ ],
+ "keys": [
+  "captured_at",
+  "disk_path",
+  "environment",
+  "observations",
+  "optional_extras",
+  "schema_version"
+ ],
+ "present": [
+  true,
+  false
+ ],
+ "schema": 1,
+ "sources": {
+  "cpu_cores": "os.cpu_count",
+  "disk_gb": "shutil.disk_usage(<tmp>)",
+  "gpu_available": "unknown",
+  "memory_gb": "os.sysconf(SC_PHYS_PAGES)",
+  "network_available": "unknown"
+ },
+ "unknown": [
+  null,
+  null
+ ],
+ "wrong": {
+  "category": "input",
+  "error": "KindError",
+  "message": "environment must be Environment"
+ }
+}

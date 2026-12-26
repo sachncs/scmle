@@ -1,0 +1,83 @@
+{
+ "badstore": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "the process runner needs a Disk the job can open by URI, not object"
+ },
+ "badworkload": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "workload must be module:function and grace not negative"
+ },
+ "command": [
+  true,
+  "-m",
+  "scmle.runners.entrypoint"
+ ],
+ "containercommand": [
+  "docker",
+  "run",
+  "--name",
+  "scmle-container-run-1-1",
+  "--init",
+  "--read-only",
+  "--tmpfs",
+  "/tmp",
+  "--workdir",
+  "/tmp",
+  "--cap-drop",
+  "ALL",
+  "--security-opt",
+  "no-new-privileges",
+  "--user",
+  "1:1",
+  "--cpus",
+  "2",
+  "--memory",
+  "1024m",
+  "--mount",
+  "type=bind,source=<store>,target=/store",
+  "--env",
+  "HOME=/tmp",
+  "--env",
+  "SCMLE_ATTEMPT",
+  "--env",
+  "SCMLE_RUN_ID",
+  "--env",
+  "SCMLE_SPEC_DIGEST",
+  "--env",
+  "SCMLE_STORE_URI",
+  "--env",
+  "SCMLE_TENANT",
+  "--env",
+  "SCMLE_WORKLOAD",
+  "scmle:test",
+  "python",
+  "-m",
+  "scmle.runners.entrypoint"
+ ],
+ "containerenvironment": {
+  "SCMLE_ATTEMPT": "1",
+  "SCMLE_RUN_ID": "run-1",
+  "SCMLE_SPEC_DIGEST": "3a0f8d06571833516321e60d1b84ef15fa41d3a808aab24a31c0cc8fef7a3540",
+  "SCMLE_STORE_URI": "file:///store",
+  "SCMLE_TENANT": "",
+  "SCMLE_WORKLOAD": "scmle.runners.project:project"
+ },
+ "containeruri": "file:///store",
+ "environment": {
+  "SCMLE_ATTEMPT": "2",
+  "SCMLE_RUN_ID": "run-1",
+  "SCMLE_SPEC_DIGEST": "3a0f8d06571833516321e60d1b84ef15fa41d3a808aab24a31c0cc8fef7a3540",
+  "SCMLE_STORE_URI": "file://<store>",
+  "SCMLE_TENANT": "",
+  "SCMLE_WORKLOAD": "scmle.runners.project:project"
+ },
+ "label": "scmle-process-run-1-2",
+ "noimage": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "the container runner needs an image"
+ },
+ "uri": "file://<store>"
+}

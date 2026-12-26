@@ -1,0 +1,21 @@
+{
+ "failure": {
+  "category": "internal",
+  "details": {
+   "failure": {
+    "causes": [],
+    "kind": "ValueError",
+    "message": "expected a nonnegative input, got -1.0",
+    "trace": "Traceback (most recent call last):\n  File \"<repo>/scmle/runtime/limits.py\", line 304, in execute\n    channel.send((True, function(argument)))\n                        ~~~~~~~~^^^^^^^^^^\nValueError: expected a nonnegative input, got -1.0\n"
+   }
+  },
+  "error": "TrialError",
+  "message": "ValueError: expected a nonnegative input, got -1.0"
+ },
+ "guard": null,
+ "guardedinside": true,
+ "guardedmissing": true,
+ "guardedoutside": false,
+ "run": 4.0,
+ "watermark": true
+}

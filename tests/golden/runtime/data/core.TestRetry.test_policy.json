@@ -1,0 +1,71 @@
+{
+ "anchor": {
+  "base_delay_seconds": 0.25,
+  "factor": 3.0,
+  "max_attempts": 5,
+  "max_delay_seconds": 2.0
+ },
+ "default": {
+  "attempts": 3,
+  "delays": {
+   "base": 0.5,
+   "cap": 30.0
+  },
+  "factor": 2.0
+ },
+ "delay": [
+  0.25,
+  0.75,
+  2.0,
+  2.0,
+  2.0
+ ],
+ "delays": [
+  0.25,
+  0.75,
+  2.0,
+  2.0
+ ],
+ "invalid": [
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "max_attempts must be at least 1"
+  },
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "factor must be at least 1"
+  },
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "base_delay_seconds must be finite and >= 0"
+  },
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "max_delay_seconds must be finite and >= 0"
+  }
+ ],
+ "read": {
+  "attempts": 5,
+  "base_delay_seconds": 0.25,
+  "factor": 3.0,
+  "max_delay_seconds": 2.0
+ },
+ "readold": {
+  "attempts": 5,
+  "base_delay_seconds": 0.25,
+  "factor": 3.0,
+  "max_delay_seconds": 2.0
+ },
+ "stored": {
+  "attempts": 5,
+  "delays": {
+   "base": 0.25,
+   "cap": 2.0
+  },
+  "factor": 3.0
+ }
+}

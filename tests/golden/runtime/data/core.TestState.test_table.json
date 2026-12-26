@@ -1,0 +1,74 @@
+{
+ "chain": {
+  "a": [
+   "b",
+   "x"
+  ],
+  "b": [
+   "c",
+   "x"
+  ],
+  "c": [],
+  "x": []
+ },
+ "table": {
+  "BLOCKED": [],
+  "CANCELLED": [],
+  "COMPLETED": [],
+  "CREATED": [
+   "BLOCKED",
+   "CANCELLED",
+   "FAILED",
+   "VALIDATING"
+  ],
+  "FAILED": [],
+  "PACKAGING": [
+   "BLOCKED",
+   "CANCELLED",
+   "COMPLETED",
+   "FAILED"
+  ],
+  "PLANNING": [
+   "BLOCKED",
+   "CANCELLED",
+   "FAILED",
+   "TRAINING"
+  ],
+  "PROFILING": [
+   "BLOCKED",
+   "CANCELLED",
+   "FAILED",
+   "PLANNING"
+  ],
+  "SELECTING": [
+   "BLOCKED",
+   "CANCELLED",
+   "FAILED",
+   "TESTING"
+  ],
+  "TESTING": [
+   "BLOCKED",
+   "CANCELLED",
+   "FAILED",
+   "PACKAGING"
+  ],
+  "TRAINING": [
+   "BLOCKED",
+   "CANCELLED",
+   "FAILED",
+   "SELECTING"
+  ],
+  "VALIDATING": [
+   "BLOCKED",
+   "CANCELLED",
+   "FAILED",
+   "PROFILING"
+  ]
+ },
+ "terminal": [
+  "BLOCKED",
+  "CANCELLED",
+  "COMPLETED",
+  "FAILED"
+ ]
+}

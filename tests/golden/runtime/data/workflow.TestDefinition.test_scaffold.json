@@ -1,0 +1,547 @@
+{
+ "ancestors": [
+  "approve",
+  "evaluate",
+  "ingest",
+  "monitor",
+  "train"
+ ],
+ "anchor": {
+  "cost_budget": null,
+  "group_limits": {},
+  "max_concurrent_runs": 1,
+  "max_parallel": 4,
+  "name": "scmle-pipeline",
+  "schedule": null,
+  "steps": [
+   {
+    "approvers": [],
+    "concurrency_group": null,
+    "cost_budget": null,
+    "depends_on": [],
+    "effect": "automatic",
+    "expires_seconds": 86400.0,
+    "kind": "ingest",
+    "name": "ingest",
+    "parameters": {},
+    "retries": {
+     "base_delay_seconds": 5.0,
+     "factor": 2.0,
+     "max_attempts": 3,
+     "max_delay_seconds": 300.0
+    },
+    "timeout_seconds": 3600.0
+   },
+   {
+    "approvers": [],
+    "concurrency_group": "train",
+    "cost_budget": null,
+    "depends_on": [
+     "ingest"
+    ],
+    "effect": "automatic",
+    "expires_seconds": 86400.0,
+    "kind": "train",
+    "name": "train",
+    "parameters": {},
+    "retries": {
+     "base_delay_seconds": 5.0,
+     "factor": 2.0,
+     "max_attempts": 3,
+     "max_delay_seconds": 300.0
+    },
+    "timeout_seconds": 3600.0
+   },
+   {
+    "approvers": [],
+    "concurrency_group": null,
+    "cost_budget": null,
+    "depends_on": [
+     "train"
+    ],
+    "effect": "automatic",
+    "expires_seconds": 86400.0,
+    "kind": "evaluate",
+    "name": "evaluate",
+    "parameters": {},
+    "retries": {
+     "base_delay_seconds": 5.0,
+     "factor": 2.0,
+     "max_attempts": 3,
+     "max_delay_seconds": 300.0
+    },
+    "timeout_seconds": 3600.0
+   },
+   {
+    "approvers": [],
+    "concurrency_group": null,
+    "cost_budget": null,
+    "depends_on": [
+     "evaluate"
+    ],
+    "effect": "automatic",
+    "expires_seconds": 86400.0,
+    "kind": "monitor",
+    "name": "monitor",
+    "parameters": {},
+    "retries": {
+     "base_delay_seconds": 5.0,
+     "factor": 2.0,
+     "max_attempts": 3,
+     "max_delay_seconds": 300.0
+    },
+    "timeout_seconds": 3600.0
+   },
+   {
+    "approvers": [
+     "ml-owner"
+    ],
+    "concurrency_group": null,
+    "cost_budget": null,
+    "depends_on": [
+     "evaluate"
+    ],
+    "effect": "automatic",
+    "expires_seconds": 86400.0,
+    "kind": "approval",
+    "name": "approve",
+    "parameters": {},
+    "retries": {
+     "base_delay_seconds": 5.0,
+     "factor": 2.0,
+     "max_attempts": 3,
+     "max_delay_seconds": 300.0
+    },
+    "timeout_seconds": 3600.0
+   },
+   {
+    "approvers": [],
+    "concurrency_group": null,
+    "cost_budget": null,
+    "depends_on": [
+     "approve",
+     "monitor"
+    ],
+    "effect": "approved",
+    "expires_seconds": 86400.0,
+    "kind": "batch_predict",
+    "name": "batch_predict",
+    "parameters": {},
+    "retries": {
+     "base_delay_seconds": 5.0,
+     "factor": 2.0,
+     "max_attempts": 3,
+     "max_delay_seconds": 300.0
+    },
+    "timeout_seconds": 3600.0
+   }
+  ],
+  "version": "1"
+ },
+ "backfill": [
+  "run_all",
+  "latest_only",
+  "skip"
+ ],
+ "dict": {
+  "budget": null,
+  "concurrency": 1,
+  "limits": {},
+  "name": "scmle-pipeline",
+  "parallel": 4,
+  "schedule": null,
+  "steps": [
+   {
+    "approvers": [],
+    "budget": null,
+    "concurrency": null,
+    "effect": "automatic",
+    "expiry": 86400.0,
+    "kind": "ingest",
+    "name": "ingest",
+    "needs": [],
+    "parameters": {},
+    "retries": {
+     "attempts": 3,
+     "delays": {
+      "base": 5.0,
+      "cap": 300.0
+     },
+     "factor": 2.0
+    },
+    "timeout": 3600.0
+   },
+   {
+    "approvers": [],
+    "budget": null,
+    "concurrency": "train",
+    "effect": "automatic",
+    "expiry": 86400.0,
+    "kind": "train",
+    "name": "train",
+    "needs": [
+     "ingest"
+    ],
+    "parameters": {},
+    "retries": {
+     "attempts": 3,
+     "delays": {
+      "base": 5.0,
+      "cap": 300.0
+     },
+     "factor": 2.0
+    },
+    "timeout": 3600.0
+   },
+   {
+    "approvers": [],
+    "budget": null,
+    "concurrency": null,
+    "effect": "automatic",
+    "expiry": 86400.0,
+    "kind": "evaluate",
+    "name": "evaluate",
+    "needs": [
+     "train"
+    ],
+    "parameters": {},
+    "retries": {
+     "attempts": 3,
+     "delays": {
+      "base": 5.0,
+      "cap": 300.0
+     },
+     "factor": 2.0
+    },
+    "timeout": 3600.0
+   },
+   {
+    "approvers": [],
+    "budget": null,
+    "concurrency": null,
+    "effect": "automatic",
+    "expiry": 86400.0,
+    "kind": "monitor",
+    "name": "monitor",
+    "needs": [
+     "evaluate"
+    ],
+    "parameters": {},
+    "retries": {
+     "attempts": 3,
+     "delays": {
+      "base": 5.0,
+      "cap": 300.0
+     },
+     "factor": 2.0
+    },
+    "timeout": 3600.0
+   },
+   {
+    "approvers": [
+     "ml-owner"
+    ],
+    "budget": null,
+    "concurrency": null,
+    "effect": "automatic",
+    "expiry": 86400.0,
+    "kind": "approval",
+    "name": "approve",
+    "needs": [
+     "evaluate"
+    ],
+    "parameters": {},
+    "retries": {
+     "attempts": 3,
+     "delays": {
+      "base": 5.0,
+      "cap": 300.0
+     },
+     "factor": 2.0
+    },
+    "timeout": 3600.0
+   },
+   {
+    "approvers": [],
+    "budget": null,
+    "concurrency": null,
+    "effect": "approved",
+    "expiry": 86400.0,
+    "kind": "batch_predict",
+    "name": "batch_predict",
+    "needs": [
+     "approve",
+     "monitor"
+    ],
+    "parameters": {},
+    "retries": {
+     "attempts": 3,
+     "delays": {
+      "base": 5.0,
+      "cap": 300.0
+     },
+     "factor": 2.0
+    },
+    "timeout": 3600.0
+   }
+  ],
+  "version": "1"
+ },
+ "digest": "5d9f8fa8a008d0718bce869589c548ed551578730bc44eb57da3ba881bf3d7c0",
+ "gated": {
+  "approve": false,
+  "batch_predict": true,
+  "evaluate": false,
+  "ingest": false,
+  "monitor": false,
+  "train": false
+ },
+ "kinds": [
+  "ingest",
+  "train",
+  "evaluate",
+  "monitor",
+  "batch_predict",
+  "approval"
+ ],
+ "layers": [
+  [
+   "ingest"
+  ],
+  [
+   "train"
+  ],
+  [
+   "evaluate"
+  ],
+  [
+   "approve",
+   "monitor"
+  ],
+  [
+   "batch_predict"
+  ]
+ ],
+ "missing": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "no step 'nope'"
+ },
+ "order": [
+  "ingest",
+  "train",
+  "evaluate",
+  "approve",
+  "monitor",
+  "batch_predict"
+ ],
+ "quota": [
+  1,
+  1
+ ],
+ "scheduled": {
+  "budget": 50.0,
+  "concurrency": 1,
+  "limits": {},
+  "name": "scmle-pipeline",
+  "parallel": 4,
+  "schedule": {
+   "catch_up": "latest_only",
+   "interval_seconds": 3600.0,
+   "max_catch_up": 10,
+   "start_epoch": 0.0
+  },
+  "steps": [
+   {
+    "approvers": [],
+    "budget": null,
+    "concurrency": null,
+    "effect": "automatic",
+    "expiry": 86400.0,
+    "kind": "ingest",
+    "name": "ingest",
+    "needs": [],
+    "parameters": {},
+    "retries": {
+     "attempts": 3,
+     "delays": {
+      "base": 5.0,
+      "cap": 300.0
+     },
+     "factor": 2.0
+    },
+    "timeout": 3600.0
+   },
+   {
+    "approvers": [],
+    "budget": null,
+    "concurrency": "train",
+    "effect": "automatic",
+    "expiry": 86400.0,
+    "kind": "train",
+    "name": "train",
+    "needs": [
+     "ingest"
+    ],
+    "parameters": {},
+    "retries": {
+     "attempts": 3,
+     "delays": {
+      "base": 5.0,
+      "cap": 300.0
+     },
+     "factor": 2.0
+    },
+    "timeout": 3600.0
+   },
+   {
+    "approvers": [],
+    "budget": null,
+    "concurrency": null,
+    "effect": "automatic",
+    "expiry": 86400.0,
+    "kind": "evaluate",
+    "name": "evaluate",
+    "needs": [
+     "train"
+    ],
+    "parameters": {},
+    "retries": {
+     "attempts": 3,
+     "delays": {
+      "base": 5.0,
+      "cap": 300.0
+     },
+     "factor": 2.0
+    },
+    "timeout": 3600.0
+   },
+   {
+    "approvers": [],
+    "budget": null,
+    "concurrency": null,
+    "effect": "automatic",
+    "expiry": 86400.0,
+    "kind": "monitor",
+    "name": "monitor",
+    "needs": [
+     "evaluate"
+    ],
+    "parameters": {},
+    "retries": {
+     "attempts": 3,
+     "delays": {
+      "base": 5.0,
+      "cap": 300.0
+     },
+     "factor": 2.0
+    },
+    "timeout": 3600.0
+   },
+   {
+    "approvers": [
+     "ml-owner"
+    ],
+    "budget": null,
+    "concurrency": null,
+    "effect": "automatic",
+    "expiry": 86400.0,
+    "kind": "approval",
+    "name": "approve",
+    "needs": [
+     "evaluate"
+    ],
+    "parameters": {},
+    "retries": {
+     "attempts": 3,
+     "delays": {
+      "base": 5.0,
+      "cap": 300.0
+     },
+     "factor": 2.0
+    },
+    "timeout": 3600.0
+   },
+   {
+    "approvers": [],
+    "budget": null,
+    "concurrency": null,
+    "effect": "approved",
+    "expiry": 86400.0,
+    "kind": "batch_predict",
+    "name": "batch_predict",
+    "needs": [
+     "approve",
+     "monitor"
+    ],
+    "parameters": {},
+    "retries": {
+     "attempts": 3,
+     "delays": {
+      "base": 5.0,
+      "cap": 300.0
+     },
+     "factor": 2.0
+    },
+    "timeout": 3600.0
+   }
+  ],
+  "version": "2"
+ },
+ "scheduleddigest": "85caa8dbe9f303a43163f14b3c8744e3c0c808656bc4ff1a12b961df8c46efc5",
+ "step": {
+  "approvers": [],
+  "budget": null,
+  "concurrency": "train",
+  "effect": "automatic",
+  "expiry": 86400.0,
+  "kind": "train",
+  "name": "train",
+  "needs": [
+   "ingest"
+  ],
+  "parameters": {},
+  "retries": {
+   "attempts": 3,
+   "delays": {
+    "base": 5.0,
+    "cap": 300.0
+   },
+   "factor": 2.0
+  },
+  "timeout": 3600.0
+ },
+ "stepanchor": {
+  "approvers": [],
+  "concurrency_group": "train",
+  "cost_budget": null,
+  "depends_on": [
+   "ingest"
+  ],
+  "effect": "automatic",
+  "expires_seconds": 86400.0,
+  "kind": "train",
+  "name": "train",
+  "parameters": {},
+  "retries": {
+   "base_delay_seconds": 5.0,
+   "factor": 2.0,
+   "max_attempts": 3,
+   "max_delay_seconds": 300.0
+  },
+  "timeout_seconds": 3600.0
+ },
+ "vet": [
+  "ok-name_1",
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "step must be 1-64 characters of letters, digits, - and _"
+  },
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "step must be 1-64 characters of letters, digits, - and _"
+  }
+ ]
+}

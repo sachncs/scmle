@@ -1,0 +1,137 @@
+{
+ "catalog": {
+  "code": 0,
+  "err": [],
+  "log": [],
+  "out": {
+   "blockers": [
+    "source_owner_not_declared",
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "columns": [
+    {
+     "kind": "int64",
+     "name": "a"
+    },
+    {
+     "kind": "int64",
+     "name": "y"
+    }
+   ],
+   "digest": "<depends on the path>",
+   "digests": {
+    "content": "sha256:057ab30919a3313652bf19b861513f4cd82674a9af59f116433ccc1e4ec553fa"
+   },
+   "duplicates": {
+    "fraction": 0.0,
+    "method": "pandas.DataFrame.duplicated(keep=False)",
+    "rows": 0,
+    "status": "observed"
+   },
+   "kind": "pandas_dataframe",
+   "label": {
+    "distinct": 0,
+    "distribution": {},
+    "field": null,
+    "missing": 0,
+    "observed": 0,
+    "status": "not_declared"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "fields": {
+     "a": 0,
+     "y": 0
+    },
+    "incomplete": 0,
+    "missing": 0,
+    "missing_fraction": 0.0,
+    "status": "observed",
+    "total": 6
+   },
+   "samples": 3,
+   "schema_version": 3,
+   "shape": [
+    3,
+    2
+   ],
+   "source": {
+    "acquisition": "",
+    "identity": "<depends on the path>",
+    "owner": "",
+    "privacy": "",
+    "uri": "file://<tmp>/t.csv",
+    "version": ""
+   }
+  }
+ },
+ "catalogneither": {
+  "code": 1,
+  "err": [
+   "<time> ERROR scmle.cli [run= request=]: config error: catalog requires a tabular input or --raw-bytes"
+  ],
+  "log": [
+   "ERROR config error: catalog requires a tabular input or --raw-bytes"
+  ],
+  "out": []
+ },
+ "charter": {
+  "budget": {
+   "confirmation": {
+    "alpha_confirm": "1/20"
+   },
+   "exploration": {
+    "initial": "1/10",
+    "wealth": "1/10"
+   },
+   "permutations": 20,
+   "tolerances": []
+  },
+  "effect": 0.2,
+  "estimand": {
+   "intercurrent": [],
+   "kind": "predictive",
+   "moment": "",
+   "population": "",
+   "summary": "",
+   "target": ""
+  },
+  "gates": [],
+  "multiverse": [],
+  "population": "",
+  "power": 0.8,
+  "question": "",
+  "quota": 10,
+  "schema_version": 2,
+  "seed": 0,
+  "sets": {
+   "confirmation": 0.25,
+   "embargo": 0
+  },
+  "triggers": [],
+  "unit": ""
+ },
+ "charteragain": {
+  "code": 1,
+  "err": [
+   "<time> ERROR scmle.cli [run= request=]: config error: <tmp>/charter.json exists; pass --force"
+  ],
+  "log": [
+   "ERROR config error: <tmp>/charter.json exists; pass --force"
+  ],
+  "out": []
+ },
+ "charterinit": {
+  "code": 0,
+  "err": [
+   "<time> INFO scmle.cli.intake [run= request=]: wrote template charter <tmp>/charter.json"
+  ],
+  "log": [],
+  "out": []
+ }
+}

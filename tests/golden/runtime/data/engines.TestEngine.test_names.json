@@ -1,0 +1,44 @@
+{
+ "cycle": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "stage dependencies contain a cycle among ['x', 'y']"
+ },
+ "layers": [
+  [
+   "a",
+   "d"
+  ],
+  [
+   "b"
+  ],
+  [
+   "c"
+  ]
+ ],
+ "missing": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "q requires ['zz'], which are not in the workflow"
+ },
+ "order": [
+  "a",
+  "b",
+  "c",
+  "d"
+ ],
+ "ready": [
+  "b",
+  "a",
+  "d"
+ ],
+ "title": [
+  "plain",
+  "s"
+ ],
+ "twice": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "a stage appears more than once"
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "-- run": null,
+ "--debug records upgrade": "records",
+ "--he run": null,
+ "--help serve": null,
+ "--log INFO plan": "plan",
+ "--log-json --trace store": "store",
+ "--log-level DEBUG serve": "serve",
+ "--log-level=DEBUG trail": "trail",
+ "-h": null,
+ "<empty>": null,
+ "run x.csv": "run",
+ "unknown": null
+}

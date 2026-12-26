@@ -1,0 +1,90 @@
+{
+ "absent": {
+  "directory": "<tmp>/none",
+  "findings": [
+   {
+    "detail": "trail.json is absent",
+    "kind": "missing_link",
+    "step": "trail"
+   }
+  ],
+  "head": "",
+  "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
+  "ok": false,
+  "steps": 0
+ },
+ "kinds": [],
+ "nokeys": {
+  "directory": "<trail>",
+  "findings": [
+   {
+    "detail": "no analyst key to check trail.json",
+    "kind": "unsigned_step",
+    "step": "trail"
+   },
+   {
+    "detail": "no analyst key supplied to check the charter",
+    "kind": "unsigned_step",
+    "step": "question"
+   },
+   {
+    "detail": "claims: custody log: selection frozen before C opened, C opened once: custody log entry 0 is signed and no key was given: it cannot be verified",
+    "kind": "fact_mismatch",
+    "step": "selection"
+   },
+   {
+    "detail": "claims: decision files: hashes match the custody log: custody log entry 0 is signed and no key was given: it cannot be verified",
+    "kind": "fact_mismatch",
+    "step": "selection"
+   },
+   {
+    "detail": "no stakeholder key was supplied to check the signature",
+    "kind": "unsigned_step",
+    "step": "stakeholder"
+   },
+   {
+    "detail": "no reviewer key was supplied to check the signature",
+    "kind": "unsigned_step",
+    "step": "quality"
+   },
+   {
+    "detail": "the approval signature does not verify",
+    "kind": "unsigned_step",
+    "step": "approval"
+   },
+   {
+    "detail": "champion promotion requires a valid signature",
+    "kind": "unapproved_step",
+    "step": "approval"
+   },
+   {
+    "detail": "the stored facts differ from the retained records",
+    "kind": "fact_mismatch",
+    "step": "stakeholder"
+   },
+   {
+    "detail": "the stored facts differ from the retained records",
+    "kind": "fact_mismatch",
+    "step": "quality"
+   },
+   {
+    "detail": "the stored facts differ from the retained records",
+    "kind": "fact_mismatch",
+    "step": "selection"
+   }
+  ],
+  "head": "d75a704650bd0258280ce205ab7d19e8276294f81c8a46f6e7fa35a7f60089a1",
+  "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
+  "ok": false,
+  "steps": 10
+ },
+ "ok": true,
+ "verification": {
+  "directory": "<trail>",
+  "findings": [],
+  "head": "d75a704650bd0258280ce205ab7d19e8276294f81c8a46f6e7fa35a7f60089a1",
+  "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
+  "ok": true,
+  "steps": 10
+ }
+}

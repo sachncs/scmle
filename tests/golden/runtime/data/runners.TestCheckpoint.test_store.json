@@ -1,0 +1,82 @@
+{
+ "absent": {
+  "checkpoint": null,
+  "condition": "absent",
+  "key": "runs/run-1/checkpoints/0000000009.json",
+  "reason": ""
+ },
+ "checksum": "be743dab785908cd574a8b37c7aaac4fc0471a5866c03f1bf09ceb2986e3fdba",
+ "damage": {
+  "checkpoint": null,
+  "condition": "corrupt",
+  "key": "k",
+  "reason": "why"
+ },
+ "damaged": {
+  "attempt": 2,
+  "damaged": [
+   {
+    "key": "runs/run-1/checkpoints/0000000003.json",
+    "reason": "malformed: JSONDecodeError: Unterminated string starting at: line 1 column 102 (char 101)"
+   }
+  ],
+  "resumed_from": 2
+ },
+ "emptylatest": null,
+ "emptyrecord": null,
+ "keyformat": "runs/run-1/checkpoints/0000000012.json",
+ "latest": {
+  "sha256": "6cb7606fc1fce8a60dbe6338386ebc7c4b78526320311c18cde4b92a0404e86f",
+  "state": {
+   "w": 0.5
+  },
+  "step": 2
+ },
+ "load1": {
+  "checkpoint": {
+   "sha256": "505a673a3b19a5b3e3b8d60eb417b55fc4076e1f1f01c5ba62b87f121853e0c0",
+   "state": {
+    "w": 0.25
+   },
+   "step": 1
+  },
+  "condition": "loaded",
+  "key": "runs/run-1/checkpoints/0000000001.json",
+  "reason": ""
+ },
+ "load3": {
+  "checkpoint": null,
+  "condition": "corrupt",
+  "key": "runs/run-1/checkpoints/0000000003.json",
+  "reason": "malformed: JSONDecodeError: Unterminated string starting at: line 1 column 102 (char 101)"
+ },
+ "recorded": "runs/run-1/checkpoints/damaged.json",
+ "saved": [
+  {
+   "sha256": "505a673a3b19a5b3e3b8d60eb417b55fc4076e1f1f01c5ba62b87f121853e0c0",
+   "state": {
+    "w": 0.25
+   },
+   "step": 1
+  },
+  {
+   "sha256": "6cb7606fc1fce8a60dbe6338386ebc7c4b78526320311c18cde4b92a0404e86f",
+   "state": {
+    "w": 0.5
+   },
+   "step": 2
+  },
+  {
+   "sha256": "9cbaca06d89b04245669e97a32e6c7159c8928187f0bc991b2acb7aef042ee4b",
+   "state": {
+    "w": 0.75
+   },
+   "step": 3
+  }
+ ],
+ "steps": [
+  1,
+  2,
+  3
+ ]
+}

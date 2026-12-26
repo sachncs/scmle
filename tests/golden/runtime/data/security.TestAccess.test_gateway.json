@@ -1,0 +1,302 @@
+{
+ "accessrows": 8,
+ "audit": [
+  {
+   "body": {
+    "actor": "alice",
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": "k1",
+    "outcome": "allowed",
+    "reason": "ok",
+    "request_id": "r2",
+    "route": "/predict",
+    "status": 200,
+    "tenant": "acme",
+    "token_id": "t1"
+   },
+   "hash": "cff0d56b4336eeeb9011aad88053ab5fc93f3c21ddd2c810bf853652e95d9a3b",
+   "kind": "audit",
+   "prev": "2d3d3a32a3a8edf70bac389dcae31f587e6c217649a585c58dd26ad32fbdbb61",
+   "seq": 1
+  },
+  {
+   "body": {
+    "actor": "alice",
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": "k1",
+    "outcome": "allowed",
+    "reason": "ok",
+    "request_id": "r3",
+    "route": "/predict",
+    "status": 200,
+    "tenant": "acme",
+    "token_id": "t1"
+   },
+   "hash": "aaef296d33ed9ddee8ff877adeb4c4f60c61cd0c54955647c55e282b4b7ed709",
+   "kind": "audit",
+   "prev": "cff0d56b4336eeeb9011aad88053ab5fc93f3c21ddd2c810bf853652e95d9a3b",
+   "seq": 2
+  },
+  {
+   "body": {
+    "actor": "alice",
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": "k1",
+    "outcome": "denied",
+    "reason": "rate_limited",
+    "request_id": "r4",
+    "route": "/predict",
+    "status": 429,
+    "tenant": "acme",
+    "token_id": "t1"
+   },
+   "hash": "ab396dcc9ffbca7c8b1f627fe1fc21b02c3b81492a91673093c1b512b9b36607",
+   "kind": "audit",
+   "prev": "aaef296d33ed9ddee8ff877adeb4c4f60c61cd0c54955647c55e282b4b7ed709",
+   "seq": 3
+  },
+  {
+   "body": {
+    "actor": "bob",
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": "k1",
+    "outcome": "denied",
+    "reason": "missing_scope:model:predict",
+    "request_id": "r5",
+    "route": "/predict",
+    "status": 403,
+    "tenant": "acme",
+    "token_id": "t1"
+   },
+   "hash": "5bb5ee7e51f5af32b9ca0b80b1d9309bed85d2ea941690a977dab46873a9dcc0",
+   "kind": "audit",
+   "prev": "ab396dcc9ffbca7c8b1f627fe1fc21b02c3b81492a91673093c1b512b9b36607",
+   "seq": 4
+  },
+  {
+   "body": {
+    "actor": "carl",
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": "k1",
+    "outcome": "denied",
+    "reason": "tenant_mismatch",
+    "request_id": "r6",
+    "route": "/health",
+    "status": 403,
+    "tenant": "other",
+    "token_id": "t1"
+   },
+   "hash": "65dc9ecfa6f9e50c4bdfdd70f73a968a97b333359bac7f92a9d18dff04043400",
+   "kind": "audit",
+   "prev": "5bb5ee7e51f5af32b9ca0b80b1d9309bed85d2ea941690a977dab46873a9dcc0",
+   "seq": 5
+  },
+  {
+   "body": {
+    "actor": null,
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": null,
+    "outcome": "denied",
+    "reason": "no_credentials",
+    "request_id": "r7",
+    "route": "/health",
+    "status": 401,
+    "tenant": null,
+    "token_id": null
+   },
+   "hash": "94a349c9ed9f1aad9b4feea89f8c05098976988cae08757af56aad1e4be008a9",
+   "kind": "audit",
+   "prev": "65dc9ecfa6f9e50c4bdfdd70f73a968a97b333359bac7f92a9d18dff04043400",
+   "seq": 6
+  },
+  {
+   "body": {
+    "actor": null,
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": null,
+    "outcome": "denied",
+    "reason": "too_many_failures",
+    "request_id": "r8",
+    "route": "/health",
+    "status": 429,
+    "tenant": null,
+    "token_id": null
+   },
+   "hash": "78cc74c4100c7164afd1f5efade3127ba0bed4eb5236a84e33899187d2e6da50",
+   "kind": "audit",
+   "prev": "94a349c9ed9f1aad9b4feea89f8c05098976988cae08757af56aad1e4be008a9",
+   "seq": 7
+  },
+  {
+   "body": {
+    "actor": "alice",
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": "k1",
+    "outcome": "denied",
+    "reason": "route_not_allowed",
+    "request_id": "r9",
+    "route": "/unknown",
+    "status": 403,
+    "tenant": "acme",
+    "token_id": "t1"
+   },
+   "hash": "5584075cc86815afb4b49a177c357452748b2524d570b65b0e8b9104ebe7a4d6",
+   "kind": "audit",
+   "prev": "78cc74c4100c7164afd1f5efade3127ba0bed4eb5236a84e33899187d2e6da50",
+   "seq": 8
+  },
+  {
+   "body": {
+    "action": "key_rotation",
+    "actor": "ops",
+    "at": 1700000000.0,
+    "event": "admin",
+    "kids_after": [
+     "k2"
+    ],
+    "kids_before": [
+     "k1"
+    ],
+    "outcome": "allowed",
+    "reason": "scheduled"
+   },
+   "hash": "bd28fab0b79838bb37f84c1ba3f0d699fb6ebc61f61c19dec759c0fb311ad297",
+   "kind": "audit",
+   "prev": "5584075cc86815afb4b49a177c357452748b2524d570b65b0e8b9104ebe7a4d6",
+   "seq": 9
+  }
+ ],
+ "insist": [
+  null,
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "refusing to listen on '0.0.0.0' without authentication: set SCMLE_AUTH_KEYS_FILE (or SCMLE_AUTH_HS256_SECRET) with SCMLE_AUTH_ISSUER and SCMLE_AUTH_AUDIENCE, or bind a loopback address"
+  },
+  null
+ ],
+ "limiter": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "rate and burst must be positive"
+ },
+ "local": {
+  "0.0.0.0": false,
+  "10.1.2.3": false,
+  "127.0.0.1": true,
+  "::1": true,
+  "example.com": false,
+  "localhost": true
+ },
+ "outcomes": [
+  {
+   "allowed": null
+  },
+  {
+   "allowed": {
+    "expires": 1700000600.0,
+    "key_id": "k1",
+    "scopes": [
+     "model:predict",
+     "model:read"
+    ],
+    "subject": "alice",
+    "tenant": "acme",
+    "token": "t1"
+   }
+  },
+  {
+   "allowed": {
+    "expires": 1700000600.0,
+    "key_id": "k1",
+    "scopes": [
+     "model:predict",
+     "model:read"
+    ],
+    "subject": "alice",
+    "tenant": "acme",
+    "token": "t1"
+   }
+  },
+  {
+   "backoff": 1.0,
+   "body": {
+    "category": "overloaded",
+    "error": "too many requests"
+   },
+   "headers": {
+    "Retry-After": "1"
+   },
+   "reason": "rate_limited",
+   "status": 429
+  },
+  {
+   "backoff": null,
+   "body": {
+    "category": "forbidden",
+    "error": "forbidden"
+   },
+   "headers": {},
+   "reason": "missing_scope:model:predict",
+   "status": 403
+  },
+  {
+   "backoff": null,
+   "body": {
+    "category": "forbidden",
+    "error": "forbidden"
+   },
+   "headers": {},
+   "reason": "tenant_mismatch",
+   "status": 403
+  },
+  {
+   "backoff": null,
+   "body": {
+    "category": "unauthenticated",
+    "error": "authentication required"
+   },
+   "headers": {
+    "WWW-Authenticate": "Bearer realm=\"scmle\""
+   },
+   "reason": "no_credentials",
+   "status": 401
+  },
+  {
+   "backoff": 1.0,
+   "body": {
+    "category": "overloaded",
+    "error": "too many requests"
+   },
+   "headers": {
+    "Retry-After": "1"
+   },
+   "reason": "too_many_failures",
+   "status": 429
+  },
+  {
+   "backoff": null,
+   "body": {
+    "category": "forbidden",
+    "error": "forbidden"
+   },
+   "headers": {},
+   "reason": "route_not_allowed",
+   "status": 403
+  }
+ ],
+ "takes": [
+  null,
+  null,
+  0.5,
+  null
+ ]
+}

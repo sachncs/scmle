@@ -1,0 +1,64 @@
+{
+ "exact": {
+  "metrics": [
+   {
+    "candidate": 1.0,
+    "difference": 0.0,
+    "metric": "a",
+    "reference": 1.0,
+    "tolerance": 0.0,
+    "within": true
+   }
+  ],
+  "place": "local",
+  "within_tolerance": true
+ },
+ "invalid": [
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "tolerances must be finite and >= 0"
+  },
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "tolerances must be finite and >= 0"
+  }
+ ],
+ "lookup": [
+  0.01,
+  0.5
+ ],
+ "report": {
+  "metrics": [
+   {
+    "candidate": 0.905,
+    "difference": 0.005,
+    "metric": "auc",
+    "reference": 0.9,
+    "tolerance": 0.01,
+    "within": true
+   },
+   {
+    "metric": "gone",
+    "reason": "missing",
+    "within": false
+   },
+   {
+    "candidate": 1.7,
+    "difference": 0.7,
+    "metric": "loss",
+    "reference": 1.0,
+    "tolerance": 0.5,
+    "within": false
+   },
+   {
+    "metric": "new",
+    "reason": "missing",
+    "within": false
+   }
+  ],
+  "place": "cluster",
+  "within_tolerance": false
+ }
+}

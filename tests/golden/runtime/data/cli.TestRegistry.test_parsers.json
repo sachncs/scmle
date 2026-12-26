@@ -1,0 +1,5997 @@
+{
+ "actions": [
+  {
+   "choices": [
+    "DEBUG",
+    "INFO",
+    "WARNING",
+    "ERROR"
+   ],
+   "const": null,
+   "default": "INFO",
+   "dest": "log_level",
+   "help": "verbosity of the log written to standard error",
+   "kind": "_StoreAction",
+   "metavar": null,
+   "nargs": null,
+   "options": [
+    "--log-level"
+   ],
+   "required": false,
+   "type": null
+  },
+  {
+   "choices": null,
+   "const": true,
+   "default": false,
+   "dest": "log_json",
+   "help": "write the log as one JSON object per line, with run and request ids",
+   "kind": "_StoreTrueAction",
+   "metavar": null,
+   "nargs": 0,
+   "options": [
+    "--log-json"
+   ],
+   "required": false,
+   "type": null
+  },
+  {
+   "choices": null,
+   "const": true,
+   "default": false,
+   "dest": "trace",
+   "help": "export OpenTelemetry spans of requests, scoring and pipeline stages over OTLP (needs the tracing extra; also SCMLE_TRACING)",
+   "kind": "_StoreTrueAction",
+   "metavar": null,
+   "nargs": 0,
+   "options": [
+    "--trace"
+   ],
+   "required": false,
+   "type": null
+  },
+  {
+   "choices": null,
+   "const": true,
+   "default": false,
+   "dest": "debug",
+   "help": "on failure, show the traceback, the cause chain and details",
+   "kind": "_StoreTrueAction",
+   "metavar": null,
+   "nargs": 0,
+   "options": [
+    "--debug"
+   ],
+   "required": false,
+   "type": null
+  },
+  {
+   "choices": {
+    "backtest": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "data",
+       "help": "CSV or Parquet file",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "target",
+       "help": "the series value column",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--target"
+       ],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "time",
+       "help": "the time column",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--time"
+       ],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "group",
+       "help": "the entity column of a panel of series",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--group"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "horizon",
+       "help": "rows forecast ahead",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--horizon"
+       ],
+       "required": true,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "period",
+       "help": "rows per season",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--period"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "lags",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": "ROWS",
+       "nargs": "+",
+       "options": [
+        "--lags"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "windows",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": "ROWS",
+       "nargs": "+",
+       "options": [
+        "--windows"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 5,
+       "dest": "folds",
+       "help": "forecast origins",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--folds"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "rolling_horizon",
+       "help": "rows of the whole table between origins (default: one horizon of time points)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--rolling-horizon"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 42,
+       "dest": "seed",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--seed"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "output",
+       "help": "JSON file the backtest is written to",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--output"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle backtest"
+    },
+    "batch": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "bundle",
+       "help": "bundle directory",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "data",
+       "help": "CSV or Parquet file",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "predictions.csv",
+       "dest": "output",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--output"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 10000,
+       "dest": "chunk_rows",
+       "help": "rows read and scored at a time (bounds the memory used)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--chunk-rows"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "restart",
+       "help": "score from the first row even if an interrupted run of the same input, bundle and policies left a journal",
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--restart"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": [
+        "impute",
+        "reject"
+       ],
+       "const": null,
+       "default": "impute",
+       "dest": "on_null",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--on-null"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": [
+        "report",
+        "reject"
+       ],
+       "const": null,
+       "default": "report",
+       "dest": "on_unseen",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--on-unseen"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "trusted",
+       "help": "load an unsigned bundle you vouch for (pickle executes code)",
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--trusted"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle batch"
+    },
+    "catalog": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "input",
+       "help": "supported local tabular path, or '-' to read raw bytes from standard input",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "?",
+       "options": [],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": "-",
+       "default": null,
+       "dest": "raw_bytes",
+       "help": "read opaque raw bytes from PATH; omit PATH or use '-' for standard input",
+       "kind": "_StoreAction",
+       "metavar": "PATH",
+       "nargs": "?",
+       "options": [
+        "--raw-bytes"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "label_column",
+       "help": "explicit label field to describe; labels are never inferred",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--label-column"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "source_uri",
+       "help": "declared source URI; defaults to the local input identity",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--source-uri"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "output",
+       "help": "optional path for the atomically written JSON artifact",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--output"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle catalog"
+    },
+    "charter": {
+     "actions": [
+      {
+       "choices": {
+        "check": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "path",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "rows",
+           "help": "development rows, to report confirmation feasibility",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--rows"
+           ],
+           "required": false,
+           "type": "int"
+          }
+         ],
+         "prog": "scmle charter check"
+        },
+        "init": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "path",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": true,
+           "default": false,
+           "dest": "force",
+           "help": null,
+           "kind": "_StoreTrueAction",
+           "metavar": null,
+           "nargs": 0,
+           "options": [
+            "--force"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle charter init"
+        },
+        "sign": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "path",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "output",
+           "help": "default: rewrite the input",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--output"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "key_file",
+           "help": "file holding the key; default: SCMLE_SIGNING_KEY",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--key-file"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle charter sign"
+        }
+       },
+       "const": null,
+       "default": null,
+       "dest": "charter_action",
+       "help": null,
+       "kind": "_SubParsersAction",
+       "metavar": null,
+       "nargs": "A...",
+       "options": [],
+       "required": true,
+       "type": null
+      }
+     ],
+     "prog": "scmle charter"
+    },
+    "claims": {
+     "actions": [
+      {
+       "choices": {
+        "list": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "run_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": [
+            "confirmed",
+            "unverified"
+           ],
+           "const": null,
+           "default": null,
+           "dest": "tier",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--tier"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": true,
+           "default": false,
+           "dest": "json",
+           "help": null,
+           "kind": "_StoreTrueAction",
+           "metavar": null,
+           "nargs": 0,
+           "options": [
+            "--json"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle claims list"
+        },
+        "show": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "run_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "claim_id",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle claims show"
+        },
+        "verify": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "run_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": true,
+           "default": false,
+           "dest": "json",
+           "help": null,
+           "kind": "_StoreTrueAction",
+           "metavar": null,
+           "nargs": 0,
+           "options": [
+            "--json"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "key_file",
+           "help": "file holding the signing key; default: SCMLE_SIGNING_KEY",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--key-file"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle claims verify"
+        }
+       },
+       "const": null,
+       "default": null,
+       "dest": "claims_action",
+       "help": null,
+       "kind": "_SubParsersAction",
+       "metavar": null,
+       "nargs": "A...",
+       "options": [],
+       "required": true,
+       "type": null
+      }
+     ],
+     "prog": "scmle claims"
+    },
+    "cluster": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "data",
+       "help": "CSV or Parquet file",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "output",
+       "help": "new bundle directory",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--output"
+       ],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+       ],
+       "dest": "counts",
+       "help": "cluster counts to try (each at least 2)",
+       "kind": "_StoreAction",
+       "metavar": "K",
+       "nargs": "+",
+       "options": [
+        "--counts"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": [
+        "kmeans",
+        "gaussian_mixture",
+        "agglomerative"
+       ],
+       "const": null,
+       "default": [
+        "kmeans",
+        "gaussian_mixture",
+        "agglomerative"
+       ],
+       "dest": "methods",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "+",
+       "options": [
+        "--methods"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 10,
+       "dest": "rounds",
+       "help": "bootstrap refits per candidate for the stability score",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--rounds"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 0,
+       "dest": "seed",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--seed"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "exclude",
+       "help": "a numeric column that is not a feature (repeatable)",
+       "kind": "_AppendAction",
+       "metavar": "COLUMN",
+       "nargs": null,
+       "options": [
+        "--exclude"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "truth",
+       "help": "column of known groups to measure agreement against",
+       "kind": "_StoreAction",
+       "metavar": "COLUMN",
+       "nargs": null,
+       "options": [
+        "--truth"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle cluster"
+    },
+    "delete": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "targets",
+       "help": "run directories or project folders",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "+",
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "reason",
+       "help": "why: a request or ticket reference",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--reason"
+       ],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "receipts",
+       "dest": "receipts",
+       "help": "folder for the plan, journal and signed receipt",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--receipts"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "key_file",
+       "help": "file holding the signing key; default: env",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--key-file"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "dry_run",
+       "help": "print the plan and change nothing",
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--dry-run"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle delete"
+    },
+    "deploy": {
+     "actions": [
+      {
+       "choices": {
+        "gate": {
+         "actions": [
+          {
+           "choices": [
+            "admit",
+            "certify"
+           ],
+           "const": null,
+           "default": null,
+           "dest": "stage",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "manifest",
+           "help": "release manifest JSON",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "key_file",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--key-file"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "output",
+           "help": "signed record (certify)",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--output"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle deploy gate"
+        },
+        "live": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "url",
+           "help": "base URL (https)",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--url"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "token_file",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--token-file"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "read_only_token_file",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--read-only-token-file"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": "deploy/local/golden",
+           "dest": "golden",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--golden"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "environment",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--environment"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "commit",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--commit"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "container_digest",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--container-digest"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "model_digest",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--model-digest"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": 30.0,
+           "dest": "timeout",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--timeout"
+           ],
+           "required": false,
+           "type": "float"
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "output",
+           "help": "results JSON",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--output"
+           ],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle deploy live"
+        },
+        "model-digest": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "registry",
+           "help": "registry directory",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "model",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--model"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "version",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--version"
+           ],
+           "required": true,
+           "type": "int"
+          }
+         ],
+         "prog": "scmle deploy model-digest"
+        },
+        "reconcile": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "registry",
+           "help": "registry directory",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "model",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--model"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "environment",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--environment"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "observation",
+           "help": "observation JSON (Observation.to_dict)",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--observation"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "ledger",
+           "help": "deployment ledger file (deployment_ledger.jsonl)",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--ledger"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "output",
+           "help": "write the report here",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--output"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle deploy reconcile"
+        },
+        "verify-record": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "record",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "key_file",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--key-file"
+           ],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle deploy verify-record"
+        }
+       },
+       "const": null,
+       "default": null,
+       "dest": "deploy_action",
+       "help": null,
+       "kind": "_SubParsersAction",
+       "metavar": null,
+       "nargs": "A...",
+       "options": [],
+       "required": true,
+       "type": null
+      }
+     ],
+     "prog": "scmle deploy"
+    },
+    "estimate": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "data",
+       "help": "CSV or Parquet file",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "estimation",
+       "help": "JSON file declaring the parameter (`estimand` and `policy`)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--estimation"
+       ],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "treatment",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--treatment"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "treatment",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--treatment-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "estimates",
+       "dest": "output_dir",
+       "help": "where parameter_estimation.json, or parameter_estimation_refusal.json with why, is written",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--output-dir"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle estimate"
+    },
+    "export-onnx": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "bundle",
+       "help": "bundle directory",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "model.onnx",
+       "dest": "output",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--output"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "check",
+       "help": "CSV or Parquet rows held out from training; the graph is exported only when it matches the pipeline on at least 299 of them",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--check"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 6.10388817677e-05,
+       "dest": "tolerance",
+       "help": "largest allowed probability / scaled value difference",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--tolerance"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "unverified",
+       "help": "skip the check (recorded in the export manifest)",
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--unverified"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "trusted",
+       "help": null,
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--trusted"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle export-onnx"
+    },
+    "forget": {
+     "actions": [
+      {
+       "choices": {
+        "dataset": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "roots",
+           "help": "folders to search",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": "+",
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "data",
+           "help": "the data file the runs read",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--data"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "digest",
+           "help": "a dataset digest (repeatable)",
+           "kind": "_AppendAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--digest"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "reason",
+           "help": "why: a request or ticket reference",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--reason"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": "receipts",
+           "dest": "receipts",
+           "help": "folder for the plan, journal and signed receipt",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--receipts"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "key_file",
+           "help": "file holding the signing key; default: env",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--key-file"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": true,
+           "default": false,
+           "dest": "dry_run",
+           "help": "print the plan and change nothing",
+           "kind": "_StoreTrueAction",
+           "metavar": null,
+           "nargs": 0,
+           "options": [
+            "--dry-run"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle forget dataset"
+        },
+        "subject": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "roots",
+           "help": "folders to search",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": "+",
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "data",
+           "help": "the source file",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--data"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "column",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--column"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": [],
+           "dest": "value",
+           "help": null,
+           "kind": "_AppendAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--value"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "values_file",
+           "help": "one identifier per line, kept off the shell",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--values-file"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": [],
+           "dest": "earlier",
+           "help": "digest of an earlier version of the source (repeatable)",
+           "kind": "_AppendAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--earlier"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": true,
+           "default": false,
+           "dest": "retrain",
+           "help": "train each affected run again without the rows",
+           "kind": "_StoreTrueAction",
+           "metavar": null,
+           "nargs": 0,
+           "options": [
+            "--retrain"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "reason",
+           "help": "why: a request or ticket reference",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--reason"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": "receipts",
+           "dest": "receipts",
+           "help": "folder for the plan, journal and signed receipt",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--receipts"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "key_file",
+           "help": "file holding the signing key; default: env",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--key-file"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": true,
+           "default": false,
+           "dest": "dry_run",
+           "help": "print the plan and change nothing",
+           "kind": "_StoreTrueAction",
+           "metavar": null,
+           "nargs": 0,
+           "options": [
+            "--dry-run"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle forget subject"
+        },
+        "verify": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "receipt",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "key_file",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--key-file"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle forget verify"
+        }
+       },
+       "const": null,
+       "default": null,
+       "dest": "forget_action",
+       "help": null,
+       "kind": "_SubParsersAction",
+       "metavar": null,
+       "nargs": "A...",
+       "options": [],
+       "required": true,
+       "type": null
+      }
+     ],
+     "prog": "scmle forget"
+    },
+    "frame": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "request",
+       "help": "text file with the request",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "source",
+       "help": "JSON: uri, columns, key, time",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--source"
+       ],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "data",
+       "help": "exploration rows only (CSV)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--data"
+       ],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "",
+       "dest": "parse_dates",
+       "help": "comma-separated date columns",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--parse-dates"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "cost_model",
+       "help": "JSON cost model",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--cost-model"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "baseline_column",
+       "help": "current 0/1 decisions",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--baseline-column"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "replay",
+       "help": "JSON with model_id, samples and tau: recorded LLM drafts",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--replay"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "output",
+       "help": "output directory",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--output"
+       ],
+       "required": true,
+       "type": null
+      }
+     ],
+     "prog": "scmle frame"
+    },
+    "ingest": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "sqlite",
+       "help": "database file",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--sqlite"
+       ],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "tables",
+       "help": "comma-separated table names",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--tables"
+       ],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "ingest",
+       "dest": "output",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--output"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "unit",
+       "help": "charter unit text to check",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--unit"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "target_table",
+       "help": "table the unit describes",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--target-table"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 0.0,
+       "dest": "eps_key",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--eps-key"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 0.0,
+       "dest": "eps_null",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--eps-null"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 0.0,
+       "dest": "eps_fk",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--eps-fk"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 3,
+       "dest": "max_key_size",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--max-key-size"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "max_queries",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--max-queries"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "max_rows_scanned",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--max-rows-scanned"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "max_seconds",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--max-seconds"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "foreign_keys",
+       "help": "JSON file: [{child, child_columns, parent, parent_columns}]",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--foreign-keys"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle ingest"
+    },
+    "loop": {
+     "actions": [
+      {
+       "choices": {
+        "init": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deploy_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "policy",
+           "help": "policy JSON file",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--policy"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "charter_hash",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--charter-hash"
+           ],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle loop init"
+        },
+        "mature": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deploy_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "labels",
+           "help": "CSV with case_id and loss",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--labels"
+           ],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle loop mature"
+        },
+        "observe": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deploy_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "batch",
+           "help": "CSV of cases",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--batch"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": "prediction",
+           "dest": "predictions_column",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--predictions-column"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": "decision",
+           "dest": "decisions_column",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--decisions-column"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle loop observe"
+        },
+        "pending": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deploy_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle loop pending"
+        },
+        "reply": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deploy_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "escalation_id",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "attestation",
+           "help": "attestation JSON file",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--attestation"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "key_file",
+           "help": "file with the key that verifies the reply (the person's)",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--key-file"
+           ],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle loop reply"
+        },
+        "step": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deploy_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle loop step"
+        },
+        "verify": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deploy_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle loop verify"
+        }
+       },
+       "const": null,
+       "default": null,
+       "dest": "loop_action",
+       "help": null,
+       "kind": "_SubParsersAction",
+       "metavar": null,
+       "nargs": "A...",
+       "options": [],
+       "required": true,
+       "type": null
+      }
+     ],
+     "prog": "scmle loop"
+    },
+    "operate": {
+     "actions": [
+      {
+       "choices": {
+        "grant": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deploy_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "envelope",
+           "help": "envelope JSON",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--envelope"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "key_file",
+           "help": "file with the key that verifies it (the person's)",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--key-file"
+           ],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle operate grant"
+        },
+        "halt": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deploy_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "reason",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--reason"
+           ],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle operate halt"
+        },
+        "revoke": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deploy_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "envelope_id",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "reason",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--reason"
+           ],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle operate revoke"
+        },
+        "status": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deploy_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle operate status"
+        },
+        "tick": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deploy_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "inbox",
+           "help": "folder with batches/*.csv and labels/*.csv",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--inbox"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "keys_file",
+           "help": "JSON map from key id to the key that verifies it",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--keys-file"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle operate tick"
+        }
+       },
+       "const": null,
+       "default": null,
+       "dest": "operate_action",
+       "help": null,
+       "kind": "_SubParsersAction",
+       "metavar": null,
+       "nargs": "A...",
+       "options": [],
+       "required": true,
+       "type": null
+      }
+     ],
+     "prog": "scmle operate"
+    },
+    "package": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "bundle",
+       "help": "bundle directory",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "service",
+       "dest": "output",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--output"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "trusted",
+       "help": null,
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--trusted"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle package"
+    },
+    "plan": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "data",
+       "help": "CSV or Parquet file, or the source of the declared modality (a manifest, a directory of label folders, a graph directory or a vector file)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "target",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "+",
+       "options": [
+        "--target"
+       ],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": [
+        "audio",
+        "document",
+        "geospatial",
+        "graph",
+        "image",
+        "raster",
+        "tabular",
+        "text",
+        "video"
+       ],
+       "const": null,
+       "default": "tabular",
+       "dest": "modality",
+       "help": "the kind of data the source holds; every kind but tabular is experimental and needs `models.experimental` in the --config file",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--modality"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "auto",
+       "dest": "task",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--task"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "metric",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--metric"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 1800,
+       "dest": "budget",
+       "help": "time budget in seconds",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--budget"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "budget",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--time-budget"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 1,
+       "dest": "workers",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--workers"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "memory",
+       "help": "largest in-memory size of the data in GB",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--memory"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "memory",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--memory-budget-gb"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": [
+        "sample",
+        "stream"
+       ],
+       "const": null,
+       "default": "sample",
+       "dest": "training",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--training"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "horizon",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--horizon"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "period",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--period"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "period",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--seasonal-period"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "order",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "+",
+       "options": [
+        "--order"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "order",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": "+",
+       "options": [
+        "--ordinal-order"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": [
+        "block",
+        "ignore",
+        "pseudo_label"
+       ],
+       "const": null,
+       "default": "block",
+       "dest": "unlabeled",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--unlabeled"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "group",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--group"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "group",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--group-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "weight",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--weight"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "weight",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--weight-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "event",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--event"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "event",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--event-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "query",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--query"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "query",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--query-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "treatment",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--treatment"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "treatment",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--treatment-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "baseline",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--baseline"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "baseline",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--baseline-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": [
+        "frozen_rule",
+        "selected_model"
+       ],
+       "const": null,
+       "default": "frozen_rule",
+       "dest": "comparator",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--comparator"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": [
+        "frozen_rule",
+        "selected_model"
+       ],
+       "const": null,
+       "default": "<suppress>",
+       "dest": "comparator",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--baseline-subject"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "draft",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--draft"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "draft",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--framing-draft"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "propensity",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--propensity"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "propensity",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--propensity-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "action",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--action"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "action",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--logged-action-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "ingest",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--ingest"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "ingest",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--ingest-plan"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "time",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--time"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "time",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--time-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "temporal",
+       "help": null,
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--temporal"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": "<suppress>",
+       "dest": "temporal",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--time-as-feature"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "identifiers",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--identifiers"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "identifiers",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--id-columns"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "exclude",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--exclude"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 42,
+       "dest": "seed",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--seed"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 2,
+       "dest": "leaders",
+       "help": "models to hyperparameter-tune (0 disables search)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--leaders"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "leaders",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--top-models"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 6,
+       "dest": "configurations",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--configurations"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "configurations",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--configs-per-model"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": [
+        "grid",
+        "optuna",
+        "random"
+       ],
+       "const": null,
+       "default": "random",
+       "dest": "optimizer",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--optimizer"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "runs",
+       "dest": "output_dir",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--output-dir"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": [
+        "auto",
+        "stratified",
+        "stratified_events",
+        "multilabel_stratified",
+        "treatment_stratified",
+        "random",
+        "group",
+        "temporal",
+        "rolling",
+        "grouped_temporal",
+        "spatial_block"
+       ],
+       "const": null,
+       "default": "auto",
+       "dest": "validation",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--validation"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 5,
+       "dest": "folds",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--folds"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 0.2,
+       "dest": "test",
+       "help": "share of rows locked away for the final test",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--test"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "test",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--test-fraction"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "rolling_horizon",
+       "help": "rolling validation: rows in each validation window",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--rolling-horizon"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "rolling_horizon",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--horizon-rows"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "rolling_window",
+       "help": "rolling validation: rows in each training window",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--rolling-window"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "rolling_window",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--window-rows"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "monotonic",
+       "help": "predictions must not fall (+1) or rise (-1) as COLUMN grows",
+       "kind": "_StoreAction",
+       "metavar": "COLUMN=SIGN",
+       "nargs": "*",
+       "options": [
+        "--monotonic"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "sensitive",
+       "help": "columns whose groups the fairness report compares",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--sensitive"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "sensitive",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--sensitive-columns"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": [
+        "none",
+        "reweighing",
+        "group_thresholds"
+       ],
+       "const": null,
+       "default": "none",
+       "dest": "mitigation",
+       "help": "close the gap of the first sensitive column: `reweighing` (binary, multiclass, regression) or `group_thresholds` (binary)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--mitigation"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "delay",
+       "help": "columns known only ROWS rows after the row they describe",
+       "kind": "_StoreAction",
+       "metavar": "COLUMN=ROWS",
+       "nargs": "*",
+       "options": [
+        "--delay"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "delay",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": "COLUMN=ROWS",
+       "nargs": "*",
+       "options": [
+        "--feature-delay"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 0,
+       "dest": "embargo",
+       "help": "rows dropped between training and validation windows",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--embargo"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "embargo",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--embargo-rows"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "unavailable",
+       "help": "columns known only after the outcome (excluded)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--unavailable"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "unavailable",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--unavailable-at-prediction"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "strategies",
+       "help": "data strategies to evaluate (default: all standard ones)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--strategies"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": [
+        "hard",
+        "cooperative"
+       ],
+       "const": null,
+       "default": "hard",
+       "dest": "enforcement",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--enforcement"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "exclude_models",
+       "help": "model names to skip",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--exclude-models"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "exclude_families",
+       "help": "model families to skip (for example deep_learning)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--exclude-families"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": [
+        "warn",
+        "block"
+       ],
+       "const": null,
+       "default": "warn",
+       "dest": "leakage",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--leakage"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": [
+        "warn",
+        "block"
+       ],
+       "const": null,
+       "default": "<suppress>",
+       "dest": "leakage",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--leakage-policy"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "charter",
+       "help": "analysis charter (see `scmle charter init`): splits off a sealed confirmation set the exploration stages cannot read",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--charter"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "attestations",
+       "help": "JSON file of per-column attestations that a strong predictor flagged by the leakage screen is legitimate (charter runs only)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--attestations"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "attestations",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--leakage-attestations"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "config",
+       "help": "JSON file with the nested sections `search`, `strategies`, `ensemble`, `derivation`, `selection` and `decision` (same fields as the specification classes)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--config"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "estimation",
+       "help": "JSON file declaring a parameter estimate (`estimand` and `policy`), made beside model selection and kept in the run",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--estimation"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle plan"
+    },
+    "predict": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "bundle",
+       "help": "bundle directory",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "data",
+       "help": "CSV or Parquet file",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "predictions.csv",
+       "dest": "output",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--output"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "rename",
+       "help": "explicitly map an incoming column name onto the schema",
+       "kind": "_AppendAction",
+       "metavar": "INCOMING=EXPECTED",
+       "nargs": null,
+       "options": [
+        "--rename"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "case_insensitive",
+       "help": null,
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--case-insensitive"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "strip_whitespace",
+       "help": null,
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--strip-whitespace"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "trusted",
+       "help": "load an unsigned bundle you vouch for (pickle executes code)",
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--trusted"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle predict"
+    },
+    "records": {
+     "actions": [
+      {
+       "choices": {
+        "upgrade": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "folder",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": true,
+           "default": false,
+           "dest": "dry_run",
+           "help": "list the files that would change and write nothing",
+           "kind": "_StoreTrueAction",
+           "metavar": null,
+           "nargs": 0,
+           "options": [
+            "--dry-run"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "key_file",
+           "help": "file holding the signing key; default: SCMLE_SIGNING_KEY",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--key-file"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle records upgrade"
+        }
+       },
+       "const": null,
+       "default": null,
+       "dest": "records_action",
+       "help": null,
+       "kind": "_SubParsersAction",
+       "metavar": null,
+       "nargs": "A...",
+       "options": [],
+       "required": true,
+       "type": null
+      }
+     ],
+     "prog": "scmle records"
+    },
+    "resume": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "run_directory",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      }
+     ],
+     "prog": "scmle resume"
+    },
+    "retire": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "target",
+       "help": "bundle directory or registry root",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "",
+       "dest": "model",
+       "help": "registered name",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--model"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 0,
+       "dest": "version",
+       "help": "registered version",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--version"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "reason",
+       "help": "why: a request or ticket reference",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--reason"
+       ],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "receipts",
+       "dest": "receipts",
+       "help": "folder for the plan, journal and signed receipt",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--receipts"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "key_file",
+       "help": "file holding the signing key; default: env",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--key-file"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "dry_run",
+       "help": "print the plan and change nothing",
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--dry-run"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle retire"
+    },
+    "run": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "data",
+       "help": "CSV or Parquet file, or the source of the declared modality (a manifest, a directory of label folders, a graph directory or a vector file)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "target",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "+",
+       "options": [
+        "--target"
+       ],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": [
+        "audio",
+        "document",
+        "geospatial",
+        "graph",
+        "image",
+        "raster",
+        "tabular",
+        "text",
+        "video"
+       ],
+       "const": null,
+       "default": "tabular",
+       "dest": "modality",
+       "help": "the kind of data the source holds; every kind but tabular is experimental and needs `models.experimental` in the --config file",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--modality"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "auto",
+       "dest": "task",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--task"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "metric",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--metric"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 1800,
+       "dest": "budget",
+       "help": "time budget in seconds",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--budget"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "budget",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--time-budget"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 1,
+       "dest": "workers",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--workers"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "memory",
+       "help": "largest in-memory size of the data in GB",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--memory"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "memory",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--memory-budget-gb"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": [
+        "sample",
+        "stream"
+       ],
+       "const": null,
+       "default": "sample",
+       "dest": "training",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--training"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "horizon",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--horizon"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "period",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--period"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "period",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--seasonal-period"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "order",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "+",
+       "options": [
+        "--order"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "order",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": "+",
+       "options": [
+        "--ordinal-order"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": [
+        "block",
+        "ignore",
+        "pseudo_label"
+       ],
+       "const": null,
+       "default": "block",
+       "dest": "unlabeled",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--unlabeled"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "group",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--group"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "group",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--group-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "weight",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--weight"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "weight",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--weight-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "event",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--event"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "event",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--event-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "query",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--query"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "query",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--query-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "treatment",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--treatment"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "treatment",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--treatment-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "baseline",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--baseline"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "baseline",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--baseline-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": [
+        "frozen_rule",
+        "selected_model"
+       ],
+       "const": null,
+       "default": "frozen_rule",
+       "dest": "comparator",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--comparator"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": [
+        "frozen_rule",
+        "selected_model"
+       ],
+       "const": null,
+       "default": "<suppress>",
+       "dest": "comparator",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--baseline-subject"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "draft",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--draft"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "draft",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--framing-draft"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "propensity",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--propensity"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "propensity",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--propensity-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "action",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--action"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "action",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--logged-action-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "ingest",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--ingest"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "ingest",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--ingest-plan"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "time",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--time"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "time",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--time-column"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "temporal",
+       "help": null,
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--temporal"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": "<suppress>",
+       "dest": "temporal",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--time-as-feature"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "identifiers",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--identifiers"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "identifiers",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--id-columns"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "exclude",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--exclude"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 42,
+       "dest": "seed",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--seed"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 2,
+       "dest": "leaders",
+       "help": "models to hyperparameter-tune (0 disables search)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--leaders"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "leaders",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--top-models"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 6,
+       "dest": "configurations",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--configurations"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "configurations",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--configs-per-model"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": [
+        "grid",
+        "optuna",
+        "random"
+       ],
+       "const": null,
+       "default": "random",
+       "dest": "optimizer",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--optimizer"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "runs",
+       "dest": "output_dir",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--output-dir"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": [
+        "auto",
+        "stratified",
+        "stratified_events",
+        "multilabel_stratified",
+        "treatment_stratified",
+        "random",
+        "group",
+        "temporal",
+        "rolling",
+        "grouped_temporal",
+        "spatial_block"
+       ],
+       "const": null,
+       "default": "auto",
+       "dest": "validation",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--validation"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 5,
+       "dest": "folds",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--folds"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 0.2,
+       "dest": "test",
+       "help": "share of rows locked away for the final test",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--test"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "test",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--test-fraction"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "rolling_horizon",
+       "help": "rolling validation: rows in each validation window",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--rolling-horizon"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "rolling_horizon",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--horizon-rows"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "rolling_window",
+       "help": "rolling validation: rows in each training window",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--rolling-window"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "rolling_window",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--window-rows"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "monotonic",
+       "help": "predictions must not fall (+1) or rise (-1) as COLUMN grows",
+       "kind": "_StoreAction",
+       "metavar": "COLUMN=SIGN",
+       "nargs": "*",
+       "options": [
+        "--monotonic"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "sensitive",
+       "help": "columns whose groups the fairness report compares",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--sensitive"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "sensitive",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--sensitive-columns"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": [
+        "none",
+        "reweighing",
+        "group_thresholds"
+       ],
+       "const": null,
+       "default": "none",
+       "dest": "mitigation",
+       "help": "close the gap of the first sensitive column: `reweighing` (binary, multiclass, regression) or `group_thresholds` (binary)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--mitigation"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "delay",
+       "help": "columns known only ROWS rows after the row they describe",
+       "kind": "_StoreAction",
+       "metavar": "COLUMN=ROWS",
+       "nargs": "*",
+       "options": [
+        "--delay"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "delay",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": "COLUMN=ROWS",
+       "nargs": "*",
+       "options": [
+        "--feature-delay"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 0,
+       "dest": "embargo",
+       "help": "rows dropped between training and validation windows",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--embargo"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "embargo",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--embargo-rows"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "unavailable",
+       "help": "columns known only after the outcome (excluded)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--unavailable"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "unavailable",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--unavailable-at-prediction"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "strategies",
+       "help": "data strategies to evaluate (default: all standard ones)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--strategies"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": [
+        "hard",
+        "cooperative"
+       ],
+       "const": null,
+       "default": "hard",
+       "dest": "enforcement",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--enforcement"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "exclude_models",
+       "help": "model names to skip",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--exclude-models"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": [],
+       "dest": "exclude_families",
+       "help": "model families to skip (for example deep_learning)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": "*",
+       "options": [
+        "--exclude-families"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": [
+        "warn",
+        "block"
+       ],
+       "const": null,
+       "default": "warn",
+       "dest": "leakage",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--leakage"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": [
+        "warn",
+        "block"
+       ],
+       "const": null,
+       "default": "<suppress>",
+       "dest": "leakage",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--leakage-policy"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "charter",
+       "help": "analysis charter (see `scmle charter init`): splits off a sealed confirmation set the exploration stages cannot read",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--charter"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "attestations",
+       "help": "JSON file of per-column attestations that a strong predictor flagged by the leakage screen is legitimate (charter runs only)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--attestations"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "<suppress>",
+       "dest": "attestations",
+       "help": "==SUPPRESS==",
+       "kind": "Alias",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--leakage-attestations"
+       ],
+       "required": false,
+       "type": "str"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "config",
+       "help": "JSON file with the nested sections `search`, `strategies`, `ensemble`, `derivation`, `selection` and `decision` (same fields as the specification classes)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--config"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "estimation",
+       "help": "JSON file declaring a parameter estimate (`estimand` and `policy`), made beside model selection and kept in the run",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--estimation"
+       ],
+       "required": false,
+       "type": null
+      }
+     ],
+     "prog": "scmle run"
+    },
+    "serve": {
+     "actions": [
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "bundle",
+       "help": "bundle directory",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [],
+       "required": true,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": "127.0.0.1",
+       "dest": "host",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--host"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 8000,
+       "dest": "port",
+       "help": null,
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--port"
+       ],
+       "required": false,
+       "type": "int"
+      },
+      {
+       "choices": null,
+       "const": true,
+       "default": false,
+       "dest": "trusted",
+       "help": "load an unsigned bundle you vouch for (pickle executes code)",
+       "kind": "_StoreTrueAction",
+       "metavar": null,
+       "nargs": 0,
+       "options": [
+        "--trusted"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "drain_seconds",
+       "help": "time requests in flight get to finish on SIGTERM (default: the longest an admitted request can take)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--drain-seconds"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": null,
+       "dest": "signals_file",
+       "help": "append the evaluated operations signals here as JSON lines (default: the log)",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--signals-file"
+       ],
+       "required": false,
+       "type": null
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 60.0,
+       "dest": "signals_interval",
+       "help": "seconds between two evaluations of the signals",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--signals-interval"
+       ],
+       "required": false,
+       "type": "float"
+      },
+      {
+       "choices": null,
+       "const": null,
+       "default": 300.0,
+       "dest": "signals_window",
+       "help": "seconds of traffic each evaluation of the signals covers",
+       "kind": "_StoreAction",
+       "metavar": null,
+       "nargs": null,
+       "options": [
+        "--signals-window"
+       ],
+       "required": false,
+       "type": "float"
+      }
+     ],
+     "prog": "scmle serve"
+    },
+    "store": {
+     "actions": [
+      {
+       "choices": {
+        "adopt": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "root",
+           "help": "store directory",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--root"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "tenant",
+           "help": "tenant the store served",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--tenant"
+           ],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle store adopt"
+        }
+       },
+       "const": null,
+       "default": null,
+       "dest": "store_action",
+       "help": null,
+       "kind": "_SubParsersAction",
+       "metavar": null,
+       "nargs": "A...",
+       "options": [],
+       "required": true,
+       "type": null
+      }
+     ],
+     "prog": "scmle store"
+    },
+    "trail": {
+     "actions": [
+      {
+       "choices": {
+        "build": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "output",
+           "help": "trail folder to write",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "run",
+           "help": "charter run folder",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--run"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "framing",
+           "help": "frame output",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--framing"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "registry",
+           "help": "registry root",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--registry"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "deployment",
+           "help": "loop folder with observed_outcomes.json",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--deployment"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "inputs",
+           "help": "signed inputs",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--inputs"
+           ],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "keys",
+           "help": "JSON file mapping analyst, stakeholder and reviewer to keys; default: SCMLE_SIGNING_KEY for the analyst only",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--keys"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": true,
+           "default": false,
+           "dest": "json",
+           "help": null,
+           "kind": "_StoreTrueAction",
+           "metavar": null,
+           "nargs": 0,
+           "options": [
+            "--json"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle trail build"
+        },
+        "show": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "trail_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          }
+         ],
+         "prog": "scmle trail show"
+        },
+        "verify": {
+         "actions": [
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "trail_dir",
+           "help": null,
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [],
+           "required": true,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": null,
+           "default": null,
+           "dest": "keys",
+           "help": "JSON file mapping analyst, stakeholder and reviewer to keys; default: SCMLE_SIGNING_KEY for the analyst only",
+           "kind": "_StoreAction",
+           "metavar": null,
+           "nargs": null,
+           "options": [
+            "--keys"
+           ],
+           "required": false,
+           "type": null
+          },
+          {
+           "choices": null,
+           "const": true,
+           "default": false,
+           "dest": "json",
+           "help": null,
+           "kind": "_StoreTrueAction",
+           "metavar": null,
+           "nargs": 0,
+           "options": [
+            "--json"
+           ],
+           "required": false,
+           "type": null
+          }
+         ],
+         "prog": "scmle trail verify"
+        }
+       },
+       "const": null,
+       "default": null,
+       "dest": "trail_action",
+       "help": null,
+       "kind": "_SubParsersAction",
+       "metavar": null,
+       "nargs": "A...",
+       "options": [],
+       "required": true,
+       "type": null
+      }
+     ],
+     "prog": "scmle trail"
+    }
+   },
+   "const": null,
+   "default": null,
+   "dest": "command",
+   "help": null,
+   "kind": "_SubParsersAction",
+   "metavar": null,
+   "nargs": "A...",
+   "options": [],
+   "required": true,
+   "type": null
+  }
+ ],
+ "prog": "scmle"
+}

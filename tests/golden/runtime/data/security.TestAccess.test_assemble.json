@@ -1,0 +1,54 @@
+{
+ "built": [
+  "acme",
+  [
+   "env"
+  ],
+  "i",
+  "a",
+  [
+   [
+    "GET",
+    "/health"
+   ],
+   [
+    "GET",
+    "/schema"
+   ],
+   [
+    "POST",
+    "/predict"
+   ],
+   [
+    "POST",
+    "/v1/predict"
+   ]
+  ]
+ ],
+ "config": {
+  "audience": "a",
+  "audit": "<tmp>/audit.jsonl",
+  "issuer": "i",
+  "jwks": "",
+  "revocations": "",
+  "secret": "ssssssssssssssssssssssssssssssssssssssss",
+  "tenant": "acme"
+ },
+ "configured": true,
+ "missing": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "SCMLE_AUTH_ISSUER and SCMLE_AUTH_AUDIENCE are required with authentication keys"
+ },
+ "none": null,
+ "short": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "an HS256 secret needs at least 32 bytes"
+ },
+ "tenant": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "invalid tenant name 'Bad Tenant!'"
+ }
+}

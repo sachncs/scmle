@@ -1,0 +1,38 @@
+{
+ "deprecated": [
+  "plugins.REGISTRY takes a plugins.Kind; the string 'readers' is deprecated and will be refused in the next release"
+ ],
+ "discoverytype": "Discovery",
+ "found": 3,
+ "groups": {
+  "detectors": "scmle.detectors",
+  "estimators": "scmle.models",
+  "metrics": "scmle.metrics",
+  "readers": "scmle.readers",
+  "stages": "scmle.stages",
+  "transformers": "scmle.transformers"
+ },
+ "metrics": {},
+ "nouns": {
+  "detectors": "detector",
+  "estimators": "model",
+  "metrics": "metric",
+  "readers": "reader",
+  "stages": "stage",
+  "transformers": "transformer"
+ },
+ "readers": {
+  "csv": "reader"
+ },
+ "resolve": "stages",
+ "taken": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "metric 'one' is already registered"
+ },
+ "unknown": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "unknown stage 'x'; registered: []"
+ }
+}

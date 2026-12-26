@@ -1,0 +1,31 @@
+{
+ "calls": 3,
+ "custom": {
+  "category": "retry_exhausted",
+  "details": {
+   "attempts": 2
+  },
+  "error": "RetryError",
+  "message": "2 attempts failed; last: KeyError('k')"
+ },
+ "exhaustedwaits": [
+  0.5
+ ],
+ "failure": {
+  "category": "retry_exhausted",
+  "details": {
+   "attempts": 2
+  },
+  "error": "RetryError",
+  "message": "2 attempts failed; last: TransientError('again')"
+ },
+ "fatal": {
+  "error": "KeyError",
+  "message": "'k'"
+ },
+ "result": "done",
+ "waits": [
+  1.0,
+  2.0
+ ]
+}

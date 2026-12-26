@@ -1,0 +1,119 @@
+{
+ "latest_only": {
+  "due": [
+   21600.0
+  ],
+  "first": {
+   "deferred": [],
+   "missed": [
+    3600.0,
+    7200.0,
+    10800.0,
+    14400.0
+   ],
+   "ran": [
+    [
+     18000.0,
+     "waiting_approval"
+    ]
+   ]
+  },
+  "load": 21600.0,
+  "second": {
+   "deferred": [],
+   "missed": [],
+   "ran": []
+  },
+  "third": {
+   "deferred": [],
+   "missed": [],
+   "ran": [
+    [
+     21600.0,
+     "waiting_approval"
+    ]
+   ]
+  }
+ },
+ "noschedule": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "the workflow has no schedule"
+ },
+ "run_all": {
+  "due": [
+   21600.0
+  ],
+  "first": {
+   "deferred": [],
+   "missed": [],
+   "ran": [
+    [
+     3600.0,
+     "waiting_approval"
+    ],
+    [
+     7200.0,
+     "waiting_approval"
+    ],
+    [
+     10800.0,
+     "waiting_approval"
+    ],
+    [
+     14400.0,
+     "waiting_approval"
+    ],
+    [
+     18000.0,
+     "waiting_approval"
+    ]
+   ]
+  },
+  "load": 21600.0,
+  "second": {
+   "deferred": [],
+   "missed": [],
+   "ran": []
+  },
+  "third": {
+   "deferred": [],
+   "missed": [],
+   "ran": [
+    [
+     21600.0,
+     "waiting_approval"
+    ]
+   ]
+  }
+ },
+ "skip": {
+  "due": [
+   21600.0
+  ],
+  "first": {
+   "deferred": [],
+   "missed": [
+    3600.0,
+    7200.0,
+    10800.0,
+    14400.0,
+    18000.0
+   ],
+   "ran": []
+  },
+  "load": 21600.0,
+  "second": {
+   "deferred": [],
+   "missed": [],
+   "ran": []
+  },
+  "third": {
+   "deferred": [],
+   "missed": [
+    21600.0
+   ],
+   "ran": []
+  }
+ }
+}

@@ -1,0 +1,85 @@
+{
+ "calls": [
+  [
+   "ingest",
+   1
+  ],
+  [
+   "train",
+   1
+  ],
+  [
+   "train",
+   2
+  ],
+  [
+   "train",
+   1
+  ],
+  [
+   "evaluate",
+   1
+  ],
+  [
+   "monitor",
+   1
+  ]
+ ],
+ "failed": {
+  "cost": 4.5,
+  "ended_at": 1000002.0,
+  "requested_by": "alice",
+  "run_id": "scmle-pipeline-fa9a2d303e46e5de",
+  "started_at": 1000000.0,
+  "state": "failed",
+  "steps": {
+   "approve": "skipped",
+   "batch_predict": "skipped",
+   "evaluate": "skipped",
+   "ingest": "succeeded",
+   "monitor": "skipped",
+   "train": "failed"
+  },
+  "trigger_key": "req-2",
+  "workflow": "scmle-pipeline",
+  "workflow_digest": "f7e7c5d90e923e77b6ad8296a0d5dcdfb56e68506f5a0de01eefab69da8e05c7",
+  "workflow_version": "1"
+ },
+ "nohandler": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "no handler for steps ['ingest', 'train', 'evaluate', 'monitor', 'batch_predict']"
+ },
+ "parse": {
+  "category": "artifact",
+  "details": {
+   "key": "k"
+  },
+  "error": "ArtifactError",
+  "message": "workflow record k is corrupt: Expecting value: line 1 column 1 (char 0)"
+ },
+ "resumed": {
+  "cost": 9.0,
+  "ended_at": 1000002.0,
+  "fence": 1,
+  "requested_by": "alice",
+  "run_id": "scmle-pipeline-fa9a2d303e46e5de",
+  "started_at": 1000000.0,
+  "state": "waiting_approval",
+  "steps": {
+   "approve": "waiting",
+   "batch_predict": "pending",
+   "evaluate": "succeeded",
+   "ingest": "succeeded",
+   "monitor": "succeeded",
+   "train": "succeeded"
+  },
+  "trigger_key": "req-2",
+  "workflow": "scmle-pipeline",
+  "workflow_digest": "f7e7c5d90e923e77b6ad8296a0d5dcdfb56e68506f5a0de01eefab69da8e05c7",
+  "workflow_version": "1"
+ },
+ "sleeps": [
+  2.0
+ ]
+}

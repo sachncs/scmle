@@ -1,0 +1,49 @@
+{
+ "dryrun": {
+  "code": 1,
+  "err": [
+   "<time> WARNING scmle.assurance.custody.sealed [run= request=]: WARNING custody log <run>/custody_log.jsonl is not signed: set SCMLE_SIGNING_KEY to MAC it",
+   "<time> WARNING scmle.assurance.custody.sealed [run= request=]: WARNING custody log <run>/custody_log.jsonl is not signed: set SCMLE_SIGNING_KEY to MAC it",
+   "<time> ERROR scmle.cli.maintenance [run= request=]: <run>: custody log: selection frozen before C opened, C opened once: custody log entry 0 is signed and no key was given: it cannot be verified",
+   "<time> ERROR scmle.cli.maintenance [run= request=]: <run>: decision files: hashes match the custody log: custody log entry 0 is signed and no key was given: it cannot be verified",
+   "<time> ERROR scmle.cli [run= request=]: artifact error: stored records do not verify before the upgrade; nothing changed"
+  ],
+  "log": [
+   "WARNING WARNING custody log <run>/custody_log.jsonl is not signed: set SCMLE_SIGNING_KEY to MAC it",
+   "WARNING WARNING custody log <run>/custody_log.jsonl is not signed: set SCMLE_SIGNING_KEY to MAC it",
+   "ERROR <run>: custody log: selection frozen before C opened, C opened once: custody log entry 0 is signed and no key was given: it cannot be verified",
+   "ERROR <run>: decision files: hashes match the custody log: custody log entry 0 is signed and no key was given: it cannot be verified",
+   "ERROR artifact error: stored records do not verify before the upgrade; nothing changed"
+  ],
+  "out": []
+ },
+ "inventory": [
+  "analysis_charter.json",
+  "confirmed_claims.json",
+  "dataset_manifest.json",
+  "error_budget.json",
+  "feasibility.json",
+  "split_manifest.json"
+ ],
+ "kinds": [
+  "dataset_manifest.json",
+  "decision_cost_model.json",
+  "error_budget.json",
+  "feasibility.json",
+  "split_manifest.json"
+ ],
+ "missing": {
+  "code": 1,
+  "err": [
+   "<time> ERROR scmle.cli [run= request=]: artifact error: no such folder: <tmp>/none"
+  ],
+  "log": [
+   "ERROR artifact error: no such folder: <tmp>/none"
+  ],
+  "out": []
+ },
+ "verify": [
+  "<run>: custody log: selection frozen before C opened, C opened once: custody log entry 0 is signed and no key was given: it cannot be verified",
+  "<run>: decision files: hashes match the custody log: custody log entry 0 is signed and no key was given: it cannot be verified"
+ ]
+}

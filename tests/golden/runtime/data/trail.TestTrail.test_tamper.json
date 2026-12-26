@@ -1,0 +1,103 @@
+{
+ "badjson": {
+  "directory": "<tmp>/broken",
+  "findings": [
+   {
+    "detail": "trail.json is bad",
+    "kind": "broken_chain",
+    "step": "trail"
+   }
+  ],
+  "head": "",
+  "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
+  "ok": false,
+  "steps": 0
+ },
+ "edited": {
+  "directory": "<edited>",
+  "findings": [
+   {
+    "detail": "retained/registry/registry.json differs from the sealed copy",
+    "kind": "record_tampered",
+    "step": "trail"
+   },
+   {
+    "detail": "the stored records differ from the retained records",
+    "kind": "fact_mismatch",
+    "step": "approval"
+   }
+  ],
+  "head": "d75a704650bd0258280ce205ab7d19e8276294f81c8a46f6e7fa35a7f60089a1",
+  "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
+  "ok": false,
+  "steps": 10
+ },
+ "removed": {
+  "directory": "<removed>",
+  "findings": [
+   {
+    "detail": "retained/framing/framing_draft.json is absent",
+    "kind": "missing_link",
+    "step": "trail"
+   },
+   {
+    "detail": "retained/framing/framing_draft.json is absent",
+    "kind": "missing_link",
+    "step": "framing"
+   },
+   {
+    "detail": "the stored facts differ from the retained records",
+    "kind": "fact_mismatch",
+    "step": "framing"
+   },
+   {
+    "detail": "the stored records differ from the retained records",
+    "kind": "fact_mismatch",
+    "step": "framing"
+   }
+  ],
+  "head": "d75a704650bd0258280ce205ab7d19e8276294f81c8a46f6e7fa35a7f60089a1",
+  "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
+  "ok": false,
+  "steps": 10
+ },
+ "wrongkey": {
+  "directory": "<wrongkey>",
+  "findings": [
+   {
+    "detail": "the trail signature is invalid",
+    "kind": "unsigned_step",
+    "step": "trail"
+   },
+   {
+    "detail": "the charter signature does not verify",
+    "kind": "unsigned_step",
+    "step": "question"
+   },
+   {
+    "detail": "claims: charter verifies and matches the ledger: charter signature does not verify for <wrongkey>/retained/run/analysis_charter.json",
+    "kind": "fact_mismatch",
+    "step": "selection"
+   },
+   {
+    "detail": "claims: custody log: selection frozen before C opened, C opened once: custody log MAC invalid at entry 0",
+    "kind": "fact_mismatch",
+    "step": "selection"
+   },
+   {
+    "detail": "claims: decision files: hashes match the custody log: custody log MAC invalid at entry 0",
+    "kind": "fact_mismatch",
+    "step": "selection"
+   },
+   {
+    "detail": "the stored facts differ from the retained records",
+    "kind": "fact_mismatch",
+    "step": "selection"
+   }
+  ],
+  "head": "d75a704650bd0258280ce205ab7d19e8276294f81c8a46f6e7fa35a7f60089a1",
+  "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
+  "ok": false,
+  "steps": 10
+ }
+}

@@ -1,0 +1,246 @@
+{
+ "admin": [
+  {
+   "body": {
+    "action": "rotate",
+    "actor": "ops",
+    "at": 1700000000.0,
+    "event": "admin",
+    "outcome": "allowed",
+    "reason": "why"
+   },
+   "hash": "49f4d2ecc900e87237638b3cde4204de364b15257d676f71b808ee86abd58592",
+   "kind": "audit",
+   "prev": "8798658d17caba630de2860ea11a82daae81fa50411a1218e5f7d0a579604400",
+   "seq": 4
+  }
+ ],
+ "bad": {
+  "category": "artifact",
+  "error": "MisuseError",
+  "message": "audit event must be one of ('activation', 'access', 'admin')"
+ },
+ "file": [
+  {
+   "body": {
+    "alpha_promo": "1/20",
+    "charter_hash": "service-audit",
+    "ledger_version": 1,
+    "policy": {
+     "purpose": "security audit"
+    },
+    "policy_hash": "00db58ebc860f7b9f7c08c9ed889dd89a2ddea8114fe762e8768bb0ea885e8c7",
+    "system_keys": []
+   },
+   "hash": "2d3d3a32a3a8edf70bac389dcae31f587e6c217649a585c58dd26ad32fbdbb61",
+   "kind": "open",
+   "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+   "seq": 0
+  },
+  {
+   "body": {
+    "actor": "service",
+    "artifact_digest": "sha256:abc",
+    "at": 1700000000.0,
+    "event": "activation",
+    "model_version": "v1",
+    "note": "x",
+    "outcome": "allowed"
+   },
+   "hash": "f351c82197ab016bfe6ba5c8f80d50c7791bd8b2a76897ad3a05c994208aa060",
+   "kind": "audit",
+   "prev": "2d3d3a32a3a8edf70bac389dcae31f587e6c217649a585c58dd26ad32fbdbb61",
+   "seq": 1
+  },
+  {
+   "body": {
+    "actor": "alice",
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": "k1",
+    "outcome": "allowed",
+    "reason": "ok",
+    "request_id": "r1",
+    "route": "/predict",
+    "status": 200,
+    "tenant": "acme",
+    "token_id": "t1"
+   },
+   "hash": "1e46cef68f791ba46b3f15239ffa562eee48887376e1c0a4c6b14f42be70a93d",
+   "kind": "audit",
+   "prev": "f351c82197ab016bfe6ba5c8f80d50c7791bd8b2a76897ad3a05c994208aa060",
+   "seq": 2
+  },
+  {
+   "body": {
+    "actor": null,
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": null,
+    "outcome": "denied",
+    "reason": "missing",
+    "request_id": "r2",
+    "route": "/predict",
+    "status": 401,
+    "tenant": null,
+    "token_id": null
+   },
+   "hash": "8798658d17caba630de2860ea11a82daae81fa50411a1218e5f7d0a579604400",
+   "kind": "audit",
+   "prev": "1e46cef68f791ba46b3f15239ffa562eee48887376e1c0a4c6b14f42be70a93d",
+   "seq": 3
+  },
+  {
+   "body": {
+    "action": "rotate",
+    "actor": "ops",
+    "at": 1700000000.0,
+    "event": "admin",
+    "outcome": "allowed",
+    "reason": "why"
+   },
+   "hash": "49f4d2ecc900e87237638b3cde4204de364b15257d676f71b808ee86abd58592",
+   "kind": "audit",
+   "prev": "8798658d17caba630de2860ea11a82daae81fa50411a1218e5f7d0a579604400",
+   "seq": 4
+  }
+ ],
+ "reloaded": [
+  {
+   "body": {
+    "actor": "service",
+    "artifact_digest": "sha256:abc",
+    "at": 1700000000.0,
+    "event": "activation",
+    "model_version": "v1",
+    "note": "x",
+    "outcome": "allowed"
+   },
+   "hash": "f351c82197ab016bfe6ba5c8f80d50c7791bd8b2a76897ad3a05c994208aa060",
+   "kind": "audit",
+   "prev": "2d3d3a32a3a8edf70bac389dcae31f587e6c217649a585c58dd26ad32fbdbb61",
+   "seq": 1
+  },
+  {
+   "body": {
+    "actor": "alice",
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": "k1",
+    "outcome": "allowed",
+    "reason": "ok",
+    "request_id": "r1",
+    "route": "/predict",
+    "status": 200,
+    "tenant": "acme",
+    "token_id": "t1"
+   },
+   "hash": "1e46cef68f791ba46b3f15239ffa562eee48887376e1c0a4c6b14f42be70a93d",
+   "kind": "audit",
+   "prev": "f351c82197ab016bfe6ba5c8f80d50c7791bd8b2a76897ad3a05c994208aa060",
+   "seq": 2
+  },
+  {
+   "body": {
+    "actor": null,
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": null,
+    "outcome": "denied",
+    "reason": "missing",
+    "request_id": "r2",
+    "route": "/predict",
+    "status": 401,
+    "tenant": null,
+    "token_id": null
+   },
+   "hash": "8798658d17caba630de2860ea11a82daae81fa50411a1218e5f7d0a579604400",
+   "kind": "audit",
+   "prev": "1e46cef68f791ba46b3f15239ffa562eee48887376e1c0a4c6b14f42be70a93d",
+   "seq": 3
+  },
+  {
+   "body": {
+    "action": "rotate",
+    "actor": "ops",
+    "at": 1700000000.0,
+    "event": "admin",
+    "outcome": "allowed",
+    "reason": "why"
+   },
+   "hash": "49f4d2ecc900e87237638b3cde4204de364b15257d676f71b808ee86abd58592",
+   "kind": "audit",
+   "prev": "8798658d17caba630de2860ea11a82daae81fa50411a1218e5f7d0a579604400",
+   "seq": 4
+  }
+ ],
+ "rows": [
+  {
+   "body": {
+    "actor": "service",
+    "artifact_digest": "sha256:abc",
+    "at": 1700000000.0,
+    "event": "activation",
+    "model_version": "v1",
+    "note": "x",
+    "outcome": "allowed"
+   },
+   "hash": "f351c82197ab016bfe6ba5c8f80d50c7791bd8b2a76897ad3a05c994208aa060",
+   "kind": "audit",
+   "prev": "2d3d3a32a3a8edf70bac389dcae31f587e6c217649a585c58dd26ad32fbdbb61",
+   "seq": 1
+  },
+  {
+   "body": {
+    "actor": "alice",
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": "k1",
+    "outcome": "allowed",
+    "reason": "ok",
+    "request_id": "r1",
+    "route": "/predict",
+    "status": 200,
+    "tenant": "acme",
+    "token_id": "t1"
+   },
+   "hash": "1e46cef68f791ba46b3f15239ffa562eee48887376e1c0a4c6b14f42be70a93d",
+   "kind": "audit",
+   "prev": "f351c82197ab016bfe6ba5c8f80d50c7791bd8b2a76897ad3a05c994208aa060",
+   "seq": 2
+  },
+  {
+   "body": {
+    "actor": null,
+    "at": 1700000000.0,
+    "event": "access",
+    "key_id": null,
+    "outcome": "denied",
+    "reason": "missing",
+    "request_id": "r2",
+    "route": "/predict",
+    "status": 401,
+    "tenant": null,
+    "token_id": null
+   },
+   "hash": "8798658d17caba630de2860ea11a82daae81fa50411a1218e5f7d0a579604400",
+   "kind": "audit",
+   "prev": "1e46cef68f791ba46b3f15239ffa562eee48887376e1c0a4c6b14f42be70a93d",
+   "seq": 3
+  },
+  {
+   "body": {
+    "action": "rotate",
+    "actor": "ops",
+    "at": 1700000000.0,
+    "event": "admin",
+    "outcome": "allowed",
+    "reason": "why"
+   },
+   "hash": "49f4d2ecc900e87237638b3cde4204de364b15257d676f71b808ee86abd58592",
+   "kind": "audit",
+   "prev": "8798658d17caba630de2860ea11a82daae81fa50411a1218e5f7d0a579604400",
+   "seq": 4
+  }
+ ]
+}

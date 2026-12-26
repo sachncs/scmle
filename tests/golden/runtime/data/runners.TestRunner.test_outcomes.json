@@ -1,0 +1,614 @@
+{
+ "again": [
+  "succeeded",
+  []
+ ],
+ "budget": {
+  "cancelled": [
+   [
+    "job-1",
+    "budget_stopped"
+   ]
+  ],
+  "manifest": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "cost": 2.0,
+     "ended_at": "<time>",
+     "job_id": "job-1",
+     "reason": "budget_stopped",
+     "seconds": 2.0,
+     "started_at": "<time>",
+     "state": "cancelled"
+    }
+   ],
+   "budget": 1.0,
+   "checkpoints": [],
+   "cost": 2.0,
+   "digests": {
+    "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+    "result": "",
+    "spec": "006296f136b403b4110c06dc35144d32e3e7eabde098ab19d960bc118e614b1d"
+   },
+   "ended": "<time>",
+   "evidence": [
+    {
+     "key": "runs/run-budget/result.json",
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+     "size": 2
+    },
+    {
+     "key": "runs/run-budget/spec.json",
+     "sha256": "9c668d7f1581e60862283aec17f3b40c02b6148b7383eaab566a8b56fe20a1eb",
+     "size": 618
+    }
+   ],
+   "format": 2,
+   "identifier": "run-budget",
+   "identity": "trainer",
+   "runner": "scripted",
+   "started": "<time>",
+   "state": "budget_stopped"
+  },
+  "sleeps": [
+   1.0,
+   1.0
+  ],
+  "stored": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "cost": 2.0,
+     "ended_at": "<time>",
+     "job_id": "job-1",
+     "reason": "budget_stopped",
+     "seconds": 2.0,
+     "started_at": "<time>",
+     "state": "cancelled"
+    }
+   ],
+   "budget": 1.0,
+   "checkpoints": [],
+   "cost": 2.0,
+   "digests": {
+    "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+    "result": "",
+    "spec": "006296f136b403b4110c06dc35144d32e3e7eabde098ab19d960bc118e614b1d"
+   },
+   "ended": "<time>",
+   "evidence": [
+    {
+     "key": "runs/run-budget/result.json",
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+     "size": 2
+    },
+    {
+     "key": "runs/run-budget/spec.json",
+     "sha256": "9c668d7f1581e60862283aec17f3b40c02b6148b7383eaab566a8b56fe20a1eb",
+     "size": 618
+    }
+   ],
+   "format": 2,
+   "identifier": "run-budget",
+   "identity": "trainer",
+   "runner": "scripted",
+   "started": "<time>",
+   "state": "budget_stopped"
+  },
+  "submitted": [
+   1
+  ]
+ },
+ "confirm": {
+  "reason": "",
+  "retryable": false,
+  "state": "failed"
+ },
+ "conflict": {
+  "category": "run_conflict",
+  "error": "ConflictError",
+  "message": "run run-success exists with a different spec"
+ },
+ "failed": {
+  "cancelled": [],
+  "manifest": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-1",
+     "reason": "bad",
+     "seconds": 0.0,
+     "started_at": "<time>",
+     "state": "failed"
+    }
+   ],
+   "budget": null,
+   "checkpoints": [],
+   "cost": 0.0,
+   "digests": {
+    "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+    "result": "",
+    "spec": "520137cda7023bf30cec93eae6dcfc1cabad884fa0fc2c8ce21c4c910b7c747b"
+   },
+   "ended": "<time>",
+   "evidence": [
+    {
+     "key": "runs/run-failed/result.json",
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+     "size": 2
+    },
+    {
+     "key": "runs/run-failed/spec.json",
+     "sha256": "bb061a3456776da9d125e5f0729edceeeb0e7cdd2629d454674f8b1a8b0bbf3e",
+     "size": 494
+    }
+   ],
+   "format": 2,
+   "identifier": "run-failed",
+   "identity": "trainer",
+   "runner": "scripted",
+   "started": "<time>",
+   "state": "failed"
+  },
+  "sleeps": [],
+  "stored": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-1",
+     "reason": "bad",
+     "seconds": 0.0,
+     "started_at": "<time>",
+     "state": "failed"
+    }
+   ],
+   "budget": null,
+   "checkpoints": [],
+   "cost": 0.0,
+   "digests": {
+    "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+    "result": "",
+    "spec": "520137cda7023bf30cec93eae6dcfc1cabad884fa0fc2c8ce21c4c910b7c747b"
+   },
+   "ended": "<time>",
+   "evidence": [
+    {
+     "key": "runs/run-failed/result.json",
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+     "size": 2
+    },
+    {
+     "key": "runs/run-failed/spec.json",
+     "sha256": "bb061a3456776da9d125e5f0729edceeeb0e7cdd2629d454674f8b1a8b0bbf3e",
+     "size": 494
+    }
+   ],
+   "format": 2,
+   "identifier": "run-failed",
+   "identity": "trainer",
+   "runner": "scripted",
+   "started": "<time>",
+   "state": "failed"
+  },
+  "submitted": [
+   1
+  ]
+ },
+ "identity": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "a training job must not run as the serving identity"
+ },
+ "interrupted": {
+  "cancelled": [],
+  "manifest": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-1",
+     "reason": "preempted",
+     "seconds": 0.0,
+     "started_at": "<time>",
+     "state": "interrupted"
+    },
+    {
+     "attempt": 2,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-2",
+     "reason": "preempted",
+     "seconds": 0.0,
+     "started_at": "<time>",
+     "state": "interrupted"
+    },
+    {
+     "attempt": 3,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-3",
+     "reason": "preempted",
+     "seconds": 0.0,
+     "started_at": "<time>",
+     "state": "interrupted"
+    }
+   ],
+   "budget": null,
+   "checkpoints": [],
+   "cost": 0.0,
+   "digests": {
+    "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+    "result": "",
+    "spec": "0a687cc853f71c3bbf360495908ada6e6585d52d565b57f0bac75f53e7831442"
+   },
+   "ended": "<time>",
+   "evidence": [
+    {
+     "key": "runs/run-interrupted/result.json",
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+     "size": 2
+    },
+    {
+     "key": "runs/run-interrupted/spec.json",
+     "sha256": "1da934c024a7f4d99fb7c6edaad6991cfab8b9d76388e2d4418b7b1a4e048fd3",
+     "size": 499
+    }
+   ],
+   "format": 2,
+   "identifier": "run-interrupted",
+   "identity": "trainer",
+   "runner": "scripted",
+   "started": "<time>",
+   "state": "retries_exhausted"
+  },
+  "sleeps": [
+   2.0,
+   4.0
+  ],
+  "stored": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-1",
+     "reason": "preempted",
+     "seconds": 0.0,
+     "started_at": "<time>",
+     "state": "interrupted"
+    },
+    {
+     "attempt": 2,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-2",
+     "reason": "preempted",
+     "seconds": 0.0,
+     "started_at": "<time>",
+     "state": "interrupted"
+    },
+    {
+     "attempt": 3,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-3",
+     "reason": "preempted",
+     "seconds": 0.0,
+     "started_at": "<time>",
+     "state": "interrupted"
+    }
+   ],
+   "budget": null,
+   "checkpoints": [],
+   "cost": 0.0,
+   "digests": {
+    "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+    "result": "",
+    "spec": "0a687cc853f71c3bbf360495908ada6e6585d52d565b57f0bac75f53e7831442"
+   },
+   "ended": "<time>",
+   "evidence": [
+    {
+     "key": "runs/run-interrupted/result.json",
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+     "size": 2
+    },
+    {
+     "key": "runs/run-interrupted/spec.json",
+     "sha256": "1da934c024a7f4d99fb7c6edaad6991cfab8b9d76388e2d4418b7b1a4e048fd3",
+     "size": 499
+    }
+   ],
+   "format": 2,
+   "identifier": "run-interrupted",
+   "identity": "trainer",
+   "runner": "scripted",
+   "started": "<time>",
+   "state": "retries_exhausted"
+  },
+  "submitted": [
+   1,
+   2,
+   3
+  ]
+ },
+ "keys": [
+  "runs/r/manifest.json",
+  "runs/r/spec.json",
+  "runs/r/result.json"
+ ],
+ "load": "succeeded",
+ "noresult": {
+  "cancelled": [],
+  "manifest": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-1",
+     "reason": "job ended without a result",
+     "seconds": 0.0,
+     "started_at": "<time>",
+     "state": "succeeded"
+    }
+   ],
+   "budget": null,
+   "checkpoints": [],
+   "cost": 0.0,
+   "digests": {
+    "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+    "result": "",
+    "spec": "9abcb27f7218a8b462877e328f6c6c37c23ef34e4774a716512267e9e5972590"
+   },
+   "ended": "<time>",
+   "evidence": [
+    {
+     "key": "runs/run-noresult/spec.json",
+     "sha256": "2603ad747e9907406d7c5eebd1a385317361b5cad1a3016055ee28fb6bfd9aba",
+     "size": 496
+    }
+   ],
+   "format": 2,
+   "identifier": "run-noresult",
+   "identity": "trainer",
+   "runner": "scripted",
+   "started": "<time>",
+   "state": "failed"
+  },
+  "sleeps": [],
+  "stored": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-1",
+     "reason": "job ended without a result",
+     "seconds": 0.0,
+     "started_at": "<time>",
+     "state": "succeeded"
+    }
+   ],
+   "budget": null,
+   "checkpoints": [],
+   "cost": 0.0,
+   "digests": {
+    "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+    "result": "",
+    "spec": "9abcb27f7218a8b462877e328f6c6c37c23ef34e4774a716512267e9e5972590"
+   },
+   "ended": "<time>",
+   "evidence": [
+    {
+     "key": "runs/run-noresult/spec.json",
+     "sha256": "2603ad747e9907406d7c5eebd1a385317361b5cad1a3016055ee28fb6bfd9aba",
+     "size": 496
+    }
+   ],
+   "format": 2,
+   "identifier": "run-noresult",
+   "identity": "trainer",
+   "runner": "scripted",
+   "started": "<time>",
+   "state": "failed"
+  },
+  "submitted": [
+   1
+  ]
+ },
+ "success": {
+  "cancelled": [],
+  "manifest": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-1",
+     "reason": "",
+     "seconds": 1.0,
+     "started_at": "<time>",
+     "state": "succeeded"
+    }
+   ],
+   "budget": null,
+   "checkpoints": [],
+   "cost": 0.0,
+   "digests": {
+    "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+    "result": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "spec": "b323d729eb81af3a38aafd7db4394d45a78280e38312af142e0fe64279961004"
+   },
+   "ended": "<time>",
+   "evidence": [
+    {
+     "key": "runs/run-success/result.json",
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+     "size": 2
+    },
+    {
+     "key": "runs/run-success/spec.json",
+     "sha256": "db49c091948ac32a6f85127db38e67d6bb20717bfe36660ea1aac50b62db60a8",
+     "size": 495
+    }
+   ],
+   "format": 2,
+   "identifier": "run-success",
+   "identity": "trainer",
+   "runner": "scripted",
+   "started": "<time>",
+   "state": "succeeded"
+  },
+  "sleeps": [
+   1.0
+  ],
+  "stored": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-1",
+     "reason": "",
+     "seconds": 1.0,
+     "started_at": "<time>",
+     "state": "succeeded"
+    }
+   ],
+   "budget": null,
+   "checkpoints": [],
+   "cost": 0.0,
+   "digests": {
+    "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+    "result": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "spec": "b323d729eb81af3a38aafd7db4394d45a78280e38312af142e0fe64279961004"
+   },
+   "ended": "<time>",
+   "evidence": [
+    {
+     "key": "runs/run-success/result.json",
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+     "size": 2
+    },
+    {
+     "key": "runs/run-success/spec.json",
+     "sha256": "db49c091948ac32a6f85127db38e67d6bb20717bfe36660ea1aac50b62db60a8",
+     "size": 495
+    }
+   ],
+   "format": 2,
+   "identifier": "run-success",
+   "identity": "trainer",
+   "runner": "scripted",
+   "started": "<time>",
+   "state": "succeeded"
+  },
+  "submitted": [
+   1
+  ]
+ },
+ "timeout": {
+  "cancelled": [
+   [
+    "job-1",
+    "timed_out"
+   ]
+  ],
+  "manifest": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-1",
+     "reason": "timed_out",
+     "seconds": 2.0,
+     "started_at": "<time>",
+     "state": "cancelled"
+    }
+   ],
+   "budget": null,
+   "checkpoints": [],
+   "cost": 0.0,
+   "digests": {
+    "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+    "result": "",
+    "spec": "f980b4f39237884f00b7ce88979bb5ffccc18ed4117bb141872a4a59bec2b96a"
+   },
+   "ended": "<time>",
+   "evidence": [
+    {
+     "key": "runs/run-timeout/result.json",
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+     "size": 2
+    },
+    {
+     "key": "runs/run-timeout/spec.json",
+     "sha256": "8793b9ae3f0c12ca1e25cdc8819433a12e6cc43efc14746f898184718721aa94",
+     "size": 492
+    }
+   ],
+   "format": 2,
+   "identifier": "run-timeout",
+   "identity": "trainer",
+   "runner": "scripted",
+   "started": "<time>",
+   "state": "timed_out"
+  },
+  "sleeps": [
+   1.0,
+   1.0
+  ],
+  "stored": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "cost": 0.0,
+     "ended_at": "<time>",
+     "job_id": "job-1",
+     "reason": "timed_out",
+     "seconds": 2.0,
+     "started_at": "<time>",
+     "state": "cancelled"
+    }
+   ],
+   "budget": null,
+   "checkpoints": [],
+   "cost": 0.0,
+   "digests": {
+    "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+    "result": "",
+    "spec": "f980b4f39237884f00b7ce88979bb5ffccc18ed4117bb141872a4a59bec2b96a"
+   },
+   "ended": "<time>",
+   "evidence": [
+    {
+     "key": "runs/run-timeout/result.json",
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+     "size": 2
+    },
+    {
+     "key": "runs/run-timeout/spec.json",
+     "sha256": "8793b9ae3f0c12ca1e25cdc8819433a12e6cc43efc14746f898184718721aa94",
+     "size": 492
+    }
+   ],
+   "format": 2,
+   "identifier": "run-timeout",
+   "identity": "trainer",
+   "runner": "scripted",
+   "started": "<time>",
+   "state": "timed_out"
+  },
+  "submitted": [
+   1
+  ]
+ }
+}

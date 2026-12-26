@@ -1,0 +1,57 @@
+{
+ "deadlinepositive": true,
+ "exceeds": false,
+ "explain": [
+  "no trial starts past the limit; killed",
+  "cooperative: no trial starts past the limit"
+ ],
+ "hard": [
+  true,
+  false
+ ],
+ "overduelong": true,
+ "overdueshort": null,
+ "phase": {
+  "category": "input",
+  "error": "InputError",
+  "message": "unknown phase 'lunch'; expected one of ('trials', 'finish')"
+ },
+ "phases": [
+  "trials",
+  "finish"
+ ],
+ "report": {
+  "cpu": {
+   "enforcement": "worker count and library threads capped",
+   "limit": 4,
+   "threads_per_worker": 1,
+   "workers": 3
+  },
+  "gpu": {
+   "enforcement": "no built-in model uses a GPU",
+   "mode": "auto"
+  },
+  "memory": {
+   "enforcement": "no trial starts past the limit; running trials above the limit are killed (resident memory sampled while they run)",
+   "limit_gb": 1000.0,
+   "within_limit": true
+  },
+  "time_budget": {
+   "enforcement": "no trial starts past the limit; running trials are killed at the hard ceiling, the end of the trial window (budget minus the reserve; enforcement slack 0.2 s)",
+   "limit_seconds": 100,
+   "reserve_seconds": {},
+   "within_limit": true
+  }
+ },
+ "skip": null,
+ "span": 100.0,
+ "threadcap": [
+  1,
+  1
+ ],
+ "trials": 100.0,
+ "workers": [
+  3,
+  2
+ ]
+}

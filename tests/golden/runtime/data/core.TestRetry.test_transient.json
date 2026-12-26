@@ -1,0 +1,13 @@
+{
+ "connection": true,
+ "eacces": false,
+ "eagain": true,
+ "enoent": false,
+ "http404": false,
+ "http503": true,
+ "timeout": true,
+ "transient": true,
+ "urlother": false,
+ "urltimeout": true,
+ "value": false
+}

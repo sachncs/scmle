@@ -1,0 +1,40 @@
+{
+ "manifest": {
+  "attempts": [
+   {
+    "attempt": 1,
+    "ended_at": "<time>",
+    "job_id": "scmle-process-run-proc-1",
+    "reason": "job ended without a result",
+    "started_at": "<time>",
+    "state": "succeeded"
+   }
+  ],
+  "budget": null,
+  "checkpoints": [],
+  "digests": {
+   "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+   "result": "",
+   "spec": "cb5d8fb64a64693db0e7939d1c4938a2bc51d705311e59da8b35baae6566ec2a"
+  },
+  "ended": "<time>",
+  "evidence": [
+   {
+    "key": "runs/run-proc/logs/1.txt",
+    "sha256": "<log>",
+    "size": "<log>"
+   },
+   {
+    "key": "runs/run-proc/spec.json",
+    "sha256": "5a8309716476eb413d28df506b30640d21c6f3b893d68afb490ba9c685b96883",
+    "size": 491
+   }
+  ],
+  "format": 2,
+  "identifier": "run-proc",
+  "identity": "trainer",
+  "runner": "process",
+  "started": "<time>",
+  "state": "failed"
+ }
+}

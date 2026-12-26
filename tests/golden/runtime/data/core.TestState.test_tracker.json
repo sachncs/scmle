@@ -1,0 +1,47 @@
+{
+ "events": [
+  {
+   "artifacts": [],
+   "config_hash": "abc",
+   "data": {},
+   "kind": "state.CREATED",
+   "reason": "run created",
+   "run_id": "run1"
+  },
+  {
+   "artifacts": [
+    "a.json"
+   ],
+   "config_hash": "abc",
+   "data": {},
+   "kind": "state.VALIDATING",
+   "reason": "check",
+   "run_id": "run1"
+  },
+  {
+   "artifacts": [],
+   "config_hash": "abc",
+   "data": {},
+   "kind": "state.FAILED",
+   "reason": "boom",
+   "run_id": "run1"
+  }
+ ],
+ "machine": "b",
+ "machineend": {
+  "category": "state",
+  "error": "TransitionError",
+  "message": "b is terminal; cannot go to a"
+ },
+ "state": "FAILED",
+ "terminal": {
+  "category": "state",
+  "error": "TransitionError",
+  "message": "FAILED is terminal; cannot go to CREATED"
+ },
+ "wrong": {
+  "category": "state",
+  "error": "TransitionError",
+  "message": "VALIDATING -> TESTING is not a valid step"
+ }
+}

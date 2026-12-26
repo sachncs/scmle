@@ -1,0 +1,34 @@
+{
+ "configured": [
+  1,
+  "Lines",
+  true
+ ],
+ "degraded": [
+  "lost x"
+ ],
+ "lines": {
+  "json": [
+   {
+    "level": "INFO",
+    "logger": "scmle.golden.logs",
+    "message": "hello world",
+    "request": "q2",
+    "run": "r1",
+    "time": "<time>"
+   },
+   {
+    "level": "INFO",
+    "logger": "scmle.golden.logs",
+    "message": "outer",
+    "request": "",
+    "run": "r1",
+    "time": "<time>"
+   }
+  ],
+  "text": [
+   "INFO scmle.golden.logs [run=r1 request=q2]: hello world",
+   "INFO scmle.golden.logs [run=r1 request=]: outer"
+  ]
+ }
+}

@@ -1,0 +1,85 @@
+{
+ "blocked": {
+  "debugcode": 2,
+  "debugfirst": [
+   "ERROR blocked: refused"
+  ],
+  "plain": {
+   "code": 2,
+   "err": [
+    "<time> ERROR scmle.cli [run= request=]: blocked: refused"
+   ],
+   "log": [
+    "ERROR blocked: refused"
+   ],
+   "out": []
+  }
+ },
+ "config": {
+  "debugcode": 1,
+  "debugfirst": [
+   "ERROR config error: bad config"
+  ],
+  "plain": {
+   "code": 1,
+   "err": [
+    "<time> ERROR scmle.cli [run= request=]: config error: bad config"
+   ],
+   "log": [
+    "ERROR config error: bad config"
+   ],
+   "out": []
+  }
+ },
+ "input": {
+  "debugcode": 1,
+  "debugfirst": [
+   "ERROR input error: bad input"
+  ],
+  "plain": {
+   "code": 1,
+   "err": [
+    "<time> ERROR scmle.cli [run= request=]: input error: bad input"
+   ],
+   "log": [
+    "ERROR input error: bad input"
+   ],
+   "out": []
+  }
+ },
+ "leak": {
+  "debugcode": 2,
+  "debugfirst": [
+   "ERROR blocked: leaked"
+  ],
+  "plain": {
+   "code": 2,
+   "err": [
+    "<time> ERROR scmle.cli [run= request=]: blocked: leaked"
+   ],
+   "log": [
+    "ERROR blocked: leaked"
+   ],
+   "out": []
+  }
+ },
+ "value": {
+  "debugcode": 70,
+  "debugfirst": [
+   "ERROR internal error (a defect; please report it): defect"
+  ],
+  "plain": {
+   "code": 70,
+   "err": [
+    "<time> ERROR scmle.cli [run= request=]: internal error (a defect; please report it): defect",
+    "causes: none",
+    "details: none",
+    "<traceback>"
+   ],
+   "log": [
+    "ERROR internal error (a defect; please report it): defect"
+   ],
+   "out": []
+  }
+ }
+}

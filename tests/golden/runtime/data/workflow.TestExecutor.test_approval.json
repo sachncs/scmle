@@ -1,0 +1,274 @@
+{
+ "again": {
+  "cost": 7.5,
+  "ended_at": 1000000.0,
+  "fence": 2,
+  "requested_by": "alice",
+  "run_id": "scmle-pipeline-b12d590527ca4ec5",
+  "started_at": 1000000.0,
+  "state": "succeeded",
+  "steps": {
+   "approve": "succeeded",
+   "batch_predict": "succeeded",
+   "evaluate": "succeeded",
+   "ingest": "succeeded",
+   "monitor": "succeeded",
+   "train": "succeeded"
+  },
+  "trigger_key": "req-1",
+  "workflow": "scmle-pipeline",
+  "workflow_digest": "f7e7c5d90e923e77b6ad8296a0d5dcdfb56e68506f5a0de01eefab69da8e05c7",
+  "workflow_version": "1"
+ },
+ "calls": [
+  [
+   "ingest",
+   1
+  ],
+  [
+   "train",
+   1
+  ],
+  [
+   "evaluate",
+   1
+  ],
+  [
+   "monitor",
+   1
+  ],
+  [
+   "batch_predict",
+   1
+  ]
+ ],
+ "distill": "41ff4104bc489a1b119b42f479459c997ebbabb27d88a685fab2a7a52089feb5",
+ "done": {
+  "cost": 7.5,
+  "ended_at": 1000000.0,
+  "fence": 1,
+  "requested_by": "alice",
+  "run_id": "scmle-pipeline-b12d590527ca4ec5",
+  "started_at": 1000000.0,
+  "state": "succeeded",
+  "steps": {
+   "approve": "succeeded",
+   "batch_predict": "succeeded",
+   "evaluate": "succeeded",
+   "ingest": "succeeded",
+   "monitor": "succeeded",
+   "train": "succeeded"
+  },
+  "trigger_key": "req-1",
+  "workflow": "scmle-pipeline",
+  "workflow_digest": "f7e7c5d90e923e77b6ad8296a0d5dcdfb56e68506f5a0de01eefab69da8e05c7",
+  "workflow_version": "1"
+ },
+ "identify": "scmle-pipeline-b12d590527ca4ec5",
+ "records": {
+  "workflows/scmle-pipeline/runs/scmle-pipeline-b12d590527ca4ec5/approvals/approve.json": {
+   "approver": "ml-owner",
+   "at": 1000000.0,
+   "decision": "approve",
+   "run_id": "scmle-pipeline-b12d590527ca4ec5",
+   "signature": "e969619c3b085482af34dd5b0c651b3938c40bd5c4fdea420aeb2c98c2e53e6f",
+   "step": "approve",
+   "workflow_digest": "f7e7c5d90e923e77b6ad8296a0d5dcdfb56e68506f5a0de01eefab69da8e05c7"
+  },
+  "workflows/scmle-pipeline/runs/scmle-pipeline-b12d590527ca4ec5/run.json": {
+   "cost": 7.5,
+   "ended_at": 1000000.0,
+   "fence": 2,
+   "requested_by": "alice",
+   "run_id": "scmle-pipeline-b12d590527ca4ec5",
+   "started_at": 1000000.0,
+   "state": "succeeded",
+   "steps": {
+    "approve": "succeeded",
+    "batch_predict": "succeeded",
+    "evaluate": "succeeded",
+    "ingest": "succeeded",
+    "monitor": "succeeded",
+    "train": "succeeded"
+   },
+   "trigger_key": "req-1",
+   "workflow": "scmle-pipeline",
+   "workflow_digest": "f7e7c5d90e923e77b6ad8296a0d5dcdfb56e68506f5a0de01eefab69da8e05c7",
+   "workflow_version": "1"
+  },
+  "workflows/scmle-pipeline/runs/scmle-pipeline-b12d590527ca4ec5/steps/approve.json": {
+   "cost": 0.0,
+   "fence": 2,
+   "idempotency_key": "approval",
+   "outputs": {
+    "approver": "ml-owner"
+   },
+   "state": "succeeded",
+   "step": "approve"
+  },
+  "workflows/scmle-pipeline/runs/scmle-pipeline-b12d590527ca4ec5/steps/batch_predict.json": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "state": "succeeded"
+    }
+   ],
+   "cost": 1.5,
+   "fence": 2,
+   "idempotency_key": "98ea40b3dfb928a4590d22911edc514d2fe5d73d72674940041c8b1cfcca8ca6",
+   "outputs": {
+    "key": "98ea40b3",
+    "step": "batch_predict"
+   },
+   "spend": [
+    1.5
+   ],
+   "state": "succeeded",
+   "step": "batch_predict"
+  },
+  "workflows/scmle-pipeline/runs/scmle-pipeline-b12d590527ca4ec5/steps/evaluate.json": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "state": "succeeded"
+    }
+   ],
+   "cost": 1.5,
+   "fence": 1,
+   "idempotency_key": "9bbd14e9a59390553413dd31f1603a776b255c861f9219e9b61ff4f1e20f9a99",
+   "outputs": {
+    "key": "9bbd14e9",
+    "step": "evaluate"
+   },
+   "spend": [
+    1.5
+   ],
+   "state": "succeeded",
+   "step": "evaluate"
+  },
+  "workflows/scmle-pipeline/runs/scmle-pipeline-b12d590527ca4ec5/steps/ingest.json": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "state": "succeeded"
+    }
+   ],
+   "cost": 1.5,
+   "fence": 1,
+   "idempotency_key": "3d62442807e790790a62581b06b9e8bbb7f8554318bf2026dbc855c66905aeca",
+   "outputs": {
+    "key": "3d624428",
+    "step": "ingest"
+   },
+   "spend": [
+    1.5
+   ],
+   "state": "succeeded",
+   "step": "ingest"
+  },
+  "workflows/scmle-pipeline/runs/scmle-pipeline-b12d590527ca4ec5/steps/monitor.json": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "state": "succeeded"
+    }
+   ],
+   "cost": 1.5,
+   "fence": 1,
+   "idempotency_key": "2df0650603a5fa56f68d1665c3df99155f277bba02e8bd35f2cc488fe47f057e",
+   "outputs": {
+    "key": "2df06506",
+    "step": "monitor"
+   },
+   "spend": [
+    1.5
+   ],
+   "state": "succeeded",
+   "step": "monitor"
+  },
+  "workflows/scmle-pipeline/runs/scmle-pipeline-b12d590527ca4ec5/steps/train.json": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "state": "succeeded"
+    }
+   ],
+   "cost": 1.5,
+   "fence": 1,
+   "idempotency_key": "e70faf6964ddcf761899717af182fa303385ecbf97e709a96afcdd38256dba84",
+   "outputs": {
+    "key": "e70faf69",
+    "step": "train"
+   },
+   "spend": [
+    1.5
+   ],
+   "state": "succeeded",
+   "step": "train"
+  }
+ },
+ "refused": {
+  "category": "approval",
+  "error": "ApprovalError",
+  "message": "the approval signature does not verify"
+ },
+ "selfapproval": {
+  "approver": "alice",
+  "at": 1000000.0,
+  "decision": "approve",
+  "run_id": "scmle-pipeline-b12d590527ca4ec5",
+  "signature": "500bb495145f469e97a4d47f19f2938e4829f2d966ebb5eeb90f07fb92421ae5",
+  "step": "approve",
+  "workflow_digest": "f7e7c5d90e923e77b6ad8296a0d5dcdfb56e68506f5a0de01eefab69da8e05c7"
+ },
+ "signed": {
+  "approver": "ml-owner",
+  "at": 1000000.0,
+  "decision": "approve",
+  "run_id": "scmle-pipeline-b12d590527ca4ec5",
+  "signature": "e969619c3b085482af34dd5b0c651b3938c40bd5c4fdea420aeb2c98c2e53e6f",
+  "step": "approve",
+  "workflow_digest": "f7e7c5d90e923e77b6ad8296a0d5dcdfb56e68506f5a0de01eefab69da8e05c7"
+ },
+ "sleeps": [],
+ "step": {
+  "attempts": [
+   {
+    "attempt": 1,
+    "state": "succeeded"
+   }
+  ],
+  "cost": 1.5,
+  "fence": 2,
+  "idempotency_key": "98ea40b3dfb928a4590d22911edc514d2fe5d73d72674940041c8b1cfcca8ca6",
+  "outputs": {
+   "key": "98ea40b3",
+   "step": "batch_predict"
+  },
+  "spend": [
+   1.5
+  ],
+  "state": "succeeded",
+  "step": "batch_predict"
+ },
+ "waiting": {
+  "cost": 6.0,
+  "ended_at": 1000000.0,
+  "requested_by": "alice",
+  "run_id": "scmle-pipeline-b12d590527ca4ec5",
+  "started_at": 1000000.0,
+  "state": "waiting_approval",
+  "steps": {
+   "approve": "waiting",
+   "batch_predict": "pending",
+   "evaluate": "succeeded",
+   "ingest": "succeeded",
+   "monitor": "succeeded",
+   "train": "succeeded"
+  },
+  "trigger_key": "req-1",
+  "workflow": "scmle-pipeline",
+  "workflow_digest": "f7e7c5d90e923e77b6ad8296a0d5dcdfb56e68506f5a0de01eefab69da8e05c7",
+  "workflow_version": "1"
+ }
+}

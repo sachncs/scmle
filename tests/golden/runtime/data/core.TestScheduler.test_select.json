@@ -1,0 +1,33 @@
+{
+ "pool": [
+  "process",
+  3,
+  [
+   16
+  ]
+ ],
+ "ray": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "Remote needs the 'distributed' extra (ray)"
+ },
+ "serial": [
+  "sequential",
+  1,
+  [
+   1,
+   4,
+   9
+  ]
+ ],
+ "small": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "Pool needs at least 2 workers"
+ },
+ "unknown": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "unknown executor 'spark'"
+ }
+}

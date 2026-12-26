@@ -1,0 +1,112 @@
+{
+ "algorithm": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "algorithm must be one of ('HS256', 'RS256'), not 'none'"
+ },
+ "algorithms": [
+  "HS256",
+  "RS256",
+  "RS256"
+ ],
+ "badbase": "",
+ "codec": [
+  "AP9oZWxsbw",
+  "\u0000\ufffdhello",
+  65537
+ ],
+ "coerce": [
+  3.0,
+  null,
+  {
+   "error": "ValueError",
+   "message": "could not convert string to float: 'x'"
+  }
+ ],
+ "collect": [
+  "a",
+  "b",
+  "c"
+ ],
+ "duplicate": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "kid values must be unique"
+ },
+ "early": {
+  "category": "auth",
+  "error": "TokenError",
+  "message": "key_not_yet_valid"
+ },
+ "jwkerror": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "malformed JWK entry"
+ },
+ "kids": [
+  "hs",
+  "rsa-k1",
+  "rsa-k2"
+ ],
+ "late": {
+  "category": "auth",
+  "error": "TokenError",
+  "message": "key_expired"
+ },
+ "quantify": [
+  5.0,
+  {
+   "category": "auth",
+   "error": "TokenError",
+   "message": "exp"
+  }
+ ],
+ "read": [
+  "hs",
+  "rsa-k1",
+  "rsa-k2"
+ ],
+ "revocations": [
+  [
+   "a"
+  ],
+  [
+   "b"
+  ],
+  [
+   "c"
+  ]
+ ],
+ "revokes": [
+  true,
+  true,
+  false
+ ],
+ "rs256": {
+  "expires": 1700000600.0,
+  "key_id": "rsa-k1",
+  "scopes": [
+   "model:predict",
+   "model:read"
+  ],
+  "subject": "alice",
+  "tenant": "acme",
+  "token": "tok-1"
+ },
+ "rs256tampered": {
+  "category": "auth",
+  "error": "TokenError",
+  "message": "bad_signature"
+ },
+ "short": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "an HS256 secret needs at least 32 bytes"
+ },
+ "unknown": {
+  "category": "auth",
+  "error": "TokenError",
+  "message": "unknown_key"
+ },
+ "valid": null
+}

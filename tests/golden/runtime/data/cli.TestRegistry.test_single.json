@@ -1,0 +1,16 @@
+{
+ "commands": [
+  "trail"
+ ],
+ "parsed": {
+  "command": "trail",
+  "debug": false,
+  "json": false,
+  "keys": null,
+  "log_json": false,
+  "log_level": "WARNING",
+  "trace": false,
+  "trail_action": "verify",
+  "trail_dir": "t"
+ }
+}

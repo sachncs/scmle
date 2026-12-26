@@ -1,0 +1,93 @@
+{
+ "head": "d75a704650bd0258280ce205ab7d19e8276294f81c8a46f6e7fa35a7f60089a1",
+ "inventory": {
+  "inputs.json": "952988bdd6177affc0faec247e83864d8f7eaf4c5067b253c4c6da0e7e7d99b3",
+  "retained/deployment/deployment_ledger.jsonl": "8bae7c6fd5eb1440d302a8577734d7e5067d04ef9641268f5309c983b271954e",
+  "retained/deployment/loop_state.json": "c0dce85fc4df085294a66a57083a6314f4c58b04fe5864cd9a17fafef1f675da",
+  "retained/deployment/observed_outcomes.json": "0cb5a6e0c7861ef0e524f0738c733ffd4359a97e3bfe4fd4311207a60bbaceb6",
+  "retained/framing/decision_cost_model.json": "0e949805821c910588acfc9806623142b5ed42144e93ed7ec6dfcc89bb2080c3",
+  "retained/framing/framing_draft.json": "bbe18a2f8f2d1705d9c594e23af6e5cd76183da6cf7cc2261abc1940905e3728",
+  "retained/framing/framing_questions.json": "f2c7b8315b41af217ff9b60dc0a90dd77f5d85b67aa56b0aa97718c419aa3cdf",
+  "retained/registry/audit.jsonl": "6100704c92bba0da1cb58edae60b38f075fa4a622eea548f47044d2e281d4690",
+  "retained/registry/registry.json": "9bb7e086a021ac3dcac4c8f269c968cbfd7b9c48f02322c2cf7d83fb80ff0dc2",
+  "retained/registry/release_state.json": "136f1249d9af58da68b6ab37ba3ca4c3a3a8e747db616ac8e0edf37826f15fbd",
+  "retained/run/analysis_charter.json": "4df5c9ae690aaa56e7af1f1c21f9ffef2f47fb44705772763226e68cca77f812",
+  "retained/run/confirmed_claims.json": "14b5ad47e82c09cf02899b2a239d52ffae7c753282686c6f0f0ddb4bfe47de11",
+  "retained/run/curation_report.json": "1fbea8e3d281c12cbf3484952417e18f9905286d6f80917a89d30489ba03e689",
+  "retained/run/custody_log.jsonl": "8453ba8339aa783b594a905a0e7665910c5227f04491b379dd603685f4cfa6b1",
+  "retained/run/dataset_manifest.json": "c493eeb8bc9e0b2403c6b93974a83b37f2eab64b010a29b6a8863110aeb32f36",
+  "retained/run/error_budget.json": "862e343ed3c04a64942491412749c6173e602d9d019d7d7acac3be1b11bf0598",
+  "retained/run/evaluation.json": "958226495038977a613ed6a5c72b412f4a0b5a3a36a380879a14078cb4c8d058",
+  "retained/run/feasibility.json": "b2cda9c718d646ceecf1d888421dc78b46375829a61b8036131a51c00479c14d",
+  "retained/run/framing_link.json": "10c62159def452115d1e35c19c4c749a88f4bac7c284e64c2e884bc20f709739",
+  "retained/run/hypothesis_ledger.jsonl": "e9a87c39262b38b8b380e78a0c6a3f61e560e0f26cfc13251b1646b0764c6ac7",
+  "retained/run/model/model_manifest.json": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
+  "retained/run/negative_control.json": "3dab9f02d2a061231cdecdee46379cf45fba462eeed17882026efab3b00611f4",
+  "retained/run/split_manifest.json": "6be8e318be3b5877a88bd639804f6169d24a6ddd0bb3856029ea84fefe0f6e29",
+  "retained/run/trials/trial_001.json": "e5fe6c159b78aaa4ba1f968b9971bd79285c6bd254bdd939519610e7879772b6",
+  "retained/run/trials/trial_002.json": "53497b19191030c3ecfa8f9b23c61f5124b467205982382a08fbf45855936a0a",
+  "retained/run/trials/trial_003.json": "ac860c48efcaf1ab56e6c9ca0413713ab7c0ae7b64440992188ab5547e72ab08",
+  "retained/run/trials/trial_004.json": "28b63a564f7a99f6d765bbbf1802fa1aec0cf007c63e1003dc5494889eaae2be",
+  "retained/run/trials/trial_005.json": "fbaceed2845983b272381b70bacffdfd0166f7d0045a0a9bd767765477ab9ae9",
+  "retained/run/trials/trial_006.json": "3634cbf559e02528a3b8691cd5af97934cb8d17b41f2ace76e0c261727e9f395",
+  "retained/run/trials/trial_007.json": "7b49ddf536afa05bce911c5f5700800136986d5ec621cad6c96a564b38f26937",
+  "retained/run/trials/trial_008.json": "5444fb68d39b0a51420e0e0ee091534b70a6fdcec3ca6bb19186585279abcbef",
+  "retained/run/trials/trial_009.json": "38c38b5e2ec9fd157ac85d7790afb2aad038c0482a0fc6a2d5adcf9ed55fe055",
+  "retained/run/trials/trial_010.json": "99b3b62af9593e946803fe29ad146358318bdcfc46808674a8cc41877565ba99",
+  "retained/run/trials/trial_011.json": "9a0820578d38d01d1bc9851e1e547be1c4cb93b01ad9e6faa09b0e5eef957683",
+  "retained/run/trials/trial_012.json": "74454d18b460a459c2fe3d17168c5ff8c8d0cfdc3c995a63b79be9c857106137",
+  "retained/run/trials/trial_013.json": "a475825e32c25cb1ab82e411bf4f7e475145566ce597c00228037ddda1bfd12b",
+  "retained/run/trials/trial_014.json": "103c12febf50ab1c664462eb29adb7bd742cdef351de8fc616a13542cabad853"
+ },
+ "same": true,
+ "unsigned": [
+  {
+   "detail": "trail.json is unsigned",
+   "kind": "unsigned_step",
+   "step": "trail"
+  },
+  {
+   "detail": "no analyst key supplied to check the charter",
+   "kind": "unsigned_step",
+   "step": "question"
+  },
+  {
+   "detail": "claims: custody log: selection frozen before C opened, C opened once: custody log entry 0 is signed and no key was given: it cannot be verified",
+   "kind": "fact_mismatch",
+   "step": "selection"
+  },
+  {
+   "detail": "claims: decision files: hashes match the custody log: custody log entry 0 is signed and no key was given: it cannot be verified",
+   "kind": "fact_mismatch",
+   "step": "selection"
+  },
+  {
+   "detail": "no stakeholder key was supplied to check the signature",
+   "kind": "unsigned_step",
+   "step": "stakeholder"
+  },
+  {
+   "detail": "no reviewer key was supplied to check the signature",
+   "kind": "unsigned_step",
+   "step": "quality"
+  },
+  {
+   "detail": "the approval signature does not verify",
+   "kind": "unsigned_step",
+   "step": "approval"
+  },
+  {
+   "detail": "champion promotion requires a valid signature",
+   "kind": "unapproved_step",
+   "step": "approval"
+  }
+ ],
+ "verification": {
+  "directory": "<trail>",
+  "findings": [],
+  "head": "d75a704650bd0258280ce205ab7d19e8276294f81c8a46f6e7fa35a7f60089a1",
+  "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
+  "ok": true,
+  "steps": 10
+ }
+}

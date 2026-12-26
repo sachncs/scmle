@@ -1,0 +1,47 @@
+{
+ "approvers": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "an approval step needs approvers"
+ },
+ "concurrency": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "concurrency limits must be positive"
+ },
+ "cycle": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "stage dependencies contain a cycle among ['a', 'b']"
+ },
+ "duplicate": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "step names must be unique"
+ },
+ "empty": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "a workflow needs a version and steps"
+ },
+ "interval": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "interval and burst must be positive"
+ },
+ "selfdependency": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "step a depends on itself"
+ },
+ "ungated": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "step b is an approved action but no approval step precedes it"
+ },
+ "unknown": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "step a depends on unknown steps ['zzz']"
+ }
+}

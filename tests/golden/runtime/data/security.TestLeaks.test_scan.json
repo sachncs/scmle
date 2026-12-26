@@ -1,0 +1,105 @@
+{
+ "counts": {
+  "category": 0,
+  "row": 1,
+  "secret": 1
+ },
+ "leaks": [
+  [
+   "model.json",
+   "row",
+   "name",
+   "utf-8"
+  ],
+  [
+   "model.json",
+   "secret",
+   "",
+   "utf-8"
+  ]
+ ],
+ "long": [
+  false,
+  true
+ ],
+ "main": 1,
+ "missing": {
+  "category": "input",
+  "error": "InputError",
+  "message": "nothing to scan at <tmp>/none"
+ },
+ "precise": [
+  false,
+  true
+ ],
+ "probes": [
+  [
+   "category",
+   "colour",
+   "rare-colour",
+   -1
+  ],
+  [
+   "cell",
+   "amount",
+   "1.123456789012",
+   0
+  ],
+  [
+   "row",
+   "name",
+   "alice-smith",
+   -1
+  ],
+  [
+   "row",
+   "name",
+   "bobby-jones",
+   -1
+  ],
+  [
+   "secret",
+   "",
+   "hunter2-secret",
+   -1
+  ]
+ ],
+ "report": {
+  "cells": 0,
+  "files": 3,
+  "findings": [
+   {
+    "column": "name",
+    "form": "utf-8",
+    "kind": "row",
+    "path": "model.json",
+    "row": -1
+   },
+   {
+    "column": "",
+    "form": "utf-8",
+    "kind": "secret",
+    "path": "model.json",
+    "row": -1
+   }
+  ],
+  "leaks": {
+   "category": 0,
+   "row": 1,
+   "secret": 1
+  },
+  "probes": {
+   "category": 1,
+   "cell": 1,
+   "row": 2,
+   "secret": 1
+  },
+  "size": 92,
+  "unsearchable": {
+   "category": 0,
+   "cell": 0,
+   "row": 0,
+   "secret": 0
+  }
+ }
+}

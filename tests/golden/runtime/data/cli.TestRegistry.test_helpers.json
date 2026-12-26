@@ -1,0 +1,166 @@
+{
+ "alias": {
+  "folds": 5,
+  "rolling_horizon": null,
+  "rolling_window": null,
+  "test": 0.3,
+  "validation": "auto"
+ },
+ "badparse": {
+  "error": "ValueError",
+  "message": "invalid literal for int() with base 10: 'x'"
+ },
+ "key": [
+  null,
+  "secret",
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "cannot read the key file: [Errno 2] No such file or directory: '<tmp>/none'"
+  }
+ ],
+ "parse": {
+  "a": 1,
+  "b": 22
+ },
+ "validators": {
+  "actions": [
+   {
+    "choices": [
+     "auto",
+     "stratified",
+     "stratified_events",
+     "multilabel_stratified",
+     "treatment_stratified",
+     "random",
+     "group",
+     "temporal",
+     "rolling",
+     "grouped_temporal",
+     "spatial_block"
+    ],
+    "const": null,
+    "default": "auto",
+    "dest": "validation",
+    "help": null,
+    "kind": "_StoreAction",
+    "metavar": null,
+    "nargs": null,
+    "options": [
+     "--validation"
+    ],
+    "required": false,
+    "type": null
+   },
+   {
+    "choices": null,
+    "const": null,
+    "default": 5,
+    "dest": "folds",
+    "help": null,
+    "kind": "_StoreAction",
+    "metavar": null,
+    "nargs": null,
+    "options": [
+     "--folds"
+    ],
+    "required": false,
+    "type": "int"
+   },
+   {
+    "choices": null,
+    "const": null,
+    "default": 0.2,
+    "dest": "test",
+    "help": "share of rows locked away for the final test",
+    "kind": "_StoreAction",
+    "metavar": null,
+    "nargs": null,
+    "options": [
+     "--test"
+    ],
+    "required": false,
+    "type": "float"
+   },
+   {
+    "choices": null,
+    "const": null,
+    "default": "<suppress>",
+    "dest": "test",
+    "help": "==SUPPRESS==",
+    "kind": "Alias",
+    "metavar": null,
+    "nargs": null,
+    "options": [
+     "--test-fraction"
+    ],
+    "required": false,
+    "type": "float"
+   },
+   {
+    "choices": null,
+    "const": null,
+    "default": null,
+    "dest": "rolling_horizon",
+    "help": "rolling validation: rows in each validation window",
+    "kind": "_StoreAction",
+    "metavar": null,
+    "nargs": null,
+    "options": [
+     "--rolling-horizon"
+    ],
+    "required": false,
+    "type": "int"
+   },
+   {
+    "choices": null,
+    "const": null,
+    "default": "<suppress>",
+    "dest": "rolling_horizon",
+    "help": "==SUPPRESS==",
+    "kind": "Alias",
+    "metavar": null,
+    "nargs": null,
+    "options": [
+     "--horizon-rows"
+    ],
+    "required": false,
+    "type": "int"
+   },
+   {
+    "choices": null,
+    "const": null,
+    "default": null,
+    "dest": "rolling_window",
+    "help": "rolling validation: rows in each training window",
+    "kind": "_StoreAction",
+    "metavar": null,
+    "nargs": null,
+    "options": [
+     "--rolling-window"
+    ],
+    "required": false,
+    "type": "int"
+   },
+   {
+    "choices": null,
+    "const": null,
+    "default": "<suppress>",
+    "dest": "rolling_window",
+    "help": "==SUPPRESS==",
+    "kind": "Alias",
+    "metavar": null,
+    "nargs": null,
+    "options": [
+     "--window-rows"
+    ],
+    "required": false,
+    "type": "int"
+   }
+  ],
+  "prog": "x"
+ },
+ "warning": [
+  "--test-fraction is deprecated and will be removed in the next release; use --test"
+ ]
+}

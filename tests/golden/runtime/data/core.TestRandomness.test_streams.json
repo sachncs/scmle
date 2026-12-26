@@ -1,0 +1,74 @@
+{
+ "0/check/0": {
+  "derive": [
+   553016360,
+   1729839251,
+   2086400570,
+   3430706999
+  ],
+  "draws": [
+   0.941831302274,
+   0.618908941088,
+   0.610975985862,
+   0.513979716723
+  ],
+  "narrow": 1568328434,
+  "seed": [
+   0,
+   "check",
+   0
+  ],
+  "state": [
+   1568328434,
+   27739241
+  ],
+  "vet": "check"
+ },
+ "7/ drift /2": {
+  "derive": [
+   192562719,
+   4022036709,
+   417667204,
+   916081544
+  ],
+  "draws": [
+   0.613337243772,
+   0.207009303982,
+   0.371446468353,
+   0.230712101024
+  ],
+  "narrow": 2038604582,
+  "seed": [
+   7,
+   "drift",
+   2
+  ],
+  "state": [
+   2038604582,
+   2651745653
+  ],
+  "vet": "drift"
+ },
+ "errors": [
+  {
+   "category": "input",
+   "error": "InputError",
+   "message": "run_seed must be non-negative"
+  },
+  {
+   "category": "input",
+   "error": "InputError",
+   "message": "component must not be empty"
+  },
+  {
+   "category": "input",
+   "error": "InputError",
+   "message": "run_seed must be an integer"
+  },
+  {
+   "category": "input",
+   "error": "InputError",
+   "message": "index must be non-negative"
+  }
+ ]
+}

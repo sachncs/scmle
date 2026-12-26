@@ -1,0 +1,39 @@
+{
+ "layers": [
+  [
+   "Ingest"
+  ],
+  [
+   "profilestage",
+   "Train"
+  ]
+ ],
+ "lifecycle": [
+  "CREATED",
+  "VALIDATING",
+  "PROFILING",
+  "PLANNING",
+  "TRAINING",
+  "SELECTING",
+  "TESTING",
+  "PACKAGING",
+  "COMPLETED",
+  "FAILED",
+  "CANCELLED",
+  "BLOCKED"
+ ],
+ "missing": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "Train requires ['Ingest'], which are not in the workflow"
+ },
+ "order": [
+  "Ingest",
+  "profilestage",
+  "Train"
+ ],
+ "recorded": [
+  "profilestage",
+  "Train"
+ ]
+}

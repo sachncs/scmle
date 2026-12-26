@@ -1,0 +1,64 @@
+{
+ "broken": 1,
+ "checkpoints": [
+  1,
+  2,
+  3
+ ],
+ "mount": "Disk",
+ "nocolon": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "SCMLE_WORKLOAD must be module:function"
+ },
+ "ok": 0,
+ "preempted": 143,
+ "resolve": "dumps",
+ "respec": {
+  "budget": null,
+  "digests": {
+   "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772"
+  },
+  "environment": {},
+  "identifier": "run-entry",
+  "identity": "trainer",
+  "name": "train",
+  "project": {
+   "a": 2,
+   "b": 1
+  },
+  "resources": {
+   "cpu": 1.0,
+   "gpu": 0,
+   "gpu_reason": "",
+   "memory_mb": 2048
+  },
+  "retries": {
+   "attempts": 3,
+   "delays": {
+    "base": 2.0,
+    "cap": 30.0
+   },
+   "factor": 2.0
+  },
+  "timeout": 3600.0
+ },
+ "result": {
+  "metrics": {
+   "w": 2.625
+  },
+  "steps": 3
+ },
+ "scheme": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "unsupported store URI scheme 's3'; only file:// is built in, so open any other store in your own workload"
+ },
+ "transient": 75,
+ "verify": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "the stored spec is not the one started"
+ },
+ "wrongdigest": 1
+}

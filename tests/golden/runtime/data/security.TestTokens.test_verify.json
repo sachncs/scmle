@@ -1,0 +1,127 @@
+{
+ "emptystore": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "a key set needs at least one key"
+ },
+ "reasons": {
+  "audience": "bad_audience",
+  "audiences": null,
+  "badsignature": "bad_signature",
+  "expired": "expired",
+  "future": "not_yet_valid",
+  "garbage": "malformed",
+  "good": null,
+  "issuer": "bad_issuer",
+  "malformed": "malformed",
+  "nosubject": "missing_claim",
+  "revoked": "revoked",
+  "scopes": null,
+  "subject": "revoked",
+  "unknownkey": "unknown_key"
+ },
+ "results": {
+  "audience": {
+   "category": "auth",
+   "error": "TokenError",
+   "message": "bad_audience"
+  },
+  "audiences": {
+   "expires": 1700000600.0,
+   "key_id": "k1",
+   "scopes": [
+    "model:predict",
+    "model:read"
+   ],
+   "subject": "alice",
+   "tenant": "acme",
+   "token": "t1"
+  },
+  "badsignature": {
+   "category": "auth",
+   "error": "TokenError",
+   "message": "bad_signature"
+  },
+  "expired": {
+   "category": "auth",
+   "error": "TokenError",
+   "message": "expired"
+  },
+  "future": {
+   "category": "auth",
+   "error": "TokenError",
+   "message": "nbf"
+  },
+  "garbage": {
+   "category": "auth",
+   "error": "TokenError",
+   "message": "malformed"
+  },
+  "good": {
+   "expires": 1700000600.0,
+   "key_id": "k1",
+   "scopes": [
+    "model:predict",
+    "model:read"
+   ],
+   "subject": "alice",
+   "tenant": "acme",
+   "token": "t1"
+  },
+  "issuer": {
+   "category": "auth",
+   "error": "TokenError",
+   "message": "bad_issuer"
+  },
+  "malformed": {
+   "category": "auth",
+   "error": "TokenError",
+   "message": "malformed"
+  },
+  "nosubject": {
+   "category": "auth",
+   "error": "TokenError",
+   "message": "sub"
+  },
+  "revoked": {
+   "category": "auth",
+   "error": "TokenError",
+   "message": "revoked"
+  },
+  "scopes": {
+   "expires": 1700000600.0,
+   "key_id": "k1",
+   "scopes": [
+    "a",
+    "b"
+   ],
+   "subject": "alice",
+   "tenant": "acme",
+   "token": "t1"
+  },
+  "subject": {
+   "category": "auth",
+   "error": "TokenError",
+   "message": "revoked"
+  },
+  "unknownkey": {
+   "category": "auth",
+   "error": "TokenError",
+   "message": "unknown_key"
+  }
+ },
+ "short": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "an HS256 secret needs at least 32 bytes"
+ },
+ "tokens": {
+  "good": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogImsxIiwgInR5cCI6ICJKV1QifQ.eyJhdWQiOiAic2VydmljZSIsICJleHAiOiAxNzAwMDAwNjAwLjAsICJpYXQiOiAxNjk5OTk5OTkwLjAsICJpc3MiOiAiaXNzdWVyIiwgImp0aSI6ICJ0MSIsICJzY29wZSI6ICJtb2RlbDpyZWFkIG1vZGVsOnByZWRpY3QiLCAic3ViIjogImFsaWNlIiwgInRlbmFudCI6ICJhY21lIn0.v7P0gzXRhQnSUFH1zpKF-EKPLHSKz1RDORMnjkO87uM",
+  "scopes": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogImsxIiwgInR5cCI6ICJKV1QifQ.eyJhdWQiOiAic2VydmljZSIsICJleHAiOiAxNzAwMDAwNjAwLjAsICJpYXQiOiAxNjk5OTk5OTkwLjAsICJpc3MiOiAiaXNzdWVyIiwgImp0aSI6ICJ0MSIsICJzY3AiOiBbImEiLCAiYiJdLCAic3ViIjogImFsaWNlIiwgInRlbmFudCI6ICJhY21lIn0.UiG7Vsut-ptjYpX7KEsqw1GSWXbFN8FCfd9HqxMiHu4"
+ },
+ "verifier": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "issuer and audience are required; leeway cannot be negative"
+ }
+}

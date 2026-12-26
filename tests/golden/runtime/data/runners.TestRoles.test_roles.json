@@ -1,0 +1,98 @@
+{
+ "catalog": [
+  "runs/r/a.json"
+ ],
+ "check": [
+  null,
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "a training job must not run as the serving identity"
+  },
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "both identities must be named"
+  }
+ ],
+ "denycatalog": {
+  "category": "role_denied",
+  "error": "DeniedError",
+  "message": "role training may not read bundles/"
+ },
+ "denydelete": {
+  "category": "role_denied",
+  "error": "DeniedError",
+  "message": "role training may not write data/x.csv"
+ },
+ "denyhead": {
+  "category": "role_denied",
+  "error": "DeniedError",
+  "message": "role training may not read bundles/m.bin"
+ },
+ "denyread": {
+  "category": "role_denied",
+  "error": "DeniedError",
+  "message": "role training may not read bundles/m.bin"
+ },
+ "denywrite": {
+  "category": "role_denied",
+  "error": "DeniedError",
+  "message": "role training may not write data/y.csv"
+ },
+ "get": "a,b\n",
+ "permits": [
+  true,
+  false
+ ],
+ "read": [
+  true,
+  false
+ ],
+ "separate": [
+  null,
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "training and serving need distinct roles"
+  },
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "training and serving both write 'x/'/'x/y'"
+  },
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "training must not write released bundles"
+  },
+  {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "serving must not write training records"
+  }
+ ],
+ "serving": {
+  "name": "serving",
+  "reads": [
+   "bundles/",
+   "artifacts/"
+  ],
+  "writes": [
+   "audit/"
+  ]
+ },
+ "training": {
+  "name": "training",
+  "reads": [
+   "data/",
+   "runs/",
+   "artifacts/"
+  ],
+  "writes": [
+   "runs/",
+   "artifacts/",
+   "evidence/"
+  ]
+ }
+}

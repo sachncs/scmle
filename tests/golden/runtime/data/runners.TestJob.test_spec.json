@@ -1,0 +1,241 @@
+{
+ "anchor": {
+  "budget": {
+   "max_cost": 5.0,
+   "rate": {
+    "per_cpu_hour": 1.0,
+    "per_gb_hour": 0.0,
+    "per_gpu_hour": 0.0
+   }
+  },
+  "environment": {
+   "MODE": "fast"
+  },
+  "identity": "trainer",
+  "name": "train",
+  "project": {
+   "a": 2,
+   "b": 1
+  },
+  "project_digest": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+  "resources": {
+   "cpu": 1.0,
+   "gpu": 0,
+   "gpu_reason": "",
+   "memory_mb": 2048
+  },
+  "retries": {
+   "base_delay_seconds": 2.0,
+   "factor": 2.0,
+   "max_attempts": 3,
+   "max_delay_seconds": 30.0
+  },
+  "run_id": "run-1",
+  "timeout_seconds": 3600.0
+ },
+ "cost": [
+  16.0,
+  0.0
+ ],
+ "digest": "c30a04c34ba8887d771ff2ee691123942101c4a9adb01e5ee085072ee420bead",
+ "exits": {
+  "FAILED": 1,
+  "INTERRUPTED": 143,
+  "KILLED": 137,
+  "SUCCEEDED": 0,
+  "TRANSIENT": 75
+ },
+ "final": [
+  "budget_stopped",
+  "failed",
+  "retries_exhausted",
+  "succeeded",
+  "timed_out"
+ ],
+ "fingerprint": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+ "invalid": {
+  "budget": {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "max_cost must be positive"
+  },
+  "cpu": {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "resources must be positive"
+  },
+  "gpu": {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "specialised compute needs a declared reason (gpu_reason)"
+  },
+  "id": {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "run_id must be 1-64 characters of letters, digits, - and _"
+  },
+  "long": {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "run_id must be 1-64 characters of letters, digits, - and _"
+  },
+  "pem": {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "environment PEM holds a key"
+  },
+  "secret": {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "environment MY_TOKEN looks like a secret; use a secret reference of the platform instead"
+  },
+  "timeout": {
+   "category": "config",
+   "error": "ConfigError",
+   "message": "a timeout and an identity are required"
+  }
+ },
+ "meter": [
+  1.5,
+  false,
+  true,
+  "budget_stopped",
+  1.5,
+  1.5
+ ],
+ "outcomes": {
+  "cancelled": "failed",
+  "failed": "failed",
+  "interrupted": null,
+  "pending": "failed",
+  "running": "failed",
+  "succeeded": "succeeded"
+ },
+ "read": {
+  "budget": {
+   "max_cost": 5.0,
+   "rate": {
+    "per_cpu_hour": 1.0,
+    "per_gb_hour": 0.0,
+    "per_gpu_hour": 0.0
+   }
+  },
+  "digests": {
+   "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772"
+  },
+  "environment": {
+   "MODE": "fast"
+  },
+  "identifier": "run-1",
+  "identity": "trainer",
+  "name": "train",
+  "project": {
+   "a": 2,
+   "b": 1
+  },
+  "resources": {
+   "cpu": 1.0,
+   "gpu": 0,
+   "gpu_reason": "",
+   "memory_mb": 2048
+  },
+  "retries": {
+   "attempts": 3,
+   "delays": {
+    "base": 2.0,
+    "cap": 30.0
+   },
+   "factor": 2.0
+  },
+  "timeout": 3600.0
+ },
+ "readanchor": {
+  "budget": {
+   "max_cost": 5.0,
+   "rate": {
+    "per_cpu_hour": 1.0,
+    "per_gb_hour": 0.0,
+    "per_gpu_hour": 0.0
+   }
+  },
+  "digests": {
+   "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772"
+  },
+  "environment": {
+   "MODE": "fast"
+  },
+  "identifier": "run-1",
+  "identity": "trainer",
+  "name": "train",
+  "project": {
+   "a": 2,
+   "b": 1
+  },
+  "resources": {
+   "cpu": 1.0,
+   "gpu": 0,
+   "gpu_reason": "",
+   "memory_mb": 2048
+  },
+  "retries": {
+   "attempts": 3,
+   "delays": {
+    "base": 2.0,
+    "cap": 30.0
+   },
+   "factor": 2.0
+  },
+  "timeout": 3600.0
+ },
+ "resources": {
+  "cpu": 1.0,
+  "gpu": 0,
+  "gpu_reason": "",
+  "memory_mb": 2048
+ },
+ "retryable": null,
+ "stored": {
+  "budget": {
+   "max_cost": 5.0,
+   "rate": {
+    "per_cpu_hour": 1.0,
+    "per_gb_hour": 0.0,
+    "per_gpu_hour": 0.0
+   }
+  },
+  "digests": {
+   "project": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772"
+  },
+  "environment": {
+   "MODE": "fast"
+  },
+  "identifier": "run-1",
+  "identity": "trainer",
+  "name": "train",
+  "project": {
+   "a": 2,
+   "b": 1
+  },
+  "resources": {
+   "cpu": 1.0,
+   "gpu": 0,
+   "gpu_reason": "",
+   "memory_mb": 2048
+  },
+  "retries": {
+   "attempts": 3,
+   "delays": {
+    "base": 2.0,
+    "cap": 30.0
+   },
+   "factor": 2.0
+  },
+  "timeout": 3600.0
+ },
+ "terminal": [
+  "cancelled",
+  "failed",
+  "interrupted",
+  "succeeded"
+ ]
+}

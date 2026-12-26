@@ -1,0 +1,37 @@
+{
+ "adopt": {
+  "code": 0,
+  "err": [
+   "<time> INFO scmle.cli.storage [run= request=]: 2 object(s) moved into tenants/acme/"
+  ],
+  "log": [],
+  "out": [
+   "a/x.json",
+   "top.txt"
+  ]
+ },
+ "again": {
+  "code": 0,
+  "err": [
+   "<time> INFO scmle.cli.storage [run= request=]: 0 object(s) moved into tenants/acme/"
+  ],
+  "log": [],
+  "out": []
+ },
+ "badtenant": {
+  "code": 1,
+  "err": [
+   "<time> ERROR scmle.cli [run= request=]: store_tenant error: invalid tenant name 'Bad Name'"
+  ],
+  "log": [
+   "ERROR store_tenant error: invalid tenant name 'Bad Name'"
+  ],
+  "out": []
+ },
+ "files": [
+  ".lock-top.txt",
+  "a/.lock-x.json",
+  "tenants/acme/a/x.json",
+  "tenants/acme/top.txt"
+ ]
+}

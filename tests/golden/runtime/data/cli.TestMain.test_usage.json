@@ -1,0 +1,111 @@
+{
+ "badoption": {
+  "code": "exit 64",
+  "err": [
+   "usage: scmle trail [-h] {build,verify,show} ...",
+   "scmle trail: error: the following arguments are required: trail_action"
+  ],
+  "log": [],
+  "out": []
+ },
+ "commandhelp": {
+  "code": "exit 0",
+  "err": [],
+  "log": [],
+  "out": [
+   "usage: scmle trail [-h] {build,verify,show} ...",
+   "",
+   "positional arguments:",
+   "  {build,verify,show}",
+   "    build              copy the retained records and seal the trail",
+   "    verify             check a trail folder against its own records",
+   "    show               print the trail",
+   "",
+   "options:",
+   "  -h, --help           show this help message and exit"
+  ]
+ },
+ "frame": {
+  "code": "exit 64",
+  "err": [
+   "usage: scmle frame [-h] --source SOURCE --data DATA [--parse-dates PARSE_DATES]",
+   "                   [--cost-model COST_MODEL] [--baseline-column BASELINE_COLUMN] [--replay REPLAY]",
+   "                   --output OUTPUT",
+   "                   request",
+   "scmle frame: error: the following arguments are required: --source, --data, --output"
+  ],
+  "log": [],
+  "out": []
+ },
+ "help": {
+  "code": "exit 0",
+  "err": [],
+  "log": [],
+  "out": [
+   "usage: scmle [-h] [--log-level {DEBUG,INFO,WARNING,ERROR}] [--log-json] [--trace] [--debug]",
+   "             {plan,run,resume,estimate,backtest,catalog,predict,batch,serve,export-onnx,package,ingest,charter,claims,frame,loop,operate,deploy,trail,records,cluster,forget,retire,delete,store} ...",
+   "",
+   "positional arguments:",
+   "  {plan,run,resume,estimate,backtest,catalog,predict,batch,serve,export-onnx,package,ingest,charter,claims,frame,loop,operate,deploy,trail,records,cluster,forget,retire,delete,store}",
+   "    plan                analyze the data and print the proposed plan",
+   "    run                 execute the full workflow",
+   "    resume              continue a cancelled, failed or crashed run, reusing its trials",
+   "    estimate            estimate a declared parameter with its interval, or say why not",
+   "    backtest            compare the forecast families on a series by rolling-origin backtest, or",
+   "                        say why the series cannot be backtested",
+   "    catalog             catalog a local table or opaque raw bytes",
+   "    predict             predict with a saved model bundle (trusted bundles only)",
+   "    batch               score a file with the online serving path, streamed in chunks, and write a",
+   "                        manifest with the model version and artifact digest; an interrupted run",
+   "                        resumes",
+   "    serve               serve a saved model bundle over HTTP (trusted bundles only); SIGHUP",
+   "                        reloads it, SIGTERM drains and stops",
+   "    export-onnx         export a saved model bundle as ONNX (needs the onnx extra)",
+   "    package             package a saved model bundle as a ready-to-run service folder",
+   "    ingest              profile a relational source: tables, keys, grain and joins",
+   "    charter             create, check or sign an analysis charter",
+   "    claims              list, show or verify the claims and ledger of a charter run",
+   "    frame               draft an unsigned charter and the questions only a person can answer",
+   "    loop                observe batches, step the closed loop, list and answer escalations",
+   "    operate             run the unattended controller on an inbox; grant or revoke authority",
+   "    deploy              live checks of a service, the promotion gate, deployment records",
+   "    trail               build, verify or show the business trail of a deployed model",
+   "    records             upgrade stored records to the current schema version",
+   "    cluster             find groups in unlabeled rows and save a bundle that predicts cluster",
+   "                        labels",
+   "    forget              forget a dataset or a data subject everywhere it was used",
+   "    retire              retire a model bundle or a registered version",
+   "    delete              delete runs or a project folder, keeping custody records",
+   "    store               maintain a local object store (adopt objects into a tenant)",
+   "",
+   "options:",
+   "  -h, --help            show this help message and exit",
+   "  --log-level {DEBUG,INFO,WARNING,ERROR}",
+   "                        verbosity of the log written to standard error",
+   "  --log-json            write the log as one JSON object per line, with run and request ids",
+   "  --trace               export OpenTelemetry spans of requests, scoring and pipeline stages over",
+   "                        OTLP (needs the tracing extra; also SCMLE_TRACING)",
+   "  --debug               on failure, show the traceback, the cause chain and details"
+  ]
+ },
+ "missing": {
+  "code": "exit 64",
+  "err": [
+   "usage: scmle [-h] [--log-level {DEBUG,INFO,WARNING,ERROR}] [--log-json] [--trace] [--debug]",
+   "             {plan,run,resume,estimate,backtest,catalog,predict,batch,serve,export-onnx,package,ingest,charter,claims,frame,loop,operate,deploy,trail,records,cluster,forget,retire,delete,store} ...",
+   "scmle: error: the following arguments are required: command"
+  ],
+  "log": [],
+  "out": []
+ },
+ "unknown": {
+  "code": "exit 64",
+  "err": [
+   "usage: scmle [-h] [--log-level {DEBUG,INFO,WARNING,ERROR}] [--log-json] [--trace] [--debug]",
+   "             {plan,run,resume,estimate,backtest,catalog,predict,batch,serve,export-onnx,package,ingest,charter,claims,frame,loop,operate,deploy,trail,records,cluster,forget,retire,delete,store} ...",
+   "scmle: error: argument command: invalid choice: 'no-such-command' (choose from 'plan', 'run', 'resume', 'estimate', 'backtest', 'catalog', 'predict', 'batch', 'serve', 'export-onnx', 'package', 'ingest', 'charter', 'claims', 'frame', 'loop', 'operate', 'deploy', 'trail', 'records', 'cluster', 'forget', 'retire', 'delete', 'store')"
+  ],
+  "log": [],
+  "out": []
+ }
+}

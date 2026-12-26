@@ -1,0 +1,57 @@
+{
+ "configured": {
+  "graph": "Derivation",
+  "models": "Candidates",
+  "search": "Search",
+  "time_budget": "int"
+ },
+ "files": [
+  "other.json",
+  "run-a/config.json"
+ ],
+ "locate": "<tmp>/work/run-a",
+ "locatenone": "<tmp>/store/runs/r/workdir/run-a",
+ "pushes": [
+  2,
+  0,
+  1
+ ],
+ "restored": 2,
+ "sections": [
+  "decision",
+  "derivation",
+  "ensemble",
+  "fairness",
+  "feature_graph",
+  "models",
+  "problem",
+  "search",
+  "selection",
+  "strategies"
+ ],
+ "values": {
+  "graph": {
+   "nodes": [],
+   "type": "Derivation",
+   "version": 1
+  },
+  "models": {
+   "experimental": [],
+   "families": [
+    "boosting"
+   ],
+   "models": [],
+   "type": "Candidates"
+  },
+  "search": {
+   "configurations": 6,
+   "discard": 0.5,
+   "eta": 3,
+   "leaders": 0,
+   "optimizer": "random",
+   "pruning": "halving",
+   "type": "Search"
+  },
+  "time_budget": 10
+ }
+}

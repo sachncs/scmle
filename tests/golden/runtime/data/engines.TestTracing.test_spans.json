@@ -1,0 +1,46 @@
+{
+ "active": false,
+ "enabled": true,
+ "failing": {
+  "error": "ValueError",
+  "message": "inside"
+ },
+ "off": false,
+ "spans": [
+  {
+   "attributes": {},
+   "name": "inner",
+   "parent": true,
+   "remotetrace": false,
+   "service": "g",
+   "status": "UNSET"
+  },
+  {
+   "attributes": {
+    "a": 1,
+    "b": "two"
+   },
+   "name": "outer",
+   "parent": false,
+   "remotetrace": false,
+   "service": "g",
+   "status": "UNSET"
+  },
+  {
+   "attributes": {},
+   "name": "failing",
+   "parent": false,
+   "remotetrace": false,
+   "service": "g",
+   "status": "ERROR"
+  },
+  {
+   "attributes": {},
+   "name": "remote",
+   "parent": true,
+   "remotetrace": true,
+   "service": "g",
+   "status": "UNSET"
+  }
+ ]
+}

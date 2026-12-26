@@ -1,0 +1,21 @@
+{
+ "cache": [
+  "s1"
+ ],
+ "cached": [
+  36.0
+ ],
+ "called": [
+  12.0,
+  24.0
+ ],
+ "fitted": {
+  "scale": 2.0,
+  "total": 12.0
+ },
+ "missing": "need_state",
+ "rebuild": [
+  12.0
+ ],
+ "resolve": "dumps"
+}

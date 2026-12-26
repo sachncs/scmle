@@ -1,0 +1,29 @@
+{
+ "finding": {
+  "detail": "what",
+  "kind": "missing_link",
+  "step": "where"
+ },
+ "kinds": [
+  "broken_chain",
+  "criterion_not_met",
+  "fact_mismatch",
+  "identity_mismatch",
+  "missing_link",
+  "outcome_outside_expectation",
+  "record_tampered",
+  "unapproved_step",
+  "unsigned_step"
+ ],
+ "link": [
+  {
+   "facts": {},
+   "hash": "cf6847d9ca9f7a3d8282a04f78d9341fb31aa20812aabdb339f100c8899de1b9",
+   "kind": "a",
+   "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+   "records": {},
+   "title": "A"
+  }
+ ],
+ "sign": "d537949b6b6fcea7bd2e8c346e3fc638b5513a6e13497d38ae3a1fd2b1f81a2c"
+}

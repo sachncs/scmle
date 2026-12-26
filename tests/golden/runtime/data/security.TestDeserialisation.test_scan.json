@@ -1,0 +1,79 @@
+{
+ "main": {
+  "code": 1,
+  "stdout": [
+   {
+    "function": "raw",
+    "line": 9,
+    "module": "pkg.loads",
+    "reason": "reads handle, not authenticated bytes",
+    "sink": "pickle.load",
+    "verdict": "unauthenticated"
+   },
+   {
+    "function": "trip",
+    "line": 15,
+    "module": "pkg.loads",
+    "reason": "an in-process buffer the function dumped",
+    "sink": "pickle.load",
+    "verdict": "roundtrip"
+   },
+   {
+    "function": "unsafe",
+    "line": 24,
+    "module": "pkg.loads",
+    "reason": "reads text, not authenticated bytes",
+    "sink": "yaml.load",
+    "verdict": "unauthenticated"
+   },
+   {
+    "function": "jl",
+    "line": 27,
+    "module": "pkg.loads",
+    "reason": "reads path, not authenticated bytes",
+    "sink": "joblib.load",
+    "verdict": "unauthenticated"
+   }
+  ]
+ },
+ "sites": [
+  {
+   "function": "raw",
+   "line": 9,
+   "module": "pkg.loads",
+   "reason": "reads handle, not authenticated bytes",
+   "sink": "pickle.load",
+   "verdict": "unauthenticated"
+  },
+  {
+   "function": "trip",
+   "line": 15,
+   "module": "pkg.loads",
+   "reason": "an in-process buffer the function dumped",
+   "sink": "pickle.load",
+   "verdict": "roundtrip"
+  },
+  {
+   "function": "unsafe",
+   "line": 24,
+   "module": "pkg.loads",
+   "reason": "reads text, not authenticated bytes",
+   "sink": "yaml.load",
+   "verdict": "unauthenticated"
+  },
+  {
+   "function": "jl",
+   "line": 27,
+   "module": "pkg.loads",
+   "reason": "reads path, not authenticated bytes",
+   "sink": "joblib.load",
+   "verdict": "unauthenticated"
+  }
+ ],
+ "verdicts": [
+  "authenticated",
+  "forwarded",
+  "roundtrip",
+  "unauthenticated"
+ ]
+}

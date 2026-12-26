@@ -1,0 +1,46 @@
+{
+ "bad": {
+  "category": "config",
+  "error": "ConfigError",
+  "message": "unknown config sections ['nonsense']; allowed: ['decision', 'derivation', 'ensemble', 'feature_graph', 'models', 'search', 'selection', 'strategies']"
+ },
+ "keys": [
+  "graph",
+  "search"
+ ],
+ "keywords": {
+  "derivation": "graph",
+  "feature_graph": "graph"
+ },
+ "none": {},
+ "sections": [
+  "decision",
+  "derivation",
+  "ensemble",
+  "feature_graph",
+  "models",
+  "search",
+  "selection",
+  "strategies"
+ ],
+ "types": {
+  "graph": "Derivation",
+  "search": "Search"
+ },
+ "values": {
+  "graph": {
+   "nodes": [],
+   "type": "Derivation",
+   "version": 1
+  },
+  "search": {
+   "configurations": 6,
+   "discard": 0.5,
+   "eta": 3,
+   "leaders": 2,
+   "optimizer": "random",
+   "pruning": "halving",
+   "type": "Search"
+  }
+ }
+}
