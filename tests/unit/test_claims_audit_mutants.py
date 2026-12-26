@@ -320,7 +320,7 @@ def test_ledger_head_findings_are_exact(run):
     assert claims_audit.anchor(document, ledger) == finding(
         "claims file names the ledger head",
         "pass",
-        f"head {ledger.head[:12]}",
+        f"head {ledger.sealed[:12]}",
     )
     document["heads"]["ledger"] = "0" * 64
     assert claims_audit.anchor(document, ledger) == finding(

@@ -20,18 +20,25 @@ from scmle.contracts import qualification
 def anchor(
     document: dict[str, Any], ledger: scmle.assurance.ledger.ledger.Ledger
 ) -> verdict.Finding:
-    """Checks that the claims file names the ledger's current head.
+    """Checks that the claims file names the ledger's confirmation row.
+
+    The claims file is written when the confirmation row is sealed, so it
+    names that row's hash (`Ledger.sealed`). A refusal row may follow the
+    confirmation (a refused second opening of `C`) and moves the head, so
+    the current head is not the hash to compare with.
 
     Args:
         document: The claims document.
         ledger: The run's ledger.
 
     Returns:
-        A passing finding if the heads agree, otherwise a failing one.
+        A passing finding if the claims file names the confirmation row's
+        hash, otherwise a failing one (also when the ledger is not sealed).
     """
     name = "claims file names the ledger head"
-    if document.get("heads", {}).get("ledger") == ledger.head:
-        return verdict.Finding(name, verdict.PASS, f"head {ledger.head[:12]}")
+    sealed = ledger.sealed
+    if sealed is not None and document.get("heads", {}).get("ledger") == sealed:
+        return verdict.Finding(name, verdict.PASS, f"head {sealed[:12]}")
     return verdict.Finding(
         name,
         verdict.FAIL,

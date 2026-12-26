@@ -1,7 +1,7 @@
 """The checks of a claims audit, module by module.
 
 The ledger is stood in for by a plain namespace with the attributes each
-check reads (`head`, `header`, `confirmation`, `remaining`, `claims`,
+check reads (`head`, `sealed`, `header`, `confirmation`, `remaining`, `claims`,
 `control`), so each branch is driven directly.
 """
 
@@ -32,6 +32,7 @@ def write(path, body):
 def ledger(**fields):
     defaults = {
         "head": "abcdef0123456789",
+        "sealed": "abcdef0123456789",
         "header": {"rule": {"rule": "holm"}, "charter_hash": "c"},
         "confirmation": None,
         "remaining": None,
@@ -331,6 +332,24 @@ def test_the_ledger_head_must_be_named():
         "claims file names the ledger head", verdict.PASS, "head abcdef012345"
     )
     assert seal.anchor({}, ledger()).status == verdict.FAIL
+
+
+class TestAnchor:
+    """The claims file is checked against the confirmation row's hash."""
+
+    def test_a_refusal_after_the_confirmation_does_not_fail_it(self):
+        """A refused second opening moves the head, not the sealed hash."""
+        moved = ledger(head="f" * 64, sealed="abcdef0123456789")
+        found = seal.anchor({"heads": {"ledger": "abcdef0123456789"}}, moved)
+        assert found.status == verdict.PASS
+        assert seal.anchor({"heads": {"ledger": "f" * 64}}, moved).status == (
+            verdict.FAIL
+        )
+
+    def test_an_unsealed_ledger_fails(self):
+        """Without a confirmation row nothing can be named."""
+        found = seal.anchor({"heads": {"ledger": None}}, ledger(sealed=None))
+        assert found.status == verdict.FAIL
 
 
 def test_authenticate_is_skipped_without_a_charter(tmp_path):
