@@ -1,0 +1,334 @@
+{
+ "named": {
+  "checks": [
+   {
+    "error": 0.047429966672,
+    "freedom": 8,
+    "groups": [
+     {
+      "count": 60,
+      "observed": 0.133333333333,
+      "predicted": 0.137712583765,
+      "variance": 0.00189969211476
+     },
+     {
+      "count": 30,
+      "observed": 0.266666666667,
+      "predicted": 0.309204161961,
+      "variance": 0.00705460443159
+     },
+     {
+      "count": 30,
+      "observed": 0.433333333333,
+      "predicted": 0.438004172947,
+      "variance": 0.00818132402845
+     },
+     {
+      "count": 30,
+      "observed": 0.533333333333,
+      "predicted": 0.545983353983,
+      "variance": 0.00824248177918
+     },
+     {
+      "count": 30,
+      "observed": 0.666666666667,
+      "predicted": 0.624048551069,
+      "variance": 0.00780200943892
+     },
+     {
+      "count": 30,
+      "observed": 0.5,
+      "predicted": 0.701390807125,
+      "variance": 0.0069622759109
+     },
+     {
+      "count": 30,
+      "observed": 0.8,
+      "predicted": 0.797716527728,
+      "variance": 0.00535575811249
+     },
+     {
+      "count": 60,
+      "observed": 0.833333333333,
+      "predicted": 0.913028540986,
+      "variance": 0.00127443951228
+     }
+    ],
+    "pvalue": 0.183614352029,
+    "statistic": 11.3314937372,
+    "subject": "label p",
+    "tested": true
+   },
+   {
+    "error": 0.0408105285086,
+    "freedom": 8,
+    "groups": [
+     {
+      "count": 60,
+      "observed": 0.0666666666667,
+      "predicted": 0.0972013133324,
+      "variance": 0.00140952151499
+     },
+     {
+      "count": 30,
+      "observed": 0.2,
+      "predicted": 0.235601807601,
+      "variance": 0.00599012112061
+     },
+     {
+      "count": 30,
+      "observed": 0.366666666667,
+      "predicted": 0.31543556081,
+      "variance": 0.00716836294856
+     },
+     {
+      "count": 30,
+      "observed": 0.366666666667,
+      "predicted": 0.412622150922,
+      "variance": 0.0080452005748
+     },
+     {
+      "count": 30,
+      "observed": 0.533333333333,
+      "predicted": 0.524008020224,
+      "variance": 0.0082805209495
+     },
+     {
+      "count": 30,
+      "observed": 0.5,
+      "predicted": 0.611735328035,
+      "variance": 0.00790126175023
+     },
+     {
+      "count": 30,
+      "observed": 0.666666666667,
+      "predicted": 0.720917144908,
+      "variance": 0.00665531966914
+     },
+     {
+      "count": 60,
+      "observed": 0.866666666667,
+      "predicted": 0.886134903995,
+      "variance": 0.00160913411791
+     }
+    ],
+    "pvalue": 0.877249175497,
+    "statistic": 3.77007766674,
+    "subject": "label q",
+    "tested": true
+   },
+   {
+    "error": 0.0282778029079,
+    "freedom": 8,
+    "groups": [
+     {
+      "count": 60,
+      "observed": 0.1,
+      "predicted": 0.101388965229,
+      "variance": 0.00146592934158
+     },
+     {
+      "count": 30,
+      "observed": 0.233333333333,
+      "predicted": 0.245313747983,
+      "variance": 0.00614825282435
+     },
+     {
+      "count": 30,
+      "observed": 0.366666666667,
+      "predicted": 0.340057152479,
+      "variance": 0.00745091092181
+     },
+     {
+      "count": 30,
+      "observed": 0.366666666667,
+      "predicted": 0.438869743432,
+      "variance": 0.0081881951273
+     },
+     {
+      "count": 30,
+      "observed": 0.566666666667,
+      "predicted": 0.547870989005,
+      "variance": 0.00820302010324
+     },
+     {
+      "count": 30,
+      "observed": 0.633333333333,
+      "predicted": 0.660924076171,
+      "variance": 0.00744108490889
+     },
+     {
+      "count": 30,
+      "observed": 0.8,
+      "predicted": 0.741078097619,
+      "variance": 0.00637115899515
+     },
+     {
+      "count": 60,
+      "observed": 0.866666666667,
+      "predicted": 0.898616051736,
+      "variance": 0.00146365546438
+     }
+    ],
+    "pvalue": 0.976273276995,
+    "statistic": 2.14407467216,
+    "subject": "label r",
+    "tested": true
+   }
+  ],
+  "intervals": [],
+  "level": 0.05,
+  "statement": "For every label, the predicted probability matches the share of held-out rows carrying the label. It says nothing about the joint probability of a set of labels.",
+  "supported": true,
+  "task": "multilabel",
+  "threshold": 0.0166666666667
+ },
+ "skewed": {
+  "checks": [
+   {
+    "error": 0.131726826297,
+    "freedom": 6,
+    "groups": [
+     {
+      "count": 120,
+      "observed": 0.241666666667,
+      "predicted": 0.0843981487163,
+      "variance": 0.000599879457986
+     },
+     {
+      "count": 30,
+      "observed": 0.533333333333,
+      "predicted": 0.298708900607,
+      "variance": 0.00695846240368
+     },
+     {
+      "count": 30,
+      "observed": 0.666666666667,
+      "predicted": 0.389988267902,
+      "variance": 0.00790128702551
+     },
+     {
+      "count": 30,
+      "observed": 0.5,
+      "predicted": 0.492522529798,
+      "variance": 0.00829352811669
+     },
+     {
+      "count": 30,
+      "observed": 0.8,
+      "predicted": 0.637043784353,
+      "variance": 0.00764930083265
+     },
+     {
+      "count": 60,
+      "observed": 0.833333333333,
+      "predicted": 0.836562170249,
+      "variance": 0.00211444574546
+     }
+    ],
+    "pvalue": 1.523291753e-11,
+    "statistic": 62.3132368147,
+    "subject": "label 0",
+    "tested": true
+   },
+   {
+    "error": 0.139646983918,
+    "freedom": 6,
+    "groups": [
+     {
+      "count": 120,
+      "observed": 0.175,
+      "predicted": 0.0453857228006,
+      "variance": 0.000348565822043
+     },
+     {
+      "count": 30,
+      "observed": 0.366666666667,
+      "predicted": 0.171266133678,
+      "variance": 0.00470800033492
+     },
+     {
+      "count": 30,
+      "observed": 0.533333333333,
+      "predicted": 0.275592391739,
+      "variance": 0.00661778487845
+     },
+     {
+      "count": 30,
+      "observed": 0.5,
+      "predicted": 0.374697475528,
+      "variance": 0.00778619217109
+     },
+     {
+      "count": 30,
+      "observed": 0.666666666667,
+      "predicted": 0.521257554834,
+      "variance": 0.0082137897964
+     },
+     {
+      "count": 60,
+      "observed": 0.866666666667,
+      "predicted": 0.78958685692,
+      "variance": 0.00254235050289
+     }
+    ],
+    "pvalue": 8.6999565352e-14,
+    "statistic": 73.2727474982,
+    "subject": "label 1",
+    "tested": true
+   },
+   {
+    "error": 0.159150502252,
+    "freedom": 6,
+    "groups": [
+     {
+      "count": 120,
+      "observed": 0.2,
+      "predicted": 0.0510655993861,
+      "variance": 0.000386984814873
+     },
+     {
+      "count": 30,
+      "observed": 0.366666666667,
+      "predicted": 0.193223889613,
+      "variance": 0.00518043605662
+     },
+     {
+      "count": 30,
+      "observed": 0.566666666667,
+      "predicted": 0.301780385907,
+      "variance": 0.00695936888562
+     },
+     {
+      "count": 30,
+      "observed": 0.633333333333,
+      "predicted": 0.437691528905,
+      "variance": 0.00815407240292
+     },
+     {
+      "count": 30,
+      "observed": 0.8,
+      "predicted": 0.549943327765,
+      "variance": 0.00819505542411
+     },
+     {
+      "count": 60,
+      "observed": 0.866666666667,
+      "predicted": 0.810796723873,
+      "variance": 0.0023795046113
+     }
+    ],
+    "pvalue": 1.36945979269e-16,
+    "statistic": 86.8435272773,
+    "subject": "label 2",
+    "tested": true
+   }
+  ],
+  "intervals": [],
+  "level": 0.05,
+  "statement": "For every label, the predicted probability matches the share of held-out rows carrying the label. It says nothing about the joint probability of a set of labels.",
+  "supported": false,
+  "task": "multilabel",
+  "threshold": 0.0166666666667
+ }
+}

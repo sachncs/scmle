@@ -1,0 +1,42 @@
+{
+ "healthy": {
+  "gains": {
+   "training": 0.32,
+   "validation": 0.3
+  },
+  "noise": 0.0333333333333,
+  "note": "training gain carries over to validation",
+  "retained": 0.9375,
+  "verdict": "healthy"
+ },
+ "overfit": {
+  "gains": {
+   "training": 0.49,
+   "validation": 0.203333333333
+  },
+  "noise": 0.0751241917206,
+  "note": "only 41% of the training gain survives on validation; try stronger regularisation, fewer features, early stopping or more data",
+  "retained": 0.414965986395,
+  "verdict": "overfit"
+ },
+ "underfit": {
+  "gains": {
+   "training": 0.01,
+   "validation": 0.00333333333333
+  },
+  "noise": 1.73205080757,
+  "note": "neither training nor validation clearly beats the baseline; try more capacity, more training or better features",
+  "retained": 0.333333333333,
+  "verdict": "underfit"
+ },
+ "unstable": {
+  "gains": {
+   "training": 0.383333333333,
+   "validation": 0.216666666667
+  },
+  "noise": 1.2709778186,
+  "note": "only 57% of the training gain survives on validation; try stronger regularisation, fewer features, early stopping or more data",
+  "retained": 0.565217391304,
+  "verdict": "overfit"
+ }
+}

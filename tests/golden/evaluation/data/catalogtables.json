@@ -1,0 +1,121 @@
+{
+ "notbinary": null,
+ "orientation": {
+  "accuracy": true,
+  "accuracy_levels": true,
+  "balanced_accuracy": true,
+  "c_index": true,
+  "f1": true,
+  "f1_macro": true,
+  "f1_macro_labels": true,
+  "f1_micro_labels": true,
+  "forecast_mae": false,
+  "forecast_smape": false,
+  "hamming": false,
+  "ibs": false,
+  "log_loss": false,
+  "mace": false,
+  "mae": false,
+  "mae_scaled": false,
+  "map": true,
+  "mase": false,
+  "mrr": true,
+  "ndcg": true,
+  "pr_auc": true,
+  "precision_at_10": true,
+  "qini": true,
+  "qwk": true,
+  "r2": true,
+  "r2_mean": true,
+  "recall_at_10": true,
+  "rmse": false,
+  "roc_auc": true,
+  "roc_auc_ovr": true,
+  "subset_accuracy": true,
+  "td_auc": true,
+  "uplift_at_30": true
+ },
+ "ovr": "roc_auc_ovr",
+ "positive": "b",
+ "reported": {
+  "binary_classification": [
+   "roc_auc",
+   "pr_auc",
+   "log_loss",
+   "f1",
+   "balanced_accuracy",
+   "accuracy"
+  ],
+  "forecast": [
+   "mase",
+   "forecast_mae",
+   "forecast_smape"
+  ],
+  "multiclass_classification": [
+   "log_loss",
+   "f1_macro",
+   "balanced_accuracy",
+   "accuracy"
+  ],
+  "multilabel": [
+   "f1_macro_labels",
+   "f1_micro_labels",
+   "hamming",
+   "subset_accuracy"
+  ],
+  "multioutput": [
+   "r2_mean",
+   "mae_scaled"
+  ],
+  "ordinal": [
+   "qwk",
+   "mace",
+   "accuracy_levels"
+  ],
+  "ranking": [
+   "ndcg",
+   "map",
+   "mrr",
+   "precision_at_10",
+   "recall_at_10"
+  ],
+  "regression": [
+   "mae",
+   "rmse",
+   "r2"
+  ],
+  "survival": [
+   "c_index",
+   "ibs",
+   "td_auc"
+  ],
+  "uplift": [
+   "qini",
+   "uplift_at_30"
+  ]
+ },
+ "resolved": {
+  "binary_classification": "roc_auc",
+  "forecast": "mase",
+  "multiclass_classification": "log_loss",
+  "multilabel": "f1_macro_labels",
+  "multioutput": "r2_mean",
+  "ordinal": "qwk",
+  "ranking": "ndcg",
+  "regression": "rmse",
+  "survival": "c_index",
+  "uplift": "qini"
+ },
+ "single": {
+  "error": "InputError",
+  "message": "a binary target needs at least two distinct labels to name the positive class; found 1"
+ },
+ "unknown": {
+  "error": "ConfigError",
+  "message": "unknown metric 'nope'; available: ['accuracy', 'accuracy_levels', 'balanced_accuracy', 'c_index', 'f1', 'f1_macro', 'f1_macro_labels', 'f1_micro_labels', 'forecast_mae', 'forecast_smape', 'hamming', 'ibs', 'log_loss', 'mace', 'mae', 'mae_scaled', 'map', 'mase', 'mrr', 'ndcg', 'pr_auc', 'precision_at_10', 'qini', 'qwk', 'r2', 'r2_mean', 'recall_at_10', 'rmse', 'roc_auc', 'roc_auc_ovr', 'subset_accuracy', 'td_auc', 'uplift_at_30']"
+ },
+ "wrongtask": {
+  "error": "ConfigError",
+  "message": "metric 'rmse' is not defined for binary_classification"
+ }
+}

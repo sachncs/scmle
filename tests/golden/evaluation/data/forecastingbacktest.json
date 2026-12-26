@@ -1,0 +1,239 @@
+{
+ "best": "seasonal_naive",
+ "complete": [
+  true,
+  false
+ ],
+ "duplicate": {
+  "error": "InputError",
+  "message": "backtest families must be distinct: ['seasonal_naive', 'seasonal_naive']"
+ },
+ "origins": [
+  17,
+  20,
+  23,
+  26
+ ],
+ "serialize": {
+  "baseline": "seasonal_naive",
+  "best": "seasonal_naive",
+  "complete": true,
+  "counts": [
+   15,
+   15,
+   15,
+   15,
+   15,
+   15,
+   15
+  ],
+  "entities": 3,
+  "halted": null,
+  "horizon": 7,
+  "origins": [
+   "2024-01-25T00:00:00.000000",
+   "2024-02-01T00:00:00.000000",
+   "2024-02-08T00:00:00.000000",
+   "2024-02-15T00:00:00.000000",
+   "2024-02-22T00:00:00.000000"
+  ],
+  "planned": 5,
+  "scores": [
+   {
+    "beats": null,
+    "mae": [
+     2.20447183071,
+     1.95818032928,
+     2.06949849377,
+     2.07399723453,
+     2.20408405406,
+     2.03605113154,
+     2.11060068341
+    ],
+    "mase": [
+     1.05040848858,
+     0.937038876886,
+     0.989974811741,
+     0.991152704414,
+     1.05124568358,
+     0.974970375439,
+     1.01176994131
+    ],
+    "name": "seasonal_naive",
+    "overall": 1.00093726885,
+    "pvalue": null
+   },
+   {
+    "beats": false,
+    "mae": [
+     8.38319363052,
+     13.5129032397,
+     11.098417888,
+     3.04921627507,
+     5.20339556987,
+     7.15630940653,
+     2.11057016521
+    ],
+    "mase": [
+     3.9942099355,
+     6.43586296911,
+     5.28758532509,
+     1.44972293022,
+     2.4825070573,
+     3.41803613776,
+     1.01175537994
+    ],
+    "name": "exponential_smoothing",
+    "overall": 3.43995424785,
+    "pvalue": 1.0
+   }
+  ],
+  "undefined": 0
+ },
+ "short": {
+  "error": "BlockedError",
+  "message": "20 origins 3 apart with a horizon of 3 needs 62 time points; the panel has 30: use fewer origins (validation.folds) or a shorter horizon"
+ },
+ "stopped": {
+  "baseline": "seasonal_naive",
+  "counts": [
+   1,
+   1
+  ],
+  "entities": 1,
+  "halted": "stop",
+  "horizon": 2,
+  "origins": [
+   "23"
+  ],
+  "planned": 3,
+  "scores": [
+   {
+    "beats": null,
+    "mae": [
+     2.0,
+     4.0
+    ],
+    "mase": [
+     1.0,
+     2.0
+    ],
+    "name": "seasonal_naive",
+    "overall": 1.5,
+    "pvalue": null
+   }
+  ],
+  "undefined": 0
+ },
+ "stores": {
+  "baseline": "seasonal_naive",
+  "counts": [
+   15,
+   15,
+   15,
+   15,
+   15,
+   15,
+   15
+  ],
+  "entities": 3,
+  "halted": null,
+  "horizon": 7,
+  "origins": [
+   "2024-01-25T00:00:00.000000",
+   "2024-02-01T00:00:00.000000",
+   "2024-02-08T00:00:00.000000",
+   "2024-02-15T00:00:00.000000",
+   "2024-02-22T00:00:00.000000"
+  ],
+  "planned": 5,
+  "scores": [
+   {
+    "beats": null,
+    "mae": [
+     2.20447183071,
+     1.95818032928,
+     2.06949849377,
+     2.07399723453,
+     2.20408405406,
+     2.03605113154,
+     2.11060068341
+    ],
+    "mase": [
+     1.05040848858,
+     0.937038876886,
+     0.989974811741,
+     0.991152704414,
+     1.05124568358,
+     0.974970375439,
+     1.01176994131
+    ],
+    "name": "seasonal_naive",
+    "overall": 1.00093726885,
+    "pvalue": null
+   },
+   {
+    "beats": false,
+    "mae": [
+     8.38319363052,
+     13.5129032397,
+     11.098417888,
+     3.04921627507,
+     5.20339556987,
+     7.15630940653,
+     2.11057016521
+    ],
+    "mase": [
+     3.9942099355,
+     6.43586296911,
+     5.28758532509,
+     1.44972293022,
+     2.4825070573,
+     3.41803613776,
+     1.01175537994
+    ],
+    "name": "exponential_smoothing",
+    "overall": 3.43995424785,
+    "pvalue": 1.0
+   }
+  ],
+  "undefined": 0
+ },
+ "stride": [
+  25,
+  26
+ ],
+ "trend": {
+  "baseline": "seasonal_naive",
+  "counts": [
+   3,
+   3
+  ],
+  "entities": 1,
+  "halted": null,
+  "horizon": 2,
+  "origins": [
+   "23",
+   "25",
+   "27"
+  ],
+  "planned": 3,
+  "scores": [
+   {
+    "beats": null,
+    "mae": [
+     2.0,
+     4.0
+    ],
+    "mase": [
+     1.0,
+     2.0
+    ],
+    "name": "seasonal_naive",
+    "overall": 1.5,
+    "pvalue": null
+   }
+  ],
+  "undefined": 0
+ }
+}

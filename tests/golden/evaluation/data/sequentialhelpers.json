@@ -1,0 +1,23 @@
+{
+ "imprint": "hash:1860998e5d2a9e72ddd89c5f2b637836b89801ff96fe6608824bb5b846aa217a",
+ "kish": 2.64705882353,
+ "nonrepeating": [
+  null,
+  null
+ ],
+ "order": [
+  0,
+  1,
+  2
+ ],
+ "periodize": [
+  "1",
+  "b"
+ ],
+ "predict": [
+  0.721115178023,
+  0.214165016957
+ ],
+ "situate": null,
+ "trim": 0.109565595278
+}

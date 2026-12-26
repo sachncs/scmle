@@ -1,0 +1,74 @@
+{
+ "accuracy": {
+  "gains": {
+   "last": 0.0666666666667,
+   "total": 0.0
+  },
+  "scores": [
+   0.766666666667,
+   0.683333333333,
+   0.683333333333,
+   0.7,
+   0.766666666667
+  ],
+  "sizes": [
+   40,
+   80,
+   120,
+   160,
+   200
+  ],
+  "verdict": "plateau"
+ },
+ "judge": [
+  [
+   "more data likely helps",
+   0.04,
+   0.23
+  ],
+  [
+   "plateau",
+   0.0,
+   0.0001
+  ],
+  [
+   "unclear",
+   -0.02,
+   -0.1
+  ]
+ ],
+ "logloss": {
+  "gains": {
+   "last": -0.016378950532,
+   "total": -0.0423008299461
+  },
+  "scores": [
+   0.613164679832,
+   0.59071840432,
+   0.593781378615,
+   0.587242800418,
+   0.570863849886
+  ],
+  "sizes": [
+   40,
+   80,
+   120,
+   160,
+   200
+  ],
+  "verdict": "more data likely helps"
+ },
+ "reads": [
+  [
+   "predict_proba"
+  ],
+  [
+   "predict_proba",
+   "predict"
+  ],
+  [
+   "predict_proba"
+  ]
+ ],
+ "short": null
+}

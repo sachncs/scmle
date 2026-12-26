@@ -1,0 +1,184 @@
+{
+ "chance": 0.791697914191,
+ "crossfit": {
+  "error": 0.0281540951984,
+  "freedom": 5,
+  "groups": [
+   {
+    "count": 24,
+    "observed": 0.5,
+    "predicted": 0.411659987141,
+    "variance": 0.00997206510731
+   },
+   {
+    "count": 24,
+    "observed": 0.541666666667,
+    "predicted": 0.593557796294,
+    "variance": 0.00997717100773
+   },
+   {
+    "count": 24,
+    "observed": 0.708333333333,
+    "predicted": 0.707095363482,
+    "variance": 0.00859137506556
+   },
+   {
+    "count": 48,
+    "observed": 0.791666666667,
+    "predicted": 0.830962349794,
+    "variance": 0.00290104712716
+   },
+   {
+    "count": 120,
+    "observed": 0.958333333333,
+    "predicted": 0.946037238655,
+    "variance": 0.000417787928011
+   }
+  ],
+  "pvalue": 0.856454795459,
+  "statistic": 1.94681053652,
+  "subject": "relevant",
+  "tested": true
+ },
+ "cutoff": {
+  "checks": [
+   {
+    "error": 0.0239530113035,
+    "freedom": 7,
+    "groups": [
+     {
+      "count": 48,
+      "observed": 0.145833333333,
+      "predicted": 0.11425864676,
+      "variance": 0.00206058303688
+     },
+     {
+      "count": 24,
+      "observed": 0.25,
+      "predicted": 0.259185692993,
+      "variance": 0.00795685380952
+     },
+     {
+      "count": 24,
+      "observed": 0.375,
+      "predicted": 0.404906009766,
+      "variance": 0.00994699377525
+     },
+     {
+      "count": 24,
+      "observed": 0.541666666667,
+      "predicted": 0.528694981977,
+      "variance": 0.0103143859483
+     },
+     {
+      "count": 24,
+      "observed": 0.583333333333,
+      "predicted": 0.64023531649,
+      "variance": 0.00957284231622
+     },
+     {
+      "count": 24,
+      "observed": 0.791666666667,
+      "predicted": 0.740373728582,
+      "variance": 0.00798202384723
+     },
+     {
+      "count": 72,
+      "observed": 0.875,
+      "predicted": 0.880374143733,
+      "variance": 0.00141060169342
+     }
+    ],
+    "pvalue": 0.988732010291,
+    "statistic": 1.28897332093,
+    "subject": "relevance >= 2",
+    "tested": true
+   }
+  ],
+  "intervals": [
+   {
+    "estimate": 0.117734281528,
+    "lower": 0.0894308953623,
+    "name": "gain",
+    "null": 0.0,
+    "upper": 0.145479179005
+   }
+  ],
+  "level": 0.05,
+  "statement": "Within a query, higher scores mark more relevant rows: the mean NDCG beats a random order of the same rows (gain interval above zero). An increasing logistic map of the score, learnt on other queries, gives a probability of relevance that matches the observed share. Scores are not comparable across queries before that map.",
+  "supported": true,
+  "task": "ranking",
+  "threshold": 0.05
+ },
+ "gain": {
+  "estimate": 0.117734281528,
+  "lower": 0.0902417088307,
+  "name": "gain",
+  "null": 0.0,
+  "upper": 0.139187914739
+ },
+ "platt": [
+  0.495750849127,
+  0.669799688889,
+  0.857379522812,
+  0.97351627532
+ ],
+ "ranking": {
+  "checks": [
+   {
+    "error": 0.0281540951984,
+    "freedom": 5,
+    "groups": [
+     {
+      "count": 24,
+      "observed": 0.5,
+      "predicted": 0.411659987141,
+      "variance": 0.00997206510731
+     },
+     {
+      "count": 24,
+      "observed": 0.541666666667,
+      "predicted": 0.593557796294,
+      "variance": 0.00997717100773
+     },
+     {
+      "count": 24,
+      "observed": 0.708333333333,
+      "predicted": 0.707095363482,
+      "variance": 0.00859137506556
+     },
+     {
+      "count": 48,
+      "observed": 0.791666666667,
+      "predicted": 0.830962349794,
+      "variance": 0.00290104712716
+     },
+     {
+      "count": 120,
+      "observed": 0.958333333333,
+      "predicted": 0.946037238655,
+      "variance": 0.000417787928011
+     }
+    ],
+    "pvalue": 0.856454795459,
+    "statistic": 1.94681053652,
+    "subject": "relevance >= 1",
+    "tested": true
+   }
+  ],
+  "intervals": [
+   {
+    "estimate": 0.117734281528,
+    "lower": 0.0913310754247,
+    "name": "gain",
+    "null": 0.0,
+    "upper": 0.144302749079
+   }
+  ],
+  "level": 0.05,
+  "statement": "Within a query, higher scores mark more relevant rows: the mean NDCG beats a random order of the same rows (gain interval above zero). An increasing logistic map of the score, learnt on other queries, gives a probability of relevance that matches the observed share. Scores are not comparable across queries before that map.",
+  "supported": true,
+  "task": "ranking",
+  "threshold": 0.05
+ }
+}

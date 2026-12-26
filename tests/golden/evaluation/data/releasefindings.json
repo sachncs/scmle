@@ -1,0 +1,73 @@
+{
+ "exhaustive": {
+  "error": "InputError",
+  "message": "counts_by_kind must contain every finding kind"
+ },
+ "finding": {
+  "blocking": true,
+  "evidence": [],
+  "expected": ">= 0.75",
+  "kind": "metric",
+  "name": "roc_auc",
+  "observed": 0.6,
+  "passed": false,
+  "reason": "too low"
+ },
+ "kinds": [
+  "diagnostic",
+  "evidence",
+  "explanation",
+  "fairness",
+  "input",
+  "metric",
+  "reliability",
+  "security"
+ ],
+ "parse": [
+  1.0,
+  0.5,
+  null,
+  null,
+  null,
+  null,
+  null
+ ],
+ "quantify": [
+  0.5,
+  "text",
+  null,
+  {
+   "error": "KindError",
+   "message": "f must be numeric, text, or None"
+  },
+  {
+   "error": "KindError",
+   "message": "f must not be bool"
+  },
+  {
+   "error": "InputError",
+   "message": "f must be finite"
+  }
+ ],
+ "readiness": [
+  "ready",
+  "blocked"
+ ],
+ "recount": [
+  {
+   "x": {
+    "b": 1
+   },
+   "y": {
+    "b": 2,
+    "c": 3
+   }
+  },
+  {
+   "x": {
+    "a": 1
+   }
+  }
+ ],
+ "tallies": null
+}

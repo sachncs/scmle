@@ -1,0 +1,52 @@
+{
+ "bayesian": {
+  "description": "best mean CV score; exact ties -> simpler_model; candidates are ties unless the best is better with probability >= 0.95; dummy baseline excluded when other models ran",
+  "equivalent": true,
+  "rank": [
+   "decision_tree",
+   "logistic_regression",
+   "random_forest"
+  ],
+  "select": "decision_tree"
+ },
+ "default": {
+  "description": "best mean CV score; exact ties -> simpler_model; dummy baseline excluded when other models ran",
+  "equivalent": false,
+  "rank": [
+   "random_forest",
+   "logistic_regression",
+   "decision_tree"
+  ],
+  "select": "random_forest"
+ },
+ "standard": {
+  "description": "best mean CV score; exact ties -> simpler_model; scores within one standard error of the best are ties; dummy baseline excluded when other models ran",
+  "equivalent": false,
+  "rank": [
+   "random_forest",
+   "logistic_regression",
+   "decision_tree"
+  ],
+  "select": "random_forest"
+ },
+ "tolerance": {
+  "description": "best mean CV score; 0.01 ties -> simpler_model; dummy baseline excluded when other models ran",
+  "equivalent": false,
+  "rank": [
+   "logistic_regression",
+   "random_forest",
+   "decision_tree"
+  ],
+  "select": "logistic_regression"
+ },
+ "variance": {
+  "description": "best mean CV score; 0.01 ties -> lower_variance; dummy baseline excluded when other models ran",
+  "equivalent": false,
+  "rank": [
+   "random_forest",
+   "logistic_regression",
+   "decision_tree"
+  ],
+  "select": "random_forest"
+ }
+}

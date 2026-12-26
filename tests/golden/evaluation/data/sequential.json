@@ -1,0 +1,955 @@
+{
+ "badpolicy": {
+  "error": "InputError",
+  "message": "trimming must be one of none, crump"
+ },
+ "crump": {
+  "contrast": {
+   "estimate": 1.56452935736,
+   "interval": [
+    1.23444568972,
+    1.89461302501
+   ],
+   "se": 0.168413129144
+  },
+  "covariance": [
+   [
+    0.0246129730047,
+    0.000690987063758
+   ],
+   [
+    0.000690987063758,
+    0.00513198319083
+   ]
+  ],
+  "diagnostics": {
+   "cross_fitting": {
+    "folds": 5,
+    "seed": 17
+   },
+   "fit_iterations_final_period": {
+    "denominator": 5,
+    "numerator": 4
+   },
+   "method": "cross_fitted_sequential_aipw",
+   "outcome_model": "least_squares_on_covariate_history",
+   "period_count": 3,
+   "periods": [
+    {
+     "control": 94,
+     "denominator": {
+      "high": 0.607436564047,
+      "low": 0.150751523468
+     },
+     "ess": 143.546944874,
+     "numerator": {
+      "high": 0.373333333368,
+      "low": 0.373333333368
+     },
+     "period": "0",
+     "rows": 150,
+     "treated": 56,
+     "truncated": 0.0,
+     "untruncated": 1.71135567043,
+     "weight": 1.71135567043
+    },
+    {
+     "control": 73,
+     "denominator": {
+      "high": 0.707432301545,
+      "low": 0.270243756742
+     },
+     "ess": 140.115364669,
+     "numerator": {
+      "high": 0.571428571362,
+      "low": 0.478723404304
+     },
+     "period": "1",
+     "rows": 150,
+     "treated": 77,
+     "truncated": 0.0,
+     "untruncated": 2.71202868021,
+     "weight": 2.71202868021
+    },
+    {
+     "control": 78,
+     "denominator": {
+      "high": 0.819341973782,
+      "low": 0.13336797259
+     },
+     "ess": 131.249267745,
+     "numerator": {
+      "high": 0.625539316704,
+      "low": 0.3472909827
+     },
+     "period": "2",
+     "rows": 150,
+     "treated": 72,
+     "truncated": 0.0,
+     "untruncated": 2.9800352865,
+     "weight": 2.9800352865
+    }
+   ],
+   "positivity": {
+    "clip": 0.01,
+    "level": 0.001,
+    "outside_within_error": [
+     0,
+     0,
+     0
+    ]
+   },
+   "propensity_model": "deterministic_newton_logistic_with_ridge",
+   "regime_history": {
+    "comparator": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     1,
+     1,
+     1
+    ]
+   },
+   "subject_count": 150,
+   "time_ordering": "strictly_increasing_with_complete_follow_up",
+   "trimming": {
+    "factor": 2.0,
+    "rows": 0,
+    "rule": "crump",
+    "subjects": 0,
+    "thresholds": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "weight_truncation": {
+    "fraction_truncated_final": 0.0,
+    "maximum_weight": 12.0
+   }
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "consistency",
+    "positivity",
+    "sequential_exchangeability",
+    "no_unmeasured_time_varying_confounding",
+    "time_varying_covariates_are_pre_treatment",
+    "complete_follow_up"
+   ],
+   "covariates": {
+    "baseline": [
+     "baseline_score"
+    ],
+    "varying": [
+     "state"
+    ]
+   },
+   "name": "sustained_treatment_effect",
+   "outcome": "outcome",
+   "population": "subjects with complete follow-up",
+   "regimes": {
+    "comparator": 0,
+    "target": 1
+   },
+   "subject": "subject_id",
+   "time": "time",
+   "treatment": "treatment"
+  },
+  "limitations": {
+   "missingness": {
+    "message": "Complete-case deletion is not a missing-at-random proof; the declared assumptions must cover missingness.",
+    "policy": "reject",
+    "subjects_dropped": 0
+   },
+   "positivity": "A period is refused only when some subject's fitted propensity lies outside the declared support beyond its simultaneous sampling error; fitted propensities outside the support within that error are kept, their weights capped, and counted in the diagnostics.",
+   "regimes": "static always-treated versus always-control histories only",
+   "trimming": "0 subjects were dropped whose fitted chance of continuing either regime, in some period, lay outside the crump overlap band of that period's propensity; the contrast is that of the remaining population, defined by the covariate history. It is the causal contrast of a population fixed before treatment only when earlier treatment does not affect the time-varying covariates, and equals the full population's only when the effect does not vary with the covariates. The trimming selection is treated as fixed in the intervals.",
+   "truncation": "Hard cumulative-weight truncation trades variance for bias; the cap is recorded in policy and diagnostics.",
+   "uncertainty": "The regime means are cross-fitted augmented inverse probability weighted (doubly robust) means: an outcome model per period, fitted by least squares on the covariate history of the subjects following the regime, corrected by the weighted residuals of the next period's model (Bang and Robins 2005). Intervals are Wald intervals from the variance of the influence function, which propagates the estimation of the propensity and outcome models when both are correctly specified; the weight cap and any trimming rule's kept subjects are treated as fixed.",
+   "unsupported": "Dynamic regimes, intermittent follow-up, continuous treatment, flexible (non-linear) outcome models, and marginal structural model contrasts are outside this bounded contract."
+  },
+  "periods": [
+   {
+    "control": 94,
+    "denominator": {
+     "high": 0.607436564047,
+     "low": 0.150751523468
+    },
+    "ess": 143.546944874,
+    "numerator": {
+     "high": 0.373333333368,
+     "low": 0.373333333368
+    },
+    "period": "0",
+    "rows": 150,
+    "treated": 56,
+    "truncated": 0.0,
+    "untruncated": 1.71135567043,
+    "weight": 1.71135567043
+   },
+   {
+    "control": 73,
+    "denominator": {
+     "high": 0.707432301545,
+     "low": 0.270243756742
+    },
+    "ess": 140.115364669,
+    "numerator": {
+     "high": 0.571428571362,
+     "low": 0.478723404304
+    },
+    "period": "1",
+    "rows": 150,
+    "treated": 77,
+    "truncated": 0.0,
+    "untruncated": 2.71202868021,
+    "weight": 2.71202868021
+   },
+   {
+    "control": 78,
+    "denominator": {
+     "high": 0.819341973782,
+     "low": 0.13336797259
+    },
+    "ess": 131.249267745,
+    "numerator": {
+     "high": 0.625539316704,
+     "low": 0.3472909827
+    },
+    "period": "2",
+    "rows": 150,
+    "treated": 72,
+    "truncated": 0.0,
+    "untruncated": 2.9800352865,
+    "weight": 2.9800352865
+   }
+  ],
+  "policy": {
+   "clip": 0.01,
+   "confidence": 0.95,
+   "iterations": 100,
+   "minimums": {
+    "arm": 2,
+    "ess": 2.0,
+    "subjects": 100
+   },
+   "missingness": "reject",
+   "reference": 1e-06,
+   "seed": 17,
+   "tolerance": 1e-08,
+   "trimming": "crump",
+   "weight": 12.0
+  },
+  "reference": {
+   "contrast": 1.56452935736,
+   "method": "independent_scalar_augmented_regime_means",
+   "passed": true,
+   "regimes": [
+    {
+     "absolute_difference": 4.4408920985e-16,
+     "estimate": 2.96235149782,
+     "independent_method": "scalar_augmented_regime_mean",
+     "passed": true,
+     "primary_estimate": 2.96235149782,
+     "regime": "always_treated",
+     "rows": 19
+    },
+    {
+     "absolute_difference": 2.22044604925e-16,
+     "estimate": 1.39782214045,
+     "independent_method": "scalar_augmented_regime_mean",
+     "passed": true,
+     "primary_estimate": 1.39782214045,
+     "regime": "always_control",
+     "rows": 33
+    }
+   ],
+   "tolerance": 1e-06
+  },
+  "regimes": [
+   {
+    "ess": 14.794515812,
+    "estimate": 2.96235149782,
+    "interval": [
+     2.65486211222,
+     3.26984088341
+    ],
+    "regime": "always_treated",
+    "rows": 19,
+    "se": 0.156885222391,
+    "treatment": 1,
+    "weights": 18.505572181
+   },
+   {
+    "ess": 27.4092186691,
+    "estimate": 1.39782214045,
+    "interval": [
+     1.25741451211,
+     1.53822976879
+    ],
+    "regime": "always_control",
+    "rows": 33,
+    "se": 0.0716378614339,
+    "treatment": 0,
+    "weights": 31.6009524742
+   }
+  ],
+  "rows": {
+   "dropped": 0,
+   "received": 450,
+   "used": 450
+  },
+  "subjects": {
+   "dropped": 0,
+   "received": 150,
+   "used": 150
+  }
+ },
+ "digest": "hash:467998d4d5c388b9a79d29a9b698bc4f7dc53bd3e62b8f503c43918cc6094b74",
+ "dropped": {
+  "contrast": {
+   "estimate": 1.63719536023,
+   "interval": [
+    1.39805433991,
+    1.87633638056
+   ],
+   "se": 0.122012966671
+  },
+  "covariance": [
+   [
+    0.0111353915606,
+    0.000426698886838
+   ],
+   [
+    0.000426698886838,
+    0.00460517024902
+   ]
+  ],
+  "diagnostics": {
+   "cross_fitting": {
+    "folds": 5,
+    "seed": 17
+   },
+   "fit_iterations_final_period": {
+    "denominator": 5,
+    "numerator": 4
+   },
+   "method": "cross_fitted_sequential_aipw",
+   "outcome_model": "least_squares_on_covariate_history",
+   "period_count": 3,
+   "periods": [
+    {
+     "control": 93,
+     "denominator": {
+      "high": 0.631138181957,
+      "low": 0.134489008884
+     },
+     "ess": 140.306368654,
+     "numerator": {
+      "high": 0.371621621657,
+      "low": 0.371621621657
+     },
+     "period": "0",
+     "rows": 148,
+     "treated": 55,
+     "truncated": 0.0,
+     "untruncated": 1.82895998899,
+     "weight": 1.82895998899
+    },
+    {
+     "control": 72,
+     "denominator": {
+      "high": 0.72497624018,
+      "low": 0.267903670418
+     },
+     "ess": 136.511806967,
+     "numerator": {
+      "high": 0.581818181739,
+      "low": 0.473118279629
+     },
+     "period": "1",
+     "rows": 148,
+     "treated": 76,
+     "truncated": 0.0,
+     "untruncated": 2.81067178724,
+     "weight": 2.81067178724
+    },
+    {
+     "control": 78,
+     "denominator": {
+      "high": 0.812569170481,
+      "low": 0.129163299148
+     },
+     "ess": 127.473958893,
+     "numerator": {
+      "high": 0.616326147603,
+      "low": 0.341274219208
+     },
+     "period": "2",
+     "rows": 148,
+     "treated": 70,
+     "truncated": 0.0,
+     "untruncated": 3.28908230966,
+     "weight": 3.28908230966
+    }
+   ],
+   "positivity": {
+    "clip": 0.01,
+    "level": 0.001,
+    "outside_within_error": [
+     0,
+     0,
+     0
+    ]
+   },
+   "propensity_model": "deterministic_newton_logistic_with_ridge",
+   "regime_history": {
+    "comparator": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     1,
+     1,
+     1
+    ]
+   },
+   "subject_count": 148,
+   "time_ordering": "strictly_increasing_with_complete_follow_up",
+   "weight_truncation": {
+    "fraction_truncated_final": 0.0,
+    "maximum_weight": 12.0
+   }
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "consistency",
+    "positivity",
+    "sequential_exchangeability",
+    "no_unmeasured_time_varying_confounding",
+    "time_varying_covariates_are_pre_treatment",
+    "complete_follow_up"
+   ],
+   "covariates": {
+    "baseline": [
+     "baseline_score"
+    ],
+    "varying": [
+     "state"
+    ]
+   },
+   "name": "sustained_treatment_effect",
+   "outcome": "outcome",
+   "population": "subjects with complete follow-up",
+   "regimes": {
+    "comparator": 0,
+    "target": 1
+   },
+   "subject": "subject_id",
+   "time": "time",
+   "treatment": "treatment"
+  },
+  "limitations": {
+   "missingness": {
+    "message": "Complete-case deletion is not a missing-at-random proof; the declared assumptions must cover missingness.",
+    "policy": "complete_case",
+    "subjects_dropped": 2
+   },
+   "positivity": "A period is refused only when some subject's fitted propensity lies outside the declared support beyond its simultaneous sampling error; fitted propensities outside the support within that error are kept, their weights capped, and counted in the diagnostics.",
+   "regimes": "static always-treated versus always-control histories only",
+   "truncation": "Hard cumulative-weight truncation trades variance for bias; the cap is recorded in policy and diagnostics.",
+   "uncertainty": "The regime means are cross-fitted augmented inverse probability weighted (doubly robust) means: an outcome model per period, fitted by least squares on the covariate history of the subjects following the regime, corrected by the weighted residuals of the next period's model (Bang and Robins 2005). Intervals are Wald intervals from the variance of the influence function, which propagates the estimation of the propensity and outcome models when both are correctly specified; the weight cap and any trimming rule's kept subjects are treated as fixed.",
+   "unsupported": "Dynamic regimes, intermittent follow-up, continuous treatment, flexible (non-linear) outcome models, and marginal structural model contrasts are outside this bounded contract."
+  },
+  "periods": [
+   {
+    "control": 93,
+    "denominator": {
+     "high": 0.631138181957,
+     "low": 0.134489008884
+    },
+    "ess": 140.306368654,
+    "numerator": {
+     "high": 0.371621621657,
+     "low": 0.371621621657
+    },
+    "period": "0",
+    "rows": 148,
+    "treated": 55,
+    "truncated": 0.0,
+    "untruncated": 1.82895998899,
+    "weight": 1.82895998899
+   },
+   {
+    "control": 72,
+    "denominator": {
+     "high": 0.72497624018,
+     "low": 0.267903670418
+    },
+    "ess": 136.511806967,
+    "numerator": {
+     "high": 0.581818181739,
+     "low": 0.473118279629
+    },
+    "period": "1",
+    "rows": 148,
+    "treated": 76,
+    "truncated": 0.0,
+    "untruncated": 2.81067178724,
+    "weight": 2.81067178724
+   },
+   {
+    "control": 78,
+    "denominator": {
+     "high": 0.812569170481,
+     "low": 0.129163299148
+    },
+    "ess": 127.473958893,
+    "numerator": {
+     "high": 0.616326147603,
+     "low": 0.341274219208
+    },
+    "period": "2",
+    "rows": 148,
+    "treated": 70,
+    "truncated": 0.0,
+    "untruncated": 3.28908230966,
+    "weight": 3.28908230966
+   }
+  ],
+  "policy": {
+   "clip": 0.01,
+   "confidence": 0.95,
+   "iterations": 100,
+   "minimums": {
+    "arm": 2,
+    "ess": 2.0,
+    "subjects": 100
+   },
+   "missingness": "complete_case",
+   "reference": 1e-06,
+   "seed": 17,
+   "tolerance": 1e-08,
+   "weight": 12.0
+  },
+  "reference": {
+   "contrast": 1.63719536023,
+   "method": "independent_scalar_augmented_regime_means",
+   "passed": true,
+   "regimes": [
+    {
+     "absolute_difference": 4.4408920985e-16,
+     "estimate": 3.04251052419,
+     "independent_method": "scalar_augmented_regime_mean",
+     "passed": true,
+     "primary_estimate": 3.04251052419,
+     "regime": "always_treated",
+     "rows": 19
+    },
+    {
+     "absolute_difference": 2.22044604925e-16,
+     "estimate": 1.40531516396,
+     "independent_method": "scalar_augmented_regime_mean",
+     "passed": true,
+     "primary_estimate": 1.40531516396,
+     "regime": "always_control",
+     "rows": 33
+    }
+   ],
+   "tolerance": 1e-06
+  },
+  "regimes": [
+   {
+    "ess": 14.581623105,
+    "estimate": 3.04251052419,
+    "interval": [
+     2.83568656975,
+     3.24933447864
+    ],
+    "regime": "always_treated",
+    "rows": 19,
+    "se": 0.105524364772,
+    "treatment": 1,
+    "weights": 18.4622175306
+   },
+   {
+    "ess": 27.407302626,
+    "estimate": 1.40531516396,
+    "interval": [
+     1.27230925479,
+     1.53832107313
+    ],
+    "regime": "always_control",
+    "rows": 33,
+    "se": 0.0678614047085,
+    "treatment": 0,
+    "weights": 31.6534773017
+   }
+  ],
+  "rows": {
+   "dropped": 6,
+   "received": 450,
+   "used": 444
+  },
+  "subjects": {
+   "dropped": 2,
+   "received": 150,
+   "used": 148
+  }
+ },
+ "estimand": {
+  "assumptions": [
+   "consistency",
+   "positivity",
+   "sequential_exchangeability",
+   "no_unmeasured_time_varying_confounding",
+   "time_varying_covariates_are_pre_treatment",
+   "complete_follow_up"
+  ],
+  "covariates": {
+   "baseline": [
+    "baseline_score"
+   ],
+   "varying": [
+    "state"
+   ]
+  },
+  "name": "sustained_treatment_effect",
+  "outcome": "outcome",
+  "population": "subjects with complete follow-up",
+  "regimes": {
+   "comparator": 0,
+   "target": 1
+  },
+  "subject": "subject_id",
+  "time": "time",
+  "treatment": "treatment"
+ },
+ "policy": {
+  "clip": 0.01,
+  "confidence": 0.95,
+  "iterations": 100,
+  "minimums": {
+   "arm": 2,
+   "ess": 2.0,
+   "subjects": 100
+  },
+  "missingness": "reject",
+  "reference": 1e-06,
+  "seed": 17,
+  "tolerance": 1e-08,
+  "weight": 12.0
+ },
+ "read": true,
+ "result": {
+  "contrast": {
+   "estimate": 1.56452935736,
+   "interval": [
+    1.23444568972,
+    1.89461302501
+   ],
+   "se": 0.168413129144
+  },
+  "covariance": [
+   [
+    0.0246129730047,
+    0.000690987063758
+   ],
+   [
+    0.000690987063758,
+    0.00513198319083
+   ]
+  ],
+  "diagnostics": {
+   "cross_fitting": {
+    "folds": 5,
+    "seed": 17
+   },
+   "fit_iterations_final_period": {
+    "denominator": 5,
+    "numerator": 4
+   },
+   "method": "cross_fitted_sequential_aipw",
+   "outcome_model": "least_squares_on_covariate_history",
+   "period_count": 3,
+   "periods": [
+    {
+     "control": 94,
+     "denominator": {
+      "high": 0.607436564047,
+      "low": 0.150751523468
+     },
+     "ess": 143.546944874,
+     "numerator": {
+      "high": 0.373333333368,
+      "low": 0.373333333368
+     },
+     "period": "0",
+     "rows": 150,
+     "treated": 56,
+     "truncated": 0.0,
+     "untruncated": 1.71135567043,
+     "weight": 1.71135567043
+    },
+    {
+     "control": 73,
+     "denominator": {
+      "high": 0.707432301545,
+      "low": 0.270243756742
+     },
+     "ess": 140.115364669,
+     "numerator": {
+      "high": 0.571428571362,
+      "low": 0.478723404304
+     },
+     "period": "1",
+     "rows": 150,
+     "treated": 77,
+     "truncated": 0.0,
+     "untruncated": 2.71202868021,
+     "weight": 2.71202868021
+    },
+    {
+     "control": 78,
+     "denominator": {
+      "high": 0.819341973782,
+      "low": 0.13336797259
+     },
+     "ess": 131.249267745,
+     "numerator": {
+      "high": 0.625539316704,
+      "low": 0.3472909827
+     },
+     "period": "2",
+     "rows": 150,
+     "treated": 72,
+     "truncated": 0.0,
+     "untruncated": 2.9800352865,
+     "weight": 2.9800352865
+    }
+   ],
+   "positivity": {
+    "clip": 0.01,
+    "level": 0.001,
+    "outside_within_error": [
+     0,
+     0,
+     0
+    ]
+   },
+   "propensity_model": "deterministic_newton_logistic_with_ridge",
+   "regime_history": {
+    "comparator": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     1,
+     1,
+     1
+    ]
+   },
+   "subject_count": 150,
+   "time_ordering": "strictly_increasing_with_complete_follow_up",
+   "weight_truncation": {
+    "fraction_truncated_final": 0.0,
+    "maximum_weight": 12.0
+   }
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "consistency",
+    "positivity",
+    "sequential_exchangeability",
+    "no_unmeasured_time_varying_confounding",
+    "time_varying_covariates_are_pre_treatment",
+    "complete_follow_up"
+   ],
+   "covariates": {
+    "baseline": [
+     "baseline_score"
+    ],
+    "varying": [
+     "state"
+    ]
+   },
+   "name": "sustained_treatment_effect",
+   "outcome": "outcome",
+   "population": "subjects with complete follow-up",
+   "regimes": {
+    "comparator": 0,
+    "target": 1
+   },
+   "subject": "subject_id",
+   "time": "time",
+   "treatment": "treatment"
+  },
+  "limitations": {
+   "missingness": {
+    "message": "Complete-case deletion is not a missing-at-random proof; the declared assumptions must cover missingness.",
+    "policy": "reject",
+    "subjects_dropped": 0
+   },
+   "positivity": "A period is refused only when some subject's fitted propensity lies outside the declared support beyond its simultaneous sampling error; fitted propensities outside the support within that error are kept, their weights capped, and counted in the diagnostics.",
+   "regimes": "static always-treated versus always-control histories only",
+   "truncation": "Hard cumulative-weight truncation trades variance for bias; the cap is recorded in policy and diagnostics.",
+   "uncertainty": "The regime means are cross-fitted augmented inverse probability weighted (doubly robust) means: an outcome model per period, fitted by least squares on the covariate history of the subjects following the regime, corrected by the weighted residuals of the next period's model (Bang and Robins 2005). Intervals are Wald intervals from the variance of the influence function, which propagates the estimation of the propensity and outcome models when both are correctly specified; the weight cap and any trimming rule's kept subjects are treated as fixed.",
+   "unsupported": "Dynamic regimes, intermittent follow-up, continuous treatment, flexible (non-linear) outcome models, and marginal structural model contrasts are outside this bounded contract."
+  },
+  "periods": [
+   {
+    "control": 94,
+    "denominator": {
+     "high": 0.607436564047,
+     "low": 0.150751523468
+    },
+    "ess": 143.546944874,
+    "numerator": {
+     "high": 0.373333333368,
+     "low": 0.373333333368
+    },
+    "period": "0",
+    "rows": 150,
+    "treated": 56,
+    "truncated": 0.0,
+    "untruncated": 1.71135567043,
+    "weight": 1.71135567043
+   },
+   {
+    "control": 73,
+    "denominator": {
+     "high": 0.707432301545,
+     "low": 0.270243756742
+    },
+    "ess": 140.115364669,
+    "numerator": {
+     "high": 0.571428571362,
+     "low": 0.478723404304
+    },
+    "period": "1",
+    "rows": 150,
+    "treated": 77,
+    "truncated": 0.0,
+    "untruncated": 2.71202868021,
+    "weight": 2.71202868021
+   },
+   {
+    "control": 78,
+    "denominator": {
+     "high": 0.819341973782,
+     "low": 0.13336797259
+    },
+    "ess": 131.249267745,
+    "numerator": {
+     "high": 0.625539316704,
+     "low": 0.3472909827
+    },
+    "period": "2",
+    "rows": 150,
+    "treated": 72,
+    "truncated": 0.0,
+    "untruncated": 2.9800352865,
+    "weight": 2.9800352865
+   }
+  ],
+  "policy": {
+   "clip": 0.01,
+   "confidence": 0.95,
+   "iterations": 100,
+   "minimums": {
+    "arm": 2,
+    "ess": 2.0,
+    "subjects": 100
+   },
+   "missingness": "reject",
+   "reference": 1e-06,
+   "seed": 17,
+   "tolerance": 1e-08,
+   "weight": 12.0
+  },
+  "reference": {
+   "contrast": 1.56452935736,
+   "method": "independent_scalar_augmented_regime_means",
+   "passed": true,
+   "regimes": [
+    {
+     "absolute_difference": 4.4408920985e-16,
+     "estimate": 2.96235149782,
+     "independent_method": "scalar_augmented_regime_mean",
+     "passed": true,
+     "primary_estimate": 2.96235149782,
+     "regime": "always_treated",
+     "rows": 19
+    },
+    {
+     "absolute_difference": 2.22044604925e-16,
+     "estimate": 1.39782214045,
+     "independent_method": "scalar_augmented_regime_mean",
+     "passed": true,
+     "primary_estimate": 1.39782214045,
+     "regime": "always_control",
+     "rows": 33
+    }
+   ],
+   "tolerance": 1e-06
+  },
+  "regimes": [
+   {
+    "ess": 14.794515812,
+    "estimate": 2.96235149782,
+    "interval": [
+     2.65486211222,
+     3.26984088341
+    ],
+    "regime": "always_treated",
+    "rows": 19,
+    "se": 0.156885222391,
+    "treatment": 1,
+    "weights": 18.505572181
+   },
+   {
+    "ess": 27.4092186691,
+    "estimate": 1.39782214045,
+    "interval": [
+     1.25741451211,
+     1.53822976879
+    ],
+    "regime": "always_control",
+    "rows": 33,
+    "se": 0.0716378614339,
+    "treatment": 0,
+    "weights": 31.6009524742
+   }
+  ],
+  "rows": {
+   "dropped": 0,
+   "received": 450,
+   "used": 450
+  },
+  "subjects": {
+   "dropped": 0,
+   "received": 150,
+   "used": 150
+  }
+ },
+ "shuffled": false,
+ "small": {
+  "error": "InputError",
+  "message": "sequential frame has insufficient subjects"
+ },
+ "written": true
+}

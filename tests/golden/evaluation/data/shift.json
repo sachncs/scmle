@@ -1,0 +1,171 @@
+{
+ "encode": {
+  "columns": [
+   "signal",
+   "noise",
+   "group"
+  ],
+  "index": [
+   150,
+   151,
+   152,
+   153
+  ],
+  "values": [
+   [
+    0.332575988676,
+    -0.0293827754582,
+    2.0
+   ],
+   [
+    0.115916577507,
+    1.05477640031,
+    1.0
+   ],
+   [
+    0.138654846047,
+    -0.716390592223,
+    0.0
+   ],
+   [
+    -1.52615905258,
+    -0.471933678575,
+    0.0
+   ]
+  ]
+ },
+ "estimate": 0.2739555,
+ "noreference": {
+  "available": false,
+  "reason": "no reference rows"
+ },
+ "odds": {
+  "clip": 20.0,
+  "evaluation": {
+   "clipped_share": 0.5,
+   "effective_size": 1.33959975743,
+   "max": 20.0,
+   "mean": 11.75,
+   "p95": 19.175
+  },
+  "minimum_effective_size": 50.0,
+  "note": "odds of an out-of-fold discriminator, corrected for the sample sizes and clipped; descriptive, on the capped sample; weights for a bundle are estimated by tilt",
+  "reference": {
+   "clipped_share": 0.0,
+   "effective_size": 2.16949152542,
+   "max": 1.5,
+   "mean": 0.888888888889,
+   "p95": 1.45
+  },
+  "size_correction": 1.5,
+  "weighted_conformal": "refused"
+ },
+ "rank": [
+  {
+   "distance": 0.739022222222,
+   "feature": "signal"
+  },
+  {
+   "distance": 0.08,
+   "feature": "group"
+  },
+  {
+   "distance": 0.0687111111111,
+   "feature": "noise"
+  }
+ ],
+ "same": {
+  "auc": 0.530422222222,
+  "available": true,
+  "most_shifted": [
+   {
+    "distance": 0.08,
+    "feature": "group"
+   },
+   {
+    "distance": 0.0687111111111,
+    "feature": "noise"
+   },
+   {
+    "distance": 0.0523555555556,
+    "feature": "signal"
+   }
+  ],
+  "odds": {
+   "clip": 20.0,
+   "evaluation": {
+    "clipped_share": 0.0,
+    "effective_size": 65.6266621143,
+    "max": 13.1299624433,
+    "mean": 1.67747193353,
+    "p95": 5.0327171299
+   },
+   "minimum_effective_size": 50.0,
+   "note": "odds of an out-of-fold discriminator, corrected for the sample sizes and clipped; descriptive, on the capped sample; weights for a bundle are estimated by tilt",
+   "reference": {
+    "clipped_share": 0.0,
+    "effective_size": 76.8109862763,
+    "max": 8.08788082197,
+    "mean": 1.48252542196,
+    "p95": 4.46738807358
+   },
+   "size_correction": 1.0,
+   "weighted_conformal": "possible"
+  },
+  "rows": {
+   "evaluation": 150,
+   "reference": 150
+  },
+  "verdict": "no meaningful shift"
+ },
+ "shifted": {
+  "auc": 0.845044444444,
+  "available": true,
+  "most_shifted": [
+   {
+    "distance": 0.739022222222,
+    "feature": "signal"
+   },
+   {
+    "distance": 0.08,
+    "feature": "group"
+   },
+   {
+    "distance": 0.0687111111111,
+    "feature": "noise"
+   }
+  ],
+  "odds": {
+   "clip": 20.0,
+   "evaluation": {
+    "clipped_share": 0.133333333333,
+    "effective_size": 75.9719694647,
+    "max": 20.0,
+    "mean": 6.80117116868,
+    "p95": 20.0
+   },
+   "minimum_effective_size": 50.0,
+   "note": "odds of an out-of-fold discriminator, corrected for the sample sizes and clipped; descriptive, on the capped sample; weights for a bundle are estimated by tilt",
+   "reference": {
+    "clipped_share": 0.02,
+    "effective_size": 21.1210946135,
+    "max": 20.0,
+    "mean": 1.45246751882,
+    "p95": 7.99728369468
+   },
+   "size_correction": 1.0,
+   "weighted_conformal": "refused"
+  },
+  "rows": {
+   "evaluation": 150,
+   "reference": 150
+  },
+  "verdict": "strong shift"
+ },
+ "verdict": [
+  "no meaningful shift",
+  "moderate shift",
+  "strong shift",
+  "strong shift"
+ ]
+}

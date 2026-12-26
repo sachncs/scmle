@@ -1,0 +1,387 @@
+{
+ "bad": {
+  "error": "InputError",
+  "message": "levels has 5 rows, not 4"
+ },
+ "calibrated": {
+  "checks": [
+   {
+    "error": 0.050654478369,
+    "freedom": 7,
+    "groups": [
+     {
+      "count": 90,
+      "observed": 0.0777777777778,
+      "predicted": 0.0596184766791,
+      "variance": 0.000616421905805
+     },
+     {
+      "count": 60,
+      "observed": 0.183333333333,
+      "predicted": 0.140600130751,
+      "variance": 0.00200593884212
+     },
+     {
+      "count": 30,
+      "observed": 0.266666666667,
+      "predicted": 0.195171915536,
+      "variance": 0.00523078528483
+     },
+     {
+      "count": 30,
+      "observed": 0.333333333333,
+      "predicted": 0.273933250843,
+      "variance": 0.00660420037177
+     },
+     {
+      "count": 30,
+      "observed": 0.266666666667,
+      "predicted": 0.370436340823,
+      "variance": 0.00775558151341
+     },
+     {
+      "count": 30,
+      "observed": 0.5,
+      "predicted": 0.457878824615,
+      "variance": 0.00824560418655
+     },
+     {
+      "count": 30,
+      "observed": 0.566666666667,
+      "predicted": 0.656481458733,
+      "variance": 0.00708531571982
+     }
+    ],
+    "pvalue": 0.575314665701,
+    "statistic": 5.69889129094,
+    "subject": "level <= 0",
+    "tested": true
+   },
+   {
+    "error": 0.0472127605809,
+    "freedom": 8,
+    "groups": [
+     {
+      "count": 60,
+      "observed": 0.183333333333,
+      "predicted": 0.167294803578,
+      "variance": 0.00226978722368
+     },
+     {
+      "count": 30,
+      "observed": 0.4,
+      "predicted": 0.288689447677,
+      "variance": 0.00683871278515
+     },
+     {
+      "count": 30,
+      "observed": 0.366666666667,
+      "predicted": 0.355631262844,
+      "variance": 0.00760980889069
+     },
+     {
+      "count": 30,
+      "observed": 0.333333333333,
+      "predicted": 0.446576527095,
+      "variance": 0.00822758446889
+     },
+     {
+      "count": 30,
+      "observed": 0.566666666667,
+      "predicted": 0.509378475482,
+      "variance": 0.00831588054878
+     },
+     {
+      "count": 30,
+      "observed": 0.566666666667,
+      "predicted": 0.569581624524,
+      "variance": 0.00816113173438
+     },
+     {
+      "count": 30,
+      "observed": 0.666666666667,
+      "predicted": 0.632032379875,
+      "variance": 0.00773638840633
+     },
+     {
+      "count": 60,
+      "observed": 0.733333333333,
+      "predicted": 0.788145313613,
+      "variance": 0.0027142324738
+     }
+    ],
+    "pvalue": 0.740629883689,
+    "statistic": 5.15738436787,
+    "subject": "level <= 1",
+    "tested": true
+   },
+   {
+    "error": 0.0451154540978,
+    "freedom": 7,
+    "groups": [
+     {
+      "count": 30,
+      "observed": 0.266666666667,
+      "predicted": 0.29804217933,
+      "variance": 0.00683422131852
+     },
+     {
+      "count": 30,
+      "observed": 0.533333333333,
+      "predicted": 0.485473861322,
+      "variance": 0.0082776942415
+     },
+     {
+      "count": 30,
+      "observed": 0.533333333333,
+      "predicted": 0.581538903493,
+      "variance": 0.00808963612928
+     },
+     {
+      "count": 30,
+      "observed": 0.566666666667,
+      "predicted": 0.653636202275,
+      "variance": 0.00753314837408
+     },
+     {
+      "count": 30,
+      "observed": 0.733333333333,
+      "predicted": 0.720524007954,
+      "variance": 0.00669672317504
+     },
+     {
+      "count": 30,
+      "observed": 0.7,
+      "predicted": 0.776081310925,
+      "variance": 0.00578663138531
+     },
+     {
+      "count": 120,
+      "observed": 0.941666666667,
+      "predicted": 0.904703213109,
+      "variance": 0.000697280624856
+     }
+    ],
+    "pvalue": 0.696964985344,
+    "statistic": 4.69632936714,
+    "subject": "level <= 2",
+    "tested": true
+   }
+  ],
+  "intervals": [],
+  "level": 0.05,
+  "statement": "For every level k, the predicted probability that a row's level is k or below matches the share of held-out rows at or below k. It does not say the most likely level is the true one.",
+  "supported": true,
+  "task": "ordinal",
+  "threshold": 0.0166666666667
+ },
+ "shuffled": {
+  "checks": [
+   {
+    "error": 0.183683560127,
+    "freedom": 7,
+    "groups": [
+     {
+      "count": 90,
+      "observed": 0.211111111111,
+      "predicted": 0.0596184766791,
+      "variance": 0.000616421905805
+     },
+     {
+      "count": 60,
+      "observed": 0.316666666667,
+      "predicted": 0.140600130751,
+      "variance": 0.00200593884212
+     },
+     {
+      "count": 30,
+      "observed": 0.366666666667,
+      "predicted": 0.195171915536,
+      "variance": 0.00523078528483
+     },
+     {
+      "count": 30,
+      "observed": 0.2,
+      "predicted": 0.273933250843,
+      "variance": 0.00660420037177
+     },
+     {
+      "count": 30,
+      "observed": 0.266666666667,
+      "predicted": 0.370436340823,
+      "variance": 0.00775558151341
+     },
+     {
+      "count": 30,
+      "observed": 0.2,
+      "predicted": 0.457878824615,
+      "variance": 0.00824560418655
+     },
+     {
+      "count": 30,
+      "observed": 0.233333333333,
+      "predicted": 0.656481458733,
+      "variance": 0.00708531571982
+     }
+    ],
+    "pvalue": 1.9902178682e-17,
+    "statistic": 93.8597981846,
+    "subject": "level <= 0",
+    "tested": true
+   },
+   {
+    "error": 0.195430183706,
+    "freedom": 8,
+    "groups": [
+     {
+      "count": 60,
+      "observed": 0.516666666667,
+      "predicted": 0.167294803578,
+      "variance": 0.00226978722368
+     },
+     {
+      "count": 30,
+      "observed": 0.533333333333,
+      "predicted": 0.288689447677,
+      "variance": 0.00683871278515
+     },
+     {
+      "count": 30,
+      "observed": 0.333333333333,
+      "predicted": 0.355631262844,
+      "variance": 0.00760980889069
+     },
+     {
+      "count": 30,
+      "observed": 0.466666666667,
+      "predicted": 0.446576527095,
+      "variance": 0.00822758446889
+     },
+     {
+      "count": 30,
+      "observed": 0.533333333333,
+      "predicted": 0.509378475482,
+      "variance": 0.00831588054878
+     },
+     {
+      "count": 30,
+      "observed": 0.333333333333,
+      "predicted": 0.569581624524,
+      "variance": 0.00816113173438
+     },
+     {
+      "count": 30,
+      "observed": 0.566666666667,
+      "predicted": 0.632032379875,
+      "variance": 0.00773638840633
+     },
+     {
+      "count": 60,
+      "observed": 0.466666666667,
+      "predicted": 0.788145313613,
+      "variance": 0.0027142324738
+     }
+    ],
+    "pvalue": 9.00934275927e-20,
+    "statistic": 108.179121939,
+    "subject": "level <= 1",
+    "tested": true
+   },
+   {
+    "error": 0.168901234232,
+    "freedom": 7,
+    "groups": [
+     {
+      "count": 30,
+      "observed": 0.6,
+      "predicted": 0.29804217933,
+      "variance": 0.00683422131852
+     },
+     {
+      "count": 30,
+      "observed": 0.6,
+      "predicted": 0.485473861322,
+      "variance": 0.0082776942415
+     },
+     {
+      "count": 30,
+      "observed": 0.833333333333,
+      "predicted": 0.581538903493,
+      "variance": 0.00808963612928
+     },
+     {
+      "count": 30,
+      "observed": 0.8,
+      "predicted": 0.653636202275,
+      "variance": 0.00753314837408
+     },
+     {
+      "count": 30,
+      "observed": 0.733333333333,
+      "predicted": 0.720524007954,
+      "variance": 0.00669672317504
+     },
+     {
+      "count": 30,
+      "observed": 0.666666666667,
+      "predicted": 0.776081310925,
+      "variance": 0.00578663138531
+     },
+     {
+      "count": 120,
+      "observed": 0.716666666667,
+      "predicted": 0.904703213109,
+      "variance": 0.000697280624856
+     }
+    ],
+    "pvalue": 2.9070269926e-14,
+    "statistic": 78.408366451,
+    "subject": "level <= 2",
+    "tested": true
+   }
+  ],
+  "intervals": [],
+  "level": 0.05,
+  "statement": "For every level k, the predicted probability that a row's level is k or below matches the share of held-out rows at or below k. It does not say the most likely level is the true one.",
+  "supported": false,
+  "task": "ordinal",
+  "threshold": 0.0166666666667
+ },
+ "small": {
+  "checks": [
+   {
+    "error": "nan",
+    "freedom": 0,
+    "groups": [],
+    "pvalue": "nan",
+    "statistic": "nan",
+    "subject": "level <= 0",
+    "tested": false
+   },
+   {
+    "error": "nan",
+    "freedom": 0,
+    "groups": [],
+    "pvalue": "nan",
+    "statistic": "nan",
+    "subject": "level <= 1",
+    "tested": false
+   },
+   {
+    "error": "nan",
+    "freedom": 0,
+    "groups": [],
+    "pvalue": "nan",
+    "statistic": "nan",
+    "subject": "level <= 2",
+    "tested": false
+   }
+  ],
+  "intervals": [],
+  "level": 0.05,
+  "statement": "For every level k, the predicted probability that a row's level is k or below matches the share of held-out rows at or below k. It does not say the most likely level is the true one.",
+  "supported": false,
+  "task": "ordinal",
+  "threshold": 0.0166666666667
+ }
+}

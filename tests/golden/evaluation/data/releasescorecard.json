@@ -1,0 +1,81 @@
+{
+ "equal": true,
+ "fields": [
+  "findings",
+  "passed",
+  "policy",
+  "reasons",
+  "task"
+ ],
+ "tally": {
+  "blockers": 5,
+  "findings": {
+   "blocking": 7,
+   "failed": 5,
+   "passed": 2,
+   "total": 7
+  },
+  "kinds": {
+   "diagnostic": {
+    "blockers": 0,
+    "blocking": 2,
+    "failed": 0,
+    "passed": 2,
+    "total": 2
+   },
+   "evidence": {
+    "blockers": 3,
+    "blocking": 3,
+    "failed": 3,
+    "passed": 0,
+    "total": 3
+   },
+   "explanation": {
+    "blockers": 0,
+    "blocking": 0,
+    "failed": 0,
+    "passed": 0,
+    "total": 0
+   },
+   "fairness": {
+    "blockers": 0,
+    "blocking": 0,
+    "failed": 0,
+    "passed": 0,
+    "total": 0
+   },
+   "input": {
+    "blockers": 1,
+    "blocking": 1,
+    "failed": 1,
+    "passed": 0,
+    "total": 1
+   },
+   "metric": {
+    "blockers": 1,
+    "blocking": 1,
+    "failed": 1,
+    "passed": 0,
+    "total": 1
+   },
+   "reliability": {
+    "blockers": 0,
+    "blocking": 0,
+    "failed": 0,
+    "passed": 0,
+    "total": 0
+   },
+   "security": {
+    "blockers": 0,
+    "blocking": 0,
+    "failed": 0,
+    "passed": 0,
+    "total": 0
+   }
+  },
+  "policy": 2,
+  "status": "blocked",
+  "task": "binary_classification",
+  "warnings": 0
+ }
+}

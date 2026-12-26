@@ -1,0 +1,2566 @@
+{
+ "fair": {
+  "blocked": true,
+  "canon": {
+   "blocked": true,
+   "blockers": [
+    "fairness metric 'demographic_parity_difference' failed: worst value 0.12 <= 0.1"
+   ],
+   "findings": [
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "metric_uncertainty",
+     "passed": true,
+     "reason": "diagnostic 'metric_uncertainty' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "robustness",
+     "passed": true,
+     "reason": "diagnostic 'robustness' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.metric",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'diagnostic.metric' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.robustness",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'diagnostic.robustness' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "fairness.report"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "fairness.report",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'fairness.report' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "release.manifest"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "release.manifest",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'release.manifest' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "fairness.report"
+     ],
+     "expected": 0.1,
+     "kind": "fairness",
+     "name": "demographic_parity_difference",
+     "observed": 0.12,
+     "passed": false,
+     "reason": "fairness metric 'demographic_parity_difference' failed: worst value 0.12 <= 0.1"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": 0.75,
+     "kind": "metric",
+     "name": "roc_auc",
+     "observed": 0.81,
+     "passed": true,
+     "reason": "metric 'roc_auc' passed: 0.81 >= 0.75"
+    }
+   ],
+   "passed": false,
+   "policy": 2,
+   "readiness": {
+    "blockers": 1,
+    "findings": {
+     "blocking": 8,
+     "failed": 1,
+     "passed": 7,
+     "total": 8
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 0,
+      "blocking": 2,
+      "failed": 0,
+      "passed": 2,
+      "total": 2
+     },
+     "evidence": {
+      "blockers": 0,
+      "blocking": 4,
+      "failed": 0,
+      "passed": 4,
+      "total": 4
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 1,
+      "blocking": 1,
+      "failed": 1,
+      "passed": 0,
+      "total": 1
+     },
+     "input": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "metric": {
+      "blockers": 0,
+      "blocking": 1,
+      "failed": 0,
+      "passed": 1,
+      "total": 1
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 2,
+    "status": "blocked",
+    "task": "binary_classification",
+    "warnings": 0
+   },
+   "task": "binary_classification"
+  },
+  "record": {
+   "blocked": true,
+   "blockers": [
+    "fairness metric 'demographic_parity_difference' failed: worst value 0.12 <= 0.1"
+   ],
+   "findings": [
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "metric_uncertainty",
+     "passed": true,
+     "reason": "diagnostic 'metric_uncertainty' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "robustness",
+     "passed": true,
+     "reason": "diagnostic 'robustness' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.metric",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'diagnostic.metric' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.robustness",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'diagnostic.robustness' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "fairness.report"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "fairness.report",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'fairness.report' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "release.manifest"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "release.manifest",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'release.manifest' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "fairness.report"
+     ],
+     "expected": 0.1,
+     "kind": "fairness",
+     "name": "demographic_parity_difference",
+     "observed": 0.12,
+     "passed": false,
+     "reason": "fairness metric 'demographic_parity_difference' failed: worst value 0.12 <= 0.1"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": 0.75,
+     "kind": "metric",
+     "name": "roc_auc",
+     "observed": 0.81,
+     "passed": true,
+     "reason": "metric 'roc_auc' passed: 0.81 >= 0.75"
+    }
+   ],
+   "passed": false,
+   "policy": 2,
+   "readiness": {
+    "blockers": 1,
+    "findings": {
+     "blocking": 8,
+     "failed": 1,
+     "passed": 7,
+     "total": 8
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 0,
+      "blocking": 2,
+      "failed": 0,
+      "passed": 2,
+      "total": 2
+     },
+     "evidence": {
+      "blockers": 0,
+      "blocking": 4,
+      "failed": 0,
+      "passed": 4,
+      "total": 4
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 1,
+      "blocking": 1,
+      "failed": 1,
+      "passed": 0,
+      "total": 1
+     },
+     "input": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "metric": {
+      "blockers": 0,
+      "blocking": 1,
+      "failed": 0,
+      "passed": 1,
+      "total": 1
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 2,
+    "status": "blocked",
+    "task": "binary_classification",
+    "warnings": 0
+   },
+   "task": "binary_classification"
+  },
+  "tally": {
+   "blockers": 1,
+   "findings": {
+    "blocking": 8,
+    "failed": 1,
+    "passed": 7,
+    "total": 8
+   },
+   "kinds": {
+    "diagnostic": {
+     "blockers": 0,
+     "blocking": 2,
+     "failed": 0,
+     "passed": 2,
+     "total": 2
+    },
+    "evidence": {
+     "blockers": 0,
+     "blocking": 4,
+     "failed": 0,
+     "passed": 4,
+     "total": 4
+    },
+    "explanation": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "fairness": {
+     "blockers": 1,
+     "blocking": 1,
+     "failed": 1,
+     "passed": 0,
+     "total": 1
+    },
+    "input": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "metric": {
+     "blockers": 0,
+     "blocking": 1,
+     "failed": 0,
+     "passed": 1,
+     "total": 1
+    },
+    "reliability": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "security": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    }
+   },
+   "policy": 2,
+   "status": "blocked",
+   "task": "binary_classification",
+   "warnings": 0
+  }
+ },
+ "metric": {
+  "blocked": true,
+  "canon": {
+   "blocked": true,
+   "blockers": [
+    "required evidence 'diagnostic.metric' is missing",
+    "required evidence 'diagnostic.robustness' is missing",
+    "required evidence 'release.manifest' is missing",
+    "metric 'roc_auc' failed: 0.7 >= 0.75"
+   ],
+   "findings": [
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "metric_uncertainty",
+     "passed": true,
+     "reason": "diagnostic 'metric_uncertainty' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "robustness",
+     "passed": true,
+     "reason": "diagnostic 'robustness' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.metric",
+     "passed": false,
+     "reason": "required evidence 'diagnostic.metric' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.robustness",
+     "passed": false,
+     "reason": "required evidence 'diagnostic.robustness' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "release.manifest"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "release.manifest",
+     "passed": false,
+     "reason": "required evidence 'release.manifest' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": 0.75,
+     "kind": "metric",
+     "name": "roc_auc",
+     "observed": 0.7,
+     "passed": false,
+     "reason": "metric 'roc_auc' failed: 0.7 >= 0.75"
+    }
+   ],
+   "passed": false,
+   "policy": 2,
+   "readiness": {
+    "blockers": 4,
+    "findings": {
+     "blocking": 6,
+     "failed": 4,
+     "passed": 2,
+     "total": 6
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 0,
+      "blocking": 2,
+      "failed": 0,
+      "passed": 2,
+      "total": 2
+     },
+     "evidence": {
+      "blockers": 3,
+      "blocking": 3,
+      "failed": 3,
+      "passed": 0,
+      "total": 3
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "input": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "metric": {
+      "blockers": 1,
+      "blocking": 1,
+      "failed": 1,
+      "passed": 0,
+      "total": 1
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 2,
+    "status": "blocked",
+    "task": "binary_classification",
+    "warnings": 0
+   },
+   "task": "binary_classification"
+  },
+  "record": {
+   "blocked": true,
+   "blockers": [
+    "required evidence 'diagnostic.metric' is missing",
+    "required evidence 'diagnostic.robustness' is missing",
+    "required evidence 'release.manifest' is missing",
+    "metric 'roc_auc' failed: 0.7 >= 0.75"
+   ],
+   "findings": [
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "metric_uncertainty",
+     "passed": true,
+     "reason": "diagnostic 'metric_uncertainty' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "robustness",
+     "passed": true,
+     "reason": "diagnostic 'robustness' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.metric",
+     "passed": false,
+     "reason": "required evidence 'diagnostic.metric' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.robustness",
+     "passed": false,
+     "reason": "required evidence 'diagnostic.robustness' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "release.manifest"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "release.manifest",
+     "passed": false,
+     "reason": "required evidence 'release.manifest' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": 0.75,
+     "kind": "metric",
+     "name": "roc_auc",
+     "observed": 0.7,
+     "passed": false,
+     "reason": "metric 'roc_auc' failed: 0.7 >= 0.75"
+    }
+   ],
+   "passed": false,
+   "policy": 2,
+   "readiness": {
+    "blockers": 4,
+    "findings": {
+     "blocking": 6,
+     "failed": 4,
+     "passed": 2,
+     "total": 6
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 0,
+      "blocking": 2,
+      "failed": 0,
+      "passed": 2,
+      "total": 2
+     },
+     "evidence": {
+      "blockers": 3,
+      "blocking": 3,
+      "failed": 3,
+      "passed": 0,
+      "total": 3
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "input": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "metric": {
+      "blockers": 1,
+      "blocking": 1,
+      "failed": 1,
+      "passed": 0,
+      "total": 1
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 2,
+    "status": "blocked",
+    "task": "binary_classification",
+    "warnings": 0
+   },
+   "task": "binary_classification"
+  },
+  "tally": {
+   "blockers": 4,
+   "findings": {
+    "blocking": 6,
+    "failed": 4,
+    "passed": 2,
+    "total": 6
+   },
+   "kinds": {
+    "diagnostic": {
+     "blockers": 0,
+     "blocking": 2,
+     "failed": 0,
+     "passed": 2,
+     "total": 2
+    },
+    "evidence": {
+     "blockers": 3,
+     "blocking": 3,
+     "failed": 3,
+     "passed": 0,
+     "total": 3
+    },
+    "explanation": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "fairness": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "input": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "metric": {
+     "blockers": 1,
+     "blocking": 1,
+     "failed": 1,
+     "passed": 0,
+     "total": 1
+    },
+    "reliability": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "security": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    }
+   },
+   "policy": 2,
+   "status": "blocked",
+   "task": "binary_classification",
+   "warnings": 0
+  }
+ },
+ "noindex": {
+  "blocked": true,
+  "canon": {
+   "blocked": true,
+   "blockers": [
+    "required evidence 'diagnostic.metric' is missing",
+    "required evidence 'diagnostic.robustness' is missing",
+    "required evidence 'release.manifest' is missing",
+    "evidence index is unsupported or missing"
+   ],
+   "findings": [
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "metric_uncertainty",
+     "passed": true,
+     "reason": "diagnostic 'metric_uncertainty' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "robustness",
+     "passed": true,
+     "reason": "diagnostic 'robustness' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.metric",
+     "passed": false,
+     "reason": "required evidence 'diagnostic.metric' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.robustness",
+     "passed": false,
+     "reason": "required evidence 'diagnostic.robustness' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "release.manifest"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "release.manifest",
+     "passed": false,
+     "reason": "required evidence 'release.manifest' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": "Index",
+     "kind": "input",
+     "name": "evidence_index",
+     "passed": false,
+     "reason": "evidence index is unsupported or missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": 0.75,
+     "kind": "metric",
+     "name": "roc_auc",
+     "observed": 0.81,
+     "passed": true,
+     "reason": "metric 'roc_auc' passed: 0.81 >= 0.75"
+    }
+   ],
+   "passed": false,
+   "policy": 2,
+   "readiness": {
+    "blockers": 4,
+    "findings": {
+     "blocking": 7,
+     "failed": 4,
+     "passed": 3,
+     "total": 7
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 0,
+      "blocking": 2,
+      "failed": 0,
+      "passed": 2,
+      "total": 2
+     },
+     "evidence": {
+      "blockers": 3,
+      "blocking": 3,
+      "failed": 3,
+      "passed": 0,
+      "total": 3
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "input": {
+      "blockers": 1,
+      "blocking": 1,
+      "failed": 1,
+      "passed": 0,
+      "total": 1
+     },
+     "metric": {
+      "blockers": 0,
+      "blocking": 1,
+      "failed": 0,
+      "passed": 1,
+      "total": 1
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 2,
+    "status": "blocked",
+    "task": "binary_classification",
+    "warnings": 0
+   },
+   "task": "binary_classification"
+  },
+  "record": {
+   "blocked": true,
+   "blockers": [
+    "required evidence 'diagnostic.metric' is missing",
+    "required evidence 'diagnostic.robustness' is missing",
+    "required evidence 'release.manifest' is missing",
+    "evidence index is unsupported or missing"
+   ],
+   "findings": [
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "metric_uncertainty",
+     "passed": true,
+     "reason": "diagnostic 'metric_uncertainty' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "robustness",
+     "passed": true,
+     "reason": "diagnostic 'robustness' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.metric",
+     "passed": false,
+     "reason": "required evidence 'diagnostic.metric' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.robustness",
+     "passed": false,
+     "reason": "required evidence 'diagnostic.robustness' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "release.manifest"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "release.manifest",
+     "passed": false,
+     "reason": "required evidence 'release.manifest' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": "Index",
+     "kind": "input",
+     "name": "evidence_index",
+     "passed": false,
+     "reason": "evidence index is unsupported or missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": 0.75,
+     "kind": "metric",
+     "name": "roc_auc",
+     "observed": 0.81,
+     "passed": true,
+     "reason": "metric 'roc_auc' passed: 0.81 >= 0.75"
+    }
+   ],
+   "passed": false,
+   "policy": 2,
+   "readiness": {
+    "blockers": 4,
+    "findings": {
+     "blocking": 7,
+     "failed": 4,
+     "passed": 3,
+     "total": 7
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 0,
+      "blocking": 2,
+      "failed": 0,
+      "passed": 2,
+      "total": 2
+     },
+     "evidence": {
+      "blockers": 3,
+      "blocking": 3,
+      "failed": 3,
+      "passed": 0,
+      "total": 3
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "input": {
+      "blockers": 1,
+      "blocking": 1,
+      "failed": 1,
+      "passed": 0,
+      "total": 1
+     },
+     "metric": {
+      "blockers": 0,
+      "blocking": 1,
+      "failed": 0,
+      "passed": 1,
+      "total": 1
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 2,
+    "status": "blocked",
+    "task": "binary_classification",
+    "warnings": 0
+   },
+   "task": "binary_classification"
+  },
+  "tally": {
+   "blockers": 4,
+   "findings": {
+    "blocking": 7,
+    "failed": 4,
+    "passed": 3,
+    "total": 7
+   },
+   "kinds": {
+    "diagnostic": {
+     "blockers": 0,
+     "blocking": 2,
+     "failed": 0,
+     "passed": 2,
+     "total": 2
+    },
+    "evidence": {
+     "blockers": 3,
+     "blocking": 3,
+     "failed": 3,
+     "passed": 0,
+     "total": 3
+    },
+    "explanation": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "fairness": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "input": {
+     "blockers": 1,
+     "blocking": 1,
+     "failed": 1,
+     "passed": 0,
+     "total": 1
+    },
+    "metric": {
+     "blockers": 0,
+     "blocking": 1,
+     "failed": 0,
+     "passed": 1,
+     "total": 1
+    },
+    "reliability": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "security": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    }
+   },
+   "policy": 2,
+   "status": "blocked",
+   "task": "binary_classification",
+   "warnings": 0
+  }
+ },
+ "nopolicy": {
+  "blocked": true,
+  "canon": {
+   "blocked": true,
+   "blockers": [
+    "unsupported evaluation policy"
+   ],
+   "findings": [
+    {
+     "blocking": true,
+     "evidence": [],
+     "kind": "input",
+     "name": "policy",
+     "passed": false,
+     "reason": "unsupported evaluation policy"
+    }
+   ],
+   "passed": false,
+   "policy": 0,
+   "readiness": {
+    "blockers": 1,
+    "findings": {
+     "blocking": 1,
+     "failed": 1,
+     "passed": 0,
+     "total": 1
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "evidence": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "input": {
+      "blockers": 1,
+      "blocking": 1,
+      "failed": 1,
+      "passed": 0,
+      "total": 1
+     },
+     "metric": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 0,
+    "status": "blocked",
+    "task": "unknown",
+    "warnings": 0
+   },
+   "task": "unknown"
+  },
+  "record": {
+   "blocked": true,
+   "blockers": [
+    "unsupported evaluation policy"
+   ],
+   "findings": [
+    {
+     "blocking": true,
+     "evidence": [],
+     "kind": "input",
+     "name": "policy",
+     "passed": false,
+     "reason": "unsupported evaluation policy"
+    }
+   ],
+   "passed": false,
+   "policy": 0,
+   "readiness": {
+    "blockers": 1,
+    "findings": {
+     "blocking": 1,
+     "failed": 1,
+     "passed": 0,
+     "total": 1
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "evidence": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "input": {
+      "blockers": 1,
+      "blocking": 1,
+      "failed": 1,
+      "passed": 0,
+      "total": 1
+     },
+     "metric": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 0,
+    "status": "blocked",
+    "task": "unknown",
+    "warnings": 0
+   },
+   "task": "unknown"
+  },
+  "tally": {
+   "blockers": 1,
+   "findings": {
+    "blocking": 1,
+    "failed": 1,
+    "passed": 0,
+    "total": 1
+   },
+   "kinds": {
+    "diagnostic": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "evidence": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "explanation": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "fairness": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "input": {
+     "blockers": 1,
+     "blocking": 1,
+     "failed": 1,
+     "passed": 0,
+     "total": 1
+    },
+    "metric": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "reliability": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "security": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    }
+   },
+   "policy": 0,
+   "status": "blocked",
+   "task": "unknown",
+   "warnings": 0
+  }
+ },
+ "pass": {
+  "blocked": false,
+  "canon": {
+   "blocked": false,
+   "blockers": [],
+   "findings": [
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "metric_uncertainty",
+     "passed": true,
+     "reason": "diagnostic 'metric_uncertainty' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "robustness",
+     "passed": true,
+     "reason": "diagnostic 'robustness' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.metric",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'diagnostic.metric' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.robustness",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'diagnostic.robustness' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "release.manifest"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "release.manifest",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'release.manifest' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": 0.75,
+     "kind": "metric",
+     "name": "roc_auc",
+     "observed": 0.81,
+     "passed": true,
+     "reason": "metric 'roc_auc' passed: 0.81 >= 0.75"
+    }
+   ],
+   "passed": true,
+   "policy": 2,
+   "readiness": {
+    "blockers": 0,
+    "findings": {
+     "blocking": 6,
+     "failed": 0,
+     "passed": 6,
+     "total": 6
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 0,
+      "blocking": 2,
+      "failed": 0,
+      "passed": 2,
+      "total": 2
+     },
+     "evidence": {
+      "blockers": 0,
+      "blocking": 3,
+      "failed": 0,
+      "passed": 3,
+      "total": 3
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "input": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "metric": {
+      "blockers": 0,
+      "blocking": 1,
+      "failed": 0,
+      "passed": 1,
+      "total": 1
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 2,
+    "status": "ready",
+    "task": "binary_classification",
+    "warnings": 0
+   },
+   "task": "binary_classification"
+  },
+  "record": {
+   "blocked": false,
+   "blockers": [],
+   "findings": [
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "metric_uncertainty",
+     "passed": true,
+     "reason": "diagnostic 'metric_uncertainty' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "robustness",
+     "passed": true,
+     "reason": "diagnostic 'robustness' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.metric",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'diagnostic.metric' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.robustness",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'diagnostic.robustness' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "release.manifest"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "release.manifest",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'release.manifest' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": 0.75,
+     "kind": "metric",
+     "name": "roc_auc",
+     "observed": 0.81,
+     "passed": true,
+     "reason": "metric 'roc_auc' passed: 0.81 >= 0.75"
+    }
+   ],
+   "passed": true,
+   "policy": 2,
+   "readiness": {
+    "blockers": 0,
+    "findings": {
+     "blocking": 6,
+     "failed": 0,
+     "passed": 6,
+     "total": 6
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 0,
+      "blocking": 2,
+      "failed": 0,
+      "passed": 2,
+      "total": 2
+     },
+     "evidence": {
+      "blockers": 0,
+      "blocking": 3,
+      "failed": 0,
+      "passed": 3,
+      "total": 3
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "input": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "metric": {
+      "blockers": 0,
+      "blocking": 1,
+      "failed": 0,
+      "passed": 1,
+      "total": 1
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 2,
+    "status": "ready",
+    "task": "binary_classification",
+    "warnings": 0
+   },
+   "task": "binary_classification"
+  },
+  "tally": {
+   "blockers": 0,
+   "findings": {
+    "blocking": 6,
+    "failed": 0,
+    "passed": 6,
+    "total": 6
+   },
+   "kinds": {
+    "diagnostic": {
+     "blockers": 0,
+     "blocking": 2,
+     "failed": 0,
+     "passed": 2,
+     "total": 2
+    },
+    "evidence": {
+     "blockers": 0,
+     "blocking": 3,
+     "failed": 0,
+     "passed": 3,
+     "total": 3
+    },
+    "explanation": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "fairness": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "input": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "metric": {
+     "blockers": 0,
+     "blocking": 1,
+     "failed": 0,
+     "passed": 1,
+     "total": 1
+    },
+    "reliability": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "security": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    }
+   },
+   "policy": 2,
+   "status": "ready",
+   "task": "binary_classification",
+   "warnings": 0
+  }
+ },
+ "pending": {
+  "blocked": true,
+  "canon": {
+   "blocked": true,
+   "blockers": [
+    "diagnostic 'metric_uncertainty' has an unsupported report",
+    "diagnostic 'robustness' is missing",
+    "required evidence 'diagnostic.metric' is not accepted: pass:required",
+    "required evidence 'diagnostic.robustness' is not accepted: pass:required",
+    "required evidence 'release.manifest' is not accepted: pass:required"
+   ],
+   "findings": [
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "non-empty mapping",
+     "kind": "diagnostic",
+     "name": "metric_uncertainty",
+     "passed": false,
+     "reason": "diagnostic 'metric_uncertainty' has an unsupported report"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "robustness",
+     "passed": false,
+     "reason": "diagnostic 'robustness' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.metric",
+     "observed": "pass:required",
+     "passed": false,
+     "reason": "required evidence 'diagnostic.metric' is not accepted: pass:required"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.robustness",
+     "observed": "pass:required",
+     "passed": false,
+     "reason": "required evidence 'diagnostic.robustness' is not accepted: pass:required"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "release.manifest"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "release.manifest",
+     "observed": "pass:required",
+     "passed": false,
+     "reason": "required evidence 'release.manifest' is not accepted: pass:required"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": 0.75,
+     "kind": "metric",
+     "name": "roc_auc",
+     "observed": 0.81,
+     "passed": true,
+     "reason": "metric 'roc_auc' passed: 0.81 >= 0.75"
+    }
+   ],
+   "passed": false,
+   "policy": 2,
+   "readiness": {
+    "blockers": 5,
+    "findings": {
+     "blocking": 6,
+     "failed": 5,
+     "passed": 1,
+     "total": 6
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 2,
+      "blocking": 2,
+      "failed": 2,
+      "passed": 0,
+      "total": 2
+     },
+     "evidence": {
+      "blockers": 3,
+      "blocking": 3,
+      "failed": 3,
+      "passed": 0,
+      "total": 3
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "input": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "metric": {
+      "blockers": 0,
+      "blocking": 1,
+      "failed": 0,
+      "passed": 1,
+      "total": 1
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 2,
+    "status": "blocked",
+    "task": "binary_classification",
+    "warnings": 0
+   },
+   "task": "binary_classification"
+  },
+  "record": {
+   "blocked": true,
+   "blockers": [
+    "diagnostic 'metric_uncertainty' has an unsupported report",
+    "diagnostic 'robustness' is missing",
+    "required evidence 'diagnostic.metric' is not accepted: pass:required",
+    "required evidence 'diagnostic.robustness' is not accepted: pass:required",
+    "required evidence 'release.manifest' is not accepted: pass:required"
+   ],
+   "findings": [
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "non-empty mapping",
+     "kind": "diagnostic",
+     "name": "metric_uncertainty",
+     "passed": false,
+     "reason": "diagnostic 'metric_uncertainty' has an unsupported report"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "robustness",
+     "passed": false,
+     "reason": "diagnostic 'robustness' is missing"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.metric",
+     "observed": "pass:required",
+     "passed": false,
+     "reason": "required evidence 'diagnostic.metric' is not accepted: pass:required"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.robustness",
+     "observed": "pass:required",
+     "passed": false,
+     "reason": "required evidence 'diagnostic.robustness' is not accepted: pass:required"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "release.manifest"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "release.manifest",
+     "observed": "pass:required",
+     "passed": false,
+     "reason": "required evidence 'release.manifest' is not accepted: pass:required"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": 0.75,
+     "kind": "metric",
+     "name": "roc_auc",
+     "observed": 0.81,
+     "passed": true,
+     "reason": "metric 'roc_auc' passed: 0.81 >= 0.75"
+    }
+   ],
+   "passed": false,
+   "policy": 2,
+   "readiness": {
+    "blockers": 5,
+    "findings": {
+     "blocking": 6,
+     "failed": 5,
+     "passed": 1,
+     "total": 6
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 2,
+      "blocking": 2,
+      "failed": 2,
+      "passed": 0,
+      "total": 2
+     },
+     "evidence": {
+      "blockers": 3,
+      "blocking": 3,
+      "failed": 3,
+      "passed": 0,
+      "total": 3
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "input": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "metric": {
+      "blockers": 0,
+      "blocking": 1,
+      "failed": 0,
+      "passed": 1,
+      "total": 1
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 2,
+    "status": "blocked",
+    "task": "binary_classification",
+    "warnings": 0
+   },
+   "task": "binary_classification"
+  },
+  "tally": {
+   "blockers": 5,
+   "findings": {
+    "blocking": 6,
+    "failed": 5,
+    "passed": 1,
+    "total": 6
+   },
+   "kinds": {
+    "diagnostic": {
+     "blockers": 2,
+     "blocking": 2,
+     "failed": 2,
+     "passed": 0,
+     "total": 2
+    },
+    "evidence": {
+     "blockers": 3,
+     "blocking": 3,
+     "failed": 3,
+     "passed": 0,
+     "total": 3
+    },
+    "explanation": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "fairness": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "input": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "metric": {
+     "blockers": 0,
+     "blocking": 1,
+     "failed": 0,
+     "passed": 1,
+     "total": 1
+    },
+    "reliability": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "security": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    }
+   },
+   "policy": 2,
+   "status": "blocked",
+   "task": "binary_classification",
+   "warnings": 0
+  }
+ },
+ "warn": {
+  "blocked": false,
+  "canon": {
+   "blocked": false,
+   "blockers": [],
+   "findings": [
+    {
+     "blocking": false,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "metric_uncertainty",
+     "passed": false,
+     "reason": "diagnostic 'metric_uncertainty' reported an error"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "robustness",
+     "passed": true,
+     "reason": "diagnostic 'robustness' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.metric",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'diagnostic.metric' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.robustness",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'diagnostic.robustness' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "release.manifest"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "release.manifest",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'release.manifest' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": 0.75,
+     "kind": "metric",
+     "name": "roc_auc",
+     "observed": 0.81,
+     "passed": true,
+     "reason": "metric 'roc_auc' passed: 0.81 >= 0.75"
+    }
+   ],
+   "passed": true,
+   "policy": 2,
+   "readiness": {
+    "blockers": 0,
+    "findings": {
+     "blocking": 5,
+     "failed": 1,
+     "passed": 5,
+     "total": 6
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 0,
+      "blocking": 1,
+      "failed": 1,
+      "passed": 1,
+      "total": 2
+     },
+     "evidence": {
+      "blockers": 0,
+      "blocking": 3,
+      "failed": 0,
+      "passed": 3,
+      "total": 3
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "input": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "metric": {
+      "blockers": 0,
+      "blocking": 1,
+      "failed": 0,
+      "passed": 1,
+      "total": 1
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 2,
+    "status": "ready",
+    "task": "binary_classification",
+    "warnings": 1
+   },
+   "task": "binary_classification"
+  },
+  "record": {
+   "blocked": false,
+   "blockers": [],
+   "findings": [
+    {
+     "blocking": false,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "metric_uncertainty",
+     "passed": false,
+     "reason": "diagnostic 'metric_uncertainty' reported an error"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "report without error",
+     "kind": "diagnostic",
+     "name": "robustness",
+     "passed": true,
+     "reason": "diagnostic 'robustness' is present"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.metric"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.metric",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'diagnostic.metric' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "diagnostic.robustness"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "diagnostic.robustness",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'diagnostic.robustness' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [
+      "release.manifest"
+     ],
+     "expected": "pass:accepted",
+     "kind": "evidence",
+     "name": "release.manifest",
+     "observed": "pass:accepted",
+     "passed": true,
+     "reason": "required evidence 'release.manifest' is accepted"
+    },
+    {
+     "blocking": true,
+     "evidence": [],
+     "expected": 0.75,
+     "kind": "metric",
+     "name": "roc_auc",
+     "observed": 0.81,
+     "passed": true,
+     "reason": "metric 'roc_auc' passed: 0.81 >= 0.75"
+    }
+   ],
+   "passed": true,
+   "policy": 2,
+   "readiness": {
+    "blockers": 0,
+    "findings": {
+     "blocking": 5,
+     "failed": 1,
+     "passed": 5,
+     "total": 6
+    },
+    "kinds": {
+     "diagnostic": {
+      "blockers": 0,
+      "blocking": 1,
+      "failed": 1,
+      "passed": 1,
+      "total": 2
+     },
+     "evidence": {
+      "blockers": 0,
+      "blocking": 3,
+      "failed": 0,
+      "passed": 3,
+      "total": 3
+     },
+     "explanation": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "fairness": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "input": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "metric": {
+      "blockers": 0,
+      "blocking": 1,
+      "failed": 0,
+      "passed": 1,
+      "total": 1
+     },
+     "reliability": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     },
+     "security": {
+      "blockers": 0,
+      "blocking": 0,
+      "failed": 0,
+      "passed": 0,
+      "total": 0
+     }
+    },
+    "policy": 2,
+    "status": "ready",
+    "task": "binary_classification",
+    "warnings": 1
+   },
+   "task": "binary_classification"
+  },
+  "tally": {
+   "blockers": 0,
+   "findings": {
+    "blocking": 5,
+    "failed": 1,
+    "passed": 5,
+    "total": 6
+   },
+   "kinds": {
+    "diagnostic": {
+     "blockers": 0,
+     "blocking": 1,
+     "failed": 1,
+     "passed": 1,
+     "total": 2
+    },
+    "evidence": {
+     "blockers": 0,
+     "blocking": 3,
+     "failed": 0,
+     "passed": 3,
+     "total": 3
+    },
+    "explanation": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "fairness": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "input": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "metric": {
+     "blockers": 0,
+     "blocking": 1,
+     "failed": 0,
+     "passed": 1,
+     "total": 1
+    },
+    "reliability": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    },
+    "security": {
+     "blockers": 0,
+     "blocking": 0,
+     "failed": 0,
+     "passed": 0,
+     "total": 0
+    }
+   },
+   "policy": 2,
+   "status": "ready",
+   "task": "binary_classification",
+   "warnings": 1
+  }
+ }
+}

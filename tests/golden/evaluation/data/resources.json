@@ -1,0 +1,16 @@
+{
+ "idle": false,
+ "loose": [],
+ "looseactive": true,
+ "strict": [
+  "model size 12.50 MB > 10.0 MB",
+  "p95 latency 16.0 ms (measured 8.0 ms x safety factor 2) > 10.0 ms"
+ ],
+ "strictactive": true,
+ "usage": {
+  "latency": 8.0,
+  "machine": "test",
+  "size": 12.5,
+  "timed": 50
+ }
+}

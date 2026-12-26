@@ -1,0 +1,34 @@
+{
+ "correlated": {
+  "difference": 0.022,
+  "equivalent": 0.0,
+  "folds": 5,
+  "inferior": 0.214107167368,
+  "superior": 0.785892832632
+ },
+ "equal": {
+  "difference": 0.0,
+  "equivalent": 1.0,
+  "folds": 5,
+  "inferior": 0.0,
+  "superior": 0.0
+ },
+ "plain": {
+  "difference": 0.022,
+  "equivalent": 0.0,
+  "folds": 5,
+  "inferior": 0.111883453307,
+  "superior": 0.888116546693
+ },
+ "rope": {
+  "difference": 0.022,
+  "equivalent": 0.186007718994,
+  "folds": 5,
+  "inferior": 0.0523026146421,
+  "superior": 0.761689666364
+ },
+ "short": {
+  "error": "InputError",
+  "message": "need at least 3 folds to compare"
+ }
+}

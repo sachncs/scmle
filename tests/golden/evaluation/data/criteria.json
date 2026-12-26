@@ -1,0 +1,74 @@
+{
+ "fields": [
+  [
+   "roc_auc",
+   0.8,
+   0.81,
+   true,
+   true
+  ],
+  [
+   "log_loss",
+   0.4,
+   0.45,
+   false,
+   false
+  ],
+  [
+   "accuracy",
+   0.75,
+   0.7,
+   true,
+   false
+  ]
+ ],
+ "flag": [
+  {
+   "direction": true
+  },
+  {
+   "direction": false
+  },
+  {
+   "direction": true
+  }
+ ],
+ "orient": [
+  {
+   "direction": "higher"
+  },
+  {
+   "direction": "lower"
+  },
+  {
+   "direction": "higher"
+  }
+ ],
+ "results": [
+  {
+   "achieved": 0.81,
+   "direction": "higher",
+   "met": true,
+   "metric": "roc_auc",
+   "required": 0.8
+  },
+  {
+   "achieved": 0.45,
+   "direction": "lower",
+   "met": false,
+   "metric": "log_loss",
+   "required": 0.4
+  },
+  {
+   "achieved": 0.7,
+   "direction": "higher",
+   "met": false,
+   "metric": "accuracy",
+   "required": 0.75
+  }
+ ],
+ "unknown": {
+  "error": "ConfigError",
+  "message": "success criterion 'rmse' is not a metric of this task; reported: ['accuracy', 'log_loss', 'roc_auc']"
+ }
+}

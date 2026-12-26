@@ -1,0 +1,129 @@
+{
+ "area": 0.0859935922259,
+ "bootstrap": [
+  {
+   "estimate": 0.0171540764884,
+   "lower": 0.0143661153903,
+   "name": "qini",
+   "null": 0.0,
+   "upper": 0.0342746192184
+  },
+  {
+   "estimate": 0.0859935922259,
+   "lower": 0.0486238149398,
+   "name": "auuc",
+   "null": null,
+   "upper": 0.129300757144
+  }
+ ],
+ "effects": {
+  "error": 0.390030640003,
+  "freedom": 5,
+  "groups": [
+   {
+    "count": 80,
+    "observed": 0.0,
+    "predicted": -0.0669637618803,
+    "variance": 0.000153368388965
+   },
+   {
+    "count": 80,
+    "observed": 0.2,
+    "predicted": 0.00759548731312,
+    "variance": 0.00600613473556
+   },
+   {
+    "count": 80,
+    "observed": 0.0,
+    "predicted": 0.0831031701039,
+    "variance": 0.000153368388965
+   },
+   {
+    "count": 80,
+    "observed": 0.525,
+    "predicted": 0.170364911008,
+    "variance": 0.00319406340497
+   },
+   {
+    "count": 80,
+    "observed": -1.0,
+    "predicted": 0.253046666352,
+    "variance": 0.000153368388965
+   }
+  ],
+  "pvalue": 0.0,
+  "statistic": 10357.4172965,
+  "subject": "effect",
+  "tested": true
+ },
+ "onearm": {
+  "error": "InputError",
+  "message": "uplift needs rows in both arms"
+ },
+ "spread": 0.00416666666667,
+ "uplift": {
+  "checks": [
+   {
+    "error": 0.028262083832,
+    "freedom": 5,
+    "groups": [
+     {
+      "count": 80,
+      "observed": -0.075,
+      "predicted": -0.0669637618803,
+      "variance": 0.00778554431886
+     },
+     {
+      "count": 80,
+      "observed": 0.104166666667,
+      "predicted": 0.00759548731312,
+      "variance": 0.0107591159742
+     },
+     {
+      "count": 80,
+      "observed": 0.0839598997494,
+      "predicted": 0.0831031701039,
+      "variance": 0.0120472795088
+     },
+     {
+      "count": 80,
+      "observed": 0.157894736842,
+      "predicted": 0.170364911008,
+      "variance": 0.0119084693983
+     },
+     {
+      "count": 80,
+      "observed": 0.276422764228,
+      "predicted": 0.253046666352,
+      "variance": 0.0115507440077
+     }
+    ],
+    "pvalue": 0.967596980701,
+    "statistic": 0.935521406828,
+    "subject": "effect",
+    "tested": true
+   }
+  ],
+  "intervals": [
+   {
+    "estimate": 0.0171540764884,
+    "lower": 0.00426931390345,
+    "name": "qini",
+    "null": 0.0,
+    "upper": 0.0325459938106
+   },
+   {
+    "estimate": 0.0859935922259,
+    "lower": 0.024473827913,
+    "name": "auuc",
+    "null": null,
+    "upper": 0.137402295509
+   }
+  ],
+  "level": 0.05,
+  "statement": "Treating rows in the order of predicted uplift gains more incremental outcome than treating them at random (Qini interval above zero), and the predicted effect matches the treated-minus-control difference within groups. An individual row's effect is never observed, so no claim is made about one row; the estimates assume treatment was assigned as in a randomized experiment.",
+  "supported": true,
+  "task": "uplift",
+  "threshold": 0.05
+ }
+}

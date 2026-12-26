@@ -1,0 +1,772 @@
+{
+ "clustered": {
+  "covariance": [
+   [
+    0.00034630831787,
+    3.64370752887e-07,
+    0.000215945530051
+   ],
+   [
+    3.64370752887e-07,
+    0.000417340720181,
+    -2.76123352557e-05
+   ],
+   [
+    0.000215945530051,
+    -2.76123352557e-05,
+    0.000516376992537
+   ]
+  ],
+  "diagnostics": {
+   "cluster_uncertainty": {
+    "cluster_count": 12,
+    "cluster_sizes": [
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10
+    ],
+    "independent_sampling_unit": "declared_cluster_label",
+    "maximum_cluster_size": 10,
+    "method": "finite_sample_cluster_robust_sandwich",
+    "minimum_cluster_size": 10,
+    "singleton_cluster_fraction": 0.0,
+    "small_cluster_caution": true
+   },
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 3.35925727744,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 3,
+    "rank": 3,
+    "status": "identified"
+   },
+   "degrees_of_freedom": 117,
+   "iterations": 1,
+   "likelihood": "gaussian",
+   "residual_sum_of_squares": 8.60890044224,
+   "rmse": 0.267844800246
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "x1",
+    "x2"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.51317866144,
+    "interval": [
+     1.47632379708,
+     1.5500335258
+    ],
+    "name": "intercept",
+    "p_value": 8.42001782681e-105,
+    "se": 0.018609361028
+   },
+   {
+    "estimate": 2.08706925241,
+    "interval": [
+     2.04661084938,
+     2.12752765544
+    ],
+    "name": "x1",
+    "p_value": 3.07504303594e-116,
+    "se": 0.0204289187228
+   },
+   {
+    "estimate": -0.722611370306,
+    "interval": [
+     -0.767614922815,
+     -0.677607817797
+    ],
+    "name": "x2",
+    "p_value": 2.06187763502e-59,
+    "se": 0.0227239299536
+   }
+  ],
+  "policy": {
+   "cluster": "site",
+   "confidence": 0.95,
+   "covariance": "clustered",
+   "estimator": "linear",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08
+  },
+  "reference": {
+   "max_absolute_difference": 1.33226762955e-15,
+   "method": "numpy.linalg.lstsq",
+   "passed": true
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 120,
+   "used": 120
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 120,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "completecase": {
+  "covariance": [
+   [
+    0.000807886249086,
+    0.000142790555041,
+    0.000360284521701
+   ],
+   [
+    0.000142790555041,
+    0.000831685493683,
+    0.000181471696343
+   ],
+   [
+    0.000360284521701,
+    0.000181471696343,
+    0.000801626463545
+   ]
+  ],
+  "diagnostics": {
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 2.90081877709,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 3,
+    "rank": 3,
+    "status": "identified"
+   },
+   "degrees_of_freedom": 109,
+   "iterations": 1,
+   "likelihood": "gaussian",
+   "residual_sum_of_squares": 8.24235622238,
+   "rmse": 0.271279314123
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "x1",
+    "x2"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.50381662426,
+    "interval": [
+     1.4474824887,
+     1.56015075982
+    ],
+    "name": "intercept",
+    "p_value": 1.45311612962e-79,
+    "se": 0.0284233398651
+   },
+   {
+    "estimate": 2.07931504167,
+    "interval": [
+     2.02215716464,
+     2.1364729187
+    ],
+    "name": "x1",
+    "p_value": 8.31211104273e-94,
+    "se": 0.028838957916
+   },
+   {
+    "estimate": -0.741533210186,
+    "interval": [
+     -0.797648673033,
+     -0.68541774734
+    ],
+    "name": "x2",
+    "p_value": 7.67386732919e-49,
+    "se": 0.0283130087335
+   }
+  ],
+  "policy": {
+   "cluster": null,
+   "confidence": 0.95,
+   "covariance": "hc3",
+   "estimator": "linear",
+   "iterations": 100,
+   "missing": "complete_case",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08
+  },
+  "reference": {
+   "max_absolute_difference": 1.33226762955e-15,
+   "method": "numpy.linalg.lstsq",
+   "passed": true
+  },
+  "rows": {
+   "dropped": 8,
+   "received": 120,
+   "used": 112
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "complete_case",
+    "rows": 112,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "hc3": {
+  "covariance": [
+   [
+    0.000730539077561,
+    0.000131179738571,
+    0.000340433541021
+   ],
+   [
+    0.000131179738571,
+    0.000769673884598,
+    0.000155221768268
+   ],
+   [
+    0.000340433541021,
+    0.000155221768268,
+    0.000771833435636
+   ]
+  ],
+  "diagnostics": {
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 2.90484441486,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 3,
+    "rank": 3,
+    "status": "identified"
+   },
+   "degrees_of_freedom": 117,
+   "iterations": 1,
+   "likelihood": "gaussian",
+   "residual_sum_of_squares": 8.60890044224,
+   "rmse": 0.267844800246
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "x1",
+    "x2"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.51317866144,
+    "interval": [
+     1.45965016044,
+     1.56670716245
+    ],
+    "name": "intercept",
+    "p_value": 2.56141577293e-86,
+    "se": 0.027028486409
+   },
+   {
+    "estimate": 2.08706925241,
+    "interval": [
+     2.03212570055,
+     2.14201280427
+    ],
+    "name": "x1",
+    "p_value": 6.35925978613e-101,
+    "se": 0.0277429970371
+   },
+   {
+    "estimate": -0.722611370306,
+    "interval": [
+     -0.777631948487,
+     -0.667590792125
+    ],
+    "name": "x2",
+    "p_value": 1.84246205583e-50,
+    "se": 0.0277818904259
+   }
+  ],
+  "policy": {
+   "cluster": null,
+   "confidence": 0.95,
+   "covariance": "hc3",
+   "estimator": "linear",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08
+  },
+  "reference": {
+   "max_absolute_difference": 1.33226762955e-15,
+   "method": "numpy.linalg.lstsq",
+   "passed": true
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 120,
+   "used": 120
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 120,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "iid": {
+  "covariance": [
+   [
+    0.000645162918378,
+    9.81704124366e-05,
+    0.000116323422315
+   ],
+   [
+    9.81704124366e-05,
+    0.000737224215266,
+    -4.39613120566e-05
+   ],
+   [
+    0.000116323422315,
+    -4.39613120566e-05,
+    0.000791559226408
+   ]
+  ],
+  "diagnostics": {
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 1.62781300239,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 3,
+    "rank": 3,
+    "status": "identified"
+   },
+   "degrees_of_freedom": 117,
+   "iterations": 1,
+   "likelihood": "gaussian",
+   "residual_sum_of_squares": 8.60890044224,
+   "rmse": 0.267844800246
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "x1",
+    "x2"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.51317866144,
+    "interval": [
+     1.47106583206,
+     1.55529149082
+    ],
+    "name": "intercept",
+    "p_value": 2.27599747248e-89,
+    "se": 0.0254000574483
+   },
+   {
+    "estimate": 2.08706925241,
+    "interval": [
+     2.04205194474,
+     2.13208656008
+    ],
+    "name": "x1",
+    "p_value": 5.37725324932e-102,
+    "se": 0.0271518731447
+   },
+   {
+    "estimate": -0.722611370306,
+    "interval": [
+     -0.769258124482,
+     -0.67596461613
+    ],
+    "name": "x2",
+    "p_value": 6.48325729473e-50,
+    "se": 0.0281346623653
+   }
+  ],
+  "policy": {
+   "cluster": null,
+   "confidence": 0.9,
+   "covariance": "iid",
+   "estimator": "linear",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08
+  },
+  "reference": {
+   "max_absolute_difference": 1.33226762955e-15,
+   "method": "numpy.linalg.lstsq",
+   "passed": true
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 120,
+   "used": 120
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 120,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "logistic": {
+  "covariance": [
+   [
+    0.59327729003,
+    2.50747138351,
+    -0.653096281489
+   ],
+   [
+    2.50747138351,
+    19.8707487713,
+    -5.79860958661
+   ],
+   [
+    -0.653096281489,
+    -5.79860958661,
+    2.4364156367
+   ]
+  ],
+  "diagnostics": {
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 85.6752758084,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 3,
+    "rank": 3,
+    "status": "identified"
+   },
+   "iterations": 11,
+   "likelihood": "bernoulli",
+   "log_likelihood": -12.2721537145
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "x1",
+    "x2"
+   ],
+   "likelihood": "bernoulli",
+   "name": "odds",
+   "outcome": "outcome",
+   "population": "eligible rows"
+  },
+  "parameters": [
+   {
+    "estimate": 1.53547437576,
+    "interval": [
+     0.0258220055417,
+     3.04512674598
+    ],
+    "name": "intercept",
+    "p_value": 0.046207993407,
+    "se": 0.770244954563
+   },
+   {
+    "estimate": 14.9782043227,
+    "interval": [
+     6.24134772885,
+     23.7150609165
+    ],
+    "name": "x1",
+    "p_value": 0.000779133231375,
+    "se": 4.4576618054
+   },
+   {
+    "estimate": -5.04511815692,
+    "interval": [
+     -8.1044302264,
+     -1.98580608744
+    ],
+    "name": "x2",
+    "p_value": 0.00122849279325,
+    "se": 1.56090218678
+   }
+  ],
+  "policy": {
+   "cluster": null,
+   "confidence": 0.95,
+   "covariance": "iid",
+   "estimator": "logistic",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08
+  },
+  "reference": {
+   "converged": true,
+   "max_absolute_difference": 0.0,
+   "message": "Optimization terminated successfully.",
+   "method": "scipy.optimize.minimize:BFGS",
+   "passed": true
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 120,
+   "used": 120
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 120,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "rejected": {
+  "error": "InputError",
+  "message": "missing or non-finite values require an explicit policy"
+ },
+ "shift": {
+  "covariance": [
+   [
+    0.000730539077561,
+    0.000131179738571,
+    0.000340433541021
+   ],
+   [
+    0.000131179738571,
+    0.000769673884598,
+    0.000155221768268
+   ],
+   [
+    0.000340433541021,
+    0.000155221768268,
+    0.000771833435636
+   ]
+  ],
+  "diagnostics": {
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 2.90484441486,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 3,
+    "rank": 3,
+    "status": "identified"
+   },
+   "degrees_of_freedom": 117,
+   "iterations": 1,
+   "likelihood": "gaussian",
+   "residual_sum_of_squares": 8.60890044224,
+   "rmse": 0.267844800246
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "x1",
+    "x2"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.51317866144,
+    "interval": [
+     1.45965016044,
+     1.56670716245
+    ],
+    "name": "intercept",
+    "p_value": 2.56141577293e-86,
+    "se": 0.027028486409
+   },
+   {
+    "estimate": 2.08706925241,
+    "interval": [
+     2.03212570055,
+     2.14201280427
+    ],
+    "name": "x1",
+    "p_value": 6.35925978613e-101,
+    "se": 0.0277429970371
+   },
+   {
+    "estimate": -0.722611370306,
+    "interval": [
+     -0.777631948487,
+     -0.667590792125
+    ],
+    "name": "x2",
+    "p_value": 1.84246205583e-50,
+    "se": 0.0277818904259
+   }
+  ],
+  "policy": {
+   "cluster": null,
+   "confidence": 0.95,
+   "covariance": "hc3",
+   "estimator": "linear",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "tolerance": 1e-08
+  },
+  "reference": {
+   "max_absolute_difference": 1.33226762955e-15,
+   "method": "numpy.linalg.lstsq",
+   "passed": true
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 120,
+   "used": 120
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "max_standardized_mean_difference": 2.18937003977,
+    "standardized_mean_difference": [
+     2.18937003977,
+     0.0
+    ],
+    "status": "evaluated"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 120,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ }
+}

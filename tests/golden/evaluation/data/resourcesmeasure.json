@@ -1,0 +1,13 @@
+{
+ "keys": [
+  "latency",
+  "machine",
+  "size",
+  "timed"
+ ],
+ "positive": [
+  true,
+  true
+ ],
+ "timed": 5
+}

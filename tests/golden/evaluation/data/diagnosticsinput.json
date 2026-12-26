@@ -1,0 +1,83 @@
+{
+ "affords": [
+  true,
+  false,
+  true
+ ],
+ "clock": true,
+ "estimate": {
+  "calibration": [
+   7.65e-05,
+   0.7500765
+  ],
+  "classification_report": [
+   0.00108,
+   0.75108
+  ],
+  "error_analysis": [
+   0.0002115,
+   1.5752115
+  ],
+  "residuals": [
+   0.00014625,
+   0.75014625
+  ],
+  "threshold_analysis": [
+   0.0,
+   0.75
+  ]
+ },
+ "expired": [
+  false,
+  true,
+  false
+ ],
+ "least": {
+  "calibration": 0.7500765,
+  "classification_report": 0.75108,
+  "error_analysis": 1.5752115,
+  "residuals": 0.75014625,
+  "threshold_analysis": 0.75
+ },
+ "left": [
+  "inf",
+  true,
+  true
+ ],
+ "names": {
+  "calibration": [
+   "multiclass_classification"
+  ],
+  "classification_report": [
+   "binary_classification",
+   "multiclass_classification"
+  ],
+  "error_analysis": [
+   "binary_classification",
+   "multiclass_classification",
+   "regression"
+  ],
+  "residuals": [
+   "regression"
+  ],
+  "threshold_analysis": [
+   "binary_classification"
+  ]
+ },
+ "positive": 1,
+ "regression": null,
+ "skipped": {
+  "available": false,
+  "reason": "no time",
+  "skipped": true
+ },
+ "starts": [
+  true,
+  false
+ ],
+ "worst": [
+  0,
+  2,
+  1
+ ]
+}

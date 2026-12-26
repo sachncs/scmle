@@ -1,0 +1,96 @@
+{
+ "demographic_parity": {
+  "cutoffs": {
+   "a": 0.601682775323,
+   "b": 0.337695614194
+  },
+  "gap": 0.373158960766,
+  "judge": {
+   "accuracy": {
+    "after": 0.73,
+    "before": 0.745
+   },
+   "applied": true,
+   "column": "g",
+   "criterion": "demographic_parity",
+   "gap": {
+    "after": 0.00307569203071,
+    "before": 0.373158960766
+   },
+   "reason": "gap 0.373 -> 0.003 for an accuracy cost of 0.015",
+   "thresholds": {
+    "a": 0.601682775323,
+    "b": 0.337695614194
+   }
+  },
+  "rates": {
+   "a": 0.581280788177,
+   "b": 0.208121827411
+  },
+  "untriggered": {
+   "accuracy": {
+    "after": 0.73,
+    "before": 0.745
+   },
+   "applied": false,
+   "column": "g",
+   "criterion": "demographic_parity",
+   "gap": {
+    "after": 0.00307569203071,
+    "before": 0.373158960766
+   },
+   "reason": "gap 0.373 is within 0.9",
+   "thresholds": {
+    "a": 0.601682775323,
+    "b": 0.337695614194
+   }
+  }
+ },
+ "equal_opportunity": {
+  "cutoffs": {
+   "a": 0.570623759058,
+   "b": 0.349468415708
+  },
+  "gap": 0.41501650165,
+  "judge": {
+   "accuracy": {
+    "after": 0.71,
+    "before": 0.745
+   },
+   "applied": true,
+   "column": "g",
+   "criterion": "equal_opportunity",
+   "gap": {
+    "after": 0.00660066006601,
+    "before": 0.41501650165
+   },
+   "reason": "gap 0.415 -> 0.007 for an accuracy cost of 0.035",
+   "thresholds": {
+    "a": 0.570623759058,
+    "b": 0.349468415708
+   }
+  },
+  "rates": {
+   "a": 0.831683168317,
+   "b": 0.416666666667
+  },
+  "untriggered": {
+   "accuracy": {
+    "after": 0.71,
+    "before": 0.745
+   },
+   "applied": false,
+   "column": "g",
+   "criterion": "equal_opportunity",
+   "gap": {
+    "after": 0.00660066006601,
+    "before": 0.41501650165
+   },
+   "reason": "gap 0.415 is within 0.9",
+   "thresholds": {
+    "a": 0.570623759058,
+    "b": 0.349468415708
+   }
+  }
+ }
+}

@@ -1,0 +1,127 @@
+{
+ "cap": {
+  "binary_classification": {
+   "confirmed": "confirmed",
+   "provisional": "provisional",
+   "unverified": "unverified"
+  },
+  "forecast": {
+   "confirmed": "unverified",
+   "provisional": "unverified",
+   "unverified": "unverified"
+  },
+  "multiclass_classification": {
+   "confirmed": "confirmed",
+   "provisional": "provisional",
+   "unverified": "unverified"
+  },
+  "multilabel": {
+   "confirmed": "unverified",
+   "provisional": "unverified",
+   "unverified": "unverified"
+  },
+  "multioutput": {
+   "confirmed": "unverified",
+   "provisional": "unverified",
+   "unverified": "unverified"
+  },
+  "ordinal": {
+   "confirmed": "unverified",
+   "provisional": "unverified",
+   "unverified": "unverified"
+  },
+  "ranking": {
+   "confirmed": "unverified",
+   "provisional": "unverified",
+   "unverified": "unverified"
+  },
+  "regression": {
+   "confirmed": "confirmed",
+   "provisional": "provisional",
+   "unverified": "unverified"
+  },
+  "survival": {
+   "confirmed": "unverified",
+   "provisional": "unverified",
+   "unverified": "unverified"
+  },
+  "uplift": {
+   "confirmed": "unverified",
+   "provisional": "unverified",
+   "unverified": "unverified"
+  }
+ },
+ "load": {
+  "binary_classification": {
+   "gates": [
+    "G4"
+   ],
+   "scope": "class-conditional prediction sets (simulation); no real-data referent run (G7)",
+   "status": "passed"
+  },
+  "forecast": {
+   "gates": [],
+   "scope": "proper scores implemented; M4/M5 reproduction (G8) not run; no interval",
+   "status": "no_referent"
+  },
+  "multiclass_classification": {
+   "gates": [
+    "G4"
+   ],
+   "scope": "class-conditional prediction sets (simulation); no real-data referent run (G7)",
+   "status": "passed"
+  },
+  "multilabel": {
+   "gates": [],
+   "scope": "no per-label sets or support rule (G12 not built)",
+   "status": "no_referent"
+  },
+  "multioutput": {
+   "gates": [],
+   "scope": "no gate, no interval",
+   "status": "no_referent"
+  },
+  "ordinal": {
+   "gates": [],
+   "scope": "no gate, no interval",
+   "status": "no_referent"
+  },
+  "ranking": {
+   "gates": [],
+   "scope": "query bootstrap implemented; public LTR set (G10) not run; no interval",
+   "status": "no_referent"
+  },
+  "regression": {
+   "gates": [
+    "G1",
+    "G2"
+   ],
+   "scope": "marginal split and CV+ coverage (simulation); CQR conditional coverage failed G3",
+   "status": "passed"
+  },
+  "survival": {
+   "gates": [
+    "G11i"
+   ],
+   "scope": "IPCW simulation passed; scikit-survival/R differential (G11ii) not run; no interval",
+   "status": "no_referent"
+  },
+  "uplift": {
+   "gates": [],
+   "scope": "no observed individual effect, so no coverage target",
+   "status": "no_referent"
+  }
+ },
+ "status": {
+  "binary_classification": "passed",
+  "forecast": "no_referent",
+  "multiclass_classification": "passed",
+  "multilabel": "no_referent",
+  "multioutput": "no_referent",
+  "ordinal": "no_referent",
+  "ranking": "no_referent",
+  "regression": "passed",
+  "survival": "no_referent",
+  "uplift": "no_referent"
+ }
+}

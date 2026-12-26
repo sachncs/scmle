@@ -1,0 +1,79 @@
+{
+ "contenders": [
+  "seasonal_naive",
+  "exponential_smoothing",
+  "lag_boosting"
+ ],
+ "run": {
+  "baseline": "seasonal_naive",
+  "counts": [
+   9,
+   9,
+   9
+  ],
+  "entities": 3,
+  "halted": null,
+  "horizon": 3,
+  "origins": [
+   "2024-02-20T00:00:00.000000",
+   "2024-02-23T00:00:00.000000",
+   "2024-02-26T00:00:00.000000"
+  ],
+  "planned": 3,
+  "scores": [
+   {
+    "beats": null,
+    "mae": [
+     1.9070984857,
+     2.07457581714,
+     1.96570479697
+    ],
+    "mase": [
+     0.902989792526,
+     0.983774931902,
+     0.93258031985
+    ],
+    "name": "seasonal_naive",
+    "overall": 0.939781681426,
+    "pvalue": null
+   },
+   {
+    "beats": false,
+    "mae": [
+     5.23054037861,
+     5.31936480617,
+     7.16975041585
+    ],
+    "mase": [
+     2.47872105689,
+     2.5210610609,
+     3.38549240698
+    ],
+    "name": "exponential_smoothing",
+    "overall": 2.79509150826,
+    "pvalue": 1.0
+   },
+   {
+    "beats": true,
+    "mae": [
+     0.532513377233,
+     0.633065409468,
+     0.800127408801
+    ],
+    "mase": [
+     0.250535235412,
+     0.298916693012,
+     0.377207006921
+    ],
+    "name": "lag_boosting",
+    "overall": 0.308886311781,
+    "pvalue": 0.001953125
+   }
+  ],
+  "undefined": 0
+ },
+ "spacing": [
+  null,
+  2
+ ]
+}

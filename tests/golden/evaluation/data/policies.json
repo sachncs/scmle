@@ -1,0 +1,190 @@
+{
+ "derived": {
+  "calibration": {
+   "error": null,
+   "method": "none",
+   "required": false
+  },
+  "explanations": {
+   "availability": "none",
+   "evidence": [],
+   "fidelity": {
+    "required": false,
+    "threshold": null
+   },
+   "methods": [],
+   "stability": {
+    "required": false,
+    "threshold": null
+   }
+  },
+  "fairness": {
+   "method": "none",
+   "metrics": [],
+   "sensitive": []
+  },
+  "metric": "roc_auc",
+  "metrics": [
+   {
+    "custom": false,
+    "direction": "maximize",
+    "evidence": [],
+    "name": "roc_auc",
+    "required": true
+   }
+  ],
+  "release": {
+   "diagnostics": [
+    {
+     "action": "block",
+     "decisive": false,
+     "evidence": [
+      "diagnostics/metric_uncertainty.json"
+     ],
+     "name": "metric_uncertainty"
+    }
+   ],
+   "evidence": [
+    "dataset_manifest.json",
+    "model/model_manifest.json",
+    "diagnostics/metric_uncertainty.json"
+   ],
+   "fairness": [],
+   "metrics": [
+    {
+     "direction": "maximize",
+     "metric": "roc_auc",
+     "threshold": 0.8
+    }
+   ]
+  },
+  "schema_version": 2,
+  "small": {
+   "blocking": null,
+   "warning": 30
+  },
+  "task": "binary_classification",
+  "uncertainty": {
+   "confidence": null,
+   "coverage": null,
+   "method": "none",
+   "required": false,
+   "rows": null
+  }
+ },
+ "none": null,
+ "regression": {
+  "calibration": {
+   "error": null,
+   "method": "none",
+   "required": false
+  },
+  "explanations": {
+   "availability": "none",
+   "evidence": [],
+   "fidelity": {
+    "required": false,
+    "threshold": null
+   },
+   "methods": [],
+   "stability": {
+    "required": false,
+    "threshold": null
+   }
+  },
+  "fairness": {
+   "method": "none",
+   "metrics": [],
+   "sensitive": []
+  },
+  "metric": "rmse",
+  "metrics": [
+   {
+    "custom": false,
+    "direction": "minimize",
+    "evidence": [],
+    "name": "rmse",
+    "required": true
+   },
+   {
+    "custom": false,
+    "direction": "minimize",
+    "evidence": [],
+    "name": "mae",
+    "required": true
+   }
+  ],
+  "release": {
+   "diagnostics": [
+    {
+     "action": "block",
+     "decisive": false,
+     "evidence": [
+      "diagnostics/metric_uncertainty.json"
+     ],
+     "name": "metric_uncertainty"
+    }
+   ],
+   "evidence": [
+    "dataset_manifest.json",
+    "model/model_manifest.json",
+    "diagnostics/metric_uncertainty.json"
+   ],
+   "fairness": [],
+   "metrics": [
+    {
+     "direction": "minimize",
+     "metric": "rmse",
+     "threshold": 2.0
+    },
+    {
+     "direction": "minimize",
+     "metric": "mae",
+     "threshold": 1.5
+    }
+   ]
+  },
+  "schema_version": 2,
+  "small": {
+   "blocking": null,
+   "warning": 30
+  },
+  "task": "regression",
+  "uncertainty": {
+   "confidence": null,
+   "coverage": null,
+   "method": "none",
+   "required": false,
+   "rows": null
+  }
+ },
+ "release": {
+  "diagnostics": [
+   {
+    "action": "block",
+    "decisive": false,
+    "evidence": [
+     "diagnostics/metric_uncertainty.json"
+    ],
+    "name": "metric_uncertainty"
+   }
+  ],
+  "evidence": [
+   "dataset_manifest.json",
+   "model/model_manifest.json",
+   "diagnostics/metric_uncertainty.json"
+  ],
+  "fairness": [],
+  "metrics": [
+   {
+    "direction": "minimize",
+    "metric": "rmse",
+    "threshold": 2.0
+   }
+  ]
+ },
+ "unknown": {
+  "error": "UnsupportedError",
+  "message": "metric 'goldennothing' has no declared release direction"
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "average": 0.858333333333,
+ "defaults": {
+  "configurations": 1,
+  "folds": 2,
+  "inner": [
+   0.887464387464,
+   0.850902184236
+  ],
+  "mean": 0.8375,
+  "optimism": 0.03168328585,
+  "outer": [
+   0.8,
+   0.875
+  ]
+ },
+ "searched": {
+  "configurations": 3,
+  "folds": 2,
+  "inner": [
+   0.887464387464,
+   0.850902184236
+  ],
+  "mean": 0.8375,
+  "optimism": 0.03168328585,
+  "outer": [
+   0.8,
+   0.875
+  ]
+ },
+ "stopped": null,
+ "tiny": null
+}

@@ -1,0 +1,38 @@
+{
+ "forecast": {
+  "forecast_mae": 0.314875581563,
+  "forecast_smape": 0.644704724383,
+  "mase": 0.412884091428
+ },
+ "multilabel": {
+  "f1_macro_labels": 0.787830687831,
+  "f1_micro_labels": 0.788732394366,
+  "hamming": 0.208333333333,
+  "subset_accuracy": 0.458333333333
+ },
+ "multioutput": {
+  "mae_scaled": 0.188386047753,
+  "r2_mean": 0.943639048174
+ },
+ "ordinal": {
+  "accuracy_levels": 0.5,
+  "mace": 0.5,
+  "qwk": 0.778801843318
+ },
+ "ranking": {
+  "map": 0.9525,
+  "mrr": 1.0,
+  "ndcg": 0.98924504069,
+  "precision_at_10": 0.791666666667,
+  "recall_at_10": 1.0
+ },
+ "survival": {
+  "c_index": 0.914634146341,
+  "ibs": 0.273074149224,
+  "td_auc": 0.972398174964
+ },
+ "uplift": {
+  "qini": 0.029154265873,
+  "uplift_at_30": 0.6
+ }
+}

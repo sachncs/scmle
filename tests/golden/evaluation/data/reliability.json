@@ -1,0 +1,72 @@
+{
+ "four": [
+  0.31034892161,
+  [
+   {
+    "accuracy": 0.142857142857,
+    "bin": 1,
+    "count": 21,
+    "mean_confidence": 0.457150800485
+   },
+   {
+    "accuracy": 0.37037037037,
+    "bin": 2,
+    "count": 27,
+    "mean_confidence": 0.625017321829
+   },
+   {
+    "accuracy": 0.416666666667,
+    "bin": 3,
+    "count": 12,
+    "mean_confidence": 0.845441733087
+   }
+  ]
+ ],
+ "ten": [
+  0.31034892161,
+  [
+   {
+    "accuracy": 0.0,
+    "bin": 3,
+    "count": 1,
+    "mean_confidence": 0.394088067734
+   },
+   {
+    "accuracy": 0.15,
+    "bin": 4,
+    "count": 20,
+    "mean_confidence": 0.460303937122
+   },
+   {
+    "accuracy": 0.181818181818,
+    "bin": 5,
+    "count": 11,
+    "mean_confidence": 0.553516998343
+   },
+   {
+    "accuracy": 0.5,
+    "bin": 6,
+    "count": 12,
+    "mean_confidence": 0.656966462075
+   },
+   {
+    "accuracy": 0.428571428571,
+    "bin": 7,
+    "count": 7,
+    "mean_confidence": 0.751243208307
+   },
+   {
+    "accuracy": 0.428571428571,
+    "bin": 8,
+    "count": 7,
+    "mean_confidence": 0.850496071777
+   },
+   {
+    "accuracy": 0.5,
+    "bin": 9,
+    "count": 2,
+    "mean_confidence": 0.918154499572
+   }
+  ]
+ ]
+}

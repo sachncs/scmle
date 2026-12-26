@@ -1,0 +1,641 @@
+{
+ "moment": {
+  "covariance": [
+   [
+    0.135903231457,
+    -1.38683873524e-05
+   ],
+   [
+    -1.38683873524e-05,
+    0.00116685516813
+   ]
+  ],
+  "diagnostics": {
+   "cluster_count": 12,
+   "cluster_size_max": 12,
+   "cluster_size_min": 12,
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 116.469809496,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 2,
+    "rank": 2,
+    "status": "identified"
+   },
+   "degrees_of_freedom": 11,
+   "estimator_family": "hierarchical_random_intercept",
+   "intraclass_correlation": 0.892617366577,
+   "iterations": 2,
+   "likelihood": "gaussian",
+   "method": "two_stage_moment_gls",
+   "random_intercept_effect": {
+    "max_absolute_blup": 2.83294182868,
+    "mean_absolute_blup": 0.936467200524
+   },
+   "random_intercept_status": "estimated",
+   "random_intercept_variance": 1.61464981988,
+   "residual_variance": 0.194243755731,
+   "uncertainty_method": "conditional_on_moment_variance_components",
+   "variance_component_method": "moment_estimate_from_initial_ols",
+   "variance_component_uncertainty": "not_propagated"
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "signal"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.01910441998,
+    "interval": [
+     0.207710019896,
+     1.83049882006
+    ],
+    "name": "intercept",
+    "p_value": 0.0184098328315,
+    "se": 0.368650554667
+   },
+   {
+    "estimate": 0.83074662562,
+    "interval": [
+     0.755562597273,
+     0.905930653966
+    ],
+    "name": "signal",
+    "p_value": 6.49907128318e-11,
+    "se": 0.0341592618206
+   }
+  ],
+  "policy": {
+   "assumptions": {
+    "hierarchical": [
+     "random_intercept",
+     "cluster_independence",
+     "random_effect_exogeneity",
+     "constant_residual_variance"
+    ]
+   },
+   "bounds": [
+    1e-12,
+    1000000000000.0
+   ],
+   "cluster": "site",
+   "confidence": 0.95,
+   "covariance": "iid",
+   "estimator": "hierarchical_linear",
+   "hierarchy": "moment_gls",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "slope": null,
+   "tolerance": 1e-08
+  },
+  "reference": {
+   "max_absolute_difference": 2.22044604925e-16,
+   "method": "scipy.linalg.solve:explicit_random_intercept_covariance",
+   "passed": true
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 144,
+   "used": 144
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 144,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "reml": {
+  "covariance": [
+   [
+    0.135914576728,
+    -1.39705981744e-05
+   ],
+   [
+    -1.39705981744e-05,
+    0.00117545495863
+   ]
+  ],
+  "diagnostics": {
+   "cluster_count": 12,
+   "cluster_size_max": 12,
+   "cluster_size_min": 12,
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 115.627353198,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 2,
+    "rank": 2,
+    "status": "identified"
+   },
+   "degrees_of_freedom": 11,
+   "estimator_family": "hierarchical_random_intercept",
+   "intraclass_correlation": 0.891912194405,
+   "iterations": 2,
+   "likelihood": "gaussian",
+   "limitations": [
+    "variance-component uncertainty is not propagated",
+    "random slopes are unsupported",
+    "nested effects are unsupported",
+    "crossed effects are unsupported"
+   ],
+   "method": "bounded_reml_gls",
+   "optimizer": {
+    "function_evaluations": 12,
+    "gradient_norm": 0.000112301723394,
+    "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+    "method": "L-BFGS-B",
+    "status": 0,
+    "success": true,
+    "variance_bounds": [
+     1e-12,
+     1000000000000.0
+    ]
+   },
+   "random_intercept_effect": {
+    "max_absolute_blup": 2.83273474168,
+    "mean_absolute_blup": 0.936398759308
+   },
+   "random_intercept_status": "estimated",
+   "random_intercept_variance": 1.61466659872,
+   "reml_objective": 116.039274034,
+   "residual_variance": 0.195675953887,
+   "variance_component_method": "profile_reml_with_l_bfgs_b",
+   "variance_component_uncertainty": "not_propagated"
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "signal"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.01910441436,
+    "interval": [
+     0.20767614717,
+     1.83053268154
+    ],
+    "name": "intercept",
+    "p_value": 0.0184136322457,
+    "se": 0.368665941915
+   },
+   {
+    "estimate": 0.830747098695,
+    "interval": [
+     0.755286523621,
+     0.906207673768
+    ],
+    "name": "signal",
+    "p_value": 6.76225579774e-11,
+    "se": 0.0342849086135
+   }
+  ],
+  "policy": {
+   "assumptions": {
+    "hierarchical": [
+     "random_intercept",
+     "cluster_independence",
+     "random_effect_exogeneity",
+     "constant_residual_variance"
+    ]
+   },
+   "bounds": [
+    1e-12,
+    1000000000000.0
+   ],
+   "cluster": "site",
+   "confidence": 0.95,
+   "covariance": "iid",
+   "estimator": "hierarchical_linear",
+   "hierarchy": "reml",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "slope": null,
+   "tolerance": 1e-08
+  },
+  "reference": {
+   "max_absolute_difference": 3.33066907388e-16,
+   "method": "scipy.linalg.solve:dense_random_intercept_covariance",
+   "objective_difference": 1.13686837722e-13,
+   "passed": true
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 144,
+   "used": 144
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 144,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "slope": {
+  "covariance": [
+   [
+    0.116688735091,
+    -0.000393028239169
+   ],
+   [
+    -0.000393028239169,
+    0.00723018803664
+   ]
+  ],
+  "diagnostics": {
+   "cluster_count": 12,
+   "cluster_size_max": 12,
+   "cluster_size_min": 12,
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 16.1424469357,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 2,
+    "rank": 2,
+    "status": "identified"
+   },
+   "degrees_of_freedom": 11,
+   "estimator_family": "hierarchical_random_intercept_slope",
+   "intraclass_correlation": 0.855248879503,
+   "iterations": 2,
+   "likelihood": "gaussian",
+   "limitations": [
+    "only one random slope is supported",
+    "nested effects are unsupported",
+    "crossed effects are unsupported",
+    "fully Bayesian multilevel inference is unsupported",
+    "variance-component uncertainty is not propagated"
+   ],
+   "method": "two_stage_moment_gls",
+   "observed_random_effect_structure": "intercept_and_declared_slope",
+   "random_effect_correlation": -0.0228647099224,
+   "random_effect_covariance": [
+    [
+     1.37936945146,
+     -0.00647653134372
+    ],
+    [
+     -0.00647653134372,
+     0.0581665020943
+    ]
+   ],
+   "random_effect_covariance_evidence": {
+    "covariance_is_conditional": true,
+    "positive_semidefinite_projection": true
+   },
+   "random_intercept_slope_covariance": -0.00647653134372,
+   "random_intercept_status": "estimated",
+   "random_intercept_variance": 1.37936945146,
+   "random_slope_position": 0,
+   "random_slope_status": "estimated",
+   "random_slope_variance": 0.0581665020943,
+   "residual_variance": 0.233458679062,
+   "uncertainty_method": "conditional_on_variance_components",
+   "variance_component_method": "moment_estimate_from_initial_ols_random_effects",
+   "variance_component_uncertainty": "not_propagated"
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "signal"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.66792138337,
+    "interval": [
+     0.916070731802,
+     2.41977203494
+    ],
+    "name": "intercept",
+    "p_value": 0.000484782823638,
+    "se": 0.34159732887
+   },
+   {
+    "estimate": 1.03563306943,
+    "interval": [
+     0.848482173516,
+     1.22278396535
+    ],
+    "name": "signal",
+    "p_value": 9.98446637625e-08,
+    "se": 0.0850305123861
+   }
+  ],
+  "policy": {
+   "assumptions": {
+    "hierarchical": [
+     "random_intercept",
+     "random_slope",
+     "cluster_independence",
+     "random_effect_exogeneity",
+     "constant_residual_variance"
+    ]
+   },
+   "bounds": [
+    1e-12,
+    1000000000000.0
+   ],
+   "cluster": "site",
+   "confidence": 0.95,
+   "covariance": "iid",
+   "estimator": "hierarchical_linear",
+   "hierarchy": "moment_gls",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "slope": 0,
+   "tolerance": 1e-08
+  },
+  "reference": {
+   "max_absolute_difference": 2.22044604925e-16,
+   "method": "scipy.linalg.solve:dense_random_intercept_slope_covariance",
+   "passed": true,
+   "random_effect_covariance": [
+    [
+     1.37936945146,
+     -0.00647653134372
+    ],
+    [
+     -0.00647653134372,
+     0.0581665020943
+    ]
+   ],
+   "random_slope_position": 0
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 144,
+   "used": 144
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 144,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ },
+ "slopereml": {
+  "covariance": [
+   [
+    0.11706708471,
+    -0.000393221668902
+   ],
+   [
+    -0.000393221668902,
+    0.00739131960001
+   ]
+  ],
+  "diagnostics": {
+   "cluster_count": 12,
+   "cluster_size_max": 12,
+   "cluster_size_min": 12,
+   "converged": true,
+   "covariance_conditioning": {
+    "condition_number": 15.84166759,
+    "condition_number_threshold": 1000000000000.0,
+    "dimension": 2,
+    "rank": 2,
+    "status": "identified"
+   },
+   "degrees_of_freedom": 11,
+   "estimator_family": "hierarchical_random_intercept_slope",
+   "intraclass_correlation": 0.8884180014,
+   "iterations": 2,
+   "likelihood": "gaussian",
+   "limitations": [
+    "only one random slope is supported",
+    "nested effects are unsupported",
+    "crossed effects are unsupported",
+    "fully Bayesian multilevel inference is unsupported",
+    "variance-component uncertainty is not propagated"
+   ],
+   "method": "bounded_reml_gls",
+   "observed_random_effect_structure": "intercept_and_declared_slope",
+   "optimizer": {
+    "correlation_bounds": [
+     -0.999999,
+     0.999999
+    ],
+    "function_evaluations": 65,
+    "gradient_norm": 0.000266206143365,
+    "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+    "method": "L-BFGS-B",
+    "status": 0,
+    "success": true,
+    "variance_bounds": [
+     1e-12,
+     1000000000000.0
+    ]
+   },
+   "random_effect_correlation": -0.020003431657,
+   "random_effect_covariance": [
+    [
+     1.38905069601,
+     -0.00610711224924
+    ],
+    [
+     -0.00610711224924,
+     0.0671034261671
+    ]
+   ],
+   "random_effect_covariance_evidence": {
+    "covariance_is_conditional": true,
+    "positive_semidefinite_projection": true
+   },
+   "random_intercept_slope_covariance": -0.00610711224924,
+   "random_intercept_status": "estimated",
+   "random_intercept_variance": 1.38905069601,
+   "random_slope_position": 0,
+   "random_slope_status": "estimated",
+   "random_slope_variance": 0.0671034261671,
+   "reml_objective": 115.393006651,
+   "residual_variance": 0.17445960412,
+   "uncertainty_method": "conditional_on_variance_components",
+   "variance_component_method": "profile_reml_with_l_bfgs_b",
+   "variance_component_uncertainty": "not_propagated"
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "the declared model is sufficient"
+   ],
+   "description": "",
+   "features": [
+    "signal"
+   ],
+   "likelihood": "gaussian",
+   "name": "effect",
+   "outcome": "outcome",
+   "population": "eligible observations in the study window"
+  },
+  "parameters": [
+   {
+    "estimate": 1.66551629905,
+    "interval": [
+     0.912447739876,
+     2.41858485823
+    ],
+    "name": "intercept",
+    "p_value": 0.000496459260069,
+    "se": 0.342150675449
+   },
+   {
+    "estimate": 1.03152277427,
+    "interval": [
+     0.84229795237,
+     1.22074759617
+    ],
+    "name": "signal",
+    "p_value": 1.16503134497e-07,
+    "se": 0.0859727840657
+   }
+  ],
+  "policy": {
+   "assumptions": {
+    "hierarchical": [
+     "random_intercept",
+     "random_slope",
+     "cluster_independence",
+     "random_effect_exogeneity",
+     "constant_residual_variance"
+    ]
+   },
+   "bounds": [
+    1e-12,
+    1000000000000.0
+   ],
+   "cluster": "site",
+   "confidence": 0.95,
+   "covariance": "iid",
+   "estimator": "hierarchical_linear",
+   "hierarchy": "reml",
+   "iterations": 100,
+   "missing": "reject",
+   "reference": 1e-06,
+   "replicates": 0,
+   "seed": 0,
+   "slope": 0,
+   "tolerance": 1e-08
+  },
+  "reference": {
+   "max_absolute_difference": 1.11022302463e-15,
+   "method": "scipy.linalg.solve:dense_random_intercept_slope_covariance",
+   "objective_difference": 0.0,
+   "passed": true,
+   "random_effect_covariance": [
+    [
+     1.38905069601,
+     -0.00610711224924
+    ],
+    [
+     -0.00610711224924,
+     0.0671034261671
+    ]
+   ],
+   "random_slope_position": 0
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 144,
+   "used": 144
+  },
+  "sensitivity": {
+   "distribution_shift": {
+    "status": "not_available"
+   },
+   "missingness": {
+    "policy": "reject",
+    "rows": 144,
+    "status": "evaluated"
+   },
+   "prior": {
+    "reason": "current estimators are frequentist and use no prior",
+    "status": "not_applicable"
+   },
+   "sampling": {
+    "bootstrap_replicates": 0,
+    "status": "not_requested"
+   }
+  }
+ }
+}

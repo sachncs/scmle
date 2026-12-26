@@ -1,0 +1,542 @@
+{
+ "digest": "hash:eb76771b3d4f3c3e2019cf4db813351de04b2ec0a1c19b30ccdd593aaf389afe",
+ "dropped": {
+  "covariance": [
+   [
+    0.0317292944969,
+    0.00812981878296,
+    -0.00717502576522
+   ],
+   [
+    0.00812981878296,
+    0.0364482951705,
+    0.00594667217955
+   ],
+   [
+    -0.00717502576522,
+    0.00594667217955,
+    0.0535122486236
+   ]
+  ],
+  "diagnostics": {
+   "covariance_method": "subject-aligned_influence_function_sandwich",
+   "effective_sample_size": {
+    "0": {
+     "control": 17.9280175324,
+     "treated": 25.2209328171
+    },
+    "1": {
+     "control": 23.9912283146,
+     "treated": 24.9867770045
+    },
+    "2": {
+     "control": 10.348473089,
+     "treated": 27.3553743968
+    }
+   },
+   "method": "period_specific_covariate_adjusted_hajek_ipw",
+   "overlap": {
+    "0": {
+     "common_support_lower": 0.340595841936,
+     "common_support_upper": 0.815727457228,
+     "fraction_clipped": 0.0,
+     "propensity_max": 0.833107183558,
+     "propensity_min": 0.140397734343
+    },
+    "1": {
+     "common_support_lower": 0.484296240437,
+     "common_support_upper": 0.528354745569,
+     "fraction_clipped": 0.0,
+     "propensity_max": 0.53005818095,
+     "propensity_min": 0.481450878288
+    },
+    "2": {
+     "common_support_lower": 0.281827531009,
+     "common_support_upper": 0.920068356339,
+     "fraction_clipped": 0.0,
+     "propensity_max": 0.950304872864,
+     "propensity_min": 0.0596159915326
+    }
+   },
+   "period_count": 3,
+   "propensity_model": "deterministic_newton_logistic_with_ridge",
+   "subject_count": 50,
+   "time_ordering": "strictly_increasing_within_subject"
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "consistency",
+    "positivity",
+    "conditional_exchangeability",
+    "no_unmeasured_time_varying_confounding",
+    "no_time_varying_covariates"
+   ],
+   "covariates": [
+    "baseline_score"
+   ],
+   "name": "period_specific_treatment_effect",
+   "outcome": "outcome",
+   "population": "eligible subjects observed at each declared period",
+   "subject": "subject_id",
+   "time": "time",
+   "treatment": "treatment"
+  },
+  "limitations": {
+   "distribution_shift": {
+    "message": "No target-population shift data were supplied.",
+    "status": "not_evaluated"
+   },
+   "longitudinal_scope": "Period-specific cross-sectional weighting; not a full sequential g-formula or marginal structural model.",
+   "missingness": {
+    "message": "Complete-case deletion is not a missing-at-random proof; the declared assumptions must cover missingness.",
+    "policy": "complete_case",
+    "rows_dropped": 2
+   },
+   "prior": {
+    "message": "This frequentist IPW estimator has no Bayesian prior.",
+    "status": "not_applicable"
+   }
+  },
+  "periods": [
+   {
+    "clipped": 0.0,
+    "control": 22,
+    "converged": true,
+    "ess": {
+     "control": 17.9280175324,
+     "treated": 25.2209328171
+    },
+    "estimate": 1.61972241558,
+    "interval": [
+     1.27059954578,
+     1.96884528538
+    ],
+    "iterations": 5,
+    "period": "0",
+    "propensity": {
+     "high": 0.833107183558,
+     "low": 0.140397734343
+    },
+    "rows": 49,
+    "se": 0.178127186294,
+    "treated": 27
+   },
+   {
+    "clipped": 0.0,
+    "control": 24,
+    "converged": true,
+    "ess": {
+     "control": 23.9912283146,
+     "treated": 24.9867770045
+    },
+    "estimate": 1.20028732647,
+    "interval": [
+     0.826102044847,
+     1.57447260809
+    ],
+    "iterations": 3,
+    "period": "1",
+    "propensity": {
+     "high": 0.53005818095,
+     "low": 0.481450878288
+    },
+    "rows": 49,
+    "se": 0.190914366066,
+    "treated": 25
+   },
+   {
+    "clipped": 0.0,
+    "control": 19,
+    "converged": true,
+    "ess": {
+     "control": 10.348473089,
+     "treated": 27.3553743968
+    },
+    "estimate": 1.33377800708,
+    "interval": [
+     0.880385131654,
+     1.78717088251
+    ],
+    "iterations": 6,
+    "period": "2",
+    "propensity": {
+     "high": 0.950304872864,
+     "low": 0.0596159915326
+    },
+    "rows": 50,
+    "se": 0.231327146318,
+    "treated": 31
+   }
+  ],
+  "policy": {
+   "clip": 0.01,
+   "confidence": 0.95,
+   "iterations": 100,
+   "minimums": {
+    "arm": 2,
+    "ess": 2.0,
+    "period": 8
+   },
+   "missingness": "complete_case",
+   "reference": 1e-06,
+   "seed": 0,
+   "tolerance": 1e-08
+  },
+  "reference": {
+   "method": "independent_direct_hajek_recalculation",
+   "passed": true,
+   "periods": [
+    {
+     "absolute_difference": 0.0,
+     "control_mean": 0.842878133758,
+     "control_rows": 22,
+     "estimate": 1.61972241558,
+     "independent_method": "direct_normalized_weighted_means",
+     "passed": true,
+     "period": "0",
+     "primary_estimate": 1.61972241558,
+     "propensity_range": [
+      0.140397734343,
+      0.833107183558
+     ],
+     "treated_mean": 2.46260054934,
+     "treated_rows": 27
+    },
+    {
+     "absolute_difference": 0.0,
+     "control_mean": 1.43499090147,
+     "control_rows": 24,
+     "estimate": 1.20028732647,
+     "independent_method": "direct_normalized_weighted_means",
+     "passed": true,
+     "period": "1",
+     "primary_estimate": 1.20028732647,
+     "propensity_range": [
+      0.481450878288,
+      0.53005818095
+     ],
+     "treated_mean": 2.63527822794,
+     "treated_rows": 25
+    },
+    {
+     "absolute_difference": 0.0,
+     "control_mean": 1.42950018465,
+     "control_rows": 19,
+     "estimate": 1.33377800708,
+     "independent_method": "direct_normalized_weighted_means",
+     "passed": true,
+     "period": "2",
+     "primary_estimate": 1.33377800708,
+     "propensity_range": [
+      0.0596159915326,
+      0.950304872864
+     ],
+     "treated_mean": 2.76327819174,
+     "treated_rows": 31
+    }
+   ],
+   "tolerance": 1e-06
+  },
+  "rows": {
+   "dropped": 2,
+   "received": 150,
+   "used": 148
+  }
+ },
+ "duplicate": {
+  "error": "InputError",
+  "message": "duplicate subject-time rows are not allowed"
+ },
+ "estimand": {
+  "assumptions": [
+   "consistency",
+   "positivity",
+   "conditional_exchangeability",
+   "no_unmeasured_time_varying_confounding",
+   "no_time_varying_covariates"
+  ],
+  "covariates": [
+   "baseline_score"
+  ],
+  "name": "period_specific_treatment_effect",
+  "outcome": "outcome",
+  "population": "eligible subjects observed at each declared period",
+  "subject": "subject_id",
+  "time": "time",
+  "treatment": "treatment"
+ },
+ "fromdict": true,
+ "noassumptions": {
+  "error": "InputError",
+  "message": "estimand is missing required assumptions: conditional_exchangeability, no_time_varying_covariates, no_unmeasured_time_varying_confounding, positivity"
+ },
+ "policy": {
+  "clip": 0.01,
+  "confidence": 0.95,
+  "iterations": 100,
+  "minimums": {
+   "arm": 2,
+   "ess": 2.0,
+   "period": 8
+  },
+  "missingness": "reject",
+  "reference": 1e-06,
+  "seed": 0,
+  "tolerance": 1e-08
+ },
+ "read": true,
+ "rejected": {
+  "error": "InputError",
+  "message": "missing treatment, outcome, or covariate values"
+ },
+ "result": {
+  "covariance": [
+   [
+    0.030679869567,
+    0.00846014117067,
+    -0.00758632759779
+   ],
+   [
+    0.00846014117067,
+    0.0360661101722,
+    0.00543888689884
+   ],
+   [
+    -0.00758632759779,
+    0.00543888689884,
+    0.0535122486236
+   ]
+  ],
+  "diagnostics": {
+   "covariance_method": "subject-aligned_influence_function_sandwich",
+   "effective_sample_size": {
+    "0": {
+     "control": 18.3798511087,
+     "treated": 24.9616917522
+    },
+    "1": {
+     "control": 23.9923967473,
+     "treated": 25.9894248658
+    },
+    "2": {
+     "control": 10.348473089,
+     "treated": 27.3553743968
+    }
+   },
+   "method": "period_specific_covariate_adjusted_hajek_ipw",
+   "overlap": {
+    "0": {
+     "common_support_lower": 0.322902372545,
+     "common_support_upper": 0.820608970563,
+     "fraction_clipped": 0.0,
+     "propensity_max": 0.838474933315,
+     "propensity_min": 0.124315485533
+    },
+    "1": {
+     "common_support_lower": 0.496365579608,
+     "common_support_upper": 0.536569692177,
+     "fraction_clipped": 0.0,
+     "propensity_max": 0.538121996903,
+     "propensity_min": 0.493764211605
+    },
+    "2": {
+     "common_support_lower": 0.281827531009,
+     "common_support_upper": 0.920068356339,
+     "fraction_clipped": 0.0,
+     "propensity_max": 0.950304872864,
+     "propensity_min": 0.0596159915326
+    }
+   },
+   "period_count": 3,
+   "propensity_model": "deterministic_newton_logistic_with_ridge",
+   "subject_count": 50,
+   "time_ordering": "strictly_increasing_within_subject"
+  },
+  "digests": {
+   "frame": "<digest>"
+  },
+  "estimand": {
+   "assumptions": [
+    "consistency",
+    "positivity",
+    "conditional_exchangeability",
+    "no_unmeasured_time_varying_confounding",
+    "no_time_varying_covariates"
+   ],
+   "covariates": [
+    "baseline_score"
+   ],
+   "name": "period_specific_treatment_effect",
+   "outcome": "outcome",
+   "population": "eligible subjects observed at each declared period",
+   "subject": "subject_id",
+   "time": "time",
+   "treatment": "treatment"
+  },
+  "limitations": {
+   "distribution_shift": {
+    "message": "No target-population shift data were supplied.",
+    "status": "not_evaluated"
+   },
+   "longitudinal_scope": "Period-specific cross-sectional weighting; not a full sequential g-formula or marginal structural model.",
+   "missingness": {
+    "message": "Complete-case deletion is not a missing-at-random proof; the declared assumptions must cover missingness.",
+    "policy": "reject",
+    "rows_dropped": 0
+   },
+   "prior": {
+    "message": "This frequentist IPW estimator has no Bayesian prior.",
+    "status": "not_applicable"
+   }
+  },
+  "periods": [
+   {
+    "clipped": 0.0,
+    "control": 23,
+    "converged": true,
+    "ess": {
+     "control": 18.3798511087,
+     "treated": 24.9616917522
+    },
+    "estimate": 1.62320717243,
+    "interval": [
+     1.27990634871,
+     1.96650799615
+    ],
+    "iterations": 5,
+    "period": "0",
+    "propensity": {
+     "high": 0.838474933315,
+     "low": 0.124315485533
+    },
+    "rows": 50,
+    "se": 0.175156700035,
+    "treated": 27
+   },
+   {
+    "clipped": 0.0,
+    "control": 24,
+    "converged": true,
+    "ess": {
+     "control": 23.9923967473,
+     "treated": 25.9894248658
+    },
+    "estimate": 1.17541485989,
+    "interval": [
+     0.803196540825,
+     1.54763317896
+    ],
+    "iterations": 3,
+    "period": "1",
+    "propensity": {
+     "high": 0.538121996903,
+     "low": 0.493764211605
+    },
+    "rows": 50,
+    "se": 0.189910795302,
+    "treated": 26
+   },
+   {
+    "clipped": 0.0,
+    "control": 19,
+    "converged": true,
+    "ess": {
+     "control": 10.348473089,
+     "treated": 27.3553743968
+    },
+    "estimate": 1.33377800708,
+    "interval": [
+     0.880385131654,
+     1.78717088251
+    ],
+    "iterations": 6,
+    "period": "2",
+    "propensity": {
+     "high": 0.950304872864,
+     "low": 0.0596159915326
+    },
+    "rows": 50,
+    "se": 0.231327146318,
+    "treated": 31
+   }
+  ],
+  "policy": {
+   "clip": 0.01,
+   "confidence": 0.95,
+   "iterations": 100,
+   "minimums": {
+    "arm": 2,
+    "ess": 2.0,
+    "period": 8
+   },
+   "missingness": "reject",
+   "reference": 1e-06,
+   "seed": 23,
+   "tolerance": 1e-08
+  },
+  "reference": {
+   "method": "independent_direct_hajek_recalculation",
+   "passed": true,
+   "periods": [
+    {
+     "absolute_difference": 0.0,
+     "control_mean": 0.83461695091,
+     "control_rows": 23,
+     "estimate": 1.62320717243,
+     "independent_method": "direct_normalized_weighted_means",
+     "passed": true,
+     "period": "0",
+     "primary_estimate": 1.62320717243,
+     "propensity_range": [
+      0.124315485533,
+      0.838474933315
+     ],
+     "treated_mean": 2.45782412334,
+     "treated_rows": 27
+    },
+    {
+     "absolute_difference": 0.0,
+     "control_mean": 1.43422709838,
+     "control_rows": 24,
+     "estimate": 1.17541485989,
+     "independent_method": "direct_normalized_weighted_means",
+     "passed": true,
+     "period": "1",
+     "primary_estimate": 1.17541485989,
+     "propensity_range": [
+      0.493764211605,
+      0.538121996903
+     ],
+     "treated_mean": 2.60964195827,
+     "treated_rows": 26
+    },
+    {
+     "absolute_difference": 0.0,
+     "control_mean": 1.42950018465,
+     "control_rows": 19,
+     "estimate": 1.33377800708,
+     "independent_method": "direct_normalized_weighted_means",
+     "passed": true,
+     "period": "2",
+     "primary_estimate": 1.33377800708,
+     "propensity_range": [
+      0.0596159915326,
+      0.950304872864
+     ],
+     "treated_mean": 2.76327819174,
+     "treated_rows": 31
+    }
+   ],
+   "tolerance": 1e-06
+  },
+  "rows": {
+   "dropped": 0,
+   "received": 150,
+   "used": 150
+  }
+ },
+ "written": true
+}

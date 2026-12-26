@@ -1,0 +1,623 @@
+{
+ "explicit": {
+  "checks": [
+   {
+    "error": 0.0557506484177,
+    "freedom": 7,
+    "groups": [
+     {
+      "count": 60,
+      "observed": 0.872470308373,
+      "predicted": 0.908854092261,
+      "variance": 0.00204964512951
+     },
+     {
+      "count": 60,
+      "observed": 0.927840334233,
+      "predicted": 0.871225348274,
+      "variance": 0.00186986234665
+     },
+     {
+      "count": 60,
+      "observed": 0.858918128655,
+      "predicted": 0.839393766659,
+      "variance": 0.00224686451922
+     },
+     {
+      "count": 30,
+      "observed": 0.820623342175,
+      "predicted": 0.813475122962,
+      "variance": 0.00530698731277
+     },
+     {
+      "count": 30,
+      "observed": 0.690476190476,
+      "predicted": 0.793287949635,
+      "variance": 0.00735881654249
+     },
+     {
+      "count": 30,
+      "observed": 0.966666666667,
+      "predicted": 0.756241000162,
+      "variance": 0.00614468499453
+     },
+     {
+      "count": 30,
+      "observed": 0.636054421769,
+      "predicted": 0.648128997385,
+      "variance": 0.0084735141222
+     }
+    ],
+    "pvalue": 0.130171851432,
+    "statistic": 11.1989844717,
+    "subject": "horizon 0.900185",
+    "tested": true
+   },
+   {
+    "error": 0.0747588068569,
+    "freedom": 10,
+    "groups": [
+     {
+      "count": 30,
+      "observed": 0.801814058957,
+      "predicted": 0.807325811979,
+      "variance": 0.00646946168406
+     },
+     {
+      "count": 30,
+      "observed": 0.849722222222,
+      "predicted": 0.75567888774,
+      "variance": 0.00615427687881
+     },
+     {
+      "count": 30,
+      "observed": 0.8003998001,
+      "predicted": 0.718770887554,
+      "variance": 0.00673797662529
+     },
+     {
+      "count": 30,
+      "observed": 0.651903292181,
+      "predicted": 0.682052337879,
+      "variance": 0.010134263891
+     },
+     {
+      "count": 30,
+      "observed": 0.705916515426,
+      "predicted": 0.654845518717,
+      "variance": 0.0077863581466
+     },
+     {
+      "count": 30,
+      "observed": 0.492330586081,
+      "predicted": 0.617552326042,
+      "variance": 0.0114986135704
+     },
+     {
+      "count": 30,
+      "observed": 0.698794106502,
+      "predicted": 0.586489675188,
+      "variance": 0.00809116454128
+     },
+     {
+      "count": 30,
+      "observed": 0.555991285403,
+      "predicted": 0.549676537069,
+      "variance": 0.00972179754231
+     },
+     {
+      "count": 30,
+      "observed": 0.678673178673,
+      "predicted": 0.485985058783,
+      "variance": 0.00892657498058
+     },
+     {
+      "count": 30,
+      "observed": 0.284236819728,
+      "predicted": 0.332891806339,
+      "variance": 0.00885547395136
+     }
+    ],
+    "pvalue": 0.422388150248,
+    "statistic": 10.208583941,
+    "subject": "horizon 2.32708",
+    "tested": true
+   }
+  ],
+  "intervals": [],
+  "level": 0.05,
+  "statement": "At each horizon, the predicted probability of being event-free matches the Kaplan-Meier estimate within groups of similar predicted risk, under censoring independent of the event given the group. It says nothing beyond the last horizon.",
+  "supported": true,
+  "task": "survival",
+  "threshold": 0.025
+ },
+ "flat": {
+  "checks": [
+   {
+    "error": 0.34011165506,
+    "freedom": 10,
+    "groups": [
+     {
+      "count": 30,
+      "observed": 0.811594202899,
+      "predicted": 0.5,
+      "variance": 0.00833333333333
+     },
+     {
+      "count": 30,
+      "observed": 0.89010989011,
+      "predicted": 0.5,
+      "variance": 0.00833333333333
+     },
+     {
+      "count": 30,
+      "observed": 0.9,
+      "predicted": 0.5,
+      "variance": 0.00833333333333
+     },
+     {
+      "count": 30,
+      "observed": 0.778846153846,
+      "predicted": 0.5,
+      "variance": 0.00833333333333
+     },
+     {
+      "count": 30,
+      "observed": 0.927197802198,
+      "predicted": 0.5,
+      "variance": 0.00833333333333
+     },
+     {
+      "count": 30,
+      "observed": 0.611839829073,
+      "predicted": 0.5,
+      "variance": 0.00935625946648
+     },
+     {
+      "count": 30,
+      "observed": 0.824587912088,
+      "predicted": 0.5,
+      "variance": 0.00833333333333
+     },
+     {
+      "count": 30,
+      "observed": 0.9,
+      "predicted": 0.5,
+      "variance": 0.00833333333333
+     },
+     {
+      "count": 30,
+      "observed": 0.823607427056,
+      "predicted": 0.5,
+      "variance": 0.00833333333333
+     },
+     {
+      "count": 30,
+      "observed": 0.933333333333,
+      "predicted": 0.5,
+      "variance": 0.00833333333333
+     }
+    ],
+    "pvalue": 7.15435331665e-27,
+    "statistic": 148.623275264,
+    "subject": "horizon 0.900185",
+    "tested": true
+   },
+   {
+    "error": 0.156164561322,
+    "freedom": 10,
+    "groups": [
+     {
+      "count": 30,
+      "observed": 0.622785829308,
+      "predicted": 0.5,
+      "variance": 0.0102634025811
+     },
+     {
+      "count": 30,
+      "observed": 0.620045589086,
+      "predicted": 0.5,
+      "variance": 0.00908406456226
+     },
+     {
+      "count": 30,
+      "observed": 0.704347826087,
+      "predicted": 0.5,
+      "variance": 0.00833333333333
+     },
+     {
+      "count": 30,
+      "observed": 0.649038461538,
+      "predicted": 0.5,
+      "variance": 0.0090953852453
+     },
+     {
+      "count": 30,
+      "observed": 0.567226890756,
+      "predicted": 0.5,
+      "variance": 0.0125533570685
+     },
+     {
+      "count": 30,
+      "observed": 0.471116668386,
+      "predicted": 0.5,
+      "variance": 0.0107518029657
+     },
+     {
+      "count": 30,
+      "observed": 0.616532165751,
+      "predicted": 0.5,
+      "variance": 0.00938799472504
+     },
+     {
+      "count": 30,
+      "observed": 0.695227272727,
+      "predicted": 0.5,
+      "variance": 0.00834044629099
+     },
+     {
+      "count": 30,
+      "observed": 0.703770367563,
+      "predicted": 0.5,
+      "variance": 0.00833333333333
+     },
+     {
+      "count": 30,
+      "observed": 0.853787878788,
+      "predicted": 0.5,
+      "variance": 0.00833333333333
+     }
+    ],
+    "pvalue": 5.73897941551e-05,
+    "statistic": 36.9649156651,
+    "subject": "horizon 2.32708",
+    "tested": true
+   },
+   {
+    "error": 0.105053622458,
+    "freedom": 9,
+    "groups": [
+     {
+      "count": 30,
+      "observed": 0.335346215781,
+      "predicted": 0.5,
+      "variance": 0.0103905322667
+     },
+     {
+      "count": 30,
+      "observed": 0.488520767159,
+      "predicted": 0.5,
+      "variance": 0.0102562470908
+     },
+     {
+      "count": 30,
+      "observed": 0.421404682274,
+      "predicted": 0.5,
+      "variance": 0.0125873129071
+     },
+     {
+      "count": 30,
+      "observed": 0.544647660032,
+      "predicted": 0.5,
+      "variance": 0.0110031700249
+     },
+     {
+      "count": 30,
+      "observed": 0.453781512605,
+      "predicted": 0.5,
+      "variance": 0.0131820900534
+     },
+     {
+      "count": 60,
+      "observed": 0.285423768279,
+      "predicted": 0.5,
+      "variance": 0.00501295775152
+     },
+     {
+      "count": 30,
+      "observed": 0.364994318182,
+      "predicted": 0.5,
+      "variance": 0.0107837350308
+     },
+     {
+      "count": 30,
+      "observed": 0.633393330807,
+      "predicted": 0.5,
+      "variance": 0.0108170544812
+     },
+     {
+      "count": 30,
+      "observed": 0.492609733701,
+      "predicted": 0.5,
+      "variance": 0.0131119779369
+     }
+    ],
+    "pvalue": 0.0672978818283,
+    "statistic": 15.9801206994,
+    "subject": "horizon 4.40711",
+    "tested": true
+   }
+  ],
+  "intervals": [],
+  "level": 0.05,
+  "statement": "At each horizon, the predicted probability of being event-free matches the Kaplan-Meier estimate within groups of similar predicted risk, under censoring independent of the event given the group. It says nothing beyond the last horizon.",
+  "supported": false,
+  "task": "survival",
+  "threshold": 0.0166666666667
+ },
+ "horizon": {
+  "error": 0.0747588068569,
+  "freedom": 10,
+  "groups": [
+   {
+    "count": 30,
+    "observed": 0.801814058957,
+    "predicted": 0.807325811979,
+    "variance": 0.00646946168406
+   },
+   {
+    "count": 30,
+    "observed": 0.849722222222,
+    "predicted": 0.75567888774,
+    "variance": 0.00615427687881
+   },
+   {
+    "count": 30,
+    "observed": 0.8003998001,
+    "predicted": 0.718770887554,
+    "variance": 0.00673797662529
+   },
+   {
+    "count": 30,
+    "observed": 0.651903292181,
+    "predicted": 0.682052337879,
+    "variance": 0.010134263891
+   },
+   {
+    "count": 30,
+    "observed": 0.705916515426,
+    "predicted": 0.654845518717,
+    "variance": 0.0077863581466
+   },
+   {
+    "count": 30,
+    "observed": 0.492330586081,
+    "predicted": 0.617552326042,
+    "variance": 0.0114986135704
+   },
+   {
+    "count": 30,
+    "observed": 0.698794106502,
+    "predicted": 0.586489675188,
+    "variance": 0.00809116454128
+   },
+   {
+    "count": 30,
+    "observed": 0.555991285403,
+    "predicted": 0.549676537069,
+    "variance": 0.00972179754231
+   },
+   {
+    "count": 30,
+    "observed": 0.678673178673,
+    "predicted": 0.485985058783,
+    "variance": 0.00892657498058
+   },
+   {
+    "count": 30,
+    "observed": 0.284236819728,
+    "predicted": 0.332891806339,
+    "variance": 0.00885547395136
+   }
+  ],
+  "pvalue": 0.422388150248,
+  "statistic": 10.208583941,
+  "subject": "horizon 2.32708",
+  "tested": true
+ },
+ "meier": [
+  0.654489737606,
+  0.000922107603129
+ ],
+ "quartiles": [
+  0.900185317608,
+  2.3270813168,
+  4.40710596476
+ ],
+ "survival": {
+  "checks": [
+   {
+    "error": 0.0557506484177,
+    "freedom": 7,
+    "groups": [
+     {
+      "count": 60,
+      "observed": 0.872470308373,
+      "predicted": 0.908854092261,
+      "variance": 0.00204964512951
+     },
+     {
+      "count": 60,
+      "observed": 0.927840334233,
+      "predicted": 0.871225348274,
+      "variance": 0.00186986234665
+     },
+     {
+      "count": 60,
+      "observed": 0.858918128655,
+      "predicted": 0.839393766659,
+      "variance": 0.00224686451922
+     },
+     {
+      "count": 30,
+      "observed": 0.820623342175,
+      "predicted": 0.813475122962,
+      "variance": 0.00530698731277
+     },
+     {
+      "count": 30,
+      "observed": 0.690476190476,
+      "predicted": 0.793287949635,
+      "variance": 0.00735881654249
+     },
+     {
+      "count": 30,
+      "observed": 0.966666666667,
+      "predicted": 0.756241000162,
+      "variance": 0.00614468499453
+     },
+     {
+      "count": 30,
+      "observed": 0.636054421769,
+      "predicted": 0.648128997385,
+      "variance": 0.0084735141222
+     }
+    ],
+    "pvalue": 0.130171851432,
+    "statistic": 11.1989844717,
+    "subject": "horizon 0.900185",
+    "tested": true
+   },
+   {
+    "error": 0.0747588068569,
+    "freedom": 10,
+    "groups": [
+     {
+      "count": 30,
+      "observed": 0.801814058957,
+      "predicted": 0.807325811979,
+      "variance": 0.00646946168406
+     },
+     {
+      "count": 30,
+      "observed": 0.849722222222,
+      "predicted": 0.75567888774,
+      "variance": 0.00615427687881
+     },
+     {
+      "count": 30,
+      "observed": 0.8003998001,
+      "predicted": 0.718770887554,
+      "variance": 0.00673797662529
+     },
+     {
+      "count": 30,
+      "observed": 0.651903292181,
+      "predicted": 0.682052337879,
+      "variance": 0.010134263891
+     },
+     {
+      "count": 30,
+      "observed": 0.705916515426,
+      "predicted": 0.654845518717,
+      "variance": 0.0077863581466
+     },
+     {
+      "count": 30,
+      "observed": 0.492330586081,
+      "predicted": 0.617552326042,
+      "variance": 0.0114986135704
+     },
+     {
+      "count": 30,
+      "observed": 0.698794106502,
+      "predicted": 0.586489675188,
+      "variance": 0.00809116454128
+     },
+     {
+      "count": 30,
+      "observed": 0.555991285403,
+      "predicted": 0.549676537069,
+      "variance": 0.00972179754231
+     },
+     {
+      "count": 30,
+      "observed": 0.678673178673,
+      "predicted": 0.485985058783,
+      "variance": 0.00892657498058
+     },
+     {
+      "count": 30,
+      "observed": 0.284236819728,
+      "predicted": 0.332891806339,
+      "variance": 0.00885547395136
+     }
+    ],
+    "pvalue": 0.422388150248,
+    "statistic": 10.208583941,
+    "subject": "horizon 2.32708",
+    "tested": true
+   },
+   {
+    "error": 0.0803165249308,
+    "freedom": 9,
+    "groups": [
+     {
+      "count": 30,
+      "observed": 0.696598639456,
+      "predicted": 0.667340970225,
+      "variance": 0.00977757336786
+     },
+     {
+      "count": 30,
+      "observed": 0.41305941358,
+      "predicted": 0.588388187523,
+      "variance": 0.015010111724
+     },
+     {
+      "count": 30,
+      "observed": 0.623688155922,
+      "predicted": 0.535236084412,
+      "variance": 0.012129988915
+     },
+     {
+      "count": 30,
+      "observed": 0.504448976092,
+      "predicted": 0.484518681778,
+      "variance": 0.0117075326925
+     },
+     {
+      "count": 30,
+      "observed": 0.520539279233,
+      "predicted": 0.448603914074,
+      "variance": 0.0108585047994
+     },
+     {
+      "count": 30,
+      "observed": 0.273516992267,
+      "predicted": 0.401516611792,
+      "variance": 0.010198869922
+     },
+     {
+      "count": 30,
+      "observed": 0.48042094822,
+      "predicted": 0.364089367055,
+      "variance": 0.0103812794757
+     },
+     {
+      "count": 30,
+      "observed": 0.416993464052,
+      "predicted": 0.32214569015,
+      "variance": 0.0127136589951
+     },
+     {
+      "count": 60,
+      "observed": 0.153413100132,
+      "predicted": 0.19295415041,
+      "variance": 0.00349973743468
+     }
+    ],
+    "pvalue": 0.600172033024,
+    "statistic": 7.35537498277,
+    "subject": "horizon 4.40711",
+    "tested": true
+   }
+  ],
+  "intervals": [],
+  "level": 0.05,
+  "statement": "At each horizon, the predicted probability of being event-free matches the Kaplan-Meier estimate within groups of similar predicted risk, under censoring independent of the event given the group. It says nothing beyond the last horizon.",
+  "supported": true,
+  "task": "survival",
+  "threshold": 0.0166666666667
+ }
+}

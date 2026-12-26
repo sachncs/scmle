@@ -1,0 +1,329 @@
+{
+ "caveats": [
+  [
+   "propensity and outcome nuisance uncertainty is not propagated",
+   "positivity is diagnosed but not proven",
+   "outcome nuisance models are separate ordinary least squares fits",
+   "this estimator is not Bayesian and does not support time-varying treatment effects"
+  ],
+  [
+   "propensity and outcome nuisance uncertainty is not propagated",
+   "positivity is diagnosed but not proven",
+   "outcome nuisance models are separate ordinary least squares fits",
+   "this estimator is not Bayesian and does not support time-varying treatment effects",
+   "nuisance models are fitted on the same rows used for scoring"
+  ]
+ ],
+ "clustering": {
+  "cluster_count": 2,
+  "cluster_sizes": [
+   2,
+   1
+  ],
+  "independent_sampling_unit": "declared_cluster_label",
+  "maximum_cluster_size": 2,
+  "method": "finite_sample_cluster_robust_sandwich",
+  "minimum_cluster_size": 1,
+  "singleton_cluster_fraction": 0.5,
+  "small_cluster_caution": true
+ },
+ "condition": {
+  "condition_number": 1000.0,
+  "condition_number_threshold": 1000000000000.0,
+  "dimension": 3,
+  "rank": 3,
+  "status": "identified"
+ },
+ "covariance": {
+  "clustered": [
+   [
+    0.00189936691265,
+    -0.000398577369192,
+    0.0019372006678
+   ],
+   [
+    -0.000398577369192,
+    0.00328997101588,
+    0.000388030831014
+   ],
+   [
+    0.0019372006678,
+    0.000388030831014,
+    0.00646970867725
+   ]
+  ],
+  "hc3": [
+   [
+    0.00356211239467,
+    0.000325727648147,
+    0.00251225885817
+   ],
+   [
+    0.000325727648147,
+    0.00490408496819,
+    0.00302193692495
+   ],
+   [
+    0.00251225885817,
+    0.00302193692495,
+    0.0100626474811
+   ]
+  ],
+  "iid": [
+   [
+    0.00294452474216,
+    -0.000420994123198,
+    0.000393468813209
+   ],
+   [
+    -0.000420994123198,
+    0.00344973929991,
+    -1.3848515246e-05
+   ],
+   [
+    0.000393468813209,
+    -1.3848515246e-05,
+    0.0044639025884
+   ]
+  ]
+ },
+ "distinct": [
+  3,
+  1,
+  2
+ ],
+ "gather": {
+  "estimator": "linear"
+ },
+ "interleave": [
+  0,
+  1,
+  2,
+  0,
+  1,
+  2,
+  0,
+  1,
+  2,
+  0
+ ],
+ "logit": [
+  [
+   0.0792091727585,
+   -0.0444860830552,
+   -0.317061596354
+  ],
+  [
+   0.412549532301,
+   0.546496497424,
+   0.564557121488,
+   0.517902383746,
+   0.652874584321,
+   0.510022279535,
+   0.523044098076,
+   0.487312558367,
+   0.526660749586,
+   0.467196520774,
+   0.64521693377,
+   0.568135642885,
+   0.604139381112,
+   0.617353318565,
+   0.533446626964,
+   0.528272633547,
+   0.49755554345,
+   0.535545934149,
+   0.431514000916,
+   0.58573227921,
+   0.496314144658,
+   0.607691427823,
+   0.592519883894,
+   0.529032595225,
+   0.571989076685,
+   0.439538933148,
+   0.480992603699,
+   0.612780440754,
+   0.465251222652,
+   0.511952255126,
+   0.460720754647,
+   0.526107436023,
+   0.584624293866,
+   0.521451760438,
+   0.555459659992,
+   0.45983721915,
+   0.471720079917,
+   0.367084380929,
+   0.46734759687,
+   0.522055614316
+  ],
+  {
+   "converged": true,
+   "iterations": 4,
+   "log_likelihood": -27.3534527538
+  }
+ ],
+ "loglik": -27.7258872224,
+ "names": [
+  "CAUSAL_ESTIMATORS",
+  "CLIP_TOLERANCE",
+  "COVARIANCE_CONDITION_THRESHOLD",
+  "CausalAssumption",
+  "Config",
+  "ContinuousTreatmentAssumption",
+  "CovarianceKind",
+  "DEFAULT_CONTINUOUS_WEIGHT_CAP",
+  "DEFAULT_PROPENSITY_CLIP",
+  "DEFAULT_REML_VARIANCE_BOUNDS",
+  "Estimand",
+  "Estimate",
+  "Estimation",
+  "EstimatorKind",
+  "Fit",
+  "HierarchicalAssumption",
+  "HierarchicalMethod",
+  "MATRIX_NDIM",
+  "MIN_CLUSTERS",
+  "MIN_EFFECTIVE_SAMPLE_SIZE",
+  "MIN_FOLDS",
+  "MIN_INFLUENCE_ROWS",
+  "MIN_REPLICATES",
+  "MIN_ROWS_PER_ARM",
+  "MIN_TREATMENT_LEVELS",
+  "MIN_VARIANCE_DEGREES",
+  "MissingPolicy",
+  "PROPENSITY_CLIP_CEILING",
+  "PROPENSITY_ESTIMATORS",
+  "Prior",
+  "RANDOM_EFFECT_COLUMNS",
+  "REQUIRED_BAYESIAN_ATE_ASSUMPTIONS",
+  "REQUIRED_CAUSAL_ASSUMPTIONS",
+  "REQUIRED_CONTINUOUS_TREATMENT_ASSUMPTIONS",
+  "REQUIRED_HIERARCHICAL_ASSUMPTIONS",
+  "REQUIRED_HIERARCHICAL_RANDOM_SLOPE_ASSUMPTIONS",
+  "SCALE_FLOOR",
+  "SHA256_HEX_LENGTH",
+  "SMALL_CLUSTER_COUNT",
+  "absorb",
+  "admit",
+  "assemble",
+  "ate",
+  "audit",
+  "augmented",
+  "balance",
+  "bayes",
+  "bayesian",
+  "causal",
+  "causal_bootstrap_sensitivity",
+  "caveats",
+  "center",
+  "check",
+  "clone",
+  "clustering",
+  "compute",
+  "condition",
+  "config",
+  "conform",
+  "conjugate",
+  "continuous",
+  "corroborate",
+  "covariance",
+  "crosscheck",
+  "crossfit",
+  "crossfitting",
+  "declaration",
+  "decode",
+  "density",
+  "deviance",
+  "diagnose",
+  "dichotomous",
+  "digest",
+  "dispersion",
+  "dosage",
+  "dr",
+  "draw",
+  "estimate",
+  "fit",
+  "fit_hierarchical_random_slope",
+  "gls",
+  "hajek",
+  "hierarchical",
+  "hierarchical_bootstrap_sensitivity",
+  "horvitz",
+  "imprint",
+  "infer",
+  "inputs",
+  "interleave",
+  "ipw",
+  "linear",
+  "logistic",
+  "logit",
+  "loglik",
+  "mirror",
+  "mixed",
+  "nest",
+  "ols",
+  "optimise",
+  "optimize",
+  "overlap",
+  "perturb",
+  "pool",
+  "precisions",
+  "prepare",
+  "project",
+  "recheck",
+  "recompute",
+  "reference_hierarchical_random_slope",
+  "reference_hierarchical_random_slope_reml",
+  "references",
+  "regress",
+  "reml",
+  "report",
+  "reprior",
+  "require",
+  "rerun",
+  "resampling",
+  "reweight",
+  "rules",
+  "score",
+  "screen",
+  "sensitivity",
+  "train",
+  "transport",
+  "update",
+  "validate",
+  "vet",
+  "weighting"
+ ],
+ "project": [
+  [
+   1.5,
+   1.5
+  ],
+  [
+   1.5,
+   1.5
+  ]
+ ],
+ "regress": [
+  [
+   1.51501450291,
+   2.01450958523,
+   -0.824790850064
+  ],
+  {
+   "converged": true,
+   "iterations": 1
+  }
+ ],
+ "validate": [
+  null,
+  [
+   1,
+   1,
+   2
+  ],
+  {
+   "error": "InputError",
+   "message": "clusters must have the same row count as outcome"
+  }
+ ]
+}

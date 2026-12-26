@@ -1,0 +1,43 @@
+{
+ "badcounts": {
+  "error": "InputError",
+  "message": "used and dropped units must reconcile to received units"
+ },
+ "canon": "hash:94a786c3662bc7beeb598efa7d8cb58d7bea25d6c275ea9785a0230ff1f8c2ba",
+ "counts": {
+  "dropped": 2,
+  "received": 10,
+  "used": 8
+ },
+ "fold": {
+  "gap": {
+   "after": 0.5,
+   "before": 1.0
+  },
+  "other": 3
+ },
+ "lowercase": [
+  null,
+  {
+   "error": "InputError",
+   "message": "d must be a lowercase SHA-256 digest"
+  },
+  {
+   "error": "InputError",
+   "message": "d must be a lowercase SHA-256 digest"
+  }
+ ],
+ "require": [
+  true,
+  {
+   "error": "ScmleError",
+   "message": "temporary report was not created"
+  }
+ ],
+ "unfold": {
+  "gap_after": 0.5,
+  "gap_before": 1.0,
+  "other": 3
+ },
+ "version": 3
+}

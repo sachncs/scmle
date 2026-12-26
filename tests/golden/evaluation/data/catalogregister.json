@@ -1,0 +1,39 @@
+{
+ "after": [
+  "mae",
+  "rmse",
+  "r2"
+ ],
+ "clash": {
+  "error": "ConfigError",
+  "message": "metric 'goldenspread' already exists"
+ },
+ "duplicate": {
+  "error": "ConfigError",
+  "message": "metric 'goldenspread' already exists"
+ },
+ "global": {
+  "goldenspread": 1.83702423222,
+  "mae": 0.73841549359,
+  "r2": 0.609140434416,
+  "rmse": 0.867214777712
+ },
+ "local": {
+  "goldenspread": 1.83702423222,
+  "mae": 0.73841549359,
+  "r2": 0.609140434416,
+  "rmse": 0.867214777712
+ },
+ "registered": {
+  "maximize": false,
+  "name": "goldenspread",
+  "tasks": [
+   "regression"
+  ]
+ },
+ "restored": [
+  "mae",
+  "rmse",
+  "r2"
+ ]
+}

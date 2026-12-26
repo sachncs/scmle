@@ -1,0 +1,57 @@
+{
+ "arbitrate": [
+  "variance-dominated",
+  "bias-dominated",
+  "balanced",
+  "balanced"
+ ],
+ "classification": {
+  "advice": "bias and variance contribute about equally",
+  "bias": 0.0726845142754,
+  "confounded": 0.168539325843,
+  "kind": "zero_one",
+  "noise": 0.0958548115673,
+  "replicates": 8,
+  "rows": 89,
+  "share": 0.537458019763,
+  "total": 0.185580524345,
+  "variance": 0.084456928839,
+  "verdict": "balanced"
+ },
+ "estimate": [
+  0.0958548115673,
+  0.341558967656,
+  null
+ ],
+ "partition": [
+  [
+   -0.101666666667,
+   0.3125,
+   0.315
+  ],
+  [
+   0.0,
+   0.333333333333,
+   0.333333333333
+  ],
+  [
+   1.0,
+   0.333333333333,
+   0.666666666667
+  ]
+ ],
+ "regression": {
+  "advice": "the model is unstable across resamples: more data, stronger regularization, bagging or a simpler model should help",
+  "bias": 0.0,
+  "confounded": 0.301257279085,
+  "kind": "squared_error",
+  "noise": 0.341558967656,
+  "replicates": 8,
+  "rows": 83,
+  "share": 1.0,
+  "total": 0.316064316619,
+  "variance": 0.0106345443449,
+  "verdict": "variance-dominated"
+ },
+ "stopped": null
+}

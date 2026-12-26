@@ -1,0 +1,24 @@
+{
+ "greater": {
+  "gains": {
+   "training": 0.35,
+   "validation": 0.3
+  },
+  "noise": 0.0333333333333,
+  "note": "training gain carries over to validation",
+  "retained": 0.857142857143,
+  "verdict": "healthy"
+ },
+ "lower": {
+  "gains": {
+   "training": -0.35,
+   "validation": -0.3
+  },
+  "noise": 0.0333333333333,
+  "note": "neither training nor validation clearly beats the baseline; try more capacity, more training or better features",
+  "retained": 1.0,
+  "verdict": "underfit"
+ },
+ "nobaseline": null,
+ "noscores": null
+}

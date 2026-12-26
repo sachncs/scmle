@@ -1,0 +1,151 @@
+{
+ "adjudge": [
+  {
+   "blocking": true,
+   "evidence": [
+    "diagnostic.metric"
+   ],
+   "expected": "report without error",
+   "kind": "diagnostic",
+   "name": "metric_uncertainty",
+   "passed": true,
+   "reason": "diagnostic 'metric_uncertainty' is present"
+  },
+  {
+   "blocking": true,
+   "evidence": [
+    "diagnostic.robustness"
+   ],
+   "expected": "report without error",
+   "kind": "diagnostic",
+   "name": "robustness",
+   "passed": true,
+   "reason": "diagnostic 'robustness' is present"
+  }
+ ],
+ "attest": null,
+ "audit": [
+  {
+   "blocking": true,
+   "evidence": [
+    "fairness.report"
+   ],
+   "expected": 0.1,
+   "kind": "fairness",
+   "name": "demographic_parity_difference",
+   "passed": false,
+   "reason": "fairness metric 'demographic_parity_difference' is missing or unsupported"
+  }
+ ],
+ "citations": [
+  "diagnostic.metric",
+  "diagnostic.robustness",
+  "fairness.report",
+  "release.manifest"
+ ],
+ "disparities": [
+  [
+   0.1,
+   0.2
+  ],
+  [
+   0.3
+  ],
+  []
+ ],
+ "explain": [],
+ "grade": [
+  null,
+  null,
+  null
+ ],
+ "judge": [
+  {
+   "blocking": true,
+   "evidence": [],
+   "expected": 0.75,
+   "kind": "metric",
+   "name": "roc_auc",
+   "observed": 0.8,
+   "passed": true,
+   "reason": "metric 'roc_auc' passed: 0.8 >= 0.75"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "expected": 0.75,
+   "kind": "metric",
+   "name": "roc_auc",
+   "observed": 0.6,
+   "passed": false,
+   "reason": "metric 'roc_auc' failed: 0.6 >= 0.75"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "expected": 0.75,
+   "kind": "metric",
+   "name": "roc_auc",
+   "passed": false,
+   "reason": "metric 'roc_auc' is unsupported or undeclared"
+  },
+  {
+   "blocking": true,
+   "evidence": [],
+   "expected": 0.75,
+   "kind": "metric",
+   "name": "roc_auc",
+   "passed": false,
+   "reason": "metric 'roc_auc' is missing"
+  }
+ ],
+ "referenced": [
+  {
+   "blocking": true,
+   "evidence": [
+    "release.manifest"
+   ],
+   "expected": "pass:accepted",
+   "kind": "evidence",
+   "name": "release.manifest",
+   "observed": "pass:accepted",
+   "passed": true,
+   "reason": "required evidence 'release.manifest' is accepted"
+  },
+  {
+   "blocking": true,
+   "evidence": [
+    "absent"
+   ],
+   "expected": "pass:accepted",
+   "kind": "evidence",
+   "name": "absent",
+   "passed": false,
+   "reason": "required evidence 'absent' is missing"
+  },
+  {
+   "blocking": true,
+   "evidence": [
+    "release.manifest"
+   ],
+   "expected": "pass:accepted",
+   "kind": "evidence",
+   "name": "release.manifest",
+   "passed": false,
+   "reason": "required evidence 'release.manifest' is missing"
+  }
+ ],
+ "ruling": [
+  null,
+  null,
+  null
+ ],
+ "unreadable": {
+  "blocking": true,
+  "evidence": [],
+  "kind": "input",
+  "name": "thing",
+  "passed": false,
+  "reason": "why"
+ }
+}

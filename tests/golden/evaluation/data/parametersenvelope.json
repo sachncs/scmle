@@ -1,0 +1,35 @@
+{
+ "digest": "hash:5ee84c0b21172ad77343bc18c9c52f4dcefd6d3ec4f9cbf38ffdcb48690b30b1",
+ "estimand": {
+  "assumptions": [
+   "the declared model is sufficient"
+  ],
+  "description": "",
+  "features": [
+   "x1"
+  ],
+  "likelihood": "gaussian",
+  "name": "effect",
+  "outcome": "outcome",
+  "population": "eligible observations in the study window"
+ },
+ "invertible": null,
+ "policy": {
+  "cluster": null,
+  "confidence": 0.95,
+  "covariance": "hc3",
+  "estimator": "linear",
+  "iterations": 100,
+  "missing": "reject",
+  "reference": 1e-06,
+  "replicates": 0,
+  "seed": 0,
+  "tolerance": 1e-08
+ },
+ "same": [
+  true,
+  true,
+  true
+ ],
+ "written": "hash:5ee84c0b21172ad77343bc18c9c52f4dcefd6d3ec4f9cbf38ffdcb48690b30b1"
+}
