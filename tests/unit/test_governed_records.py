@@ -4,7 +4,8 @@ Each fixture in `tests/fixtures/records/v1/custody` was written by the
 writers that existed before the record-key vocabulary (the version 1
 layout). They must still load, migrate both ways without loss, and keep
 every hash, seal, signature and chain that names them; `trail_sample` holds
-a whole version 1 run (charter, split manifest and hypothesis ledger).
+a whole version 1 run (charter and split manifest) whose hypothesis ledger
+is at the current ledger version, the only one that loads.
 """
 
 import copy
@@ -194,15 +195,39 @@ def test_an_edited_manifest_is_refused(stamped):
         manifest.Manifest.from_dict(record)
 
 
-def test_a_version_one_ledger_still_verifies_and_replays():
-    ledger = journal.Ledger.load(TRAIL / "hypothesis_ledger.jsonl")
-    specs = {h: hypothesis.spec for h, hypothesis in ledger.hypotheses.items()}
-    for hypothesis_id, spec in specs.items():
-        assert spec.anchor()["code_hash"] == spec.digests.code
-        assert (
-            scmle.assurance.ledger.ledger.records.Test.from_dict(spec.anchor())
-            == specs[hypothesis_id]
+class TestLedger:
+    """Only the current hypothesis-ledger version loads."""
+
+    def test_the_trail_ledger_is_current_and_replays(self):
+        ledger = journal.Ledger.load(TRAIL / "hypothesis_ledger.jsonl")
+        assert ledger.header["ledger_version"] == (
+            scmle.assurance.ledger.ledger.records.LEDGER_VERSION
         )
+        for identifier, registered in ledger.hypotheses.items():
+            spec = registered.spec
+            assert ledger.freezes[identifier] == spec.freeze()
+            assert spec.anchor()["code_hash"] == spec.digests.code
+            assert (
+                scmle.assurance.ledger.ledger.records.Test.from_dict(
+                    spec.anchor()
+                )
+                == spec
+            )
+
+    def test_a_version_one_ledger_is_refused_not_migrated(self, tmp_path):
+        lines = (TRAIL / "hypothesis_ledger.jsonl").read_text("utf-8")
+        first, *rest = lines.splitlines()
+        row = json.loads(first)
+        row["body"]["ledger_version"] = 1
+        content = {k: row[k] for k in ("seq", "kind", "body", "prev")}
+        row["hash"] = scmle.assurance.ledger.ledger.records.digest(content)
+        path = tmp_path / "hypothesis_ledger.jsonl"
+        path.write_text("\n".join([json.dumps(row), *rest]), "utf-8")
+        with pytest.raises(
+            scmle.assurance.ledger.ledger.records.LedgerError,
+            match="ledger version 1 is not supported",
+        ):
+            journal.Ledger.load(path)
 
 
 def test_the_survivor_fingerprint_uses_the_version_one_layout():

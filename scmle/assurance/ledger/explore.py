@@ -192,13 +192,14 @@ def tally(
         codes: Encoded exploration target.
 
     Returns:
-        The number of hypotheses the online rule rejects. A hypothesis
-        arriving when the rule's level is zero is given ``p = 1``.
+        The number of hypotheses the online rule rejects, counting those
+        online e-BH rejects after they arrived (the final rejection set). A
+        hypothesis arriving when the rule's level is zero is given
+        ``p = 1``.
     """
     rule = config.build()
     state = rule.initial()
     target = codes.to_numpy(dtype=float)
-    rejected = 0
     for spec in plan.specs:
         if rule.level(state) == 0:
             p = 1.0
@@ -207,7 +208,5 @@ def tally(
             p = bivariate.calculate(
                 spec.statistic, column, target, spec.direction
             ).p
-        step = rule.step(state, online_fdr.Evidence(p=p))
-        rejected += int(step.rejected)
-        state = step.state
-    return rejected
+        state = rule.step(state, online_fdr.Evidence(p=p)).state
+    return len(state.rejections)

@@ -144,9 +144,9 @@
       "tier": "confirmed"
     }
   ],
-  "custody_head": "34c38b4b78af3ea7aa8241815ec69aa5676e07bd2ebee8fae6a6d8c804bddc7c",
+  "custody_head": "c8a6c7872ddb3f8af27a4e02ea501a26283203ab4a3816a995ea860cf45794f3",
   "guarantee": "FDR <= alpha * m0 / m under arbitrary dependence",
-  "ledger_head": "dc840a81744211f3d57ee12038d93d4b11eb3605b1ba26a2ade7a6d14d1288b2",
+  "ledger_head": "37caf2cc41683bf8df20708334cea621660e413f60001ba0ff1df9a82c112e30",
   "negative_control": {
     "b": 20,
     "exceedance_p": 0.047619047619047616,

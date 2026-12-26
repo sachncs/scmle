@@ -15,16 +15,20 @@ from scmle.contracts import signing
 import scmle.contracts.evidence
 
 GENESIS = "0" * 64
-# Version 2 binds every result to the freeze hash of its registration and
-# adds the `exposure` and `refusal` rows. A version 1 ledger (the committed
-# trails) still loads and replays, but its rows carry no freeze hash, so it
-# cannot show that evidence opened after the freeze.
+# Version 2 binds every result to the freeze hash of its registration, adds
+# the `exposure` and `refusal` rows, records a hypothesis the rule had no
+# level for as `exhausted` and names the earlier hypotheses online e-BH
+# rejects late. Only this version loads: a version 1 ledger carries no
+# freeze hash, so it cannot show that evidence opened after the freeze, and
+# it is refused with an error rather than migrated.
 LEDGER_VERSION = 2
-READABLE = (1, LEDGER_VERSION)
 FILE_NAME = "hypothesis_ledger.jsonl"
 REJECT = "reject"
 RETAIN = "retain"
 NOT_TESTED = "not_tested"
+# The rule assigned the hypothesis the level zero (`Step.exhausted`): it is
+# refused with "budget exhausted", never recorded as a silent `retain`.
+EXHAUSTED = "exhausted"
 OPEN = "open"
 REGISTER = "register"
 RESULT = "result"
@@ -279,12 +283,16 @@ class Outcome:
     Attributes:
         hypothesis: The hypothesis.
         check: The `Check` (None when the hypothesis was not tested).
-        e_value: E-value used by e-LOND, or None.
+        e_value: E-value used by the e-value rules, or None.
         level: Test level the rule assigned.
-        decision: `reject`, `retain` or `not_tested`.
+        decision: `reject`, `retain`, `exhausted` (the rule had no level
+            left, so the hypothesis was refused) or `not_tested`. A
+            hypothesis online e-BH rejects at a later step is stored as
+            `reject`, with the later hypothesis named in `reason`.
         wealth_before: Wealth before the test.
         wealth_after: Wealth after the test.
-        reason: Why a hypothesis was not tested, or an empty string.
+        reason: Why a hypothesis was not tested, refused or rejected late,
+            or an empty string.
     """
 
     hypothesis: str
@@ -300,6 +308,36 @@ class Outcome:
     def rejected(self) -> bool:
         """Whether the hypothesis was rejected."""
         return self.decision == REJECT
+
+    @property
+    def exhausted(self) -> bool:
+        """Whether the hypothesis was refused because the budget ran out."""
+        return self.decision == EXHAUSTED
+
+    @staticmethod
+    def choices(
+        exhausted: bool, rejected: bool, tested: bool
+    ) -> tuple[str, ...]:
+        """Lists the decisions a result row may record for a rule's step.
+
+        Args:
+            exhausted: Whether the rule gave the hypothesis the level zero.
+            rejected: Whether the rule rejected it.
+            tested: Whether the row carries a check on `X`.
+
+        Returns:
+            `exhausted` alone for a step with the level zero (the "budget
+            exhausted" refusal); otherwise `reject` or `retain` as the rule
+            decided, and also `not_tested` for a retained hypothesis
+            without a check.
+        """
+        if exhausted:
+            return (EXHAUSTED,)
+        if rejected:
+            return (REJECT,)
+        if tested:
+            return (RETAIN,)
+        return (RETAIN, NOT_TESTED)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

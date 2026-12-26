@@ -13,6 +13,10 @@ reordering any line breaks the chain from there on. Rows are:
 ``result``
     A `Check`, the e-value used, the level assigned, the decision and the
     wealth before and after, naming the freeze hash of its registration.
+    A hypothesis the rule gives the level zero is recorded as ``exhausted``
+    (an explicit "budget exhausted" refusal, not a ``retain``). Under online
+    e-BH the row also names the earlier hypotheses it rejects late
+    (``added``); they join the survivors.
     Registration precedes evaluation: a result for an unregistered or
     already tested hypothesis, or one that does not name the hash its
     registration froze (evidence opened before or apart from its freeze), is
@@ -49,10 +53,13 @@ reordering any line breaks the chain from there on. Rows are:
     recorded in the chain; `Ledger.sealed` keeps the confirmation row's
     hash.
 
+Only the current ledger version loads; an older ledger is refused with an
+error, not migrated.
+
 Verification checks the chain and then replays every result through the
-online rule from the stored evidence, comparing level, decision and wealth
-exactly (the rule uses exact fractions, so replay is bit-for-bit identical on
-every platform).
+online rule from the stored evidence, comparing level, decision, late
+rejections and wealth exactly (the rule uses exact fractions, so replay is
+bit-for-bit identical on every platform).
 
 Threat model. The analyst is adaptive: each next hypothesis, claim or
 query may depend on everything the ledger has answered so far. The analyst
@@ -81,6 +88,7 @@ from scmle.assurance.ledger.ledger.records import CONTROL
 from scmle.assurance.ledger.ledger.records import DIAGNOSTIC
 from scmle.assurance.ledger.ledger.records import digest
 from scmle.assurance.ledger.ledger.records import EVERY
+from scmle.assurance.ledger.ledger.records import EXHAUSTED
 from scmle.assurance.ledger.ledger.records import EXPOSURE
 from scmle.assurance.ledger.ledger.records import FILE_NAME
 from scmle.assurance.ledger.ledger.records import fingerprint
@@ -106,6 +114,7 @@ __all__ = [
     "CONTROL",
     "DIAGNOSTIC",
     "EVERY",
+    "EXHAUSTED",
     "EXPOSURE",
     "FILE_NAME",
     "GENESIS",

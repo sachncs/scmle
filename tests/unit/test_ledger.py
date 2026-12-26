@@ -330,15 +330,16 @@ def test_create_refuses_to_overwrite(tmp_path):
         fresh(path)
 
 
-def test_exhausted_wealth_logs_not_tested_without_computing(tmp_path):
+def test_exhausted_wealth_logs_exhausted_without_computing(tmp_path):
     features, target = data()
     ledger = fresh(rule=online_fdr.ELOND, alpha=Fraction(0))
     results = explore(ledger, features, target)
     assert [r.decision for r in results] == [
-        scmle.assurance.ledger.ledger.NOT_TESTED
+        scmle.assurance.ledger.ledger.EXHAUSTED
     ] * 3
     assert all(r.check is None for r in results)
-    assert "wealth exhausted" in results[0].reason
+    assert all(r.exhausted and not r.rejected for r in results)
+    assert "budget exhausted" in results[0].reason
     assert ledger.survivors() == ()
     ledger.verify()
 

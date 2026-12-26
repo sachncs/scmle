@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from collections.abc import Mapping
+import dataclasses
 from fractions import Fraction
 import json
 from pathlib import Path
@@ -12,6 +13,15 @@ from scmle.assurance.ledger import online_fdr
 from scmle.assurance.ledger.ledger import records
 from scmle.contracts import qualification
 import scmle.contracts.evidence
+
+# Relative tolerance between a stored e-value and the calibrated p-value it
+# must equal. The writer computes it with the same calibrator and JSON keeps
+# a float's exact value (shortest repr round-trips), so the two agree to the
+# last bit unless the platforms' `pow` differ, by at most a few units in the
+# last place (about 2e-16 each). 1e-12 is some 4,500 of those units, wide
+# enough for any correctly rounded `pow`, and far below any change to an
+# e-value that could move a decision.
+TOLERANCE = 1e-12
 
 
 class Keeper(Protocol):
@@ -44,12 +54,11 @@ class Chain:
         self.diagnostics: list[qualification.Check] = []
         self.confirmation: dict[str, Any] | None = None
         self.claims: dict[str, dict[str, Any]] = {}
-        self.freezes: dict[str, str | None] = {}
+        self.freezes: dict[str, str] = {}
         self.exposures: list[dict[str, Any]] = []
         self.refusals: list[dict[str, Any]] = []
         self.anchor: Keeper | None = None
         self.seed = 0
-        self.version = records.LEDGER_VERSION
 
     @property
     def head(self) -> str:
@@ -110,12 +119,17 @@ class Chain:
             body: The `open` row's content.
 
         Raises:
-            LedgerError: If the ledger version is unsupported or the stored
-                rule is invalid.
+            LedgerError: If the ledger is not at the current version (an
+                older ledger is refused, not migrated) or the stored rule is
+                invalid.
         """
-        if body.get("ledger_version") not in records.READABLE:
-            raise records.LedgerError("unsupported ledger version")
-        self.version = int(body["ledger_version"])
+        version = body.get("ledger_version")
+        if version != records.LEDGER_VERSION:
+            raise records.LedgerError(
+                f"ledger version {version!r} is not supported: this build "
+                f"reads only version {records.LEDGER_VERSION}; re-run the "
+                "exploration to write a current ledger"
+            )
         try:
             self.config = online_fdr.Settings.from_dict(body["rule"])
         except (KeyError, ValueError) as error:
@@ -136,19 +150,14 @@ class Chain:
         Raises:
             LedgerError: If the survivors are frozen, the registration is
                 invalid, its id is not the next sequential one, its name
-                is already registered or its freeze hash is not the hash of
-                its candidate and test (`Test.freeze`). Only a version 1
-                ledger, which predates the freeze hash, may omit it.
+                is already registered or its freeze hash is missing or is
+                not the hash of its candidate and test (`Test.freeze`).
         """
         self.guard()
         try:
             spec = records.Test.from_dict(body["spec"])
             hypothesis_id = str(body["hypothesis_id"])
-            frozen = (
-                None
-                if self.version == 1 and "frozen" not in body
-                else str(body["frozen"])
-            )
+            frozen = str(body["frozen"])
         except (KeyError, ValueError) as error:
             raise records.LedgerError(
                 f"invalid registration: {error}"
@@ -159,7 +168,7 @@ class Chain:
             raise records.LedgerError(
                 f"hypothesis name {spec.name!r} is registered"
             )
-        if frozen is not None and frozen != spec.freeze():
+        if frozen != spec.freeze():
             raise records.LedgerError(
                 f"registration {hypothesis_id} does not freeze its own "
                 "candidate and test"
@@ -178,12 +187,84 @@ class Chain:
                 unregistered or already tested, the result does not name the
                 freeze hash of its registration (its evidence was opened
                 before, or apart from, its freeze), the evidence is invalid,
-                the replayed level, decision or wealth differs from the
-                stored one, the e-value is not the calibrated p-value, or the
-                decision is invalid.
+                the replayed level, decision, late rejections or wealth
+                differs from the stored one, the e-value is not the
+                calibrated p-value, or the decision is invalid.
         """
         self.guard()
         rule = self.tester()
+        hypothesis_id = self.admit(body)
+        evidence = body["evidence"]
+        try:
+            step = rule.step(
+                self.state,
+                online_fdr.Evidence(p=evidence["p"], e=evidence["e"]),
+            )
+        except ValueError as error:
+            raise records.LedgerError(f"invalid evidence: {error}") from error
+        late = self.late(step)
+        stored = (
+            body["level"],
+            body["rejected"],
+            body["wealth_before"],
+            body["wealth_after"],
+            list(body["added"]),
+        )
+        replayed = (
+            str(step.level),
+            step.rejected,
+            str(step.wealth_before),
+            str(step.wealth_after),
+            list(late),
+        )
+        if stored != replayed:
+            raise records.LedgerError(
+                f"replay of {hypothesis_id} differs from the stored "
+                f"decision: stored {stored}, replayed {replayed}"
+            )
+        self.audit(rule, evidence)
+        check = (
+            None
+            if body["check"] is None
+            else qualification.Check.from_dict(body["check"])
+        )
+        decision = body["decision"]
+        if decision not in records.Outcome.choices(
+            step.exhausted, step.rejected, check is not None
+        ):
+            raise records.LedgerError(f"invalid decision for {hypothesis_id}")
+        self.results[hypothesis_id] = records.Outcome(
+            hypothesis=hypothesis_id,
+            check=check,
+            e_value=body["e_value"],
+            level=step.level,
+            decision=decision,
+            wealth_before=step.wealth_before,
+            wealth_after=step.wealth_after,
+            reason=body.get("reason", ""),
+        )
+        for earlier in late:
+            self.results[earlier] = dataclasses.replace(
+                self.results[earlier],
+                decision=records.REJECT,
+                reason=f"rejected late by online e-BH at {hypothesis_id}",
+            )
+        self.state = step.state
+
+    def admit(self, body: Mapping[str, Any]) -> str:
+        """Requires a result for a registered, untested, frozen hypothesis.
+
+        Args:
+            body: The `result` row's content.
+
+        Returns:
+            The id of the hypothesis the result belongs to.
+
+        Raises:
+            LedgerError: If the hypothesis is unregistered or already
+                tested, or the result does not name the freeze hash of its
+                registration.
+        """
         hypothesis_id = body.get("hypothesis_id")
         if hypothesis_id not in self.hypotheses:
             raise records.LedgerError(
@@ -200,62 +281,31 @@ class Chain:
                 "freeze: the result does not name the hash its registration "
                 "froze"
             )
-        evidence = body["evidence"]
-        try:
-            step = rule.step(
-                self.state,
-                online_fdr.Evidence(p=evidence["p"], e=evidence["e"]),
-            )
-        except ValueError as error:
-            raise records.LedgerError(f"invalid evidence: {error}") from error
-        stored = (
-            body["level"],
-            body["rejected"],
-            body["wealth_before"],
-            body["wealth_after"],
-        )
-        replayed = (
-            str(step.level),
-            step.rejected,
-            str(step.wealth_before),
-            str(step.wealth_after),
-        )
-        if stored != replayed:
-            raise records.LedgerError(
-                f"replay of {hypothesis_id} differs from the stored "
-                f"decision: stored {stored}, replayed {replayed}"
-            )
-        self.audit(rule, evidence)
-        check = (
-            None
-            if body["check"] is None
-            else qualification.Check.from_dict(body["check"])
-        )
-        decision = body["decision"]
-        expected = records.REJECT if step.rejected else records.RETAIN
-        if decision not in (expected, records.NOT_TESTED) or (
-            decision == records.NOT_TESTED
-            and (step.rejected or check is not None)
-        ):
-            raise records.LedgerError(f"invalid decision for {hypothesis_id}")
-        self.results[hypothesis_id] = records.Outcome(
-            hypothesis=hypothesis_id,
-            check=check,
-            e_value=body["e_value"],
-            level=step.level,
-            decision=decision,
-            wealth_before=step.wealth_before,
-            wealth_after=step.wealth_after,
-            reason=body.get("reason", ""),
-        )
-        self.state = step.state
+        return str(hypothesis_id)
+
+    def late(self, step: online_fdr.Step) -> tuple[str, ...]:
+        """Names the earlier hypotheses a step rejects late.
+
+        Only online e-BH fills `Step.added`; its entries are the 1-based
+        test times of earlier hypotheses, and the results are kept in test
+        order, so time ``t`` is the ``t``-th tested hypothesis.
+
+        Args:
+            step: The rule's step for the hypothesis being tested.
+
+        Returns:
+            The ids of the hypotheses rejected late, in test order.
+        """
+        order = list(self.results)
+        return tuple(order[time - 1] for time in step.added)
 
     def audit(
         self, rule: online_fdr.Tester, evidence: Mapping[str, Any]
     ) -> None:
         """Checks that a stored e-value is the calibrated p-value.
 
-        Only e-LOND with both a p-value and an e-value is checked.
+        Every e-value rule (`online_fdr.Calibrated`: e-LOND, online e-BH and
+        alpha-spending) given both a p-value and an e-value is checked.
 
         Args:
             rule: The online rule.
@@ -263,15 +313,15 @@ class Chain:
 
         Raises:
             LedgerError: If the e-value differs from the calibrated p-value
-                by more than ``1e-12 * max(1, calibrated value)``.
+                by more than ``TOLERANCE * max(1, calibrated value)``.
         """
         if (
-            isinstance(rule, online_fdr.Lond)
+            isinstance(rule, online_fdr.Calibrated)
             and evidence["p"] is not None
             and evidence["e"] is not None
         ):
             expected = online_fdr.calibrate(evidence["p"], rule.kappa)
-            if abs(evidence["e"] - expected) > 1e-12 * max(1.0, expected):
+            if abs(evidence["e"] - expected) > TOLERANCE * max(1.0, expected):
                 raise records.LedgerError(
                     "stored e-value is not the calibrated p"
                 )

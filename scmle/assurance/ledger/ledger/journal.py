@@ -6,6 +6,7 @@ import json
 import logging
 from pathlib import Path
 from typing import Any
+from typing import TYPE_CHECKING
 
 import pandas
 
@@ -13,10 +14,12 @@ from scmle.assurance.ledger import bivariate
 from scmle.assurance.ledger import online_fdr
 from scmle.assurance.ledger.ledger import chain
 from scmle.assurance.ledger.ledger import records
-import scmle.assurance.ledger.ledger.anchor
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.runtime import randomness
+
+if TYPE_CHECKING:
+    import scmle.assurance.ledger.ledger.anchor
 
 logger = logging.getLogger(__name__)
 
@@ -119,8 +122,9 @@ class Journal(chain.Replay):
     ) -> records.Outcome:
         """Runs a hypothesis' statistic on exploration data and records it.
 
-        If the rule has no level left (wealth exhausted), the statistic is
-        not computed and the hypothesis is logged as not tested.
+        If the rule has no level left (the budget is exhausted), the
+        statistic is not computed and the hypothesis is recorded as
+        `exhausted`, an explicit, logged refusal.
 
         Args:
             hypothesis: A registered hypothesis.
@@ -137,7 +141,7 @@ class Journal(chain.Replay):
         rule = self.tester()
         if rule.level(self.state) == 0:
             return self.abstain(
-                hypothesis, "wealth exhausted: descriptive only"
+                hypothesis, "budget exhausted: descriptive only"
             )
         spec = hypothesis.spec
         column = features[spec.column] if spec.column else features.iloc[:, 0]
@@ -159,13 +163,17 @@ class Journal(chain.Replay):
             outcome: The p-value and statistics of its test on `X`.
 
         Returns:
-            The recorded result.
+            The recorded result: `exhausted` when the rule had no level left
+            for it, otherwise `reject` or `retain`.
         """
         self.pending(hypothesis)
         rule = self.tester()
         step = rule.step(self.state, online_fdr.Evidence(p=outcome.p))
         index = len(self.results)
-        decision = records.REJECT if step.rejected else records.RETAIN
+        if step.exhausted:
+            decision = records.EXHAUSTED
+        else:
+            decision = records.REJECT if step.rejected else records.RETAIN
         check = qualification.Check(
             identifier=f"{hypothesis.identifier}:X",
             null=hypothesis.spec.null,
@@ -192,7 +200,7 @@ class Journal(chain.Replay):
     def abstain(
         self, hypothesis: records.Hypothesis, reason: str
     ) -> records.Outcome:
-        """Logs a hypothesis that could not be tested (no level left).
+        """Logs a hypothesis that is not tested.
 
         It still uses its place in the sequence, as an untestable hypothesis
         that is never rejected.
@@ -202,14 +210,15 @@ class Journal(chain.Replay):
             reason: Why it was not tested.
 
         Returns:
-            The recorded result, with decision `not_tested`.
+            The recorded result, with decision `exhausted` when the rule had
+            no level left for it (the "budget exhausted" refusal) and
+            `not_tested` otherwise.
         """
         self.pending(hypothesis)
         rule = self.tester()
         step = rule.step(self.state, online_fdr.Evidence(p=1.0))
-        return self.settle(
-            hypothesis, None, 1.0, step, records.NOT_TESTED, reason
-        )
+        decision = records.EXHAUSTED if step.exhausted else records.NOT_TESTED
+        return self.settle(hypothesis, None, 1.0, step, decision, reason)
 
     def settle(
         self,
@@ -222,17 +231,28 @@ class Journal(chain.Replay):
     ) -> records.Outcome:
         """Writes the result row for a computed step.
 
+        The row also names the earlier hypotheses the step rejects late
+        (online e-BH, `Step.added`); replay marks them rejected, so they
+        join the survivors.
+
         Args:
             hypothesis: The hypothesis the step belongs to.
             check: The check on `X`, or None if it was not tested.
             p: The p-value given to the rule.
             step: The rule's step for this hypothesis.
-            decision: `reject`, `retain` or `not_tested`.
-            reason: Why it was not tested, or an empty string.
+            decision: `reject`, `retain`, `exhausted` or `not_tested`.
+            reason: Why it was not tested or refused, or an empty string.
 
         Returns:
             The result as stored in the ledger.
         """
+        late = self.late(step)
+        if late:
+            logger.info(
+                "online e-BH rejects %s late, at %s",
+                ", ".join(late),
+                hypothesis.identifier,
+            )
         self.commit(
             records.RESULT,
             {
@@ -246,6 +266,7 @@ class Journal(chain.Replay):
                 "decision": decision,
                 "wealth_before": str(step.wealth_before),
                 "wealth_after": str(step.wealth_after),
+                "added": list(late),
                 "reason": reason,
             },
         )
@@ -274,7 +295,8 @@ class Journal(chain.Replay):
         """Lists the rejected hypotheses so far.
 
         Returns:
-            The rejected hypotheses, in registration order.
+            The rejected hypotheses, in registration order, including those
+            online e-BH rejected after they were tested.
         """
         return tuple(
             h
@@ -408,9 +430,11 @@ class Ledger(Journal):
                 exploration wealth is the FDR level of the online rule and its
                 confirmation level is recorded in the `open` row of a new
                 ledger.
-            rule: `e-lond` (default, arbitrary dependence), `lord++` or
-                `saffron` (independence only).
-            horizon: Discount horizon (None for ``1 / (j (j + 1))``).
+            rule: `e-lond` (default), `e-bh` or `alpha-spending` (arbitrary
+                dependence), `lord++` or `saffron` (independence only).
+            horizon: The declared decision horizon ``H`` from which
+                ``gamma_j = 1 / H`` is derived (`online_fdr.Discount`), or
+                None for ``1 / (j (j + 1))``.
             anchor: Where the head is kept outside the run directory, or
                 None to rely on the file alone.
 
