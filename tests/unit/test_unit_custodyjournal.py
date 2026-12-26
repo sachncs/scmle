@@ -186,3 +186,60 @@ def test_a_failed_opening_is_still_recorded(tmp_path):
     with pytest.raises(RuntimeError, match="boom"):
         journal.Custodian(Broken(), book).open("t")
     assert [e["kind"] for e in book.read()] == ["opened"]
+
+
+class TestPowerCrash:
+    """C7: a power cut during an append must not block the run for good."""
+
+    @staticmethod
+    def crash(book, monkeypatch, keep):
+        """Appends a verdict whose line loses power after `keep` characters.
+
+        The write keeps a prefix of the line and the process dies before
+        `durability.sync`, so the head never moves to it.
+        """
+        real = journal.durability.append
+
+        def torn(path, text):
+            real(path, text[:keep])
+            raise KeyboardInterrupt  # the power cut: nothing runs after it
+
+        monkeypatch.setattr(journal.durability, "append", torn)
+        with pytest.raises(KeyboardInterrupt):
+            book.decide("g2", approved=True, reviewer="r", reason="2")
+        monkeypatch.setattr(journal.durability, "append", real)
+
+    def test_a_cut_last_line_is_ignored_and_the_run_resumes(
+        self, tmp_path, monkeypatch, caplog
+    ):
+        book = make(tmp_path)
+        book.decide("g1", approved=True, reviewer="r", reason="1")
+        self.crash(book, monkeypatch, keep=20)
+        assert not book.path.read_text(encoding="utf-8").endswith("\n")
+        with caplog.at_level("WARNING", logger=journal.__name__):
+            assert [e["gate"] for e in book.read()] == ["g1"]
+        assert "cut line" in caplog.text
+        book.decide("g3", approved=True, reviewer="r", reason="3")
+        assert [e["gate"] for e in book.read()] == ["g1", "g3"]
+        lines = book.path.read_text(encoding="utf-8").split("\n")
+        assert lines[-1] == "" and len(lines) == 3
+        assert all(json.loads(line)["kind"] == "decided" for line in lines[:2])
+
+    def test_a_cut_first_line_reads_as_no_journal(self, tmp_path, monkeypatch):
+        book = make(tmp_path)
+        self.crash(book, monkeypatch, keep=1)
+        assert book.read() == []
+        book.decide("g3", approved=True, reviewer="r", reason="3")
+        assert [e["gate"] for e in book.read()] == ["g3"]
+
+    def test_a_cut_line_the_head_counts_is_refused(self, tmp_path):
+        book = make(tmp_path)
+        book.decide("g1", approved=True, reviewer="r", reason="1")
+        book.decide("g2", approved=True, reviewer="r", reason="2")
+        text = book.path.read_text(encoding="utf-8")
+        book.path.write_text(text[:-20], encoding="utf-8")
+        with pytest.raises(errors.BlockedError, match="truncated"):
+            book.read()
+        with pytest.raises(errors.BlockedError, match="truncated"):
+            book.decide("g3", approved=True, reviewer="r", reason="3")
+        assert book.path.read_text(encoding="utf-8") == text[:-20]

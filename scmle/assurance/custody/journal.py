@@ -42,12 +42,21 @@ guarantees therefore differ:
 Even with a key, a process with the user's privileges can delete the
 journal and the run together (which leaves nothing to resume), or roll back
 the journal and its counter together; nothing off the machine anchors them.
+
+Power loss: an append writes its line, flushes it and only then moves the
+head. A power cut before the flush can keep a prefix of the line with no
+newline. That line was never flushed or counted by the head, so nothing
+acknowledged it: `Journal.read` ignores it (and still refuses when the head
+counts it, since a counted line was flushed and cannot be cut), and the
+next `Journal.append` truncates the file to its last newline before writing,
+so the new line never joins the fragment.
 """
 
 from collections.abc import Mapping
 import hashlib
 import hmac
 import json
+import logging
 import os
 import pathlib
 from typing import cast
@@ -63,6 +72,7 @@ from scmle.contracts import events
 from scmle.contracts import signing
 from scmle.data.splitting import splitters
 
+LOGGER = logging.getLogger(__name__)
 FOLDER = "custody"
 GENESIS = hashlib.sha256(b"scmle.custody.journal").hexdigest()
 # The kind of the sealed head record; no journal line has it, so a line's
@@ -412,22 +422,19 @@ class Journal:
         if behind is not None:
             raise self.refuse(behind)
 
-    def parse(self, number: int, line: str, whole: bool) -> Entry:
-        """Parses one line of the journal.
+    def parse(self, number: int, line: str) -> Entry:
+        """Parses one newline-ended line of the journal.
 
         Args:
             number: Its 1-based line number.
             line: Its text.
-            whole: Whether a newline ended it.
 
         Returns:
             The entry, with its `digest`.
 
         Raises:
-            BlockedError: If the line was cut or is not a JSON object.
+            BlockedError: If the line is not a JSON object.
         """
-        if not whole:
-            raise self.refuse("ends in a cut line", number)
         try:
             entry = json.loads(line)
         except json.JSONDecodeError as error:
@@ -443,27 +450,44 @@ class Journal:
     def read(self) -> list[Entry]:
         """Reads every entry and checks the chain and its head.
 
+        A last line with no newline is ignored: an append cut by a power
+        loss before its flush leaves one, and the head never counted it.
+        `anchor` still refuses when the head counts that line, because a
+        counted line was flushed and cannot have been cut.
+
         Returns:
-            The entries, oldest first; empty when there is no journal, which
-            `admit` refuses (whether or not its head remains).
+            The entries, oldest first; empty when there is no journal, or
+            when it holds only a cut first line and no head (the first
+            append was cut before its flush). `admit` refuses an empty
+            journal (whether or not its head remains).
 
         Raises:
-            BlockedError: If an entry was edited, removed or reordered, a
-                line was cut, the chain was truncated or recomputed below its
-                head or rolled back below its counter, the head or counter
-                is forged (or, with a key, missing), or the journal was
-                written under another signing key.
+            BlockedError: If an entry was edited, removed or reordered, the
+                chain was truncated or recomputed below its head (a cut line
+                the head counts included) or rolled back below its counter,
+                the head or counter is forged (or, with a key, missing), or
+                the journal was written under another signing key.
         """
         if not self.path.exists():
             return []
         text = self.path.read_text(encoding="utf-8")
+        whole = text.rfind("\n") + 1
+        if whole < len(text):
+            LOGGER.warning(
+                "custody journal %s ends in a cut line after character %d, "
+                "never flushed; it is ignored",
+                self.path,
+                whole,
+            )
+            text = text[:whole]
         rows = text.splitlines()
+        if not rows and not self.head.exists():
+            return []
         entries: list[Entry] = []
         digests: list[str] = []
         previous = GENESIS
         for number, line in enumerate(rows, start=1):
-            whole = number < len(rows) or text.endswith("\n")
-            entry = self.parse(number, line, whole)
+            entry = self.parse(number, line)
             stated = entry.pop("digest", "")
             if (
                 entry.get("previous") != previous
@@ -489,6 +513,7 @@ class Journal:
         """
         with durability.latch(self.path):
             entries = self.read()
+            self.trim()
             previous = digest(entries[-1], self.key) if entries else GENESIS
             entry = entry | Entry(
                 run=self.run, time=events.stamp(), previous=previous
@@ -501,6 +526,31 @@ class Journal:
             durability.write(self.head, head.encode("utf-8"))
             first = digest(entries[0], self.key) if entries else stated
             self.counter.move(first, len(entries) + 1, stated)
+
+    def trim(self) -> None:
+        """Cuts a line left without its newline, and flushes the cut.
+
+        `append` calls it under the latch after `read` accepted the
+        journal, so the cut line is one the head never counted. Without it
+        the next line would be written after the fragment and read as one
+        line that is not JSON.
+        """
+        if not self.path.exists():
+            return
+        with self.path.open("r+b") as handle:
+            data = handle.read()
+            whole = data.rfind(b"\n") + 1
+            if whole == len(data):
+                return
+            LOGGER.warning(
+                "custody journal %s: truncating a cut line after byte %d "
+                "before appending",
+                self.path,
+                whole,
+            )
+            handle.truncate(whole)
+            handle.flush()
+            os.fsync(handle.fileno())
 
     def current(self) -> list[Entry]:
         """The entries that bind the run now.

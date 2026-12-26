@@ -97,15 +97,16 @@ def test_a_forged_head_is_refused(tmp_path):
         book.read()
 
 
-def test_a_cut_last_line_is_a_typed_error_naming_the_line(tmp_path):
+def test_a_cut_line_the_head_counts_is_a_typed_truncation_error(tmp_path):
+    # The head counts line 2, so it was flushed and cannot have been cut by
+    # a power loss: the cut is refused, not ignored.
     book = make(tmp_path)
     book.start("cfg")
     book.witness()
     text = book.path.read_text(encoding="utf-8")
     book.path.write_text(text[: len(text) - 20], encoding="utf-8")
-    with pytest.raises(errors.BlockedError, match="line 2") as caught:
+    with pytest.raises(errors.BlockedError, match="truncated"):
         book.read()
-    assert caught.value.details["line"] == 2
 
 
 def test_a_line_that_is_not_an_object_is_a_typed_error(tmp_path):
