@@ -2,7 +2,7 @@
 
 Plan section 6: "The analysis for each row is written and committed before
 its data is scored." This folder holds that analysis for each claim C1 to
-C14 of `benchmarks/scorecard.py`. Each file states the population and data,
+C14 of `benchmarks/scorecard.py`, and for C15, the thesis claim that one error budget covers a project's lifecycle (not yet a scorecard row). Each file states the population and data,
 the split the row is decided on, the statistic, the decision rule with its
 `acceptance.toml` variables and `alpha`, the planned sample size and its
 derivation, what counts as a failure, who grades it, and where the current
@@ -13,7 +13,7 @@ git in this repository (by `.git/info/exclude`, not by `.gitignore`), so a
 file there could never be committed and would not count as registered. The
 registrations live here instead.
 
-Registered on 2026-11-17, against `acceptance.toml` as of commit 53790feb.
+Registered on 2026-11-17, against `acceptance.toml` as of commit 53790feb. C15 was registered on 2026-12-26, against commit 85fc0aa6, before any of its data was drawn.
 
 | Claim | File | Decided on | Evidence module | Today |
 |---|---|---|---|---|
@@ -32,8 +32,8 @@ Registered on 2026-11-17, against `acceptance.toml` as of commit 53790feb.
 | C13 Every stage on steroids | [c13.md](c13.md) | validation; study in stage D | none | not measured |
 | C14 Refuses only when it should | [c14.md](c14.md) | acceptance | `benchmarks/evidence/refusal/` | rate on development tables |
 
+C15 One error budget for the lifecycle, [c15.md](c15.md), is not a scorecard row yet: decided on validation; evidence module `benchmarks/evidence/lifecycle.py`, not written; not measured, no data drawn, preconditions STAT-3 and global filtration open.
 ## Rules shared by every row
-
 - **Results scored before this registration decide nothing.** Every stored
   `benchmarks/evidence/*.json` was computed before these files existed,
   mostly on data the builder chose and looked at. They are development
