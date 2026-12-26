@@ -209,10 +209,19 @@ class Floor:
             trials: Trials run.
             alpha: One-sided error rate.
 
+        The quantile is taken at `alpha` itself, not as the lower end of a
+        two-sided interval at level `1 - 2 alpha`: that round trip gives
+        0.04999999999999999 for one hit in one trial at alpha 0.05, so a
+        floor equal to `alpha` (C15's `ablation_promotion_min`) could not
+        pass at the `minimum` that `ceil(ln(alpha) / ln(bound))` gives.
+
         Returns:
-            `BetaInv(alpha; hits, trials - hits + 1)`; 0 with no trials.
+            `BetaInv(alpha; hits, trials - hits + 1)`; 0 with no hits or no
+            trials.
         """
-        return coverage.clopper_pearson(hits, trials, 1 - 2 * alpha)[0]
+        if hits == 0:
+            return 0.0
+        return float(stats.beta.ppf(alpha, hits, trials - hits + 1))
 
     def minimum(self, alpha: float) -> int:
         """Smallest number of trials that can pass, with every trial a hit.
