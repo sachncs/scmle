@@ -8,7 +8,6 @@ from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation import config
 from scmle.evaluation.parameter_estimation import continuous
 from scmle.evaluation.parameter_estimation import declaration
-from scmle.evaluation.parameter_estimation import linear
 
 ASSUMPTIONS = (
     "consistency",
@@ -30,10 +29,10 @@ def policy(cap=8.0, covariance="iid"):
     )
 
 
-def world(rows=400, seed=4):
+def world(rows=400, seed=4, pull=0.4):
     rng = numpy.random.default_rng(seed)
     age = rng.normal(size=rows)
-    dose = 0.6 * age + rng.normal(scale=1.0, size=rows)
+    dose = pull * age + rng.normal(scale=1.0, size=rows)
     y = 0.8 + 1.75 * dose + 0.45 * age + rng.normal(scale=0.5, size=rows)
     return numpy.column_stack([dose, age]), y
 
@@ -48,6 +47,10 @@ def test_the_capability_texts_are_fixed():
     assert len(continuous.CAPABILITY_LIMITS) == 4
     assert continuous.LIMITS[0] == "positivity is diagnosed but not proven"
     assert len(continuous.LIMITS) == 5
+    assert (
+        "weights without a finite fourth moment are refused"
+        in continuous.LIMITS
+    )
 
 
 def test_a_treatment_density_is_the_least_squares_fit():
@@ -129,24 +132,17 @@ def test_a_dose_regression_is_weighted_least_squares():
     treatment = numpy.array([0.0, 1.0, 2.0, 3.0, 4.0])
     values = numpy.array([1.0, 3.2, 4.9, 7.1, 9.0])
     weights = numpy.array([1.0, 2.0, 1.0, 0.5, 1.0])
-    coefficients, covariance = continuous.dose(
-        treatment, values, weights, policy(), None
-    )
+    coefficients = continuous.dose(treatment, values, weights)
     design = numpy.column_stack([numpy.ones(5), treatment])
     expected = numpy.linalg.solve(
         design.T @ (weights[:, None] * design), design.T @ (weights * values)
     )
     numpy.testing.assert_allclose(coefficients, expected)
-    wd = design * numpy.sqrt(weights)[:, None]
-    wr = (values - design @ expected) * numpy.sqrt(weights)
-    numpy.testing.assert_allclose(
-        covariance, linear.covariance(wd, wr, "iid", None, None)
-    )
     with pytest.raises(
         errors.InputError,
         match="weighted dose-response design is rank deficient",
     ):
-        continuous.dose(numpy.ones(5), values, weights, policy(), None)
+        continuous.dose(numpy.ones(5), values, weights)
 
 
 def test_a_continuous_fit_recovers_the_slope_and_agrees_with_its_reference():
@@ -164,10 +160,14 @@ def test_a_continuous_fit_recovers_the_slope_and_agrees_with_its_reference():
     )
     assert fit.diagnostics["treatment_name"] == "dose"
     assert (
-        fit.diagnostics["uncertainty_method"] == "weighted_gaussian_regression"
+        fit.diagnostics["uncertainty_method"]
+        == "stacked_estimating_equation_sandwich"
     )
+    assert fit.diagnostics["nuisance_model_uncertainty"] == "propagated"
     assert fit.diagnostics["capability"]["assumptions"] == list(ASSUMPTIONS)
-    assert fit.pivot == pytest.approx(stats.norm.ppf(0.975))
+    dof = fit.diagnostics["degrees_of_freedom"]
+    assert 1.0 < dof < 400.0
+    assert fit.pivot == pytest.approx(stats.t.ppf(0.975, dof))
 
 
 def test_a_clustered_continuous_fit_reports_cluster_uncertainty():
@@ -178,8 +178,9 @@ def test_a_clustered_continuous_fit_reports_cluster_uncertainty():
     )
     assert (
         diagnostics["uncertainty_method"]
-        == "clustered_weighted_gaussian_regression"
+        == "clustered_stacked_estimating_equation_sandwich"
     )
+    assert diagnostics["degrees_of_freedom"] <= 20
     assert diagnostics["cluster_uncertainty"]["cluster_count"] == 20
     found = continuous.recompute(matrix, y, 0, policy(), coefficients, clusters)
     assert found["clustered_reference"] is True
@@ -187,3 +188,49 @@ def test_a_clustered_continuous_fit_reports_cluster_uncertainty():
     off = continuous.recompute(matrix, y, 0, policy(), coefficients + 1.0, None)
     assert off["passed"] is False
     assert off["max_absolute_difference"] == pytest.approx(1.0, abs=1e-6)
+
+
+class TestEquations:
+    """The stacked sandwich of the GPS-weighted dose response."""
+
+    # Monte Carlo check of the standard error on the calibration world's
+    # design (400 rows, variance ratio 1.16). The slope's spread over
+    # TRIALS fits has a relative standard error of about
+    # 1 / sqrt(2 * TRIALS) = 0.035 (more with heavy tails), so the mean
+    # stacked standard error must sit within SPREAD = 0.15 of it: four of
+    # those standard errors, while the model-based formula replaced here
+    # was 35 percent low on the first world (0.029 against 0.0445, plan
+    # claim C3 R4).
+    TRIALS = 400
+    SPREAD = 0.15
+
+    def fit(self, seed: int) -> tuple[float, float]:
+        """The slope and its stacked standard error on one world."""
+        matrix, y = world(seed=seed)
+        coefficients, covariance, ignored = continuous.dosage(
+            matrix, y, 0, policy(cap=20.0), None
+        )
+        return float(coefficients[1]), float(numpy.sqrt(covariance[1, 1]))
+
+    def test_the_standard_error_matches_the_spread_of_the_slope(self):
+        found = numpy.asarray([self.fit(seed) for seed in range(self.TRIALS)])
+        spread = float(found[:, 0].std(ddof=1))
+        assert abs(found[:, 1].mean() / spread - 1.0) <= self.SPREAD
+
+    def test_the_covariance_is_the_mean_square_of_the_influence(self):
+        influence = numpy.array([[1.0, 2.0], [-1.0, 0.0], [0.0, -2.0]])
+        expected = influence.T @ influence / 9
+        numpy.testing.assert_allclose(
+            continuous.Equations.covariance(influence, "iid", None), expected
+        )
+
+    def test_equal_influence_has_one_degree_of_freedom_per_unit(self):
+        influence = numpy.tile([[1.0, -1.0]], (6, 1))
+        assert continuous.Equations.dof(
+            influence, "iid", None
+        ) == pytest.approx(6.0)
+
+    def test_heavy_tailed_weights_are_refused(self):
+        matrix, ignored = world(pull=0.8)
+        with pytest.raises(errors.InputError, match="fourth moment"):
+            continuous.weigh(matrix, 0)

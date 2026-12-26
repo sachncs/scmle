@@ -13,6 +13,16 @@ weights:
     theta = sum_g mean_{i in g}(a_i^g) - mean_{i never}(c_i),
     var   = sum_g var(a^g) / n_g + var(c) / n_c.
 
+Joint tests. A Wald statistic `b' V^-1 b` built on the plug-in `V` is
+heavier-tailed than chi-square when each block has about twenty units: on
+the staggered calibration panel (two cohorts and twenty never-treated units
+of twenty each) the chi-square reference rejected a true null at 0.062 for
+the three pre-periods and 0.092 for all six coefficients (1500 trials, plan
+claim C3 R7). `Joint` refers the statistic to Hotelling's scaled F with the
+degrees of freedom of the modified Nel and Van der Merwe test (Krishnamoorthy
+and Yu 2004, Statistics and Probability Letters 66(2), 161-169), extended
+from two samples to the cohort and never-treated blocks of `V`.
+
 Sensitivity. Pre-trend tests are low powered (Roth 2022), so the pre-trend
 Wald test is descriptive. The gating quantity is a simplified relative-
 magnitudes bound in the spirit of Rambachan and Roth (2023, Review of
@@ -31,6 +41,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
 import itertools
+import logging
 from typing import Any
 from typing import ClassVar
 
@@ -41,8 +52,140 @@ from scipy import stats
 from scmle.contracts import errors
 from scmle.contracts import records
 
+logger = logging.getLogger(__name__)
+
 MIN_PERIODS = 3
 MIN_NEVER_TREATED = 2
+
+
+@dataclasses.dataclass(frozen=True)
+class Joint:
+    """Small-sample joint Wald test of event-study coefficients.
+
+    The coefficient vector is a sum of independent block means (one block per
+    adoption cohort, one for the never-treated units), so its plug-in
+    covariance is ``V = sum_k V_k`` with ``V_k = S_k / n_k`` and ``S_k`` a
+    sample covariance on ``n_k - 1`` degrees of freedom. The statistic
+    ``T = b' V^-1 b`` is referred to ``nu q / (nu - q + 1) F(q, nu - q + 1)``
+    with Krishnamoorthy and Yu's (2004) degrees of freedom
+
+        nu = (q + q^2) / sum_k [tr((V_k V^-1)^2) + tr(V_k V^-1)^2] / (n_k - 1),
+
+    which is invariant to affine transforms of the coefficients. As every
+    ``n_k`` grows, ``nu`` grows and the reference tends to ``chi2(q)``.
+
+    Attributes:
+        blocks: Per independent block, the degrees of freedom of its sample
+            covariance and its contribution ``V_k`` to the covariance of
+            the coefficients, in event order.
+    """
+
+    blocks: tuple[tuple[float, tuple[tuple[float, ...], ...]], ...]
+
+    @classmethod
+    def build(
+        cls,
+        events: Sequence[int],
+        groups: Sequence[Any],
+        sizes: Mapping[Any, int],
+        treated: Mapping[int, Mapping[Any, numpy.ndarray]],
+        control: Mapping[int, numpy.ndarray],
+    ) -> "Joint":
+        """Splits the coefficient covariance into its independent blocks.
+
+        Args:
+            events: Event times.
+            groups: Adoption periods, one per cohort.
+            sizes: Number of units of each cohort.
+            treated: Treated changes per event time and cohort.
+            control: Never-treated changes per event time.
+
+        Returns:
+            The blocks; a cohort of one unit has no sample covariance and
+            contributes no block (its variance is taken as zero, as before).
+        """
+        blocks = []
+        for g in groups:
+            if sizes[g] <= 1:
+                continue
+            present = [k for k, e in enumerate(events) if g in treated[e]]
+            rows = numpy.zeros((sizes[g], len(events)))
+            for k in present:
+                rows[:, k] = treated[events[k]][g]
+            share = numpy.zeros((len(events), len(events)))
+            inner = numpy.cov(rows[:, present], rowvar=False, ddof=1)
+            share[numpy.ix_(present, present)] = numpy.atleast_2d(inner)
+            blocks.append((sizes[g] - 1.0, share / sizes[g]))
+        rows = numpy.column_stack([control[e] for e in events])
+        count = rows.shape[0]
+        share = numpy.atleast_2d(numpy.cov(rows, rowvar=False, ddof=1))
+        blocks.append((count - 1.0, share / count))
+        return cls(
+            tuple(
+                (dof, tuple(tuple(float(v) for v in row) for row in part))
+                for dof, part in blocks
+            )
+        )
+
+    def covariance(self) -> numpy.ndarray:
+        """Sums the blocks into the covariance of the coefficients.
+
+        Returns:
+            The events by events covariance matrix.
+        """
+        return numpy.sum(
+            [numpy.asarray(part) for ignored, part in self.blocks], axis=0
+        )
+
+    def dof(self, rows: Sequence[int]) -> float:
+        """Finds Krishnamoorthy and Yu's degrees of freedom on a subset.
+
+        Args:
+            rows: Positions of the tested coefficients.
+
+        Returns:
+            ``nu`` for the tested coefficients; infinity when no block has
+            any variance on them.
+        """
+        q = len(rows)
+        picked = numpy.ix_(rows, rows)
+        inverse = numpy.linalg.pinv(self.covariance()[picked])
+        spread = 0.0
+        for dof, part in self.blocks:
+            product = numpy.asarray(part)[picked] @ inverse
+            spread += (
+                numpy.trace(product @ product) + numpy.trace(product) ** 2
+            ) / dof
+        return float("inf") if spread <= 0.0 else (q + q * q) / spread
+
+    def test(self, gap: Sequence[float], rows: Sequence[int]) -> float | None:
+        """Tests that the coefficients at `rows` sit at their hypothesis.
+
+        Args:
+            gap: Estimate minus hypothesis of each tested coefficient.
+            rows: Positions of the tested coefficients.
+
+        Returns:
+            The p-value of the scaled F reference, or None when
+            ``nu - q + 1`` is not positive (fewer units per block than
+            tested coefficients leave no denominator degrees of freedom).
+        """
+        q = len(rows)
+        beta = numpy.asarray(gap, dtype=float)
+        picked = numpy.ix_(rows, rows)
+        stat = float(beta @ numpy.linalg.pinv(self.covariance()[picked]) @ beta)
+        nu = self.dof(rows)
+        if not numpy.isfinite(nu):
+            return float(stats.chi2.sf(stat, q))
+        denominator = nu - q + 1.0
+        if denominator <= 0.0:
+            logger.info(
+                "joint test skipped: %d coefficients, %.2f degrees of freedom",
+                q,
+                nu,
+            )
+            return None
+        return float(stats.f.sf(stat * denominator / (nu * q), q, denominator))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -61,11 +204,15 @@ class Estimate:
         coefficients: Event-study coefficient per event time.
         ses: Standard error per event time.
         covariance: Covariance matrix of the coefficients.
-        pretrend: Wald p-value of the pre-period coefficients, if any.
+        pretrend: Small-sample Wald p-value (`Joint.test`) of the
+            pre-period coefficients, if any.
         drift: `J`, largest consecutive pre-period change, or None
             when fewer than two pre-periods exist.
         horizon: Group-size-weighted mean of `e + 1` over the post
             cells (bias multiplier).
+        blocks: The independent covariance blocks of the coefficients
+            (`Joint.blocks`), so a caller can run the small-sample joint
+            test with `joint`.
     """
 
     estimate: float
@@ -82,6 +229,26 @@ class Estimate:
     pretrend: float | None
     drift: float | None
     horizon: float
+    blocks: tuple[tuple[float, tuple[tuple[float, ...], ...]], ...]
+
+    def joint(
+        self, truth: Sequence[float], events: Sequence[int]
+    ) -> float | None:
+        """Tests that the coefficients at `events` equal `truth` jointly.
+
+        Args:
+            truth: The hypothesised coefficient of each event time.
+            events: The tested event times, each one of `self.events`.
+
+        Returns:
+            The small-sample p-value of `Joint.test`, or None when the
+            blocks leave no denominator degrees of freedom.
+        """
+        rows = [self.events.index(e) for e in events]
+        gap = [
+            self.coefficients[k] - t for k, t in zip(rows, truth, strict=True)
+        ]
+        return Joint(self.blocks).test(gap, rows)
 
     def sensitivity(self, m: float) -> tuple[float, float]:
         """Widens the interval by the relative-magnitudes bound at `m`.
@@ -215,44 +382,6 @@ def arms(
     return treated_vars, control_vars
 
 
-def vcov(
-    events: Sequence[int],
-    groups: Sequence[Any],
-    sizes: Mapping[Any, int],
-    treated_vars: Mapping[int, Mapping[Any, numpy.ndarray]],
-    control_vars: Mapping[int, numpy.ndarray],
-    n_never: int,
-) -> numpy.ndarray:
-    """Estimates the covariance of the event-study coefficients.
-
-    Args:
-        events: Event times.
-        groups: Adoption periods, one per cohort.
-        sizes: Number of units of each cohort.
-        treated_vars: Treated changes per event time and cohort.
-        control_vars: Never-treated changes per event time.
-        n_never: Number of never-treated units.
-
-    Returns:
-        The events by events covariance matrix.
-    """
-    covariance = numpy.zeros((len(events), len(events)))
-    for a, e in enumerate(events):
-        for b, f in enumerate(events):
-            value = 0.0
-            for g in groups:
-                if g in treated_vars[e] and g in treated_vars[f]:
-                    value += (
-                        numpy.cov(treated_vars[e][g], treated_vars[f][g])[0, 1]
-                        / sizes[g]
-                        if sizes[g] > 1
-                        else 0.0
-                    )
-            value += numpy.cov(control_vars[e], control_vars[f])[0, 1] / n_never
-            covariance[a, b] = value
-    return covariance
-
-
 def aggregate(
     y: numpy.ndarray,
     index: Mapping[Any, int],
@@ -301,26 +430,24 @@ def aggregate(
 def pretest(
     events: Sequence[int],
     coefficients: Sequence[float],
-    covariance: numpy.ndarray,
+    joint: Joint,
 ) -> float | None:
     """Tests that the pre-period event-study coefficients are jointly zero.
 
     Args:
         events: Event times.
         coefficients: The event-study coefficients.
-        covariance: Their covariance matrix.
+        joint: The independent covariance blocks of the coefficients.
 
     Returns:
-        The chi-squared p-value, or None when no event time is before the
-        reference period.
+        The small-sample p-value of `Joint.test`, or None when no event
+        time is before the reference period or the blocks leave no
+        denominator degrees of freedom.
     """
     pre = [k for k, e in enumerate(events) if e < -1]
     if not pre:
         return None
-    beta = numpy.array([coefficients[k] for k in pre])
-    cov = covariance[numpy.ix_(pre, pre)]
-    stat = float(beta @ numpy.linalg.pinv(cov) @ beta)
-    return float(stats.chi2.sf(stat, len(pre)))
+    return joint.test([coefficients[k] for k in pre], pre)
 
 
 def pretrend(
@@ -391,8 +518,8 @@ def study(
     index: dict[Any, int],
     groups: list[Any],
     cells: tuple[dict[Any, int], dict[Any, numpy.ndarray], numpy.ndarray],
-) -> tuple[list[int], list[float], numpy.ndarray]:
-    """The event-study coefficients and their covariance.
+) -> tuple[list[int], list[float], Joint]:
+    """The event-study coefficients and their covariance blocks.
 
     Args:
         y: The outcome by unit and period.
@@ -404,7 +531,7 @@ def study(
     Returns:
         The event times (all but the reference period `-1`), the mean
         treated change minus the mean never-treated change at each, and
-        their covariance.
+        the independent blocks of their covariance.
     """
     sizes, members, never = cells
     count = y.shape[1]
@@ -427,10 +554,8 @@ def study(
         )
         for e in events
     ]
-    covariance = vcov(
-        events, groups, sizes, treated_vars, control_vars, int(never.sum())
-    )
-    return events, coefficients, covariance
+    joint = Joint.build(events, groups, sizes, treated_vars, control_vars)
+    return events, coefficients, joint
 
 
 def estimate(
@@ -473,15 +598,16 @@ def estimate(
     members = {g: (adopt == g).to_numpy() for g in groups}
     sizes = {g: int(members[g].sum()) for g in groups}
     n_never = int(never.sum())
-    events, coefficients, covariance = study(
+    events, coefficients, joint = study(
         y, index, groups, (sizes, members, never)
     )
+    covariance = joint.covariance()
     post_cells = [(g, j) for g in groups for j in range(index[g], len(periods))]
     weights = numpy.array([sizes[cell[0]] for cell in post_cells], dtype=float)
     weights /= weights.sum()
     theta, se = aggregate(y, index, post_cells, weights, members, sizes, never)
     z = float(stats.norm.ppf(0.5 + level / 2))
-    pretrend_p = pretest(events, coefficients, covariance)
+    pretrend_p = pretest(events, coefficients, joint)
     max_change = pretrend(events, coefficients)
     horizon = float(
         numpy.average(
@@ -506,4 +632,5 @@ def estimate(
         pretrend=pretrend_p,
         drift=max_change,
         horizon=horizon,
+        blocks=joint.blocks,
     )

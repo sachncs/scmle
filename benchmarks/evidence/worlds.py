@@ -75,7 +75,14 @@ SPREAD = 0.8
 # the dose (as in the product's own unit world).
 DOSE_ROWS = 400
 SLOPE = 1.75
-PULL = 0.6
+# The confounder's pull on the dose. The treatment variance ratio
+# Var(a) / Var(a | x) is 1 + PULL^2: 1.16 here, inside the product's
+# finite-fourth-moment bound `continuous.TAIL` = 4 / 3 by about two
+# standard errors of its 400-row estimate (sqrt(2 / 400) * 1.16 = 0.08), so
+# the world measures the interval where the product gives one. The first
+# world's 0.6 (ratio 1.36) lies past the bound, where the product now
+# refuses about two trials in three.
+PULL = 0.4
 # Sequential IPW: 400 subjects over two periods; a per-period effect STEP,
 # so the always-treated minus never-treated contrast is 2 * STEP.
 SUBJECTS = 400
@@ -163,25 +170,26 @@ def effects(rng: numpy.random.Generator) -> dict[str, float]:
 
     The coefficient at event time `e` (against `e = -1`) is EFFECT for
     `e >= 0` and 0 before. Records the Wald interval of the `e = 0`
-    coefficient and the joint chi-square test of every coefficient at its
-    truth with the reported covariance.
+    coefficient and the product's small-sample joint test
+    (`did.Estimate.joint`) of every coefficient at its truth.
     """
     found = did.estimate(
         panel(rng, 0.0), "unit", "time", "adoption", "y", LEVEL
     )
     events = numpy.asarray(found.events)
     values = numpy.asarray(found.coefficients)
-    gap = values - numpy.where(events >= 0, EFFECT, 0.0)
+    truth = numpy.where(events >= 0, EFFECT, 0.0)
+    gap = values - truth
     quantile = stats.norm.ppf(0.5 + LEVEL / 2)
     first = int(numpy.flatnonzero(events == 0)[0])
-    covariance = numpy.asarray(found.covariance)
-    statistic = float(gap @ numpy.linalg.solve(covariance, gap))
-    p = float(stats.chi2.sf(statistic, len(events)))
-    return {
-        "event.covered": float(abs(gap[first]) <= quantile * found.ses[first]),
-        "joint.rejected": float(p <= 1 - LEVEL),
-        "joint.rank": rank(p),
+    records = {
+        "event.covered": float(abs(gap[first]) <= quantile * found.ses[first])
     }
+    p = found.joint(truth.tolist(), found.events)
+    if p is not None:
+        records["joint.rejected"] = float(p <= 1 - LEVEL)
+        records["joint.rank"] = rank(p)
+    return records
 
 
 def drift(rng: numpy.random.Generator) -> dict[str, float]:

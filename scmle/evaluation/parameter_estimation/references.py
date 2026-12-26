@@ -41,8 +41,9 @@ def horvitz(
         ten times the tolerance), and the optimizer message.
     """
     result = bfgs(propensity_design, treatment, policy)
+    raw_propensity = special.expit(propensity_design @ result.x)
     reference_propensity = numpy.clip(
-        special.expit(propensity_design @ result.x),
+        raw_propensity,
         policy.clip,
         1.0 - policy.clip,
     )
@@ -54,6 +55,7 @@ def horvitz(
         treatment,
         values,
         reference_propensity,
+        (propensity_design, raw_propensity),
         clusters,
         policy.covariance,
     )

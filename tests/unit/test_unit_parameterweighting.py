@@ -81,13 +81,21 @@ def test_a_hajek_estimate_is_the_normalised_contrast():
     t = numpy.array([1.0, 1.0, 0.0, 0.0, 1.0, 0.0])
     y = numpy.array([3.0, 5.0, 1.0, 2.0, 4.0, 0.0])
     p = numpy.array([0.5, 0.25, 0.5, 0.75, 0.5, 0.2])
-    ate, variance, about = weighting.hajek(t, y, p)
+    design = numpy.column_stack([numpy.ones(6), numpy.arange(6.0)])
+    ate, variance, about = weighting.hajek(t, y, p, (design, p))
     wt = t / p
     wc = (1 - t) / (1 - p)
     mt = (wt * y).sum() / wt.sum()
     mc = (wc * y).sum() / wc.sum()
     assert ate == pytest.approx(mt - mc)
-    influence = wt * (y - mt) - wc * (y - mc)
+    slope = -t * (y - mt) / p**2 - (1 - t) * (y - mc) / (1 - p) ** 2
+    spread = p * (1 - p)
+    information = design.T @ (spread[:, None] * design) / 6
+    sensitivity = design.T @ (slope * spread) / 6
+    projection = (design * (t - p)[:, None]) @ numpy.linalg.solve(
+        information, sensitivity
+    )
+    influence = wt * (y - mt) - wc * (y - mc) + projection
     centered = influence - influence.mean()
     assert variance == pytest.approx((centered**2).sum() / 5 / 6)
     assert about["treatment_means"] == {
@@ -101,10 +109,13 @@ def test_a_hajek_estimate_is_the_normalised_contrast():
 
 
 def test_a_hajek_estimate_needs_both_arms():
+    model = (numpy.ones((3, 1)), numpy.full(3, 0.5))
     with pytest.raises(errors.InputError, match="must have positive support"):
-        weighting.hajek(numpy.ones(3), numpy.ones(3), numpy.full(3, 0.5))
+        weighting.hajek(numpy.ones(3), numpy.ones(3), numpy.full(3, 0.5), model)
     with pytest.raises(errors.InputError, match="must have positive support"):
-        weighting.hajek(numpy.zeros(3), numpy.ones(3), numpy.full(3, 0.5))
+        weighting.hajek(
+            numpy.zeros(3), numpy.ones(3), numpy.full(3, 0.5), model
+        )
 
 
 def test_outcome_models_are_fitted_per_arm():

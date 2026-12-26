@@ -143,7 +143,9 @@ def continuous_treatment_fixture(
     rows = 720 if cluster_count == 1 else cluster_count * 24
     age = rng.normal(size=rows)
     risk_score = rng.normal(size=rows)
-    dose = 0.6 * age - 0.45 * risk_score + rng.normal(scale=1.1, size=rows)
+    # Var(dose) / Var(dose | age, risk) = 1 + (0.35^2 + 0.3^2) / 1.21 = 1.18,
+    # inside the finite-fourth-moment bound `continuous.TAIL` = 4 / 3.
+    dose = 0.35 * age - 0.3 * risk_score + rng.normal(scale=1.1, size=rows)
     outcome = (
         0.8
         + 1.75 * dose
@@ -613,8 +615,7 @@ def test_ipw_ate_requires_declared_assumptions_and_reports_overlap():
     assert result.diagnostics["estimator_family"] == "causal_ipw"
     assert result.diagnostics["method"] == "hajek_ipw"
     assert (
-        result.diagnostics["propensity_estimation_uncertainty"]
-        == "not_propagated"
+        result.diagnostics["propensity_estimation_uncertainty"] == "propagated"
     )
     assert result.diagnostics["positivity"]["status"] == "diagnosed_not_proven"
     assert result.diagnostics["effective_sample_size"]["treated"] > 2

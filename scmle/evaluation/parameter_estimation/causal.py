@@ -24,6 +24,7 @@ from scmle.evaluation.parameter_estimation.report import Fit
 from scmle.evaluation.parameter_estimation.weighting import aipw
 from scmle.evaluation.parameter_estimation.weighting import dispersion
 from scmle.evaluation.parameter_estimation.weighting import hajek
+from scmle.evaluation.parameter_estimation.weighting import Projection
 
 
 def balance(
@@ -214,6 +215,7 @@ def ipw(
         treatment,
         values,
         propensity,
+        (propensity_design, raw_propensity),
         clusters,
         policy.covariance,
     )
@@ -227,7 +229,7 @@ def ipw(
             if policy.covariance == "iid"
             else evidence["uncertainty_method"]
         ),
-        "propensity_estimation_uncertainty": "not_propagated",
+        "propensity_estimation_uncertainty": "propagated",
         "treatment_position": position,
         "treated_rows": treated_count,
         "control_rows": control_count,
@@ -241,7 +243,7 @@ def ipw(
         "effective_sample_size": evidence["effective_sample_size"],
         "treatment_means": evidence["treatment_means"],
         "influence_function": {
-            "method": "centered_ipw_influence_function",
+            "method": "centered_stacked_ipw_influence_function",
             "variance": variance,
             "variance_method": evidence["uncertainty_method"],
         },
@@ -299,7 +301,7 @@ def dr(
     fitted = nuisance(nuisance_design, treatment, values, policy)
     ate, variance, diagnostics = augment(
         fitted,
-        treatment,
+        (nuisance_design, treatment),
         values,
         policy,
         clusters,
@@ -321,7 +323,7 @@ def dr(
 
 def augment(
     fitted: Nuisance,
-    treatment: numpy.ndarray,
+    rows: tuple[numpy.ndarray, numpy.ndarray],
     values: numpy.ndarray,
     policy: Config,
     clusters: numpy.ndarray | None,
@@ -329,9 +331,16 @@ def augment(
 ) -> tuple[float, float, dict[str, Any]]:
     """Scores the augmented IPW estimate and records its evidence.
 
+    Without cross-fitting the nuisance models are fitted on the same rows,
+    so the influence adds the stacked corrections of `Projection` for the
+    logistic propensity and both least-squares outcome models. With
+    cross-fitting each row's nuisance is fitted on other folds and the
+    score is used as it is.
+
     Args:
         fitted: The nuisance predictions for every row.
-        treatment: 0/1 treatment of every row.
+        rows: The nuisance design (with intercept) and the 0/1 treatment
+            of every row.
         values: Outcome of every row.
         policy: Supplies the folds, propensity clip and covariance kind.
         clusters: Optional cluster labels for clustered uncertainty.
@@ -341,13 +350,23 @@ def augment(
         The ATE, its variance, and the diagnostics dictionary.  Errors from
         the variance calculation propagate.
     """
+    design, treatment = rows
     score = aipw(
         fitted.treated, fitted.control, treatment, values, fitted.propensity
     )
     ate = float(numpy.mean(score))
     influence = score - ate
+    stacked = policy.folds == 1
+    if stacked:
+        influence = influence + Projection.augmented(
+            design,
+            treatment,
+            values,
+            (fitted.raw, fitted.propensity, fitted.treated, fitted.control),
+        )
     variance, uncertainty = dispersion(influence, policy.covariance, clusters)
     position, treated_count, control_count = counts
+    propagated = "propagated" if stacked else "not_propagated"
     diagnostics = {
         "converged": True,
         "iterations": fitted.diagnostics["propensity_iterations"],
@@ -363,15 +382,19 @@ def augment(
             else uncertainty["method"]
         ),
         "cross_fitting": fitted.crossfitting,
-        "propensity_estimation_uncertainty": "not_propagated",
-        "outcome_model_uncertainty": "not_propagated",
+        "propensity_estimation_uncertainty": propagated,
+        "outcome_model_uncertainty": propagated,
         "treatment_position": position,
         "treated_rows": treated_count,
         "control_rows": control_count,
         **fitted.records(),
         "positivity": positivity(fitted.raw, fitted.propensity, policy.clip),
         "influence_function": {
-            "method": "centered_augmented_ipw_score",
+            "method": (
+                "centered_stacked_augmented_ipw_score"
+                if stacked
+                else "centered_augmented_ipw_score"
+            ),
             "variance": variance,
             "variance_method": uncertainty["method"],
         },

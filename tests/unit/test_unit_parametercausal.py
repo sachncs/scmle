@@ -5,6 +5,7 @@ import pytest
 from scipy import special
 from scipy import stats
 
+from benchmarks.evidence.calibration import effects
 from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation import causal
 from scmle.evaluation.parameter_estimation import config
@@ -93,11 +94,11 @@ def test_an_ipw_fit_is_the_hajek_estimate_at_the_fitted_propensity():
         matrix, y, 0, policy(), None
     )
     assert design.tolist() == causal.confound(matrix, 0).tolist()
-    propensity, ignored, ignored = crossfitting.propensities(
+    propensity, raw, ignored = crossfitting.propensities(
         design, matrix[:, 0], design, policy()
     )
     expected, expected_variance, ignored = weighting.hajek(
-        matrix[:, 0], y, propensity
+        matrix[:, 0], y, propensity, (design, raw)
     )
     assert ate.tolist() == pytest.approx([expected])
     assert variance.shape == (1, 1)
@@ -110,6 +111,7 @@ def test_an_ipw_fit_is_the_hajek_estimate_at_the_fitted_propensity():
     )
     assert diagnostics["treated_rows"] + diagnostics["control_rows"] == 400
     assert diagnostics["propensity_model"]["method"] == "logistic_mle"
+    assert diagnostics["propensity_estimation_uncertainty"] == "propagated"
     assert diagnostics["influence_function"]["variance"] == pytest.approx(
         expected_variance
     )
@@ -187,3 +189,166 @@ def test_a_propensity_estimator_reports_the_ate_with_normal_p_values():
         )
         assert fit.reference["method"] == method
         assert fit.reference["passed"] is True
+
+
+class TestProjection:
+    """The stacked corrections for the estimated nuisance models."""
+
+    # Size of the IPW Wald test of a true zero effect on the C3 calibration
+    # world (`effects.weigh`, 500 rows). At TRIALS = 800 the binomial
+    # standard error of a 0.05 rate is sqrt(0.05 * 0.95 / 800) = 0.0077, so
+    # the band is the nominal rate plus or minus three standard errors (a
+    # false alarm under 0.003); the known-score variance replaced here
+    # rejected at 0.005 (plan claim C3 R10), six standard errors below.
+    TRIALS = 800
+    LOW = 0.05 - 3 * (0.05 * 0.95 / 800) ** 0.5
+    HIGH = 0.05 + 3 * (0.05 * 0.95 / 800) ** 0.5
+    # Central difference step for the derivative of the mean score in the
+    # logistic coefficients: the score is smooth, so the error is of order
+    # STEP^2 (1e-8) times its third derivative, far below the 1e-5
+    # relative tolerance of the comparison.
+    STEP = 1e-4
+
+    def score(self, design, rows, means, beta):
+        """The mean Hajek score at fixed arm means and coefficients `beta`."""
+        t, y = rows
+        mt, mc = means
+        e = special.expit(design @ beta)
+        return numpy.mean(t / e * (y - mt) - (1 - t) / (1 - e) * (y - mc))
+
+    def test_the_propensity_correction_is_the_stacked_derivative(self):
+        matrix, y = world()
+        t = matrix[:, 0]
+        design = causal.confound(matrix, 0)
+        found = numpy.linalg.lstsq(
+            design, special.logit(numpy.clip(t, 0.25, 0.75)), rcond=None
+        )[0]
+        raw = special.expit(design @ found)
+        mt = numpy.sum(t / raw * y) / numpy.sum(t / raw)
+        mc = numpy.sum((1 - t) / (1 - raw) * y) / numpy.sum((1 - t) / (1 - raw))
+
+        derivative = numpy.array(
+            [
+                (
+                    self.score(
+                        design, (t, y), (mt, mc), found + self.STEP * unit
+                    )
+                    - self.score(
+                        design, (t, y), (mt, mc), found - self.STEP * unit
+                    )
+                )
+                / (2 * self.STEP)
+                for unit in numpy.eye(len(found))
+            ]
+        )
+        information = design.T @ ((raw * (1 - raw))[:, None] * design) / len(t)
+        expected = (design * (t - raw)[:, None]) @ numpy.linalg.solve(
+            information, derivative
+        )
+        slope = -t * (y - mt) / raw**2 - (1 - t) * (y - mc) / (1 - raw) ** 2
+        numpy.testing.assert_allclose(
+            weighting.Projection.propensity(design, t, raw, raw, slope),
+            expected,
+            rtol=1e-5,
+            atol=1e-9,
+        )
+
+    def test_a_clipped_row_adds_nothing(self):
+        design = numpy.ones((4, 1))
+        t = numpy.array([1.0, 0.0, 1.0, 0.0])
+        raw = numpy.array([0.5, 0.5, 0.5, 0.995])
+        clipped = numpy.minimum(raw, 0.99)
+        slope = numpy.array([0.0, 0.0, 0.0, 7.0])
+        assert weighting.Projection.propensity(
+            design, t, raw, clipped, slope
+        ) == pytest.approx(numpy.zeros(4))
+
+    def test_the_outcome_corrections_vanish_at_a_known_propensity(self):
+        # With e = 1/2 for everyone and arms of equal size, the slopes
+        # 1 - T / e and (1 - T) / (1 - e) - 1 average to zero, so the
+        # outcome models add nothing (double robustness).
+        design = numpy.column_stack([numpy.ones(4), [0.0, 1.0, 0.0, 1.0]])
+        t = numpy.array([1.0, 1.0, 0.0, 0.0])
+        e = numpy.full(4, 0.5)
+        residual = numpy.array([0.3, -0.3, 0.2, -0.2])
+        found = weighting.Projection.outcome(
+            design, t == 1.0, residual, 1.0 - t / e
+        )
+        assert found == pytest.approx(numpy.zeros(4))
+
+    def augmented(self, design, rows, gamma, treated, control):
+        """The mean AIPW score at propensity and outcome coefficients."""
+        t, y = rows
+        e = special.expit(design @ gamma)
+        m1 = design @ treated
+        m0 = design @ control
+        return numpy.mean(
+            m1 - m0 + t * (y - m1) / e - (1 - t) * (y - m0) / (1 - e)
+        )
+
+    def test_the_aipw_corrections_are_the_stacked_derivatives(self):
+        matrix, y = world()
+        t = matrix[:, 0]
+        design = causal.confound(matrix, 0)
+        arm = t == 1.0
+        gamma = numpy.array([0.1, 0.6])
+        treated = numpy.linalg.lstsq(design[arm], y[arm], rcond=None)[0]
+        control = numpy.linalg.lstsq(design[~arm], y[~arm], rcond=None)[0]
+        parts = [gamma, treated, control]
+        e = special.expit(design @ gamma)
+        residuals = {1: y - design @ treated, 2: y - design @ control}
+        scores = [
+            design * (t - e)[:, None],
+            design * (arm * residuals[1])[:, None],
+            design * (~arm * residuals[2])[:, None],
+        ]
+        hessians = [
+            design.T @ ((e * (1 - e))[:, None] * design) / len(t),
+            design.T @ (arm[:, None] * design) / len(t),
+            design.T @ (~arm[:, None] * design) / len(t),
+        ]
+        expected = numpy.zeros(len(t))
+        for block in range(3):
+            derivative = []
+            for unit in numpy.eye(len(parts[block])):
+                ahead = [
+                    p + self.STEP * unit * (k == block)
+                    for k, p in enumerate(parts)
+                ]
+                behind = [
+                    p - self.STEP * unit * (k == block)
+                    for k, p in enumerate(parts)
+                ]
+                derivative.append(
+                    (
+                        self.augmented(design, (t, y), *ahead)
+                        - self.augmented(design, (t, y), *behind)
+                    )
+                    / (2 * self.STEP)
+                )
+            expected += scores[block] @ numpy.linalg.solve(
+                hessians[block], numpy.asarray(derivative)
+            )
+        found = weighting.Projection.augmented(
+            design,
+            t,
+            y,
+            (e, e, design @ treated, design @ control),
+        )
+        numpy.testing.assert_allclose(found, expected, rtol=1e-5, atol=1e-9)
+
+    def test_an_aipw_fit_propagates_its_nuisance_models(self):
+        matrix, y = world()
+        ignored, ignored, diagnostics, ignored = causal.dr(
+            matrix, y, 0, policy("aipw_ate"), None
+        )
+        assert diagnostics["propensity_estimation_uncertainty"] == "propagated"
+        assert diagnostics["outcome_model_uncertainty"] == "propagated"
+
+    def test_the_ipw_test_holds_its_size_on_the_calibration_world(self):
+        rng = numpy.random.default_rng(20261226)
+        rejected = [
+            effects.weigh(rng, "ipw_ate", 0.0)["rejected"]
+            for ignored in range(self.TRIALS)
+        ]
+        assert self.LOW <= numpy.mean(rejected) <= self.HIGH

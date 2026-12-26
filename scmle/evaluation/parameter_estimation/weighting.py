@@ -2,6 +2,14 @@
 
 These pieces are shared by the causal estimators and their independent
 reference calculations.
+
+Estimated propensity. Treating the fitted propensity score as known
+overstates the IPW variance (Hirano, Imbens and Ridder 2003, Econometrica
+71(4); Lunceford and Davidian 2004, Statistics in Medicine 23(19)): on the
+C3 calibration world the known-score influence gave a standard error of
+0.135 against an empirical 0.095 and covered 0.997 (plan claim C3 R10).
+`Projection` adds the logistic fit's estimating equation to the stack, so
+the influence carries the correction ``A I^-1 S_i``.
 """
 
 import math
@@ -154,19 +162,155 @@ def tally(
     return variance, len(labels), cluster_sizes
 
 
+class Projection:
+    """Stacked M-estimation corrections for estimated nuisance models.
+
+    A target estimated from ``mean(psi_i(theta, gamma)) = 0`` with a
+    nuisance `gamma` solving its own ``mean(s_i(gamma)) = 0`` has the
+    influence ``psi_i + A B^-1 s_i``, with ``A = mean(d psi / d gamma)`` and
+    ``B = -mean(d s / d gamma)`` (Stefanski and Boos 2002, The American
+    Statistician 56(1), 29-38). For a logistic propensity model `s_i` is
+    ``X_i (T_i - e_i)`` and `B` the Fisher information; for a
+    least-squares outcome model on one arm `s_i` is ``X_i r_i`` on that
+    arm and `B` the arm's Gram matrix over all rows.
+    """
+
+    @classmethod
+    def propensity(
+        cls,
+        design: numpy.ndarray,
+        treatment: numpy.ndarray,
+        raw: numpy.ndarray,
+        clipped: numpy.ndarray,
+        slope: numpy.ndarray,
+    ) -> numpy.ndarray:
+        """The correction for a fitted logistic propensity score.
+
+        Args:
+            design: The propensity design, with intercept.
+            treatment: 0/1 treatment of every row.
+            raw: Unclipped fitted propensity of every row.
+            clipped: The clipped propensity the estimator used.
+            slope: Derivative of each row's score with respect to its
+                (clipped) propensity.
+
+        Returns:
+            ``A I^-1 S_i`` for every row. A clipped row's propensity does
+            not move with the coefficients, so it adds nothing to `A`.
+        """
+        rows = len(treatment)
+        live = clipped == raw
+        spread = raw * (1.0 - raw)
+        information = design.T @ (spread[:, None] * design) / rows
+        sensitivity = design.T @ (slope * spread * live) / rows
+        scores = design * (treatment - raw)[:, None]
+        correction: numpy.ndarray = scores @ numpy.linalg.solve(
+            information, sensitivity
+        )
+        return correction
+
+    @classmethod
+    def outcome(
+        cls,
+        design: numpy.ndarray,
+        arm: numpy.ndarray,
+        residuals: numpy.ndarray,
+        slope: numpy.ndarray,
+    ) -> numpy.ndarray:
+        """The correction for a least-squares outcome model of one arm.
+
+        Args:
+            design: The outcome design, with intercept.
+            arm: Mask of the rows the model was fitted on.
+            residuals: Outcome minus the arm model's prediction.
+            slope: Derivative of each row's score with respect to the arm
+                model's prediction at that row.
+
+        Returns:
+            ``A B^-1 X_i r_i 1[arm]`` for every row.
+        """
+        rows = len(arm)
+        gram = design.T @ (arm[:, None] * design) / rows
+        sensitivity = design.T @ slope / rows
+        scores = design * (arm * residuals)[:, None]
+        correction: numpy.ndarray = scores @ numpy.linalg.solve(
+            gram, sensitivity
+        )
+        return correction
+
+    @classmethod
+    def augmented(
+        cls,
+        design: numpy.ndarray,
+        treatment: numpy.ndarray,
+        values: numpy.ndarray,
+        nuisance: tuple[
+            numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray
+        ],
+    ) -> numpy.ndarray:
+        """Sums the corrections of the AIPW score's three nuisance fits.
+
+        The score ``m1 - m0 + T (y - m1) / e - (1 - T) (y - m0) / (1 - e)``
+        moves with `e` by ``-T (y - m1) / e^2 - (1 - T) (y - m0) /
+        (1 - e)^2``, with `m1` by ``1 - T / e`` and with `m0` by
+        ``(1 - T) / (1 - e) - 1``; each slope has mean near zero when the
+        other model is right (double robustness), so the corrections are
+        small unless a model is misspecified.
+
+        Args:
+            design: The nuisance design, with intercept, shared by the
+                three models.
+            treatment: 0/1 treatment of every row.
+            values: Outcome of every row.
+            nuisance: The unclipped and clipped propensity and the treated
+                and control outcome predictions, all fitted on every row.
+
+        Returns:
+            The propensity, treated-outcome and control-outcome corrections
+            added together, one per row.
+        """
+        raw, propensity, treated_fit, control_fit = nuisance
+        treated = treatment == 1.0
+        treated_residual = values - treated_fit
+        control_residual = values - control_fit
+        slope = (
+            -treatment * treated_residual / propensity**2
+            - (1.0 - treatment) * control_residual / (1.0 - propensity) ** 2
+        )
+        total: numpy.ndarray = (
+            cls.propensity(design, treatment, raw, propensity, slope)
+            + cls.outcome(
+                design, treated, treated_residual, 1.0 - treatment / propensity
+            )
+            + cls.outcome(
+                design,
+                ~treated,
+                control_residual,
+                (1.0 - treatment) / (1.0 - propensity) - 1.0,
+            )
+        )
+        return total
+
+
 def hajek(
     treatment: numpy.ndarray,
     values: numpy.ndarray,
     propensity: numpy.ndarray,
+    model: tuple[numpy.ndarray, numpy.ndarray],
     clusters: numpy.ndarray | None = None,
     covariance: CovarianceKind = "iid",
 ) -> tuple[float, float, dict[str, Any]]:
-    """Computes normalized IPW means and an influence-function variance.
+    """Computes normalized IPW means and a stacked influence variance.
+
+    The influence adds `Projection.propensity` to the Hajek influence, so
+    the estimated propensity's uncertainty is propagated.
 
     Args:
         treatment: 0/1 treatment of every row.
         values: Outcome of every row.
         propensity: Clipped propensity score of every row.
+        model: The logistic propensity design (with intercept) and the
+            unclipped fitted propensity of every row.
         clusters: Cluster label of every row, for clustered uncertainty.
         covariance: ``iid`` or ``clustered`` uncertainty.
 
@@ -193,8 +337,15 @@ def hajek(
     control_mean = float(
         numpy.sum(control_weights * values) / control_denominator
     )
-    influence = treated_weights * (values - treated_mean) - control_weights * (
-        values - control_mean
+    design, raw = model
+    slope = (
+        -treatment * (values - treated_mean) / propensity**2
+        - (1.0 - treatment) * (values - control_mean) / (1.0 - propensity) ** 2
+    )
+    influence = (
+        treated_weights * (values - treated_mean)
+        - control_weights * (values - control_mean)
+        + Projection.propensity(design, treatment, raw, propensity, slope)
     )
     variance, uncertainty = dispersion(influence, covariance, clusters)
     effective_sample_size = {
