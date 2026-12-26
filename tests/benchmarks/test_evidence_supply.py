@@ -292,6 +292,47 @@ def test_a_live_check_that_cannot_run_fails_and_says_why():
     assert found["detail"].startswith("gate refused the report")
 
 
+class Unreachable(Shell):
+    """A fake shell whose pip-audit cannot run, so it writes no report."""
+
+    def __init__(self, stderr):
+        super().__init__()
+        self.stderr = stderr
+
+    def __call__(self, command):
+        if "pip-audit" in command:
+            self.calls.append(command)
+            raise subprocess.CalledProcessError(2, command, stderr=self.stderr)
+        return super().__call__(command)
+
+
+class TestAuditWithoutReport:
+    """pip-audit that writes no report fails the check with its stderr."""
+
+    def test_the_detail_quotes_pip_audit_rather_than_a_missing_file(self):
+        said = "ConnectionError: could not reach pypi.org\n"
+        found = supply.attempt(lambda: supply.audited(Unreachable(said)))
+        assert found == {
+            "ok": False,
+            "detail": "could not check: pip-audit wrote no report (exit 2): "
+            "ConnectionError: could not reach pypi.org",
+        }
+
+    def test_a_long_stderr_keeps_its_last_line(self):
+        said = "Traceback\n" + "x" * 1000 + "\nOSError: no route to host"
+        detail = supply.attempt(lambda: supply.audited(Unreachable(said)))[
+            "detail"
+        ]
+        assert detail.endswith("OSError: no route to host")
+        assert len(detail) <= 300
+
+    def test_silence_still_names_the_exit(self):
+        found = supply.attempt(lambda: supply.audited(Unreachable("")))
+        assert found["detail"] == (
+            "could not check: pip-audit wrote no report (exit 2): no stderr"
+        )
+
+
 def test_the_origin_remote_names_the_repository():
     for url in (
         "https://github.com/o/r.git",
@@ -417,11 +458,14 @@ def test_the_deserialisation_clause_measures_the_real_package():
     assert supply.Deserialisation().judge(record)[1] == "pass"
 
 
-def table(split, found, error=""):
+def table(split, found, error="", diagnostics=None):
     return {
         "table": f"t-{split}",
         "split": split,
         "error": error,
+        "diagnostics": (
+            {supply.ADVERSARY: "ran"} if diagnostics is None else diagnostics
+        ),
         "leaks": {
             k: sum(f["count"] for f in found if f["kind"] == k)
             for k in leaks.LEAKS
@@ -473,6 +517,113 @@ def test_a_crashed_validation_run_is_never_a_clean_scan():
         ),
         "fail",
     )
+
+
+class TestUnscannedDiagnostics:
+    """A clean scan of a run whose row diagnostics did not finish proves
+    nothing, so it is never read as clean."""
+
+    def test_a_skipped_adversarial_validation_is_not_measured(self):
+        skipped = {supply.ADVERSARY: "skipped: needs about 0.28 s"}
+        record = {"tables": [table("validation", [], diagnostics=skipped)]}
+        assert supply.Artifacts().judge(record) == (
+            (
+                "1 validation runs scanned: 0 row, 0 category, 0 secret "
+                "leaks; 1 runs left diagnostics unscanned: t-validation: "
+                "adversarial_validation (skipped: needs about 0.28 s)"
+            ),
+            "not measured",
+        )
+
+    def test_unavailable_adversarial_validation_did_not_run(self):
+        listed = {supply.ADVERSARY: "unavailable: no reference rows"}
+        record = {"tables": [table("validation", [], diagnostics=listed)]}
+        assert supply.Artifacts().judge(record)[1] == "not measured"
+
+    def test_every_row_diagnostic_must_finish(self):
+        for status in ("skipped: deadline", "error: ValueError", "missing"):
+            listed = {supply.ADVERSARY: "ran", "robustness": status}
+            record = {"tables": [table("validation", [], diagnostics=listed)]}
+            text, verdict = supply.Artifacts().judge(record)
+            assert verdict == "not measured"
+            assert f"robustness ({status})" in text
+
+    def test_a_diagnostic_that_does_not_apply_finished(self):
+        listed = {
+            supply.ADVERSARY: "ran",
+            "fairness": "unavailable: no sensitive columns",
+        }
+        record = {"tables": [table("validation", [], diagnostics=listed)]}
+        assert (
+            supply.Artifacts()
+            .judge(record)[0]
+            .endswith("values planted by the builder")
+        )
+
+    def test_a_record_that_lists_no_diagnostics_is_not_measured(self):
+        record = {"tables": [table("validation", [], diagnostics={})]}
+        text, verdict = supply.Artifacts().judge(record)
+        assert verdict == "not measured"
+        assert "adversarial_validation (missing)" in text
+
+    def test_a_development_run_does_not_decide(self):
+        skipped = {supply.ADVERSARY: "skipped: deadline"}
+        record = {
+            "tables": [
+                table("validation", []),
+                table("development", [], diagnostics=skipped),
+            ]
+        }
+        assert supply.Artifacts().judge(record)[1] == "not measured"
+        assert "unscanned" not in supply.Artifacts().judge(record)[0]
+
+    def test_a_leak_fails_however_little_ran(self):
+        leak = {"path": "run/a.json", "kind": "row", "count": 1}
+        skipped = {supply.ADVERSARY: "skipped: deadline"}
+        record = {"tables": [table("validation", [leak], diagnostics=skipped)]}
+        assert supply.Artifacts().judge(record)[1] == "fail"
+
+
+class TestDiagnosed:
+    """Each row diagnostic's report is read from the run folder."""
+
+    def write(self, store, name, body):
+        folder = store / "run_20261226_001" / "diagnostics"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{name}.json").write_text(json.dumps(body), "utf-8")
+
+    def test_each_report_says_how_far_its_diagnostic_got(self, tmp_path):
+        self.write(tmp_path, supply.ADVERSARY, {"available": True, "auc": 0.5})
+        self.write(
+            tmp_path,
+            "robustness",
+            {"available": False, "skipped": True, "reason": "deadline"},
+        )
+        self.write(
+            tmp_path,
+            "slice_performance",
+            {"error": "ValueError: [message withheld: it may quote data]"},
+        )
+        self.write(
+            tmp_path,
+            "fairness",
+            {"available": False, "reason": "no sensitive columns"},
+        )
+        found = supply.Artifacts().diagnosed(tmp_path, supply.TASKS["binary"])
+        assert found[supply.ADVERSARY] == "ran"
+        assert found["robustness"] == "skipped: deadline"
+        assert found["slice_performance"] == "error: ValueError"
+        assert found["fairness"] == "unavailable: no sensitive columns"
+        assert found["permutation_importance"] == "missing"
+        assert "residuals" not in found
+
+    def test_the_regression_lineup_is_the_one_read(self, tmp_path):
+        found = supply.Artifacts().diagnosed(
+            tmp_path, supply.TASKS["regression"]
+        )
+        assert "residuals" in found
+        assert "threshold_analysis" not in found
+        assert set(found.values()) == {"missing"}
 
 
 def test_a_refused_budget_is_retried_once_at_the_named_budget(monkeypatch):
@@ -611,6 +762,9 @@ def test_every_corpus_task_runs_and_adversarial_validation_quotes_no_cell(
         made = supply.table(f"{kind}-0", kind)
         store = tmp_path / kind
         assert supply.train(made["frame"], store, made["key"], task) == ""
+        # a skipped diagnostic writes no cell, so a clean scan of it is empty
+        ran = supply.Artifacts().diagnosed(store, task)
+        assert ran[supply.ADVERSARY] == "ran", ran
         report = leaks.scan(
             store, leaks.probes(made["frame"], {}, made["secrets"])
         )

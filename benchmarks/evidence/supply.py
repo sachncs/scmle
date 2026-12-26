@@ -20,9 +20,12 @@ Pre-registered in docs/preregistration/c9.md. Measured here:
   `development` (reported); the validation tables are sealed by digest.
   Fail on any validation leak. A validation run that crashed wrote less
   than a real run does, so any crash makes the clause `not measured`
-  whatever the scan found. A clean result is `not measured`, never
-  `pass`: the pre-registration asks for values planted by someone other
-  than the builder, and these are planted by this module.
+  whatever the scan found. So does a validation run in which a diagnostic
+  that sees rows was skipped for time, failed or wrote nothing, or in which
+  adversarial validation did not run to a result: the scan cannot find a
+  leak in a report that was never written. A clean result is `not
+  measured`, never `pass`: the pre-registration asks for values planted by
+  someone other than the builder, and these are planted by this module.
 * `release`, "SLSA provenance, signed releases, tag protection, no known
   high vulnerability": `.github/workflows/release.yml` is read for SLSA
   provenance from `slsa-github-generator` (at a full release tag, the one
@@ -33,7 +36,8 @@ Pre-registered in docs/preregistration/c9.md. Measured here:
   rulesets must protect release tags from deletion and update, and
   `pip-audit` over the locked dependencies, judged by
   `scmle.deploy.vuln_gate` (fail closed: pip-audit gives no severity, so
-  any finding blocks), must find nothing. Pass when every check passes.
+  any finding blocks), must find nothing; when pip-audit writes no report,
+  the check fails with pip-audit's stderr. Pass when every check passes.
 
     python -m benchmarks.evidence.supply --write
     python -m benchmarks.evidence.supply --check
@@ -49,6 +53,7 @@ import fnmatch
 import hashlib
 import itertools
 import json
+import logging
 import math
 import os
 import pathlib
@@ -67,6 +72,8 @@ from scmle.contracts import errors
 from scmle.deploy import vuln_gate
 from scmle.security import deserialisation
 from scmle.security import leaks
+
+logger = logging.getLogger(__name__)
 
 PATH = pathlib.Path(__file__).with_suffix(".json")
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -122,6 +129,16 @@ SYLLABLES = (
 )  # fmt: skip
 REGIONS = ("north", "south", "east", "west")
 COLOURS = ("red", "green", "blue")
+# Characters of pip-audit's stderr kept when it wrote no report. A stored
+# check detail is cut to 300 characters (`attempt`); "could not check:
+# pip-audit wrote no report (exit N): " takes at most 55 of them (a
+# three-digit exit code), so the last 240 characters of stderr, where
+# pip-audit prints its final error line, fit.
+STDERR = 240
+# The diagnostic whose failure once quoted raw cells into the run folder
+# (plan/claims/c9.md, cause 1); a table counts as scanned only when it ran
+# to a result, not just to a written report.
+ADVERSARY = "adversarial_validation"
 Shell = Callable[[list[str]], str]
 
 
@@ -547,6 +564,7 @@ class Artifacts(Clause):
                         "table": name,
                         "split": split,
                         "error": error,
+                        "diagnostics": self.diagnosed(store, TASKS[kind]),
                         "files": report.files,
                         "probes": report.probes,
                         "unsearchable": report.unsearchable,
@@ -557,6 +575,71 @@ class Artifacts(Clause):
                 )
         return {"seal": sealed.hexdigest(), "tables": records}
 
+    def diagnosed(self, store: pathlib.Path, task: str) -> dict[str, str]:
+        """How far each diagnostic that sees rows got in a run.
+
+        Every diagnostic the run schedules for its task predicts on, or
+        resamples, the evaluation rows (`suite.lineup`), so each one's
+        report is a place a raw cell could be written. A report that was
+        skipped for time, failed, or was never written holds nothing for
+        the scan to find, so the scan did not cover that diagnostic.
+
+        Args:
+            store: The run store the table's run wrote to.
+            task: The task the run declared, a value of `TASKS`.
+
+        Returns:
+            Diagnostic name to `ran`, `unavailable: <reason>` (it finished
+            and said it does not apply), `skipped: <reason>`, `error:
+            <type>` or `missing`.
+        """
+        from scmle.contracts import tasks
+        from scmle.pipeline import suite
+
+        names = {d.name for d in suite.lineup() if tasks.Task(task) in d.tasks}
+        found = {}
+        for name in sorted(names | {ADVERSARY}):
+            written = sorted(store.rglob(f"diagnostics/{name}.json"))
+            if not written:
+                found[name] = "missing"
+                continue
+            body = json.loads(written[-1].read_text(encoding="utf-8"))
+            if body.get("skipped") is True:
+                found[name] = f"skipped: {body.get('reason', '')}"
+            elif "error" in body:
+                found[name] = f"error: {str(body['error']).split(':')[0]}"
+            elif body.get("available") is False:
+                found[name] = f"unavailable: {body.get('reason', '')}"
+            else:
+                found[name] = "ran"
+        return found
+
+    def unscanned(self, table: dict[str, Any]) -> list[str]:
+        """The diagnostics a table's scan did not cover.
+
+        A diagnostic is covered once it finished: `ran`, or `unavailable`
+        after deciding it does not apply. Adversarial validation must have
+        `ran`, since its failure is the one that leaked (`ADVERSARY`). A
+        record with no diagnostics proves none of them ran.
+
+        Args:
+            table: One stored table record.
+
+        Returns:
+            `name (status)` for each uncovered diagnostic, sorted;
+            adversarial validation counts as `missing` when the record
+            does not list it.
+        """
+        listed: dict[str, str] = table.get("diagnostics") or {}
+        if ADVERSARY not in listed:
+            listed = {**listed, ADVERSARY: "missing"}
+        return [
+            f"{name} ({status})"
+            for name, status in sorted(listed.items())
+            if status != "ran"
+            and (name == ADVERSARY or not status.startswith("unavailable"))
+        ]
+
     def judge(self, record: dict[str, Any]) -> tuple[str, str]:
         """Counts validation leaks by kind and the files that hold them.
 
@@ -565,7 +648,9 @@ class Artifacts(Clause):
 
         Returns:
             The text and verdict: `fail` on any validation leak, else `not
-            measured` (the planted values are the builder's own).
+            measured` (the planted values are the builder's own, and a run
+            that crashed or whose row-reading diagnostics did not all
+            finish was not fully scanned).
         """
         chosen = [t for t in record["tables"] if t["split"] == VALIDATION]
         totals: collections.Counter[str] = collections.Counter()
@@ -583,9 +668,24 @@ class Artifacts(Clause):
         crashed = [f"{t['table']}: {t['error']}" for t in chosen if t["error"]]
         if crashed:
             text += f"; {len(crashed)} runs crashed: {'; '.join(crashed)}"
+        partial = [
+            f"{t['table']}: {', '.join(gaps)}"
+            for t in chosen
+            if (gaps := self.unscanned(t))
+        ]
+        if partial:
+            text += (
+                f"; {len(partial)} runs left diagnostics unscanned: "
+                + "; ".join(partial)
+            )
         if sum(totals.values()):
             return text, "fail"
-        if crashed:
+        if crashed or partial:
+            logger.info(
+                "artifacts not measured: %d crashed, %d partly scanned",
+                len(crashed),
+                len(partial),
+            )
             return text, "not measured"
         return text + "; values planted by the builder", "not measured"
 
@@ -962,8 +1062,7 @@ def audited(run: Shell) -> dict[str, Any]:
                 str(locked),
             ]
         )
-        with contextlib.suppress(subprocess.CalledProcessError):
-            # pip-audit exits 1 on a finding; the gate reads the report
+        try:
             run(
                 [
                     "uv",
@@ -979,6 +1078,17 @@ def audited(run: Shell) -> dict[str, Any]:
                     str(found),
                 ]
             )
+        except subprocess.CalledProcessError as error:
+            # pip-audit exits 1 on a finding and writes the report the gate
+            # reads; with no report it could not run, and its stderr says why
+            if not found.exists():
+                said = (error.stderr or "").strip()[-STDERR:]
+                raise subprocess.CalledProcessError(
+                    error.returncode,
+                    error.cmd,
+                    stderr=f"pip-audit wrote no report (exit "
+                    f"{error.returncode}): {said or 'no stderr'}",
+                ) from error
         report = json.loads(found.read_text(encoding="utf-8"))
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
     verdict = vuln_gate.evaluate(report, policy)
