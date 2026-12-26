@@ -44,12 +44,40 @@ number per batch (the batch mean, in ``[0, 1]``) as the observation, which is
 valid whenever the batch means are conditionally mean-bounded given the past.
 Per-case streams are supported by passing one value per call.
 
+Filtration and horizon. Every monitor here is fed once per matured batch,
+in the order the deployment ledger records the batches, and every start time
+(a monitor opened at batch ``s``, a `Mixture` restart every ``stride``
+observations after it) is fixed by the ledger before the batch it starts
+with is seen. So all monitors are adapted to one global filtration
+``F_t = sigma(ledger rows through batch t)``, the same filtration the
+promotion decisions are taken in, and each monitor's capital is a
+nonnegative supermartingale with respect to it; a decision taken at any
+ledger stopping time therefore sees a valid e-value, which is what stopped
+e-BH (Wang, Dandapanthula and Ramdas, cited in risk 4.2 of
+plan/research/related_work.md) shows a local filtration cannot guarantee.
+The error scope of a drift alarm is stated, not left implicit: each monitor
+controls its own false-alarm probability, ``P(any false alarm of this
+monitor, over all time) <= alpha``, which Ville's inequality gives for every
+horizon, finite or not. No lifetime FDR or FWER over all drift
+alarms of a deployment is claimed: Dandapanthula and Ramdas show that
+perpetual multi-stream monitors with finite average run length have
+worst-case FDR and FWER equal to one (risk 4.5 and critic note C.4 of the
+same file), so a family-wise drift claim needs the number of monitors and
+their horizon declared in advance. These monitors do not take or enforce
+such a horizon, and the governance loop does not declare one, so no
+family-wise drift claim is made.
+
+Promotion uses `Sequence`, an alpha-spending stream with its own declared
+horizon, so the lifetime probability of any false promotion is at most its
+``alpha`` and is not loosened by earlier promotions.
+
 Not covered: observations that are not bounded, or whose conditional mean
 drifts under the null (a null that is a composite of moving means).
 """
 
 from collections.abc import Mapping
 from fractions import Fraction
+import logging
 import math
 from typing import Any
 
@@ -57,6 +85,8 @@ import numpy
 
 from scmle.assurance.ledger import online_fdr
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 GREATER = "greater"
 LESS = "less"
@@ -691,30 +721,44 @@ class Comparison:
 
 
 class Sequence:
-    """E-LOND across challengers, decided in registration order.
+    """Alpha-spending across challengers, decided in registration order.
 
-    e-LOND controls the false-discovery rate over the sequence under arbitrary
-    dependence if every true null has an e-value with ``E[e] <= 1`` and the
-    hypotheses are indexed in advance. A challenger is registered before it is
-    scored; decisions are taken in registration order (a later challenger waits
-    for the earlier ones), so the order never depends on the evidence.
+    Challenger ``j`` gets the level ``alpha * gamma_j``, fixed before it is
+    scored and independent of every earlier decision, and is promoted when
+    its final e-value is at least ``1 / (alpha gamma_j)``. By Markov's
+    inequality and the union bound the probability of any false promotion
+    over the stream's lifetime is at most ``alpha`` under arbitrary
+    dependence, provided every challenger that is no better has an e-value
+    with ``E[e] <= 1``. Unlike e-LOND, a promotion never raises a later
+    level, so true promotions cannot loosen the family-wise guarantee
+    (risk 4.1 of plan/research/related_work.md). ``gamma`` is derived from the
+    declared horizon (``gamma_j = 1 / H``; see `online_fdr.Discount`); a
+    challenger past it is refused with a logged "budget exhausted". A
+    challenger is registered before it is scored and decisions are taken in
+    registration order, so the order never depends on the evidence.
 
     Attributes:
-        config: The online-FDR rule configuration.
-        rule: The e-LOND rule.
+        config: The online rule configuration (`alpha-spending`).
+        rule: The alpha-spending rule.
         state: The rule's current state.
         names: Registered challengers, in registration order.
         decisions: The step taken for each decided challenger.
     """
 
-    def __init__(self, alpha: Fraction | float | str) -> None:
-        """Creates the sequence at FDR level `alpha`.
+    def __init__(
+        self, alpha: Fraction | float | str, horizon: int | None = None
+    ) -> None:
+        """Creates the sequence at family-wise level `alpha`.
 
         Args:
-            alpha: The false-discovery rate level.
+            alpha: The probability of any false promotion.
+            horizon: Declared number of challengers, or None for the
+                open-ended ``gamma_j = 1 / (j (j + 1))``.
         """
         config = online_fdr.Settings(
-            rule=online_fdr.ELOND, alpha=Fraction(alpha).limit_denominator()
+            rule=online_fdr.SPENDING,
+            alpha=Fraction(alpha).limit_denominator(),
+            horizon=horizon,
         )
         self.config = config
         self.rule = config.build()
@@ -749,7 +793,8 @@ class Sequence:
             e_value: Its final e-value.
 
         Returns:
-            The rule's step, which carries the decision.
+            The rule's step, which carries the decision; a challenger past
+            the horizon is marked `exhausted` and the refusal is logged.
 
         Raises:
             ValueError: If `name` is unregistered, decided, or not next.
@@ -766,9 +811,14 @@ class Sequence:
         step = self.rule.step(self.state, online_fdr.Evidence(e=e_value))
         self.state = step.state
         self.decisions[name] = step
+        if step.exhausted:
+            logger.warning(
+                "challenger %r refused: the promotion budget is exhausted",
+                name,
+            )
         return step
 
     @property
     def wealth(self) -> Fraction:
-        """The remaining alpha-wealth of the rule."""
-        return self.rule.wealth(self.state)
+        """The promotion level not yet assigned to a challenger."""
+        return self.rule.remaining(self.state)
