@@ -6,7 +6,8 @@ same rows, so a value below 1 means the model forecasts better than no change.
 
 That is not the usual MASE, which divides by the in-sample error of the naive
 forecast on the training history (`scmle.evaluation.proper_scores.mase`) and
-is the only one comparable with published values. The same-rows score is
+is the only one comparable with published M4 MASE values (with `season`
+set to the M4 frequency of the series). The same-rows score is
 kept under the explicit kind `mase_same_rows`; `mase` stays an alias of it so
 stored runs read the same. `mase_insample` takes the training-history scale
 from `Metric.scale`.

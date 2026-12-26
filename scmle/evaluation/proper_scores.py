@@ -6,14 +6,23 @@ interval score of a central `1 - a` interval and the weighted interval score
 reward narrow intervals that still contain the outcome. `crps`
 is twice the mean pinball loss over an equally spaced level grid, the usual
 quantile-grid approximation of the continuous ranked probability score.
-Propriety of the CRPS is quoted from Gneiting and Raftery (2007) from memory
-and not re-verified here; the tests check the closed forms instead.
+Gneiting and Raftery (2007, read) show that the CRPS is proper, and strictly
+proper for distributions with a finite first moment (Section 4.2); that the
+pinball loss is proper for its quantile (Theorem 6, eq. 41); and that a sum of
+such losses over several levels is proper for those quantiles (Corollary 1),
+which covers the grid score here. `winkler` is their interval score (eq. 43).
+The identity CRPS = 2 times the integral of the pinball loss over levels is
+not stated there (it is attributed to Laio and Tamea 2007, not read); the
+tests check it in closed form.
 
 `mase` is the usual definition: the forecast's mean absolute error divided
 by the in-sample mean absolute error of the seasonal naive forecast on the
 training history, per series. `scmle.evaluation.forecast.mase` divides by the
 no-change error on the same evaluation rows instead; the two differ, and only
-this one is comparable with published values.
+this one matches the M4 MASE (organisers' evaluation code, read; the M4 paper
+itself was not retrieved), provided `season` is the M4 frequency of the series
+(12 monthly, 4 quarterly, 24 hourly, 1 otherwise). It is not the M5 measure,
+which is the RMSSE.
 """
 
 from collections.abc import Sequence

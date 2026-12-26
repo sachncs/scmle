@@ -9,12 +9,17 @@ event plays the role of the event), or by the marginal curve when the charter
 declares censoring independent of covariates. Every weight is floored and the
 number of floored weights is returned, never hidden.
 
-`uno` is the IPCW concordance of Uno et al. (2011),
-truncated at a horizon `tau` that the charter must fix: statistics cannot
-choose it. The estimator's form here is written from memory of that paper and
-is checked by simulation and against the Harrell index when nothing is
-censored, not against a reference implementation; it has not been compared
-with scikit-survival.
+`uno` is the IPCW concordance of Uno et al. (2011, eq. 2.4, read): over
+pairs with an observed event of `i`, `T_i < T_j` and `T_i < tau`, weighted by
+`Ghat(T_i)^-2` with `Ghat` the Kaplan-Meier curve of the censoring times.
+`tau` must have `G(tau) > 0` and must be fixed in the charter: statistics
+cannot choose it. Three departures from the paper are this module's own: tied
+risks count 1/2 (Uno counts them 0 in the numerator); with
+covariate-dependent censoring the pair weight is
+`1/(G(T_i given x_i) G(T_i given x_j))`, while Uno assumes censoring
+independent of covariates; and `G` is floored. The estimator is checked by
+simulation and against the Harrell index when nothing is censored, not
+against survC1 or scikit-survival.
 """
 
 from collections.abc import Callable
@@ -133,7 +138,8 @@ def uno(
     Pairs `(i, j)` with an observed event of `i` before `tau` and
     `T_i < T_j` are comparable. Row `j` must still be uncensored at `T_i`,
     so the pair weight is `1 / (G(T_i | x_i) G(T_i | x_j))`; with a marginal
-    curve that is Uno's `G(T_i)^-2`.
+    curve and no floored weights it is Uno's `G(T_i)^-2`. Tied risks count
+    1/2, unlike Uno's eq. 2.4, which counts them 0 in the numerator.
 
     Args:
         duration: Observed times.

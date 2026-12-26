@@ -3,10 +3,14 @@
 Two boosted models learn a low and a high conditional quantile of the target.
 Their gap already adapts to the row (wide where outcomes vary, narrow where
 they do not). Out-of-fold rows then measure how far the true value falls
-outside that band, and the finite-sample quantile of those misses widens (or
-tightens) the band so a new exchangeable row lands inside it with at least the
-requested probability. Compare `conformal.Calibrator`, whose margin is the same
-width everywhere.
+outside that band, and the `ceil((n+1) * coverage)`-th smallest miss widens
+(or tightens) the band (Romano, Patterson and Candes 2019, eqs. 9-11, read).
+Their coverage guarantee (Theorem 1) needs the quantile models to be fit on
+rows disjoint from the calibration rows. Here the misses come from fold
+models and the band from models refit on all rows, so that theorem does not
+apply and coverage of at least the requested level is an empirical claim,
+checked by `benchmarks.qualification.uncertainty_certify.gate_g3`. Compare
+`conformal.Calibrator`, whose margin is the same width everywhere.
 """
 
 from collections.abc import Sequence
