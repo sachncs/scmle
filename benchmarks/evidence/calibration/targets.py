@@ -15,7 +15,12 @@ failure as the report's `error`):
   the predictor cuts its own score at the same points.
 * ranking: queries of `DOCUMENTS` documents, relevance 0, 1 or 2 cut from
   `signal` plus Gaussian noise at `GRADES`; the product is given the
-  queries as groups, so it resamples whole queries.
+  queries as groups, so it resamples whole queries. Most relevant
+  documents are ranked first there, so MRR sits at its bound of 1 in most
+  trials and `resampling.edge` gives its conservative exact interval: that
+  check promises only a bound. MRR is also measured on a sparse world, the
+  same draw cut at `SPARSE`, where the top document is often irrelevant and
+  the bootstrap itself is calibrated.
 * uplift: a randomized treatment of chance one half, a binary outcome with
   logit `signal + treated * EFFECT * x0`; the predictor's uplift is its
   score.
@@ -75,6 +80,14 @@ DOCUMENTS = 2 * ranking.CUTOFF
 # highly relevant, so nearly every query has a relevant document to
 # rank.
 GRADES = numpy.array([-0.5, 1.5])
+# Relevance cut points of the sparse ranking world: 1.034 and 1.649 latent
+# standard deviations (sd sqrt(2.2 + 1) = 1.789), so about 15 percent of
+# documents are relevant and 5 percent highly relevant. A query of
+# `DOCUMENTS` then has no relevant document with chance 0.85^20 = 0.04 (MRR
+# skips it), its true MRR is about 0.82 (0.8168 on 100,000 rows) and a
+# 300-row sample sits at MRR 1 in about 1 percent of trials (5 of 400), so
+# the bound interval of `resampling.edge` hardly enters the coverage.
+SPARSE = numpy.array([1.85, 2.95])
 # The uplift slope on x0: a treatment effect of about 0.1 on the chance
 # scale per unit of x0, zero on average, so the predictor's ranking (its
 # score loads x0 at 0.6) carries some but not all of it.
@@ -191,11 +204,22 @@ def grade(
     values: numpy.ndarray,  # noqa: ARG001 -- every draw of `DRAWS` takes it
     signal: numpy.ndarray,
     rng: numpy.random.Generator,
+    cuts: numpy.ndarray = GRADES,
 ) -> tuple[dict[str, Any], numpy.ndarray]:
-    """Queries of `DOCUMENTS` documents and their relevance grades."""
+    """Queries of `DOCUMENTS` documents and their relevance grades.
+
+    Args:
+        values: The features; not read.
+        signal: The world's signal of each row.
+        rng: Source of randomness.
+        cuts: The relevance cut points, `GRADES` or `SPARSE`.
+
+    Returns:
+        The query column and the relevance grades.
+    """
     latent = signal + rng.standard_normal(len(signal))
     queries = numpy.arange(len(signal)) // DOCUMENTS
-    return {QUERY: queries}, numpy.searchsorted(GRADES, latent)
+    return {QUERY: queries}, numpy.searchsorted(cuts, latent)
 
 
 def treat(
@@ -267,7 +291,10 @@ DRAWS: dict[
 
 
 def simulate(
-    task: tasks.Task, rng: numpy.random.Generator, rows: int
+    task: tasks.Task,
+    rng: numpy.random.Generator,
+    rows: int,
+    cuts: numpy.ndarray = GRADES,
 ) -> tuple[pandas.DataFrame, pandas.Series]:
     """Draws rows of a task's world.
 
@@ -275,6 +302,8 @@ def simulate(
         task: One of `TASKS`.
         rng: Source of randomness.
         rows: Rows to draw; for ranking, a multiple of `DOCUMENTS`.
+        cuts: The ranking world's relevance cut points (`GRADES` or
+            `SPARSE`); not read for other tasks.
 
     Returns:
         The features (with the role columns the task's scorers read) and
@@ -282,7 +311,10 @@ def simulate(
     """
     values = rng.standard_normal((rows, coverage.FEATURES))
     signal = values @ numpy.linspace(1.0, 0.2, coverage.FEATURES)
-    roles, target = DRAWS[task](values, signal, rng)
+    if task is tasks.Task.RANKING:
+        roles, target = grade(values, signal, rng, cuts)
+    else:
+        roles, target = DRAWS[task](values, signal, rng)
     found = resampling.frame(values)
     for name, column in roles.items():
         found[name] = column
@@ -313,18 +345,28 @@ def unit(task: tasks.Task) -> str:
     return "blocks" if task is tasks.Task.FORECAST else "rows"
 
 
-def truth(task: tasks.Task, metric: Any, rng: numpy.random.Generator) -> float:
+def truth(
+    task: tasks.Task,
+    metric: Any,
+    rng: numpy.random.Generator,
+    cuts: numpy.ndarray = GRADES,
+) -> float:
     """The predictor's metric, the mean over `CHUNKS` fresh draws."""
     model = Predictor(task)
     found = []
     for ignored in range(CHUNKS):
-        fresh, target = simulate(task, rng, concordance.MAX_CONCORDANCE_ROWS)
+        fresh, target = simulate(
+            task, rng, concordance.MAX_CONCORDANCE_ROWS, cuts
+        )
         found.append(float(metric.score(model, fresh, target, None)))
     return float(numpy.mean(found))
 
 
 def measure(
-    rng: numpy.random.Generator, task: tasks.Task, name: str
+    rng: numpy.random.Generator,
+    task: tasks.Task,
+    name: str,
+    cuts: numpy.ndarray = GRADES,
 ) -> dict[str, Any]:
     """The bootstrap interval of a task's metric, as the suite runs it.
 
@@ -332,6 +374,8 @@ def measure(
         rng: Source of randomness.
         task: One of `TASKS`.
         name: A metric of the task.
+        cuts: The ranking world's relevance cut points (`GRADES` or
+            `SPARSE`).
 
     Returns:
         `covered`; `error` with the product's failure when the suite
@@ -345,7 +389,7 @@ def measure(
     """
     seed = int(rng.integers(resampling.OFFSET, 2**31))
     metric = metrics.CATALOG.resolve(name, task)
-    features, target = simulate(task, rng, coverage.TEST_ROWS)
+    features, target = simulate(task, rng, coverage.TEST_ROWS, cuts)
     inputs = diagnostics.Input(
         Predictor(task),
         features,
@@ -371,5 +415,5 @@ def measure(
                 f"the {task.value} world resampled "
                 f"{found.get('resampling_unit')}, not {unit(task)}"
             )
-        value = truth(task, metric, rng)
+        value = truth(task, metric, rng, cuts)
     return {"covered": float(interval[0] <= value <= interval[1])}

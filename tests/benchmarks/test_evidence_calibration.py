@@ -17,6 +17,7 @@ from benchmarks.evidence.calibration import effects
 from benchmarks.evidence.calibration import intervals
 from benchmarks.evidence.calibration import resampling
 from benchmarks.evidence.calibration import scenarios
+from benchmarks.evidence.calibration import targets
 from scmle.assurance.admissibility import leakage
 from scmle.contracts import errors
 from scmle.contracts import tasks
@@ -24,6 +25,7 @@ from scmle.evaluation import bootstrap
 from scmle.evaluation import conformal
 from scmle.evaluation import coverage
 from scmle.evaluation import metrics
+from scmle.evaluation import ranking
 
 ROOT = pathlib.Path(calibration.__file__).resolve().parents[3]
 
@@ -710,3 +712,41 @@ class TestLattice:
         records = effects.jump(numpy.random.default_rng(2))
         assert 0.0 <= records["density.rank"] < 1.0
         assert records["density.rejected"] in (0.0, 1.0)
+
+
+class TestReciprocal:
+    """MRR: a bound on its saturated world, exact on a sparse one."""
+
+    # Rows per world drawn to locate its MRR: 1,000 queries, whose MRR has a
+    # standard error under 0.01 on either world.
+    ROWS = 1000 * targets.DOCUMENTS
+
+    def rank(self, cuts: numpy.ndarray) -> float:
+        """The fixed predictor's MRR on one large draw of a ranking world."""
+        rng = numpy.random.default_rng(11)
+        features, target = targets.simulate(
+            tasks.Task.RANKING, rng, self.ROWS, cuts
+        )
+        model = targets.Predictor(tasks.Task.RANKING)
+        return ranking.mrr(
+            target.to_numpy(), model.score(features), features[targets.QUERY]
+        )
+
+    def test_the_saturated_world_promises_a_bound_the_sparse_one_exact(self):
+        found = {s.name: s.checks for s in scenarios.SCENARIOS}
+        (graded,) = found["bootstrap.ranking.mrr"]
+        (sparse,) = found["bootstrap.ranking.mrr.sparse"]
+        assert isinstance(graded, checks.Rate) and not graded.exact
+        assert isinstance(sparse, checks.Rate) and sparse.exact
+        others = [
+            check
+            for name, judged in found.items()
+            if name.startswith("bootstrap.ranking.")
+            and not name.startswith("bootstrap.ranking.mrr")
+            for check in judged
+        ]
+        assert others and all(c.exact for c in others)
+
+    def test_only_the_sparse_world_leaves_mrr_off_its_bound(self):
+        assert self.rank(targets.GRADES) > 0.98
+        assert 0.75 < self.rank(targets.SPARSE) < 0.88

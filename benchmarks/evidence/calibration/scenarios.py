@@ -390,9 +390,27 @@ SCENARIOS: tuple[checks.Scenario, ...] = (
             f"bootstrap.{task.value}.{name}",
             f"{BOOTSTRAP} ({name}, {task.value}, {targets.unit(task)})",
             functools.partial(targets.measure, task=task, name=name),
-            (checks.Rate("covered", checks.LEVEL, -1),),
+            (
+                checks.Rate(
+                    "covered",
+                    checks.LEVEL,
+                    -1,
+                    exact=(task, name) != (tasks.Task.RANKING, "mrr"),
+                ),
+            ),
         )
         for task, name in targets.METRICS
+    ),
+    checks.Scenario(
+        "bootstrap.ranking.mrr.sparse",
+        f"{BOOTSTRAP} (mrr, ranking, groups, relevance cut at targets.SPARSE)",
+        functools.partial(
+            targets.measure,
+            task=tasks.Task.RANKING,
+            name="mrr",
+            cuts=targets.SPARSE,
+        ),
+        (checks.Rate("covered", checks.LEVEL, -1),),
     ),
     checks.Scenario(
         "did.study",
