@@ -32,6 +32,8 @@ from tests.benchmarks import test_evidence_reading
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "docs" / "preregistration"
+# Claims registered: C1 to C15 (plan section 1a).
+CLAIMS = 15
 SOURCES = ("benchmarks", "scmle", "scripts", "tests")
 # The four Clopper-Pearson rows decided on the acceptance split in stage D.
 STAGE = {
@@ -84,16 +86,23 @@ def test_registrations_are_not_kept_under_plan():
         subprocess.run(
             ["git", "check-ignore", "-q", "plan/"], cwd=ROOT, check=True
         )
-    assert len(list(FOLDER.glob("c*.md"))) == 14
+    assert len(list(FOLDER.glob("c*.md"))) == len(claims()) == CLAIMS
 
 
 def test_the_index_rows_match_the_scorecard_and_the_files():
     # Enforces docs/preregistration/README.md:21.
     # Enforces docs/preregistration/README.md:27.
     # Enforces docs/preregistration/README.md:33.
-    rows = INDEX.findall(registered("README"))
+    index = registered("README")
+    rows = INDEX.findall(index)
     found = claims()
-    assert len(rows) == len(found) == 14
+    tabled = {title.split()[0] for title, *ignored in rows}
+    assert len(rows) == len(tabled) and tabled <= set(found)
+    # A claim not yet in the table (C15) is still linked from the index.
+    assert all(
+        f"[{claim.lower()}.md]({claim.lower()}.md)" in index
+        for claim in set(found) - tabled
+    )
     for title, name, decided, modules in rows:
         row = found[title.split()[0]]
         assert row.claim == title

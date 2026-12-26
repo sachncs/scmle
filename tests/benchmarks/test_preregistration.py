@@ -1,6 +1,6 @@
 """The pre-registrations of plan section 6 agree with `acceptance.toml`.
 
-Each claim C1 to C14 has `docs/preregistration/c<N>.md` with the sections
+Each claim C1 to C15 has `docs/preregistration/c<N>.md` with the sections
 the plan asks for. Every sample-size row
 `variable | rule | true rate | alpha | minimum | planned` is recomputed
 from `benchmarks.acceptance`, so a changed threshold that would make a
@@ -16,7 +16,7 @@ from benchmarks import acceptance
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "docs" / "preregistration"
-CLAIMS = range(1, 15)
+CLAIMS = range(1, 16)
 SECTIONS = (
     "## Criterion",
     "## Population and data",

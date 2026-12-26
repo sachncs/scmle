@@ -1,7 +1,7 @@
 """Writes the scorecard: every claim, its target, its evidence and verdict.
 
 Plan section 5: one generated file, `plan/scorecard.md`, shows every claim
-(C1 to C14) with every clause of its criterion (plan section 3, values
+(C1 to C15) with every clause of its criterion (plan section 3, values
 from `acceptance.toml`), the value measured now, where that value comes
 from, and `pass`, `fail` or `not measured`. A claim passes only when every
 clause passes; a failed clause makes it `fail`, and otherwise an
@@ -14,6 +14,8 @@ a clause with no evidence yet says so rather than guessing.
 
 import argparse
 import dataclasses
+import importlib
+import importlib.util
 import json
 import pathlib
 import sys
@@ -204,6 +206,58 @@ def structure() -> list[Clause]:
         pending("no test that cannot fail"),
         pending(f"pull-request checks <= {value('ci_minutes_max')} minutes"),
     ]
+
+
+class Lifecycle:
+    """The C15 clauses, read from the lifecycle evidence once it exists.
+
+    `docs/preregistration/c15.md` (Criterion) decides C15 on four
+    conditions and holds it to one precondition, conservation of the
+    budget under the evasion moves. Its harness,
+    `benchmarks.evidence.lifecycle`, is not written yet, so every clause is
+    `not measured` until that module exists; from then on each clause is
+    read through its `summary(clause=...)`, as every evidence module is,
+    with the clause names in `CLAUSES`.
+    """
+
+    MODULE = "benchmarks.evidence.lifecycle"
+    CLAUSES = ("null", "evalues", "shared", "signal", "conservation")
+
+    def criteria(self) -> tuple[str, ...]:
+        """The criterion of each clause, in the order of `CLAUSES`."""
+        return (
+            (
+                "full scmle's false-promotion upper bound on null projects "
+                f"<= {value('false_promotion_max')}"
+            ),
+            (
+                "scmle without e-values: false-promotion lower bound >= "
+                f"{value('ablation_promotion_min')}"
+            ),
+            (
+                "e-values with no shared budget: false-promotion lower bound "
+                f">= {value('ablation_promotion_min')}"
+            ),
+            (
+                "full scmle's true-promotion lower bound on signal projects "
+                f">= {value('true_promotion_min')}"
+            ),
+            (
+                "budget recovered by an evasion move <= "
+                f"{value('budget_recovered_max')}"
+            ),
+        )
+
+    def clauses(self) -> list[Clause]:
+        """Every C15 clause, from its evidence or `not measured`."""
+        criteria = self.criteria()
+        if importlib.util.find_spec(self.MODULE) is None:
+            return [pending(c) for c in criteria]
+        module = importlib.import_module(self.MODULE)
+        return [
+            measured(criterion, module, clause=name)
+            for criterion, name in zip(criteria, self.CLAUSES, strict=True)
+        ]
 
 
 def rows() -> list[Row]:
@@ -436,6 +490,7 @@ def rows() -> list[Row]:
                 ),
             ],
         ),
+        ("C15 One error budget for the lifecycle", Lifecycle().clauses()),
     ]
     return [Row(claim, tuple(clauses)) for claim, clauses in claims]
 
