@@ -1,7 +1,7 @@
 {
- "head": "d75a704650bd0258280ce205ab7d19e8276294f81c8a46f6e7fa35a7f60089a1",
+ "head": "77b7f242b159b8ae2977d5c49544f86df990d515e8fe574571da9aff1a32dc39",
  "inventory": {
-  "inputs.json": "952988bdd6177affc0faec247e83864d8f7eaf4c5067b253c4c6da0e7e7d99b3",
+  "inputs.json": "d7e4be11e4bf5e6c164add44da5997172f01c63e928d8f226df5367f83eb7462",
   "retained/deployment/deployment_ledger.jsonl": "8bae7c6fd5eb1440d302a8577734d7e5067d04ef9641268f5309c983b271954e",
   "retained/deployment/loop_state.json": "c0dce85fc4df085294a66a57083a6314f4c58b04fe5864cd9a17fafef1f675da",
   "retained/deployment/observed_outcomes.json": "0cb5a6e0c7861ef0e524f0738c733ffd4359a97e3bfe4fd4311207a60bbaceb6",
@@ -12,15 +12,15 @@
   "retained/registry/registry.json": "9bb7e086a021ac3dcac4c8f269c968cbfd7b9c48f02322c2cf7d83fb80ff0dc2",
   "retained/registry/release_state.json": "136f1249d9af58da68b6ab37ba3ca4c3a3a8e747db616ac8e0edf37826f15fbd",
   "retained/run/analysis_charter.json": "4df5c9ae690aaa56e7af1f1c21f9ffef2f47fb44705772763226e68cca77f812",
-  "retained/run/confirmed_claims.json": "14b5ad47e82c09cf02899b2a239d52ffae7c753282686c6f0f0ddb4bfe47de11",
+  "retained/run/confirmed_claims.json": "dafa575c8bedaa61a58a37b9802b8023b22573089d78a5cf4a7dc675977be45d",
   "retained/run/curation_report.json": "1fbea8e3d281c12cbf3484952417e18f9905286d6f80917a89d30489ba03e689",
-  "retained/run/custody_log.jsonl": "8453ba8339aa783b594a905a0e7665910c5227f04491b379dd603685f4cfa6b1",
+  "retained/run/custody_log.jsonl": "f5efe54aba30709440864eee224855829b08aa232003f28b76092efbb8805126",
   "retained/run/dataset_manifest.json": "c493eeb8bc9e0b2403c6b93974a83b37f2eab64b010a29b6a8863110aeb32f36",
   "retained/run/error_budget.json": "862e343ed3c04a64942491412749c6173e602d9d019d7d7acac3be1b11bf0598",
   "retained/run/evaluation.json": "958226495038977a613ed6a5c72b412f4a0b5a3a36a380879a14078cb4c8d058",
   "retained/run/feasibility.json": "b2cda9c718d646ceecf1d888421dc78b46375829a61b8036131a51c00479c14d",
   "retained/run/framing_link.json": "10c62159def452115d1e35c19c4c749a88f4bac7c284e64c2e884bc20f709739",
-  "retained/run/hypothesis_ledger.jsonl": "e9a87c39262b38b8b380e78a0c6a3f61e560e0f26cfc13251b1646b0764c6ac7",
+  "retained/run/hypothesis_ledger.jsonl": "3378a292f46a24ac0e09bf00fd74a297e41236530afb119ffbb131bb75ac065c",
   "retained/run/model/model_manifest.json": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
   "retained/run/negative_control.json": "3dab9f02d2a061231cdecdee46379cf45fba462eeed17882026efab3b00611f4",
   "retained/run/split_manifest.json": "6be8e318be3b5877a88bd639804f6169d24a6ddd0bb3856029ea84fefe0f6e29",
@@ -85,7 +85,7 @@
  "verification": {
   "directory": "<trail>",
   "findings": [],
-  "head": "d75a704650bd0258280ce205ab7d19e8276294f81c8a46f6e7fa35a7f60089a1",
+  "head": "77b7f242b159b8ae2977d5c49544f86df990d515e8fe574571da9aff1a32dc39",
   "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
   "ok": true,
   "steps": 10

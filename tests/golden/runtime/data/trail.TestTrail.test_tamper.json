@@ -27,7 +27,7 @@
     "step": "approval"
    }
   ],
-  "head": "d75a704650bd0258280ce205ab7d19e8276294f81c8a46f6e7fa35a7f60089a1",
+  "head": "77b7f242b159b8ae2977d5c49544f86df990d515e8fe574571da9aff1a32dc39",
   "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
   "ok": false,
   "steps": 10
@@ -56,7 +56,7 @@
     "step": "framing"
    }
   ],
-  "head": "d75a704650bd0258280ce205ab7d19e8276294f81c8a46f6e7fa35a7f60089a1",
+  "head": "77b7f242b159b8ae2977d5c49544f86df990d515e8fe574571da9aff1a32dc39",
   "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
   "ok": false,
   "steps": 10
@@ -95,7 +95,7 @@
     "step": "selection"
    }
   ],
-  "head": "d75a704650bd0258280ce205ab7d19e8276294f81c8a46f6e7fa35a7f60089a1",
+  "head": "77b7f242b159b8ae2977d5c49544f86df990d515e8fe574571da9aff1a32dc39",
   "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
   "ok": false,
   "steps": 10
