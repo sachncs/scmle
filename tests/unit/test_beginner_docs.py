@@ -21,6 +21,7 @@ import pytest
 
 from benchmarks import leakage_screen_measurements
 from scmle import cli
+from scmle.assurance.admissibility import screen
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
@@ -340,16 +341,19 @@ def test_leakage_doc_quotes_the_committed_measurements():
         assert f"{found} of {per_type}" in text
     assert certified["skill_ceiling"] == 0.95
     assert "AUC 0.95" in text
+    worlds = (
+        f"**{certified['worlds_with_a_false_alarm']} of {certified['worlds']}**"
+    )
+    assert worlds in text
+    low, high = certified["false_alarm_wilson_95"]
+    assert f"{low * 100:.2f} to {high * 100:.2f} percent" in text
     planted = record["planted"]
     detected = sum(row["detected"] for row in planted.values())
     total = sum(row["tables"] for row in planted.values())
     assert f"**{detected} of {total}**" in text
     flagged = sum(row["real_columns_flagged"] for row in planted.values())
-    assert flagged == 5 * 7
-    row = next(iter(planted.values()))
-    assert (
-        f"{row['real_columns_flagged']}\n  of the {row['real_columns_screened']}"
-    ) in text
+    screened = sum(row["real_columns_screened"] for row in planted.values())
+    assert f"**{flagged} of {screened}**" in text
 
 
 def test_leakage_doc_table_matches_the_measured_flags():
@@ -367,8 +371,14 @@ def test_leakage_doc_table_matches_the_measured_flags():
     assert f"{breast['false_flag_rate'] * 100:.1f} percent" in text
 
 
-def test_the_screen_is_reported_descriptive_for_multiclass_tables():
-    for table in measurements()["tables"]:
-        if table["classes"] > 2:
-            assert table["gating"] == ["descriptive"]
-            assert table["would_block"] == []
+def test_the_screen_gates_multiclass_tables_up_to_the_certified_classes():
+    # Multiclass targets gate since 55d27698 certified the screen on digits
+    # (ten classes); 78855aa7 made each run's own probe decide the gate.
+    multiclass = [
+        table
+        for table in measurements()["tables"]
+        if 2 < table["classes"] <= screen.MAX_CERTIFIED_CLASSES
+    ]
+    assert multiclass
+    for table in multiclass:
+        assert table["gating"] == ["gating"]

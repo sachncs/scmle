@@ -111,45 +111,46 @@ scikit-learn tables is a legitimate measurement; on Titanic only `boat` and
 
 ### Detection of planted leaks (certified)
 
-Five leak types were planted among real breast-cancer columns, 200 tables per
+Seven leak types were planted among real breast-cancer columns, 200 tables per
 type (the certificate, `benchmarks/qualification/screen_measurements.json`):
 
 | Planted leak | Found |
 | --- | --- |
 | a copy of the answer | 200 of 200 |
-| a copy with 2 percent of labels flipped | 199 of 200 |
-| a threshold rule with noise | 200 of 200 |
+| a copy with 2 percent of labels flipped | 200 of 200 |
+| a field derived from the answer with noise | 200 of 200 |
 | a value recorded only when the answer is not one class | 200 of 200 |
 | a value recorded for a quarter of one class only | 200 of 200 |
+| a target mean over groups of five rows | 200 of 200 |
+| three in ten rows copied across the split | 200 of 200 |
 
-The 95 percent Wilson interval for the worst type (199 of 200) is 97.2 to 99.9
-percent. These are synthetic plants, so detection is optimistic; real leaks
-can be weaker.
+The 95 percent Wilson interval for each type (200 of 200) is 98.1 to 100
+percent. Synthetic plants make detection optimistic; real leaks can be weaker.
+A real column beside a plant was flagged in **67 of 2600** certification worlds
+(2.03 to 3.26 percent; all 67 next to a plant, none among the null worlds).
 
 A second, smaller check in this repository's measurements file plants each
-type in 10 tables of 9 real columns plus the plant: **50 of 50** planted leaks
+type in 10 tables of 9 real columns plus the plant: **70 of 70** planted leaks
 were flagged.
 
 ### False flags on legitimate columns (not certified, measured)
 
 | Table | Classes | Columns | Flagged | Would stop a run under `block` |
 | --- | --- | --- | --- | --- |
-| breast cancer | 2 | 30 | `worst radius`, `worst area` (2 of 30, 6.7 percent) | yes |
+| breast cancer | 2 | 30 | none (0 of 30, 0.0 percent) | no |
 | wine | 3 | 13 | none (0 of 13) | no |
-| iris | 3 | 4 | `petal length (cm)`, `petal width (cm)` (2 of 4) | no |
+| iris | 3 | 4 | none (0 of 4) | no |
 | digits | 10 | 64 | none (0 of 64) | no |
 | Titanic, as shipped | 2 | 9 | `boat`, `body`: both true leaks | yes |
 | Titanic without `boat` and `body` | 2 | 7 | none (0 of 7) | no |
 
 Read this carefully:
 
-* On breast cancer two of 30 honest measurements are flagged: a **false flag
-  rate of 6.7 percent** on this table. In the 10-table planting experiment, 7
-  of the 90 honest columns screened (7.8 percent) were flagged. Those 10 tables
-  are the same for every leak type, so these are not independent repeats.
-  Which of the size measurements is flagged depends on the rows the screen sees.
-  A normal run on the development rows flagged `worst perimeter` instead, and
-  a charter run on its exploration rows flagged `worst area`.
+* On breast cancer as shipped no honest measurement is flagged (0.0 percent;
+  earlier versions flagged `worst radius` and `worst area`, and which size
+  measurement is flagged depends on the rows the screen sees). In the 10-table
+  planting experiment **1 of 630** honest column screenings was flagged, beside
+  the copied rows (the same 90 columns under each of 7 types, not independent).
 * On Titanic as shipped the screen found both real leaks (2 of 2) and flagged
   nothing legitimate (0 of 7). Without the two leaks, it flagged nothing.
 * The screen has a certificate per kind of target, each measured on a real
@@ -158,14 +159,13 @@ Read this carefully:
   continuous target on diabetes (`benchmarks/qualification/screen_measurements.json`).
   The certificates are evidence about the screen, reported in every run's
   notes; they do not switch it on or off. What decides whether a flag may stop
-  a run is the probe on that run's rows.
+  a run is the probe on that run's rows, for two classes and more alike.
 * A field derived by splitting a continuous target at its median explains
   about 60 percent of the target's variance, which an honest strong predictor
   can also reach, so the skill mechanism does not call it a suspect. A field
   derived by finer bucketing (deciles) is found.
-* This is six tables, and only breast cancer combines a two-class target with
-  very strong honest predictors. Do not read 6.7 percent as a general rate. It
-  says: where honest predictors are very strong, expect some false flags.
+* This is six tables. Do not read 0 of 30 as a general rate: the 67 worlds
+  above show that strong honest predictors beside a leak can be flagged.
 
 ### The screen runs inside the time budget
 
@@ -436,10 +436,10 @@ be flagged, and a person settles them with an attestation.
 
 | Claim | True? |
 | --- | --- |
-| The screen finds planted leaks | yes: 197 to 200 of 200 per type on each certification table; every run reports which plants it finds on its own rows |
+| The screen finds planted leaks | yes: 200 of 200 per type on each certification table; every run reports which plants it finds on its own rows |
 | The screen almost never flags a world with no dependence | yes: 0 of 1000 |
 | A flag means leakage | no: a flag is a suspicion |
-| The screen flags legitimate strong predictors | yes: 2 of 30 on breast cancer |
+| The screen flags legitimate strong predictors | yes, beside a leak: 67 of 2600 certification worlds on breast cancer; 0 of 30 on the table as shipped |
 | No flag means no leak | no: a leak spread over three or more columns, or over two columns with more than two levels, is not seen; pairs of two-level columns are tested only while there are no more pairs than columns |
 | A person can settle a flag | yes, by provenance: declare it unavailable or attest it |
 
