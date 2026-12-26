@@ -63,9 +63,15 @@ alarms of a deployment is claimed: Dandapanthula and Ramdas show that
 perpetual multi-stream monitors with finite average run length have
 worst-case FDR and FWER equal to one (risk 4.5 and critic note C.4 of the
 same file), so a family-wise drift claim needs the number of monitors and
-their horizon declared in advance. These monitors do not take or enforce
-such a horizon, and the governance loop does not declare one, so no
-family-wise drift claim is made.
+their horizon declared in advance. A `Mixture` (and a `Tripwire`) takes
+such a horizon, the number of observations it may take; past it every
+observation is refused with a logged warning and `exhausted` is True, so the
+monitor's error statement covers exactly the declared stretch. The horizon
+is stored with the monitor's state, and a state saved without one is
+refused. A family-wise drift claim over ``k`` monitors with declared horizons
+still needs their levels split (for example ``alpha / k`` each, by the union
+bound); the governance loop declares the horizon (`Preregistration.horizon`)
+but splits no level, so it makes no family-wise drift claim.
 
 Promotion uses `Sequence`, an alpha-spending stream with its own declared
 horizon, so the lifetime probability of any false promotion is at most its
@@ -85,6 +91,7 @@ import numpy
 
 from scmle.assurance.ledger import online_fdr
 from scmle.contracts import errors
+from scmle.contracts import qualification
 
 logger = logging.getLogger(__name__)
 
@@ -292,6 +299,10 @@ class Mixture:
     the log of the weight of the start that matters, which grows only like
     ``2 log(t / stride)``, and a delay of up to `stride` observations before
     a restart that begins at a change.
+
+    A declared `horizon` caps the observations: once `horizon` have been
+    taken the test refuses more (logged, state unchanged), so a stopped
+    monitor is visible as `exhausted` rather than silently quiet.
     """
 
     def __init__(
@@ -302,6 +313,7 @@ class Mixture:
         stride: int = 25,
         terms: int = 64,
         cap: float = DEFAULT_CAP,
+        horizon: int | None = None,
     ) -> None:
         """Creates the test and starts its first term.
 
@@ -316,18 +328,24 @@ class Mixture:
             stride: Observations between starts.
             terms: Newest starts kept.
             cap: Share of the positivity bound a bet may use, in ``(0, 1)``.
+            horizon: Declared number of observations, or None for no
+                horizon.
 
         Raises:
-            ValueError: If `stride` or `terms` is not positive.
+            ValueError: If `stride` or `terms` is not positive, or
+                `horizon` is not None or a positive integer.
         """
         if stride < 1 or terms < 1:
             raise errors.InputError("stride and terms must be positive")
+        if horizon is not None:
+            qualification.count(horizon, "horizon", minimum=1)
         self.null = numpy.asarray(null_mean, dtype=float)
         self.direction = direction
         self.alpha = alpha
         self.stride = stride
         self.terms = terms
         self.cap = cap
+        self.horizon = horizon
         self.count = 0
         self.started = 0
         self.inner: list[Betting] = []
@@ -355,10 +373,17 @@ class Mixture:
         """The value ``log(1 / alpha)``."""
         return math.log(1.0 / self.alpha)
 
+    @property
+    def exhausted(self) -> bool:
+        """Whether the declared horizon of observations has been taken."""
+        return self.horizon is not None and self.count >= self.horizon
+
     def update(self, observation: Any) -> numpy.ndarray:
         """Feeds one observation in ``[0, 1]``.
 
-        A new term starts every `stride` observations.
+        A new term starts every `stride` observations. Past the declared
+        horizon the observation is refused: a warning is logged and the
+        state is left as it is.
 
         Args:
             observation: The observation.
@@ -366,6 +391,13 @@ class Mixture:
         Returns:
             The log of the weighted sum of the terms' capitals.
         """
+        if self.exhausted:
+            logger.warning(
+                "observation refused: the monitor took its declared horizon "
+                "of %d observations",
+                self.horizon,
+            )
+            return self.capital
         if self.count > 0 and self.count % self.stride == 0:
             self.spawn()
         for test in self.inner:
@@ -416,6 +448,7 @@ class Mixture:
             "stride": self.stride,
             "terms": self.terms,
             "cap": self.cap,
+            "horizon": self.horizon,
             "count": self.count,
             "started": self.started,
             "log_weights": list(self.weights),
@@ -433,7 +466,17 @@ class Mixture:
 
         Returns:
             The test, in the state that was saved.
+
+        Raises:
+            ValueError: If the state has no ``horizon``: it was saved by an
+                older version, which is refused rather than read as having
+                no horizon.
         """
+        if "horizon" not in record:
+            raise errors.InputError(
+                "monitor state has no 'horizon'; states saved before the "
+                "horizon was declared are refused"
+            )
         test = cls(
             record["null_mean"],
             record["direction"],
@@ -441,6 +484,7 @@ class Mixture:
             record["stride"],
             record["terms"],
             record["cap"],
+            record["horizon"],
         )
         test.count = int(record["count"])
         test.started = int(record["started"])
@@ -532,6 +576,7 @@ class Tripwire:
         tolerance: float,
         alpha: float,
         scale: float = 1.0,
+        horizon: int | None = None,
     ) -> None:
         """Creates the alarm.
 
@@ -542,6 +587,8 @@ class Tripwire:
                 alpha`` if the batch means have conditional mean at most
                 `reference_risk + tolerance`.
             scale: Upper bound of an observation.
+            horizon: Declared number of batches the alarm may take, or None;
+                see `Mixture`.
 
         Raises:
             ValueError: If the null risk is not inside ``(0, scale)``.
@@ -552,7 +599,7 @@ class Tripwire:
                 "reference_risk + tolerance must be in (0, scale)"
             )
         self.scale = scale
-        self.test = Mixture(null, GREATER, alpha)
+        self.test = Mixture(null, GREATER, alpha, horizon=horizon)
 
     def to_dict(self) -> dict[str, Any]:
         """Returns the JSON-ready state.
@@ -571,15 +618,21 @@ class Tripwire:
 
         Returns:
             The alarm, in the state that was saved.
+
+        Raises:
+            ValueError: If the test's state has no ``horizon`` (see
+                `Mixture.from_dict`).
         """
         state = record["test"]
+        test = Mixture.from_dict(state)
         alarm = cls(
             state["null_mean"] * record["scale"],
             0.0,
             state["alpha"],
             record["scale"],
+            test.horizon,
         )
-        alarm.test = Mixture.from_dict(state)
+        alarm.test = test
         return alarm
 
     def update(self, mean_loss: float) -> bool:

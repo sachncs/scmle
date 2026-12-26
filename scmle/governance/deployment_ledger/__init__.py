@@ -10,15 +10,19 @@ copy kept elsewhere), and not that nobody rewrote file and copies together.
 Row kinds (``open`` first and only once):
 
 ``open``
-    Charter hash, the loop policy and its hash, the fingerprints of keys the
-    system itself holds (an attestation signed with one of them is refused).
+    Charter hash, the loop policy and its hash, the promotion level
+    ``alpha_promo``, the declared number of challengers ``horizon`` (absent
+    when none was declared), the fingerprints of keys the system itself holds
+    (an attestation signed with one of them is refused).
 ``observe_summary``, ``alarm``, ``retrain``
     What the loop saw and did, free-form but chained.
 ``challenger_result``
     A challenger's registration (``phase = "registered"``, before it is
     scored) and its decision (``phase = "decided"``) with the e-value, the
-    e-LOND level and the wealth. Replay re-runs e-LOND over the decided rows
-    and compares level, decision and wealth exactly.
+    alpha-spending level and the unspent level. Replay re-runs the
+    alpha-spending sequence (`sequential_tests.Sequence`, over the declared
+    horizon) over the decided rows and compares level, decision and unspent
+    level exactly.
 ``promotion_proposal``, ``rollback_proposal``
     Proposals only; the registry's signed approval still moves the alias.
 ``escalation``

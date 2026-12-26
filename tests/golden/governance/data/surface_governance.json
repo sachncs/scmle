@@ -94,7 +94,7 @@
     ],
     "methods": {
      "commit": "method (self, kind: str, body: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]",
-     "create": "classmethod (cls, path: str | pathlib.Path | None, *, charter_hash: str, policy: collections.abc.Mapping[str, typing.Any], alpha_promo: str, system_keys: collections.abc.Sequence[str] = ()) -> Self",
+     "create": "classmethod (cls, path: str | pathlib.Path | None, *, charter_hash: str, policy: collections.abc.Mapping[str, typing.Any], alpha_promo: str, system_keys: collections.abc.Sequence[str] = (), horizon: int | None = None) -> Self",
      "ingest": "method (self, row: collections.abc.Mapping[str, typing.Any]) -> None",
      "load": "classmethod (cls, path: str | pathlib.Path, expected_head: str | None = None) -> Self",
      "verify": "method (self) -> None"
@@ -374,12 +374,12 @@
      "accept": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
      "apply": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
      "attest": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
-     "elond": "method (self) -> scmle.monitoring.sequential_tests.Sequence",
      "escalate": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
      "halt": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
      "head": "property",
      "pending": "method (self) -> list[dict[str, typing.Any]]",
      "replay": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
+     "sequence": "method (self) -> scmle.monitoring.sequential_tests.Sequence",
      "spend": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None"
     },
     "signature": "(path: pathlib.Path | None) -> None"
@@ -640,6 +640,7 @@
    "ESCALATING_ROLLBACKS",
    "Escalation",
    "HALTED",
+   "HALT_HORIZON",
    "HALT_LEDGER",
    "HALT_SELECTIVE",
    "HALT_STATE",
@@ -681,6 +682,7 @@
   "constants": {
    "ESCALATING_ROLLBACKS": 2,
    "HALTED": "halted",
+   "HALT_HORIZON": "drift_monitor_horizon_reached",
    "HALT_LEDGER": "ledger_verification_failed",
    "HALT_SELECTIVE": "selective_risk_above_target",
    "HALT_STATE": "state_does_not_match_ledger",
@@ -705,6 +707,7 @@
     ],
     "methods": {
      "alert": "method (self, batch: int, verified: bool) -> scmle.governance.loop.terms.Escalation | None",
+     "lapse": "method (self, batch: int) -> scmle.governance.loop.terms.Escalation | None",
      "screen": "method (self, batch: int) -> scmle.governance.loop.terms.Escalation | None"
     },
     "signature": "(directory: pathlib.Path, ledger: scmle.governance.deployment_ledger.Ledger, policy: scmle.governance.loop.terms.Preregistration, guard: scmle.governance.never_list.Guard, hooks: scmle.governance.loop.terms.Hooks, keys: collections.abc.Mapping[str, str | bytes], today: collections.abc.Callable[[], datetime.date]) -> None"
@@ -818,6 +821,7 @@
     "methods": {
      "arm": "method (self) -> None",
      "halted": "property",
+     "monitors": "property",
      "recheck": "method (self) -> bool",
      "restore": "method (self) -> None",
      "save": "method (self) -> None",
@@ -941,15 +945,17 @@
      "critical",
      "step",
      "tau",
+     "horizon",
      "scope"
     ],
     "methods": {
      "alpha": "property",
      "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> 'Preregistration'",
      "scale": "property",
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "to_dict": "method (self) -> dict[str, typing.Any]",
+     "verify": "method (self) -> None"
     },
-    "signature": "(reference: float, tolerance: float = 0.05, alarm: float = 0.05, promotion: collections.abc.Mapping[str, typing.Any] = <factory>, rollback: collections.abc.Mapping[str, typing.Any] = <factory>, target: float = 0.05, delta: float = 0.1, escalation: float = 0.2, retrain: bool = False, maturity: int = 1, epsilon: float = 0.0, bypass: float = 0.0, loss: float = 1.0, fallback: str = 'defer', timeout: int = 100, matured: int = 30, budget: int = 200, coverage: float | None = None, novelty: float = 0.05, critical: tuple[str, ...] = (), step: float = 0.05, tau: float | None = None, scope: str = 'stream') -> None"
+    "signature": "(reference: float, tolerance: float = 0.05, alarm: float = 0.05, promotion: collections.abc.Mapping[str, typing.Any] = <factory>, rollback: collections.abc.Mapping[str, typing.Any] = <factory>, target: float = 0.05, delta: float = 0.1, escalation: float = 0.2, retrain: bool = False, maturity: int = 1, epsilon: float = 0.0, bypass: float = 0.0, loss: float = 1.0, fallback: str = 'defer', timeout: int = 100, matured: int = 30, budget: int = 200, coverage: float | None = None, novelty: float = 0.05, critical: tuple[str, ...] = (), step: float = 0.05, tau: float | None = None, horizon: int | None = None, scope: str = 'stream') -> None"
    },
    "RefusalError": {
     "bases": [
@@ -962,6 +968,7 @@
   "constants": {
    "ESCALATING_ROLLBACKS": 2,
    "HALTED": "halted",
+   "HALT_HORIZON": "drift_monitor_horizon_reached",
    "HALT_LEDGER": "ledger_verification_failed",
    "HALT_SELECTIVE": "selective_risk_above_target",
    "HALT_STATE": "state_does_not_match_ledger",

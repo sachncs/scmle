@@ -69,22 +69,24 @@ class Memory:
         self.arm()
 
     def arm(self) -> None:
-        """Creates fresh monitors from the policy."""
+        """Creates fresh monitors from the policy, each with its horizon."""
         policy = self.policy
         self.alarm = sequential_tests.Tripwire(
             policy.reference,
             policy.tolerance,
             policy.alarm,
             policy.scale,
+            policy.horizon,
         )
         self.naive_alarm = sequential_tests.Tripwire(
             policy.reference,
             policy.tolerance,
             policy.alarm,
             policy.loss,
+            policy.horizon,
         )
         self.selective = sequential_tests.Tripwire(
-            policy.target, 0.0, policy.delta, policy.scale
+            policy.target, 0.0, policy.delta, policy.scale, policy.horizon
         )
         self.test: sequential_tests.Mixture | None = (
             None
@@ -93,13 +95,28 @@ class Memory:
                 policy.coverage,
                 sequential_tests.LESS,
                 policy.alarm,
+                horizon=policy.horizon,
             )
         )
         self.novelty = sequential_tests.Mixture(
             min(max(policy.novelty, 1e-6), 1 - 1e-6),
             sequential_tests.GREATER,
             policy.alarm,
+            horizon=policy.horizon,
         )
+
+    @property
+    def monitors(self) -> dict[str, sequential_tests.Mixture]:
+        """The drift monitors' tests by name (the coverage test if any)."""
+        tests = {
+            "alarm": self.alarm.test,
+            "naive_alarm": self.naive_alarm.test,
+            "selective": self.selective.test,
+            "novelty_test": self.novelty,
+        }
+        if self.test is not None:
+            tests["coverage_test"] = self.test
+        return tests
 
     @property
     def statefile(self) -> Path:

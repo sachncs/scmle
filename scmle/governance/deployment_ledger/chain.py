@@ -27,6 +27,7 @@ class Ledger(rules.Automation):
         policy: Mapping[str, Any],
         alpha_promo: str,
         system_keys: Sequence[str] = (),
+        horizon: int | None = None,
     ) -> Self:
         """Starts a ledger and writes its `open` row.
 
@@ -34,10 +35,15 @@ class Ledger(rules.Automation):
             path: File to persist to, or None for an in-memory ledger.
             charter_hash: Hash of the governing charter.
             policy: The loop policy as a JSON-ready mapping.
-            alpha_promo: Level of the e-LOND rule across challengers, as
-                ``"p/q"``.
+            alpha_promo: Probability of any false promotion over the
+                ledger's lifetime, spent across challengers in registration
+                order (`sequential_tests.Sequence`), as ``"p/q"``.
             system_keys: Fingerprints of keys the system holds; attestations
                 signed with them are refused.
+            horizon: Declared number of challengers; each gets
+                ``alpha_promo / horizon``. None declares none, and the
+                open-ended ``alpha_promo / (j (j + 1))`` applies; the `open`
+                row then carries no ``horizon``.
 
         Returns:
             The new ledger, holding its `open` row.
@@ -49,22 +55,22 @@ class Ledger(rules.Automation):
         if target is not None and target.exists():
             raise kinds.MisuseError(f"{target} exists; use load")
         created = cls(target)
-        created.commit(
-            kinds.OPEN,
-            {
-                "ledger_version": kinds.LEDGER_VERSION,
-                "charter_hash": charter_hash,
-                "policy": dict(policy),
-                "policy_hash": ledger.digest(policy),
-                "alpha_promo": alpha_promo,
-                "system_keys": sorted(system_keys),
-            },
-        )
+        body = {
+            "ledger_version": kinds.LEDGER_VERSION,
+            "charter_hash": charter_hash,
+            "policy": dict(policy),
+            "policy_hash": ledger.digest(policy),
+            "alpha_promo": alpha_promo,
+            "system_keys": sorted(system_keys),
+        }
+        if horizon is not None:
+            body["horizon"] = horizon
+        created.commit(kinds.OPEN, body)
         return created
 
     @classmethod
     def load(cls, path: str | Path, expected_head: str | None = None) -> Self:
-        """Reads a ledger, verifying the chain and replaying e-LOND.
+        """Reads a ledger, verifying the chain and replaying promotions.
 
         Args:
             path: The file.

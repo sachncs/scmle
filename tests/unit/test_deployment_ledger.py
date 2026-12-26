@@ -152,8 +152,8 @@ def test_challenger_decisions_are_replayed_exactly():
         deployment_ledger.CHALLENGER_RESULT,
         {"name": "c1", "phase": deployment_ledger.REGISTERED},
     )
-    step = ledger.elond().rule.step(
-        ledger.elond().state,
+    step = ledger.sequence().rule.step(
+        ledger.sequence().state,
         deployment_ledger.sequential_tests.online_fdr.Evidence(e=100.0),
     )
     good = {

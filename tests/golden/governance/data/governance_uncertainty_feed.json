@@ -19,6 +19,7 @@
      "epsilon": 0.0,
      "escalation": 0.2,
      "fallback": "defer",
+     "horizon": null,
      "loss": 1.0,
      "matured": 5,
      "maturity": 0,
@@ -41,7 +42,7 @@
      "timeout": 100,
      "tolerance": 0.05
     },
-    "policy_hash": "ba0d25e477587125d0139b603c144cc9abc697b16909bfc2aa6467d079dfd9fc",
+    "policy_hash": "bbed55f7a33e389db3bfc0d9b0aa80a13e5502ea7b050c2b4a6656f9fbb46072",
     "system_keys": [
      "c73ed41ca7b9ba9a"
     ]

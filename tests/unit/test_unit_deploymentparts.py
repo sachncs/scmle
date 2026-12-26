@@ -318,7 +318,7 @@ def test_an_unopened_ledger_has_genesis_and_no_sequence():
     state = rules.Oversight(None)
     assert state.head == scmle.assurance.ledger.ledger.GENESIS
     with pytest.raises(kinds.MisuseError, match="has no open row"):
-        state.elond()
+        state.sequence()
 
 
 def test_apply_open_checks_version_and_policy_hash():
@@ -354,7 +354,9 @@ def test_challengers_register_then_replay_their_decision():
         "rejected": step.rejected,
         "wealth_after": str(step.wealth_after),
     }
-    with pytest.raises(kinds.MisuseError, match="replay of e-LOND differs"):
+    with pytest.raises(
+        kinds.MisuseError, match="replay of alpha-spending differs"
+    ):
         make_registered().commit(
             kinds.CHALLENGER_RESULT, {**good, "rejected": not step.rejected}
         )

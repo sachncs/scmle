@@ -17,11 +17,16 @@ What the loop does by itself, and how each rule behaves:
   which must train and stage a challenger and return its name); otherwise it
   escalates for investigation and retrains nothing. When the naive
   (unweighted) alarm crosses on an unverified mechanism it halts and
-  escalates; it never retrains.
+  escalates; it never retrains. Every drift monitor takes at most the
+  policy's declared ``horizon`` of observations; one that has taken it halts
+  the loop and escalates (`HALT_HORIZON`) instead of falling silent.
 * L2. Each challenger is registered in the ledger before it is scored, scored
   by an e-process on paired losses, and decided in registration order by
-  e-LOND. A crossing becomes a `promotion_proposal`; the signed approval of
-  the registry is still needed to move the champion alias.
+  alpha-spending over the declared number of challengers
+  (`sequential_tests.Sequence`), so the probability of any false promotion
+  over the loop's lifetime is at most the promotion ``alpha``. A crossing
+  becomes a `promotion_proposal`; the signed approval of the registry is
+  still needed to move the champion alias.
 * L3. After a promotion, a reverse e-process (`surveil`) on the new
   champion against the previous one can create a `rollback_proposal` and
   tightens `tau`.
@@ -55,6 +60,7 @@ from scmle.governance.loop.terms import amend
 from scmle.governance.loop.terms import Consequence
 from scmle.governance.loop.terms import ESCALATING_ROLLBACKS
 from scmle.governance.loop.terms import Escalation
+from scmle.governance.loop.terms import HALT_HORIZON
 from scmle.governance.loop.terms import HALT_LEDGER
 from scmle.governance.loop.terms import HALT_SELECTIVE
 from scmle.governance.loop.terms import HALT_STATE
@@ -79,6 +85,7 @@ from scmle.governance.loop.terms import TIGHTER
 __all__ = [
     "ESCALATING_ROLLBACKS",
     "HALTED",
+    "HALT_HORIZON",
     "HALT_LEDGER",
     "HALT_SELECTIVE",
     "HALT_STATE",

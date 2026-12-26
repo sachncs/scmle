@@ -72,6 +72,7 @@ class Alarms(contest.Contest):
                 self.policy.tolerance,
                 self.policy.alarm,
                 self.policy.scale,
+                self.policy.horizon,
             )
         if verified and bool(self.selective.test.crossed):
             self.ledger.commit(
@@ -87,7 +88,11 @@ class Alarms(contest.Contest):
                 self.escalate("halt_selective_risk", {"batch": batch}) or newest
             )
             self.selective = sequential_tests.Tripwire(
-                self.policy.target, 0.0, self.policy.delta, self.policy.scale
+                self.policy.target,
+                0.0,
+                self.policy.delta,
+                self.policy.scale,
+                self.policy.horizon,
             )
         return newest
 
@@ -110,6 +115,7 @@ class Alarms(contest.Contest):
                 self.policy.coverage or 0.9,
                 sequential_tests.LESS,
                 self.policy.alarm,
+                horizon=self.policy.horizon,
             )
         if bool(self.novelty.crossed):
             newest = (
@@ -122,5 +128,38 @@ class Alarms(contest.Contest):
                 min(max(self.policy.novelty, 1e-6), 1 - 1e-6),
                 sequential_tests.GREATER,
                 self.policy.alarm,
+                horizon=self.policy.horizon,
             )
         return newest
+
+    def lapse(self, batch: int) -> terms.Escalation | None:
+        """Halts and escalates when a drift monitor has taken its horizon.
+
+        A monitor past its declared horizon refuses observations, so the
+        loop would run without that alarm; instead it writes an `alarm` row
+        naming the spent monitors, halts (`HALT_HORIZON`) and escalates. A
+        person continues by amending the policy (`Loop.amend`, which re-arms
+        the monitors) and releasing the halt. Nothing happens while the
+        ledger is halted.
+
+        Args:
+            batch: Index of the newest observed batch.
+
+        Returns:
+            The escalation opened, or None if no monitor is spent or the
+            ledger is already halted.
+        """
+        spent = sorted(n for n, t in self.monitors.items() if t.exhausted)
+        if not spent or self.ledger.halted:
+            return None
+        detail = {
+            "batch": batch,
+            "monitors": spent,
+            "horizon": self.policy.horizon,
+        }
+        self.ledger.commit(
+            deployment_ledger.ALARM,
+            {"rule": "horizon", "reason": terms.HALT_HORIZON, **detail},
+        )
+        self.suspend(terms.HALT_HORIZON, detail)
+        return self.escalate("drift_monitor_horizon_reached", detail)

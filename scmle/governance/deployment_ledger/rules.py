@@ -56,14 +56,20 @@ class Oversight:
         """
 
     def apply(self, body: Mapping[str, Any]) -> None:
-        """Reads the header and builds the e-LOND sequence.
+        """Reads the header and builds the alpha-spending sequence.
+
+        The sequence spends ``alpha_promo`` over the declared ``horizon`` of
+        challengers (``alpha_promo / horizon`` each); an `open` row without
+        a ``horizon`` declared none, and the open-ended
+        ``alpha_promo / (j (j + 1))`` applies.
 
         Args:
             body: The `open` row content.
 
         Raises:
-            MisuseError: If the ledger version is unsupported or the
-                policy does not match its hash.
+            MisuseError: If the ledger version is unsupported, the
+                policy does not match its hash, or the horizon is not a
+                positive integer (the last through `ingest`).
         """
         if body["ledger_version"] != kinds.LEDGER_VERSION:
             raise kinds.MisuseError("unsupported ledger version")
@@ -71,13 +77,15 @@ class Oversight:
             raise kinds.MisuseError("policy does not match its hash")
         self.header = dict(body)
         self.keys = frozenset(body["system_keys"])
-        self.promotion = sequential_tests.Sequence(body["alpha_promo"])
+        self.promotion = sequential_tests.Sequence(
+            body["alpha_promo"], body.get("horizon")
+        )
 
-    def elond(self) -> sequential_tests.Sequence:
-        """The e-LOND sequence, which exists once `open` is in.
+    def sequence(self) -> sequential_tests.Sequence:
+        """The alpha-spending sequence, which exists once `open` is in.
 
         Returns:
-            The e-LOND sequence.
+            The alpha-spending sequence of challengers.
 
         Raises:
             MisuseError: If there is no `open` row yet.
@@ -97,11 +105,11 @@ class Oversight:
                 phase is neither registered nor decided, a decision names an
                 unregistered challenger, one already decided or one that is
                 not next in registration order, or the e-value is invalid, or
-                the replay of the e-LOND step differs from what was
+                the replay of the alpha-spending step differs from what was
                 recorded.
         """
         name = str(body["name"])
-        sequence = self.elond()
+        sequence = self.sequence()
         if body["phase"] == kinds.REGISTERED:
             if name in self.registered:
                 raise kinds.MisuseError(f"{name!r} is already registered")
@@ -122,7 +130,7 @@ class Oversight:
         replayed = (str(step.level), step.rejected, str(step.wealth_after))
         if recorded != replayed:
             raise kinds.MisuseError(
-                f"replay of e-LOND differs for {name!r}: recorded "
+                f"replay of alpha-spending differs for {name!r}: recorded "
                 f"{recorded}, replayed {replayed}"
             )
         self.decided[name] = dict(body)

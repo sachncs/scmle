@@ -29,6 +29,7 @@ HALT_LEDGER = "ledger_verification_failed"
 HALT_STATE = "state_does_not_match_ledger"
 HALT_SELECTIVE = "selective_risk_above_target"
 HALT_UNVERIFIED = "alarm_on_unverified_label_mechanism"
+HALT_HORIZON = "drift_monitor_horizon_reached"
 LOOSER = "looser"
 TIGHTER = "tighter"
 NUMERIC_ORIENTATION = {
@@ -53,6 +54,11 @@ DEFAULTS: dict[str, Mapping[str, Any]] = {
     "rollback": {"alpha": 0.05, "delta": 0.01},
 }
 """Default `promotion` and `rollback`; a stored one may name only some."""
+KEYS = {
+    "promotion": frozenset({"alpha", "delta", "horizon"}),
+    "rollback": frozenset({"alpha", "delta"}),
+}
+"""Keys each group may hold; `alpha` and `delta` are required in both."""
 
 
 class RefusalError(errors.ArtifactError):
@@ -98,9 +104,14 @@ class Preregistration:
         reference: Reference risk `r_ref` of the bundle.
         tolerance: `Delta`, the rise over `r_ref` that is worth an alarm.
         alarm: Level of the L1 alarm.
-        promotion: `alpha`, the FDR level of e-LOND over challengers, as
-            ``"p/q"``, and `delta`, the margin the challenger must beat the
-            champion by.
+        promotion: `alpha`, the probability of any false promotion over the
+            loop's lifetime, spent across challengers in registration order
+            (`sequential_tests.Sequence`), as ``"p/q"``; `delta`, the margin
+            the challenger must beat the champion by; and, optionally,
+            `horizon`, the declared number of challengers, from which each
+            gets ``alpha / horizon`` (absent or None: the open-ended
+            ``alpha / (j (j + 1))``). It is written into the ledger's `open`
+            row, so amending it later does not change the levels.
         rollback: `alpha`, the level of the rollback process, and `delta`,
             the margin by which the new champion must be worse.
         target: Target selective risk `r_star`.
@@ -130,6 +141,13 @@ class Preregistration:
             capped at 1).
         tau: Starting threshold; None escalates everything until
             `Loop.calibrate`.
+        horizon: Declared number of observations each drift monitor (the
+            L1, naive and selective-risk alarms, the coverage and novelty
+            tests) may take from its start; a monitor replaced after an alarm
+            starts again. A monitor that has taken it halts the loop
+            (`HALT_HORIZON`). None declares no horizon. No level is split
+            across the monitors, so no family-wise drift claim is made
+            either way.
         scope: Model version hash and stream id that attestations name.
         migrations: The policy's version steps, oldest first.
     """
@@ -162,6 +180,7 @@ class Preregistration:
     critical: tuple[str, ...] = ()
     step: float = 0.05
     tau: float | None = None
+    horizon: int | None = None
     scope: str = "stream"
 
     def __post_init__(self) -> None:
@@ -172,11 +191,11 @@ class Preregistration:
                 or the escalated share is out of range, the loss bound is not
                 positive or the maturity negative, the reference risk plus
                 tolerance is outside (0, scale), the promotion or rollback
-                lacks its alpha or delta, or the fallback or scope is blank.
+                lacks its alpha or delta or names another key, a horizon is
+                not None or a positive integer, or the fallback or scope is
+                blank.
         """
-        for group in GROUPS:
-            if set(getattr(self, group)) != {"alpha", "delta"}:
-                raise errors.InputError(f"{group} needs alpha and delta only")
+        self.verify()
         levels = {
             "alarm": self.alarm,
             "rollback.alpha": self.rollback["alpha"],
@@ -200,6 +219,28 @@ class Preregistration:
             )
         if not self.fallback.strip() or not self.scope.strip():
             raise errors.InputError("fallback and scope are required")
+
+    def verify(self) -> None:
+        """Checks the keys of `promotion` and `rollback` and both horizons.
+
+        Raises:
+            ValueError: If a group lacks `alpha` or `delta` or holds a key
+                outside `KEYS`, or a horizon is neither None nor an integer
+                of at least 1.
+        """
+        for group, allowed in KEYS.items():
+            keys = set(getattr(self, group))
+            if not {"alpha", "delta"} <= keys <= allowed:
+                raise errors.InputError(
+                    f"{group} needs alpha and delta and may hold only "
+                    f"{sorted(allowed)}"
+                )
+        for name, value in (
+            ("promotion.horizon", self.promotion.get("horizon")),
+            ("horizon", self.horizon),
+        ):
+            if value is not None:
+                qualification.count(value, name, minimum=1)
 
     @property
     def alpha(self) -> float:

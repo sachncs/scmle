@@ -82,7 +82,10 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
                 raise deployment_ledger.MisuseError(
                     "ledger belongs to a different charter"
                 )
-            if terms.amend(ledger) != terms.jsonify(policy.to_dict()):
+            recorded = terms.Preregistration.from_dict(terms.amend(ledger))
+            if terms.jsonify(recorded.to_dict()) != terms.jsonify(
+                policy.to_dict()
+            ):
                 raise deployment_ledger.MisuseError(
                     "ledger was opened with a different policy"
                 )
@@ -92,6 +95,7 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
                 charter_hash=charter.charter_hash,
                 policy=terms.jsonify(policy.to_dict()),
                 alpha_promo=policy.promotion["alpha"],
+                horizon=policy.promotion.get("horizon"),
                 system_keys=sorted(set(fingerprints)),
             )
         guard = never_list.Guard(
@@ -212,9 +216,10 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
         escalate), an L1 alarm (alarm row, then an investigation escalation or
         a retrain request, by ``retrain``), a selective-risk alarm
         (halt and escalate) and a crossed coverage or novelty test
-        (escalate). Each crossed monitor is replaced by a fresh one. When the
-        mechanism permits action it also decides rollback proposals and the
-        challenger queue.
+        (escalate), and halts and escalates when a drift monitor has taken
+        its declared horizon. Each crossed monitor is replaced by a fresh
+        one. When the mechanism permits action it also decides rollback
+        proposals and the challenger queue.
 
         Returns:
             The newest escalation opened by the decisions, or None if none was
@@ -224,6 +229,7 @@ class Loop(intake.Intake, alarms.Alarms, guard.Gatekeeper):
         verified = labels.actionable(self.mechanism)
         newest = self.alert(batch, verified)
         newest = self.screen(batch) or newest
+        newest = self.lapse(batch) or newest
         if verified:
             newest = self.propose() or newest
             newest = self.drain() or newest

@@ -168,26 +168,31 @@ class Contest(risk.Risk):
         return None
 
     def drain(self) -> terms.Escalation | None:
-        """Decides challengers in registration order with e-LOND.
+        """Decides challengers in registration order by alpha-spending.
 
-        Decides the first queued challenger once its evidence reaches the
-        current e-LOND level or it has used ``budget`` matured
-        batches, then the next, and stops at the first that is neither. A
-        rejection writes a promotion proposal.
+        Decides the first queued challenger once its evidence reaches its
+        alpha-spending level (`sequential_tests.Sequence`, fixed before it
+        was scored) or it has used ``budget`` matured batches, then the
+        next, and stops at the first that is neither. A rejection writes a
+        promotion proposal. A challenger past the declared horizon has level
+        zero: it is decided at once, refused with "budget exhausted" by the
+        rule, and escalated as ``promotion_budget_exhausted``.
 
         Returns:
             The newest escalation opened for a challenger that used its budget
-            without enough evidence, or None.
+            without enough evidence or came after the declared horizon, or
+            None.
         """
         newest: terms.Escalation | None = None
-        sequence = self.ledger.elond()
+        sequence = self.ledger.sequence()
         while self.queue:
             name = self.queue[0]
             item = self.active[name]
             level = sequence.rule.level(sequence.state)
             value = min(item["process"].e_value, 1e300)
             reached = Fraction(value) * level >= 1
-            exhausted = item["batches"] >= self.policy.budget
+            spent = level == 0
+            exhausted = item["batches"] >= self.policy.budget or spent
             if not (reached or exhausted):
                 break
             step = sequence.rule.step(
@@ -221,6 +226,14 @@ class Contest(risk.Risk):
                         "matured_batches": item["batches"],
                         "needs": "signed registry approval and attestation",
                     },
+                )
+            elif spent:
+                newest = (
+                    self.escalate(
+                        "promotion_budget_exhausted",
+                        {"name": name, "matured_batches": item["batches"]},
+                    )
+                    or newest
                 )
             elif not reached:
                 newest = (
