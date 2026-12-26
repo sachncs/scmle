@@ -450,17 +450,6 @@ def patience(request: float, scoring: float, chosen: float | None) -> float:
     return 2 * request + scoring if chosen is None else chosen
 
 
-# Seconds a connection thread stays idle before it ends. There is no cap on
-# connection threads: a connection that never sends a request holds its
-# thread for the request I/O timeout, so a cap of N threads let N idle
-# sockets keep /livez and /predict waiting that long. Steady traffic reuses
-# its threads within milliseconds; a burst's extra threads end once idle
-# for one default request I/O timeout (`TIMEOUT`), the longest any
-# connection may hold a thread without sending, so the threads left match
-# the concurrency of the last timeout window rather than the largest burst.
-RETIRE = TIMEOUT
-
-
 class Listener(server.ThreadingHTTPServer):
     """The threaded HTTP server that backs `Service`.
 
@@ -495,7 +484,16 @@ class Listener(server.ThreadingHTTPServer):
         super().__init__(address, handler)
         self.flight = 0
         self.settled = threading.Condition()
-        self.crew = workers.Crew(None, "connection", RETIRE)
+        # A connection thread ends once idle for one default request I/O
+        # timeout (`TIMEOUT`). There is no cap on connection threads: a
+        # connection that never sends a request holds its thread for that
+        # timeout, so a cap of N threads let N idle sockets keep /livez and
+        # /predict waiting that long. Steady traffic reuses its threads
+        # within milliseconds; a burst's extra threads end once idle for
+        # the longest any connection may hold a thread without sending, so
+        # the threads left match the concurrency of the last timeout window
+        # rather than the largest burst.
+        self.crew = workers.Crew(None, "connection", TIMEOUT)
 
     def process_request(self, request: Any, client_address: Any) -> None:
         """Counts the connection in flight, then hands it to the crew.
