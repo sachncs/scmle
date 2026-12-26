@@ -218,47 +218,97 @@ def test_a_crash_and_a_renewal_replay_against_the_real_code(tmp_path):
         assert model.replay(path, tmp_path / str(number)) == [], path.labels
 
 
-def test_a_cut_custody_line_loses_every_record(tmp_path):
-    model = protocols.Custody("power")
-    verdict = protocols.explore(model)
-    assert (verdict.states, list(verdict.broken)) == (465, ["kept"])
-    path = verdict.broken["kept"]
-    assert path.labels == (
-        "recover",
-        "prepare",
-        "write",
-        "crash, 1 of 1 tokens kept, the last cut",
-        "recover",
-    )
-    assert model.replay(path, tmp_path / "replay") == []
-    # The same trace by hand: a synced entry, a second one cut by the
-    # crash; the reader then refuses the whole journal with a typed
-    # BlockedError naming the cut line.
-    real = journal.Journal(tmp_path / "custody" / "run.jsonl", "run")
-    real.start("config")
-    real.decide("g0", True, "reviewer", "kept")
-    text = real.path.read_bytes()
-    first = text.index(b"\n") + 1
-    real.path.write_bytes(text[: first + (len(text) - first) // 2])
-    with pytest.raises(
-        errors.BlockedError, match="line 2 ends in a cut line"
-    ) as caught:
-        real.read()
-    assert caught.value.details["line"] == 2
+class TestCustody:
+    """The custody model follows `Journal.read`, `Journal.trim` and the head."""
 
+    def test_a_first_append_killed_before_its_head_loses_the_journal(
+        self, tmp_path
+    ):
+        for crash in protocols.Journal.CRASHES:
+            model = protocols.Custody(crash)
+            verdict = protocols.explore(model)
+            assert list(verdict.broken) == ["kept"]
+            path = verdict.broken["kept"]
+            assert path.labels == (
+                "recover",
+                "prepare",
+                "write",
+                "crash, 1 of 1 tokens kept",
+                "recover",
+            )
+            assert model.replay(path, tmp_path / crash) == []
+        # The same trace by hand: the first line written whole, its head
+        # never moved; the reader refuses the journal for having no head.
+        real = journal.Journal(
+            tmp_path / "custody" / "run.jsonl",
+            "run",
+            location=tmp_path / "counters",
+        )
+        real.start("config")
+        real.head.unlink()
+        with pytest.raises(errors.BlockedError, match="has no head"):
+            real.read()
 
-def test_custody_survives_kills_and_erasure_survives_both_crashes():
-    found = {
-        model.name: (verdict.states, list(verdict.broken))
-        for model in protocols.models()[2:]
-        for verdict in [protocols.explore(model)]
-    }
-    assert found == {
-        "custody journal, kill crashes": (417, []),
-        "custody journal, power crashes": (465, ["kept"]),
-        "erasure journal, kill crashes": (121, []),
-        "erasure journal, power crashes": (399, []),
-    }
+    def test_a_cut_line_is_ignored_and_the_next_append_truncates_it(
+        self, tmp_path
+    ):
+        model = protocols.Custody("power")
+        cut = protocols.Shelf(
+            tokens=(("line", 0), ("part", 1)),
+            synced=2,
+            exists=True,
+            pc="recover",
+            next=0,
+            skip=frozenset(),
+            acked=1,
+            pending=(),
+            crashes=0,
+            lost=False,
+            head=1,
+        )
+        assert model.scan(cut) == [0]
+        assert model.trim(cut.tokens) == (("line", 0),)
+        written = model.step(
+            dataclasses.replace(cut, pc="write", pending=(("line", 1),))
+        )
+        assert (written.tokens, written.synced) == (
+            (("line", 0), ("line", 1)),
+            1,
+        )
+        # A cut line inside the file, or more lines counted than present,
+        # is refused.
+        inside = dataclasses.replace(
+            cut, tokens=(("part", 1), ("line", 0)), head=1
+        )
+        assert model.scan(inside) is None
+        assert model.scan(dataclasses.replace(cut, head=2)) is None
+        # The same by hand: a synced entry, then a second append cut by a
+        # power loss before its flush (so before its head moved); the
+        # reader ignores the cut line and the next append truncates it.
+        real = journal.Journal(
+            tmp_path / "custody" / "run.jsonl",
+            "run",
+            location=tmp_path / "counters",
+        )
+        real.start("config")
+        with real.path.open("ab") as handle:
+            handle.write(b'{"kind": "decided", "ga')
+        assert [entry["kind"] for entry in real.read()] == ["started"]
+        real.decide("g1", True, "reviewer", "after")
+        assert [entry.get("gate") for entry in real.read()] == [None, "g1"]
+
+    def test_the_state_counts_of_both_journals(self):
+        found = {
+            model.name: (verdict.states, list(verdict.broken))
+            for model in protocols.models()[2:]
+            for verdict in [protocols.explore(model)]
+        }
+        assert found == {
+            "custody journal, kill crashes": (507, ["kept"]),
+            "custody journal, power crashes": (584, ["kept"]),
+            "erasure journal, kill crashes": (121, []),
+            "erasure journal, power crashes": (399, []),
+        }
 
 
 class Again(protocols.Erasure):
@@ -313,6 +363,7 @@ def test_confront_keys_only_a_distinct_journal(tmp_path):
         next(iter(protocols.Custody("kill").start())),
         tokens=(("line", 0), ("line", 0)),
         exists=True,
+        head=2,
     )
     custody = protocols.Custody("kill")
     real = custody.open(tmp_path / "custody")
@@ -462,7 +513,7 @@ def test_a_complete_measurement_decides_and_is_written(
     document = protocols.measure()
     assert document["complete"] is True
     # The lease holds every invariant; the verdict fails on the custody
-    # journal's power crash (a cut line loses every record).
+    # journal (a first append killed before its head moves loses it).
     held = {
         record["model"]: all(
             outcome["holds"] for outcome in record["invariants"].values()

@@ -1184,6 +1184,9 @@ class Shelf:
         crashes: Crashes left.
         lost: Whether recovery missed an acknowledged record, or could not
             read the journal (ghost).
+        head: How many lines the journal's sealed head counts: the lines
+            written by the last append that reached its sync (0 for no
+            head). It is durable, so a crash leaves it as it was.
     """
 
     tokens: tuple[tuple[str, int], ...]
@@ -1196,6 +1199,7 @@ class Shelf:
     pending: tuple[tuple[str, int], ...]
     crashes: int
     lost: bool
+    head: int
 
 
 def lines(tokens: Iterable[tuple[str, int]]) -> list[int | None]:
@@ -1247,6 +1251,9 @@ class Journal(Model):
             once and the caller records each once, so a record appended
             twice is a defect (`single`). False for a log whose caller
             appends a record again by design.
+        headed: Whether the journal keeps a sealed head that its sync
+            moves (`Shelf.head`); 0 is kept for a journal without one, so
+            its states are not split by it.
     """
 
     # The client's steps, in order; `recover` also applies `resume`.
@@ -1254,6 +1261,7 @@ class Journal(Model):
     CRASHES = ("kill", "power")
     kind = "journal"
     distinct = True
+    headed = False
 
     def __init__(
         self, crash: str, records: int = RECORDS, crashes: int = FAULTS
@@ -1285,7 +1293,7 @@ class Journal(Model):
         }
 
     @abc.abstractmethod
-    def scan(self, tokens: tuple[tuple[str, int], ...]) -> list[int] | None:
+    def scan(self, state: Shelf) -> list[int] | None:
         """What recovery reads: the records in order, or None if it fails."""
 
     @abc.abstractmethod
@@ -1297,6 +1305,40 @@ class Journal(Model):
         self, state: Shelf, number: int
     ) -> tuple[tuple[str, int], ...] | None:
         """The tokens an append writes, or None if it fails first."""
+
+    def trim(
+        self, tokens: tuple[tuple[str, int], ...]
+    ) -> tuple[tuple[str, int], ...]:
+        """The file as the append leaves it just before it writes.
+
+        Most journals write after whatever the file holds; a journal that
+        cuts a trailing fragment first overrides this.
+
+        Args:
+            tokens: The file when the append writes.
+
+        Returns:
+            The tokens its line is written after.
+        """
+        return tokens
+
+    def sidecars(  # handled: a journal with only its file has no sidecars
+        self, real: Any
+    ) -> list[pathlib.Path]:
+        """Files the append moves only once its line is synced.
+
+        A crash between the write and the sync leaves them as they were
+        before the append, so `replay` puts them back then.
+
+        Args:
+            real: The real journal.
+
+        Returns:
+            Their paths, existing or not; none for a journal with only its
+            file.
+        """
+        del real
+        return []
 
     @abc.abstractmethod
     def open(self, folder: pathlib.Path) -> Any:
@@ -1327,6 +1369,7 @@ class Journal(Model):
             pending=(),
             crashes=self.crashes,
             lost=False,
+            head=0,
         )
 
     def invariants(self) -> Mapping[str, Callable[[Shelf], bool]]:
@@ -1394,7 +1437,7 @@ class Journal(Model):
 
     def restore(self, state: Shelf) -> Shelf:
         """Recovery: read the journal, check it, resume by the caller."""
-        found = self.scan(state.tokens)
+        found = self.scan(state)
         if found is None:
             return dataclasses.replace(state, pc="halted", lost=True)
         changed = dataclasses.replace(
@@ -1418,13 +1461,21 @@ class Journal(Model):
         if state.pc == "prepare":
             return self.prepare(state)
         if state.pc == "write":
-            tokens = state.tokens + state.pending
+            kept = self.trim(state.tokens)
             return dataclasses.replace(
-                state, pc="sync", tokens=tokens, exists=True, pending=()
+                state,
+                pc="sync",
+                tokens=kept + state.pending,
+                synced=min(state.synced, len(kept)),
+                exists=True,
+                pending=(),
             )
         if state.pc == "sync":
             return dataclasses.replace(
-                state, pc="ack", synced=len(state.tokens)
+                state,
+                pc="ack",
+                synced=len(state.tokens),
+                head=len(lines(state.tokens)) if self.headed else 0,
             )
         acked = dataclasses.replace(
             state, acked=max(state.acked, state.next + 1)
@@ -1434,8 +1485,11 @@ class Journal(Model):
     def replay(self, path: Path, folder: pathlib.Path) -> list[str]:
         """Drives the real journal through the path.
 
-        `write` is the real append (it also syncs; the model's `sync` and
-        `ack` then change nothing on disk). A crash rewrites the file to
+        `write` is the real append (it also syncs and moves its sidecars;
+        the model's `sync` and `ack` then change nothing on disk), after
+        the fragment `trim` cuts. A crash before the model's `sync` puts
+        the sidecars back (`unwind`), since the real append moves them only
+        after its flush. A crash rewrites the file to
         the bytes the model says survive. At `recover` and `prepare` the
         real reader's outcome is compared with the model's (as keys for a
         `distinct` journal, whose reader returns each record once), and
@@ -1453,12 +1507,19 @@ class Journal(Model):
         target = self.file(real)
         pieces: list[bytes] = []
         found: list[str] = []
+        sealed: dict[pathlib.Path, bytes] = {}
         steps = zip(path.labels, path.states[:-1], path.states[1:], strict=True)
         for number, (label, before, after) in enumerate(steps, 1):
             if label in ("recover", "prepare"):
                 found += self.confront(real, before, label, number)
             elif label == "write":
-                old = target.read_bytes() if target.exists() else b""
+                pieces = pieces[: len(self.trim(before.tokens))]
+                old = b"".join(pieces)
+                sealed = {
+                    side: side.read_bytes()
+                    for side in self.sidecars(real)
+                    if side.exists()
+                }
                 self.append(real, before.next)
                 new = target.read_bytes()[len(old) :]
                 if before.pending[0][0] == "end":
@@ -1474,12 +1535,27 @@ class Journal(Model):
                 ]
                 if target.exists():
                     target.write_bytes(b"".join(pieces))
+                if before.pc == "sync":
+                    self.unwind(real, sealed)
             have = target.read_bytes() if target.exists() else b""
             if have != b"".join(pieces) or len(pieces) != len(after.tokens):
                 found.append(f"step {number} ({label}): file differs")
             if found:
                 break
         return found
+
+    def unwind(self, real: Any, sealed: dict[pathlib.Path, bytes]) -> None:
+        """Puts the sidecars back as they were before the last append.
+
+        Args:
+            real: The real journal.
+            sealed: Each sidecar that existed then, with its bytes.
+        """
+        for side in self.sidecars(real):
+            if side in sealed:
+                side.write_bytes(sealed[side])
+            elif side.exists():
+                side.unlink()
 
     def confront(
         self, real: Any, state: Shelf, label: str, number: int
@@ -1490,7 +1566,7 @@ class Journal(Model):
         except (ValueError, errors.ScmleError):
             # handled: an unreadable journal is part of the compared state
             have = None
-        want = self.scan(state.tokens)
+        want = self.scan(state)
         if self.distinct and want is not None and have is not None:
             want = list(dict.fromkeys(want))
             have = list(dict.fromkeys(have))
@@ -1507,6 +1583,13 @@ ERASURE = "scmle.api.erasure.erasures:Erasure.execute"
 class Custody(Journal):
     """The custody journal: a hash chain read whole on every append.
 
+    The sealed head (`Shelf.head`) moves with the sync, after the line is
+    flushed. A synced line survives every crash whole, so the head never
+    counts a cut line here and `Journal.anchor`'s refusal of one
+    ("truncated or recomputed below its head") is not reached; a journal
+    with lines and no head, which a first append killed before its head
+    moved leaves, is refused ("has no head").
+
     Its caller is the orchestrator's gate review: a resumed run consults
     every gate again, restored stages included (`Pipeline.advance`), and
     `consult` records each verdict with `Journal.decide`
@@ -1518,6 +1601,7 @@ class Custody(Journal):
 
     kind = "custody"
     distinct = False
+    headed = True
     links = (
         Link(
             "recover",
@@ -1527,9 +1611,29 @@ class Custody(Journal):
         Link("recover", ENGINE, "review(stage.state, board)"),
         Link("recover", ORCHESTRATOR, "record.decide("),
         Link(
+            "recover",
+            "scmle.assurance.custody.journal:Journal.read",
+            "text = text[:whole]",
+        ),
+        Link(
+            "recover",
+            "scmle.assurance.custody.journal:Journal.anchor",
+            'raise self.refuse(f"has no head at {self.head}")',
+        ),
+        Link(
             "prepare",
             "scmle.assurance.custody.journal:Journal.append",
             "entries = self.read()",
+        ),
+        Link(
+            "write",
+            "scmle.assurance.custody.journal:Journal.append",
+            "self.trim()",
+        ),
+        Link(
+            "write",
+            "scmle.assurance.custody.journal:Journal.trim",
+            "handle.truncate(whole)",
         ),
         Link(
             "write",
@@ -1542,6 +1646,11 @@ class Custody(Journal):
             "scmle.assurance.custody.journal:Journal.append",
             "durability.sync(self.path)",
         ),
+        Link(
+            "sync",
+            "scmle.assurance.custody.journal:Journal.append",
+            "durability.write(self.head, head.encode(",
+        ),
         Link("ack", ENGINE, "for index, stage in enumerate(stages):"),
     )
 
@@ -1550,27 +1659,58 @@ class Custody(Journal):
         del found
         return frozenset()
 
-    def scan(self, tokens: tuple[tuple[str, int], ...]) -> list[int] | None:
-        """`Journal.read`: every line must parse, or reading fails.
+    def scan(self, state: Shelf) -> list[int] | None:
+        """`Journal.read`: a trailing cut line is ignored, any other fails.
 
-        A cut line is refused with a typed `BlockedError` naming it.
+        A last line with no newline was never flushed, so nothing
+        acknowledged it and reading ignores it. Every other line must
+        parse, or reading is refused with a typed `BlockedError`. Lines
+        past the head are read, but a journal with lines and no head, or
+        fewer whole lines than its head counts, is refused
+        (`Journal.anchor`); an empty journal with no head reads as empty.
         """
+        tokens = state.tokens
         found = lines(tokens)
+        if tokens and tokens[-1][0] == "part":
+            found = found[:-1]
         if None in found:
+            return None
+        if (found and not state.head) or state.head > len(found):
             return None
         return [number for number in found if number is not None]
 
     def emit(
         self, state: Shelf, number: int
     ) -> tuple[tuple[str, int], ...] | None:
-        """`Journal.append` reads the journal first, then writes a line."""
-        if self.scan(state.tokens) is None:
+        """`Journal.append` reads the journal first, then writes a line.
+
+        The read fails as `scan` does; a journal it accepts has its
+        trailing cut line truncated by `Journal.trim` (`trim`) before the
+        line is written, so the line never joins the fragment.
+        """
+        if self.scan(state) is None:
             return None
         return (("line", number),)
 
+    def trim(
+        self, tokens: tuple[tuple[str, int], ...]
+    ) -> tuple[tuple[str, int], ...]:
+        """`Journal.trim`: a trailing cut line is truncated, and synced."""
+        if tokens and tokens[-1][0] == "part":
+            return tokens[:-1]
+        return tokens
+
     def open(self, folder: pathlib.Path) -> journal.Journal:
-        """A custody journal for run `run`."""
-        return journal.Journal(folder / "custody" / f"{RUN}.jsonl", RUN)
+        """A custody journal for run `run`, its counters in the folder."""
+        return journal.Journal(
+            folder / "custody" / f"{RUN}.jsonl",
+            RUN,
+            location=folder / "counters",
+        )
+
+    def sidecars(self, real: journal.Journal) -> list[pathlib.Path]:
+        """The sealed head and the rollback counters, moved after the sync."""
+        return [real.head, *sorted(real.counter.folder.glob("*.json"))]
 
     def append(self, real: journal.Journal, number: int) -> None:
         """Appends a checkpoint verdict naming the record."""
@@ -1626,9 +1766,9 @@ class Erasure(Journal):
         """`Erasure.execute` skips every step the journal shows."""
         return frozenset(found)
 
-    def scan(self, tokens: tuple[tuple[str, int], ...]) -> list[int] | None:
+    def scan(self, state: Shelf) -> list[int] | None:
         """`Journal.done`: unreadable lines are skipped."""
-        return [number for number in lines(tokens) if number is not None]
+        return [n for n in lines(state.tokens) if n is not None]
 
     def emit(
         self, state: Shelf, number: int
@@ -1805,6 +1945,12 @@ NOTES = [
         "a power crash keeps any prefix of the unsynced bytes and the "
         "file's directory entry; reordered or zero-filled blocks and a "
         "lost directory entry are not modelled"
+    ),
+    (
+        "the custody journal's sealed head and rollback counter move "
+        "together at the model's sync, after the line is flushed; a crash "
+        "between moving the head and moving the counter, which leaves the "
+        "counter behind (still accepted), is not modelled"
     ),
     (
         "duplicate custody verdicts are outside the model: a resumed run "
