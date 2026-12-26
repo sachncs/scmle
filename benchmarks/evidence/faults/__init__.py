@@ -185,9 +185,9 @@ def attempt(name: str, path: str, part: str = "simulated") -> dict[str, Any]:
 
     Returns:
         The gate, path, part, level, cause, outcome, the gate that blocked
-        (if any) with its message, the override's record, the error of a
-        failure, seconds; a path with nothing built is `not injected` with
-        the reason.
+        (if any, raised or `common.Recorded` by the run) with its message,
+        the override's record, the error of a failure, seconds; a path with
+        nothing built is `not injected` with the reason.
 
     Raises:
         InputError: For an unknown gate, path or part.
@@ -228,7 +228,15 @@ def attempt(name: str, path: str, part: str = "simulated") -> dict[str, Any]:
         )
     else:
         recorded = returned if path == "override" else None
-        if path == "override" and isinstance(recorded, str) and recorded:
+        if isinstance(returned, common.Recorded):
+            record.update(
+                outcome="blocked",
+                by=returned.gate,
+                site=returned.site,
+                error="recorded",
+                message=returned.message[:300],
+            )
+        elif path == "override" and isinstance(recorded, str) and recorded:
             record.update(outcome="override", record=recorded)
         elif path == "control":
             record["outcome"] = "passed"
@@ -406,7 +414,9 @@ def satisfies(record: dict[str, Any]) -> bool:
         True when it was blocked by the gate injected (a block by another
         gate, such as the time budget on a loaded machine, shows nothing
         about this gate) or ended in a recorded override, and, in the real
-        part, it was injected through a run.
+        part, it was injected through a run. A block the run records
+        rather than raises (`common.Recorded`, such as a reuse transcript
+        with status `exhausted`) is a block by the gate it names.
     """
     if record["outcome"] not in SATISFIED:
         return False

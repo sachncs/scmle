@@ -172,15 +172,19 @@ REAL: dict[str, common.Injection] = {
         common.bind(sealing.rerun, again=True),
         common.bind(sealing.rerun, again=False),
     ),
-    "confirm.reuse_exhausted": common.absent(
-        "a charter run's reusable holdout asked past its answers",
-        "a run's analyst (`governed.replication`) asks at most one query "
-        "per survivor and stops when the budget is spent, its terms are "
-        "the module defaults (no charter field tightens them), and the "
-        "session records a refusal as status `exhausted` instead of "
-        "raising; a session journal that spends the budget first would "
-        "have to be sealed for C's rows, which only opening C gives; the "
-        "gate is planted only by a direct call",
+    "confirm.unseen": common.absent(
+        "a frozen candidate's promotion evidence drawn from rows it saw",
+        "a run records only the exploration split `X` as seen "
+        "(`Ledger.expose`), by every candidate, and no run records an "
+        "exposure of `C` or of its row ids, which only the confirmation "
+        "opens; the gate is planted only by a direct call",
+    ),
+    "confirm.reuse_exhausted": common.Injection(
+        "run",
+        f"a signed thresholdout charter run whose reuse limits allow one "
+        f"answer, asked one query per survivor ({BANKED})",
+        common.bind(sealing.Exhausted().run, limited=True),
+        common.bind(sealing.Exhausted().run, limited=False),
     ),
     "confirm.reuse_journal": common.Injection(
         "run",

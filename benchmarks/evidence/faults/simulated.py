@@ -90,6 +90,12 @@ INJECTIONS: dict[str, common.Injection] = {
         common.bind(sealing.confirmation, 2),
         common.bind(sealing.confirmation, 1),
     ),
+    "confirm.unseen": common.Injection(
+        "site",
+        "a confirmation whose ledger records that every candidate saw C",
+        common.bind(sealing.confirmation, 1, seen=True),
+        common.bind(sealing.confirmation, 1, seen=False),
+    ),
     "confirm.reuse_exhausted": common.Injection(
         "site",
         "a reusable holdout asked one query past its answers",

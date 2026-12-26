@@ -185,9 +185,9 @@ Task = tuple[pandas.DataFrame, Any, dict[str, Any]]
 # OpenML 29 (credit-approval), OpenML 54 (vehicle), scikit-learn's
 # diabetes, OpenML 40691 (red wine quality) and OpenML 40589 (emotions).
 # credit-g (OpenML 31) is a copy of the sealed TabArena hold-out
-# (`refusal.openml.SEALED`), which no evidence run may read, so it has no pin and
-# `cache.fetch` refuses it; credit-approval takes its place, as in the
-# leakage set (`leakage.BASES`).
+# (`refusal.openml.SEALED`), which no evidence run may read, so it has no
+# pin and `cache.fetch` refuses it; credit-approval takes its place, as in
+# the leakage set (`leakage.BASES`).
 TABLES: dict[str, Callable[[], Task]] = {
     "binary": cache.table(29, "class", "classification"),
     "multiclass": cache.table(54, "Class", "classification"),
@@ -378,6 +378,26 @@ class Injection:
     override: Callable[[], Any] | None = None
     reason: str = ""
     extra: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class Recorded:
+    """A gate's block that the run records instead of raising.
+
+    A gate whose refusal is written into the run's results (a reuse session
+    whose transcript says `exhausted`) ends the run normally; the path
+    returns this to say where the block was recorded, and `attempt` counts
+    it as a block by that gate.
+
+    Attributes:
+        gate: The registered gate that blocked.
+        site: Its registered site.
+        message: The refusal as the run recorded it.
+    """
+
+    gate: str
+    site: str
+    message: str
 
 
 def series(values: Any) -> pandas.Series:

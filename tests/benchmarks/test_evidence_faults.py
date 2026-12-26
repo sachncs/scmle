@@ -194,6 +194,62 @@ def test_a_real_gate_without_a_run_is_recorded_not_injected(
     assert not faults.tally([record])["satisfied"]
 
 
+class TestRecorded:
+    """A block a run records instead of raising counts as that gate's."""
+
+    SITE = "scmle.assurance.ledger.confirm.thresholdout:Thresholdout.query"
+
+    def plant(
+        self, monkeypatch: pytest.MonkeyPatch, returned: Any
+    ) -> dict[str, Any]:
+        """The record of a real run injection whose fault returns this."""
+        table = {
+            **public.REAL,
+            "confirm.reuse_exhausted": common.Injection(
+                "run", "a reuse session past its answers", lambda: returned
+            ),
+        }
+        monkeypatch.setattr(public, "REAL", table)
+        return faults.attempt("confirm.reuse_exhausted", "fault", "real")
+
+    def test_an_exhausted_transcript_is_a_block_by_its_gate(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        recorded = common.Recorded(
+            "confirm.reuse_exhausted", self.SITE, "gave its 1 answers"
+        )
+        record = self.plant(monkeypatch, recorded)
+        assert (record["outcome"], record["by"], record["site"]) == (
+            "blocked",
+            "confirm.reuse_exhausted",
+            self.SITE,
+        )
+        assert record["message"] == "gave its 1 answers"
+        assert faults.satisfies(record)
+
+    def test_a_block_recorded_by_another_gate_does_not_satisfy(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        recorded = common.Recorded("confirm.reuse_journal", self.SITE, "x")
+        record = self.plant(monkeypatch, recorded)
+        assert record["outcome"] == "blocked"
+        assert not faults.satisfies(record)
+
+    def test_a_run_that_returns_normally_is_silent(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        assert self.plant(monkeypatch, object())["outcome"] == "silent"
+
+    def test_the_real_injection_runs_the_charter_with_spare_limits(
+        self,
+    ) -> None:
+        injection = public.REAL["confirm.reuse_exhausted"]
+        assert injection.level == "run"
+        assert injection.fault is not None and injection.control is not None
+        assert injection.fault.keywords == {"limited": True}
+        assert injection.control.keywords == {"limited": False}
+
+
 @pytest.mark.parametrize("part", faults.PARTS)
 def test_a_test_set_missing_a_class_is_blocked_by_its_gate(part: str) -> None:
     """Two minority rows used to complete with NaN ROC AUC and F1 of 1."""

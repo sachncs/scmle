@@ -96,6 +96,15 @@ blocks = "ledger.confirmation is not None, so the confirmation was already perfo
 override = "none"
 variables = []
 
+[confirm.unseen]
+site = "scmle.assurance.ledger.ledger.journal:Ledger.unseen"
+error = "LeakageError"
+claim = "C2, C3"
+passes = "No frozen candidate (a survivor or a registered claim) has an exposure recorded in the ledger that names the confirmation split C or one of its fingerprints: the digest of C's row ids before the opening, the content fingerprint of its rows after it, before any evidence is computed."
+blocks = "An exposure names C, or one of those fingerprints, for a frozen candidate or for every candidate, so its promotion evidence would come from rows it has seen; the refusal is logged, written to the custody log as a denied event and recorded in the ledger as a refusal row."
+override = "none"
+variables = []
+
 [confirm.reuse_exhausted]
 site = "scmle.assurance.ledger.confirm.thresholdout:Thresholdout.query"
 error = "LeakageError"
@@ -460,8 +469,8 @@ variables = ["data.monotonic", "task"]
 site = "scmle.runtime.budget:Reserve.admit"
 error = "BlockedError"
 claim = "C7, C1"
-passes = "Preparation (estimated from the table's rows, feature columns and classes), one cheapest trial and the reserve for the final refit, diagnostics and packaging fit in the time budget; checked right after ingestion, before any profiling or training."
-blocks = "That minimum run is estimated above resources.budget; the message and details give the estimate, the reserve by part and the smallest budget that fits."
+passes = "Preparation, one cheapest trial and the reserve for the final refit, diagnostics and packaging fit in the time budget; checked right after ingestion, before any profiling or training, with preparation at its point estimate from the table's rows, feature columns and classes (profiler.Profiler.point). A run that only the upper prediction bound of preparation refuses is admitted and goes on to measured preparation, where the first trial's refit of the reserve (limits.Governor.skip) and train.first_trial decide."
+blocks = "That minimum run, with preparation at its point estimate, is estimated above resources.budget; the message and details give the estimate, the reserve by part and the smallest budget that fits the bound."
 override = "none; raise resources.budget (time_budget, --budget) to at least the smallest budget the refusal names."
 variables = ["resources.budget", "START_SECONDS", "CHEAPEST_RATE", "REFIT_SHARE", "EXPLAIN_SHARE", "PACKAGE_SHARE", "OTHER_DIAGNOSTIC_SECONDS"]
 

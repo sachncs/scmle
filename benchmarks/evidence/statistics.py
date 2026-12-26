@@ -2500,6 +2500,7 @@ PREDICATES: dict[str, str] = {
     "train.first_trial": SPEND,
     "confirm.single_use": CUSTODY,
     "confirm.reuse_journal": CUSTODY,
+    "confirm.unseen": CUSTODY,
     "split.resident.bind": CUSTODY,
     "split.resident.open": CUSTODY,
     "split.resident.reopen": CUSTODY,

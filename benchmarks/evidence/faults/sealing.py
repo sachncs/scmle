@@ -162,7 +162,7 @@ def planter(fault: str, other: common.Task) -> type:
     return Plant
 
 
-def replanted(fault: str) -> Any:
+def replanted(fault: str, limits: dict[str, int] | None = None) -> Any:
     """Runs a signed `thresholdout` charter on real bank calls with `planter`.
 
     The charter is the C8 search's (`bypass.CHARTER`) with rules whose
@@ -177,6 +177,8 @@ def replanted(fault: str) -> Any:
 
     Args:
         fault: As for `planter`.
+        limits: The charter's reuse limits (`budget.Reuse`, as `queries`
+            and `budget`), or None for the `thresholdout` defaults.
 
     Returns:
         The completed run.
@@ -198,8 +200,17 @@ def replanted(fault: str) -> Any:
         rules.Procedure(), failure=confirm.THRESHOLDOUT
     )
     bare = lab.folder / "charter.json"
+    budget = json.loads(json.dumps(bypass.CHARTER["error_budget"]))
+    if limits is not None:
+        budget["reuse"] = limits
     bare.write_text(
-        json.dumps({**bypass.CHARTER, "rules": procedure.to_dict()}),
+        json.dumps(
+            {
+                **bypass.CHARTER,
+                "error_budget": budget,
+                "rules": procedure.to_dict(),
+            }
+        ),
         encoding="utf-8",
     )
     key = lab.folder / "key.txt"
@@ -236,11 +247,89 @@ def replanted(fault: str) -> Any:
         plugins.REGISTRY.withdraw(plugins.Kind.STAGES, name)
 
 
-def confirmation(times: int) -> None:
+class Exhausted:
+    """The reuse session of a signed `thresholdout` charter run, run dry.
+
+    The run is `replanted`'s, with no journal planted. Its analyst
+    (`governed.replication`) asks one query per survivor column; under
+    `SPARE` the second query is past the session's answers and the gate
+    refuses it. The session does not raise: `confirmed_claims.json` records
+    its registered claim with status `exhausted` (`thresholdout.EXHAUSTED`)
+    and the session journal (`governed.JOURNAL`) the answers given, the
+    run's record of the block.
+
+    Attributes:
+        SPARE: The reuse limits of the exhausted run: one answer, so the
+            analyst's second survivor query is past the session's answers.
+            The smallest limits `budget.Reuse` accepts, so any run with two
+            survivor columns plants it.
+        ASKED: Survivor queries the exhausted run must ask for the fault to
+            be planted: one more than `SPARE` answers.
+        GATE: The gate that blocks, with its registered site.
+    """
+
+    SPARE = {"queries": 1, "budget": 1}
+    ASKED = SPARE["queries"] + 1
+    GATE = (
+        "confirm.reuse_exhausted",
+        "scmle.assurance.ledger.confirm.thresholdout:Thresholdout.query",
+    )
+
+    def run(self, limited: bool) -> Any:
+        """Runs the charter and reads the reuse session it recorded.
+
+        Args:
+            limited: True signs the charter with `SPARE` as its reuse
+                limits (the fault); False keeps the `thresholdout` defaults
+                (the control).
+
+        Returns:
+            A `common.Recorded` block by `confirm.reuse_exhausted` when the
+            recorded status is `exhausted`; otherwise the completed run.
+
+        Raises:
+            InputError: If the run recorded no reuse session, or, under
+                `SPARE`, its analyst asked fewer than `ASKED` queries, so
+                the fault was not planted.
+        """
+        from scmle.assurance.ledger import governed
+        from scmle.assurance.ledger.confirm import thresholdout
+
+        run = replanted("none", self.SPARE if limited else None)
+        claims = common.text(run, "confirmed_claims.json")
+        journal = common.text(run, governed.JOURNAL)
+        registered = (
+            json.loads(claims).get("registered_claims", {}) if claims else {}
+        )
+        if thresholdout.CLAIM not in registered or not journal:
+            raise errors.InputError(
+                "the run recorded no reuse session (no registered "
+                f"{thresholdout.CLAIM!r} claim or no {governed.JOURNAL})"
+            )
+        status = registered[thresholdout.CLAIM]["status"]
+        answers = json.loads(journal)["asked"]
+        if status == thresholdout.EXHAUSTED:
+            return common.Recorded(
+                *self.GATE,
+                f"confirmed_claims.json records the reuse session "
+                f"{status} after {answers} answers ({governed.JOURNAL})",
+            )
+        if limited and answers < self.ASKED:
+            raise errors.InputError(
+                f"the analyst asked {answers} queries, fewer than "
+                f"{self.ASKED}; the reuse limits were not reached"
+            )
+        return run
+
+
+def confirmation(times: int, seen: bool = False) -> None:
     """Runs the single confirmation on a real ledger `times` times.
 
     Args:
         times: 1 passes; 2 injects a second use of the confirmation set.
+        seen: Whether the ledger first records that every candidate has
+            seen the confirmation split `C` (`Ledger.expose`), so its
+            promotion evidence would come from seen rows.
     """
     from scmle.assurance.custody import sealed
     from scmle.assurance.ledger import confirm
@@ -279,6 +368,10 @@ def confirmation(times: int) -> None:
     rows, labels = world(500, 2)
     locked = splitters.lockbox.Resident(rows, labels, tuple(range(len(rows))))
     source = sealed.Locker("C", locked, sealed.Journal())
+    if seen:
+        from scmle.assurance.ledger import usage
+
+        ledger.expose("C", (usage.fingerprint(rows, labels),))
     for ignored in range(times):
         confirm.confirm(ledger, source, alpha_confirm=alpha)
 
