@@ -1,0 +1,33 @@
+{
+ "decoded": [
+  "yes",
+  "no",
+  "yes"
+ ],
+ "other_marker": [
+  1
+ ],
+ "raw": [
+  1,
+  0
+ ],
+ "skipped": {
+  "graph_sha256": "sha256:d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa",
+  "label_agreement": null,
+  "max_difference": null,
+  "model_name": "logistic_regression",
+  "rows": null,
+  "tolerance": 0.0002,
+  "verified": false
+ },
+ "verified": {
+  "graph_sha256": "sha256:5907f73818388059d8eaf7aedf513ebc7707c44ab9489e2c519c5371e44d0d89",
+  "label_agreement": 1.0,
+  "max_difference": 1e-06,
+  "model_name": "logistic_regression",
+  "rows": 299,
+  "tolerance": 0.0001,
+  "verified": true
+ },
+ "verified_path": "<tmp>/model.onnx.manifest.json"
+}

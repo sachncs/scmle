@@ -1,0 +1,26 @@
+{
+ "broken": {
+  "reason": "broken.json is unreadable (Expecting property name enclosed in double quotes: line 1 column 2 (char 1))",
+  "status": "descriptive"
+ },
+ "current": {
+  "reason": "d.json certificates for alpha, beta are current and passed",
+  "status": "gating"
+ },
+ "missing": {
+  "reason": "none.json not found at <tmp>/none.json",
+  "status": "descriptive"
+ },
+ "stale": {
+  "reason": "d.json certificate for alpha is stale",
+  "status": "descriptive"
+ },
+ "undefect": {
+  "reason": "d.json certificate for alpha did not pass for leak",
+  "status": "descriptive"
+ },
+ "unknown": {
+  "reason": "d.json certificate for gamma is missing",
+  "status": "descriptive"
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "empty_key": {
+  "error": "InputError",
+  "message": "signing key must not be empty"
+ },
+ "path": "<tmp>/a/signed.env",
+ "read_signed": [
+  {
+   "kind": "model",
+   "n": 3
+  },
+  "abc"
+ ],
+ "read_signed_no_key": {
+  "error": "ArtifactError",
+  "message": "refusing to load <tmp>/a/signed.env: it is signed but no key is set to verify it, and trusted=True vouches for a missing signature, never for one that may be invalid. Set $SCMLE_SIGNING_KEY or pass signing_key."
+ },
+ "read_signed_trusted_no_key": {
+  "error": "ArtifactError",
+  "message": "refusing to load <tmp>/a/signed.env: it is signed but no key is set to verify it, and trusted=True vouches for a missing signature, never for one that may be invalid. Set $SCMLE_SIGNING_KEY or pass signing_key."
+ },
+ "read_unsigned": {
+  "error": "ArtifactError",
+  "message": "refusing to load <tmp>/unsigned.env: it is pickle-based and loading executes code, and it is not signed. Set $SCMLE_SIGNING_KEY, or pass trusted=True if you trust its source."
+ },
+ "read_unsigned_keyed": {
+  "error": "ArtifactError",
+  "message": "refusing to load <tmp>/unsigned.env: it is pickle-based and loading executes code, and it is not signed. Set $SCMLE_SIGNING_KEY, or pass trusted=True if you trust its source."
+ },
+ "read_unsigned_trusted": [
+  {
+   "k": 1
+  },
+  "xyz"
+ ],
+ "read_wrong_key": {
+  "error": "ArtifactError",
+  "message": "<tmp>/a/signed.env is not authentic: its signature does not verify"
+ },
+ "signed": "SCMLE-ENVELOPE 1\n{\"mac\": \"25f52dd0844949f11117ddd332ef93e374f33c7a81729aa13ed07ae46f5b0e95\", \"meta\": {\"kind\": \"model\", \"n\": 3}, \"sha256\": \"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"}\nabc",
+ "unsigned": "SCMLE-ENVELOPE 1\n{\"mac\": null, \"meta\": {\"k\": 1}, \"sha256\": \"3608bca1e44ea6c4d268eb6db02260269892c0b42b86bbf1e77a6fa16c3c9282\"}\nxyz"
+}

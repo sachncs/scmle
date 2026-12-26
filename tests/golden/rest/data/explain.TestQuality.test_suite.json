@@ -1,0 +1,168 @@
+{
+ "complete": {
+  "dict": {
+   "evaluations": [
+    {
+     "agreement": 1.0,
+     "expected": [
+      "a"
+     ],
+     "findings": [
+      "independent explanation reference passed"
+     ],
+     "limitations": [],
+     "method": "m",
+     "observed": [
+      "a"
+     ],
+     "overlap": 1.0,
+     "passed": true,
+     "reference": "r",
+     "sample": "s1",
+     "status": "available"
+    },
+    {
+     "agreement": 1.0,
+     "expected": [
+      "a"
+     ],
+     "findings": [
+      "independent explanation reference passed"
+     ],
+     "limitations": [],
+     "method": "m",
+     "observed": [
+      "a"
+     ],
+     "overlap": 1.0,
+     "passed": true,
+     "reference": "r",
+     "sample": "s1",
+     "status": "available"
+    }
+   ],
+   "findings": [
+    "all independent explanation references passed"
+   ],
+   "mean_overlap_score": 1.0,
+   "minimum_overlap_score": 1.0,
+   "passed": true,
+   "references": 2,
+   "samples": 2,
+   "status": "available"
+  },
+  "status": "available"
+ },
+ "excess": {
+  "error": "InputError",
+  "message": "references cannot exceed sample_count"
+ },
+ "failed": {
+  "dict": {
+   "evaluations": [
+    {
+     "agreement": 1.0,
+     "expected": [
+      "a"
+     ],
+     "findings": [
+      "independent explanation reference passed"
+     ],
+     "limitations": [],
+     "method": "m",
+     "observed": [
+      "a"
+     ],
+     "overlap": 1.0,
+     "passed": true,
+     "reference": "r",
+     "sample": "s1",
+     "status": "available"
+    },
+    {
+     "agreement": 0.0,
+     "expected": [
+      "a"
+     ],
+     "findings": [
+      "independent explanation reference overlap is below threshold"
+     ],
+     "limitations": [],
+     "method": "m",
+     "observed": [
+      "b"
+     ],
+     "overlap": 1.0,
+     "passed": false,
+     "reference": "r",
+     "sample": "s2",
+     "status": "available"
+    }
+   ],
+   "findings": [
+    "one or more independent explanation references failed"
+   ],
+   "mean_overlap_score": 0.5,
+   "minimum_overlap_score": 0.0,
+   "passed": false,
+   "references": 2,
+   "samples": 2,
+   "status": "available"
+  },
+  "status": "available"
+ },
+ "missing": {
+  "dict": {
+   "evaluations": [],
+   "findings": [
+    "independent explanation references are missing"
+   ],
+   "mean_overlap_score": null,
+   "minimum_overlap_score": null,
+   "passed": false,
+   "references": 0,
+   "samples": 1,
+   "status": "not_available"
+  },
+  "status": "not_available"
+ },
+ "partial": {
+  "dict": {
+   "evaluations": [
+    {
+     "agreement": 1.0,
+     "expected": [
+      "a"
+     ],
+     "findings": [
+      "independent explanation reference passed"
+     ],
+     "limitations": [],
+     "method": "m",
+     "observed": [
+      "a"
+     ],
+     "overlap": 1.0,
+     "passed": true,
+     "reference": "r",
+     "sample": "s1",
+     "status": "available"
+    }
+   ],
+   "findings": [
+    "independent explanation references are incomplete"
+   ],
+   "mean_overlap_score": 1.0,
+   "minimum_overlap_score": 1.0,
+   "passed": false,
+   "references": 1,
+   "samples": 3,
+   "status": "partial"
+  },
+  "status": "partial"
+ },
+ "zero": {
+  "error": "InputError",
+  "message": "sample_count must be at least 1"
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "confine": "<tmp>/s/tenants/acme",
+ "confine_bad": {
+  "error": "TenantError",
+  "message": "invalid tenant name 'Bad'"
+ },
+ "confine_none": "Disk",
+ "directory": "<tmp>/tenants/acme",
+ "directory_bad": {
+  "error": "TenantError",
+  "message": "invalid tenant name 'Bad'"
+ },
+ "directory_link": {
+  "error": "EscapeError",
+  "message": "the directory of tenant 'evil' is a symbolic link"
+ },
+ "qualify": {
+  "-a2": {
+   "error": "TenantError",
+   "message": "invalid tenant name '-a'"
+  },
+  "0": {
+   "error": "TenantError",
+   "message": "invalid tenant name ''"
+  },
+  "A1": {
+   "error": "TenantError",
+   "message": "invalid tenant name 'A'"
+  },
+  "a-2": {
+   "error": "TenantError",
+   "message": "invalid tenant name 'a-'"
+  },
+  "a-b3": "a-b",
+  "a1": "a",
+  "a_b3": {
+   "error": "TenantError",
+   "message": "invalid tenant name 'a_b'"
+  },
+  "aaaaaaaaaa63": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaa64": {
+   "error": "TenantError",
+   "message": "invalid tenant name 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'"
+  },
+  "acme4": "acme"
+ },
+ "qualify_type": {
+  "error": "TenantError",
+  "message": "invalid tenant name 3"
+ }
+}

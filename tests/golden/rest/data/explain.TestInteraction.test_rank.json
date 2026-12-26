@@ -1,0 +1,56 @@
+{
+ "bad_features": {
+  "error": "KindError",
+  "message": "interaction term has an invalid shape"
+ },
+ "bad_score": {
+  "error": "KindError",
+  "message": "interaction term has an invalid shape"
+ },
+ "keys": [
+  [
+   -0.5,
+   [
+    "b",
+    "c"
+   ]
+  ],
+  [
+   -0.5,
+   [
+    "a",
+    "z"
+   ]
+  ],
+  [
+   -2.0,
+   [
+    "a",
+    "b"
+   ]
+  ]
+ ],
+ "sorted": [
+  {
+   "features": [
+    "a",
+    "b"
+   ],
+   "mean_absolute_interaction": 2
+  },
+  {
+   "features": [
+    "a",
+    "z"
+   ],
+   "mean_absolute_interaction": 0.5
+  },
+  {
+   "features": [
+    "b",
+    "c"
+   ],
+   "mean_absolute_interaction": 0.5
+  }
+ ]
+}

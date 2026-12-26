@@ -1,0 +1,28 @@
+{
+ "features": [
+  {
+   "feature": "signal",
+   "importance": 0.469475446429,
+   "std": 0.0358572577712
+  },
+  {
+   "feature": "extra",
+   "importance": 0.00329241071429,
+   "std": 0.00131346007767
+  },
+  {
+   "feature": "group",
+   "importance": 0.00323660714286,
+   "std": 0.00215115348966
+  },
+  {
+   "feature": "noise",
+   "importance": -0.00189732142857,
+   "std": 0.00515209325339
+  }
+ ],
+ "features_measured": 4,
+ "features_total": 4,
+ "metric": "roc_auc",
+ "truncated": false
+}

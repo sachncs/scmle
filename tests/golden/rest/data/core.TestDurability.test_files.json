@@ -1,0 +1,24 @@
+{
+ "constants": [
+  8,
+  0.02
+ ],
+ "distinct_lock": true,
+ "journal": "one\ntwo\n",
+ "leftovers": [
+  "blob.bin"
+ ],
+ "lock_type": "RLock",
+ "missing_swap": {
+  "error": "FileNotFoundError",
+  "message": "[Errno 2] No such file or directory: '<tmp>/absent' -> '<tmp>/destination.txt'"
+ },
+ "missing_sync": {
+  "error": "FileNotFoundError",
+  "message": "[Errno 2] No such file or directory: '<tmp>/absent'"
+ },
+ "same_lock": true,
+ "source_exists": false,
+ "swapped": "swapped",
+ "written": "payload-2"
+}

@@ -1,0 +1,117 @@
+{
+ "left": [],
+ "names": [
+  "retrieve",
+  "survive",
+  "scale",
+  "overwrite",
+  "miss",
+  "headcheck",
+  "create",
+  "stampede",
+  "swap",
+  "contend",
+  "scan",
+  "paginate",
+  "check",
+  "refuse",
+  "isolate"
+ ],
+ "passed": true,
+ "report": {
+  "backend": "file:<root>",
+  "checks": [
+   {
+    "detail": "",
+    "name": "retrieve",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "survive",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "scale",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "overwrite",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "miss",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "headcheck",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "create",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "stampede",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "swap",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "contend",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "scan",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "paginate",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "check",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "refuse",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "isolate",
+    "passed": true,
+    "seconds": "<seconds>"
+   }
+  ],
+  "passed": true
+ }
+}

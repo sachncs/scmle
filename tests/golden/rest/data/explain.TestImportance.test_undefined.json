@@ -1,0 +1,5 @@
+{
+ "available": false,
+ "metric": "roc_auc",
+ "reason": "roc_auc is undefined on the evaluation rows (1 distinct labels), so no drop in it can be measured"
+}

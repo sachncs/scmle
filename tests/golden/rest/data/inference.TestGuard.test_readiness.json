@@ -1,0 +1,135 @@
+{
+ "categories": [
+  "not_ready",
+  "overloaded",
+  "timeout"
+ ],
+ "phases": [
+  "starting",
+  "verifying",
+  "loading",
+  "warming",
+  "ready",
+  "failed"
+ ],
+ "steps": [
+  "verifying",
+  "loading",
+  "warming"
+ ],
+ "trail": [
+  {
+   "completed": [],
+   "notes": {},
+   "phase": "starting",
+   "ready": false,
+   "reason": null
+  },
+  {
+   "error": "ScmleError",
+   "message": "cannot begin loading from starting"
+  },
+  {
+   "error": "ScmleError",
+   "message": "verifying is not in progress"
+  },
+  {
+   "completed": [],
+   "notes": {},
+   "phase": "verifying",
+   "ready": false,
+   "reason": null
+  },
+  {
+   "completed": [
+    "verifying"
+   ],
+   "notes": {
+    "verifying": "verifying done"
+   },
+   "phase": "starting",
+   "ready": false,
+   "reason": null
+  },
+  {
+   "completed": [
+    "verifying"
+   ],
+   "notes": {
+    "verifying": "verifying done"
+   },
+   "phase": "loading",
+   "ready": false,
+   "reason": null
+  },
+  {
+   "completed": [
+    "loading",
+    "verifying"
+   ],
+   "notes": {
+    "loading": "loading done",
+    "verifying": "verifying done"
+   },
+   "phase": "starting",
+   "ready": false,
+   "reason": null
+  },
+  {
+   "completed": [
+    "loading",
+    "verifying"
+   ],
+   "notes": {
+    "loading": "loading done",
+    "verifying": "verifying done"
+   },
+   "phase": "warming",
+   "ready": false,
+   "reason": null
+  },
+  {
+   "completed": [
+    "loading",
+    "verifying",
+    "warming"
+   ],
+   "notes": {
+    "loading": "loading done",
+    "verifying": "verifying done",
+    "warming": "warming done"
+   },
+   "phase": "ready",
+   "ready": true,
+   "reason": null
+  },
+  true,
+  {
+   "error": "ScmleError",
+   "message": "cannot begin verifying from ready"
+  },
+  {
+   "error": "ValueError",
+   "message": "tuple.index(x): x not in tuple"
+  },
+  {
+   "completed": [
+    "loading",
+    "verifying",
+    "warming"
+   ],
+   "notes": {
+    "loading": "loading done",
+    "verifying": "verifying done",
+    "warming": "warming done"
+   },
+   "phase": "failed",
+   "ready": false,
+   "reason": "broken"
+  },
+  {
+   "error": "ScmleError",
+   "message": "cannot begin verifying from failed"
+  }
+ ]
+}

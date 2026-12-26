@@ -1,0 +1,70 @@
+{
+ "first": [
+  {
+   "alpha": 10.0,
+   "depth": 8,
+   "kind": "a",
+   "leaves": 5,
+   "ratio": 0.5
+  },
+  {
+   "alpha": 0.1,
+   "depth": 2,
+   "kind": "c",
+   "leaves": 5,
+   "ratio": 1.0
+  },
+  {
+   "alpha": 0.001,
+   "depth": 8,
+   "kind": "b",
+   "leaves": 1,
+   "ratio": 0.0
+  },
+  {
+   "alpha": 10.0,
+   "depth": 2,
+   "kind": "a",
+   "leaves": 1,
+   "ratio": 0.5
+  },
+  {
+   "alpha": 0.1,
+   "depth": 2,
+   "kind": "b",
+   "leaves": 5,
+   "ratio": 1.0
+  }
+ ],
+ "levels": [
+  [
+   0.001,
+   0.1,
+   10.0
+  ],
+  [
+   0.0,
+   0.5,
+   1.0
+  ],
+  [
+   2,
+   8,
+   32
+  ],
+  [
+   1,
+   5,
+   10
+  ],
+  [
+   "a",
+   "b",
+   "c",
+   "d"
+  ]
+ ],
+ "maximize": false,
+ "position": 5,
+ "size": 324
+}

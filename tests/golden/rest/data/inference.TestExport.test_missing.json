@@ -1,0 +1,19 @@
+{
+ "enrol": null,
+ "export": {
+  "error": "ArtifactError",
+  "message": "ONNX export: install the 'onnx' extra (skl2onnx, onnxruntime); scmle.deploy.packaging.scaffold(bundle, directory) packages any model as a ready-to-run service without it"
+ },
+ "load": {
+  "error": "ArtifactError",
+  "message": "ONNX export: install the 'onnx' extra (skl2onnx, onnxruntime); scmle.deploy.packaging.scaffold(bundle, directory) packages any model as a ready-to-run service without it"
+ },
+ "verify": {
+  "error": "ArtifactError",
+  "message": "ONNX export: install the 'onnx' extra (skl2onnx, onnxruntime); scmle.deploy.packaging.scaffold(bundle, directory) packages any model as a ready-to-run service without it"
+ },
+ "verify_small": {
+  "error": "BlockedError",
+  "message": "the ONNX divergence gate needs at least 299 rows held out from training to rule out a 1% divergence rate at 95% confidence; got 0"
+ }
+}

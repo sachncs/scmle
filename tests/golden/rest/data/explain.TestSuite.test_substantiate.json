@@ -1,0 +1,89 @@
+{
+ "evidence": {
+  "caveat": "Not causal.",
+  "clearance": {
+   "decision": "allowed",
+   "reason": "No identifiers.",
+   "redacted": []
+  },
+  "digests": {
+   "bundle": "sha256:bundle-1",
+   "model": "model-1",
+   "payload": "input-1"
+  },
+  "limitations": [
+   "Associational only."
+  ],
+  "lineage": {
+   "fingerprint": "graph-1",
+   "version": 1
+  },
+  "links": [
+   {
+    "digest": null,
+    "relation": "evaluation",
+    "uri": "artifact://run/e.json"
+   }
+  ],
+  "method": {
+   "name": "golden_explanation",
+   "parameters": {
+    "repeats": 5,
+    "seed": 7
+   }
+  },
+  "output": {
+   "features": [
+    1,
+    2
+   ]
+  },
+  "schema_version": 2,
+  "snapshot": {
+   "digest": "sha256:data",
+   "identifier": "set",
+   "version": "2026-01-01"
+  },
+  "software": "0.1.0b1",
+  "stability": {
+   "method": "seed_repeat",
+   "score": 0.98
+  },
+  "timestamp": "2026-01-02T03:04:05Z",
+  "uncertainty": {
+   "confidence": 0.95,
+   "method": "bootstrap"
+  }
+ },
+ "naive_time": {
+  "error": "ValidationError",
+  "message": "1 validation error for Evidence\ntimestamp\n  Value error, timestamp must include timezone information [type=value_error, input_value=datetime.datetime(2026, 1, 2, 0, 0), input_type=datetime]"
+ },
+ "nameless": {
+  "error": "InputError",
+  "message": "diagnostic.name must be a non-empty string"
+ },
+ "panoply": [
+  [
+   "Importance",
+   "permutation_importance"
+  ],
+  [
+   "Dependence",
+   "partial_dependence"
+  ],
+  [
+   "Pairwise",
+   "pairwise_interaction"
+  ]
+ ],
+ "string_limitations": {
+  "error": "KindError",
+  "message": "limitations must be a sequence of strings"
+ },
+ "string_links": {
+  "error": "KindError",
+  "message": "evidence_links must be a sequence of Link values"
+ },
+ "validate": "golden_explanation"
+}

@@ -1,0 +1,24 @@
+{
+ "importance": {
+  "features": [],
+  "features_measured": 0,
+  "features_total": 4,
+  "metric": "roc_auc",
+  "truncated": true
+ },
+ "interaction": {
+  "features": [],
+  "features_considered": [
+   "signal",
+   "noise",
+   "extra"
+  ],
+  "limitations": [
+   "Only the first ten declared numeric features are compared.",
+   "The statistic describes model output, not causal interaction.",
+   "Categorical and raw-modality interactions are not measured."
+  ],
+  "rows": 120,
+  "truncated": true
+ }
+}

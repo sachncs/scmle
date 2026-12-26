@@ -1,0 +1,55 @@
+{
+ "compute": {
+  "features": [
+   {
+    "features": [
+     "signal",
+     "noise"
+    ],
+    "mean_absolute_interaction": 0.0227991159086
+   },
+   {
+    "features": [
+     "signal",
+     "extra"
+    ],
+    "mean_absolute_interaction": 0.0116314523496
+   },
+   {
+    "features": [
+     "noise",
+     "extra"
+    ],
+    "mean_absolute_interaction": 0.000947421980751
+   }
+  ],
+  "features_considered": [
+   "signal",
+   "noise",
+   "extra"
+  ],
+  "limitations": [
+   "Only the first ten declared numeric features are compared.",
+   "The statistic describes model output, not causal interaction.",
+   "Categorical and raw-modality interactions are not measured."
+  ],
+  "rows": 120,
+  "truncated": false
+ },
+ "interact": [
+  -0.0465112950013,
+  0.0521580429087,
+  -0.00100046648773,
+  -0.0197792165982,
+  -0.0020484271506,
+  -0.0376797221387
+ ],
+ "score": [
+  0.905396269186,
+  0.841655631777,
+  0.45814487996,
+  0.0107407413591,
+  0.416549378336,
+  0.0918633893789
+ ]
+}

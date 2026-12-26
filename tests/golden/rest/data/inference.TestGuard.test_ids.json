@@ -1,0 +1,18 @@
+{
+ "mint_shape": [
+  "srv-",
+  36,
+  true
+ ],
+ "mint_unique": true,
+ "wellformed": {
+  "": false,
+  "-start": false,
+  "A1._:-z": true,
+  "abc": true,
+  "has space": false,
+  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": true,
+  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": false,
+  "\u00fcnicode": false
+ }
+}

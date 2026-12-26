@@ -1,0 +1,117 @@
+{
+ "calls": [
+  [
+   "search_runs",
+   [
+    [
+     "7"
+    ],
+    "tags.`scmle.kind` = 'run'"
+   ],
+   {
+    "order_by": [
+     "attributes.start_time DESC"
+    ]
+   }
+  ],
+  [
+   "search_runs",
+   [
+    [
+     "7"
+    ],
+    "tags.`scmle.run_id` = 'r1' and tags.`scmle.kind` = 'trial'"
+   ],
+   {}
+  ],
+  [
+   "search_runs",
+   [
+    [
+     "7"
+    ],
+    "tags.`scmle.kind` = 'run' and tags.`scmle.state` = 'COMPLETED'"
+   ],
+   {}
+  ],
+  [
+   "search_runs",
+   [
+    [
+     "7"
+    ],
+    "tags.`scmle.run_id` = 'r1' and tags.`scmle.kind` = 'run'"
+   ],
+   {}
+  ]
+ ],
+ "climb": [
+  "m-r1",
+  "m-r1"
+ ],
+ "history": [
+  {
+   "dataset": "",
+   "digest": "",
+   "fingerprint": {
+    "rows": 1.0
+   },
+   "metric": "",
+   "model": "ridge",
+   "run": "r1",
+   "score": 0.5,
+   "strategy": "default",
+   "task": ""
+  },
+  {
+   "dataset": "",
+   "digest": "",
+   "fingerprint": {},
+   "metric": "",
+   "model": "tree",
+   "run": "r3",
+   "score": "nan",
+   "strategy": "s",
+   "task": "regression"
+  }
+ ],
+ "runs": [
+  {
+   "cv_score": 0.5,
+   "mlflow_run_id": "m-r1",
+   "run_id": "r1",
+   "state": "COMPLETED"
+  },
+  {
+   "mlflow_run_id": "m-r2",
+   "run_id": "r2",
+   "state": ""
+  },
+  {
+   "mlflow_run_id": "m-r3",
+   "run_id": "r3",
+   "state": "COMPLETED"
+  }
+ ],
+ "trials": [
+  {
+   "model_name": "tree",
+   "status": "ok",
+   "strategy": "s",
+   "trial_id": "t0"
+  },
+  {
+   "model_name": "lasso",
+   "status": "failed",
+   "strategy": "w",
+   "trial_id": "t1"
+  },
+  {
+   "cv_score": 0.5,
+   "model_name": "ridge",
+   "status": "ok",
+   "strategy": "default",
+   "trial_id": "t2"
+  }
+ ]
+}

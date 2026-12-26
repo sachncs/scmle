@@ -1,0 +1,57 @@
+{
+ "asked": [
+  [
+   "float",
+   "alpha",
+   0.001,
+   10.0,
+   true
+  ],
+  [
+   "float",
+   "ratio",
+   0.0,
+   1.0,
+   false
+  ],
+  [
+   "int",
+   "depth",
+   2,
+   32,
+   true
+  ],
+  [
+   "int",
+   "leaves",
+   1,
+   10,
+   false
+  ],
+  [
+   "categorical",
+   "kind",
+   [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e"
+   ]
+  ]
+ ],
+ "choose": "q",
+ "count": 4,
+ "draw": 2.0,
+ "unknown": {
+  "error": "ConfigError",
+  "message": "unsupported parameter type Unknown"
+ },
+ "values": [
+  5.0005,
+  0.5,
+  2,
+  1,
+  "e"
+ ]
+}

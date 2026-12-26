@@ -1,0 +1,54 @@
+{
+ "case_only": [
+  " Age ",
+  "income",
+  "old",
+  "keep",
+  "x"
+ ],
+ "clash": {
+  "error": "SchemaError",
+  "message": "ambiguous column mapping onto ['keep']"
+ },
+ "double": {
+  "error": "SchemaError",
+  "message": "ambiguous column mapping onto ['new']"
+ },
+ "exact": [
+  " Age ",
+  "INCOME",
+  "old",
+  "keep",
+  "x"
+ ],
+ "loose": [
+  "age",
+  "income",
+  "new",
+  "keep",
+  "x"
+ ],
+ "normalize": [
+  " A ",
+  " a ",
+  "A"
+ ],
+ "renames": [
+  " Age ",
+  "INCOME",
+  "new",
+  "keep",
+  "x"
+ ],
+ "unchanged": [
+  " Age ",
+  "INCOME",
+  "old",
+  "keep",
+  "x"
+ ],
+ "unknown": {
+  "error": "SchemaError",
+  "message": "rename targets not in the model schema: ['zzz']"
+ }
+}

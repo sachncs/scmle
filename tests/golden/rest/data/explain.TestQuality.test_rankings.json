@@ -1,0 +1,95 @@
+{
+ "decompose": {
+  "features": [
+   {
+    "feature": "w",
+    "importance": -3.0
+   },
+   {
+    "feature": "x",
+    "importance": 3.0
+   },
+   {
+    "feature": "y",
+    "importance": -3.0
+   }
+  ],
+  "sample_id": "s",
+  "terms": [
+   [
+    "w",
+    -3.0
+   ],
+   [
+    "x",
+    3.0
+   ],
+   [
+    "y",
+    -3.0
+   ]
+  ]
+ },
+ "decompose_errors": [
+  {
+   "error": "InputError",
+   "message": "sample_id must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "top_k must be within the feature-name count"
+  },
+  {
+   "error": "InputError",
+   "message": "top_k must be within the feature-name count"
+  },
+  {
+   "error": "InputError",
+   "message": "top_k must be within the feature-name count"
+  },
+  {
+   "error": "InputError",
+   "message": "top_k must be within the feature-name count"
+  }
+ ],
+ "rank": [
+  "a",
+  "b"
+ ],
+ "rank_blank": {
+  "error": "InputError",
+  "message": "explanation feature names must be unique and set"
+ },
+ "rank_empty": {
+  "error": "InputError",
+  "message": "explanation report needs a non-empty features list"
+ },
+ "rank_item": {
+  "error": "InputError",
+  "message": "explanation features need string feature names"
+ },
+ "rank_missing": {
+  "error": "InputError",
+  "message": "explanation report needs a non-empty features list"
+ },
+ "rank_repeat": {
+  "error": "InputError",
+  "message": "explanation feature names must be unique and set"
+ },
+ "topk": 0.555555555556,
+ "topk_errors": [
+  {
+   "error": "InputError",
+   "message": "at least two explanation reports are required"
+  },
+  {
+   "error": "InputError",
+   "message": "top_k must be at least 1"
+  },
+  {
+   "error": "InputError",
+   "message": "top_k cannot exceed a report's feature count"
+  }
+ ],
+ "topk_one": 0.0
+}

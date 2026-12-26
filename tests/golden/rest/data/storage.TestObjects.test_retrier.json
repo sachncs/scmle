@@ -1,0 +1,63 @@
+{
+ "absent": {
+  "error": "AbsentError",
+  "message": "no object 'missing'"
+ },
+ "calls": [
+  "put",
+  "put",
+  "put",
+  "get",
+  "get",
+  "head",
+  "head",
+  "head",
+  "catalog",
+  "catalog",
+  "get",
+  "delete",
+  "delete"
+ ],
+ "catalog": [
+  {
+   "key": "k",
+   "modified": "<time>",
+   "sha256": "4c94485e0c21ae6c41ce1dfe7b6bfaceea5ab68e40a2476f50208e526f506080",
+   "size": 1,
+   "version": "4c94485e0c21ae6c41ce1dfe7b6bfaceea5ab68e40a2476f50208e526f506080"
+  }
+ ],
+ "exists": false,
+ "get": [
+  "v",
+  {
+   "key": "k",
+   "modified": "<time>",
+   "sha256": "4c94485e0c21ae6c41ce1dfe7b6bfaceea5ab68e40a2476f50208e526f506080",
+   "size": 1,
+   "version": "4c94485e0c21ae6c41ce1dfe7b6bfaceea5ab68e40a2476f50208e526f506080"
+  }
+ ],
+ "head": {
+  "error": "RetryError",
+  "message": "3 attempts failed; last: TransientError('head throttled')"
+ },
+ "location": "<root>",
+ "put": {
+  "key": "k",
+  "modified": "<time>",
+  "sha256": "4c94485e0c21ae6c41ce1dfe7b6bfaceea5ab68e40a2476f50208e526f506080",
+  "size": 1,
+  "version": "4c94485e0c21ae6c41ce1dfe7b6bfaceea5ab68e40a2476f50208e526f506080"
+ },
+ "scheme": "memory",
+ "waits": [
+  0.5,
+  0.8,
+  0.5,
+  0.5,
+  0.8,
+  0.5,
+  0.5
+ ]
+}

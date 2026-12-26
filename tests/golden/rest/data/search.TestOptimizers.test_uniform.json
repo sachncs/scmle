@@ -1,0 +1,77 @@
+{
+ "asked": [
+  {
+   "alpha": 0.0197392687197,
+   "depth": 12,
+   "kind": "e",
+   "leaves": 2,
+   "ratio": 0.150849173925
+  },
+  {
+   "alpha": 0.00237968880633,
+   "depth": 25,
+   "kind": "a",
+   "leaves": 4,
+   "ratio": 0.582788005903
+  },
+  {
+   "alpha": 0.00220693191296,
+   "depth": 3,
+   "kind": "d",
+   "leaves": 9,
+   "ratio": 0.418172151371
+  },
+  {
+   "alpha": 0.00172362198257,
+   "depth": 28,
+   "kind": "a",
+   "leaves": 10,
+   "ratio": 0.565453694193
+  }
+ ],
+ "available": true,
+ "history": [
+  [
+   {
+    "alpha": 0.0197392687197,
+    "depth": 12,
+    "kind": "e",
+    "leaves": 2,
+    "ratio": 0.150849173925
+   },
+   0.0
+  ],
+  [
+   {
+    "alpha": 0.00237968880633,
+    "depth": 25,
+    "kind": "a",
+    "leaves": 4,
+    "ratio": 0.582788005903
+   },
+   1.0
+  ],
+  [
+   {
+    "alpha": 0.00220693191296,
+    "depth": 3,
+    "kind": "d",
+    "leaves": 9,
+    "ratio": 0.418172151371
+   },
+   2.0
+  ],
+  [
+   {
+    "alpha": 0.00172362198257,
+    "depth": 28,
+    "kind": "a",
+    "leaves": 10,
+    "ratio": 0.565453694193
+   },
+   3.0
+  ]
+ ],
+ "maximize": true,
+ "type": "Uniform"
+}

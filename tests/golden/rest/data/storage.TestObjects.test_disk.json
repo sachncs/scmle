@@ -1,0 +1,163 @@
+{
+ "absent_exists": {
+  "error": "ExistsError",
+  "message": "two already exists"
+ },
+ "after": [
+  "a/one.txt",
+  "b/three"
+ ],
+ "both": {
+  "error": "InputError",
+  "message": "use if_absent or if_version, not both"
+ },
+ "catalog": [
+  {
+   "key": "a/one.txt",
+   "modified": "<time>",
+   "sha256": "bf0ec3694e122e067d9964a38ec7d8415781df4b24f442ad767b4621fb98f8c5",
+   "size": 3,
+   "version": "bf0ec3694e122e067d9964a38ec7d8415781df4b24f442ad767b4621fb98f8c5"
+  },
+  {
+   "key": "b/three",
+   "modified": "<time>",
+   "sha256": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+   "size": 1,
+   "version": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
+  },
+  {
+   "key": "b/two",
+   "modified": "<time>",
+   "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+   "size": 3,
+   "version": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+  }
+ ],
+ "catalog_partial": [
+  {
+   "key": "b/three",
+   "modified": "<time>",
+   "sha256": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+   "size": 1,
+   "version": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
+  },
+  {
+   "key": "b/two",
+   "modified": "<time>",
+   "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+   "size": 3,
+   "version": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+  }
+ ],
+ "catalog_prefix": [
+  {
+   "key": "b/three",
+   "modified": "<time>",
+   "sha256": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+   "size": 1,
+   "version": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
+  },
+  {
+   "key": "b/two",
+   "modified": "<time>",
+   "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+   "size": 3,
+   "version": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+  }
+ ],
+ "created": {
+  "key": "b/two",
+  "modified": "<time>",
+  "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+  "size": 3,
+  "version": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+ },
+ "delete_missing_version": {
+  "error": "ConflictError",
+  "message": "no object 'b/never' to replace"
+ },
+ "delete_stale": {
+  "error": "ConflictError",
+  "message": "object 'b/two' changed"
+ },
+ "escape_key": {
+  "error": "StoreError",
+  "message": "invalid key segment '..' in 'a/../../x'"
+ },
+ "escape_link": {
+  "error": "EscapeError",
+  "message": "key 'c/secret' passes through a symbolic link"
+ },
+ "exists": [
+  true,
+  false
+ ],
+ "files": [
+  ".lock-nothing",
+  "a",
+  "a/.lock-one.txt",
+  "a/one.txt",
+  "b",
+  "b/.lock-never",
+  "b/.lock-two",
+  "b/.put-junk",
+  "b/.three.abc.tmp",
+  "b/three",
+  "c"
+ ],
+ "first": {
+  "key": "a/one.txt",
+  "modified": "<time>",
+  "sha256": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed",
+  "size": 3,
+  "version": "7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+ },
+ "get": [
+  "uno",
+  {
+   "key": "a/one.txt",
+   "modified": "<time>",
+   "sha256": "bf0ec3694e122e067d9964a38ec7d8415781df4b24f442ad767b4621fb98f8c5",
+   "size": 3,
+   "version": "bf0ec3694e122e067d9964a38ec7d8415781df4b24f442ad767b4621fb98f8c5"
+  }
+ ],
+ "get_missing": {
+  "error": "AbsentError",
+  "message": "no object 'nothing'"
+ },
+ "head": {
+  "key": "b/two",
+  "modified": "<time>",
+  "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+  "size": 3,
+  "version": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"
+ },
+ "head_missing": {
+  "error": "AbsentError",
+  "message": "no object 'nothing'"
+ },
+ "location": "<root>",
+ "missing_version": {
+  "error": "ConflictError",
+  "message": "no object 'nothing' to replace"
+ },
+ "replaced": {
+  "key": "a/one.txt",
+  "modified": "<time>",
+  "sha256": "bf0ec3694e122e067d9964a38ec7d8415781df4b24f442ad767b4621fb98f8c5",
+  "size": 3,
+  "version": "bf0ec3694e122e067d9964a38ec7d8415781df4b24f442ad767b4621fb98f8c5"
+ },
+ "scheme": "file",
+ "stale_version": {
+  "error": "ConflictError",
+  "message": "object 'a/one.txt' changed"
+ },
+ "uri": "<root>/a/one.txt",
+ "uri_bad": {
+  "error": "StoreError",
+  "message": "invalid key segment '..' in '../x'"
+ }
+}

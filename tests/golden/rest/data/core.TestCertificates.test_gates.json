@@ -1,0 +1,86 @@
+{
+ "absent": {
+  "reason": "g.json has no certificate for gate absent",
+  "status": "descriptive"
+ },
+ "descriptive": {
+  "reason": "because",
+  "status": "descriptive"
+ },
+ "descriptive_gating": false,
+ "empty": {
+  "reason": "g.json gates  passed on the current code",
+  "status": "gating"
+ },
+ "failed": {
+  "reason": "g.json gate failed missed its pre-registered floor",
+  "status": "descriptive"
+ },
+ "inputs": {
+  "alpha": 0.05,
+  "count": 3.0
+ },
+ "inputs_missing": {},
+ "inputs_none": {},
+ "locate": "<tmp>/x.json",
+ "locate_shipped": true,
+ "missing": {
+  "reason": "none.json not found at <tmp>/none.json",
+  "status": "descriptive"
+ },
+ "nogates": {
+  "error": "InputError",
+  "message": "nogates.json has no gates object"
+ },
+ "nohash": {
+  "reason": "g.json gate nohash is stale: it records no method hash of the package code it measured",
+  "status": "descriptive"
+ },
+ "ok": {
+  "reason": "g.json gates ok passed on the current code",
+  "status": "gating"
+ },
+ "ok_gating": true,
+ "read": {
+  "charter_inputs": {
+   "alpha": 0.05,
+   "count": 3,
+   "flag": true,
+   "label": "x"
+  },
+  "gates": {
+   "failed": {
+    "method_hash": "h2",
+    "passed": false
+   },
+   "nohash": {
+    "passed": true
+   },
+   "ok": {
+    "method_hash": "h1",
+    "passed": true
+   },
+   "stale": {
+    "method_hash": "old",
+    "passed": true
+   },
+   "weird": 3
+  }
+ },
+ "read_bad": {
+  "error": "InputError",
+  "message": "bad.json is not JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+ },
+ "read_list": {
+  "error": "InputError",
+  "message": "list.json is not a JSON object"
+ },
+ "stale": {
+  "reason": "g.json gate stale is stale: the code changed since it was measured",
+  "status": "descriptive"
+ },
+ "weird": {
+  "reason": "g.json has no certificate for gate weird",
+  "status": "descriptive"
+ }
+}

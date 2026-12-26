@@ -1,0 +1,286 @@
+{
+ "calls": [
+  [
+   "search_runs",
+   [
+    [
+     "7"
+    ],
+    "tags.`scmle.run_id` = 'unknown' and tags.`scmle.kind` = 'run'"
+   ],
+   {}
+  ],
+  [
+   "search_runs",
+   [
+    [
+     "7"
+    ],
+    "tags.`scmle.run_id` = 'r1' and tags.`scmle.kind` = 'run'"
+   ],
+   {}
+  ],
+  [
+   "create_run",
+   [
+    "7"
+   ],
+   {
+    "run_name": "r1",
+    "tags": {
+     "scmle.config_hash": "hash",
+     "scmle.kind": "run",
+     "scmle.run_dir": "/runs/r1",
+     "scmle.run_id": "r1",
+     "scmle.started_at": "<time>"
+    }
+   }
+  ],
+  [
+   "set_tag",
+   [
+    "mlflow-1",
+    "scmle.state",
+    "CREATED"
+   ],
+   {}
+  ],
+  [
+   "set_tag",
+   [
+    "mlflow-1",
+    "scmle.state",
+    "CREATED"
+   ],
+   {}
+  ],
+  [
+   "log_metric",
+   [
+    "mlflow-1",
+    "cv_score",
+    0.5
+   ],
+   {}
+  ],
+  [
+   "log_metric",
+   [
+    "mlflow-1",
+    "test.auc",
+    0.9
+   ],
+   {}
+  ],
+  [
+   "log_text",
+   [
+    "mlflow-1",
+    "{\"a\": 1}",
+    "config_json.json"
+   ],
+   {}
+  ],
+  [
+   "log_text",
+   [
+    "mlflow-1",
+    "text",
+    "artifacts.json"
+   ],
+   {}
+  ],
+  [
+   "set_tag",
+   [
+    "mlflow-1",
+    "scmle.selected_model",
+    "ridge"
+   ],
+   {}
+  ],
+  [
+   "set_tag",
+   [
+    "mlflow-1",
+    "scmle.fingerprint",
+    "{\"rows\": 1}"
+   ],
+   {}
+  ],
+  [
+   "set_tag",
+   [
+    "mlflow-1",
+    "scmle.state",
+    "COMPLETED"
+   ],
+   {}
+  ],
+  [
+   "set_terminated",
+   [
+    "mlflow-1",
+    "FINISHED"
+   ],
+   {}
+  ],
+  [
+   "create_run",
+   [
+    "7"
+   ],
+   {
+    "run_name": "t1",
+    "tags": {
+     "mlflow.parentRunId": "mlflow-1",
+     "scmle.error": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+     "scmle.kind": "trial",
+     "scmle.model": "ridge",
+     "scmle.run_id": "r1",
+     "scmle.status": "ok",
+     "scmle.strategy": "default",
+     "scmle.trial_id": "t1"
+    }
+   }
+  ],
+  [
+   "log_param",
+   [
+    "mlflow-2",
+    "model",
+    "ridge"
+   ],
+   {}
+  ],
+  [
+   "log_param",
+   [
+    "mlflow-2",
+    "strategy",
+    "default"
+   ],
+   {}
+  ],
+  [
+   "log_param",
+   [
+    "mlflow-2",
+    "param.alpha",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   {}
+  ],
+  [
+   "log_metric",
+   [
+    "mlflow-2",
+    "auc",
+    0.8
+   ],
+   {}
+  ],
+  [
+   "log_metric",
+   [
+    "mlflow-2",
+    "score_std",
+    0.1
+   ],
+   {}
+  ],
+  [
+   "log_metric",
+   [
+    "mlflow-2",
+    "fit_seconds",
+    2.0
+   ],
+   {}
+  ],
+  [
+   "set_terminated",
+   [
+    "mlflow-2",
+    "FINISHED"
+   ],
+   {}
+  ],
+  [
+   "create_run",
+   [
+    "7"
+   ],
+   {
+    "run_name": "t2",
+    "tags": {
+     "mlflow.parentRunId": "mlflow-1",
+     "scmle.error": "",
+     "scmle.kind": "trial",
+     "scmle.model": "lasso",
+     "scmle.run_id": "r1",
+     "scmle.status": "failed",
+     "scmle.strategy": "default",
+     "scmle.trial_id": "t2"
+    }
+   }
+  ],
+  [
+   "log_param",
+   [
+    "mlflow-3",
+    "model",
+    "lasso"
+   ],
+   {}
+  ],
+  [
+   "log_param",
+   [
+    "mlflow-3",
+    "strategy",
+    "default"
+   ],
+   {}
+  ],
+  [
+   "log_metric",
+   [
+    "mlflow-3",
+    "fit_seconds",
+    0.0
+   ],
+   {}
+  ],
+  [
+   "set_terminated",
+   [
+    "mlflow-3",
+    "FAILED"
+   ],
+   {}
+  ],
+  [
+   "search_runs",
+   [
+    [
+     "7"
+    ],
+    "tags.`scmle.run_id` = 'unknown' and tags.`scmle.kind` = 'run'"
+   ],
+   {}
+  ]
+ ],
+ "locate": [
+  null,
+  null,
+  "<tmp>/mlflow-artifacts"
+ ],
+ "missing": {
+  "error": "ConfigError",
+  "message": "Mlflow needs the 'tracking' extra (mlflow)"
+ },
+ "parents": {
+  "r1": "mlflow-1"
+ }
+}

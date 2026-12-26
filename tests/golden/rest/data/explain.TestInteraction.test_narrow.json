@@ -1,0 +1,12 @@
+{
+ "features": [],
+ "features_considered": [
+  "signal"
+ ],
+ "limitations": [
+  "At least two numeric features are required.",
+  "The result is feature-space and associational."
+ ],
+ "rows": 120,
+ "truncated": false
+}

@@ -1,0 +1,98 @@
+{
+ "evaluate_errors": [
+  {
+   "error": "InputError",
+   "message": "stability must be finite and between 0 and 1"
+  },
+  {
+   "error": "KindError",
+   "message": "fidelity must be numeric"
+  },
+  {
+   "error": "InputError",
+   "message": "method must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "sample_count must be at least 1"
+  }
+ ],
+ "evaluate_low": {
+  "fidelity": 0.2,
+  "findings": [
+   "stability is below its declared threshold",
+   "fidelity is below its declared threshold"
+  ],
+  "method": "m",
+  "passed": false,
+  "samples": 10,
+  "stability": 0.1,
+  "thresholds": {
+   "fidelity": 0.5,
+   "stability": 0.8
+  }
+ },
+ "evaluate_missing": {
+  "fidelity": null,
+  "findings": [
+   "stability evidence is missing",
+   "fidelity evidence is missing"
+  ],
+  "method": "m",
+  "passed": false,
+  "samples": 10,
+  "stability": null,
+  "thresholds": {
+   "fidelity": 0.5,
+   "stability": 0.8
+  }
+ },
+ "evaluate_pass": {
+  "fidelity": 0.6,
+  "findings": [
+   "all declared explanation thresholds passed"
+  ],
+  "method": "m",
+  "passed": true,
+  "samples": 10,
+  "stability": 0.9,
+  "thresholds": {
+   "fidelity": 0.5,
+   "stability": 0.8
+  }
+ },
+ "evaluate_record": {
+  "findings": [
+   "all declared explanation thresholds passed"
+  ],
+  "method": "m",
+  "passed": true,
+  "samples": 3,
+  "score": 0.75,
+  "stability": null,
+  "thresholds": {
+   "minimum": 0.5,
+   "stability": null
+  }
+ },
+ "score": 0.826794919243,
+ "score_bad": 0.0,
+ "score_constant": [
+  1.0,
+  0.0
+ ],
+ "score_errors": [
+  {
+   "error": "InputError",
+   "message": "reference and reconstruction must have equal values"
+  },
+  {
+   "error": "InputError",
+   "message": "reference and reconstruction must have equal values"
+  },
+  {
+   "error": "InputError",
+   "message": "fidelity values must be finite"
+  }
+ ]
+}

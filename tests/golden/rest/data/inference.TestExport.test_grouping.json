@@ -1,0 +1,52 @@
+{
+ "feed": {
+  "g": [
+   [
+    "a"
+   ],
+   [
+    "\u0000infrequent"
+   ],
+   [
+    "\u0000infrequent"
+   ],
+   [
+    "\u0000infrequent"
+   ]
+  ],
+  "n": [
+   [
+    1.0
+   ],
+   [
+    2.0
+   ],
+   [
+    3.0
+   ],
+   [
+    4.0
+   ]
+  ]
+ },
+ "grouper": "OneHotEncoder",
+ "grouper_plain": null,
+ "grouping": {
+  "g": [
+   "a",
+   "b"
+  ]
+ },
+ "replaced": [
+  [
+   "a",
+   "b",
+   "\u0000infrequent"
+  ]
+ ],
+ "replaced_unknown": "ignore",
+ "several_rare": {
+  "error": "ValueError",
+  "message": "The truth value of an array with more than one element is ambiguous. Use a.any() or a.all()"
+ }
+}

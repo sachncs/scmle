@@ -1,0 +1,92 @@
+{
+ "adopt": [
+  "legacy/one",
+  "legacy/two"
+ ],
+ "adopt_again": [],
+ "adopt_conflict": {
+  "error": "ConflictError",
+  "message": "another object already sits at 'tenants/acme/legacy/one'"
+ },
+ "adopt_same": [
+  "legacy/two"
+ ],
+ "attributes": [
+  "acme",
+  "tenants/acme/",
+  "<root>/tenants/acme",
+  "file"
+ ],
+ "bad_tenant": {
+  "error": "TenantError",
+  "message": "invalid tenant name 'UPPER'"
+ },
+ "catalog": [
+  {
+   "key": "data/x",
+   "modified": "<time>",
+   "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+   "size": 1,
+   "version": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+  }
+ ],
+ "catalog_prefix": [
+  {
+   "key": "data/x",
+   "modified": "<time>",
+   "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+   "size": 1,
+   "version": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+  }
+ ],
+ "catalog_root": {
+  "error": "TenantError",
+  "message": "key 'tenants' names the tenant namespace"
+ },
+ "cross": {
+  "error": "AbsentError",
+  "message": "no object 'tenants/acme/mine'"
+ },
+ "get": [
+  "x",
+  {
+   "key": "data/x",
+   "modified": "<time>",
+   "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+   "size": 1,
+   "version": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+  }
+ ],
+ "head": {
+  "key": "data/x",
+  "modified": "<time>",
+  "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+  "size": 1,
+  "version": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+ },
+ "inner": [
+  "tenants/acme/legacy/one",
+  "tenants/acme/legacy/two",
+  "tenants/other/mine"
+ ],
+ "place": "tenants/acme/a/b",
+ "place_bad": {
+  "error": "StoreError",
+  "message": "invalid key segment '..' in '../x'"
+ },
+ "place_root": {
+  "error": "TenantError",
+  "message": "key 'Tenants/x' names the tenant namespace"
+ },
+ "put": {
+  "key": "data/x",
+  "modified": "<time>",
+  "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+  "size": 1,
+  "version": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+ },
+ "strip_foreign": {
+  "error": "TenantError",
+  "message": "the store returned an object of another tenant"
+ }
+}

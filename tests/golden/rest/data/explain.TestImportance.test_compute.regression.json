@@ -1,0 +1,28 @@
+{
+ "features": [
+  {
+   "feature": "signal",
+   "importance": 3.26987466614,
+   "std": 0.264180924702
+  },
+  {
+   "feature": "group",
+   "importance": 0.114224596764,
+   "std": 0.0364776354547
+  },
+  {
+   "feature": "noise",
+   "importance": 0.0580657765148,
+   "std": 0.0127341793192
+  },
+  {
+   "feature": "extra",
+   "importance": 0.00335307121713,
+   "std": 0.002486648654
+  }
+ ],
+ "features_measured": 4,
+ "features_total": 4,
+ "metric": "rmse",
+ "truncated": false
+}

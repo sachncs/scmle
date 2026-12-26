@@ -1,0 +1,129 @@
+{
+ "bad_tenant": {
+  "error": "TenantError",
+  "message": "invalid tenant name 'NO'"
+ },
+ "columns": [
+  "artifacts",
+  "config_json",
+  "cv_score",
+  "data_hash",
+  "dataset_id",
+  "fingerprint",
+  "metric",
+  "selected_model",
+  "selected_strategy",
+  "split_fingerprint",
+  "state",
+  "task",
+  "test_metrics"
+ ],
+ "history": [
+  {
+   "dataset": "ds",
+   "digest": "",
+   "fingerprint": {
+    "rows": 10.0
+   },
+   "metric": "r2",
+   "model": "ridge",
+   "run": "r1",
+   "score": 0.75,
+   "strategy": "default",
+   "task": ""
+  },
+  {
+   "dataset": "",
+   "digest": "",
+   "fingerprint": {
+    "rows": 2.0
+   },
+   "metric": "",
+   "model": "lasso",
+   "run": "r2",
+   "score": "nan",
+   "strategy": "default",
+   "task": ""
+  }
+ ],
+ "runs": [
+  {
+   "artifacts": null,
+   "config_hash": "hash2",
+   "config_json": null,
+   "cv_score": null,
+   "data_hash": null,
+   "dataset_id": null,
+   "fingerprint": "{\"rows\": 2.0}",
+   "metric": null,
+   "run_dir": "/runs/r2",
+   "run_id": "r2",
+   "selected_model": "lasso",
+   "selected_strategy": null,
+   "split_fingerprint": null,
+   "started_at": "<time>",
+   "state": "COMPLETED",
+   "task": null,
+   "test_metrics": null,
+   "updated_at": "<time>"
+  },
+  {
+   "artifacts": null,
+   "config_hash": "hash1",
+   "config_json": null,
+   "cv_score": 0.75,
+   "data_hash": null,
+   "dataset_id": "ds",
+   "fingerprint": "{\"rows\": 10.0}",
+   "metric": "r2",
+   "run_dir": "/runs/r1",
+   "run_id": "r1",
+   "selected_model": "ridge",
+   "selected_strategy": null,
+   "split_fingerprint": null,
+   "started_at": "<time>",
+   "state": "COMPLETED",
+   "task": null,
+   "test_metrics": "{\"r2\": 0.7}",
+   "updated_at": "<time>"
+  }
+ ],
+ "tenant_path": "<tmp>/db/tenants/acme/runs.sqlite",
+ "tenant_runs": [
+  "r9"
+ ],
+ "trials": [
+  {
+   "error": "",
+   "fit_seconds": 0.0,
+   "fold_scores": "[]",
+   "metric": "",
+   "model_name": "lasso",
+   "params": "{}",
+   "run_id": "r1",
+   "score_mean": null,
+   "score_std": null,
+   "status": "ok",
+   "strategy": "default",
+   "trial_id": "t1"
+  },
+  {
+   "error": "",
+   "fit_seconds": 1.5,
+   "fold_scores": "[0.4, 0.6]",
+   "metric": "r2",
+   "model_name": "ridge",
+   "params": "{\"alpha\": 1.0}",
+   "run_id": "r1",
+   "score_mean": 0.5,
+   "score_std": 0.1,
+   "status": "ok",
+   "strategy": "default",
+   "trial_id": "t2"
+  }
+ ],
+ "unknown": {
+  "error": "InputError",
+  "message": "unknown run columns: ['bogus']"
+ }
+}

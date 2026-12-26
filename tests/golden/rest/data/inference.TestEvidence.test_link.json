@@ -1,0 +1,199 @@
+{
+ "badtime": {
+  "error": "ValueError",
+  "message": "Invalid isoformat string: 'never'"
+ },
+ "blank": {
+  "error": "InputError",
+  "message": "event must not be empty"
+ },
+ "conflict": {
+  "error": "InputError",
+  "message": "conflicting evidence node: inference:event-1"
+ },
+ "file": {
+  "edges": [
+   {
+    "relationship": "serves",
+    "source": "bundle",
+    "target": "inference:event-1"
+   },
+   {
+    "relationship": "serves",
+    "source": "bundle",
+    "target": "inference:event-2"
+   },
+   {
+    "relationship": "packages",
+    "source": "source",
+    "target": "bundle"
+   }
+  ],
+  "graph_digest": "de45a17a6ba6fe73840dc886cf39355c1e8aa303a662f347c7e6a8378757e19d",
+  "nodes": [
+   {
+    "attributes": {},
+    "digest": "sha256:bundle",
+    "identifier": "bundle",
+    "kind": "bundle"
+   },
+   {
+    "attributes": {
+     "bundle_digest": "sha256:bundle",
+     "event_id": "event-1",
+     "input_fingerprint": "sha256:in",
+     "output_fingerprint": "sha256:out",
+     "timestamp": "2026-10-20T10:00:00+00:00"
+    },
+    "digest": "1819c9124cb0bf8bc1b378e48b343fa4211932c117e8faad7007956fa9266c56",
+    "identifier": "inference:event-1",
+    "kind": "inference"
+   },
+   {
+    "attributes": {
+     "bundle_digest": "sha256:bundle",
+     "event_id": "event-2",
+     "input_fingerprint": "sha256:in",
+     "output_fingerprint": "sha256:out",
+     "timestamp": "2026-10-20T10:00:00+00:00"
+    },
+    "digest": "f6e3b55bca3663f1421111918c6ab243623cfedd42573627c32c5413f0d94706",
+    "identifier": "inference:event-2",
+    "kind": "inference"
+   },
+   {
+    "attributes": {},
+    "digest": "sha256:src",
+    "identifier": "source",
+    "kind": "raw_source"
+   }
+  ],
+  "schema_version": 2,
+  "topological_order": [
+   "source",
+   "bundle",
+   "inference:event-1",
+   "inference:event-2"
+  ]
+ },
+ "files": [
+  "graph.json"
+ ],
+ "first": {
+  "digests": {
+   "bundle": "sha256:bundle",
+   "graph": "6c079f8149068116d9adb945d2f46813b95e56036722b73f5bb76b6b131013e4",
+   "payload": "sha256:in",
+   "prediction": "sha256:out"
+  },
+  "event": "event-1",
+  "timestamp": "2026-10-20T10:00:00+00:00"
+ },
+ "listed": {
+  "error": "KindError",
+  "message": "evidence graph must be a JSON object"
+ },
+ "load": {
+  "edges": [
+   {
+    "relationship": "serves",
+    "source": "bundle",
+    "target": "inference:event-1"
+   },
+   {
+    "relationship": "serves",
+    "source": "bundle",
+    "target": "inference:event-2"
+   },
+   {
+    "relationship": "packages",
+    "source": "source",
+    "target": "bundle"
+   }
+  ],
+  "nodes": [
+   {
+    "attributes": {},
+    "digest": "sha256:bundle",
+    "identifier": "bundle",
+    "kind": "bundle"
+   },
+   {
+    "attributes": {
+     "bundle_digest": "sha256:bundle",
+     "event_id": "event-1",
+     "input_fingerprint": "sha256:in",
+     "output_fingerprint": "sha256:out",
+     "timestamp": "2026-10-20T10:00:00+00:00"
+    },
+    "digest": "1819c9124cb0bf8bc1b378e48b343fa4211932c117e8faad7007956fa9266c56",
+    "identifier": "inference:event-1",
+    "kind": "inference"
+   },
+   {
+    "attributes": {
+     "bundle_digest": "sha256:bundle",
+     "event_id": "event-2",
+     "input_fingerprint": "sha256:in",
+     "output_fingerprint": "sha256:out",
+     "timestamp": "2026-10-20T10:00:00+00:00"
+    },
+    "digest": "f6e3b55bca3663f1421111918c6ab243623cfedd42573627c32c5413f0d94706",
+    "identifier": "inference:event-2",
+    "kind": "inference"
+   },
+   {
+    "attributes": {},
+    "digest": "sha256:src",
+    "identifier": "source",
+    "kind": "raw_source"
+   }
+  ],
+  "schema_version": 2,
+  "topological_order": [
+   "source",
+   "bundle",
+   "inference:event-1",
+   "inference:event-2"
+  ]
+ },
+ "naive": {
+  "error": "InputError",
+  "message": "timestamp must include a timezone"
+ },
+ "no_bundle": {
+  "error": "InputError",
+  "message": "evidence graph has no bundle node"
+ },
+ "node": {
+  "attributes": {
+   "bundle_digest": "sha256:bundle",
+   "event_id": "event-1",
+   "input_fingerprint": "sha256:in",
+   "output_fingerprint": "sha256:out",
+   "timestamp": "2026-10-20T10:00:00+00:00"
+  },
+  "digest": "1819c9124cb0bf8bc1b378e48b343fa4211932c117e8faad7007956fa9266c56",
+  "identifier": "inference:event-1",
+  "kind": "inference"
+ },
+ "other": {
+  "digests": {
+   "bundle": "sha256:bundle",
+   "graph": "de45a17a6ba6fe73840dc886cf39355c1e8aa303a662f347c7e6a8378757e19d",
+   "payload": "sha256:in",
+   "prediction": "sha256:out"
+  },
+  "event": "event-2",
+  "timestamp": "2026-10-20T10:00:00+00:00"
+ },
+ "second_same": true,
+ "tampered": {
+  "error": "InputError",
+  "message": "evidence graph digest does not match content"
+ },
+ "wrong_bundle": {
+  "error": "InputError",
+  "message": "inference bundle digest does not match graph"
+ }
+}

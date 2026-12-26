@@ -1,0 +1,112 @@
+{
+ "bad_threshold": {
+  "error": "InputError",
+  "message": "stability_minimum must be finite and between 0 and 1"
+ },
+ "bad_truth": {
+  "error": "InputError",
+  "message": "expected_features must not be empty"
+ },
+ "blank_sample": {
+  "error": "InputError",
+  "message": "sample_id must not be empty"
+ },
+ "bool_threshold": {
+  "error": "KindError",
+  "message": "stability_minimum must be numeric"
+ },
+ "comparison": {
+  "agreement": 0.5,
+  "expected": [
+   "a",
+   "b"
+  ],
+  "findings": [
+   "independent explanation reference passed"
+  ],
+  "limitations": [
+   "lim"
+  ],
+  "method": "m",
+  "observed": [
+   "a",
+   "c"
+  ],
+  "overlap": 0.5,
+  "passed": true,
+  "reference": "ref",
+  "sample": "s1",
+  "status": "available"
+ },
+ "failing": {
+  "agreement": 0.0,
+  "expected": [
+   "a",
+   "b"
+  ],
+  "findings": [
+   "independent explanation reference overlap is below threshold"
+  ],
+  "limitations": [
+   "lim"
+  ],
+  "method": "m",
+  "observed": [
+   "c",
+   "d"
+  ],
+  "overlap": 0.5,
+  "passed": false,
+  "reference": "ref",
+  "sample": "s2",
+  "status": "available"
+ },
+ "no_thresholds": {
+  "error": "InputError",
+  "message": "at least one explanation threshold is required"
+ },
+ "not_truth": {
+  "error": "KindError",
+  "message": "ground_truth must be Truth"
+ },
+ "repeat_truth": {
+  "error": "InputError",
+  "message": "expected_features must be unique"
+ },
+ "stability_only": {
+  "fidelity": null,
+  "stability": 0.1
+ },
+ "thresholds": {
+  "fidelity": 0.5,
+  "stability": 0.8
+ },
+ "truth": {
+  "expected": [
+   "a",
+   "b"
+  ],
+  "limitations": [
+   "lim"
+  ],
+  "method": "m",
+  "overlap": 0.5,
+  "reference": "ref"
+ },
+ "validate": [
+  0.0,
+  1.0,
+  {
+   "error": "InputError",
+   "message": "f must be finite and between 0 and 1"
+  },
+  {
+   "error": "InputError",
+   "message": "f must be finite and between 0 and 1"
+  },
+  {
+   "error": "KindError",
+   "message": "f must be numeric"
+  }
+ ]
+}

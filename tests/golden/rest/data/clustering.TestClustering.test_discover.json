@@ -1,0 +1,169 @@
+{
+ "compare": {
+  "adjusted_rand": 1.0,
+  "normalized_mutual_info": 1.0
+ },
+ "labels": [
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2,
+  2
+ ],
+ "predict": [
+  1,
+  0,
+  2
+ ],
+ "profile": {
+  "columns": [
+   "x",
+   "y"
+  ],
+  "index": [
+   0,
+   1,
+   2
+  ],
+  "rows": [
+   [
+    5.24106463651,
+    5.12028948889
+   ],
+   [
+    -0.1623485329,
+    0.0898153737191
+   ],
+   [
+    -0.0822299213646,
+    6.08578171141
+   ]
+  ]
+ },
+ "report": {
+  "best": {
+   "calinski_harabasz": 611.394301104,
+   "clusters": 3,
+   "davies_bouldin": 0.261638458574,
+   "method": "kmeans",
+   "silhouette": 0.816656382479,
+   "stability": 1.0
+  },
+  "candidates": [
+   {
+    "calinski_harabasz": 83.9223393614,
+    "clusters": 2,
+    "davies_bouldin": 0.556551510265,
+    "method": "kmeans",
+    "silhouette": 0.61220760194,
+    "stability": 1.0
+   },
+   {
+    "calinski_harabasz": 611.394301104,
+    "clusters": 3,
+    "davies_bouldin": 0.261638458574,
+    "method": "kmeans",
+    "silhouette": 0.816656382479,
+    "stability": 1.0
+   },
+   {
+    "calinski_harabasz": 83.9223393614,
+    "clusters": 2,
+    "davies_bouldin": 0.556551510265,
+    "method": "gaussian_mixture",
+    "silhouette": 0.61220760194,
+    "stability": 0.703274403805
+   },
+   {
+    "calinski_harabasz": 611.394301104,
+    "clusters": 3,
+    "davies_bouldin": 0.261638458574,
+    "method": "gaussian_mixture",
+    "silhouette": 0.816656382479,
+    "stability": 1.0
+   },
+   {
+    "calinski_harabasz": 83.9223393614,
+    "clusters": 2,
+    "davies_bouldin": 0.556551510265,
+    "method": "agglomerative",
+    "silhouette": 0.61220760194,
+    "stability": 1.0
+   },
+   {
+    "calinski_harabasz": 611.394301104,
+    "clusters": 3,
+    "davies_bouldin": 0.261638458574,
+    "method": "agglomerative",
+    "silhouette": 0.816656382479,
+    "stability": 1.0
+   }
+  ],
+  "sizes": {
+   "0": 20,
+   "1": 20,
+   "2": 20
+  },
+  "stable": true
+ },
+ "steps": [
+  "impute",
+  "scale",
+  "cluster"
+ ]
+}

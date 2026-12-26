@@ -1,0 +1,7 @@
+{
+ "available": false,
+ "instantiate": {
+  "error": "ConfigError",
+  "message": "optimizer 'optuna' needs the 'optimization' extra"
+ }
+}

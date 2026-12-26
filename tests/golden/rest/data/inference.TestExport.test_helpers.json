@@ -1,0 +1,170 @@
+{
+ "agree": null,
+ "casts": [
+  true,
+  true,
+  true,
+  false,
+  {
+   "error": "ArtifactError",
+   "message": "ONNX export cannot express the function transformer 'log1p'; scmle.deploy.packaging.scaffold(bundle, directory) packages any model as a ready-to-run service instead"
+  }
+ ],
+ "constants": {
+  "rows": 299,
+  "sentinel": "\u0000infrequent",
+  "tolerance": 6.10388817677e-05,
+  "unit": 5.96046447754e-08
+ },
+ "enough": [
+  {
+   "error": "BlockedError",
+   "message": "the ONNX divergence gate needs at least 299 rows held out from training to rule out a 1% divergence rate at 95% confidence; got 0"
+  },
+  {
+   "error": "BlockedError",
+   "message": "the ONNX divergence gate needs at least 299 rows held out from training to rule out a 1% divergence rate at 95% confidence; got 10"
+  },
+  299
+ ],
+ "feed": {
+  "cat": [
+   [
+    "__missing__"
+   ],
+   [
+    "~cdab0e159859f869"
+   ],
+   [
+    "a"
+   ],
+   [
+    "c"
+   ],
+   [
+    "b"
+   ],
+   [
+    "b"
+   ],
+   [
+    "b"
+   ],
+   [
+    "~79408fb058998f51"
+   ]
+  ],
+  "kind": [
+   [
+    "x"
+   ],
+   [
+    "x"
+   ],
+   [
+    "x"
+   ],
+   [
+    "y"
+   ],
+   [
+    "x"
+   ],
+   [
+    "y"
+   ],
+   [
+    "y"
+   ],
+   [
+    "y"
+   ]
+  ],
+  "num": [
+   [
+    1.13604652882
+   ],
+   [
+    0.109706401825
+   ],
+   [
+    -0.552647292614
+   ],
+   [
+    -0.78478038311
+   ],
+   [
+    0.748745799065
+   ],
+   [
+    1.63478302956
+   ],
+   [
+    0.272768765688
+   ],
+   [
+    -1.23332870007
+   ]
+  ]
+ },
+ "grouping": {},
+ "hidden": [
+  {
+   "cat": [
+    "~5d1d101bc7f6aed6",
+    "~66fb72d62af6067a",
+    "~79408fb058998f51",
+    "~ca62236cdd2fa758",
+    "~cdab0e159859f869",
+    "~e49712ec90f73ba1"
+   ],
+   "kind": []
+  }
+ ],
+ "imputes": [
+  true,
+  false,
+  false
+ ],
+ "leading": [
+  null,
+  null
+ ],
+ "masks": [
+  [
+   "Mask",
+   [
+    "cat",
+    "kind"
+   ]
+  ]
+ ],
+ "named": [
+  [
+   "a",
+   "b"
+  ],
+  {
+   "error": "ArtifactError",
+   "message": "ONNX export needs the masked columns by name; got [0, 1]"
+  }
+ ],
+ "passthrough": [
+  [
+   1.5
+  ],
+  [
+   2.0
+  ]
+ ],
+ "uncast_same": false,
+ "uncast_steps": [
+  "prep",
+  "model"
+ ],
+ "unwrap": "Pipeline",
+ "unwrap_bad": {
+  "error": "ArtifactError",
+  "message": "ONNX export is not supported for object; scmle.deploy.packaging.scaffold(bundle, directory) packages any model as a ready-to-run service instead"
+ }
+}

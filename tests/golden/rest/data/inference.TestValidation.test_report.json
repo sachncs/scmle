@@ -1,0 +1,92 @@
+{
+ "check_bad": {
+  "error": "SchemaError",
+  "message": "non-numeric values in numeric columns: ['a']"
+ },
+ "check_good": null,
+ "check_missing": {
+  "error": "SchemaError",
+  "message": "input is missing required columns: ['b']"
+ },
+ "describe": [
+  {
+   "missing": [],
+   "unseen": {}
+  },
+  {
+   "missing": [
+    "a"
+   ],
+   "unseen": {
+    "c": "q"
+   }
+  },
+  {
+   "missing": [
+    "c"
+   ],
+   "unseen": {}
+  }
+ ],
+ "describe_empty": [
+  {
+   "missing": [],
+   "unseen": {}
+  },
+  {
+   "missing": [],
+   "unseen": {}
+  },
+  {
+   "missing": [],
+   "unseen": {}
+  }
+ ],
+ "many_unseen": {
+  "extra": [],
+  "gaps": {},
+  "missing": [],
+  "unseen": {
+   "c": [
+    "v00",
+    "v01",
+    "v02",
+    "v03",
+    "v04",
+    "v05",
+    "v06",
+    "v07",
+    "v08",
+    "v09",
+    "v10",
+    "v11",
+    "v12",
+    "v13",
+    "v14",
+    "v15",
+    "v16",
+    "v17",
+    "v18",
+    "v19"
+   ]
+  }
+ },
+ "report": {
+  "extra": [
+   "extra"
+  ],
+  "gaps": {
+   "a": 1,
+   "c": 1
+  },
+  "missing": [
+   "b"
+  ],
+  "unseen": {
+   "c": [
+    "q"
+   ]
+  }
+ },
+ "valid": false
+}

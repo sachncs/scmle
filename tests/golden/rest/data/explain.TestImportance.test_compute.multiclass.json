@@ -1,0 +1,28 @@
+{
+ "features": [
+  {
+   "feature": "signal",
+   "importance": 2.00820063278,
+   "std": 0.253075537654
+  },
+  {
+   "feature": "extra",
+   "importance": 0.0128066811419,
+   "std": 0.005736752893
+  },
+  {
+   "feature": "group",
+   "importance": 0.010037092277,
+   "std": 0.00515182288586
+  },
+  {
+   "feature": "noise",
+   "importance": -0.00476117710222,
+   "std": 0.0128170851038
+  }
+ ],
+ "features_measured": 4,
+ "features_total": 4,
+ "metric": "log_loss",
+ "truncated": false
+}

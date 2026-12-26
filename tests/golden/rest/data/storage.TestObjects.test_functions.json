@@ -1,0 +1,94 @@
+{
+ "categories": [
+  "store",
+  "store_not_found",
+  "store_exists",
+  "conflict",
+  "store_corrupt",
+  "store_escape",
+  "store_transient",
+  "store_tenant"
+ ],
+ "checksum": [
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+ ],
+ "direct": [
+  true,
+  false
+ ],
+ "discarded": false,
+ "iso": [
+  "<time>",
+  "<time>",
+  "<time>"
+ ],
+ "locked": [
+  ".lock-locked.bin",
+  "present"
+ ],
+ "occupied": [
+  true,
+  true,
+  false,
+  false
+ ],
+ "partial": {
+  ".lock-x": true,
+  ".put-abc": true,
+  ".x": false,
+  ".x.123.tmp": true,
+  "plain": false,
+  "x.tmp": false
+ },
+ "validate": {
+  ".hidden7": {
+   "error": "StoreError",
+   "message": "invalid key segment '.hidden' in '.hidden'"
+  },
+  "/a2": {
+   "error": "StoreError",
+   "message": "invalid key segment '' in '/a'"
+  },
+  "0": {
+   "error": "StoreError",
+   "message": "a key must be a non-empty string of at most 1024"
+  },
+  "a%2Fb5": {
+   "error": "StoreError",
+   "message": "invalid key segment 'a%2Fb' in 'a%2Fb'"
+  },
+  "a/../b6": {
+   "error": "StoreError",
+   "message": "invalid key segment '..' in 'a/../b'"
+  },
+  "a/./b5": {
+   "error": "StoreError",
+   "message": "invalid key segment '.' in 'a/./b'"
+  },
+  "a//b4": {
+   "error": "StoreError",
+   "message": "invalid key segment '' in 'a//b'"
+  },
+  "a/2": {
+   "error": "StoreError",
+   "message": "invalid key segment '' in 'a/'"
+  },
+  "a/b.c5": "a/b.c",
+  "a1": "a",
+  "a\\b3": {
+   "error": "StoreError",
+   "message": "invalid key segment 'a\\\\b' in 'a\\\\b'"
+  },
+  "kkkkkkkkkkkkkkkkkkkk1024": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+  "kkkkkkkkkkkkkkkkkkkk1025": {
+   "error": "StoreError",
+   "message": "a key must be a non-empty string of at most 1024"
+  },
+  "x=1/y+2@z w11": "x=1/y+2@z w"
+ },
+ "validate_type": {
+  "error": "StoreError",
+  "message": "a key must be a non-empty string of at most 1024"
+ }
+}

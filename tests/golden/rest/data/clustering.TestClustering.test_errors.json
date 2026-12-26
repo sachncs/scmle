@@ -1,0 +1,26 @@
+{
+ "few": {
+  "error": "InputError",
+  "message": "clustering needs at least 30 rows"
+ },
+ "holes": {
+  "error": "InputError",
+  "message": "clustering needs at least 30 complete rows of the numeric columns; 19 have no missing value"
+ },
+ "low": {
+  "error": "InputError",
+  "message": "cluster counts start at 2"
+ },
+ "many": {
+  "error": "InputError",
+  "message": "use fewer clusters than complete rows (60)"
+ },
+ "method": {
+  "error": "InputError",
+  "message": "unknown method 'nope'; use one of ('kmeans', 'gaussian_mixture', 'agglomerative')"
+ },
+ "text": {
+  "error": "InputError",
+  "message": "clustering found no numeric column"
+ }
+}

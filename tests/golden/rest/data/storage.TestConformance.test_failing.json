@@ -1,0 +1,113 @@
+{
+ "category": "conformance",
+ "raises_none": {
+  "error": "ConformanceError",
+  "message": "noop: nothing was raised"
+ },
+ "raises_ok": null,
+ "raises_other": {
+  "error": "ConformanceError",
+  "message": "divide: raised ZeroDivisionError"
+ },
+ "report": {
+  "backend": "file:<root>",
+  "checks": [
+   {
+    "detail": "ConformanceError: put and get disagree on the hash",
+    "name": "retrieve",
+    "passed": false,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "survive",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "scale",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "overwrite",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "miss",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "headcheck",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "ConformanceError: second conditional put: nothing was raised",
+    "name": "create",
+    "passed": false,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "ConformanceError: winners: 8",
+    "name": "stampede",
+    "passed": false,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "ConformanceError: swap from a stale version: nothing was raised",
+    "name": "swap",
+    "passed": false,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "ConformanceError: winners: 8",
+    "name": "contend",
+    "passed": false,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "scan",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "paginate",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "check",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "refuse",
+    "passed": true,
+    "seconds": "<seconds>"
+   },
+   {
+    "detail": "",
+    "name": "isolate",
+    "passed": true,
+    "seconds": "<seconds>"
+   }
+  ],
+  "passed": false
+ },
+ "require": {
+  "error": "ConformanceError",
+  "message": "no"
+ },
+ "require_ok": null
+}

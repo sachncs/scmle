@@ -1,0 +1,30 @@
+{
+ "bad_json": {
+  "error": "InputError",
+  "message": "<tmp>/bad_json.env has a malformed envelope header"
+ },
+ "digest_wrong": {
+  "error": "InputError",
+  "message": "<tmp>/digest_wrong.env does not match its digest"
+ },
+ "meta_missing": {
+  "error": "InputError",
+  "message": "<tmp>/meta_missing.env has a malformed envelope header"
+ },
+ "no_header": {
+  "error": "InputError",
+  "message": "<tmp>/no_header.env has no envelope header"
+ },
+ "not_envelope": {
+  "error": "InputError",
+  "message": "<tmp>/not_envelope.env is not an scmle envelope"
+ },
+ "not_object": {
+  "error": "InputError",
+  "message": "<tmp>/not_object.env has a malformed envelope header"
+ },
+ "tampered": {
+  "error": "InputError",
+  "message": "<tmp>/tampered.env does not match its digest"
+ }
+}

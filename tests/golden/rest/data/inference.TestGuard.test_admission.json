@@ -1,0 +1,52 @@
+{
+ "abandoned_inside": false,
+ "abandoned_outside": false,
+ "assess": {
+  "completed": [
+   "loading",
+   "verifying",
+   "warming"
+  ],
+  "notes": {},
+  "phase": "ready",
+  "ready": true,
+  "reason": null,
+  "workers": {
+   "busy": 0,
+   "misses": 0,
+   "stuck": 0
+  }
+ },
+ "flags": [
+  true,
+  true
+ ],
+ "limits": [
+  {
+   "error": "ConfigError",
+   "message": "limits must be positive"
+  },
+  {
+   "error": "ConfigError",
+   "message": "limits must be positive"
+  },
+  {
+   "error": "ConfigError",
+   "message": "limits must be positive"
+  }
+ ],
+ "overloaded": {
+  "error": "OverloadedError",
+  "message": "more than 2 requests in flight"
+ },
+ "raises": {
+  "error": "TimeoutError",
+  "message": "own timeout"
+ },
+ "run": 42,
+ "state": {
+  "busy": 0,
+  "misses": 0,
+  "stuck": 0
+ }
+}

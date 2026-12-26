@@ -1,0 +1,18 @@
+{
+ "names": [
+  "grid",
+  "optuna",
+  "random"
+ ],
+ "requires": {
+  "grid": [],
+  "optuna": [
+   "optuna"
+  ],
+  "random": []
+ },
+ "unknown": {
+  "error": "ConfigError",
+  "message": "unknown optimizer 'nope'; available: ['grid', 'optuna', 'random']"
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "admit_signed": {
+  "error": "ArtifactError",
+  "message": "refusing to load f: it is signed but no key is set to verify it, and trusted=True vouches for a missing signature, never for one that may be invalid. Set $SCMLE_SIGNING_KEY or pass signing_key."
+ },
+ "admit_trusted": null,
+ "admit_unsigned": {
+  "error": "ArtifactError",
+  "message": "refusing to load f: it is pickle-based and loading executes code, and it is not signed. Set $SCMLE_SIGNING_KEY, or pass trusted=True if you trust its source."
+ },
+ "mac": "c3a92ff9e274cdcce27a58c15a78ec6dcbbdbd0038a87e7a11baef2028fd8bff",
+ "mac_same": "c3a92ff9e274cdcce27a58c15a78ec6dcbbdbd0038a87e7a11baef2028fd8bff",
+ "vouch_false": null,
+ "vouch_production": {
+  "error": "ArtifactError",
+  "message": "trusted loading is refused when SCMLE_ENV=production: sign the file and verify it with the signing key"
+ },
+ "vouch_production_false": null,
+ "vouch_true": null
+}

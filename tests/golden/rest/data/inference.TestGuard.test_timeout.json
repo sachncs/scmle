@@ -1,0 +1,49 @@
+{
+ "after": {
+  "busy": 0,
+  "misses": 1,
+  "stuck": 0
+ },
+ "after_success": {
+  "busy": 0,
+  "misses": 0,
+  "stuck": 0
+ },
+ "assess": {
+  "completed": [
+   "loading",
+   "verifying",
+   "warming"
+  ],
+  "notes": {},
+  "phase": "ready",
+  "ready": false,
+  "reason": "1 timed-out call(s) still running",
+  "workers": {
+   "busy": 1,
+   "misses": 1,
+   "stuck": 1
+  }
+ },
+ "busy": {
+  "error": "OverloadedError",
+  "message": "all 1 workers are busy"
+ },
+ "flags": [
+  false,
+  false
+ ],
+ "recovered": "ok",
+ "seen": [
+  true
+ ],
+ "state": {
+  "busy": 1,
+  "misses": 1,
+  "stuck": 1
+ },
+ "timeout": {
+  "error": "DeadlineError",
+  "message": "request exceeded 0.05 seconds"
+ }
+}

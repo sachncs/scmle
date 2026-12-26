@@ -1,0 +1,128 @@
+"""Golden tests for scmle.optimization.optimizers."""
+
+import importlib.util
+
+import pytest
+
+from scmle.contracts import search
+from scmle.optimization import optimizers
+
+SPACE = search.Space(
+    (
+        search.Real("alpha", 0.001, 10.0, log=True),
+        search.Real("ratio", 0.0, 1.0),
+        search.Integer("depth", 2, 32, log=True),
+        search.Integer("leaves", 1, 10),
+        search.Choice("kind", ("a", "b", "c", "d", "e")),
+    )
+)
+
+
+class Trial:
+    """A stand-in Optuna trial that answers deterministically."""
+
+    def __init__(self):
+        self.asked = []
+
+    def suggest_float(self, name, low, high, log=False):
+        self.asked.append(["float", name, low, high, log])
+        return (low + high) / 2
+
+    def suggest_int(self, name, low, high, log=False):
+        self.asked.append(["int", name, low, high, log])
+        return low
+
+    def suggest_categorical(self, name, choices):
+        self.asked.append(["categorical", name, choices])
+        return choices[-1]
+
+
+class Unknown(search.Parameter):
+    """A parameter type no suggestion is registered for."""
+
+    def sample(self, rng):
+        return None
+
+
+class TestOptimizers:
+    """Uniform, Grid, Parzen, suggest and instantiate."""
+
+    def test_uniform(self, golden):
+        optimizer = optimizers.instantiate("random", SPACE, 7, True)
+        asked = [optimizer.ask() for count in range(4)]
+        for index, params in enumerate(asked):
+            optimizer.tell(params, float(index))
+        golden.check(
+            {
+                "type": type(optimizer).__name__,
+                "asked": asked,
+                "history": optimizer.history,
+                "maximize": optimizer.maximize,
+                "available": optimizers.Uniform.available(),
+            }
+        )
+
+    def test_grid(self, golden):
+        optimizer = optimizers.instantiate("grid", SPACE, 3, False)
+        first = [optimizer.ask() for count in range(5)]
+        optimizer.tell(first[0], 1.0)
+        golden.check(
+            {
+                "levels": [optimizers.Grid.levels(p) for p in SPACE.parameters],
+                "size": len(optimizer.points),
+                "first": first,
+                "position": optimizer.position,
+                "maximize": optimizer.maximize,
+            }
+        )
+
+    def test_exhausted(self, golden):
+        small = search.Space((search.Choice("kind", ("x", "y")),))
+        optimizer = optimizers.Grid(small, 1)
+        golden.check([optimizer.ask() for count in range(5)])
+
+    def test_suggest(self, golden):
+        trial = Trial()
+        values = [optimizers.suggest(p, trial) for p in SPACE.parameters]
+        golden.check(
+            {
+                "values": values,
+                "asked": trial.asked,
+                "unknown": golden.attempt(
+                    optimizers.suggest, Unknown("u"), trial
+                ),
+                "draw": optimizers.draw(search.Real("r", 1.0, 3.0), Trial()),
+                "count": optimizers.count(search.Integer("i", 4, 9), Trial()),
+                "choose": optimizers.choose(
+                    search.Choice("c", ("p", "q")), Trial()
+                ),
+            }
+        )
+
+    def test_registry(self, golden):
+        golden.check(
+            {
+                "names": sorted(optimizers.OPTIMIZERS),
+                "requires": {
+                    name: list(cls.requires)
+                    for name, cls in optimizers.OPTIMIZERS.items()
+                },
+                "unknown": golden.attempt(
+                    optimizers.instantiate, "nope", SPACE, 0, True
+                ),
+            }
+        )
+
+    @pytest.mark.skipif(
+        importlib.util.find_spec("optuna") is not None,
+        reason="records the refusal without the optimization extra",
+    )
+    def test_parzen(self, golden):
+        golden.check(
+            {
+                "available": optimizers.Parzen.available(),
+                "instantiate": golden.attempt(
+                    optimizers.instantiate, "optuna", SPACE, 0, True
+                ),
+            }
+        )

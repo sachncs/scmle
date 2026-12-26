@@ -1,0 +1,41 @@
+{
+ "check_env": null,
+ "check_no_key": {
+  "error": "ArtifactError",
+  "message": "refusing to load pkg: it is signed but no key is set to verify it, and trusted=True vouches for a missing signature, never for one that may be invalid. Set $SCMLE_SIGNING_KEY or pass signing_key."
+ },
+ "check_signed": null,
+ "check_unsigned": {
+  "error": "ArtifactError",
+  "message": "refusing to load pkg: it is pickle-based and loading executes code, and it is not signed. Set $SCMLE_SIGNING_KEY, or pass trusted=True if you trust its source."
+ },
+ "check_unsigned_trusted": null,
+ "check_wrong": {
+  "error": "ArtifactError",
+  "message": "pkg is not authentic: its signature does not verify"
+ },
+ "fetch": "model-bytes",
+ "fetch_nonstring": {
+  "error": "InputError",
+  "message": "<tmp>/payload.bin does not match its digest"
+ },
+ "fetch_wrong": {
+  "error": "InputError",
+  "message": "<tmp>/payload.bin does not match its digest"
+ },
+ "sign_env": {
+  "name": "m",
+  "payload": "357e5d6fafa34d27360fec24b4326d3534905e33c6acdee60198fb078b7b79e5",
+  "signature": "b15ab521b5e3c0173adf8aed9120b497910118225042883488486d9028da1ecc"
+ },
+ "signed": {
+  "name": "m",
+  "payload": "357e5d6fafa34d27360fec24b4326d3534905e33c6acdee60198fb078b7b79e5",
+  "signature": "b15ab521b5e3c0173adf8aed9120b497910118225042883488486d9028da1ecc"
+ },
+ "unsigned": {
+  "name": "m",
+  "payload": "357e5d6fafa34d27360fec24b4326d3534905e33c6acdee60198fb078b7b79e5",
+  "signature": null
+ }
+}

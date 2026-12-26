@@ -1,0 +1,57 @@
+{
+ "centers": [
+  [
+   1.37491166368,
+   0.536379847966
+  ],
+  [
+   -0.683595547975,
+   -1.36858521941
+  ],
+  [
+   -0.691316115707,
+   0.832205371447
+  ]
+ ],
+ "clusters": [
+  0,
+  1,
+  2
+ ],
+ "fitted": true,
+ "predict": [
+  1,
+  1,
+  1,
+  1,
+  1,
+  1
+ ],
+ "report": {
+  "best": {
+   "calinski_harabasz": 521.158163369,
+   "clusters": 3,
+   "davies_bouldin": 0.269380234035,
+   "method": "agglomerative",
+   "silhouette": 0.803725659163,
+   "stability": 1.0
+  },
+  "candidates": [
+   {
+    "calinski_harabasz": 521.158163369,
+    "clusters": 3,
+    "davies_bouldin": 0.269380234035,
+    "method": "agglomerative",
+    "silhouette": 0.803725659163,
+    "stability": 1.0
+   }
+  ],
+  "sizes": {
+   "0": 20,
+   "1": 20,
+   "2": 20
+  },
+  "stable": true
+ },
+ "unfitted": false
+}
