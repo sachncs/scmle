@@ -41,7 +41,8 @@ Procedure, for every candidate column `j` (the family has `m` members):
    along the most telling other column's order, tested by the lower tail of
    `F(G, nu)` for being a more precise group mean of the target than that
    mean's sampling noise allows a column that never read the outcomes.
-   Duplication: every row (not the subsample) is counted, and the records
+   Duplication: every row (not the subsample) is counted, in a run every
+   row the split saw (`vet`'s `counted`), and the records
    seen twice are tested against the most a sample from any population
    holds given those seen once and three times (`E[f2]^2 <= 1.5 E[f1]
    E[f3]`), so a table's natural duplicates set its own allowance. Both
@@ -100,8 +101,9 @@ What is not guaranteed
 The screen cannot distinguish a legitimate strong predictor from a leak
 without provenance: a suspect is a suspicion, never proof. Bootstrap bounds on
 cross-fitted scores are approximate (folds share training rows), so no exact
-coverage is claimed. Rows are subsampled to `MAX_ROWS`, which costs power for
-effects below the ceiling, not size. The Fisher and chi-square p-values used
+coverage is claimed. Rows are subsampled to `MAX_ROWS`, topped up to `SCARCE`
+rows of each rare class (`subsample`), which costs power for effects below
+the ceiling, not size. The Fisher and chi-square p-values used
 without groups or time blocks assume independent rows. Skill is measured one
 column at a time with a smooth basis (a date as days, free text by its
 commonest words), and jointly for each pair of two-level columns while
@@ -109,7 +111,9 @@ there are no more pairs than columns, so a leak spread over more columns,
 or over two columns with more levels, is not seen. Wide tables pay in
 power: the more columns, the more permutations a rejection needs. A run
 without a charter has no custody, so the training rows are all the screen
-has; it says nothing about rows it never saw.
+fits; the duplication test alone also counts the test rows' records when
+the run passes them (`vet`'s `counted`). It says nothing about rows it never
+saw.
 
 In a run (`vet`) every suspect may block: a suspect is significant
 after the Benjamini-Yekutieli step over permutation p-values, whose
@@ -385,6 +389,7 @@ def vet(
     time_budget_seconds: float | None = None,
     cutoff: str | None = None,
     known: Mapping[str, str] | None = None,
+    counted: pandas.DataFrame | None = None,
 ) -> Screen:
     """Screens training data with the certified settings.
 
@@ -414,6 +419,14 @@ def vet(
             means no cap beyond `MAX_PERMUTATIONS`.
         cutoff: The declared prediction time (`Dataset.cutoff`), or None.
         known: When each column becomes known (`Dataset.known`), or None.
+        counted: Every row the split saw (development and test), with the
+            columns of `frame`, for the duplication test alone; None counts
+            `frame`. A copy and its source on opposite sides of the split
+            are each a singleton among the development rows, so the copies
+            that straddle it, the ones that leak, are seen only on all the
+            rows. The test rows enter only as their records' multiplicity
+            counts (`f1`, `f2`, `f3`); no value of theirs is fitted, and
+            the skill, echo and record tests read `frame` alone.
 
     Returns:
         The report, using `CERTIFIED` settings with `seed`. A screen that was
@@ -439,6 +452,7 @@ def vet(
             grouping,
             block_size,
             dict.fromkeys(MECHANISM_DEFECTS, certificates.Authority.GATING),
+            counted=counted,
             limit=limit,
         )
     classes = int(frame[target].nunique()) if len(frame) else 0
@@ -742,8 +756,9 @@ def screen(
             `allowance`. None means no cap beyond `MAX_PERMUTATIONS`.
         apart: Columns never counted in another column's rest (`rival`):
             the probe's plants, each judged against the real columns only.
-        counted: The rows the duplication test counts, with the same
-            columns; None counts `frame` (the probe passes its copied rows).
+        counted: The rows the duplication test counts, with every candidate
+            column and the target; None counts `frame`. `vet` passes every
+            row the split saw; the probe passes its copied rows.
         limit: Seconds the scan may take (`scan`); None for no cap.
 
     Returns:
@@ -752,8 +767,9 @@ def screen(
 
     Raises:
         ValueError: If both `groups` and `block_size` are given, `groups`
-            differs in length from `frame`, or `features` names a column
-            that is missing or is the target.
+            differs in length from `frame`, `features` names a column
+            that is missing or is the target, or `counted` lacks a
+            candidate column or the target.
     """
     if groups is not None and block_size is not None:
         raise errors.InputError("use groups or block_size, not both")
@@ -764,12 +780,19 @@ def screen(
     unknown = [c for c in chosen if c not in names]
     if unknown:
         raise errors.InputError(f"not feature columns: {unknown}")
+    if counted is not None:
+        absent = [c for c in [*chosen, target] if c not in counted.columns]
+        if absent:
+            raise errors.InputError(f"counted rows lack columns: {absent}")
     chosen_gates = dict.fromkeys(
         MECHANISM_DEFECTS, certificates.Authority.DESCRIPTIVE
     )
     chosen_gates.update(gates or {})
     group_values = None if groups is None else groups.to_numpy()
-    rows, blocks = subsample(len(frame), group_values, block_size, cfg.seed)
+    classes = frame[target].to_numpy() if task == "classification" else None
+    rows, blocks = subsample(
+        len(frame), group_values, block_size, cfg.seed, classes
+    )
     sample = frame.iloc[rows].reset_index(drop=True)
     sample_groups = None if group_values is None else group_values[rows]
     copied = duplication(

@@ -321,6 +321,7 @@ class Inspection:
         frame: pandas.DataFrame,
         feature_columns: list[str],
         task: tasks.Task,
+        counted: pandas.DataFrame | None = None,
     ) -> screen.Screen | None:
         """Screens the training rows for leakage suspects, or None.
 
@@ -333,6 +334,9 @@ class Inspection:
             frame: The development rows.
             feature_columns: Feature columns to screen.
             task: Resolved task type.
+            counted: Every row the split saw, development and test, which
+                the duplication test counts (`screen.vet`); None counts
+                `frame` alone.
 
         Returns:
             The screen report; None when the task is not classification and
@@ -357,4 +361,5 @@ class Inspection:
             time_budget_seconds=self.spec.resources.budget,
             cutoff=data.cutoff,
             known=data.known,
+            counted=counted,
         )

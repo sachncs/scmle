@@ -6,10 +6,12 @@ key of a target (`family`) are computed from these constants alone.
 
 from collections.abc import Callable
 from collections.abc import Mapping
+import math
 import re
 
 import numpy
 
+from scmle.assurance.admissibility import leakage
 import scmle.certificates
 
 DETECTOR_ID = "f4-leakage-screen"
@@ -131,6 +133,21 @@ MIN_CLASSES = 2
 # cross-fitted skill holds one row out while another of its class is in the
 # training folds.
 HELD = 2
+
+
+# Rows of a class the subsample keeps when the table has them
+# (`planning.subsample`). The cross-fitting folds are drawn without the
+# outcome (`fitting.folds`), so each of the `leakage.CERTIFIED.folds`
+# folds (the certified settings' 5) misses a class of k rows with probability
+# (1 - 1 / leakage.CERTIFIED.folds)^k; the fewest rows that bring that under
+# `SCARCE_ALPHA` are ln 0.05 / ln 0.8 = 13.4, so 14.
+# Chosen after C2 showed the uniform draw leaving shuttle and helena with
+# classes under `HELD` (plan/claims/c2.md, cause 3), so not a confirmatory
+# setting.
+SCARCE_ALPHA = 0.05
+SCARCE = math.ceil(
+    math.log(SCARCE_ALPHA) / math.log(1 - 1 / leakage.CERTIFIED.folds)
+)
 
 
 # Each kind of target has its own certificate, measured on a real table of

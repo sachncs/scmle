@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
 import functools
+import logging
 import math
 from pathlib import Path
 
@@ -22,9 +23,9 @@ from scmle.assurance.admissibility.screen.hypotheses import Pending
 from scmle.assurance.admissibility.screen.hypotheses import propose
 from scmle.assurance.admissibility.screen.hypotheses import sift
 from scmle.assurance.admissibility.screen.hypotheses import tested
-from scmle.assurance.admissibility.screen.permutation import resamples
 from scmle.assurance.admissibility.screen.pairing import peak
 from scmle.assurance.admissibility.screen.pairing import survey
+from scmle.assurance.admissibility.screen.permutation import resamples
 from scmle.assurance.admissibility.screen.records import assess
 from scmle.assurance.admissibility.screen.records import duplication
 from scmle.assurance.admissibility.screen.records import encodings
@@ -42,6 +43,7 @@ from scmle.assurance.admissibility.screen.settings import MECHANISM_DEFECTS
 from scmle.assurance.admissibility.screen.settings import MIN_CLASSES
 from scmle.assurance.admissibility.screen.settings import prepare
 from scmle.assurance.admissibility.screen.settings import SCAN_SECONDS
+from scmle.assurance.admissibility.screen.settings import SCARCE
 from scmle.assurance.admissibility.screen.settings import SCREEN_SHARE
 from scmle.assurance.admissibility.screen.settings import SKILL
 from scmle.assurance.admissibility.screen.settings import STORE_PATH
@@ -53,39 +55,52 @@ from scmle.assurance.ledger import budget
 from scmle.contracts import errors
 from scmle.runtime import randomness
 
+logger = logging.getLogger(__name__)
+
 
 def subsample(
     n: int,
     groups: numpy.ndarray | None,
     block_size: int | None,
     seed: int,
+    labels: numpy.ndarray | None = None,
 ) -> tuple[numpy.ndarray, int | None]:
-    """Row positions to use, at most about `MAX_ROWS`, and the block size.
+    """Row positions to use, about `MAX_ROWS`, and the block size.
 
-    The choice does not look at the outcome. Groups are kept whole, time
-    blocks keep their order (every k-th row), otherwise rows are drawn at
-    random.
+    Groups are kept whole, time blocks keep their order (every k-th row),
+    otherwise rows are drawn at random. A random draw then keeps every row
+    of a class it left under `SCARCE` rows (up to `SCARCE` of them, drawn
+    with the same stream), so a rare class the table holds is not lost to
+    the draw and the screen does not abstain for it (`fitting.enough`).
+    That top-up reads the outcome alone, never a column: under the null
+    the columns are independent of the outcome, so they stay independent
+    of it on any rows chosen by the outcome, and the permutation p-values
+    of the chosen rows stay exact. The scan's class mix leans towards the
+    rare classes by at most `SCARCE` rows a class.
 
     Args:
         n: Number of rows available.
         groups: Group label per row, or None.
         block_size: Consecutive rows per time block, or None.
         seed: Run seed of the draw.
+        labels: Class label per row for a classification target, or None
+            (regression): the classes the random draw keeps.
 
     Returns:
         A pair (sorted row positions, block size to use). Everything is
         kept when `n` is at most `MAX_ROWS`. With groups, whole groups are
         drawn until `MAX_ROWS` rows are reached; with time blocks, every
-        k-th row is kept and the block size shrinks by k (not below 2).
+        k-th row is kept and the block size shrinks by k (not below 2);
+        otherwise `MAX_ROWS` random rows and the rare-class top-up.
     """
     if n <= MAX_ROWS:
         return numpy.arange(n), block_size
     rng = randomness.spawn(seed, "leakage.screen.rows", 0)
     if groups is not None:
-        labels = pandas.unique(groups)
+        names = pandas.unique(groups)
         chosen: list[numpy.ndarray] = []
         size = 0
-        for label in labels[rng.permutation(len(labels))]:
+        for label in names[rng.permutation(len(names))]:
             where = numpy.flatnonzero(groups == label)
             chosen.append(where)
             size += len(where)
@@ -95,7 +110,26 @@ def subsample(
     if block_size is not None:
         stride = math.ceil(n / MAX_ROWS)
         return numpy.arange(0, n, stride), max(2, block_size // stride)
-    return numpy.sort(rng.choice(n, MAX_ROWS, replace=False)), block_size
+    drawn = rng.choice(n, MAX_ROWS, replace=False)
+    if labels is None:
+        return numpy.sort(drawn), block_size
+    kept = numpy.zeros(n, dtype=bool)
+    kept[drawn] = True
+    for label in pandas.unique(labels):
+        member = numpy.asarray(labels == label)
+        short = SCARCE - int(numpy.count_nonzero(member & kept))
+        rest = numpy.flatnonzero(member & ~kept)
+        if short <= 0 or not len(rest):
+            continue
+        added = rng.permutation(rest)[:short]
+        kept[added] = True
+        logger.info(
+            "screen subsample: class %r kept %d more rows to reach %d",
+            label,
+            len(added),
+            SCARCE,
+        )
+    return numpy.flatnonzero(kept), block_size
 
 
 def load(
@@ -530,7 +564,8 @@ def ready(
     if not known or any(c not in frame.columns or c == target for c in names):
         return None
     values = None if groups is None else groups.to_numpy()
-    rows, blocks = subsample(len(frame), values, block_size, cfg.seed)
+    classes = frame[target].to_numpy() if task == "classification" else None
+    rows, blocks = subsample(len(frame), values, block_size, cfg.seed, classes)
     sample = frame.iloc[rows].reset_index(drop=True)
     grouping = None if values is None else values[rows]
     # The scan abstains where `encode` fails: no folds (one group, or fewer
@@ -590,7 +625,9 @@ def foresee(
     cells = assess(sample, names, problem)
     orbit = survey(problem)
     reached = [n for n in names if peak(sample[n], problem, orbit) > cfg.skill]
-    fitted = sum(1 for n in reached if not reach(sample[n], problem) <= cfg.skill)
+    fitted = sum(
+        1 for n in reached if not reach(sample[n], problem) <= cfg.skill
+    )
     ties = 2 * tying(len(sample), bounded(problem, reached), problem.classes)
     work = prepare(kinds(sample, names), fitted, ways(problem), cells)
     return SCAN_SECONDS + ties + work
@@ -616,7 +653,9 @@ def kinds(
         series = frame[name]
         dated = pandas.api.types.is_datetime64_any_dtype(series)
         numeric = pandas.api.types.is_numeric_dtype(series)
-        numeric = dated or (numeric and not pandas.api.types.is_bool_dtype(series))
+        numeric = dated or (
+            numeric and not pandas.api.types.is_bool_dtype(series)
+        )
         if series.isna().any():
             gaps += 1
         elif numeric or series.nunique() <= leakage.MAX_LEVELS:

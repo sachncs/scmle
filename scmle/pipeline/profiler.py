@@ -426,6 +426,7 @@ def sieve(
     names: list[str],
     task: tasks.Task,
     total: int | None,
+    counted: pandas.DataFrame | None = None,
 ) -> screen.Screen | None:
     """Screens the development rows within the screen's allotment (`allot`).
 
@@ -439,6 +440,8 @@ def sieve(
         names: Feature columns to screen.
         task: Resolved task type.
         total: Rows in the whole dataset, or None when `frame` is all.
+        counted: Every row the split saw, which the duplication test
+            counts (`screen.vet`); None counts `frame`.
 
     Returns:
         The screen report, or None when no screen applies
@@ -449,7 +452,7 @@ def sieve(
     data = spec.data
     numeric = pandas.api.types.is_numeric_dtype(frame[data.target])
     if limit is None or not (task.classification or numeric):
-        return inspector.screen(frame, names, task)
+        return inspector.screen(frame, names, task, counted)
     report = screen.vet(
         frame,
         data.target,
@@ -461,6 +464,7 @@ def sieve(
         time_budget_seconds=limit / screen.SCREEN_SHARE,
         cutoff=data.cutoff,
         known=data.known,
+        counted=counted,
     )
     if not report.rationale.startswith("work limit"):
         return report
@@ -487,6 +491,45 @@ class Profiler(inspection.Inspection):
         """
         self.spec = spec
         self.texts = texts
+
+    @staticmethod
+    def point(rows: int, columns: int, classes: int, budget: float) -> float:
+        """Predicts the central seconds of data preparation, not a bound.
+
+        `estimate` stacks two conservative prices: `rest` is its fit times
+        `REST_MARGIN`, a 95 % upper prediction bound, and a leakage screen
+        the minimum run cannot spare its least scan is priced at its whole
+        share (`sift`). Here `rest` is the least-squares fit itself,
+        `rest / REST_MARGIN`, a central estimate: the 35 tables' log
+        measured-to-fitted ratios average m = 0.051 (`REST_MARGIN`), a
+        geometric-mean ratio of exp(m) = 1.05, and Bioresponse measured
+        8.0 s against a fit of 10.6 s. The screen is its least scan
+        (`dismiss` for a sure decline), at most what `sift` charges; the
+        baselines and the label-noise check keep their prices (`gauge`,
+        `noise`). So this never exceeds `estimate`.
+        The run is refused up front only when even this does not fit
+        (`budget.Reserve.admit`'s `central`); measured preparation decides
+        the rest.
+
+        Args:
+            rows: Development rows to be profiled.
+            columns: Feature columns.
+            classes: Classes of the target; below two means regression.
+            budget: The run's time budget in seconds.
+
+        Returns:
+            The predicted seconds.
+
+        Raises:
+            InputError: As `estimate` does.
+        """
+        upper = estimate(rows, columns, classes, budget)
+        gone = dismiss(columns, classes)
+        least = max(screen.undercut(math.ceil(KEPT * columns)), gone)
+        priced = sift(rows, columns, classes, budget)
+        sifted = gone if declines(columns, budget) else min(priced, least)
+        central = rest(rows, columns) / REST_MARGIN + sifted
+        return min(upper - rest(rows, columns) - priced + central, upper)
 
     def constrain(self, numeric: list[str]) -> dict[str, int]:
         """Validates the monotonic constraints against the numeric features.
@@ -565,6 +608,7 @@ class Profiler(inspection.Inspection):
         task: tasks.Task,
         read_seconds: float = 0.0,
         total_rows: int | None = None,
+        counted: pandas.DataFrame | None = None,
     ) -> scmle.contracts.data.Portrait:
         """Profiles the dataset.
 
@@ -578,6 +622,10 @@ class Profiler(inspection.Inspection):
             task: Resolved task type.
             read_seconds: Time spent reading the data (operational cost).
             total_rows: Rows in the whole dataset when `frame` is a subset.
+            counted: Every row the split saw (development and test), whose
+                records the leakage screen's duplication test counts, so a
+                copy and its source on opposite sides of the split are seen
+                as the pair they are; None counts `frame` alone.
 
         Returns:
             The profile including the resulting feature plan.
@@ -590,7 +638,9 @@ class Profiler(inspection.Inspection):
         with threadpoolctl.threadpool_limits(
             limits=cap(self.spec.resources.cpu)
         ):
-            return self.portray(frame, manifest, task, read_seconds, total_rows)
+            return self.portray(
+                frame, manifest, task, read_seconds, total_rows, counted
+            )
 
     def draft(
         self,
@@ -693,6 +743,7 @@ class Profiler(inspection.Inspection):
         task: tasks.Task,
         read_seconds: float,
         total_rows: int | None,
+        counted: pandas.DataFrame | None = None,
     ) -> scmle.contracts.data.Portrait:
         """Profiles the dataset under the thread cap `profile` applies.
 
@@ -702,6 +753,7 @@ class Profiler(inspection.Inspection):
             task: Resolved task type.
             read_seconds: Time spent reading the data.
             total_rows: Rows in the whole dataset when `frame` is a subset.
+            counted: Every row the split saw, as `profile` describes.
 
         Returns:
             The profile, as `profile` describes.
@@ -732,7 +784,7 @@ class Profiler(inspection.Inspection):
         quality += notes
         self.describe(frame, statistics, features, task)
         screened = usable + features["datetime"] + features["text"]
-        report = sieve(self, frame, screened, task, total_rows)
+        report = sieve(self, frame, screened, task, total_rows, counted)
         risks, notes = self.expose(report)
         quality += notes
         target_summary, target_risks = summarize(target, task)
