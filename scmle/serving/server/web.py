@@ -24,6 +24,12 @@ from scmle.serving.server import handler
 from scmle.serving.server import workers
 
 LOGGER = logging.getLogger("scmle.serving")
+# Seconds a connection may take to send its request body or read the answer
+# (the request I/O timeout, docs/SERVICE_SLO.md "Request I/O"); a body not
+# received in time is answered 408 and never takes a scoring slot. It bounds
+# what a slow or idle socket can hold; the cost is that a full 16 MiB body
+# (`contract.MAX_REQUEST_BYTES`) needs a client link of at least 1.6 MiB/s.
+TIMEOUT = 10.0
 
 
 class Observer(Protocol):
@@ -138,7 +144,7 @@ class Service(contract.Server, Watch):
         port: int = 0,
         payload: int = contract.MAX_REQUEST_BYTES,
         batch: int = contract.MAX_REQUEST_RECORDS,
-        timeout: float = 10.0,
+        timeout: float = TIMEOUT,
         *,
         loader: contract.Loader | None = None,
         max_concurrent: int = contract.MAX_CONCURRENT_REQUESTS,
@@ -449,17 +455,18 @@ def patience(request: float, scoring: float, chosen: float | None) -> float:
 # thread for the request I/O timeout, so a cap of N threads let N idle
 # sockets keep /livez and /predict waiting that long. Steady traffic reuses
 # its threads within milliseconds; a burst's extra threads end once idle
-# for one default request I/O timeout (10 s), the longest any connection
-# may hold a thread without sending, so the threads left match the
-# concurrency of the last timeout window rather than the largest burst.
-RETIRE = 10.0
+# for one default request I/O timeout (`TIMEOUT`), the longest any
+# connection may hold a thread without sending, so the threads left match
+# the concurrency of the last timeout window rather than the largest burst.
+RETIRE = TIMEOUT
 
 
 class Listener(server.ThreadingHTTPServer):
     """The threaded HTTP server that backs `Service`.
 
     Each connection is answered on an idle thread of `crew` when one is
-    free, and on a new thread otherwise, never queued behind a busy one. C7 measured `scmle serve` grow without bound (582 MiB against
+    free, and on a new thread otherwise, never queued behind a busy one.
+    C7 measured `scmle serve` grow without bound (582 MiB against
     400 MiB): on the free-threaded interpreter every thread allocates from
     its own heap, and each object a finished connection's thread left
     behind (the request a monitor keeps for its window) held that heap's

@@ -139,8 +139,15 @@ store, never baked into the image:
 
     docker run --rm -p 8000:8000 --read-only --tmpfs /tmp:size=64m \\
       --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges \\
-      --memory 512m --cpus 1 --pids-limit 256 \\
+      --memory 512m --cpus 1 --pids-limit 256 --stop-timeout {grace} \\
       --env SCMLE_SIGNING_KEY {name}:{version}
+
+On SIGTERM the service answers 503 at `/readyz` and keeps serving for
+`SCMLE_LINGER_SECONDS` (default {linger:g} s, the readiness probe window) so
+the router stops sending before the socket closes, then drains the requests
+in flight (up to {drain:g} s). `docker stop` waits only 10 s before SIGKILL;
+`--stop-timeout {grace}` (Compose `stop_grace_period`, Kubernetes
+`terminationGracePeriodSeconds`) covers the linger and the drain.
 
 Outside a container: `pip install -r requirements.lock`, then
 `SCMLE_SIGNING_KEY=... SCMLE_ENV=staging python serve.py`. Package the model
@@ -162,7 +169,8 @@ with a signing key (`SCMLE_SIGNING_KEY` when running `scmle package`).
 
 Settings (environment): `PORT`, `HOST`, `SCMLE_MAX_CONCURRENT`,
 `SCMLE_SCORING_TIMEOUT`, `SCMLE_MAX_REQUEST_BYTES`, `SCMLE_MAX_RECORDS`,
-`SCMLE_ON_NULL`, `SCMLE_ON_UNSEEN`.
+`SCMLE_ON_NULL`, `SCMLE_ON_UNSEEN`, `SCMLE_LINGER_SECONDS`,
+`SCMLE_DRAIN_SECONDS`.
 
 ## Files
 
@@ -209,6 +217,7 @@ def scaffold(
     from scmle.deploy import attest  # noqa: PLC0415 -- lazy, see above
     from scmle.deploy import provenance  # noqa: PLC0415 -- lazy, see above
     from scmle.governance import sbom  # noqa: PLC0415 -- lazy, see above
+    from scmle.serving import runtime  # noqa: PLC0415 -- lazy, see above
 
     root = pathlib.Path(destination)
     if (root / "model").exists():
@@ -247,6 +256,9 @@ def scaffold(
             scmle=info.scmle,
             python=info.python,
             digest=digest,
+            grace=runtime.GRACE,
+            linger=runtime.WINDOW,
+            drain=runtime.DRAIN,
         ),
     )
     return root

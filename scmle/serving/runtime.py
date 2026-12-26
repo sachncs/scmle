@@ -16,6 +16,7 @@ operations signals.
 from collections.abc import Mapping
 import json
 import logging
+import math
 import os
 import pathlib
 import queue
@@ -36,6 +37,7 @@ from scmle.runtime import logs
 from scmle.runtime import tracing
 from scmle.security import access
 from scmle.serving import server
+from scmle.serving.server import web
 
 LOGGER = logging.getLogger(__name__)
 # Set (to any non-empty value) for JSON-lines logs, as `scmle --log-json`.
@@ -61,6 +63,17 @@ LINGER = "SCMLE_LINGER_SECONDS"
 # the service at least this long before SIGKILL.
 PROBES = contract.Probes()
 WINDOW = PROBES.threshold * (PROBES.period + PROBES.timeout)
+# The default drain: the longest a request admitted before the stop can
+# still take, `web.TIMEOUT` to read its body, the scoring timeout and
+# `web.TIMEOUT` to write the answer (2 x 10 s + 30 s = 50 s, `web.patience`).
+DRAIN = web.patience(web.TIMEOUT, server.SCORING_TIMEOUT_SECONDS, None)
+# Whole seconds a container runtime must wait after SIGTERM before SIGKILL so
+# a service with the default linger and drain stops cleanly: `WINDOW` plus
+# `DRAIN` (36 s + 50 s = 86 s), rounded up because `docker run --stop-timeout`
+# and Compose take whole seconds. `docker stop` waits 10 s unless told
+# otherwise, which kills a lingering service while it still serves
+# (docs/SERVICE_SLO.md, Shutdown).
+GRACE = math.ceil(WINDOW + DRAIN)
 
 
 def number(environ: Mapping[str, str], name: str, default: float) -> float:

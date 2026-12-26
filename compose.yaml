@@ -12,6 +12,13 @@ x-image: &image
   image: scmle-local:dev
   platform: ${SCMLE_PLATFORM:-linux/amd64}
 
+# The model services linger on SIGTERM (SCMLE_LINGER_SECONDS, default 36 s:
+# the readiness probe window) and then drain the requests in flight (up to
+# 50 s), so `docker compose stop` must wait scmle.serving.runtime.GRACE
+# (36 + 50 = 86 s) before SIGKILL, not its 10 s default.
+x-stopping: &stopping
+  stop_grace_period: 86s
+
 x-hardened: &hardened
   read_only: true
   cap_drop: [ALL]
@@ -65,7 +72,7 @@ services:
   # The churn model service, run under the production rules: the bundle must
   # be signed, provenance must verify and SCMLE_TRUSTED is refused.
   api:
-    <<: [*image, *hardened]
+    <<: [*image, *hardened, *stopping]
     command: ["python", "/work/service/serve.py"]
     depends_on:
       builder: {condition: service_completed_successfully}
@@ -85,7 +92,7 @@ services:
 
   # The hand-written golden-record model, for the parity check.
   golden-api:
-    <<: [*image, *hardened]
+    <<: [*image, *hardened, *stopping]
     command: ["python", "/work/golden-service/serve.py"]
     depends_on:
       builder: {condition: service_completed_successfully}

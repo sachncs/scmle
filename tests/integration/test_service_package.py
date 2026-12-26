@@ -24,6 +24,7 @@ from scmle.contracts import tasks
 from scmle.deploy import packaging
 from scmle.models import registry
 from scmle.preparation import preprocessing
+from scmle.serving import runtime
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -61,6 +62,9 @@ def start(folder, port, environment):
         "PORT": str(port),
         "HOST": "127.0.0.1",
         "PYTHONPATH": str(ROOT),
+        # Stops within the 10 s waits below: no router sends to it, so the
+        # default linger (36 s) has nothing to wait out.
+        runtime.LINGER: "0",
         **environment,
     }
     return subprocess.Popen(
@@ -245,3 +249,18 @@ def test_the_package_command_writes_the_folder(boosted, tmp_path):
     )
 
     assert code == cli.EXIT_OK and (tmp_path / "svc" / "serve.py").exists()
+
+
+class TestStopping:
+    """The generated run command gives the service time to stop cleanly."""
+
+    def test_the_readme_waits_out_the_linger_and_the_drain(self, boosted):
+        bundle, root = boosted[0], boosted[2]
+        folder = packaging.scaffold(bundle, root / "stopping")
+
+        readme = (folder / "README.md").read_text(encoding="utf-8")
+        found = re.search(r"--stop-timeout (\d+)", readme)
+
+        assert found, readme
+        assert int(found[1]) == runtime.GRACE
+        assert runtime.GRACE >= runtime.WINDOW + runtime.DRAIN

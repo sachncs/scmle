@@ -1,12 +1,17 @@
 """The whole local demo runs natively, including the rollback drill."""
 
 import json
+import pathlib
 
 import pytest
+import yaml
 
 from scmle.rehearsal import demo
 from scmle.rehearsal.demo import fixture
+from scmle.serving import runtime
 from tests import budget
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 # The demo trains twice (the good model and the bad release), each held to
 # the fixture's time budget; it serves twice under production rules, each
@@ -76,3 +81,16 @@ def test_the_native_demo_passes_every_step(tmp_path, capsys, monkeypatch):
     assert drill.detail["champion_before_rollback"] == 2
     assert drill.detail["champion_after_rollback"] == 1
     assert drill.detail["monitor_recommendation"] == "retrain"
+
+
+class TestCompose:
+    """The Compose model services get the time they need to stop."""
+
+    def test_the_model_services_wait_out_the_linger_and_the_drain(self):
+        text = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+        services = yaml.safe_load(text)["services"]
+
+        for name in ("api", "golden-api"):
+            grace = services[name]["stop_grace_period"]
+            assert grace.endswith("s"), grace
+            assert float(grace.removesuffix("s")) >= runtime.GRACE
