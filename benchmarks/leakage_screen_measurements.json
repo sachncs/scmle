@@ -41,15 +41,21 @@
         1.0
       ]
     },
-    "null_false_alarm_wilson_95": [
+    "false_alarm_wilson_95": [
       0.02034291512814317,
       0.032594815912948674
     ],
+    "null_false_alarm_wilson_95": [
+      0.0,
+      0.0038267584855551234
+    ],
     "null_replicates": 1000,
-    "null_worlds_with_a_suspect": 67,
+    "null_worlds_with_a_suspect": 0,
     "plant_replicates_per_type": 200,
     "skill_ceiling": 0.95,
-    "source": "benchmarks/qualification/screen_measurements.json"
+    "source": "benchmarks/qualification/screen_measurements.json",
+    "worlds": 2600,
+    "worlds_with_a_false_alarm": 67
   },
   "planted": {
     "leak_copy": {

@@ -236,19 +236,34 @@ def certified_rates() -> dict[str, Any]:
     are those of the two-class section (breast cancer), the kind of the
     planted tables measured here.
 
+    The certificate counts false alarms two ways: over the permuted null
+    worlds alone (`null_false_alarms`), and over every world it scores, null,
+    grouped null and planted (`suspect_false_alarms` of `clean_worlds`, where
+    a planted world alarms when a real column beside the plant is a suspect).
+    Both are quoted, each with its own denominator.
+
     Returns:
         The values copied from the `binary` section of
-        `screen_measurements.json`: the level, null replicates and false
-        alarms with their Wilson interval, plant replicates per type,
-        detections with their intervals, and the certified ceilings.
+        `screen_measurements.json`: the level, null replicates and the null
+        worlds with a suspect with their Wilson interval, the worlds of every
+        kind and those with a false alarm with their interval, plant
+        replicates per type, detections with their intervals, and the
+        certified ceilings.
     """
     record = json.loads(CERTIFIED.read_text(encoding="utf-8"))["binary"]
     return {
         "source": "benchmarks/qualification/screen_measurements.json",
         "alpha": record["alpha"],
         "null_replicates": record["null_replicates"],
-        "null_worlds_with_a_suspect": record["suspect_false_alarms"],
-        "null_false_alarm_wilson_95": record["suspect_false_alarm_wilson_95"],
+        "null_worlds_with_a_suspect": record["null_false_alarms"],
+        "null_false_alarm_wilson_95": list(
+            screen_certify.wilson(
+                record["null_false_alarms"], record["null_replicates"]
+            )
+        ),
+        "worlds": record["clean_worlds"],
+        "worlds_with_a_false_alarm": record["suspect_false_alarms"],
+        "false_alarm_wilson_95": record["suspect_false_alarm_wilson_95"],
         "plant_replicates_per_type": record["plant_replicates_per_type"],
         "detected": {k: v["detected"] for k, v in record["recall"].items()},
         "detection_wilson_95": {
