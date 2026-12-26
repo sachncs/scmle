@@ -360,7 +360,7 @@ def test_the_ensemble_architecture_averages_several_members():
             model.engine,
             model.token_,
             model.state_,
-            "raw_outputs",
+            "emit",
             model.dense(features),
         ),
     )
