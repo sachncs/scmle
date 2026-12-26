@@ -200,6 +200,7 @@ def govern(
     claim_runner: confirm.Docket | None = None,
     reuse: thresholdout.Session | None = None,
     registry: str | Path | None = None,
+    horizon: int | None = None,
 ) -> Governance:
     """Explores `X` under the ledger, runs the control and confirms on `C`.
 
@@ -231,6 +232,9 @@ def govern(
         registry: Folder outside the run directory that anchors the ledger
             head (`scout`) and records spent confirmation sets (`finalise`),
             or None.
+        horizon: The declared decision horizon of the exploration rule
+            (`online_fdr.Settings.horizon`), or None for the open-ended
+            ``gamma_j = 1 / (j (j + 1))``.
 
     Returns:
         The governed run; artifacts are written when `run_dir` is given.
@@ -253,6 +257,7 @@ def govern(
         diagnostics=diagnostics,
         second_stage=second_stage,
         registry=registry,
+        horizon=horizon,
     )
     return finalise(
         explored,
@@ -276,6 +281,7 @@ def survey(
     strata: numpy.ndarray | None,
     data: str,
     registry: str | Path | None = None,
+    horizon: int | None = None,
 ) -> tuple[scmle.assurance.ledger.ledger.Ledger, controls.Control]:
     """Opens the ledger, then runs the exploration and its negative control.
 
@@ -296,6 +302,9 @@ def survey(
         data: Fingerprint of the exploration rows (`usage.fingerprint`).
         registry: Folder outside the run directory that anchors the ledger
             head (`ledger.Anchor`), or None to rely on the file alone.
+        horizon: The declared decision horizon of the online rule, stored
+            in its `Settings` (None for the open-ended sequence). An
+            existing ledger opened with another horizon is refused.
 
     Returns:
         The ledger, holding the diagnostics, the results and the control,
@@ -312,7 +321,7 @@ def survey(
             None,
             charter_hash=charter.digest,
             config=online_fdr.Settings(
-                rule, charter.budget.exploration.initial
+                rule, charter.budget.exploration.initial, horizon=horizon
             ),
             alpha_confirm=charter.budget.confirmation.alpha,
             seed=charter.seed,
@@ -326,7 +335,7 @@ def survey(
             )
         )
         ledger = scmle.assurance.ledger.ledger.Ledger.open(
-            run_dir, charter, rule=rule, anchor=anchor
+            run_dir, charter, rule=rule, horizon=horizon, anchor=anchor
         )
     if ledger.confirmation is None:
         ledger.expose("X", (data,))
@@ -337,7 +346,9 @@ def survey(
     if config is None:  # pragma: no cover - open() always sets it
         raise scmle.assurance.ledger.ledger.LedgerError("ledger has no rule")
     results = explore.explore(ledger, features, codes, plan)
-    observed = sum(1 for r in results if r.rejected)
+    # Read the decisions back from the ledger: online e-BH may reject a
+    # hypothesis after the result returned for it.
+    observed = sum(1 for r in results if ledger.results[r.hypothesis].rejected)
 
     def discoveries(frame: pandas.DataFrame, shuffled: pandas.Series) -> int:
         return explore.tally(config, plan, frame, shuffled)
@@ -397,6 +408,7 @@ def scout(
     ]
     | None = None,
     registry: str | Path | None = None,
+    horizon: int | None = None,
 ) -> Explored:
     """Runs the part of `govern` that precedes the opening of `C`.
 
@@ -425,6 +437,8 @@ def scout(
             head, keyed by the charter and the data, or None. With it, a
             truncated ledger or a new run directory does not restore the
             exploration wealth: the run is refused (`ledger.Anchor`).
+        horizon: The declared decision horizon of the exploration rule, or
+            None for the open-ended sequence.
 
     Returns:
         The exploration state: the ledger with its results and negative
@@ -458,6 +472,7 @@ def scout(
         strata,
         data,
         registry,
+        horizon,
     )
     return Explored(
         ledger=ledger,
