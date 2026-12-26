@@ -1,0 +1,583 @@
+{
+ "drifted": [
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "max",
+   "name": "server_error_rate",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.05,
+   "value": null
+  },
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "min",
+   "name": "availability",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.99,
+   "value": null
+  },
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "max",
+   "name": "latency_p95_seconds",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 1.0,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {},
+   "direction": "max",
+   "name": "invalid_request_rate",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.05,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": []
+   },
+   "direction": "max",
+   "name": "feature_missing_increase",
+   "samples": 400,
+   "status": "ok",
+   "threshold": 0.05,
+   "value": 0.0
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": []
+   },
+   "direction": "max",
+   "name": "unseen_category_rate",
+   "samples": 400,
+   "status": "ok",
+   "threshold": 0.2,
+   "value": 0.0
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "worst": [
+     [
+      "age",
+      5.2313
+     ],
+     [
+      "balance",
+      0.6567
+     ],
+     [
+      "plan",
+      0.0
+     ]
+    ]
+   },
+   "direction": "max",
+   "name": "feature_psi_max",
+   "samples": 400,
+   "status": "breached",
+   "threshold": 0.25,
+   "value": 5.23126146295
+  },
+  {
+   "category": "model_performance",
+   "detail": {
+    "reference_loss": 0.1
+   },
+   "direction": "max",
+   "name": "windowed_loss",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.15,
+   "value": null
+  }
+ ],
+ "expired": [
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "max",
+   "name": "server_error_rate",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.05,
+   "value": null
+  },
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "min",
+   "name": "availability",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.99,
+   "value": null
+  },
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "max",
+   "name": "latency_p95_seconds",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 1.0,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {},
+   "direction": "max",
+   "name": "invalid_request_rate",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.05,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": []
+   },
+   "direction": "max",
+   "name": "feature_missing_increase",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.05,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": []
+   },
+   "direction": "max",
+   "name": "unseen_category_rate",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.2,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "worst": []
+   },
+   "direction": "max",
+   "name": "feature_psi_max",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.25,
+   "value": null
+  },
+  {
+   "category": "model_performance",
+   "detail": {
+    "reference_loss": 0.1
+   },
+   "direction": "max",
+   "name": "windowed_loss",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.15,
+   "value": null
+  }
+ ],
+ "failing": [
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "max",
+   "name": "server_error_rate",
+   "samples": 100,
+   "status": "breached",
+   "threshold": 0.05,
+   "value": 1.0
+  },
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "min",
+   "name": "availability",
+   "samples": 100,
+   "status": "breached",
+   "threshold": 0.99,
+   "value": 0.0
+  },
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "max",
+   "name": "latency_p95_seconds",
+   "samples": 100,
+   "status": "ok",
+   "threshold": 1.0,
+   "value": 0.05
+  },
+  {
+   "category": "data_quality",
+   "detail": {},
+   "direction": "max",
+   "name": "invalid_request_rate",
+   "samples": 100,
+   "status": "ok",
+   "threshold": 0.05,
+   "value": 0.0
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": []
+   },
+   "direction": "max",
+   "name": "feature_missing_increase",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.05,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": []
+   },
+   "direction": "max",
+   "name": "unseen_category_rate",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.2,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "worst": []
+   },
+   "direction": "max",
+   "name": "feature_psi_max",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.25,
+   "value": null
+  },
+  {
+   "category": "model_performance",
+   "detail": {
+    "reference_loss": 0.1
+   },
+   "direction": "max",
+   "name": "windowed_loss",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.15,
+   "value": null
+  }
+ ],
+ "healthy": [
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "max",
+   "name": "server_error_rate",
+   "samples": 200,
+   "status": "ok",
+   "threshold": 0.05,
+   "value": 0.0
+  },
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "min",
+   "name": "availability",
+   "samples": 200,
+   "status": "ok",
+   "threshold": 0.99,
+   "value": 1.0
+  },
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "max",
+   "name": "latency_p95_seconds",
+   "samples": 200,
+   "status": "ok",
+   "threshold": 1.0,
+   "value": 0.05
+  },
+  {
+   "category": "data_quality",
+   "detail": {},
+   "direction": "max",
+   "name": "invalid_request_rate",
+   "samples": 200,
+   "status": "ok",
+   "threshold": 0.05,
+   "value": 0.0
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": []
+   },
+   "direction": "max",
+   "name": "feature_missing_increase",
+   "samples": 300,
+   "status": "ok",
+   "threshold": 0.05,
+   "value": 0.0
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": []
+   },
+   "direction": "max",
+   "name": "unseen_category_rate",
+   "samples": 300,
+   "status": "ok",
+   "threshold": 0.2,
+   "value": 0.0
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "worst": [
+     [
+      "age",
+      0.0013
+     ],
+     [
+      "balance",
+      0.0
+     ],
+     [
+      "plan",
+      0.0
+     ]
+    ]
+   },
+   "direction": "max",
+   "name": "feature_psi_max",
+   "samples": 300,
+   "status": "ok",
+   "threshold": 0.25,
+   "value": 0.00130682623759
+  },
+  {
+   "category": "model_performance",
+   "detail": {
+    "reference_loss": 0.1
+   },
+   "direction": "max",
+   "name": "windowed_loss",
+   "samples": 100,
+   "status": "ok",
+   "threshold": 0.15,
+   "value": 0.1
+  }
+ ],
+ "missing": [
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "max",
+   "name": "server_error_rate",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.05,
+   "value": null
+  },
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "min",
+   "name": "availability",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.99,
+   "value": null
+  },
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "max",
+   "name": "latency_p95_seconds",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 1.0,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {},
+   "direction": "max",
+   "name": "invalid_request_rate",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.05,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": [
+     "age"
+    ]
+   },
+   "direction": "max",
+   "name": "feature_missing_increase",
+   "samples": 400,
+   "status": "breached",
+   "threshold": 0.05,
+   "value": 0.38
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": []
+   },
+   "direction": "max",
+   "name": "unseen_category_rate",
+   "samples": 400,
+   "status": "ok",
+   "threshold": 0.2,
+   "value": 0.0
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "worst": [
+     [
+      "age",
+      0.0
+     ],
+     [
+      "balance",
+      0.0
+     ],
+     [
+      "plan",
+      0.0
+     ]
+    ]
+   },
+   "direction": "max",
+   "name": "feature_psi_max",
+   "samples": 400,
+   "status": "ok",
+   "threshold": 0.25,
+   "value": 0.0
+  },
+  {
+   "category": "model_performance",
+   "detail": {
+    "reference_loss": 0.1
+   },
+   "direction": "max",
+   "name": "windowed_loss",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.15,
+   "value": null
+  }
+ ],
+ "scarce": [
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "max",
+   "name": "server_error_rate",
+   "samples": 10,
+   "status": "insufficient_data",
+   "threshold": 0.05,
+   "value": null
+  },
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "min",
+   "name": "availability",
+   "samples": 10,
+   "status": "insufficient_data",
+   "threshold": 0.99,
+   "value": null
+  },
+  {
+   "category": "infrastructure",
+   "detail": {},
+   "direction": "max",
+   "name": "latency_p95_seconds",
+   "samples": 10,
+   "status": "insufficient_data",
+   "threshold": 1.0,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {},
+   "direction": "max",
+   "name": "invalid_request_rate",
+   "samples": 10,
+   "status": "insufficient_data",
+   "threshold": 0.05,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": []
+   },
+   "direction": "max",
+   "name": "feature_missing_increase",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.05,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": []
+   },
+   "direction": "max",
+   "name": "unseen_category_rate",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.2,
+   "value": null
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "worst": []
+   },
+   "direction": "max",
+   "name": "feature_psi_max",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.25,
+   "value": null
+  },
+  {
+   "category": "model_performance",
+   "detail": {
+    "reference_loss": 0.1
+   },
+   "direction": "max",
+   "name": "windowed_loss",
+   "samples": 0,
+   "status": "insufficient_data",
+   "threshold": 0.15,
+   "value": null
+  }
+ ]
+}

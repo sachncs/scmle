@@ -1,0 +1,395 @@
+{
+ "measurement": [
+  "ledger: 3 acknowledged ledger rows lost"
+ ],
+ "negative": {
+  "message": "SCMLE_RECOVERY_TIME_SCALE must be positive, not '-1'",
+  "raises": "InputError"
+ },
+ "run": {
+  "all_local_passed": false,
+  "faults": [
+   {
+    "cloud_needs": "Kill a task or revision instance and read the platform's own restart and health record.",
+    "components": [
+     "service",
+     "registry_state"
+    ],
+    "id": "process_kill",
+    "local_limits": "The runner is the supervisor; no orchestrator restarts anything.",
+    "summary": "SIGKILL the serving process; a supervisor starts a new one. Also kills a state writer at random points.",
+    "title": "Process kill"
+   },
+   {
+    "cloud_needs": "A failing health check and a rolling deployment on a managed platform with the load balancer's request log.",
+    "components": [
+     "service"
+    ],
+    "id": "unhealthy_container_rolling_restart",
+    "local_limits": "Processes, not containers; readiness-gated switching is done by the runner, not by a managed platform.",
+    "summary": "A replacement that never becomes ready is not admitted; a ready replacement takes over without dropped requests.",
+    "title": "Unhealthy instance and rolling restart"
+   },
+   {
+    "cloud_needs": "Revoked or wrong workload identity and secret versions on a managed platform.",
+    "components": [
+     "secrets"
+    ],
+    "id": "invalid_credentials",
+    "local_limits": "The credential is the bundle signing key in an environment variable; no IAM, token issuer or secret manager is involved.",
+    "summary": "The service starts with a key that does not verify its bundle; it stays alive and unready until the key is corrected.",
+    "title": "Invalid credentials"
+   },
+   {
+    "cloud_needs": "A denied bucket policy or key on a managed object store and a restore from versioned objects.",
+    "components": [
+     "object_store"
+    ],
+    "id": "lost_object_store_access",
+    "local_limits": "A local emulator (scmle.deploy.mocks); no IAM, bucket policy, versioning or replication.",
+    "summary": "The store stops answering; the running service keeps serving; when access returns the bundle is fetched again by digest.",
+    "title": "Lost object-store access"
+   },
+   {
+    "cloud_needs": "An outage or throttling of a managed metrics backend.",
+    "components": [
+     "telemetry_spool"
+    ],
+    "id": "dependency_outage",
+    "local_limits": "A local metrics sink; not a managed metrics backend.",
+    "summary": "The metrics destination is down; telemetry is spooled and drained when it returns; serving is unaffected.",
+    "title": "Dependency outage"
+   },
+   {
+    "cloud_needs": "A corrupted object in a managed object store and an image whose bundle digest differs from the release record.",
+    "components": [
+     "service",
+     "object_store"
+    ],
+    "id": "corrupted_bundle",
+    "local_limits": "The copy is in a local folder and an emulator.",
+    "summary": "A modified model file never becomes ready; restoring the bundle from a digest-checked copy recovers.",
+    "title": "Corrupted bundle"
+   },
+   {
+    "cloud_needs": "A client and a model version released on a platform that differ in schema.",
+    "components": [
+     "service"
+    ],
+    "id": "incompatible_schema",
+    "local_limits": "One local service and one client.",
+    "summary": "Requests with a schema the service does not serve are refused with a precise status; the service keeps serving; the caller recovers by reading the schema.",
+    "title": "Incompatible schema"
+   },
+   {
+    "cloud_needs": "The same on a managed platform with its real revisions and traffic shares.",
+    "components": [
+     "service"
+    ],
+    "id": "bad_release",
+    "local_limits": "Revisions are local processes behind a local control plane that implements the same interface as a managed platform's control plane.",
+    "summary": "A release that serves wrong answers is detected from delayed labels and rolled back to the previous revision; a release that never becomes ready is not promoted and the previous revision is restored.",
+    "title": "Bad release"
+   },
+   {
+    "cloud_needs": "Managed workflow executions with their own retry and state.",
+    "components": [
+     "job_state"
+    ],
+    "id": "job_interruption",
+    "local_limits": "The local executor and a local state directory.",
+    "summary": "A workflow run is killed mid-step; after the lease expires it continues; finished steps are not repeated.",
+    "title": "Job interruption with persistent state"
+   },
+   {
+    "cloud_needs": "The ledger on the platform's durable storage across a task replacement.",
+    "components": [
+     "ledger"
+    ],
+    "id": "audit_log_continuity",
+    "local_limits": "Process kill only; no machine crash, disk full or torn page.",
+    "summary": "The ledger writer is killed; the chain verifies after restart and continues without a gap.",
+    "title": "Audit-log continuity"
+   },
+   {
+    "cloud_needs": "A rotation in a managed secret store with the workload picking up the new version.",
+    "components": [
+     "secrets"
+    ],
+    "id": "secret_rotation_recovery",
+    "local_limits": "A rotated environment variable; no secret manager versions.",
+    "summary": "The signing key is rotated; a service with the old key cannot verify the new bundle and recovers once given the new key.",
+    "title": "Secret rotation"
+   },
+   {
+    "cloud_needs": "A previous revision of a managed service with the traffic split read back from the platform.",
+    "components": [
+     "service"
+    ],
+    "id": "rollback_to_managed_revision",
+    "local_limits": "The registry logic is exercised in bad_release against local processes; no managed revision exists locally.",
+    "summary": "Traffic returns to the previous revision of the managed service and the registry follows only after the platform confirms.",
+    "title": "Rollback to a managed revision"
+   },
+   {
+    "cloud_needs": "Two zones or regions and a deliberate failover.",
+    "components": [
+     "service",
+     "object_store",
+     "ledger"
+    ],
+    "id": "zone_or_region_loss",
+    "local_limits": "Nothing local resembles it.",
+    "summary": "A zone or region of the platform is unavailable.",
+    "title": "Zone or region loss"
+   }
+  ],
+  "objectives": [
+   {
+    "component": "service",
+    "rpo_lost": 0,
+    "rpo_unit": "requests answered differently after restart",
+    "rto_seconds": 30.0,
+    "scope": "the serving process; stateless, so recovery is a restart to ready"
+   },
+   {
+    "component": "ledger",
+    "rpo_lost": 0,
+    "rpo_unit": "acknowledged ledger rows",
+    "rto_seconds": 10.0,
+    "scope": "reload and chain verification after the writer is killed; a machine crash or power loss is not covered (no fsync is claimed)"
+   },
+   {
+    "component": "registry_state",
+    "rpo_lost": 0,
+    "rpo_unit": "acknowledged state writes",
+    "rto_seconds": 10.0,
+    "scope": "atomic replacement of a state file with its writer killed"
+   },
+   {
+    "component": "object_store",
+    "rpo_lost": 0,
+    "rpo_unit": "acknowledged objects",
+    "rto_seconds": 30.0,
+    "scope": "the local object-store emulator, from access restored to a verified bundle serving; not a managed object store"
+   },
+   {
+    "component": "secrets",
+    "rpo_lost": 0,
+    "rpo_unit": "none: secrets are held outside this system",
+    "rto_seconds": 60.0,
+    "scope": "from detection of a credential mismatch to ready under the corrected or rotated key; a local environment variable, not a secret manager"
+   },
+   {
+    "component": "telemetry_spool",
+    "rpo_lost": 0,
+    "rpo_unit": "spooled samples",
+    "rto_seconds": 30.0,
+    "scope": "from the destination returning to the spool drained; delivery is at least once, so duplicates are possible"
+   },
+   {
+    "component": "job_state",
+    "rpo_lost": 0,
+    "rpo_unit": "completed steps",
+    "rto_seconds": 60.0,
+    "scope": "a workflow run killed mid-step and continued from its persisted state, including the wait for the lease to expire"
+   }
+  ],
+  "results": [
+   {
+    "checks": {
+     "restarted": true
+    },
+    "detail": {},
+    "environment": "",
+    "fault": "process_kill",
+    "measurements": [
+     {
+      "component": "service",
+      "method": "timer",
+      "rpo": 0,
+      "rpo_objective": 0,
+      "rpo_unit": "requests answered differently after restart",
+      "rto": 1.0,
+      "rto_objective_seconds": 30.0,
+      "time_scale": 1.0
+     }
+    ],
+    "problems": [],
+    "seconds": 1.0,
+    "status": "passed"
+   },
+   {
+    "checks": {},
+    "detail": {},
+    "environment": "not run",
+    "fault": "unhealthy_container_rolling_restart",
+    "measurements": [],
+    "problems": [
+     "not selected in this run"
+    ],
+    "seconds": 0.0,
+    "status": "not_run"
+   },
+   {
+    "checks": {},
+    "detail": {},
+    "environment": "not run",
+    "fault": "invalid_credentials",
+    "measurements": [],
+    "problems": [
+     "not selected in this run"
+    ],
+    "seconds": 0.0,
+    "status": "not_run"
+   },
+   {
+    "checks": {},
+    "detail": {},
+    "environment": "not run",
+    "fault": "lost_object_store_access",
+    "measurements": [],
+    "problems": [
+     "not selected in this run"
+    ],
+    "seconds": 0.0,
+    "status": "not_run"
+   },
+   {
+    "checks": {},
+    "detail": {},
+    "environment": "not run",
+    "fault": "dependency_outage",
+    "measurements": [],
+    "problems": [
+     "not selected in this run"
+    ],
+    "seconds": 0.0,
+    "status": "not_run"
+   },
+   {
+    "checks": {
+     "refused": false
+    },
+    "detail": {},
+    "environment": "",
+    "fault": "corrupted_bundle",
+    "measurements": [
+     {
+      "component": "service",
+      "method": "x",
+      "rpo": null,
+      "rpo_objective": 0,
+      "rpo_unit": "requests answered differently after restart",
+      "rto": null,
+      "rto_objective_seconds": 30.0,
+      "time_scale": 1.0
+     }
+    ],
+    "problems": [
+     "check failed: refused",
+     "service: did not recover",
+     "service: RPO not measured"
+    ],
+    "seconds": 1.0,
+    "status": "failed"
+   },
+   {
+    "checks": {},
+    "detail": {},
+    "environment": "not run",
+    "fault": "incompatible_schema",
+    "measurements": [],
+    "problems": [
+     "not selected in this run"
+    ],
+    "seconds": 0.0,
+    "status": "not_run"
+   },
+   {
+    "checks": {},
+    "detail": {},
+    "environment": "not run",
+    "fault": "bad_release",
+    "measurements": [],
+    "problems": [
+     "not selected in this run"
+    ],
+    "seconds": 0.0,
+    "status": "not_run"
+   },
+   {
+    "checks": {},
+    "detail": {},
+    "environment": "not run",
+    "fault": "job_interruption",
+    "measurements": [],
+    "problems": [
+     "not selected in this run"
+    ],
+    "seconds": 0.0,
+    "status": "not_run"
+   },
+   {
+    "checks": {},
+    "detail": {},
+    "environment": "not run",
+    "fault": "audit_log_continuity",
+    "measurements": [],
+    "problems": [
+     "not selected in this run"
+    ],
+    "seconds": 0.0,
+    "status": "not_run"
+   },
+   {
+    "checks": {},
+    "detail": {},
+    "environment": "not run",
+    "fault": "secret_rotation_recovery",
+    "measurements": [],
+    "problems": [
+     "not selected in this run"
+    ],
+    "seconds": 0.0,
+    "status": "not_run"
+   },
+   {
+    "checks": {},
+    "detail": {},
+    "environment": "not run",
+    "fault": "rollback_to_managed_revision",
+    "measurements": [],
+    "problems": [
+     "needs a real cloud environment: A previous revision of a managed service with the traffic split read back from the platform."
+    ],
+    "seconds": 0.0,
+    "status": "not_run"
+   },
+   {
+    "checks": {},
+    "detail": {},
+    "environment": "not run",
+    "fault": "zone_or_region_loss",
+    "measurements": [],
+    "problems": [
+     "needs a real cloud environment: Two zones or regions and a deliberate failover."
+    ],
+    "seconds": 0.0,
+    "status": "not_run"
+   }
+  ],
+  "summary": {
+   "failed": 1,
+   "faults": 13,
+   "not_run": 11,
+   "passed": 1,
+   "ran_locally": 2
+  },
+  "time_scale": 1.0
+ },
+ "scaled": [
+  3.0,
+  7.5
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "applies": {
+  "": {
+   "message": "Expected a marker variable or quoted string\n    \n    ^",
+   "raises": "InvalidMarker"
+  },
+  "extra == \"test\"": false,
+  "platform_system == \"Linux\" and python_version < \"3\"": false,
+  "python_version >= \"3.8\"": true,
+  "sys_platform == \"win32\"": false
+ },
+ "canonical": {
+  "NumPy": "numpy",
+  "Scikit_Learn": "scikit-learn",
+  "a-b_c.d": "a-b-c-d",
+  "zope.interface": "zope-interface"
+ }
+}

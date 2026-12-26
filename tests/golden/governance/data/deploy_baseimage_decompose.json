@@ -1,0 +1,54 @@
+{
+ "ghcr.io/org/app:1.0": [
+  [
+   "ghcr.io",
+   "org/app",
+   "1.0"
+  ],
+  "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+ ],
+ "library/python:3.12": [
+  [
+   "registry-1.docker.io",
+   "library/python",
+   "3.12"
+  ],
+  "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+ ],
+ "localhost:5000/app:dev": [
+  [
+   "localhost:5000",
+   "app",
+   "dev"
+  ],
+  "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+ ],
+ "python": [
+  {
+   "message": "expected repository:tag, got 'python'",
+   "raises": "ConfigError"
+  },
+  {
+   "message": "expected repository:tag, got 'python'",
+   "raises": "ConfigError"
+  }
+ ],
+ "python:3.12-slim": [
+  [
+   "registry-1.docker.io",
+   "library/python",
+   "3.12-slim"
+  ],
+  "sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b"
+ ],
+ "python@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+  {
+   "message": "expected repository:tag, got 'python@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+   "raises": "ConfigError"
+  },
+  {
+   "message": "expected repository:tag, got 'python@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+   "raises": "ConfigError"
+  }
+ ]
+}

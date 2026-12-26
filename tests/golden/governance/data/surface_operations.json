@@ -1,0 +1,1026 @@
+{
+ "scmle.operations": {
+  "all": null,
+  "classes": {},
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.operations.classify": {
+  "all": null,
+  "classes": {
+   "Classification": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "verdict",
+     "categories",
+     "breached",
+     "unobserved",
+     "caveats",
+     "severity",
+     "response"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(verdict: scmle.operations.classify.Verdict, categories: tuple[scmle.operations.signals.Category, ...], breached: tuple[str, ...], unobserved: tuple[str, ...], caveats: tuple[str, ...], severity: str, response: str) -> None"
+   },
+   "Verdict": {
+    "bases": [
+     "StrEnum"
+    ],
+    "members": {
+     "DATA_QUALITY": "'data_quality'",
+     "INDETERMINATE": "'indeterminate'",
+     "INFRASTRUCTURE": "'infrastructure'",
+     "MIXED": "'mixed'",
+     "MODEL_PERFORMANCE": "'model_performance'",
+     "NONE": "'none'"
+    },
+    "methods": {},
+    "signature": "(*values)"
+   }
+  },
+  "constants": {},
+  "functions": {
+   "caveat": "(verdict: scmle.operations.classify.Verdict, breached: collections.abc.Mapping[str, scmle.operations.signals.Signal], unobserved: collections.abc.Sequence[str]) -> list[str]",
+   "classify": "(signals: collections.abc.Sequence[scmle.operations.signals.Signal]) -> scmle.operations.classify.Classification",
+   "notification": "(classification: scmle.operations.classify.Classification, incident_id: str, model_version: str, artifact_digest: str, trace_id: str, sent_at: str) -> dict[str, typing.Any]"
+  }
+ },
+ "scmle.operations.continuous": {
+  "all": [
+   "DATASET_DIRECTORY",
+   "DATA_FAULTS",
+   "DEFAULT_IF_UNANSWERED",
+   "Decision",
+   "Evaluation",
+   "HISTORY_FILE",
+   "History",
+   "Indicator",
+   "LABELS_FILE",
+   "MODES",
+   "Policy",
+   "RECOMMEND",
+   "RETRAIN_QUESTION",
+   "Replacement",
+   "TRIGGER",
+   "check",
+   "contrast",
+   "decide",
+   "load",
+   "reassess",
+   "reserve",
+   "serialize",
+   "stamp"
+  ],
+  "classes": {
+   "Decision": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "action",
+     "reasons",
+     "withheld",
+     "escalation",
+     "challenger",
+     "retrain"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(action: str, reasons: tuple[str, ...], withheld: str | None, escalation: str | None, challenger: str | None, retrain: bool) -> None"
+   },
+   "Evaluation": {
+    "bases": [
+     "Retraining"
+    ],
+    "methods": {
+     "followup": "method (self, specs: collections.abc.Sequence[scmle.operations.continuous.Indicator], before: collections.abc.Mapping[str, collections.abc.Sequence[float]], after: collections.abc.Mapping[str, collections.abc.Sequence[float]], **options: Any) -> dict[str, typing.Any]",
+     "replace": "method (self, challenger: str, release: scmle.deploy.release_state.reconcile.Registry, plane: scmle.deploy.control.Platform, candidate: scmle.deploy.gate.Candidate, key: str | bytes, *, health: collections.abc.Callable[[scmle.deploy.observation.Observation, int], list[str]] | None = None, steps: tuple[int, ...] = (100,), comparison: scmle.monitoring.champion.Comparison | None = None) -> scmle.operations.continuous.Replacement"
+    },
+    "signature": "(loop: scmle.governance.loop.Loop, directory: str | pathlib.Path, policy: scmle.operations.continuous.Policy = Policy(mode='recommend', outcomes=100, staleness=None, cooldown=20), retrain: collections.abc.Callable[[], str | None] | None = None, clock: collections.abc.Callable[[], float] = <built-in function time>) -> None"
+   },
+   "History": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "record": "method (self, kind: str, at: float, **facts: Any) -> dict[str, typing.Any]",
+     "rows": "method (self) -> list[dict[str, typing.Any]]",
+     "select": "method (self, kind: str) -> list[dict[str, typing.Any]]"
+    },
+    "signature": "(path: str | pathlib.Path) -> None"
+   },
+   "Indicator": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "name",
+     "kind",
+     "better",
+     "margin",
+     "primary"
+    ],
+    "methods": {},
+    "signature": "(name: str, kind: str, better: str, margin: float = 0.0, primary: bool = False) -> None"
+   },
+   "Policy": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "mode",
+     "outcomes",
+     "staleness",
+     "cooldown"
+    ],
+    "methods": {},
+    "signature": "(mode: str = 'recommend', outcomes: int = 100, staleness: float | None = None, cooldown: int = 20) -> None"
+   },
+   "Replacement": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "done",
+     "reasons",
+     "outcome"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(done: bool, reasons: tuple[str, ...], outcome: scmle.deploy.release_state.Outcome | None = None) -> None"
+   }
+  },
+  "constants": {
+   "DATASET_DIRECTORY": "datasets",
+   "DATA_FAULTS": [
+    "feature_missing_increase",
+    "invalid_request_rate",
+    "unseen_category_rate"
+   ],
+   "DEFAULT_IF_UNANSWERED": "no_retrain",
+   "HISTORY_FILE": "training_history.jsonl",
+   "LABELS_FILE": "retained_outcomes.jsonl",
+   "MODES": [
+    "recommend",
+    "trigger"
+   ],
+   "RECOMMEND": "recommend",
+   "RETRAIN_QUESTION": "retrain_recommendation",
+   "TRIGGER": "trigger"
+  },
+  "functions": {}
+ },
+ "scmle.operations.continuous.evaluation": {
+  "all": null,
+  "classes": {},
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.operations.continuous.feeding": {
+  "all": null,
+  "classes": {
+   "Feeding": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "absorb": "method (self, predictions: collections.abc.Mapping[str, typing.Any], labels: collections.abc.Mapping[str, typing.Any], challengers: collections.abc.Mapping[str, collections.abc.Mapping[str, Any]] | None = None) -> int",
+     "advance": "method (self) -> scmle.governance.loop.terms.Outcome",
+     "feed": "method (self, outcomes: collections.abc.Mapping[str, float], cap: float, challengers: collections.abc.Mapping[str, collections.abc.Mapping[str, float]] | None = None) -> int",
+     "nominations": "method (self) -> list[str]",
+     "record": "method (self, name: str, frame: pandas.DataFrame, metrics: collections.abc.Mapping[str, float], reason: str, preserve: bool = True) -> dict[str, typing.Any]",
+     "retain": "method (self, kind: str, values: collections.abc.Mapping[str, typing.Any]) -> None"
+    },
+    "signature": "()"
+   }
+  },
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.operations.continuous.policies": {
+  "all": null,
+  "classes": {},
+  "constants": {
+   "DATA_FAULTS": [
+    "feature_missing_increase",
+    "invalid_request_rate",
+    "unseen_category_rate"
+   ],
+   "DEFAULT_IF_UNANSWERED": "no_retrain",
+   "MODES": [
+    "recommend",
+    "trigger"
+   ],
+   "RECOMMEND": "recommend",
+   "RETRAIN_QUESTION": "retrain_recommendation",
+   "TRIGGER": "trigger"
+  },
+  "functions": {
+   "decide": "(policy: scmle.operations.continuous.Policy, rows: collections.abc.Sequence[scmle.operations.signals.Signal], alarm_since_last: bool, age_days: float | None, batches_since_proposal: int | None) -> tuple[list[str], list[str], str | None]"
+  }
+ },
+ "scmle.operations.continuous.promotion": {
+  "all": null,
+  "classes": {},
+  "constants": {},
+  "functions": {
+   "attribute": "(overall: str, alpha: float, count: int, check: collections.abc.Mapping[str, typing.Any]) -> str",
+   "balance": "(specs: collections.abc.Sequence[scmle.operations.continuous.Indicator], holdback: collections.abc.Mapping[str, collections.abc.Sequence[float]], promoted: collections.abc.Mapping[str, collections.abc.Sequence[float]], expected_fraction: float, ratio_level: float) -> collections.abc.Mapping[str, typing.Any]",
+   "check": "(specs: collections.abc.Sequence[scmle.operations.continuous.Indicator], holdback: collections.abc.Mapping[str, collections.abc.Sequence[float]], promoted: collections.abc.Mapping[str, collections.abc.Sequence[float]], *, expected_fraction: float, alpha: float = 0.05, min_samples: int = 30, resamples: int = 2000, seed: int = 0, ratio_level: float = 0.001) -> dict[str, typing.Any]",
+   "contrast": "(before: numpy.ndarray, after: numpy.ndarray, alpha: float, resamples: int, seed: int) -> tuple[float, float]",
+   "judge": "(spec: scmle.operations.continuous.Indicator, old: numpy.ndarray, new: numpy.ndarray, adjusted: float, min_samples: int, resamples: int, seed: int) -> collections.abc.Mapping[str, typing.Any]",
+   "reassess": "(specs: collections.abc.Sequence[scmle.operations.continuous.Indicator], before: collections.abc.Mapping[str, collections.abc.Sequence[float]], after: collections.abc.Mapping[str, collections.abc.Sequence[float]], *, alpha: float = 0.05, min_samples: int = 30, resamples: int = 2000, seed: int = 0) -> dict[str, typing.Any]",
+   "reserve": "(unit_ids: collections.abc.Sequence[typing.Any], fraction: float, salt: str) -> numpy.ndarray"
+  }
+ },
+ "scmle.operations.continuous.records": {
+  "all": null,
+  "classes": {},
+  "constants": {
+   "DATASET_DIRECTORY": "datasets",
+   "HISTORY_FILE": "training_history.jsonl",
+   "LABELS_FILE": "retained_outcomes.jsonl"
+  },
+  "functions": {
+   "load": "(directory: str | pathlib.Path, version: str) -> pandas.DataFrame",
+   "serialize": "(frame: pandas.DataFrame) -> bytes",
+   "stamp": "(frame: pandas.DataFrame) -> str"
+  }
+ },
+ "scmle.operations.continuous.retraining": {
+  "all": null,
+  "classes": {
+   "Retraining": {
+    "bases": [
+     "Feeding"
+    ],
+    "methods": {
+     "execute": "method (self, escalation_id: str) -> str | None",
+     "find": "method (self) -> str | None",
+     "review": "method (self, rows: collections.abc.Sequence[scmle.operations.signals.Signal], age_days: float | None = None) -> scmle.operations.continuous.Decision",
+     "train": "method (self, reasons: collections.abc.Sequence[str]) -> str | None"
+    },
+    "signature": "()"
+   }
+  },
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.operations.controller": {
+  "all": null,
+  "classes": {
+   "Controller": {
+    "bases": [
+     "Intake"
+    ],
+    "methods": {
+     "escalate": "method (self) -> None",
+     "result": "method (self, status: str, observed: int, matured: int, rejected: tuple[str, ...], events: tuple[tuple[str, str], ...]) -> scmle.operations.controller.Tick",
+     "status": "method (self) -> dict[str, typing.Any]",
+     "tick": "method (self, inbox: str | pathlib.Path) -> scmle.operations.controller.Tick",
+     "trailing": "method (self, test: collections.abc.Callable[[collections.abc.Mapping[str, typing.Any]], bool]) -> int",
+     "train": "method (self) -> str | None"
+    },
+    "signature": "(deploy_dir: str | pathlib.Path, *, retrain: collections.abc.Callable[[], str | None] | None = None, verification_keys: collections.abc.Mapping[str, str | bytes] | None = None, system_keys: tuple[str | bytes, ...] = (), today: collections.abc.Callable[[], datetime.date] = <built-in method today of type object>, policy: scmle.operations.controller.Limits | None = None, checkpoint: collections.abc.Callable[[str], None] | None = None) -> None"
+   },
+   "Intake": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "apply": "method (self, what: str, path: pathlib.Path, digest: str) -> int",
+     "batch": "method (self, path: pathlib.Path) -> None",
+     "fresh": "method (self, inbox: pathlib.Path, folder: str) -> list[tuple[pathlib.Path, str]]",
+     "journal": "method (self, body: collections.abc.Mapping[str, typing.Any]) -> None",
+     "label": "method (self, path: pathlib.Path) -> int",
+     "mark": "method (self, label: str) -> None",
+     "read": "staticmethod (path: pathlib.Path, required: tuple[str, ...]) -> pandas.DataFrame",
+     "recover": "method (self, inbox: pathlib.Path) -> bool",
+     "reject": "method (self, what: str, path: pathlib.Path, digest: str, why: str) -> None",
+     "run": "method (self, what: str, path: pathlib.Path) -> int",
+     "stop": "method (self, reason: str, name: str) -> None"
+    },
+    "signature": "()"
+   },
+   "Limits": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "idle",
+     "unlabelled"
+    ],
+    "methods": {},
+    "signature": "(idle: int = 3, unlabelled: int = 5) -> None"
+   },
+   "Tick": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "status",
+     "observed",
+     "matured",
+     "rejected",
+     "events",
+     "escalations"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(status: str, observed: int, matured: int, rejected: tuple[str, ...], events: tuple[tuple[str, str], ...], escalations: tuple[str, ...]) -> None"
+   }
+  },
+  "constants": {
+   "BATCHES": "batches",
+   "CHALLENGER_PREFIX": "challenger:",
+   "HALTED": "halted",
+   "LABELS": "labels"
+  },
+  "functions": {
+   "checksum": "(path: pathlib.Path) -> str"
+  }
+ },
+ "scmle.operations.cost": {
+  "all": null,
+  "classes": {
+   "Rates": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "vcpu_second",
+     "gib_second",
+     "per_thousand_requests",
+     "per_gb_egress",
+     "currency",
+     "source"
+    ],
+    "methods": {},
+    "signature": "(vcpu_second: float, gib_second: float, per_thousand_requests: float = 0.0, per_gb_egress: float = 0.0, currency: str = 'USD', source: str = '') -> None"
+   },
+   "Usage": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "service",
+     "version",
+     "vcpu_seconds",
+     "gib_seconds",
+     "requests",
+     "egress_gb"
+    ],
+    "methods": {
+     "allocate": "classmethod (cls, service: str, version: str, vcpus: float, memory_gib: float, seconds: float, requests: float = 0.0, egress_gb: float = 0.0) -> 'Usage'"
+    },
+    "signature": "(service: str, version: str, vcpu_seconds: float, gib_seconds: float, requests: float = 0.0, egress_gb: float = 0.0) -> None"
+   }
+  },
+  "constants": {
+   "GIB": 1073741824,
+   "STATEMENT": "Estimate: measured usage times declared rates. Not a bill; discounts, taxes, free tiers and shared costs are not modelled."
+  },
+  "functions": {
+   "line": "(usage: scmle.operations.cost.Usage, rates: scmle.operations.cost.Rates) -> dict[str, float]",
+   "report": "(usages: collections.abc.Sequence[scmle.operations.cost.Usage], rates: scmle.operations.cost.Rates) -> dict[str, typing.Any]"
+  }
+ },
+ "scmle.operations.lifecycle": {
+  "all": null,
+  "classes": {
+   "Cadence": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "rows",
+     "cooldown"
+    ],
+    "methods": {},
+    "signature": "(rows: int = 200, cooldown: int = 500) -> None"
+   },
+   "Ledger": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "persist": "method (self, state: dict[str, typing.Any]) -> None",
+     "recall": "method (self) -> dict[str, typing.Any]",
+     "skip": "method (self, state: dict[str, typing.Any], fresh: pandas.DataFrame) -> str | None",
+     "statefile": "property",
+     "tally": "method (self, state: dict[str, typing.Any], fresh: pandas.DataFrame) -> None"
+    },
+    "signature": "()"
+   },
+   "Maintainer": {
+    "bases": [
+     "Ledger",
+     "Staging",
+     "Rollback"
+    ],
+    "methods": {
+     "delegate": "method (self) -> None",
+     "elevate": "method (self, approval: scmle.governance.registry.Sanction, signing_key: str | bytes | None = None) -> scmle.governance.registry.Release",
+     "locked": "method (self, fresh: pandas.DataFrame, target: str, retrain: bool, configure: dict[str, Any] | None) -> scmle.operations.lifecycle.Verdict",
+     "review": "method (self, fresh: pandas.DataFrame, target: str, retrain: bool = True, configure: dict[str, Any] | None = None) -> scmle.operations.lifecycle.Verdict"
+    },
+    "signature": "(registry: scmle.governance.registry.Registry, model: str, work_dir: str, policy: scmle.operations.lifecycle.Cadence | None = None) -> None"
+   },
+   "Outcome": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "reverted",
+     "comparison",
+     "restored",
+     "reason"
+    ],
+    "methods": {},
+    "signature": "(reverted: bool, comparison: scmle.monitoring.champion.Comparison | None, restored: int | None, reason: str) -> None"
+   },
+   "Rollback": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "describe": "method (self, serving: int, previous: int, comparison: scmle.monitoring.champion.Comparison, worse: bool) -> scmle.operations.lifecycle.Outcome",
+     "revert": "method (self, approval: scmle.governance.registry.Sanction, signing_key: str | bytes | None = None, current: int | None = None, previous: int | None = None) -> int",
+     "revertible": "method (self, fresh: pandas.DataFrame, target: str, policy: scmle.operations.lifecycle.Trigger | None = None, approval: scmle.governance.registry.Sanction | None = None, signing_key: str | bytes | None = None) -> scmle.operations.lifecycle.Outcome",
+     "settle": "method (self, serving: int, previous: int, comparison: scmle.monitoring.champion.Comparison, worse: bool, approval: scmle.governance.registry.Sanction | None, signing_key: str | bytes | None) -> scmle.operations.lifecycle.Outcome"
+    },
+    "signature": "()"
+   },
+   "Staging": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "challenge": "method (self, current: scmle.artifacts.bundle.model.Bundle, fresh: pandas.DataFrame, target: str, notes: list[str], **options: Any) -> scmle.monitoring.champion.Comparison",
+     "enlist": "method (self, result: scmle.artifacts.results.Run, promote: bool = False, approval: scmle.governance.registry.Sanction | None = None, signing_key: str | bytes | None = None) -> scmle.governance.registry.Release"
+    },
+    "signature": "()"
+   },
+   "Trigger": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "rows",
+     "tolerance"
+    ],
+    "methods": {},
+    "signature": "(rows: int = 100, tolerance: float = 0.01) -> None"
+   },
+   "Verdict": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "monitoring",
+     "retrained",
+     "comparison",
+     "promoted",
+     "notes",
+     "skipped"
+    ],
+    "methods": {},
+    "signature": "(monitoring: scmle.monitoring.monitor.Assessment, retrained: bool, comparison: scmle.monitoring.champion.Comparison | None, promoted: int | None, notes: list[str], skipped: str | None = None) -> None"
+   }
+  },
+  "constants": {
+   "HOLDOUT_FRACTION": 0.3,
+   "STATE_SUFFIX": ".lifecycle.json"
+  },
+  "functions": {
+   "bisect": "(fresh: pandas.DataFrame, schema: Any) -> tuple[pandas.DataFrame, pandas.DataFrame]",
+   "fingerprint": "(frame: pandas.DataFrame) -> str"
+  }
+ },
+ "scmle.operations.logs": {
+  "all": null,
+  "classes": {
+   "Journal": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "emit": "method (self, level: str, message: str, trace_id: str | None = None, **fields: Any) -> dict[str, typing.Any]",
+     "request": "method (self, trace_id: str, route: str, status: int, seconds: float, **fields: Any) -> dict[str, typing.Any]"
+    },
+    "signature": "(service: str, model_version: str, artifact_digest: str, *, path: str | pathlib.Path | None = None, sink: collections.abc.Callable[[str], None] | None = None, clock: collections.abc.Callable[[], float] = <built-in function time>) -> None"
+   }
+  },
+  "constants": {
+   "LEVELS": [
+    "debug",
+    "info",
+    "warning",
+    "error",
+    "critical"
+   ],
+   "REDACTED": "[redacted]",
+   "RESERVED": [
+    "artifact_digest",
+    "level",
+    "message",
+    "model_version",
+    "service",
+    "trace_id",
+    "ts"
+   ],
+   "ZERO_TRACE": "00000000000000000000000000000000"
+  },
+  "functions": {
+   "extract": "(header: str | None) -> str | None",
+   "propagate": "(header: str | None) -> str",
+   "scrub": "(value: Any) -> Any",
+   "traceheader": "(trace_id: str) -> str",
+   "traceid": "() -> str"
+  }
+ },
+ "scmle.operations.metrics": {
+  "all": null,
+  "classes": {
+   "Histogram": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "observe": "method (self, value: float) -> None",
+     "quantile": "method (self, share: float) -> float | None"
+    },
+    "signature": "(buckets: tuple[float, ...]) -> None"
+   },
+   "Instrumentation": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "poll": "method (self) -> None",
+     "requests": "method (self) -> float",
+     "summary": "method (self) -> dict[str, float | None]",
+     "tally": "method (self, route: str, status: int, seconds: float) -> None"
+    },
+    "signature": "(registry: scmle.operations.metrics.Registry, model_version: str, artifact_digest: str) -> None"
+   },
+   "Registry": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "declare": "method (self, name: str, kind: str, text: str) -> None",
+     "histogram": "method (self, name: str, labels: collections.abc.Mapping[str, str] | None = None) -> scmle.operations.metrics.Histogram | None",
+     "increment": "method (self, name: str, labels: collections.abc.Mapping[str, str] | None = None, amount: float = 1.0, text: str = '') -> None",
+     "merge": "method (self, name: str) -> scmle.operations.metrics.Histogram | None",
+     "observe": "method (self, name: str, value: float, labels: collections.abc.Mapping[str, str] | None = None, text: str = '') -> None",
+     "render": "method (self) -> str",
+     "series": "method (self, name: str) -> dict[tuple[tuple[str, str], ...], float]",
+     "set": "method (self, name: str, value: float, labels: collections.abc.Mapping[str, str] | None = None, text: str = '') -> None",
+     "tabulate": "method (self, name: str) -> list[str]",
+     "total": "method (self, name: str, **match: str) -> float",
+     "value": "method (self, name: str, labels: collections.abc.Mapping[str, str] | None = None) -> float | None"
+    },
+    "signature": "(buckets: tuple[float, ...] = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0)) -> None"
+   }
+  },
+  "constants": {
+   "DEFAULT_BUCKETS": [
+    0.005,
+    0.01,
+    0.025,
+    0.05,
+    0.1,
+    0.25,
+    0.5,
+    1.0,
+    2.5,
+    5.0,
+    10.0
+   ],
+   "UNAVAILABLE_STATUSES": [
+    429
+   ]
+  },
+  "functions": {
+   "cpu": "() -> float",
+   "escape": "(value: str) -> str",
+   "freeze": "(labels: collections.abc.Mapping[str, str] | None) -> tuple[tuple[str, str], ...]",
+   "residency": "() -> int",
+   "spell": "(value: float) -> str",
+   "stringify": "(labels: tuple[tuple[str, str], ...], extra: tuple[tuple[str, str], ...] = ()) -> str"
+  }
+ },
+ "scmle.operations.notify": {
+  "all": null,
+  "classes": {
+   "Delivery": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "kind",
+     "delivered",
+     "attempts",
+     "code",
+     "reason",
+     "idempotency"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(kind: str, delivered: bool, attempts: int, code: int | None, reason: str, idempotency: str) -> None"
+   },
+   "Notifier": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "notify": "method (self, notification: collections.abc.Mapping[str, typing.Any]) -> list[scmle.operations.notify.Delivery]"
+    },
+    "signature": "(pager: scmle.operations.notify.Sender | None = None, ticket: scmle.operations.notify.Sender | None = None) -> None"
+   },
+   "Request": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "url",
+     "headers",
+     "body"
+    ],
+    "methods": {},
+    "signature": "(url: str, headers: collections.abc.Mapping[str, str], body: bytes) -> None"
+   },
+   "Sender": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "payload": "method (self, notification: collections.abc.Mapping[str, typing.Any]) -> bytes",
+     "seal": "method (self, body: bytes, key: str) -> scmle.operations.notify.Request",
+     "send": "method (self, notification: collections.abc.Mapping[str, typing.Any]) -> scmle.operations.notify.Delivery"
+    },
+    "signature": "(kind: str, url: str, secret: str | bytes, transport: collections.abc.Callable[[scmle.operations.notify.Request], int] | None = None, *, attempts: int = 3, backoff: float = 0.5, sleep: collections.abc.Callable[[float], None] = <built-in function sleep>, clock: collections.abc.Callable[[], float] = <built-in function time>) -> None"
+   }
+  },
+  "constants": {
+   "IDEMPOTENCY_HEADER": "X-Scmle-Idempotency-Key",
+   "KINDS": [
+    "pager",
+    "ticket"
+   ],
+   "MAX_BODY_BYTES": 65536,
+   "RETRY_STATUSES": [
+    408,
+    425,
+    429
+   ],
+   "SEVERITIES": [
+    "info",
+    "warning",
+    "critical"
+   ],
+   "SIGNATURE_HEADER": "X-Scmle-Signature",
+   "TIMESTAMP_HEADER": "X-Scmle-Timestamp"
+  },
+  "functions": {
+   "courier": "(timeout_seconds: float = 5.0) -> collections.abc.Callable[[scmle.operations.notify.Request], int]",
+   "sign": "(secret: str | bytes, timestamp: str, body: bytes) -> str",
+   "verify": "(secret: str | bytes, headers: collections.abc.Mapping[str, str], body: bytes, now: float, tolerance_seconds: float = 300.0) -> bool"
+  }
+ },
+ "scmle.operations.recovery": {
+  "all": null,
+  "classes": {
+   "Fault": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "id",
+     "title",
+     "summary",
+     "components",
+     "local",
+     "caveats",
+     "requirements"
+    ],
+    "methods": {},
+    "signature": "(id: str, title: str, summary: str, components: tuple[str, ...], local: bool, caveats: str, requirements: str) -> None"
+   },
+   "Measurement": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "component",
+     "rto",
+     "lost",
+     "method"
+    ],
+    "methods": {
+     "problems": "method (self) -> list[str]",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(component: str, rto: float | None, lost: int | None, method: str) -> None"
+   },
+   "Objective": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "component",
+     "rto_seconds",
+     "rpo_lost",
+     "rpo_unit",
+     "scope"
+    ],
+    "methods": {},
+    "signature": "(component: str, rto_seconds: float, rpo_lost: int, rpo_unit: str, scope: str) -> None"
+   },
+   "Outcome": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "fault",
+     "status",
+     "environment",
+     "checks",
+     "measurements",
+     "detail",
+     "problems",
+     "seconds"
+    ],
+    "methods": {
+     "judge": "method (self) -> None",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(fault: str, status: str = 'passed', environment: str = '', checks: dict[str, bool] = <factory>, measurements: list[scmle.operations.recovery.Measurement] = <factory>, detail: dict[str, typing.Any] = <factory>, problems: list[str] = <factory>, seconds: float = 0.0) -> None"
+   },
+   "Runner": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "report": "method (self, results: collections.abc.Sequence[scmle.operations.recovery.Outcome]) -> dict[str, typing.Any]",
+     "run": "method (self, only: collections.abc.Sequence[str] | None = None) -> dict[str, typing.Any]",
+     "skip": "method (self, fault: scmle.operations.recovery.Fault, selected: bool) -> scmle.operations.recovery.Outcome"
+    },
+    "signature": "(scenarios: collections.abc.Mapping[str, collections.abc.Callable[[], scmle.operations.recovery.Outcome]], catalogue: collections.abc.Sequence[scmle.operations.recovery.Fault] = (Fault(id='process_kill', title='Process kill', summary='SIGKILL the serving process; a supervisor starts a new one. Also kills a state writer at random points.', components=('service', 'registry_state'), local=True, caveats='The runner is the supervisor; no orchestrator restarts anything.', requirements=\"Kill a task or revision instance and read the platform's own restart and health record.\"), Fault(id='unhealthy_container_rolling_restart', title='Unhealthy instance and rolling restart', summary='A replacement that never becomes ready is not admitted; a ready replacement takes over without dropped requests.', components=('service',), local=True, caveats='Processes, not containers; readiness-gated switching is done by the runner, not by a managed platform.', requirements=\"A failing health check and a rolling deployment on a managed platform with the load balancer's request log.\"), Fault(id='invalid_credentials', title='Invalid credentials', summary='The service starts with a key that does not verify its bundle; it stays alive and unready until the key is corrected.', components=('secrets',), local=True, caveats='The credential is the bundle signing key in an environment variable; no IAM, token issuer or secret manager is involved.', requirements='Revoked or wrong workload identity and secret versions on a managed platform.'), Fault(id='lost_object_store_access', title='Lost object-store access', summary='The store stops answering; the running service keeps serving; when access returns the bundle is fetched again by digest.', components=('object_store',), local=True, caveats='A local emulator (scmle.deploy.mocks); no IAM, bucket policy, versioning or replication.', requirements='A denied bucket policy or key on a managed object store and a restore from versioned objects.'), Fault(id='dependency_outage', title='Dependency outage', summary='The metrics destination is down; telemetry is spooled and drained when it returns; serving is unaffected.', components=('telemetry_spool',), local=True, caveats='A local metrics sink; not a managed metrics backend.', requirements='An outage or throttling of a managed metrics backend.'), Fault(id='corrupted_bundle', title='Corrupted bundle', summary='A modified model file never becomes ready; restoring the bundle from a digest-checked copy recovers.', components=('service', 'object_store'), local=True, caveats='The copy is in a local folder and an emulator.', requirements='A corrupted object in a managed object store and an image whose bundle digest differs from the release record.'), Fault(id='incompatible_schema', title='Incompatible schema', summary='Requests with a schema the service does not serve are refused with a precise status; the service keeps serving; the caller recovers by reading the schema.', components=('service',), local=True, caveats='One local service and one client.', requirements='A client and a model version released on a platform that differ in schema.'), Fault(id='bad_release', title='Bad release', summary='A release that serves wrong answers is detected from delayed labels and rolled back to the previous revision; a release that never becomes ready is not promoted and the previous revision is restored.', components=('service',), local=True, caveats=\"Revisions are local processes behind a local control plane that implements the same interface as a managed platform's control plane.\", requirements='The same on a managed platform with its real revisions and traffic shares.'), Fault(id='job_interruption', title='Job interruption with persistent state', summary='A workflow run is killed mid-step; after the lease expires it continues; finished steps are not repeated.', components=('job_state',), local=True, caveats='The local executor and a local state directory.', requirements='Managed workflow executions with their own retry and state.'), Fault(id='audit_log_continuity', title='Audit-log continuity', summary='The ledger writer is killed; the chain verifies after restart and continues without a gap.', components=('ledger',), local=True, caveats='Process kill only; no machine crash, disk full or torn page.', requirements=\"The ledger on the platform's durable storage across a task replacement.\"), Fault(id='secret_rotation_recovery', title='Secret rotation', summary='The signing key is rotated; a service with the old key cannot verify the new bundle and recovers once given the new key.', components=('secrets',), local=True, caveats='A rotated environment variable; no secret manager versions.', requirements='A rotation in a managed secret store with the workload picking up the new version.'), Fault(id='rollback_to_managed_revision', title='Rollback to a managed revision', summary='Traffic returns to the previous revision of the managed service and the registry follows only after the platform confirms.', components=('service',), local=False, caveats='The registry logic is exercised in bad_release against local processes; no managed revision exists locally.', requirements='A previous revision of a managed service with the traffic split read back from the platform.'), Fault(id='zone_or_region_loss', title='Zone or region loss', summary='A zone or region of the platform is unavailable.', components=('service', 'object_store', 'ledger'), local=False, caveats='Nothing local resembles it.', requirements='Two zones or regions and a deliberate failover.')), clock: collections.abc.Callable[[], float] = <built-in function monotonic>) -> None"
+   }
+  },
+  "constants": {
+   "FAILED": "failed",
+   "FAULT_IDS": [
+    "process_kill",
+    "unhealthy_container_rolling_restart",
+    "invalid_credentials",
+    "lost_object_store_access",
+    "dependency_outage",
+    "corrupted_bundle",
+    "incompatible_schema",
+    "bad_release",
+    "job_interruption",
+    "audit_log_continuity",
+    "secret_rotation_recovery",
+    "rollback_to_managed_revision",
+    "zone_or_region_loss"
+   ],
+   "NOT_RUN": "not_run",
+   "PASSED": "passed",
+   "TIME_SCALE_ENV": "SCMLE_RECOVERY_TIME_SCALE"
+  },
+  "functions": {
+   "scale": "() -> float",
+   "scaled": "(seconds: float) -> float"
+  }
+ },
+ "scmle.operations.respond": {
+  "all": null,
+  "classes": {
+   "Desk": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "act": "method (self, incident_id: str, operator: str, action: str, note: str) -> dict[str, typing.Any]",
+     "archive": "property",
+     "expire": "method (self, older_than: float) -> int",
+     "handle": "method (self, signal_rows: collections.abc.Sequence[scmle.operations.signals.Signal], trace_id: str | None = None) -> scmle.operations.respond.Response",
+     "retain": "method (self, at: float, signal_rows: collections.abc.Sequence[scmle.operations.signals.Signal]) -> str",
+     "retained": "method (self, since: float = 0.0) -> list[dict[str, typing.Any]]"
+    },
+    "signature": "(directory: str | pathlib.Path, audit: scmle.security.audit.Log, notifier: scmle.operations.notify.Notifier, model_version: str, artifact_digest: str, clock: collections.abc.Callable[[], float] = <built-in function time>) -> None"
+   },
+   "Response": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "incident",
+     "classification",
+     "deliveries",
+     "digest",
+     "head"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(incident: str | None, classification: scmle.operations.classify.Classification, deliveries: tuple[scmle.operations.notify.Delivery, ...], digest: str, head: str) -> None"
+   }
+  },
+  "constants": {
+   "DESK": "operations-desk",
+   "TELEMETRY_FILE": "telemetry.jsonl"
+  },
+  "functions": {}
+ },
+ "scmle.operations.rollout_hook": {
+  "all": null,
+  "classes": {
+   "Hook": {
+    "bases": [
+     "Sentinel"
+    ],
+    "methods": {
+     "assign": "method (self, unit_ids: ArrayLike) -> NDArray[numpy.float64]",
+     "diagnose": "method (self, stage: str, comparison: Any) -> None",
+     "observe": "method (self, arm: ArrayLike, primary: ArrayLike, guardrails: Any = None) -> scmle.decision.rollout.Decision",
+     "revertible": "method (self, fresh: pandas.DataFrame, target: str, policy: scmle.operations.lifecycle.Trigger | None = None, approval: scmle.governance.registry.Sanction | None = None, signing_key: str | bytes | None = None) -> scmle.operations.lifecycle.Outcome",
+     "review": "method (self, fresh: pandas.DataFrame, target: str, retrain: bool = True, configure: dict[str, Any] | None = None) -> scmle.operations.lifecycle.Verdict",
+     "start": "method (self, experiment_id: str) -> float",
+     "started": "method (self) -> scmle.decision.rollout.Rollout"
+    },
+    "signature": "(manager: scmle.operations.lifecycle.Maintainer, plan: scmle.assurance.charter.decision.Experiment, ledger: scmle.governance.deployment_ledger.Ledger, *, budget: scmle.assurance.ledger.budget.Decision | None = None, log: scmle.decision.rollout.Journal | None = None) -> None"
+   },
+   "Sentinel": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "promote": "method (self, approval: scmle.governance.registry.Sanction, signing_key: str | bytes | None = None) -> scmle.governance.registry.Release",
+     "rewind": "method (self, approval: scmle.governance.registry.Sanction, signing_key: str | bytes | None = None) -> int",
+     "watch": "method (self, arm: ArrayLike, outcome: ArrayLike) -> str"
+    },
+    "signature": "()"
+   }
+  },
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.operations.signals": {
+  "all": null,
+  "classes": {
+   "Category": {
+    "bases": [
+     "StrEnum"
+    ],
+    "members": {
+     "DATA_QUALITY": "'data_quality'",
+     "INFRASTRUCTURE": "'infrastructure'",
+     "MODEL_PERFORMANCE": "'model_performance'"
+    },
+    "methods": {},
+    "signature": "(*values)"
+   },
+   "Monitor": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "adopt": "method (self, profile: scmle.data.reference.Baseline | None) -> None",
+     "assess": "method (self, requests: list[tuple[float, str, int, float]]) -> list[scmle.operations.signals.Signal]",
+     "degradation": "method (self, outcomes: list[numpy.ndarray]) -> list[scmle.operations.signals.Signal]",
+     "evaluate": "method (self, now: float) -> tuple[scmle.operations.signals.Signal, ...]",
+     "gauge": "method (self, frames: list[pandas.DataFrame], requests: list[tuple[float, str, int, float]]) -> list[scmle.operations.signals.Signal]",
+     "observe": "method (self, at: float, losses: collections.abc.Sequence[float] | numpy.ndarray) -> None",
+     "prune": "method (self, now: float) -> None",
+     "sense": "method (self, at: float, frame: pandas.DataFrame) -> int",
+     "tally": "method (self, at: float, route: str, status: int, seconds: float) -> None",
+     "trim": "method (self) -> None"
+    },
+    "signature": "(policy: scmle.operations.signals.Window = Window(window=300.0, minimum=30, sampling=1.0, seed=0, capacity=9604), thresholds: scmle.operations.signals.Thresholds = Thresholds(errors=0.05, availability=0.99, latency=1.0, invalid=0.05, missingness=0.05, drift=Thresholds(moderate=0.1, high=0.25, breadth=0.3, unseen=0.2, labels=30, tolerance=0.1), loss=0.1, tolerance=0.05), profile: scmle.data.reference.Baseline | None = None) -> None"
+   },
+   "Signal": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "name",
+     "category",
+     "status",
+     "value",
+     "threshold",
+     "direction",
+     "samples",
+     "detail"
+    ],
+    "methods": {
+     "breached": "property",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(name: str, category: scmle.operations.signals.Category, status: scmle.operations.signals.Status, value: float | None, threshold: float, direction: str, samples: int, detail: dict[str, typing.Any] = <factory>) -> None"
+   },
+   "Status": {
+    "bases": [
+     "StrEnum"
+    ],
+    "members": {
+     "BREACHED": "'breached'",
+     "INSUFFICIENT_DATA": "'insufficient_data'",
+     "OK": "'ok'"
+    },
+    "methods": {},
+    "signature": "(*values)"
+   },
+   "Thresholds": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "errors",
+     "availability",
+     "latency",
+     "invalid",
+     "missingness",
+     "drift",
+     "loss",
+     "tolerance"
+    ],
+    "methods": {},
+    "signature": "(errors: float = 0.05, availability: float = 0.99, latency: float = 1.0, invalid: float = 0.05, missingness: float = 0.05, drift: scmle.monitoring.monitor.Thresholds = <factory>, loss: float = 0.1, tolerance: float = 0.05) -> None"
+   },
+   "Window": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "window",
+     "minimum",
+     "sampling",
+     "seed",
+     "capacity"
+    ],
+    "methods": {},
+    "signature": "(window: float = 300.0, minimum: int = 30, sampling: float = 1.0, seed: int = 0, capacity: int = 9604) -> None"
+   }
+  },
+  "constants": {
+   "CAPACITY": 9604,
+   "INVALID_STATUSES": [
+    400,
+    409,
+    413,
+    415,
+    422
+   ]
+  },
+  "functions": {
+   "convert": "(signals: collections.abc.Sequence[scmle.operations.signals.Signal], timestamp: str, labels: dict[str, str] | None = None) -> list[scmle.contracts.observability.Sample]",
+   "judge": "(name: str, category: scmle.operations.signals.Category, value: float | None, threshold: float, direction: str, samples: int, minimum: int, **detail: Any) -> scmle.operations.signals.Signal",
+   "measure": "(profile: scmle.data.reference.Baseline, rows: pandas.DataFrame) -> tuple[dict[str, float], dict[str, float], dict[str, float]]",
+   "misses": "(predictions: collections.abc.Sequence[typing.Any], labels: collections.abc.Sequence[typing.Any]) -> numpy.ndarray",
+   "quality": "(profile: scmle.data.reference.Baseline, frames: list[pandas.DataFrame], limits: scmle.operations.signals.Thresholds, minimum: int) -> list[scmle.operations.signals.Signal]"
+  }
+ },
+ "scmle.operations.spool": {
+  "all": null,
+  "classes": {
+   "Flush": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "sent",
+     "remaining",
+     "error"
+    ],
+    "methods": {},
+    "signature": "(sent: int, remaining: int, error: str | None) -> None"
+   },
+   "Spool": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "add": "method (self, samples: collections.abc.Sequence[scmle.contracts.observability.Sample]) -> int",
+     "flush": "method (self) -> scmle.operations.spool.Flush",
+     "lines": "method (self) -> list[str]",
+     "pending": "method (self) -> int"
+    },
+    "signature": "(path: str | pathlib.Path, send: collections.abc.Callable[[list[scmle.contracts.observability.Sample]], int], size: int = 100) -> None"
+   }
+  },
+  "constants": {},
+  "functions": {}
+ }
+}

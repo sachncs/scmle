@@ -1,0 +1,53 @@
+{
+ "kinds": [
+  "open",
+  "observe_summary",
+  "alarm",
+  "retrain",
+  "challenger_result",
+  "promotion_proposal",
+  "rollback_proposal",
+  "escalation",
+  "attestation",
+  "attestation_used",
+  "halt",
+  "incident",
+  "audit",
+  "deployment",
+  "rollout_experiment",
+  "rollout_assignment",
+  "rollout_decision",
+  "envelope",
+  "envelope_used",
+  "envelope_revoked",
+  "controller"
+ ],
+ "mapped": [
+  null,
+  {
+   "message": "body must be an object",
+   "raises": "KindError"
+  }
+ ],
+ "parse": [
+  "2026-01-02",
+  {
+   "message": "d must be YYYY-MM-DD",
+   "raises": "MisuseError"
+  },
+  {
+   "message": "d must be YYYY-MM-DD",
+   "raises": "MisuseError"
+  }
+ ],
+ "replies": [
+  "approve",
+  "reject",
+  "override",
+  "cannot_decide"
+ ],
+ "thumbprint": [
+  "834f6d8e0227a10b",
+  "834f6d8e0227a10b"
+ ]
+}

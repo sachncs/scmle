@@ -1,0 +1,15 @@
+{
+ "_type": "https://in-toto.io/Statement/v1",
+ "predicate": {
+  "a": 1
+ },
+ "predicateType": "urn:p",
+ "subject": [
+  {
+   "digest": {
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "name": "model"
+  }
+ ]
+}

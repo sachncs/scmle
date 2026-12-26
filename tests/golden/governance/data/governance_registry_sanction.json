@@ -1,0 +1,81 @@
+{
+ "dict": {
+  "approved": "2026-11-05T10:00:00+00:00",
+  "content": "9999999999999999999999999999999999999999999999999999999999999999",
+  "decision": "approved",
+  "evidence": [
+   "ticket-17"
+  ],
+  "independent": true,
+  "model": "churn",
+  "reason": "evidence reviewed",
+  "reviewer": "reviewer-1",
+  "signature": "b1e16e736197a48822e13f5b250676f78aa8141750911e9bc577e6eccec8183c",
+  "version": 1
+ },
+ "load": true,
+ "noevidence": {
+  "message": "evidence must contain non-empty references",
+  "raises": "InputError"
+ },
+ "preimage": {
+  "approved_at": "2026-11-05T10:00:00+00:00",
+  "content_id": "9999999999999999999999999999999999999999999999999999999999999999",
+  "decision": "approved",
+  "evidence": [
+   "ticket-17"
+  ],
+  "independent": true,
+  "model": "churn",
+  "reason": "evidence reviewed",
+  "reviewer": "reviewer-1",
+  "version": 1
+ },
+ "rejected": {
+  "class": "Sanction",
+  "fields": {
+   "approved": "2026-11-05T10:00:00+00:00",
+   "content": "9999999999999999999999999999999999999999999999999999999999999999",
+   "decision": {
+    "enum": "Verdict",
+    "value": "rejected"
+   },
+   "evidence": [
+    "ticket-17"
+   ],
+   "independent": true,
+   "model": "churn",
+   "reason": "evidence reviewed",
+   "reviewer": "reviewer-1",
+   "signature": null,
+   "version": 1
+  }
+ },
+ "validate": [
+  null,
+  {
+   "message": "promotion approval does not match bundle identity",
+   "raises": "InputError"
+  },
+  {
+   "message": "promotion approval does not match bundle identity",
+   "raises": "InputError"
+  },
+  {
+   "message": "champion promotion requires a valid signature",
+   "raises": "InputError"
+  },
+  {
+   "message": "promotion was rejected by the reviewer",
+   "raises": "InputError"
+  }
+ ],
+ "verdicts": [
+  "approved",
+  "rejected"
+ ],
+ "verify": [
+  true,
+  false
+ ]
+}

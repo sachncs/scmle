@@ -1,0 +1,33 @@
+{
+ "excluded": {
+  "a.log": true,
+  "build/x": false,
+  "deep/b.log": true,
+  "src/a.py": false
+ },
+ "include": [
+  ".dockerignore",
+  ".env",
+  "Dockerfile",
+  "build/x.txt",
+  "id_rsa",
+  "notes.txt",
+  "src/app.py"
+ ],
+ "main": 1,
+ "output": [
+  "",
+  ".env: looks like a credential file\nDockerfile: ENV API_TOKEN sets a value that looks secret\nid_rsa: looks like a credential file\nid_rsa: contains private key material\n"
+ ],
+ "patterns": [
+  "*.log",
+  "build/"
+ ],
+ "scan": [
+  ".env: looks like a credential file",
+  "Dockerfile: ENV API_TOKEN sets a value that looks secret",
+  "id_rsa: looks like a credential file",
+  "id_rsa: contains private key material",
+  "notes.txt: contains a configured secret value"
+ ]
+}

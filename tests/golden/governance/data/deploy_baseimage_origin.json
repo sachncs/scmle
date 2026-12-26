@@ -1,0 +1,5 @@
+{
+ "ghcr.io": "https://ghcr.io",
+ "localhost:5000": "http://localhost:5000",
+ "registry-1.docker.io": "https://registry-1.docker.io"
+}

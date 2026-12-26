@@ -1,0 +1,25 @@
+{
+ "added": 3,
+ "down": {
+  "class": "Flush",
+  "fields": {
+   "error": "ConnectionError: down",
+   "remaining": 3,
+   "sent": 0
+  }
+ },
+ "lines": [],
+ "pending": 0,
+ "sent": [
+  2,
+  1
+ ],
+ "up": {
+  "class": "Flush",
+  "fields": {
+   "error": null,
+   "remaining": 0,
+   "sent": 3
+  }
+ }
+}

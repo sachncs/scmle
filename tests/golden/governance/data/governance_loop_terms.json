@@ -1,0 +1,91 @@
+{
+ "alpha": 0.05,
+ "invalid": [
+  {
+   "message": "reference + tolerance must be in (0, scale)",
+   "raises": "InputError"
+  },
+  {
+   "message": "reference + tolerance must be in (0, scale)",
+   "raises": "InputError"
+  }
+ ],
+ "jsonify": {
+  "a": 0.5,
+  "b": [
+   1,
+   2
+  ],
+  "c": [
+   0,
+   1,
+   2
+  ]
+ },
+ "policy": {
+  "alarm": 0.05,
+  "budget": 200,
+  "bypass": 0.0,
+  "coverage": null,
+  "critical": [],
+  "delta": 0.1,
+  "epsilon": 0.0,
+  "escalation": 0.2,
+  "fallback": "defer",
+  "loss": 1.0,
+  "matured": 30,
+  "maturity": 1,
+  "novelty": 0.05,
+  "promotion": {
+   "alpha": "1/20",
+   "delta": 0.0
+  },
+  "reference": 0.1,
+  "retrain": false,
+  "rollback": {
+   "alpha": 0.05,
+   "delta": 0.01
+  },
+  "schema_version": 2,
+  "scope": "v1:s",
+  "step": 0.05,
+  "target": 0.05,
+  "tau": 0.5,
+  "timeout": 100,
+  "tolerance": 0.05
+ },
+ "roundtrip": true,
+ "scale": 1.0,
+ "upgrade": {
+  "alarm": 0.05,
+  "budget": 200,
+  "bypass": 0.0,
+  "coverage": null,
+  "critical": [],
+  "delta": 0.1,
+  "epsilon": 0.0,
+  "escalation": 0.2,
+  "fallback": "defer",
+  "loss": 1.0,
+  "matured": 30,
+  "maturity": 1,
+  "novelty": 0.05,
+  "promotion": {
+   "alpha": "1/20",
+   "delta": 0.0
+  },
+  "reference": 0.1,
+  "retrain": false,
+  "rollback": {
+   "alpha": 0.05,
+   "delta": 0.01
+  },
+  "schema_version": 2,
+  "scope": "v1:s",
+  "step": 0.05,
+  "target": 0.05,
+  "tau": 0.5,
+  "timeout": 100,
+  "tolerance": 0.05
+ }
+}

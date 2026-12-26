@@ -1,0 +1,252 @@
+{
+ "amend": {
+  "alarm": 0.05,
+  "budget": 200,
+  "bypass": 0.0,
+  "coverage": null,
+  "critical": [],
+  "delta": 0.1,
+  "epsilon": 0.0,
+  "escalation": 0.2,
+  "fallback": "defer",
+  "loss": 1.0,
+  "matured": 5,
+  "maturity": 0,
+  "novelty": 0.05,
+  "promotion": {
+   "alpha": "1/20",
+   "delta": 0.0
+  },
+  "reference": 0.1,
+  "retrain": true,
+  "rollback": {
+   "alpha": 0.05,
+   "delta": 0.01
+  },
+  "schema_version": 2,
+  "scope": "model-v1:stream-a",
+  "step": 0.05,
+  "target": 0.6,
+  "tau": 0.5,
+  "timeout": 100,
+  "tolerance": 0.05
+ },
+ "events": [],
+ "halted": false,
+ "rows": [
+  {
+   "body": {
+    "alpha_promo": "1/20",
+    "charter_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ledger_version": 1,
+    "policy": {
+     "alarm": 0.05,
+     "budget": 200,
+     "bypass": 0.0,
+     "coverage": null,
+     "critical": [],
+     "delta": 0.1,
+     "epsilon": 0.0,
+     "escalation": 0.2,
+     "fallback": "defer",
+     "loss": 1.0,
+     "matured": 5,
+     "maturity": 0,
+     "novelty": 0.05,
+     "promotion": {
+      "alpha": "1/20",
+      "delta": 0.0
+     },
+     "reference": 0.1,
+     "retrain": true,
+     "rollback": {
+      "alpha": 0.05,
+      "delta": 0.01
+     },
+     "schema_version": 2,
+     "scope": "model-v1:stream-a",
+     "step": 0.05,
+     "target": 0.6,
+     "tau": 0.5,
+     "timeout": 100,
+     "tolerance": 0.05
+    },
+    "policy_hash": "1b2a21a49a7309aa2f371eee47cf65f73c2b10c818edcf31b97a0844364d01a8",
+    "system_keys": [
+     "c73ed41ca7b9ba9a"
+    ]
+   },
+   "kind": "open"
+  },
+  {
+   "body": {
+    "answered": 50,
+    "batch": 0,
+    "blocked_high_impact": 0,
+    "cases": 50,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 50,
+    "batch": 1,
+    "blocked_high_impact": 0,
+    "cases": 50,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 50,
+    "batch": 2,
+    "blocked_high_impact": 0,
+    "cases": 50,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 50,
+    "batch": 3,
+    "blocked_high_impact": 0,
+    "cases": 50,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 50,
+    "batch": 4,
+    "blocked_high_impact": 0,
+    "cases": 50,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 50,
+    "batch": 5,
+    "blocked_high_impact": 0,
+    "cases": 50,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 50,
+    "batch": 6,
+    "blocked_high_impact": 0,
+    "cases": 50,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 50,
+    "batch": 7,
+    "blocked_high_impact": 0,
+    "cases": 50,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 50,
+    "batch": 8,
+    "blocked_high_impact": 0,
+    "cases": 50,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 50,
+    "batch": 9,
+    "blocked_high_impact": 0,
+    "cases": 50,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 50,
+    "batch": 10,
+    "blocked_high_impact": 0,
+    "cases": 50,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 50,
+    "batch": 11,
+    "blocked_high_impact": 0,
+    "cases": 50,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  }
+ ],
+ "status": "ok",
+ "tau": 0.5
+}

@@ -1,0 +1,36 @@
+{
+ "drift": {
+  "audit": [
+   "image digest sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc != sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "model version differs from the spec",
+   "service is not ready",
+   "required secrets not mounted: SCMLE_SIGNING_KEY",
+   "undeclared secrets mounted: OTHER",
+   "root filesystem is writable",
+   "container runs as root",
+   "memory limit exceeds the spec",
+   "cpu limit exceeds the spec"
+  ],
+  "diff": [
+   "root filesystem is writable",
+   "container runs as root",
+   "memory limit exceeds the spec",
+   "cpu limit exceeds the spec"
+  ],
+  "divergences": [
+   "image digest sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc != sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "model version differs from the spec",
+   "service is not ready"
+  ],
+  "mounts": [
+   "required secrets not mounted: SCMLE_SIGNING_KEY",
+   "undeclared secrets mounted: OTHER"
+  ]
+ },
+ "same": {
+  "audit": [],
+  "diff": [],
+  "divergences": [],
+  "mounts": []
+ }
+}

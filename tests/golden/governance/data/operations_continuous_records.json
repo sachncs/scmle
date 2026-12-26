@@ -1,0 +1,40 @@
+{
+ "absent": {
+  "message": "[Errno 2] No such file or directory: '<tmp>/datasets/0000000000000000000000000000000000000000000000000000000000000000.csv'",
+  "raises": "FileNotFoundError"
+ },
+ "history": [
+  {
+   "at": 12.346,
+   "facts": {
+    "model": "m"
+   },
+   "hash": "2362aed1eaa6a0cb4d80fe0ff1d7b1a26eff43aa2f7b8bf2edc2504eb9628d4b",
+   "kind": "training",
+   "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+   "seq": 0
+  },
+  {
+   "at": 13.0,
+   "facts": {},
+   "hash": "745c5a77a2c6e84185dc01027f83c2ebf3f4b7163c7dbbc32794aa30e4dba7d2",
+   "kind": "review",
+   "prev": "2362aed1eaa6a0cb4d80fe0ff1d7b1a26eff43aa2f7b8bf2edc2504eb9628d4b",
+   "seq": 1
+  }
+ ],
+ "select": [
+  {
+   "at": 13.0,
+   "facts": {},
+   "hash": "745c5a77a2c6e84185dc01027f83c2ebf3f4b7163c7dbbc32794aa30e4dba7d2",
+   "kind": "review",
+   "prev": "2362aed1eaa6a0cb4d80fe0ff1d7b1a26eff43aa2f7b8bf2edc2504eb9628d4b",
+   "seq": 1
+  }
+ ],
+ "serialize": {
+  "bytes": "a,b\nx,2.5\ny,\n"
+ },
+ "stamp": "sha256:3004baf0884a3b9bf9302ec4d0fdf2f81f678564017337f711a3be34d383a998"
+}

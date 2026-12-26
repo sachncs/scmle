@@ -1,0 +1,27 @@
+{
+ "never": {
+  "message": "the platform did not confirm: the platform does not report the service ready",
+  "raises": "UnconfirmedError"
+ },
+ "ready": {
+  "class": "Observation",
+  "fields": {
+   "image_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "observed": "2026-11-05T10:00:00+00:00",
+   "provider": "aws",
+   "ready": true,
+   "revision": "serve:12",
+   "revisions": [],
+   "service": "serve",
+   "traffic": [
+    {
+     "class": "Traffic",
+     "fields": {
+      "percent": 100,
+      "revision": "serve:12"
+     }
+    }
+   ]
+  }
+ }
+}

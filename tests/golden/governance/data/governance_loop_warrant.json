@@ -1,0 +1,16 @@
+{
+ "absent": "loop_certificates.json not found at <tmp>/loop_certificates.json",
+ "certified": "",
+ "examine": {
+  "class": "Warrant",
+  "fields": {
+   "reason": "loop_certificates.json not found at <tmp>/loop_certificates.json",
+   "status": {
+    "enum": "Authority",
+    "value": "descriptive"
+   }
+  }
+ },
+ "fingerprint": 64,
+ "mismatched": ""
+}

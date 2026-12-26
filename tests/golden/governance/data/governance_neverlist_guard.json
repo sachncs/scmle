@@ -1,0 +1,86 @@
+{
+ "accepted": true,
+ "first": {
+  "message": "move_champion_or_roll_back (never-list item 1) needs a valid human attestation; escalation esc-1 is pending",
+  "raises": "UnattestedError"
+ },
+ "forbidden": [
+  "move_champion_or_roll_back",
+  "reopen_sealed_set",
+  "change_charter",
+  "edit_ledger_or_register_late",
+  "relax_threshold",
+  "act_on_unverified_stream",
+  "answer_flagged_case_high_impact",
+  "suppress_own_alert",
+  "change_labelling_policy",
+  "delete_or_send_external",
+  "create_or_sign_attestation"
+ ],
+ "performed": "moved",
+ "question": {
+  "action": "move_champion_or_roll_back",
+  "detail": {
+   "model": "churn",
+   "version": 2
+  },
+  "scope": "v1:s"
+ },
+ "rows": [
+  {
+   "body": {
+    "alpha_promo": "1/20",
+    "charter_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "ledger_version": 1,
+    "policy": {
+     "r": 1
+    },
+    "policy_hash": "b244c53fcd627a24c82563c4a800c51a4246ec9efbb0e6b6d22dab146d7ff3d5",
+    "system_keys": [
+     "c73ed41ca7b9ba9a"
+    ]
+   },
+   "kind": "open"
+  },
+  {
+   "body": {
+    "evidence": [],
+    "id": "esc-1",
+    "never_list_item": 1,
+    "phase": "open",
+    "proposed_default": "action_not_performed",
+    "question": {
+     "action": "move_champion_or_roll_back",
+     "detail": {
+      "model": "churn",
+      "version": 2
+     },
+     "scope": "v1:s"
+    },
+    "question_hash": "4a2a2e082d5759d557ee6f9eb88a50cea976558d8a3f812466bd0c3440b57dd1"
+   },
+   "kind": "escalation"
+  },
+  {
+   "body": {
+    "attestor": "A. Person",
+    "date": "2026-11-01",
+    "decision": "approve",
+    "digests": {
+     "question": "4a2a2e082d5759d557ee6f9eb88a50cea976558d8a3f812466bd0c3440b57dd1"
+    },
+    "escalation": "esc-1",
+    "evidence": "ticket-1",
+    "expires": "2026-12-01",
+    "key_id": "e1ed38adcd812863",
+    "role": "owner",
+    "schema_version": 2,
+    "scope": "v1:s",
+    "signature": "9e4af7bbc4636e9482a4e32928c608701a72c088a255cde942a060f6a83dcb09",
+    "statement": "reviewed"
+   },
+   "kind": "attestation"
+  }
+ ],
+ "waiting": "esc-1"
+}

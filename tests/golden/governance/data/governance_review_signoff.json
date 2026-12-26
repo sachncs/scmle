@@ -1,0 +1,141 @@
+{
+ "accepted": [
+  true,
+  false,
+  false
+ ],
+ "canonize": "{\"claims\":[{\"criterion\":\"metric.roc_auc\",\"kind\":\"metric\",\"notes\":\"Recomputed from the clean checkout.\",\"observed\":\"0.91\",\"passed\":true,\"reference\":\">=0.90\",\"uri\":\"evidence/metric.roc_auc.json\"},{\"criterion\":\"security.provenance\",\"kind\":\"security\",\"notes\":\"Recomputed from the clean checkout.\",\"observed\":\"0.91\",\"passed\":true,\"reference\":\">=0.90\",\"uri\":\"evidence/security.provenance.json\"}],\"commands\":[\"uv run pytest -q\"],\"commit\":\"abc1234\",\"decision\":\"approved\",\"digests\":{\"artifacts\":{\"wheel\":\"sha256:wheel\"},\"clone\":\"sha256:clone\",\"environment\":\"sha256:environment\"},\"implementers\":[\"engineer@example.com\"],\"observed\":\"2026-10-20T12:00:00+00:00\",\"release\":\"beta-2026-10-20\",\"reviewer\":\"reviewer@example.com\",\"schema_version\":2}",
+ "conflicted": {
+  "message": "reviewer must be independent of implementers",
+  "raises": "InputError"
+ },
+ "dict": {
+  "claims": [
+   {
+    "criterion": "metric.roc_auc",
+    "kind": "metric",
+    "notes": "Recomputed from the clean checkout.",
+    "observed": "0.91",
+    "passed": true,
+    "reference": ">=0.90",
+    "uri": "evidence/metric.roc_auc.json"
+   },
+   {
+    "criterion": "security.provenance",
+    "kind": "security",
+    "notes": "Recomputed from the clean checkout.",
+    "observed": "0.91",
+    "passed": true,
+    "reference": ">=0.90",
+    "uri": "evidence/security.provenance.json"
+   }
+  ],
+  "commands": [
+   "uv run pytest -q"
+  ],
+  "commit": "abc1234",
+  "decision": "approved",
+  "digests": {
+   "artifacts": {
+    "wheel": "sha256:wheel"
+   },
+   "clone": "sha256:clone",
+   "environment": "sha256:environment"
+  },
+  "implementers": [
+   "engineer@example.com"
+  ],
+  "observed": "2026-10-20T12:00:00+00:00",
+  "release": "beta-2026-10-20",
+  "reviewer": "reviewer@example.com",
+  "schema_version": 2,
+  "signature": "f140f1d57c20bb0505a8791feaa1edc568cfbdc525e34cec856a2a5679a3a72f"
+ },
+ "enforce": [
+  {
+   "message": "digests.artifacts must not be empty",
+   "raises": "InputError"
+  },
+  null
+ ],
+ "failed": {
+  "class": "Signoff",
+  "fields": {
+   "claims": [
+    {
+     "class": "Recomputation",
+     "fields": {
+      "criterion": "m",
+      "kind": {
+       "enum": "Kind",
+       "value": "metric"
+      },
+      "notes": "Recomputed from the clean checkout.",
+      "observed": "0.91",
+      "passed": false,
+      "reference": ">=0.90",
+      "uri": "evidence/m.json"
+     }
+    }
+   ],
+   "commands": [
+    "uv run pytest -q"
+   ],
+   "commit": "abc1234",
+   "decision": {
+    "enum": "Verdict",
+    "value": "approved"
+   },
+   "digests": {
+    "artifacts": {
+     "wheel": "sha256:wheel"
+    },
+    "clone": "sha256:clone",
+    "environment": "sha256:environment"
+   },
+   "implementers": [
+    "engineer@example.com"
+   ],
+   "observed": "2026-10-20T12:00:00+00:00",
+   "release": "beta-2026-10-20",
+   "reviewer": "reviewer@example.com",
+   "schema_version": 2,
+   "signature": null
+  }
+ },
+ "file": "{\n  \"claims\": [\n    {\n      \"criterion\": \"metric.roc_auc\",\n      \"kind\": \"metric\",\n      \"notes\": \"Recomputed from the clean checkout.\",\n      \"observed\": \"0.91\",\n      \"passed\": true,\n      \"reference\": \">=0.90\",\n      \"uri\": \"evidence/metric.roc_auc.json\"\n    },\n    {\n      \"criterion\": \"security.provenance\",\n      \"kind\": \"security\",\n      \"notes\": \"Recomputed from the clean checkout.\",\n      \"observed\": \"0.91\",\n      \"passed\": true,\n      \"reference\": \">=0.90\",\n      \"uri\": \"evidence/security.provenance.json\"\n    }\n  ],\n  \"commands\": [\n    \"uv run pytest -q\"\n  ],\n  \"commit\": \"abc1234\",\n  \"decision\": \"approved\",\n  \"digests\": {\n    \"artifacts\": {\n      \"wheel\": \"sha256:wheel\"\n    },\n    \"clone\": \"sha256:clone\",\n    \"environment\": \"sha256:environment\"\n  },\n  \"implementers\": [\n    \"engineer@example.com\"\n  ],\n  \"observed\": \"2026-10-20T12:00:00+00:00\",\n  \"release\": \"beta-2026-10-20\",\n  \"reviewer\": \"reviewer@example.com\",\n  \"schema_version\": 2,\n  \"signature\": \"f140f1d57c20bb0505a8791feaa1edc568cfbdc525e34cec856a2a5679a3a72f\"\n}\n",
+ "kinds": [
+  "metric",
+  "fairness",
+  "explanation",
+  "reliability",
+  "security"
+ ],
+ "require": [
+  "a",
+  {
+   "message": "f must not be empty",
+   "raises": "InputError"
+  },
+  {
+   "message": "f must not be empty",
+   "raises": "InputError"
+  }
+ ],
+ "separation": [
+  null,
+  null
+ ],
+ "verdicts": [
+  "approved",
+  "blocked"
+ ],
+ "verify": [
+  true,
+  false
+ ],
+ "vet": {
+  "message": "claims must not be empty",
+  "raises": "InputError"
+ }
+}

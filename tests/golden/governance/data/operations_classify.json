@@ -1,0 +1,153 @@
+{
+ "caveat": [
+  "drift is not harm: no outcomes have arrived to show an effect on the model"
+ ],
+ "found": {
+  "all": {
+   "breached": [
+    "invalid_request_rate",
+    "server_error_rate",
+    "windowed_loss"
+   ],
+   "categories": [
+    "data_quality",
+    "infrastructure",
+    "model_performance"
+   ],
+   "caveats": [],
+   "response": "more than one kind of fault; start with infrastructure, then data, and keep the performance question open",
+   "severity": "critical",
+   "unobserved": [],
+   "verdict": "mixed"
+  },
+  "blind": {
+   "breached": [],
+   "categories": [],
+   "caveats": [],
+   "response": "collect more data",
+   "severity": "warning",
+   "unobserved": [
+    "availability",
+    "feature_missing_increase",
+    "feature_psi_max",
+    "invalid_request_rate",
+    "latency_p95_seconds",
+    "server_error_rate",
+    "unseen_category_rate",
+    "windowed_loss"
+   ],
+   "verdict": "indeterminate"
+  },
+  "data": {
+   "breached": [
+    "feature_missing_increase"
+   ],
+   "categories": [
+    "data_quality"
+   ],
+   "caveats": [],
+   "response": "inspect the upstream feed and the request schema; do not retrain on this data",
+   "severity": "warning",
+   "unobserved": [],
+   "verdict": "data_quality"
+  },
+  "infrastructure": {
+   "breached": [
+    "server_error_rate"
+   ],
+   "categories": [
+    "infrastructure"
+   ],
+   "caveats": [],
+   "response": "check the runtime and its dependencies; restart or roll back the release",
+   "severity": "warning",
+   "unobserved": [],
+   "verdict": "infrastructure"
+  },
+  "mixed": {
+   "breached": [
+    "feature_psi_max",
+    "windowed_loss"
+   ],
+   "categories": [
+    "data_quality",
+    "model_performance"
+   ],
+   "caveats": [],
+   "response": "more than one kind of fault; start with infrastructure, then data, and keep the performance question open",
+   "severity": "warning",
+   "unobserved": [],
+   "verdict": "mixed"
+  },
+  "model": {
+   "breached": [
+    "windowed_loss"
+   ],
+   "categories": [
+    "model_performance"
+   ],
+   "caveats": [],
+   "response": "open a retraining proposal through the escalation path; a person decides",
+   "severity": "warning",
+   "unobserved": [],
+   "verdict": "model_performance"
+  },
+  "none": {
+   "breached": [],
+   "categories": [],
+   "caveats": [],
+   "response": "no action",
+   "severity": "info",
+   "unobserved": [],
+   "verdict": "none"
+  },
+  "outage": {
+   "breached": [
+    "availability",
+    "server_error_rate"
+   ],
+   "categories": [
+    "infrastructure"
+   ],
+   "caveats": [],
+   "response": "check the runtime and its dependencies; restart or roll back the release",
+   "severity": "critical",
+   "unobserved": [],
+   "verdict": "infrastructure"
+  },
+  "partial": {
+   "breached": [],
+   "categories": [],
+   "caveats": [],
+   "response": "no action",
+   "severity": "info",
+   "unobserved": [
+    "windowed_loss"
+   ],
+   "verdict": "none"
+  }
+ },
+ "notification": {
+  "artifact_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "breached": [
+   "server_error_rate"
+  ],
+  "caveats": [],
+  "incident_id": "inc-1",
+  "model_version": "v1",
+  "response": "check the runtime and its dependencies; restart or roll back the release",
+  "sent_at": "2026-11-05T10:00:00+00:00",
+  "severity": "warning",
+  "summary": "infrastructure: server_error_rate",
+  "trace_id": "0123456789abcdef0123456789abcdef",
+  "verdict": "infrastructure"
+ },
+ "verdicts": [
+  "none",
+  "infrastructure",
+  "data_quality",
+  "model_performance",
+  "mixed",
+  "indeterminate"
+ ]
+}

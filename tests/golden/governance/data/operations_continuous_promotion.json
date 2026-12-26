@@ -1,0 +1,177 @@
+{
+ "attribute": "Overall: helped. Each interval is the difference in the mean between units served by the promoted model and units kept on the previous model at the same time, at joint confidence 95% over 2 metrics. The change is attributable to the model if units were assigned at random and do not influence one another. The check does not look at metrics that were not selected.",
+ "balance": {
+  "expected_fraction": 0.5,
+  "flag": true,
+  "holdback_units": 10,
+  "level": 0.001,
+  "p_value": 3.06329017544e-17,
+  "promoted_units": 90
+ },
+ "check": {
+  "design": "concurrent_holdback",
+  "metrics": [
+   {
+    "better": "higher",
+    "confidence": 0.975,
+    "descriptive_difference": 1.361573,
+    "interval": [
+     0.970553,
+     1.830781
+    ],
+    "kind": "business",
+    "margin": 0.0,
+    "metric": "a",
+    "primary": true,
+    "samples_after": 40,
+    "samples_before": 40,
+    "verdict": "improved"
+   },
+   {
+    "better": "higher",
+    "confidence": 0.975,
+    "descriptive_difference": 0.0,
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "kind": "business",
+    "margin": 0.0,
+    "metric": "b",
+    "primary": false,
+    "samples_after": 40,
+    "samples_before": 40,
+    "verdict": "inconclusive"
+   }
+  ],
+  "overall": "helped",
+  "ratio_check": {
+   "expected_fraction": 0.5,
+   "flag": false,
+   "holdback_units": 40,
+   "level": 0.001,
+   "p_value": 1.0,
+   "promoted_units": 40
+  },
+  "statement": "Overall: helped. Each interval is the difference in the mean between units served by the promoted model and units kept on the previous model at the same time, at joint confidence 95% over 2 metrics. The change is attributable to the model if units were assigned at random and do not influence one another. The check does not look at metrics that were not selected."
+ },
+ "contrast": [
+  3.49,
+  15.2425
+ ],
+ "invalid": [
+  {
+   "message": "name at least one metric",
+   "raises": "InputError"
+  },
+  {
+   "message": "fraction must lie strictly between 0 and 1",
+   "raises": "InputError"
+  }
+ ],
+ "judge": {
+  "better": "higher",
+  "confidence": 0.95,
+  "descriptive_difference": 1.0,
+  "interval": [
+   1.0,
+   1.0
+  ],
+  "kind": "business",
+  "margin": 0.0,
+  "metric": "m",
+  "primary": true,
+  "samples_after": 30,
+  "samples_before": 30,
+  "verdict": "improved"
+ },
+ "reassess": {
+  "metrics": [
+   {
+    "better": "higher",
+    "confidence": 0.975,
+    "descriptive_difference": 1.361573,
+    "interval": [
+     0.970553,
+     1.830781
+    ],
+    "kind": "business",
+    "margin": 0.0,
+    "metric": "a",
+    "primary": true,
+    "samples_after": 40,
+    "samples_before": 40,
+    "verdict": "improved"
+   },
+   {
+    "better": "higher",
+    "confidence": 0.975,
+    "descriptive_difference": 0.0,
+    "interval": [
+     0.0,
+     0.0
+    ],
+    "kind": "business",
+    "margin": 0.0,
+    "metric": "b",
+    "primary": false,
+    "samples_after": 40,
+    "samples_before": 40,
+    "verdict": "inconclusive"
+   }
+  ],
+  "overall": "helped",
+  "statement": "Overall: helped. Each interval is the change in the mean from the period before to the period after, at joint confidence 95% over 2 metrics. This compares two periods; it cannot separate the model from seasonality, traffic mix or other changes, and a holdback or randomised split would be needed to attribute the change to the model."
+ },
+ "reserve": [
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  true,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  false,
+  true,
+  false,
+  false,
+  true,
+  false,
+  true,
+  true,
+  false,
+  true,
+  false,
+  false,
+  false,
+  false,
+  false
+ ],
+ "scarce": {
+  "interval": null,
+  "kind": "business",
+  "metric": "m",
+  "reason": "fewer than 30 observations in a period",
+  "samples_after": 40,
+  "samples_before": 29,
+  "verdict": "inconclusive"
+ }
+}

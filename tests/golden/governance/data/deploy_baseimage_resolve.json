@@ -1,0 +1,27 @@
+{
+ "absent": {
+  "message": "cannot read base image lock <tmp>/no",
+  "raises": "ArtifactError"
+ },
+ "garbage": {
+  "message": "resolved digest must be 'sha256:' followed by 64 lowercase hex characters (a tag is not a digest)",
+  "raises": "ConfigError"
+ },
+ "good": {
+  "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "image": "python:3.12",
+  "resolved_at": "<masked>"
+ },
+ "peruse": {
+  "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "image": "python:3.12"
+ },
+ "placeholder": {
+  "message": "the registry returned the placeholder",
+  "raises": "ConfigError"
+ },
+ "unresolved": {
+  "message": "the base image digest is still the placeholder: run `python -m scmle.deploy.base_image resolve` first",
+  "raises": "ArtifactError"
+ }
+}

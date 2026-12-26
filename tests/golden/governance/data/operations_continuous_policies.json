@@ -1,0 +1,36 @@
+{
+ "alarm": [
+  [
+   "the loop's L1 alarm fired"
+  ],
+  [],
+  null
+ ],
+ "breach": [
+  [
+   "windowed loss 0.300 is above 0.150 over 100 outcomes"
+  ],
+  [],
+  null
+ ],
+ "cooling": [
+  [
+   "windowed loss 0.300 is above 0.150 over 100 outcomes",
+   "the loop's L1 alarm fired"
+  ],
+  [],
+  "the last proposal was 3 batches ago (cooldown 20)"
+ ],
+ "quiet": [
+  [],
+  [],
+  null
+ ],
+ "stale": [
+  [
+   "the model is 400 days old"
+  ],
+  [],
+  null
+ ]
+}

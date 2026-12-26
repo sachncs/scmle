@@ -1,0 +1,112 @@
+{
+ "environment": {
+  "class": "Tolerance",
+  "fields": {
+   "label": "exact",
+   "probability": 1e-06
+  }
+ },
+ "expect": {
+  "classes": [
+   0,
+   1
+  ],
+  "labels": [
+   1,
+   0,
+   0,
+   1,
+   1,
+   0,
+   1,
+   1,
+   0,
+   0
+  ],
+  "probability_of_class_1": [
+   0.761332714843,
+   0.346943886713,
+   0.354343693774,
+   0.745546614126,
+   0.528095374408,
+   0.456981619276,
+   0.598687660112,
+   0.660102270153,
+   6.85759561364e-05,
+   0.207921483275
+  ]
+ },
+ "process": {
+  "class": "Tolerance",
+  "fields": {
+   "label": "exact",
+   "probability": 1e-09
+  }
+ },
+ "records": 10,
+ "same": {
+  "error": 0.0,
+  "mismatches": [],
+  "passed": true,
+  "records": 10,
+  "tolerance": 1e-09
+ },
+ "shifted": {
+  "error": 0.01,
+  "mismatches": [
+   "record 0: probability off by 0.01",
+   "record 1: probability off by 0.01",
+   "record 2: probability off by 0.01",
+   "record 3: probability off by 0.01",
+   "record 4: probability off by 0.01",
+   "record 5: probability off by 0.01",
+   "record 6: probability off by 0.01",
+   "record 7: probability off by 0.01",
+   "record 8: probability off by 0.01",
+   "record 9: probability off by 0.01"
+  ],
+  "passed": false,
+  "records": 10,
+  "tolerance": 1e-06
+ },
+ "spec": {
+  "categorical": [
+   "plan"
+  ],
+  "categories": [
+   "basic",
+   "pro"
+  ],
+  "classes": [
+   0,
+   1
+  ],
+  "coefficients": {
+   "age": 0.8,
+   "balance": -0.5,
+   "plan=basic": -0.4,
+   "plan=pro": 0.9
+  },
+  "comment": "A logistic model written out by hand. Every number below is the model: nothing is fitted, so every platform serves the same function.",
+  "intercept": -0.2,
+  "mean": {
+   "age": 40.0,
+   "balance": 1500.0
+  },
+  "median": {
+   "age": 40.0,
+   "balance": 1000.0
+  },
+  "model_name": "golden_reference",
+  "model_version": "golden-1",
+  "numeric": [
+   "age",
+   "balance"
+  ],
+  "scale": {
+   "age": 10.0,
+   "balance": 800.0
+  },
+  "target": "churned"
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "bad": {
+  "message": "traffic shares must sum to 100",
+  "raises": "ConfigError"
+ },
+ "dict": {
+  "digests": {
+   "image": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "observed": "2026-11-05T10:00:00+00:00",
+  "provider": "aws",
+  "ready": true,
+  "revision": "serve:12",
+  "revisions": [
+   [
+    "serve:11",
+    "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   ]
+  ],
+  "service": "serve",
+  "traffic": [
+   {
+    "percent": 90,
+    "revision": "serve:12"
+   },
+   {
+    "percent": 10,
+    "revision": "serve:11"
+   }
+  ]
+ },
+ "distill": [
+  "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+ ],
+ "expecting": [],
+ "portion": [
+  90,
+  0
+ ],
+ "wrong": [
+  "revision serve:9 is not reported",
+  "revision serve:9 holds 0% of traffic, not 100%"
+ ]
+}

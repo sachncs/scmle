@@ -1,0 +1,88 @@
+{
+ "good": {
+  "absences": [],
+  "admit": {
+   "allowed": true,
+   "reasons": [],
+   "record": null
+  },
+  "audit": [
+   "production needs a staging deployment record"
+  ],
+  "objections": [],
+  "vet": [],
+  "veto": []
+ },
+ "noscan": {
+  "absences": [],
+  "admit": {
+   "allowed": false,
+   "reasons": [
+    "the image has no scan result"
+   ],
+   "record": null
+  },
+  "audit": [
+   "production needs a staging deployment record"
+  ],
+  "objections": [
+   "the image has no scan result"
+  ],
+  "vet": [],
+  "veto": []
+ },
+ "otherimage": {
+  "absences": [
+   "the platform runs sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd, not sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  ],
+  "admit": {
+   "allowed": true,
+   "reasons": [],
+   "record": null
+  },
+  "audit": [
+   "production needs a staging deployment record"
+  ],
+  "objections": [],
+  "vet": [],
+  "veto": []
+ },
+ "selfapproved": {
+  "absences": [],
+  "admit": {
+   "allowed": false,
+   "reasons": [
+    "the approver is the person who requested the release"
+   ],
+   "record": null
+  },
+  "audit": [
+   "production needs a staging deployment record"
+  ],
+  "objections": [
+   "the approver is the person who requested the release"
+  ],
+  "vet": [],
+  "veto": []
+ },
+ "unsigned": {
+  "absences": [],
+  "admit": {
+   "allowed": false,
+   "reasons": [
+    "the model artifact is unsigned"
+   ],
+   "record": null
+  },
+  "audit": [
+   "production needs a staging deployment record"
+  ],
+  "objections": [
+   "the model artifact is unsigned"
+  ],
+  "vet": [],
+  "veto": [
+   "the model artifact is unsigned"
+  ]
+ }
+}

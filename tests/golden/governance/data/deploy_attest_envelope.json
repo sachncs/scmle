@@ -1,0 +1,70 @@
+{
+ "authentic": [
+  {
+   "_type": "https://in-toto.io/Statement/v1",
+   "predicate": {
+    "a": 1
+   },
+   "predicateType": "urn:p",
+   "subject": [
+    {
+     "digest": {
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     },
+     "name": "model"
+    }
+   ]
+  },
+  true
+ ],
+ "empty": {
+  "message": "signing key must not be empty",
+  "raises": "InputError"
+ },
+ "signed": {
+  "algorithm": "hmac-sha256",
+  "signature": "6b414c0923f7df105b045a00797844b8cf0876ed522539ebdb35c9cd81e918bd",
+  "statement": {
+   "_type": "https://in-toto.io/Statement/v1",
+   "predicate": {
+    "a": 1
+   },
+   "predicateType": "urn:p",
+   "subject": [
+    {
+     "digest": {
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     },
+     "name": "model"
+    }
+   ]
+  }
+ },
+ "tampered": {
+  "message": "attestation signature is invalid: the statement was modified or signed with a different key",
+  "raises": "ArtifactError"
+ },
+ "unsigned": {
+  "algorithm": "hmac-sha256",
+  "signature": null,
+  "statement": {
+   "_type": "https://in-toto.io/Statement/v1",
+   "predicate": {
+    "a": 1
+   },
+   "predicateType": "urn:p",
+   "subject": [
+    {
+     "digest": {
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     },
+     "name": "model"
+    }
+   ]
+  }
+ },
+ "wrong": {
+  "message": "attestation signature is invalid: the statement was modified or signed with a different key",
+  "raises": "ArtifactError"
+ }
+}

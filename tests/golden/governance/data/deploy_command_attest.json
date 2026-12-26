@@ -1,0 +1,33 @@
+{
+ "codes": [
+  0,
+  1
+ ],
+ "output": [
+  "attested sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (signed=False)\n",
+  "error: 'containerimage.digest'\n"
+ ],
+ "written": {
+  "algorithm": "hmac-sha256",
+  "signature": null,
+  "statement": {
+   "_type": "https://in-toto.io/Statement/v1",
+   "predicate": {
+    "base_image": {
+     "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "image": "python:3.12"
+    },
+    "provenance_sha256": "735081591b0973c58be73773830ef15d8b524f970acb5d044eda660390c5d35a"
+   },
+   "predicateType": "https://scmle.dev/attestation/image-binding/v1",
+   "subject": [
+    {
+     "digest": {
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     },
+     "name": "image"
+    }
+   ]
+  }
+ }
+}

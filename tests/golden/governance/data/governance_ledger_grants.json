@@ -1,0 +1,94 @@
+{
+ "grant": {
+  "attestor": "A. Person",
+  "date": "2026-11-01",
+  "expires": "2026-11-30",
+  "identifier": "e1",
+  "key_id": "e1ed38adcd812863",
+  "limits": {
+   "train_challenger": 2
+  },
+  "role": "owner",
+  "schema_version": 2,
+  "scope": "v1:s",
+  "signature": "de501ef143e8387ec3a6e2cf789f171385fe81a641387d9e74d300d2b271a7d1",
+  "statement": "retrain twice"
+ },
+ "grantverify": [
+  true,
+  false
+ ],
+ "load": {
+  "attestor": "a",
+  "identifier": "e",
+  "schema_version": 1
+ },
+ "old": {
+  "date": "2026-11-01",
+  "decision": "approve",
+  "escalation_id": "esc-1",
+  "evidence": "ticket-1",
+  "expires": "2026-12-01",
+  "key_id": "e1ed38adcd812863",
+  "name_or_id": "A. Person",
+  "question_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "role": "owner",
+  "scope": "v1:s",
+  "signature": "fef245d7d7a6c4687fb0db521dfc7622aec86686fe76232dab69a402a23810d6",
+  "statement": "reviewed"
+ },
+ "refusals": [
+  {
+   "message": "attestation role is required",
+   "raises": "MisuseError"
+  },
+  {
+   "message": "attestation digests.question is required",
+   "raises": "MisuseError"
+  },
+  {
+   "message": "expires is before the date",
+   "raises": "MisuseError"
+  },
+  {
+   "message": "an envelope permits at least one action",
+   "raises": "MisuseError"
+  },
+  {
+   "message": "'promote' cannot be put in an envelope; only ['train_challenger'] can",
+   "raises": "MisuseError"
+  }
+ ],
+ "reply": {
+  "attestor": "A. Person",
+  "date": "2026-11-01",
+  "decision": "approve",
+  "digests": {
+   "question": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "escalation": "esc-1",
+  "evidence": "ticket-1",
+  "expires": "2026-12-01",
+  "key_id": "e1ed38adcd812863",
+  "role": "owner",
+  "schema_version": 2,
+  "scope": "v1:s",
+  "signature": "4e37a3b052b189d03197f179bf65b53550cbd259e92b27dfb28be755afcd1d6d",
+  "statement": "reviewed"
+ },
+ "replyverify": [
+  true,
+  false
+ ],
+ "store": [
+  {
+   "attestor": "a",
+   "identifier": "e",
+   "schema_version": 2
+  },
+  {
+   "envelope_id": "e",
+   "name_or_id": "a"
+  }
+ ]
+}

@@ -1,0 +1,54 @@
+{
+ "absent": {
+  "message": "cannot read <tmp>/no",
+  "raises": "ArtifactError"
+ },
+ "locate": [
+  "<tmp>/s.json",
+  null
+ ],
+ "read": {
+  "a": 1
+ },
+ "rebuild": {
+  "class": "Observation",
+  "fields": {
+   "image_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "observed": "2026-11-05T10:00:00+00:00",
+   "provider": "aws",
+   "ready": true,
+   "revision": "serve:12",
+   "revisions": [],
+   "service": "serve",
+   "traffic": [
+    {
+     "class": "Traffic",
+     "fields": {
+      "percent": 100,
+      "revision": "serve:12"
+     }
+    }
+   ]
+  }
+ },
+ "revive": {
+  "class": "Sanction",
+  "fields": {
+   "approved": "2026-11-05T10:00:00+00:00",
+   "content": "9999999999999999999999999999999999999999999999999999999999999999",
+   "decision": {
+    "enum": "Verdict",
+    "value": "approved"
+   },
+   "evidence": [
+    "ticket-17"
+   ],
+   "independent": true,
+   "model": "churn",
+   "reason": "evidence reviewed",
+   "reviewer": "reviewer-1",
+   "signature": "a9a94d5e02f440bfaed47d927039351c3b90d39b8e4635307457013ce9b96334",
+   "version": 3
+  }
+ }
+}

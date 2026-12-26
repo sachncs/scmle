@@ -1,0 +1,59 @@
+{
+ "bad": {
+  "message": "provenance.signature.present must be bool",
+  "raises": "InputError"
+ },
+ "checksum": "6ba0af6c7893ec0fe11fc2dcfa1df4bc601e95ab4b5d5c72bda77b0cb499e845",
+ "mandatory": [
+  "run-1",
+  "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+  {
+   "message": "missing attestation field: x.y",
+   "raises": "InputError"
+  },
+  {
+   "message": "attestation field must be non-empty text: a",
+   "raises": "InputError"
+  }
+ ],
+ "preimage": {
+  "digests": {
+   "manifest": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+   "provenance": "a8050772ad002fcb80e1e5925c0c9001bb67840a39078b8dd06e42d38829a1c3",
+   "sbom": "f91180370c4edc0cf45e76f4be946a9b66bd5856e98d014cc58d0927c2c60dcc"
+  },
+  "run": "run-1",
+  "schema_version": 2,
+  "signed": true
+ },
+ "roundtrip": true,
+ "signed": {
+  "digests": {
+   "manifest": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+   "provenance": "a8050772ad002fcb80e1e5925c0c9001bb67840a39078b8dd06e42d38829a1c3",
+   "sbom": "f91180370c4edc0cf45e76f4be946a9b66bd5856e98d014cc58d0927c2c60dcc"
+  },
+  "run": "run-1",
+  "schema_version": 2,
+  "signature": {
+   "algorithm": "hmac-sha256",
+   "value": "ee0c5406df0a39f4d9bf04f5147d8d57e567961d30842f3212951652971e4375"
+  },
+  "signed": true
+ },
+ "unsigned": {
+  "digests": {
+   "manifest": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+   "provenance": "a8050772ad002fcb80e1e5925c0c9001bb67840a39078b8dd06e42d38829a1c3",
+   "sbom": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+  },
+  "run": "run-1",
+  "schema_version": 2,
+  "signed": true
+ },
+ "verify": [
+  true,
+  false,
+  false
+ ]
+}

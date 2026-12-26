@@ -1,0 +1,67 @@
+{
+ "dict": {
+  "bundle": {
+   "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "model": "churn",
+   "signed": true,
+   "version": "v3"
+  },
+  "config": {
+   "PORT": "8000",
+   "SCMLE_ENV": "staging"
+  },
+  "environment": "staging",
+  "format": 2,
+  "health": {
+   "grace": 60.0,
+   "liveness": "/livez",
+   "period": 10.0,
+   "readiness": "/readyz",
+   "threshold": 3,
+   "timeout": 2.0
+  },
+  "image": {
+   "architectures": [
+    "amd64",
+    "arm64"
+   ],
+   "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "repository": "registry.example/scmle-svc"
+  },
+  "port": 8000,
+  "resources": {
+   "concurrency": 8,
+   "immutable": true,
+   "limits": {
+    "cpu": 1.0,
+    "memory": 512
+   },
+   "requests": {
+    "cpu": 0.5,
+    "memory": 256
+   },
+   "rootless": true,
+   "scratch": 64
+  },
+  "secrets": [
+   {
+    "locator": "SIGNING_KEY_SRC",
+    "name": "SCMLE_SIGNING_KEY",
+    "required": true,
+    "source": "env"
+   }
+  ],
+  "version": "1.2.0"
+ },
+ "digest": "sha256:002ff71e0ff0f27b9053875327409cc5805b065cda61931d369b2d37ba84bd0d",
+ "probes": {
+  "grace": 60.0,
+  "liveness": "/livez",
+  "period": 10.0,
+  "readiness": "/readyz",
+  "threshold": 3,
+  "timeout": 2.0
+ },
+ "reference": "registry.example/scmle-svc@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+ "roundtrip": true
+}

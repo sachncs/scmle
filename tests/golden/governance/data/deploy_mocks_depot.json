@@ -1,0 +1,17 @@
+{
+ "absent": {
+  "message": "HTTP Error 404: Not Found",
+  "raises": "HTTPError"
+ },
+ "body": {
+  "bytes": "weights"
+ },
+ "etag": "sha256:9a129038d9a00aed0cf6a7ea059ca50a813449061ab87848cf1a13eafdf33b2c",
+ "files": [
+  "store/bucket/a/model.bin"
+ ],
+ "wrong": {
+  "message": "/bucket/a/model.bin does not match its digest",
+  "raises": "ArtifactError"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "environment": {
+  "message": "'moon' is not a valid Environment",
+  "raises": "ValueError"
+ },
+ "port": {
+  "message": "port must be between 1 and 65535",
+  "raises": "ConfigError"
+ },
+ "production_unsigned": {
+  "message": "production requires a signed bundle",
+  "raises": "ConfigError"
+ },
+ "secret_config": {
+  "message": "config API_TOKEN looks like a secret: declare it in `secrets` as a reference",
+  "raises": "ConfigError"
+ },
+ "version": {
+  "message": "version is not valid",
+  "raises": "ConfigError"
+ }
+}

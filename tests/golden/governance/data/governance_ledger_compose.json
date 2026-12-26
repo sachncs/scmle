@@ -1,0 +1,160 @@
+{
+ "access": {
+  "folds_checked": 2,
+  "folds_mismatched": 0,
+  "test_rows_seen": false
+ },
+ "broken": {
+  "observed": {
+   "folds_checked": 0,
+   "folds_mismatched": 0,
+   "test_rows_seen": true
+  },
+  "operations": [
+   {
+    "candidates": 0,
+    "fit_on": "training rows of each fold (preprocessing, resampling, calibration and stacking are fitted inside)",
+    "fits_per_candidate": 1,
+    "fold_structure": [
+     {
+      "fit_rows": 2,
+      "validation_rows": 1
+     }
+    ],
+    "operation": "cross_validation",
+    "scored_on": "validation rows of each fold"
+   },
+   {
+    "operation": "final_refit",
+    "partition": "development",
+    "rows": 3
+   },
+   {
+    "operation": "threshold_optimization",
+    "scored_on": "out-of-fold development predictions",
+    "used": true
+   },
+   {
+    "opened": 2,
+    "operation": "final_evaluation",
+    "partition": "locked test",
+    "rows": 1
+   }
+  ],
+  "partitions": {
+   "development_rows": 3,
+   "locked_test_rows": 1,
+   "split_fingerprint": "fp",
+   "strategy": "random"
+  },
+  "verified": {
+   "development_and_test_are_disjoint": false,
+   "development_and_test_cover_all_rows": false,
+   "every_fold_inside_development": false,
+   "no_observed_access_to_test_rows": false,
+   "observed_fit_and_scoring_rows_match_the_manifest": false,
+   "test_set_opened_exactly_once": false
+  }
+ },
+ "clean": {
+  "observed": {
+   "folds_checked": 2,
+   "folds_mismatched": 0,
+   "test_rows_seen": false
+  },
+  "operations": [
+   {
+    "candidates": 1,
+    "fit_on": "training rows of each fold (preprocessing, resampling, calibration and stacking are fitted inside)",
+    "fits_per_candidate": 2,
+    "fold_structure": [
+     {
+      "fit_rows": 2,
+      "validation_rows": 1
+     },
+     {
+      "fit_rows": 2,
+      "validation_rows": 1
+     }
+    ],
+    "operation": "cross_validation",
+    "scored_on": "validation rows of each fold"
+   },
+   {
+    "operation": "final_refit",
+    "partition": "development",
+    "rows": 3
+   },
+   {
+    "operation": "threshold_optimization",
+    "scored_on": "out-of-fold development predictions",
+    "used": false
+   },
+   {
+    "opened": 1,
+    "operation": "final_evaluation",
+    "partition": "locked test",
+    "rows": 1
+   }
+  ],
+  "partitions": {
+   "development_rows": 3,
+   "locked_test_rows": 1,
+   "split_fingerprint": "fp",
+   "strategy": "random"
+  },
+  "verified": {
+   "development_and_test_are_disjoint": true,
+   "development_and_test_cover_all_rows": true,
+   "every_fold_inside_development": true,
+   "no_observed_access_to_test_rows": true,
+   "observed_fit_and_scoring_rows_match_the_manifest": true,
+   "test_set_opened_exactly_once": true
+  }
+ },
+ "distill": [
+  {
+   "digest": "7d86b02fd952d1d3",
+   "rows": 3
+  },
+  {
+   "digest": "e3b0c44298fc1c14",
+   "rows": 0
+  }
+ ],
+ "itemize": [
+  {
+   "candidates": 5,
+   "fit_on": "training rows of each fold (preprocessing, resampling, calibration and stacking are fitted inside)",
+   "fits_per_candidate": 2,
+   "fold_structure": [
+    {
+     "fit_rows": 2,
+     "validation_rows": 1
+    },
+    {
+     "fit_rows": 2,
+     "validation_rows": 1
+    }
+   ],
+   "operation": "cross_validation",
+   "scored_on": "validation rows of each fold"
+  },
+  {
+   "operation": "final_refit",
+   "partition": "development",
+   "rows": 3
+  },
+  {
+   "operation": "threshold_optimization",
+   "scored_on": "out-of-fold development predictions",
+   "used": true
+  },
+  {
+   "opened": 1,
+   "operation": "final_evaluation",
+   "partition": "locked test",
+   "rows": 1
+  }
+ ]
+}

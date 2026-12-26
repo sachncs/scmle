@@ -1,0 +1,75 @@
+{
+ "dict": {
+  "keys": [
+   {
+    "changed": "2026-10-23T00:00:00+00:00",
+    "created": "2026-10-20T00:00:00+00:00",
+    "expires": null,
+    "key_id": "release-1",
+    "owner": "release-engineering",
+    "reason": "compromise",
+    "state": "revoked",
+    "successor": "release-2"
+   },
+   {
+    "changed": null,
+    "created": "2026-10-20T00:00:00+00:00",
+    "expires": null,
+    "key_id": "release-2",
+    "owner": "release-engineering",
+    "reason": "",
+    "state": "active",
+    "successor": null
+   }
+  ],
+  "schema_version": 2
+ },
+ "file": "{\n  \"schema_version\": 2,\n  \"keys\": [\n    {\n      \"key_id\": \"release-1\",\n      \"owner\": \"release-engineering\",\n      \"created\": \"2026-10-20T00:00:00+00:00\",\n      \"expires\": null,\n      \"state\": \"revoked\",\n      \"changed\": \"2026-10-23T00:00:00+00:00\",\n      \"reason\": \"compromise\",\n      \"successor\": \"release-2\"\n    },\n    {\n      \"key_id\": \"release-2\",\n      \"owner\": \"release-engineering\",\n      \"created\": \"2026-10-20T00:00:00+00:00\",\n      \"expires\": null,\n      \"state\": \"active\",\n      \"changed\": null,\n      \"reason\": \"\",\n      \"successor\": null\n    }\n  ]\n}\n",
+ "fresh": true,
+ "json": "{\"keys\":[{\"changed\":\"2026-10-23T00:00:00+00:00\",\"created\":\"2026-10-20T00:00:00+00:00\",\"expires\":null,\"key_id\":\"release-1\",\"owner\":\"release-engineering\",\"reason\":\"compromise\",\"state\":\"revoked\",\"successor\":\"release-2\"},{\"changed\":null,\"created\":\"2026-10-20T00:00:00+00:00\",\"expires\":null,\"key_id\":\"release-2\",\"owner\":\"release-engineering\",\"reason\":\"\",\"state\":\"active\",\"successor\":null}],\"schema_version\":2}",
+ "naive": {
+  "message": "created must include timezone information",
+  "raises": "InputError"
+ },
+ "parse": [
+  "2026-10-21T00:00:00+00:00",
+  "2026-10-21T01:00:00+00:00",
+  {
+   "message": "t must include timezone information",
+   "raises": "InputError"
+  }
+ ],
+ "require": [
+  "a",
+  {
+   "message": "f must not be empty",
+   "raises": "InputError"
+  },
+  {
+   "message": "f must not be empty",
+   "raises": "InputError"
+  }
+ ],
+ "reread": true,
+ "retired": [
+  false,
+  true,
+  {
+   "message": "signing key cannot sign: release-1",
+   "raises": "InputError"
+  }
+ ],
+ "revoked": false,
+ "states": [
+  "active",
+  "retired",
+  "revoked"
+ ],
+ "wrapped": {
+  "algorithm": "hmac-sha256",
+  "issued": "2026-10-21T01:00:00+00:00",
+  "key_id": "release-1",
+  "schema_version": 2,
+  "value": "8055862fa6f0847de906e040855a6c6aae732207ddc4eaa44289de5e09878dd8"
+ }
+}

@@ -1,0 +1,114 @@
+{
+ "build": {
+  "$schema": "https://cyclonedx.org/schema/bom-1.5.schema.json",
+  "bomFormat": "CycloneDX",
+  "components": [
+   {
+    "bom-ref": "pkg:pypi/scikit-learn@1.5.0",
+    "name": "scikit-learn",
+    "purl": "pkg:pypi/scikit-learn@1.5.0",
+    "type": "library",
+    "version": "1.5.0"
+   },
+   {
+    "bom-ref": "pkg:pypi/numpy@2.0.0",
+    "name": "numpy",
+    "purl": "pkg:pypi/numpy@2.0.0",
+    "type": "library",
+    "version": "2.0.0"
+   }
+  ],
+  "metadata": {
+   "component": {
+    "bom-ref": "scmle",
+    "name": "scmle",
+    "type": "application",
+    "version": "1.2.3"
+   },
+   "properties": [
+    {
+     "name": "scmle.run_id",
+     "value": "run-1"
+    }
+   ],
+   "timestamp": "2026-11-05T10:00:00+00:00"
+  },
+  "serialNumber": "<masked>",
+  "specVersion": "1.5",
+  "version": 1
+ },
+ "catalogue": {
+  "$schema": "https://cyclonedx.org/schema/bom-1.5.schema.json",
+  "bomFormat": "CycloneDX",
+  "components": [
+   {
+    "bom-ref": "pkg:pypi/scikit-learn@1.5.0",
+    "name": "scikit-learn",
+    "purl": "pkg:pypi/scikit-learn@1.5.0",
+    "type": "library",
+    "version": "1.5.0"
+   },
+   {
+    "bom-ref": "pkg:pypi/numpy@2.0.0",
+    "name": "numpy",
+    "purl": "pkg:pypi/numpy@2.0.0",
+    "type": "library",
+    "version": "2.0.0"
+   },
+   {
+    "bom-ref": "model:churn@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "hashes": [
+     {
+      "alg": "SHA-256",
+      "content": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     }
+    ],
+    "name": "churn",
+    "type": "machine-learning-model",
+    "version": "3"
+   },
+   {
+    "bom-ref": "image:python@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "name": "python@sha256",
+    "type": "container",
+    "version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   }
+  ],
+  "dependencies": [
+   {
+    "dependsOn": [
+     "image:python@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "model:churn@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "pkg:pypi/numpy@2.0.0",
+     "pkg:pypi/scikit-learn@1.5.0"
+    ],
+    "ref": "scmle"
+   }
+  ],
+  "metadata": {
+   "component": {
+    "bom-ref": "scmle",
+    "name": "scmle",
+    "type": "application",
+    "version": "1.2.3"
+   },
+   "properties": [
+    {
+     "name": "scmle.run_id",
+     "value": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   ],
+   "timestamp": "2026-11-05T10:00:00+00:00"
+  },
+  "serialNumber": "<masked>",
+  "specVersion": "1.5",
+  "version": 1
+ },
+ "component": {
+  "bom-ref": "pkg:pypi/scikit-learn@1.5.0",
+  "name": "scikit-learn",
+  "purl": "pkg:pypi/scikit-learn@1.5.0",
+  "type": "library",
+  "version": "1.5.0"
+ }
+}

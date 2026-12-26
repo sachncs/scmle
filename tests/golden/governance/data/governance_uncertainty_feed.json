@@ -1,0 +1,214 @@
+{
+ "nominal": {
+  "message": "nominal must lie strictly between 0 and 1",
+  "raises": "InputError"
+ },
+ "rows": [
+  {
+   "body": {
+    "alpha_promo": "1/20",
+    "charter_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ledger_version": 1,
+    "policy": {
+     "alarm": 0.05,
+     "budget": 200,
+     "bypass": 0.0,
+     "coverage": 0.9,
+     "critical": [],
+     "delta": 0.1,
+     "epsilon": 0.0,
+     "escalation": 0.2,
+     "fallback": "defer",
+     "loss": 1.0,
+     "matured": 5,
+     "maturity": 0,
+     "novelty": 0.05,
+     "promotion": {
+      "alpha": "1/20",
+      "delta": 0.0
+     },
+     "reference": 0.1,
+     "retrain": false,
+     "rollback": {
+      "alpha": 0.05,
+      "delta": 0.01
+     },
+     "schema_version": 2,
+     "scope": "model-v1:stream-a",
+     "step": 0.05,
+     "target": 0.6,
+     "tau": 0.5,
+     "timeout": 100,
+     "tolerance": 0.05
+    },
+    "policy_hash": "ba0d25e477587125d0139b603c144cc9abc697b16909bfc2aa6467d079dfd9fc",
+    "system_keys": [
+     "c73ed41ca7b9ba9a"
+    ]
+   },
+   "kind": "open"
+  },
+  {
+   "body": {
+    "answered": 20,
+    "batch": 0,
+    "blocked_high_impact": 0,
+    "cases": 20,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "batch": 0,
+    "cases": 20,
+    "gates_retrain": false,
+    "nominal": 0.9,
+    "source": "uncertainty_feed",
+    "violations": 20
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 20,
+    "batch": 1,
+    "blocked_high_impact": 0,
+    "cases": 20,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "batch": 1,
+    "cases": 20,
+    "gates_retrain": false,
+    "nominal": 0.9,
+    "source": "uncertainty_feed",
+    "violations": 0
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 20,
+    "batch": 2,
+    "blocked_high_impact": 0,
+    "cases": 20,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "batch": 2,
+    "cases": 20,
+    "gates_retrain": false,
+    "nominal": 0.9,
+    "source": "uncertainty_feed",
+    "violations": 20
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 20,
+    "batch": 3,
+    "blocked_high_impact": 0,
+    "cases": 20,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "batch": 3,
+    "cases": 20,
+    "gates_retrain": false,
+    "nominal": 0.9,
+    "source": "uncertainty_feed",
+    "violations": 0
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 20,
+    "batch": 4,
+    "blocked_high_impact": 0,
+    "cases": 20,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "batch": 4,
+    "cases": 20,
+    "gates_retrain": false,
+    "nominal": 0.9,
+    "source": "uncertainty_feed",
+    "violations": 20
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "answered": 20,
+    "batch": 5,
+    "blocked_high_impact": 0,
+    "cases": 20,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "batch": 5,
+    "cases": 20,
+    "gates_retrain": false,
+    "nominal": 0.9,
+    "source": "uncertainty_feed",
+    "violations": 0
+   },
+   "kind": "observe_summary"
+  }
+ ],
+ "unserved": {
+  "message": "labels for cases this feed did not serve: ['x']",
+  "raises": "ScmleError"
+ },
+ "violations": [
+  20,
+  0,
+  20,
+  0,
+  20,
+  0
+ ]
+}

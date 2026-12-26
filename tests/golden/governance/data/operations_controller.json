@@ -1,0 +1,267 @@
+{
+ "again": {
+  "escalations": [
+   "esc-5"
+  ],
+  "events": [],
+  "matured": 20,
+  "observed": 1,
+  "rejected": [],
+  "status": "ok"
+ },
+ "first": {
+  "escalations": [
+   "esc-5"
+  ],
+  "events": [],
+  "matured": 20,
+  "observed": 1,
+  "rejected": [
+   "b0001.csv"
+  ],
+  "status": "ok"
+ },
+ "idle": {
+  "escalations": [
+   "esc-5"
+  ],
+  "events": [],
+  "matured": 0,
+  "observed": 0,
+  "rejected": [],
+  "status": "insufficient_labels"
+ },
+ "rows": [
+  {
+   "body": {
+    "alpha_promo": "1/20",
+    "charter_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ledger_version": 1,
+    "policy": {
+     "alarm": 0.05,
+     "budget": 200,
+     "bypass": 0.0,
+     "coverage": null,
+     "critical": [],
+     "delta": 0.1,
+     "epsilon": 0.0,
+     "escalation": 0.2,
+     "fallback": "defer",
+     "loss": 1.0,
+     "matured": 5,
+     "maturity": 0,
+     "novelty": 0.05,
+     "promotion": {
+      "alpha": "1/20",
+      "delta": 0.0
+     },
+     "reference": 0.1,
+     "retrain": true,
+     "rollback": {
+      "alpha": 0.05,
+      "delta": 0.01
+     },
+     "schema_version": 2,
+     "scope": "model-v1:stream-a",
+     "step": 0.05,
+     "target": 0.6,
+     "tau": 0.5,
+     "timeout": 100,
+     "tolerance": 0.05
+    },
+    "policy_hash": "1b2a21a49a7309aa2f371eee47cf65f73c2b10c818edcf31b97a0844364d01a8",
+    "system_keys": [
+     "c73ed41ca7b9ba9a"
+    ]
+   },
+   "kind": "open"
+  },
+  {
+   "body": {
+    "batch_before": 0,
+    "digest": "e4507a74424f2c8ff5b86fd92cc24b4c65779c7c563c5cd72e15d394efccf85d",
+    "file": "b0000.csv",
+    "phase": "intent",
+    "what": "batch"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "answered": 20,
+    "batch": 0,
+    "blocked_high_impact": 0,
+    "cases": 20,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "digest": "e4507a74424f2c8ff5b86fd92cc24b4c65779c7c563c5cd72e15d394efccf85d",
+    "phase": "applied",
+    "what": "batch"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "digest": "9331bc37df9bf4f476ccb282a816c728572347b17444fbce8032f4fb39a2a9b1",
+    "file": "b0001.csv",
+    "phase": "rejected",
+    "reason": "missing column 'prediction'",
+    "what": "batch"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "evidence": [],
+    "id": "esc-5",
+    "phase": "open",
+    "proposed_default": "defer",
+    "question": {
+     "action": "controller_input_rejected",
+     "detail": {
+      "file": "b0001.csv",
+      "reason": "missing column 'prediction'"
+     },
+     "scope": "model-v1:stream-a"
+    },
+    "question_hash": "acaf01232b9d4a97df81e6a163b6f12e6f3fb4314ddd3557c2ab67b68dd7549a"
+   },
+   "kind": "escalation"
+  },
+  {
+   "body": {
+    "batch_before": 1,
+    "digest": "809d0bca3ce3185d1ae7276eac474b303354716e98f0099a9264a13c29aeb9c1",
+    "file": "l0000.csv",
+    "phase": "intent",
+    "what": "labels"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "digest": "809d0bca3ce3185d1ae7276eac474b303354716e98f0099a9264a13c29aeb9c1",
+    "phase": "applied",
+    "what": "labels"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "batch_before": 1,
+    "digest": "b4e98a182f6497dc413df50ea55a08075e1175357945c1b7d2017e30fb7c40db",
+    "file": "l0001.csv",
+    "phase": "intent",
+    "what": "labels"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "digest": "b4e98a182f6497dc413df50ea55a08075e1175357945c1b7d2017e30fb7c40db",
+    "phase": "applied",
+    "what": "labels"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "matured": 20,
+    "observed": 1,
+    "phase": "tick",
+    "rejected": 1,
+    "status": "ok"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "batch_before": 1,
+    "digest": "44046c567fd314a28bd61705d616b5454971067cca90214d027b10326a88c568",
+    "file": "b0002.csv",
+    "phase": "intent",
+    "what": "batch"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "answered": 20,
+    "batch": 1,
+    "blocked_high_impact": 0,
+    "cases": 20,
+    "escalated": 0,
+    "halted": false,
+    "novel_rate": 0.0,
+    "safe_default": 0,
+    "tau": 0.5
+   },
+   "kind": "observe_summary"
+  },
+  {
+   "body": {
+    "digest": "44046c567fd314a28bd61705d616b5454971067cca90214d027b10326a88c568",
+    "phase": "applied",
+    "what": "batch"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "batch_before": 2,
+    "digest": "57f39cf28501b29195ebed6c0e896f8fd9cde1988782affb096087bdbbe97dfe",
+    "file": "l0002.csv",
+    "phase": "intent",
+    "what": "labels"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "digest": "57f39cf28501b29195ebed6c0e896f8fd9cde1988782affb096087bdbbe97dfe",
+    "phase": "applied",
+    "what": "labels"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "matured": 20,
+    "observed": 1,
+    "phase": "tick",
+    "rejected": 0,
+    "status": "ok"
+   },
+   "kind": "controller"
+  },
+  {
+   "body": {
+    "matured": 0,
+    "observed": 0,
+    "phase": "tick",
+    "rejected": 0,
+    "status": "insufficient_labels"
+   },
+   "kind": "controller"
+  }
+ ],
+ "status": {
+  "alarm_gates_retrain": true,
+  "applied": 5,
+  "batch": 2,
+  "envelopes": {},
+  "halted": false,
+  "pending_escalations": [
+   "esc-5"
+  ],
+  "rejected": 1
+ }
+}

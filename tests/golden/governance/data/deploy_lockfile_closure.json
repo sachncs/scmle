@@ -1,0 +1,11 @@
+{
+ "closure": {
+  "app": "0.1",
+  "numpy": "2.0.0",
+  "pandas": "2.2.0",
+  "python-dateutil": "2.9.0",
+  "six": "1.16.0"
+ },
+ "render": "# # header\napp==0.1\nnumpy==2.0.0\npandas==2.2.0\npython-dateutil==2.9.0\nsix==1.16.0\n",
+ "unresolved": []
+}

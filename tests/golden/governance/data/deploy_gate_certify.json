@@ -1,0 +1,38 @@
+{
+ "production": {
+  "allowed": false,
+  "reasons": [
+   "production needs a staging deployment record"
+  ],
+  "record": null
+ },
+ "staging": {
+  "allowed": true,
+  "reasons": [],
+  "record": {
+   "approved": "2026-11-05T10:00:00+00:00",
+   "approver": "release-manager",
+   "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+   "digests": {
+    "config": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "container": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "model": "sha256:a88504ad12b5d85c4321da226feef12c446663b8ae4af483d8fb10cab3bdc84c"
+   },
+   "environment": "staging",
+   "evidence": {
+    "health": "sha256:2a2ad7ab6167ee15cd86b6b945361c3886acc067402b9925b9c7e27379cb9290",
+    "inference": "sha256:bc4f6c180b22fda9265ecc8a949e776bee4f19660eb22dbd5d5f5036368e6c72",
+    "schema": "sha256:9d914ae9bc612ae77282b2aa2c48f225dfeac1794c16cadfa10e361cdc1d2ea2",
+    "security": "sha256:a08043686a7414001a205a1b429d26199baa6ce210bd2fc621b9255f85bb8c6e"
+   },
+   "model": "churn",
+   "provider": "aws",
+   "recorded": "2026-11-05T10:00:00+00:00",
+   "requester": "author",
+   "revision": "serve:12",
+   "schema_version": 2,
+   "signature": "c8c060c94fcdd09c53747a974398f19c0ae7bc375e477f72ceeb64ec4d93b146",
+   "version": 3
+  }
+ }
+}

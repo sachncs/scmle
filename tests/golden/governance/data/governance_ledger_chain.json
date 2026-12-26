@@ -1,0 +1,212 @@
+{
+ "closed": {
+  "esc-1": "attestation"
+ },
+ "consumed": [
+  "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+ ],
+ "halted": false,
+ "head": "927029bb972b028feeb0f2b7c5f7f139c66519cd53a3cbe918b138133aa5ddce",
+ "pending": [
+  "esc-1"
+ ],
+ "refusals": [
+  {
+   "message": "unknown ledger row kind 'nonsense'",
+   "raises": "MisuseError"
+  },
+  {
+   "body": {
+    "action": "train_challenger",
+    "envelope_id": "e1",
+    "scope": "v1:s"
+   },
+   "hash": "26a8839e676f48b8d8a348c9aaa6e53cb7d88943f45342025ef912353d332ef6",
+   "kind": "envelope_used",
+   "prev": "927029bb972b028feeb0f2b7c5f7f139c66519cd53a3cbe918b138133aa5ddce",
+   "seq": 11
+  },
+  {
+   "message": "phase must be enter or release",
+   "raises": "MisuseError"
+  },
+  {
+   "message": "ledger head does not match the recorded head: rows were removed from the end or the file was replaced",
+   "raises": "MisuseError"
+  },
+  {
+   "message": "<tmp>/deployment_ledger.jsonl exists; use load",
+   "raises": "MisuseError"
+  }
+ ],
+ "reloaded": true,
+ "rows": [
+  {
+   "body": {
+    "alpha_promo": "1/20",
+    "charter_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "ledger_version": 1,
+    "policy": {
+     "r": 1
+    },
+    "policy_hash": "b244c53fcd627a24c82563c4a800c51a4246ec9efbb0e6b6d22dab146d7ff3d5",
+    "system_keys": [
+     "c73ed41ca7b9ba9a"
+    ]
+   },
+   "hash": "19686bbd96d9a513835b4880f27af9165f596c4264601541c56b272b626a21c9",
+   "kind": "open",
+   "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+   "seq": 0
+  },
+  {
+   "body": {
+    "evidence": [],
+    "id": "esc-1",
+    "phase": "open",
+    "proposed_default": "keep",
+    "question": {
+     "action": "promote"
+    },
+    "question_hash": "4ced9e4ffe60d830bf0b9f6a166a25e2de5e906c46677db795fe6b37a9771820"
+   },
+   "hash": "830ca5f31b642e414ca62b81c71199d4ce22994469c6b5126ce2b9cca62cb6b3",
+   "kind": "escalation",
+   "prev": "19686bbd96d9a513835b4880f27af9165f596c4264601541c56b272b626a21c9",
+   "seq": 1
+  },
+  {
+   "body": {
+    "attestor": "A. Person",
+    "date": "2026-11-01",
+    "decision": "approve",
+    "digests": {
+     "question": "4ced9e4ffe60d830bf0b9f6a166a25e2de5e906c46677db795fe6b37a9771820"
+    },
+    "escalation": "esc-1",
+    "evidence": "ticket-1",
+    "expires": "2026-12-01",
+    "key_id": "e1ed38adcd812863",
+    "role": "owner",
+    "schema_version": 2,
+    "scope": "v1:s",
+    "signature": "0bd162b451852f1c3bccb594fdaf0ffae0e1e15b587f3a20d6b9c942c045a2ee",
+    "statement": "reviewed"
+   },
+   "hash": "60e72d0a2694dd11cb94b475a193d20fa2b5ef7cdd83c85afdd835ad83547a78",
+   "kind": "attestation",
+   "prev": "830ca5f31b642e414ca62b81c71199d4ce22994469c6b5126ce2b9cca62cb6b3",
+   "seq": 2
+  },
+  {
+   "body": {
+    "escalation_id": "esc-1"
+   },
+   "hash": "b9a1687fec164bfe3d72a27ace4cd7ee9fb5836720251254fb8c9f9263936c8a",
+   "kind": "attestation_used",
+   "prev": "60e72d0a2694dd11cb94b475a193d20fa2b5ef7cdd83c85afdd835ad83547a78",
+   "seq": 3
+  },
+  {
+   "body": {
+    "attestor": "A. Person",
+    "date": "2026-11-01",
+    "expires": "2026-11-30",
+    "identifier": "e1",
+    "key_id": "e1ed38adcd812863",
+    "limits": {
+     "train_challenger": 2
+    },
+    "role": "owner",
+    "schema_version": 2,
+    "scope": "v1:s",
+    "signature": "de501ef143e8387ec3a6e2cf789f171385fe81a641387d9e74d300d2b271a7d1",
+    "statement": "retrain twice"
+   },
+   "hash": "aedf4582983e5ba94ae58c059e08a1605238ff2f3089f0c800dda04dab5675bd",
+   "kind": "envelope",
+   "prev": "b9a1687fec164bfe3d72a27ace4cd7ee9fb5836720251254fb8c9f9263936c8a",
+   "seq": 4
+  },
+  {
+   "body": {
+    "action": "train_challenger",
+    "envelope_id": "e1",
+    "scope": "v1:s"
+   },
+   "hash": "24e024e5cf859884c0139d74903e323a03d8c8ac9c30d7dbecb0196d5bb9700b",
+   "kind": "envelope_used",
+   "prev": "aedf4582983e5ba94ae58c059e08a1605238ff2f3089f0c800dda04dab5675bd",
+   "seq": 5
+  },
+  {
+   "body": {
+    "phase": "enter"
+   },
+   "hash": "e969ad7179d41114a32f42a7752325f613e5e2259d46d19782cfa1e79ed45b4a",
+   "kind": "halt",
+   "prev": "24e024e5cf859884c0139d74903e323a03d8c8ac9c30d7dbecb0196d5bb9700b",
+   "seq": 6
+  },
+  {
+   "body": {
+    "phase": "release",
+    "recalibration": {
+     "a": 1
+    }
+   },
+   "hash": "b14e038b29a3cd2cd4af813037de838a6145ef582c52db84be4fd40ec7195889",
+   "kind": "halt",
+   "prev": "e969ad7179d41114a32f42a7752325f613e5e2259d46d19782cfa1e79ed45b4a",
+   "seq": 7
+  },
+  {
+   "body": {
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "phase": "intent",
+    "what": "batch"
+   },
+   "hash": "c7a5c7b9f0762b3f3244ea4d2f950a43d05eb6f0b03364c59d73a8e34bd45b5b",
+   "kind": "controller",
+   "prev": "b14e038b29a3cd2cd4af813037de838a6145ef582c52db84be4fd40ec7195889",
+   "seq": 8
+  },
+  {
+   "body": {
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "phase": "applied",
+    "what": "batch"
+   },
+   "hash": "1fdbd2b51620cca418110750a6c00404fd61648626fd74e1239b61a9a76e68a1",
+   "kind": "controller",
+   "prev": "c7a5c7b9f0762b3f3244ea4d2f950a43d05eb6f0b03364c59d73a8e34bd45b5b",
+   "seq": 9
+  },
+  {
+   "body": {
+    "experiment_id": "x",
+    "level": "1/20"
+   },
+   "hash": "927029bb972b028feeb0f2b7c5f7f139c66519cd53a3cbe918b138133aa5ddce",
+   "kind": "rollout_experiment",
+   "prev": "1fdbd2b51620cca418110750a6c00404fd61648626fd74e1239b61a9a76e68a1",
+   "seq": 10
+  },
+  {
+   "body": {
+    "action": "train_challenger",
+    "envelope_id": "e1",
+    "scope": "v1:s"
+   },
+   "hash": "26a8839e676f48b8d8a348c9aaa6e53cb7d88943f45342025ef912353d332ef6",
+   "kind": "envelope_used",
+   "prev": "927029bb972b028feeb0f2b7c5f7f139c66519cd53a3cbe918b138133aa5ddce",
+   "seq": 11
+  }
+ ],
+ "uses": {
+  "e1": {
+   "train_challenger": 2
+  }
+ }
+}

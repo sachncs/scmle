@@ -1,0 +1,48 @@
+{
+ "absent": {
+  "message": "cannot read <tmp>/scmle-9-py3-none-any.whl",
+  "raises": "ArtifactError"
+ },
+ "arguments": {
+  "WHEEL": "scmle-1.2.3-py3-none-any.whl",
+  "WHEEL_SHA256": "67c0d8f7de19e30c2d5891030a0b37cbfcdd240852b53055c0b28290ad52290b"
+ },
+ "bad": {
+  "message": "other.whl is not an scmle wheel",
+  "raises": "ArtifactError"
+ },
+ "docker": [
+  "docker",
+  "build",
+  "--build-context",
+  "wheels=<tmp>",
+  "--build-arg",
+  "WHEEL=scmle-1.2.3-py3-none-any.whl",
+  "--build-arg",
+  "WHEEL_SHA256=67c0d8f7de19e30c2d5891030a0b37cbfcdd240852b53055c0b28290ad52290b",
+  "--tag",
+  "svc:1",
+  "."
+ ],
+ "podman": [
+  "podman",
+  "build",
+  "--build-context",
+  "wheels=<tmp>",
+  "--build-arg",
+  "WHEEL=scmle-1.2.3-py3-none-any.whl",
+  "--build-arg",
+  "WHEEL_SHA256=67c0d8f7de19e30c2d5891030a0b37cbfcdd240852b53055c0b28290ad52290b",
+  "--build-arg",
+  "BASE_IMAGE=python@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535",
+  "--platform",
+  "linux/amd64",
+  "--tag",
+  "svc:1",
+  "ctx"
+ ],
+ "unpinned": {
+  "message": "nothing:1 has no recorded pin",
+  "raises": "ConfigError"
+ }
+}

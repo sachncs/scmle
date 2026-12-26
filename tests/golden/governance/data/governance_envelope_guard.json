@@ -1,0 +1,78 @@
+{
+ "actions": [
+  "train_challenger"
+ ],
+ "first": "e1",
+ "reasons": [
+  "a different scope",
+  "does not cover promote",
+  null
+ ],
+ "refused": {
+  "message": "no envelope allows train_challenger: no envelope was granted",
+  "raises": "RefusedError"
+ },
+ "remaining": {},
+ "rows": [
+  {
+   "body": {
+    "alpha_promo": "1/20",
+    "charter_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "ledger_version": 1,
+    "policy": {
+     "r": 1
+    },
+    "policy_hash": "b244c53fcd627a24c82563c4a800c51a4246ec9efbb0e6b6d22dab146d7ff3d5",
+    "system_keys": [
+     "c73ed41ca7b9ba9a"
+    ]
+   },
+   "kind": "open"
+  },
+  {
+   "body": {
+    "attestor": "A. Person",
+    "date": "2026-11-01",
+    "expires": "2026-11-30",
+    "identifier": "e1",
+    "key_id": "e1ed38adcd812863",
+    "limits": {
+     "train_challenger": 1
+    },
+    "role": "owner",
+    "schema_version": 2,
+    "scope": "v1:s",
+    "signature": "db3e2988b80edf797eaf61598e3cda4886fe5e1de32d00cbb45bc03d9d0e200d",
+    "statement": "retrain twice"
+   },
+   "kind": "envelope"
+  },
+  {
+   "body": {
+    "action": "train_challenger",
+    "date": "2026-11-10",
+    "detail": {
+     "b": 7
+    },
+    "envelope_id": "e1",
+    "scope": "v1:s"
+   },
+   "kind": "envelope_used"
+  },
+  {
+   "body": {
+    "envelope_id": "e1",
+    "reason": "retired"
+   },
+   "kind": "envelope_revoked"
+  }
+ ],
+ "spent": {
+  "message": "no envelope allows train_challenger: e1: its uses are spent",
+  "raises": "RefusedError"
+ },
+ "stranger": {
+  "message": "no envelope allows grant: the signature does not verify under a known key",
+  "raises": "RefusedError"
+ }
+}

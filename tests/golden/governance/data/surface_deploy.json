@@ -1,0 +1,1213 @@
+{
+ "scmle.deploy": {
+  "all": null,
+  "classes": {},
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.deploy.attest": {
+  "all": null,
+  "classes": {},
+  "constants": {
+   "IMAGE_ATTESTATION_FILE": "image-attestation.json",
+   "IMAGE_PREDICATE": "https://scmle.dev/attestation/image-binding/v1",
+   "MATERIAL_FILES": [
+    "Dockerfile",
+    "serve.py",
+    "requirements.txt",
+    "requirements.lock",
+    "environment.lock",
+    "sbom.cdx.json"
+   ],
+   "PROVENANCE_FILE": "provenance.json",
+   "SERVICE_PREDICATE": "https://scmle.dev/attestation/service-provenance/v1",
+   "STATEMENT_TYPE": "https://in-toto.io/Statement/v1"
+  },
+  "functions": {
+   "authenticate": "(document: collections.abc.Mapping[str, typing.Any], signing_key: str | bytes | None) -> tuple[dict[str, typing.Any], bool]",
+   "bind": "(folder: pathlib.Path, image_digest: str, base_image_lock: collections.abc.Mapping[str, str], signing_key: str | bytes | None) -> dict[str, typing.Any]",
+   "discrepancies": "(folder: pathlib.Path, body: collections.abc.Mapping[str, typing.Any]) -> list[str]",
+   "envelope": "(body: collections.abc.Mapping[str, typing.Any], signing_key: str | bytes | None) -> dict[str, typing.Any]",
+   "main": "(arguments: list[str] | None = None) -> int",
+   "parse": "(path: pathlib.Path) -> dict[str, typing.Any]",
+   "persist": "(path: pathlib.Path, document: collections.abc.Mapping[str, typing.Any]) -> None",
+   "stamp": "(folder: pathlib.Path, bundle_digest: str, builder: str, base_image: str, signing_key: str | bytes | None) -> dict[str, typing.Any]",
+   "statement": "(subject_name: str, subject_digest: str, predicate_type: str, predicate: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]",
+   "vouch": "(folder: pathlib.Path, image_digest: str, signing_key: str | bytes | None, require_signature: bool = True) -> dict[str, typing.Any]"
+  }
+ },
+ "scmle.deploy.base_image": {
+  "all": null,
+  "classes": {},
+  "constants": {
+   "DEFAULT_REGISTRY": "registry-1.docker.io",
+   "INDEX_TYPES": [
+    "application/vnd.oci.image.index.v1+json",
+    "application/vnd.docker.distribution.manifest.list.v2+json"
+   ],
+   "LOCAL_HOSTS": [
+    "localhost",
+    "127.0.0.1",
+    "[::1]"
+   ],
+   "PINNED_AT": "2026-11-19",
+   "PLACEHOLDER": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "functions": {
+   "authorize": "(challenge: str, base: str, timeout: float) -> str",
+   "decompose": "(image: str) -> tuple[str, str, str]",
+   "head": "(address: str, headers: dict[str, str], timeout: float) -> str",
+   "main": "(arguments: list[str] | None = None) -> int",
+   "origin": "(registry: str) -> str",
+   "peruse": "(path: str | pathlib.Path) -> dict[str, str]",
+   "pinned": "(image: str) -> str",
+   "query": "(image: str, timeout: float = 30.0) -> str",
+   "resolve": "(image: str, fetch: collections.abc.Callable[[str], str] | None = None) -> dict[str, str]"
+  }
+ },
+ "scmle.deploy.context": {
+  "all": null,
+  "classes": {},
+  "constants": {
+   "IGNORED": [
+    ".git",
+    ".git/*",
+    ".aws",
+    ".aws/*",
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "id_rsa*",
+    "id_ed25519*",
+    ".netrc",
+    "credentials*",
+    "secrets*",
+    "__pycache__",
+    "*.pyc",
+    "build-metadata.json",
+    "scan.json",
+    "image.id"
+   ],
+   "MAX_SCANNED_BYTES": 67108864,
+   "SECRET_FILE_PATTERNS": [
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "id_rsa*",
+    "id_ed25519*",
+    ".netrc",
+    "credentials*",
+    "secrets*"
+   ],
+   "SECRET_WORDS": [
+    "SECRET",
+    "PASSWORD",
+    "TOKEN",
+    "CREDENTIAL",
+    "PRIVATE",
+    "KEY"
+   ]
+  },
+  "functions": {
+   "excluded": "(relative: str, ignore: collections.abc.Iterable[str]) -> bool",
+   "include": "(root: str | pathlib.Path) -> list[pathlib.Path]",
+   "main": "(arguments: list[str] | None = None) -> int",
+   "patterns": "(root: pathlib.Path) -> list[str]",
+   "scan": "(root: str | pathlib.Path, secret_values: collections.abc.Iterable[str] = ()) -> list[str]"
+  }
+ },
+ "scmle.deploy.contract": {
+  "all": [
+   "Architecture",
+   "Bundle",
+   "DIGEST_PATTERN",
+   "Deployment",
+   "ENVIRONMENT_VARIABLE",
+   "Environment",
+   "Image",
+   "NAME_PATTERN",
+   "PORT_LIMIT",
+   "PRIVATE_KEY_MARKER",
+   "PRODUCTION",
+   "Probes",
+   "Provider",
+   "Quota",
+   "Resources",
+   "Runtime",
+   "SECRET_WORDS",
+   "SPEC_FORMAT",
+   "Secret",
+   "Source",
+   "TRUSTED_VARIABLE",
+   "VARIABLE_PATTERN",
+   "VERSION_PATTERN",
+   "audit",
+   "canonize",
+   "diff",
+   "divergences",
+   "enforce",
+   "harden",
+   "mounts",
+   "nonsecret",
+   "require",
+   "simple"
+  ],
+  "classes": {
+   "Architecture": {
+    "bases": [
+     "StrEnum"
+    ],
+    "members": {
+     "AMD64": "'amd64'",
+     "ARM64": "'arm64'"
+    },
+    "methods": {},
+    "signature": "(*values)"
+   },
+   "Bundle": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "model",
+     "version",
+     "digest",
+     "signed"
+    ],
+    "methods": {
+     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(model: str, version: str, digest: str, signed: bool) -> None"
+   },
+   "Deployment": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "version",
+     "environment",
+     "image",
+     "bundle",
+     "resources",
+     "health",
+     "config",
+     "secrets",
+     "port"
+    ],
+    "methods": {
+     "digest": "method (self) -> str",
+     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(version: str, environment: scmle.deploy.contract.references.Environment, image: scmle.deploy.contract.Image, bundle: scmle.deploy.contract.Bundle, resources: scmle.deploy.contract.Resources, health: scmle.deploy.contract.Probes = <factory>, config: collections.abc.Mapping[str, str] = <factory>, secrets: tuple[scmle.deploy.contract.Secret, ...] = (), port: int = 8000) -> None"
+   },
+   "Image": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "repository",
+     "digest",
+     "architectures"
+    ],
+    "methods": {
+     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "reference": "property",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(repository: str, digest: str, architectures: tuple[scmle.deploy.contract.Architecture, ...] = (<Architecture.AMD64: 'amd64'>, <Architecture.ARM64: 'arm64'>)) -> None"
+   },
+   "Probes": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "liveness",
+     "readiness",
+     "period",
+     "timeout",
+     "threshold",
+     "grace"
+    ],
+    "methods": {
+     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(liveness: str = '/livez', readiness: str = '/readyz', period: float = 10.0, timeout: float = 2.0, threshold: int = 3, grace: float = 60.0) -> None"
+   },
+   "Quota": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "cpu",
+     "memory"
+    ],
+    "methods": {},
+    "signature": "(cpu: float, memory: int) -> None"
+   },
+   "Resources": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "requests",
+     "limits",
+     "scratch",
+     "immutable",
+     "rootless",
+     "concurrency"
+    ],
+    "methods": {
+     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(requests: scmle.deploy.contract.Quota, limits: scmle.deploy.contract.Quota, scratch: int = 64, immutable: bool = True, rootless: bool = True, concurrency: int = 8) -> None"
+   },
+   "Runtime": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "spec",
+     "image",
+     "digest",
+     "version",
+     "ready",
+     "secrets",
+     "immutable",
+     "unprivileged",
+     "memory",
+     "limit"
+    ],
+    "methods": {},
+    "signature": "(spec: str, image: str, digest: str, version: str, ready: bool, secrets: tuple[str, ...] = (), immutable: bool = True, unprivileged: bool = True, memory: int | None = None, limit: float | None = None) -> None"
+   },
+   "Secret": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "name",
+     "source",
+     "locator",
+     "required"
+    ],
+    "methods": {
+     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(name: str, source: scmle.deploy.contract.references.Source, locator: str, required: bool = True) -> None"
+   }
+  },
+  "constants": {
+   "ENVIRONMENT_VARIABLE": "SCMLE_ENV",
+   "PORT_LIMIT": 65536,
+   "PRIVATE_KEY_MARKER": "-----BEGIN",
+   "PRODUCTION": "production",
+   "SECRET_WORDS": [
+    "SECRET",
+    "PASSWORD",
+    "TOKEN",
+    "CREDENTIAL",
+    "PRIVATE",
+    "KEY"
+   ],
+   "SPEC_FORMAT": 2,
+   "TRUSTED_VARIABLE": "SCMLE_TRUSTED"
+  },
+  "functions": {}
+ },
+ "scmle.deploy.contract.deployment": {
+  "all": null,
+  "classes": {},
+  "constants": {
+   "ENVIRONMENT_VARIABLE": "SCMLE_ENV",
+   "PORT_LIMIT": 65536,
+   "PRODUCTION": "production",
+   "SECRET_WORDS": [
+    "SECRET",
+    "PASSWORD",
+    "TOKEN",
+    "CREDENTIAL",
+    "PRIVATE",
+    "KEY"
+   ],
+   "SPEC_FORMAT": 2,
+   "TRUSTED_VARIABLE": "SCMLE_TRUSTED"
+  },
+  "functions": {
+   "canonize": "(payload: collections.abc.Mapping[str, typing.Any]) -> bytes",
+   "harden": "(spec: 'Deployment') -> None",
+   "nonsecret": "(config: collections.abc.Mapping[str, str]) -> None"
+  }
+ },
+ "scmle.deploy.contract.references": {
+  "all": null,
+  "classes": {
+   "Environment": {
+    "bases": [
+     "StrEnum"
+    ],
+    "members": {
+     "LOCAL": "'local'",
+     "PRODUCTION": "'production'",
+     "STAGING": "'staging'"
+    },
+    "methods": {},
+    "signature": "(*values)"
+   },
+   "Source": {
+    "bases": [
+     "StrEnum"
+    ],
+    "members": {
+     "ENVIRONMENT": "'env'",
+     "FILE": "'file'",
+     "STORE": "'store'"
+    },
+    "methods": {},
+    "signature": "(*values)"
+   }
+  },
+  "constants": {
+   "PRIVATE_KEY_MARKER": "-----BEGIN"
+  },
+  "functions": {
+   "enforce": "(value: object, field_name: str) -> float",
+   "require": "(value: object, field_name: str) -> str",
+   "simple": "(value: object, field_name: str) -> str"
+  }
+ },
+ "scmle.deploy.contract.runtime": {
+  "all": null,
+  "classes": {
+   "Provider": {
+    "bases": [
+     "ABC"
+    ],
+    "methods": {
+     "apply": "method (self, spec: scmle.deploy.contract.Deployment) -> scmle.deploy.contract.Runtime",
+     "deploy": "method (self, spec: scmle.deploy.contract.Deployment) -> scmle.deploy.contract.Runtime",
+     "observe": "method (self) -> scmle.deploy.contract.Runtime",
+     "support": "method (self) -> tuple[scmle.deploy.contract.Architecture, ...]"
+    },
+    "signature": "()"
+   }
+  },
+  "constants": {},
+  "functions": {
+   "audit": "(spec: scmle.deploy.contract.Deployment, report: scmle.deploy.contract.Runtime) -> list[str]",
+   "diff": "(spec: scmle.deploy.contract.Deployment, report: scmle.deploy.contract.Runtime) -> list[str]",
+   "divergences": "(spec: scmle.deploy.contract.Deployment, report: scmle.deploy.contract.Runtime) -> list[str]",
+   "mounts": "(spec: scmle.deploy.contract.Deployment, report: scmle.deploy.contract.Runtime) -> list[str]"
+  }
+ },
+ "scmle.deploy.control": {
+  "all": null,
+  "classes": {
+   "Platform": {
+    "bases": [
+     "ABC"
+    ],
+    "methods": {
+     "deploy": "method (self, image_digest: str) -> str",
+     "observe": "method (self) -> scmle.deploy.observation.Observation",
+     "route": "method (self, allocation: collections.abc.Mapping[str, int]) -> None"
+    },
+    "signature": "()"
+   },
+   "Polling": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "attempts",
+     "delay",
+     "sleep"
+    ],
+    "methods": {},
+    "signature": "(attempts: int = 30, delay: float = 10.0, sleep: collections.abc.Callable[[float], None] = <built-in function sleep>) -> None"
+   },
+   "UnconfirmedError": {
+    "bases": [
+     "ScmleError"
+    ],
+    "methods": {},
+    "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+   },
+   "Unsupported": {
+    "bases": [
+     "ScmleError"
+    ],
+    "methods": {},
+    "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+   }
+  },
+  "constants": {},
+  "functions": {
+   "confirm": "(plane: scmle.deploy.control.Platform, check: collections.abc.Callable[[scmle.deploy.observation.Observation], list[str]], policy: scmle.deploy.control.Polling | None = None) -> scmle.deploy.observation.Observation",
+   "expecting": "(revision: str, image_digest: str, percent: int) -> collections.abc.Callable[[scmle.deploy.observation.Observation], list[str]]"
+  }
+ },
+ "scmle.deploy.gate": {
+  "all": null,
+  "classes": {
+   "Candidate": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "environment",
+     "provider",
+     "commit",
+     "model",
+     "reported",
+     "approval",
+     "container",
+     "digest",
+     "requester",
+     "approver",
+     "approved",
+     "scan",
+     "checks",
+     "observation",
+     "record"
+    ],
+    "methods": {},
+    "signature": "(environment: str, provider: str, commit: str, model: scmle.governance.registry.Release, reported: str, approval: scmle.governance.registry.Sanction | None, container: str, digest: str, requester: str, approver: str, approved: str, scan: scmle.deploy.gate.Scan | None = None, checks: collections.abc.Sequence[scmle.deploy.livetests.Check] = (), observation: scmle.deploy.observation.Observation | None = None, record: scmle.deploy.record.Record | None = None) -> None"
+   },
+   "Decision": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "allowed",
+     "reasons",
+     "record"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(allowed: bool, reasons: tuple[str, ...], record: scmle.deploy.record.Record | None = None) -> None"
+   },
+   "Scan": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "digest",
+     "passed",
+     "report"
+    ],
+    "methods": {},
+    "signature": "(digest: str, passed: bool, report: str) -> None"
+   }
+  },
+  "constants": {
+   "PRODUCTION": "production",
+   "STAGING": "staging"
+  },
+  "functions": {
+   "absences": "(candidate: scmle.deploy.gate.Candidate) -> list[str]",
+   "admit": "(candidate: scmle.deploy.gate.Candidate, key: str | bytes) -> scmle.deploy.gate.Decision",
+   "audit": "(candidate: scmle.deploy.gate.Candidate, key: str | bytes) -> list[str]",
+   "certify": "(candidate: scmle.deploy.gate.Candidate, key: str | bytes, now: str | None = None) -> scmle.deploy.gate.Decision",
+   "fingerprint": "(store: scmle.governance.registry.Registry, version: scmle.governance.registry.Release) -> str",
+   "objections": "(candidate: scmle.deploy.gate.Candidate, key: str | bytes) -> list[str]",
+   "vet": "(candidate: scmle.deploy.gate.Candidate) -> list[str]",
+   "veto": "(candidate: scmle.deploy.gate.Candidate, key: str | bytes) -> list[str]"
+  }
+ },
+ "scmle.deploy.livetests": {
+  "all": null,
+  "classes": {
+   "Check": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "name",
+     "passed",
+     "problems",
+     "digests",
+     "environment",
+     "commit"
+    ],
+    "methods": {
+     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> 'Check'",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(name: str, passed: bool, problems: tuple[str, ...], digests: collections.abc.Mapping[str, str], environment: str, commit: str) -> None"
+   },
+   "Recorder": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "call": "method (self, method: str, path: str, headers: collections.abc.Mapping[str, str] | None = None, body: bytes | None = None) -> scmle.deploy.livetests.Response",
+     "digest": "method (self) -> str"
+    },
+    "signature": "(fetch: collections.abc.Callable[[str, str, collections.abc.Mapping[str, str], bytes | None], scmle.deploy.livetests.Response]) -> None"
+   },
+   "Response": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "status",
+     "headers",
+     "body"
+    ],
+    "methods": {
+     "json": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(status: int, headers: collections.abc.Mapping[str, str], body: bytes) -> None"
+   },
+   "Target": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "environment",
+     "source_commit",
+     "container_digest",
+     "model_digest",
+     "token",
+     "base_url",
+     "read_only_token"
+    ],
+    "methods": {},
+    "signature": "(environment: str, source_commit: str, container_digest: str, model_digest: str, token: str, base_url: str = 'https://localhost', read_only_token: str | None = None) -> None"
+   }
+  },
+  "constants": {
+   "CHECK_NAMES": [
+    "health",
+    "schema",
+    "inference",
+    "security"
+   ],
+   "DENIED": [
+    {
+     "enum": "HTTPStatus",
+     "value": 401
+    },
+    {
+     "enum": "HTTPStatus",
+     "value": 403
+    }
+   ],
+   "LOOPBACK": [
+    "localhost",
+    "127.0.0.1",
+    "::1"
+   ]
+  },
+  "functions": {
+   "bearer": "(token: str | None) -> dict[str, str]",
+   "breach": "(fetch: collections.abc.Callable[[str, str, collections.abc.Mapping[str, str], bytes | None], scmle.deploy.livetests.Response], target: scmle.deploy.livetests.Target) -> scmle.deploy.livetests.Check",
+   "check": "(fetch: collections.abc.Callable[[str, str, collections.abc.Mapping[str, str], bytes | None], scmle.deploy.livetests.Response], target: scmle.deploy.livetests.Target, golden: scmle.deploy.parity.Goldens, expected: dict[str, typing.Any]) -> list[scmle.deploy.livetests.Check]",
+   "fetch": "(base_url: str, timeout: float = 30.0) -> collections.abc.Callable[[str, str, collections.abc.Mapping[str, str], bytes | None], scmle.deploy.livetests.Response]",
+   "finish": "(name: str, target: scmle.deploy.livetests.Target, wire: scmle.deploy.livetests.Recorder, problems: list[str]) -> scmle.deploy.livetests.Check",
+   "infer": "(fetch: collections.abc.Callable[[str, str, collections.abc.Mapping[str, str], bytes | None], scmle.deploy.livetests.Response], target: scmle.deploy.livetests.Target, golden: scmle.deploy.parity.Goldens, expected: dict[str, typing.Any]) -> scmle.deploy.livetests.Check",
+   "inspect": "(fetch: collections.abc.Callable[[str, str, collections.abc.Mapping[str, str], bytes | None], scmle.deploy.livetests.Response], target: scmle.deploy.livetests.Target) -> scmle.deploy.livetests.Check",
+   "prepare": "(token: str | None) -> dict[str, str]",
+   "probe": "(fetch: collections.abc.Callable[[str, str, collections.abc.Mapping[str, str], bytes | None], scmle.deploy.livetests.Response], target: scmle.deploy.livetests.Target) -> scmle.deploy.livetests.Check"
+  }
+ },
+ "scmle.deploy.lockfile": {
+  "all": null,
+  "classes": {},
+  "constants": {},
+  "functions": {
+   "applies": "(marker: str) -> bool",
+   "canonical": "(name: str) -> str",
+   "render": "(closure: collections.abc.Mapping[str, str], header: collections.abc.Iterable[str] = ()) -> str",
+   "transitive": "(roots: collections.abc.Iterable[str], versions: collections.abc.Mapping[str, str] | None = None, requires: collections.abc.Callable[[str], list[str]] | None = None, installed: collections.abc.Callable[[str], str] | None = None, unresolved: list[str] | None = None) -> dict[str, str]"
+  }
+ },
+ "scmle.deploy.mocks": {
+  "all": null,
+  "classes": {
+   "Collector": {
+    "bases": [
+     "Stub"
+    ],
+    "methods": {
+     "handler": "method (self) -> type[http.server.BaseHTTPRequestHandler]",
+     "samples": "method (self) -> list[dict[str, typing.Any]]"
+    },
+    "signature": "(file: str | pathlib.Path, host: str = '127.0.0.1', port: int = 0) -> None"
+   },
+   "Depot": {
+    "bases": [
+     "Stub"
+    ],
+    "methods": {
+     "handler": "method (self) -> type[http.server.BaseHTTPRequestHandler]"
+    },
+    "signature": "(root: str | pathlib.Path, host: str = '127.0.0.1', port: int = 0) -> None"
+   },
+   "Handler": {
+    "bases": [
+     "BaseHTTPRequestHandler"
+    ],
+    "methods": {
+     "do_GET": "method (self) -> None",
+     "do_HEAD": "method (self) -> None",
+     "do_PUT": "method (self) -> None",
+     "log_message": "method (self, format: str, *args: Any) -> None",
+     "problem": "method (self, status: int, message: str) -> None",
+     "reply": "method (self, status: int, body: bytes, headers: dict[str, str]) -> None",
+     "target": "method (self) -> pathlib.Path | None"
+    },
+    "signature": "(request, client_address, server)"
+   },
+   "Sink": {
+    "bases": [
+     "BaseHTTPRequestHandler"
+    ],
+    "methods": {
+     "append": "method (self) -> Any",
+     "do_GET": "method (self) -> None",
+     "do_POST": "method (self) -> None",
+     "log_message": "method (self, format: str, *args: Any) -> None",
+     "reply": "method (self, status: int, payload: dict[str, typing.Any]) -> None"
+    },
+    "signature": "(request, client_address, server)"
+   },
+   "Stub": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "address": "property",
+     "handler": "method (self) -> type[http.server.BaseHTTPRequestHandler]",
+     "start": "method (self) -> None",
+     "stop": "method (self) -> None"
+    },
+    "signature": "(host: str = '127.0.0.1', port: int = 0) -> None"
+   }
+  },
+  "constants": {
+   "DIGEST_HEADER": "X-Content-SHA256",
+   "MAX_METRICS_BYTES": 1048576,
+   "MAX_OBJECT_BYTES": 268435456,
+   "MINIMUM_KEY_PARTS": 2
+  },
+  "functions": {
+   "deposit": "(base: str, path: str, data: bytes, timeout: float = 30.0) -> str",
+   "download": "(base: str, path: str, expected: str | None = None, timeout: float = 30.0) -> bytes",
+   "main": "(arguments: list[str] | None = None) -> int",
+   "sanitize": "(raw: str) -> pathlib.PurePosixPath",
+   "transmit": "(base: str, samples: list[scmle.contracts.observability.Sample], timeout: float = 30.0) -> int"
+  }
+ },
+ "scmle.deploy.observation": {
+  "all": null,
+  "classes": {
+   "Observation": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "provider",
+     "service",
+     "revision",
+     "image_digest",
+     "ready",
+     "traffic",
+     "observed",
+     "revisions"
+    ],
+    "methods": {
+     "distill": "method (self, revision: str) -> str | None",
+     "portion": "method (self, revision: str) -> int",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(provider: str, service: str, revision: str, image_digest: str, ready: bool, traffic: tuple[scmle.deploy.observation.Traffic, ...], observed: str, revisions: tuple[tuple[str, str], ...] = ()) -> None"
+   },
+   "Traffic": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "revision",
+     "percent"
+    ],
+    "methods": {},
+    "signature": "(revision: str, percent: int) -> None"
+   }
+  },
+  "constants": {
+   "FULL_TRAFFIC": 100
+  },
+  "functions": {}
+ },
+ "scmle.deploy.packaging": {
+  "all": null,
+  "classes": {},
+  "constants": {
+   "BUILD_SCRIPT": "#!/usr/bin/env bash\n# Build, scan and attest the image. Needs Docker with buildx, network access\n# to the registry and to the vulnerability database, and pip-audit.\n# Set SCMLE_SIGNING_KEY to sign the image attestation.\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\nIMAGE=\"${{IMAGE:-{name}:{version}}}\"\nPLATFORM=\"${{PLATFORM:-linux/amd64}}\"   # repeat with linux/arm64\n\npython -m scmle.deploy.context check .\npython -m scmle.deploy.base_image resolve --image {image} \\\n  --output base-image.lock.json\nBASE=\"$(python -m scmle.deploy.base_image argument \\\n  --lock base-image.lock.json)\"\n\ndocker buildx build --platform \"$PLATFORM\" \\\n  --build-arg BASE_IMAGE=\"$BASE\" \\\n  --metadata-file build-metadata.json --load -t \"$IMAGE\" .\n\npip-audit --requirement requirements.lock --no-deps --disable-pip \\\n  --format json --output scan.json || true\npython -m scmle.deploy.vuln_gate scan.json --policy vuln-policy.json \\\n  --sbom sbom.cdx.json\n\npython -m scmle.deploy.attest image --folder . \\\n  --metadata build-metadata.json --lock base-image.lock.json\necho \"built, scanned and attested $IMAGE\"\n",
+   "BUILD_SECONDS": 1200.0,
+   "DOCKERFILE": "# Generated by scmle package. Build with ./build.sh, which resolves BASE_IMAGE\n# to its current digest. The default is the digest scmle pinned; a base it has\n# no pin for gets the placeholder, which the build refuses.\nARG BASE_IMAGE={image}@{digest}\nFROM ${{BASE_IMAGE}}\nARG BASE_IMAGE\nRUN case \"${{BASE_IMAGE}}\" in \\\n      *@{placeholder}) \\\n        echo \"BASE_IMAGE is the placeholder: use ./build.sh\" >&2; exit 1;; \\\n      *@sha256:*) ;; \\\n      *) echo \"BASE_IMAGE must be pinned by digest\" >&2; exit 1;; \\\n    esac\nENV PYTHONDONTWRITEBYTECODE=1 \\\n    PYTHONUNBUFFERED=1 \\\n    PIP_NO_CACHE_DIR=1 \\\n    PIP_DISABLE_PIP_VERSION_CHECK=1 \\\n    SCMLE_ENV=production \\\n    PORT=8000\nRUN useradd --system --uid 10001 --user-group --no-create-home \\\n      --shell /usr/sbin/nologin service\nWORKDIR /service\nCOPY requirements.lock .\nRUN pip install --no-cache-dir --no-deps -r requirements.lock && pip check\nCOPY --chown=root:root . .\nUSER 10001:10001\nEXPOSE 8000\nSTOPSIGNAL SIGTERM\nHEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=3 \\\n  CMD [\"python\", \"-m\", \"scmle.serving.runtime\", \"healthcheck\"]\nCMD [\"python\", \"serve.py\"]\n",
+   "README": "# {name} service\n\nModel `{name}` (version {version}), built with scmle {scmle} on\nPython {python}. Bundle digest: `{digest}`.\n\n## Build\n\n    ./build.sh\n\nIt scans the build context for credentials, resolves the base image to a\ndigest, builds, runs the vulnerability scan against `requirements.lock`,\napplies the gate in `vuln-policy.json` and writes `image-attestation.json`\nbinding the image digest to `provenance.json`. Nothing here has been built or\nscanned until you run it.\n\n## Run\n\nThe image defaults to `SCMLE_ENV=production`: the bundle must be signed, the\nprovenance must verify and the signing key must be supplied from a secret\nstore, never baked into the image:\n\n    docker run --rm -p 8000:8000 --read-only --tmpfs /tmp:size=64m \\\n      --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges \\\n      --memory 512m --cpus 1 --pids-limit 256 \\\n      --env SCMLE_SIGNING_KEY {name}:{version}\n\nOutside a container: `pip install -r requirements.lock`, then\n`SCMLE_SIGNING_KEY=... SCMLE_ENV=staging python serve.py`. Package the model\nwith a signing key (`SCMLE_SIGNING_KEY` when running `scmle package`).\n\n## Endpoints\n\n* `GET /livez`: the process is up.\n* `GET /readyz`: 200 only after verify, load and warm-up; otherwise 503 with\n  the reason. A bundle that is unsigned, modified or does not match its\n  provenance never becomes ready.\n* `GET /health`: model version, checksum and artifact digest.\n* `GET /schema`: input schema, schema digest, request and response schemas,\n  limits and policies.\n* `POST /predict` (or `/v1/predict`) with `{{\"records\": [{{...}}]}}`:\n  predictions with the model version and artifact digest; rows that break the\n  schema get a 422 with the reason. See `docs/SERVICE_SLO.md` in the scmle\n  repository for the limits.\n\nSettings (environment): `PORT`, `HOST`, `SCMLE_MAX_CONCURRENT`,\n`SCMLE_SCORING_TIMEOUT`, `SCMLE_MAX_REQUEST_BYTES`, `SCMLE_MAX_RECORDS`,\n`SCMLE_ON_NULL`, `SCMLE_ON_UNSEEN`.\n\n## Files\n\n`requirements.txt` lists the direct pins; `requirements.lock` is the runtime\nclosure installed in the image; `environment.lock` lists every package of the\nenvironment the model was built in; `sbom.cdx.json` is the CycloneDX SBOM;\n`provenance.json` is the signed build statement the service checks at start.\n",
+   "SERVER": "\"\"\"Serves the bundled model over HTTP (generated by scmle package).\"\"\"\n\nimport os\nimport pathlib\n\nfrom scmle.serving import runtime\n\nif __name__ == \"__main__\":\n    runtime.run(pathlib.Path(__file__).parent, os.environ)\n",
+   "SMOKE": [
+    "sh",
+    "-c",
+    "id -u && scmle --help"
+   ]
+  },
+  "functions": {
+   "arguments": "(wheel: str | pathlib.Path) -> dict[str, str]",
+   "build": "(command: list[str], tag: str, client: str = 'docker') -> str",
+   "furnish": "(root: pathlib.Path, info: Any, image: str) -> None",
+   "main": "(options: list[str] | None = None) -> int",
+   "pin": "(root: pathlib.Path, info: Any, scmle_pin: str | None) -> dict[str, str]",
+   "recipe": "(wheel: str | pathlib.Path, tag: str, *, context: str | pathlib.Path = '.', base: str | None = None, platform: str | None = None, client: str = 'docker') -> list[str]",
+   "scaffold": "(bundle: Any, destination: str | pathlib.Path, scmle_pin: str | None = None, signing_key: str | bytes | None = None) -> pathlib.Path",
+   "write": "(path: pathlib.Path, text: str) -> None"
+  }
+ },
+ "scmle.deploy.parity": {
+  "all": null,
+  "classes": {
+   "Goldens": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "spec",
+     "records",
+     "process",
+     "environment"
+    ],
+    "methods": {},
+    "signature": "(spec: dict[str, typing.Any], records: list[dict[str, typing.Any]], process: scmle.deploy.parity.Tolerance, environment: scmle.deploy.parity.Tolerance) -> None"
+   },
+   "Parity": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "passed",
+     "records",
+     "error",
+     "tolerance",
+     "mismatches"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(passed: bool, records: int, error: float, tolerance: float, mismatches: tuple[str, ...]) -> None"
+   },
+   "Tolerance": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "probability",
+     "label"
+    ],
+    "methods": {
+     "load": "classmethod (cls, stored: collections.abc.Mapping[str, typing.Any]) -> 'Tolerance'"
+    },
+    "signature": "(probability: float, label: str = 'exact') -> None"
+   }
+  },
+  "constants": {
+   "MISSING_CATEGORY": "__missing__",
+   "POSITIVE_CLASS_THRESHOLD": 0.5,
+   "REMOTE_URL_SCHEMES": [
+    "http",
+    "https"
+   ]
+  },
+  "functions": {
+   "assemble": "(numeric: list[str], categorical: list[str]) -> sklearn.compose._column_transformer.ColumnTransformer",
+   "compare": "(expected: dict[str, typing.Any], predictions: list[typing.Any], probabilities: list[list[float]], tolerance: scmle.deploy.parity.Tolerance) -> scmle.deploy.parity.Parity",
+   "crosscheck": "(url: str, directory: str | pathlib.Path, level: str = 'cross_environment', timeout: float = 30.0) -> dict[str, typing.Any]",
+   "expect": "(spec: dict[str, typing.Any], records: list[dict[str, typing.Any]]) -> dict[str, typing.Any]",
+   "floating": "(frame: Any) -> Any",
+   "goldens": "(directory: str | pathlib.Path) -> scmle.deploy.parity.Goldens",
+   "handwrite": "(spec: dict[str, typing.Any]) -> scmle.artifacts.bundle.model.Bundle",
+   "objectify": "(frame: Any) -> Any",
+   "read": "(path: str | pathlib.Path) -> dict[str, typing.Any]"
+  }
+ },
+ "scmle.deploy.provenance": {
+  "all": null,
+  "classes": {},
+  "constants": {
+   "MANIFEST_FILE": "model_manifest.json"
+  },
+  "functions": {
+   "checksum": "(data: bytes) -> str",
+   "digest": "(directory: str | pathlib.Path) -> str",
+   "fingerprint": "(path: str | pathlib.Path) -> str",
+   "identify": "(manifest: collections.abc.Mapping[str, typing.Any]) -> str"
+  }
+ },
+ "scmle.deploy.record": {
+  "all": null,
+  "classes": {
+   "Record": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "commit",
+     "model",
+     "version",
+     "digests",
+     "environment",
+     "provider",
+     "requester",
+     "approver",
+     "approved",
+     "evidence",
+     "revision",
+     "recorded",
+     "signature",
+     "schema_version"
+    ],
+    "methods": {
+     "digest": "method (self) -> str",
+     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "preimage": "method (self) -> dict[str, typing.Any]",
+     "signed": "method (self, key: str | bytes) -> Self",
+     "to_dict": "method (self) -> dict[str, typing.Any]",
+     "verify": "method (self, key: str | bytes) -> bool"
+    },
+    "signature": "(commit: str, model: str, version: int, digests: collections.abc.Mapping[str, str], environment: str, provider: str, requester: str, approver: str, approved: str, evidence: tuple[tuple[str, str], ...], revision: str, recorded: str, signature: str = '', schema_version: int = 2) -> None"
+   }
+  },
+  "constants": {
+   "ENVIRONMENTS": [
+    "staging",
+    "production"
+   ],
+   "LEGACY": "format",
+   "VERSION": 2
+  },
+  "functions": {
+   "read": "(path: str | pathlib.Path) -> scmle.deploy.record.Record",
+   "write": "(path: str | pathlib.Path, record: scmle.deploy.record.Record) -> None"
+  }
+ },
+ "scmle.deploy.release": {
+  "all": null,
+  "classes": {},
+  "constants": {
+   "REQUIRED": [
+    "environment",
+    "provider",
+    "source_commit",
+    "registry",
+    "model",
+    "version",
+    "container_digest",
+    "config_digest",
+    "requested_by",
+    "approver",
+    "approved_at"
+   ]
+  },
+  "functions": {
+   "gather": "(manifest_path: str | pathlib.Path) -> scmle.deploy.gate.Candidate",
+   "locate": "(manifest: collections.abc.Mapping[str, typing.Any], base: pathlib.Path, name: str) -> pathlib.Path | None",
+   "read": "(path: pathlib.Path) -> Any",
+   "rebuild": "(record: collections.abc.Mapping[str, typing.Any]) -> scmle.deploy.observation.Observation",
+   "revive": "(record: collections.abc.Mapping[str, typing.Any]) -> scmle.governance.registry.Sanction",
+   "triage": "(report: pathlib.Path, container_digest: str, policy: pathlib.Path | None = None) -> scmle.deploy.gate.Scan"
+  }
+ },
+ "scmle.deploy.release_state": {
+  "all": [
+   "ALLOWED",
+   "DisagreementError",
+   "FULL_ROLLOUT",
+   "Finding",
+   "Health",
+   "MANUAL",
+   "Outcome",
+   "PRODUCTION_ENVIRONMENT",
+   "Reconciliation",
+   "Registry",
+   "STATE_FILE",
+   "STATE_FORMAT",
+   "State",
+   "halt",
+   "predecessor"
+  ],
+  "classes": {
+   "Finding": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "kind",
+     "detail"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, str]"
+    },
+    "signature": "(kind: str, detail: str) -> None"
+   },
+   "Outcome": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "done",
+     "reasons",
+     "restored",
+     "version",
+     "revision"
+    ],
+    "methods": {
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(done: bool, reasons: tuple[str, ...], restored: bool | None = None, version: int | None = None, revision: str | None = None) -> None"
+   }
+  },
+  "constants": {
+   "FULL_ROLLOUT": 100,
+   "MANUAL": [
+    {
+     "enum": "State",
+     "value": "challenger"
+    },
+    {
+     "enum": "State",
+     "value": "retired"
+    }
+   ],
+   "PRODUCTION_ENVIRONMENT": "production",
+   "STATE_FILE": "release_state.json",
+   "STATE_FORMAT": 1
+  },
+  "functions": {}
+ },
+ "scmle.deploy.release_state.approval": {
+  "all": null,
+  "classes": {
+   "Approval": {
+    "bases": [
+     "Records"
+    ],
+    "methods": {
+     "approve": "method (self, model: str, version: int, approval: scmle.governance.registry.Sanction, signing_key: str | bytes | None = None) -> None",
+     "refusal": "method (self, model: str, version: int, signing_key: str | bytes | None) -> list[str]",
+     "transition": "method (self, model: str, version: int, target: scmle.deploy.release_state.status.State, reason: str) -> None"
+    },
+    "signature": "(store: scmle.governance.registry.Registry, ledger: scmle.governance.deployment_ledger.Ledger | None = None, policy: scmle.deploy.control.Polling | None = None) -> None"
+   }
+  },
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.deploy.release_state.promotion": {
+  "all": null,
+  "classes": {
+   "Promotion": {
+    "bases": [
+     "Approval",
+     "Rollout"
+    ],
+    "methods": {
+     "deliver": "method (self, model: str, version: int, plane: scmle.deploy.control.Platform, environment: str, image_digest: str, steps: tuple[int, ...], health: collections.abc.Callable[[scmle.deploy.observation.Observation, int], list[str]] | None, signing_key: str | bytes | None) -> scmle.deploy.release_state.Outcome",
+     "finalize": "method (self, model: str, version: int, environment: str, revision: str, image_digest: str, previous: dict[str, Any] | None, signing_key: str | bytes | None) -> None",
+     "history": "staticmethod (entry: collections.abc.Mapping[str, typing.Any], environment: str, previous: collections.abc.Mapping[str, Any] | None) -> list[collections.abc.Mapping[str, typing.Any]]",
+     "promote": "method (self, model: str, version: int, plane: scmle.deploy.control.Platform, environment: str, image_digest: str, steps: tuple[int, ...] = (100,), health: collections.abc.Callable[[scmle.deploy.observation.Observation, int], list[str]] | None = None, signing_key: str | bytes | None = None) -> scmle.deploy.release_state.Outcome"
+    },
+    "signature": "(store: scmle.governance.registry.Registry, ledger: scmle.governance.deployment_ledger.Ledger | None = None, policy: scmle.deploy.control.Polling | None = None) -> None"
+   }
+  },
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.deploy.release_state.reconcile": {
+  "all": null,
+  "classes": {
+   "Registry": {
+    "bases": [
+     "Promotion",
+     "Rollback"
+    ],
+    "methods": {
+     "compare": "method (self, model: str, environment: str, recorded: dict[str, typing.Any], seen: scmle.deploy.observation.Observation) -> list[scmle.deploy.release_state.Finding]",
+     "live": "method (self, model: str, environment: str, seen: scmle.deploy.observation.Observation) -> int",
+     "recall": "method (self, model: str, environment: str) -> dict[str, Any] | None",
+     "reconcile": "method (self, model: str, environment: str, seen: scmle.deploy.observation.Observation) -> scmle.deploy.release_state.status.Reconciliation"
+    },
+    "signature": "(store: scmle.governance.registry.Registry, ledger: scmle.governance.deployment_ledger.Ledger | None = None, policy: scmle.deploy.control.Polling | None = None) -> None"
+   }
+  },
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.deploy.release_state.records": {
+  "all": null,
+  "classes": {
+   "Records": {
+    "bases": [
+     "object"
+    ],
+    "methods": {
+     "body": "method (self, model: str, version: int, environment: str, plane: scmle.deploy.control.Platform, event: str, revision: str | None, image_digest: str, reasons: list[str], restored: bool | None = None) -> dict[str, typing.Any]",
+     "entry": "method (self, state: dict[str, typing.Any], model: str) -> dict[str, typing.Any]",
+     "environment": "method (self, model: str, environment: str) -> dict[str, Any] | None",
+     "log": "method (self, body: dict[str, typing.Any]) -> None",
+     "lookup": "method (self, model: str, version: int) -> scmle.deploy.release_state.status.State",
+     "move": "method (self, entry: dict[str, typing.Any], version: int, target: scmle.deploy.release_state.status.State, reason: str, current: scmle.deploy.release_state.status.State) -> None",
+     "read": "method (self) -> dict[str, typing.Any]",
+     "settle": "method (self, event: str, model: str, version: int, environment: str, plane: scmle.deploy.control.Platform, revision: str | None, image_digest: str, reasons: collections.abc.Sequence[str] = (), restored: bool | None = None) -> scmle.deploy.release_state.Outcome",
+     "states": "method (self, model: str) -> dict[int, scmle.deploy.release_state.status.State]",
+     "write": "method (self, state: dict[str, typing.Any]) -> None"
+    },
+    "signature": "(store: scmle.governance.registry.Registry, ledger: scmle.governance.deployment_ledger.Ledger | None = None, policy: scmle.deploy.control.Polling | None = None) -> None"
+   }
+  },
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.deploy.release_state.rollback": {
+  "all": null,
+  "classes": {
+   "Rollback": {
+    "bases": [
+     "Rollout"
+    ],
+    "methods": {
+     "rewind": "method (self, model: str, environment: str, current: dict[str, typing.Any], target: dict[str, typing.Any], signing_key: str | bytes | None) -> None",
+     "rollback": "method (self, model: str, environment: str, plane: scmle.deploy.control.Platform, signing_key: str | bytes | None = None) -> scmle.deploy.release_state.Outcome"
+    },
+    "signature": "(store: scmle.governance.registry.Registry, ledger: scmle.governance.deployment_ledger.Ledger | None = None, policy: scmle.deploy.control.Polling | None = None) -> None"
+   }
+  },
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.deploy.release_state.rollout": {
+  "all": null,
+  "classes": {
+   "Rollout": {
+    "bases": [
+     "Records"
+    ],
+    "methods": {
+     "present": "staticmethod (revision: str, image_digest: str) -> collections.abc.Callable[[scmle.deploy.observation.Observation], list[str]]",
+     "restore": "method (self, plane: scmle.deploy.control.Platform, previous: dict[str, Any] | None) -> bool | None",
+     "shift": "method (self, plane: scmle.deploy.control.Platform, revision: str, image_digest: str, steps: tuple[int, ...], health: collections.abc.Callable[[scmle.deploy.observation.Observation, int], list[str]] | None, previous: collections.abc.Mapping[str, Any] | None) -> None"
+    },
+    "signature": "(store: scmle.governance.registry.Registry, ledger: scmle.governance.deployment_ledger.Ledger | None = None, policy: scmle.deploy.control.Polling | None = None) -> None"
+   }
+  },
+  "constants": {},
+  "functions": {}
+ },
+ "scmle.deploy.release_state.status": {
+  "all": null,
+  "classes": {
+   "DisagreementError": {
+    "bases": [
+     "ScmleError"
+    ],
+    "methods": {},
+    "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+   },
+   "Reconciliation": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "model",
+     "environment",
+     "findings"
+    ],
+    "methods": {
+     "consistent": "property",
+     "to_dict": "method (self) -> dict[str, typing.Any]"
+    },
+    "signature": "(model: str, environment: str, findings: tuple[scmle.deploy.release_state.Finding, ...]) -> None"
+   },
+   "State": {
+    "bases": [
+     "StrEnum"
+    ],
+    "members": {
+     "APPROVED": "'approved'",
+     "CANDIDATE": "'candidate'",
+     "CHALLENGER": "'challenger'",
+     "PRODUCTION": "'production'",
+     "RETIRED": "'retired'"
+    },
+    "methods": {},
+    "signature": "(*values)"
+   }
+  },
+  "constants": {
+   "FULL_ROLLOUT": 100,
+   "MANUAL": [
+    {
+     "enum": "State",
+     "value": "challenger"
+    },
+    {
+     "enum": "State",
+     "value": "retired"
+    }
+   ],
+   "PRODUCTION_ENVIRONMENT": "production",
+   "STATE_FILE": "release_state.json",
+   "STATE_FORMAT": 1
+  },
+  "functions": {
+   "halt": "(percent: int, reasons: collections.abc.Sequence[str]) -> NoReturn",
+   "predecessor": "(previous: collections.abc.Mapping[str, Any] | None) -> collections.abc.Mapping[str, typing.Any]"
+  }
+ },
+ "scmle.deploy.verify": {
+  "all": null,
+  "classes": {
+   "Verified": {
+    "bases": [
+     "object"
+    ],
+    "fields": [
+     "digest",
+     "signed",
+     "verified",
+     "trusted",
+     "production"
+    ],
+    "methods": {},
+    "signature": "(digest: str, signed: bool, verified: bool, trusted: bool, production: bool) -> None"
+   }
+  },
+  "constants": {
+   "ALLOW_PUBLISHED_KEY": "SCMLE_ALLOW_PUBLISHED_KEY",
+   "ENVIRONMENT": "SCMLE_ENV",
+   "PUBLISHED_KEYS": [
+    "scmle-local-demo-signing-key-published-fixture"
+   ],
+   "SIGNING_KEY": "SCMLE_SIGNING_KEY",
+   "TRUSTED": "SCMLE_TRUSTED"
+  },
+  "functions": {
+   "audit": "(model_directory: pathlib.Path) -> None",
+   "inspect": "(folder: str | pathlib.Path, environ: collections.abc.Mapping[str, str]) -> scmle.deploy.verify.Verified",
+   "refuse": "(key: str | None, production: bool, allowed: bool = False) -> None"
+  }
+ }
+}

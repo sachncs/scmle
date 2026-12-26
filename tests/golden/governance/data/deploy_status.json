@@ -1,0 +1,27 @@
+{
+ "finding": {
+  "detail": "x",
+  "kind": "drift"
+ },
+ "halt": {
+  "message": "health stopped the rollout at 50%: slow; errors",
+  "raises": "UnconfirmedError"
+ },
+ "predecessor": [
+  {
+   "message": "a staged rollout needs a previous revision",
+   "raises": "ConfigError"
+  },
+  {
+   "revision": "r2",
+   "version": 2
+  }
+ ],
+ "states": [
+  "candidate",
+  "challenger",
+  "approved",
+  "production",
+  "retired"
+ ]
+}

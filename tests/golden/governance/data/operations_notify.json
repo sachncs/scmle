@@ -1,0 +1,109 @@
+{
+ "bad": [
+  {
+   "message": "kind must be one of ('pager', 'ticket')",
+   "raises": "InputError"
+  },
+  {
+   "message": "a signing secret is required",
+   "raises": "InputError"
+  },
+  {
+   "message": "a signing secret is required",
+   "raises": "InputError"
+  }
+ ],
+ "delivered": {
+  "attempts": 1,
+  "code": 202,
+  "delivered": true,
+  "idempotency": "36bb3bee41f94027001db6a975702fa7",
+  "kind": "pager",
+  "reason": "delivered"
+ },
+ "missing": [
+  {
+   "attempts": 0,
+   "code": null,
+   "delivered": false,
+   "idempotency": "",
+   "kind": "pager",
+   "reason": "no sender configured"
+  },
+  {
+   "attempts": 1,
+   "code": 200,
+   "delivered": true,
+   "idempotency": "4e9818b7e2de032d3bf32c6955cf32cd",
+   "kind": "ticket",
+   "reason": "delivered"
+  }
+ ],
+ "refused": {
+  "attempts": 1,
+  "code": 400,
+  "delivered": false,
+  "idempotency": "36bb3bee41f94027001db6a975702fa7",
+  "kind": "pager",
+  "reason": "HTTP 400"
+ },
+ "request": {
+  "body": {
+   "bytes": "{\"incident_id\":\"inc-1\",\"kind\":\"pager\",\"severity\":\"critical\",\"summary\":\"down\"}"
+  },
+  "headers": {
+   "Content-Type": "application/json",
+   "X-Scmle-Idempotency-Key": "36bb3bee41f94027001db6a975702fa7",
+   "X-Scmle-Signature": "sha256=741ae4333f5d32565bd8a2323d85f7e3caf9c45f828d12666e879d67a5b8582c",
+   "X-Scmle-Timestamp": "1000.000"
+  },
+  "url": "https://hooks.example.test/x"
+ },
+ "retried": {
+  "attempts": 3,
+  "code": 200,
+  "delivered": true,
+  "idempotency": "36bb3bee41f94027001db6a975702fa7",
+  "kind": "pager",
+  "reason": "delivered"
+ },
+ "retrywaits": [
+  0.5,
+  1.0
+ ],
+ "routed": [
+  {
+   "attempts": 1,
+   "code": 200,
+   "delivered": true,
+   "idempotency": "36bb3bee41f94027001db6a975702fa7",
+   "kind": "pager",
+   "reason": "delivered"
+  },
+  {
+   "attempts": 1,
+   "code": 200,
+   "delivered": true,
+   "idempotency": "4e9818b7e2de032d3bf32c6955cf32cd",
+   "kind": "ticket",
+   "reason": "delivered"
+  }
+ ],
+ "sign": "sha256=d5690a3867c04543c5fb93338af07f30d5928ffe44304be02fb636f6b46b42c9",
+ "verify": [
+  true,
+  false,
+  false,
+  false
+ ],
+ "warning": [
+  {
+   "attempts": 1,
+   "code": 200,
+   "delivered": true,
+   "idempotency": "c0245eb58c6982b5d743a4b205eead82",
+   "kind": "ticket",
+   "reason": "delivered"
+  }
+ ]
+}

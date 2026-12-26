@@ -1,0 +1,14 @@
+{
+ "canonize": {
+  "bytes": "{\"a\":\"\\u00e9\",\"b\":[1,2]}"
+ },
+ "harden": null,
+ "nonsecret": [
+  null,
+  {
+   "message": "config DB_PASSWORD looks like a secret: declare it in `secrets` as a reference",
+   "raises": "ConfigError"
+  },
+  null
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "bound": {
+  "algorithm": "hmac-sha256",
+  "signature": "9658e59303d7450cd1397ab1ff51e23db24d5c0857f744125c4c2272545a8468",
+  "statement": {
+   "_type": "https://in-toto.io/Statement/v1",
+   "predicate": {
+    "base_image": {
+     "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "image": "python:3.12"
+    },
+    "provenance_sha256": "6fefbc52a72555e48c2ee512c9c4ca17febaa194ad05879dd5213f63e16f0837"
+   },
+   "predicateType": "https://scmle.dev/attestation/image-binding/v1",
+   "subject": [
+    {
+     "digest": {
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+     },
+     "name": "image"
+    }
+   ]
+  }
+ },
+ "clean": [],
+ "dirty": [
+  "Dockerfile is missing",
+  "serve.py was modified"
+ ],
+ "missing": {
+  "message": "cannot read none.json",
+  "raises": "ArtifactError"
+ },
+ "stamped": {
+  "algorithm": "hmac-sha256",
+  "signature": "71da20fe196d6bdc68975d07f9bd692c925a77fcda14222a439855557c727760",
+  "statement": {
+   "_type": "https://in-toto.io/Statement/v1",
+   "predicate": {
+    "base_image": "python@x",
+    "builder": "builder-1",
+    "materials": [
+     {
+      "digest": {
+       "sha256": "6cc765a2df4fb471f8231b910f727ea3fb5a10da528e9be49afeebd772126a70"
+      },
+      "name": "Dockerfile"
+     },
+     {
+      "digest": {
+       "sha256": "5b7f8da1108bbe6a4d02401edbcf31932c5ae1cd2bc6f437ff60c89a990d3e50"
+      },
+      "name": "serve.py"
+     },
+     {
+      "digest": {
+       "sha256": "ee9fbdae5c229e2efe93d9f755684b99588547bed2fd9c09f6a53bc8c9a7b73c"
+      },
+      "name": "requirements.txt"
+     }
+    ]
+   },
+   "predicateType": "https://scmle.dev/attestation/service-provenance/v1",
+   "subject": [
+    {
+     "digest": {
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+     },
+     "name": "model"
+    }
+   ]
+  }
+ },
+ "verified": true
+}

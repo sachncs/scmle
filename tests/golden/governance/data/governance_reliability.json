@@ -1,0 +1,137 @@
+{
+ "files": [
+  "fault-run-001-partial_write-artifact_integrity.bin",
+  "fault-run-001-partial_write-atomicity_check.bin",
+  "fault-run-001-partial_write-write_interruption.bin"
+ ],
+ "partial": {
+  "class": "Plan",
+  "fields": {
+   "blocking": true,
+   "evidence": [
+    {
+     "class": "Evidence",
+     "fields": {
+      "digests": {
+       "artifact": "6fcb604b9dc16afabd30a5023cec95ef7e23dd3cdaf9653f343b46018c95c694"
+      },
+      "execution": "fault-run-001",
+      "kind": "write_interruption",
+      "observation": "safe outcome observed",
+      "outcome": {
+       "enum": "Outcome",
+       "value": "safe_outcome_observed"
+      },
+      "recorded": "2026-10-20T10:00:00+00:00",
+      "reviewer": "reliability-reviewer",
+      "uri": "file://<tmp>/fault-run-001-partial_write-write_interruption.bin"
+     }
+    }
+   ],
+   "outcome": {
+    "enum": "Expectation",
+    "value": "preserve_durable_artifact"
+   },
+   "recoverability": {
+    "enum": "Recoverability",
+    "value": "automatic"
+   },
+   "requirements": [
+    "write_interruption",
+    "atomicity_check",
+    "artifact_integrity"
+   ],
+   "scenario": {
+    "enum": "Contingency",
+    "value": "partial_write"
+   },
+   "verification": {
+    "enum": "Verification",
+    "value": "inconclusive"
+   }
+  }
+ },
+ "plan": {
+  "class": "Plan",
+  "fields": {
+   "blocking": true,
+   "evidence": [
+    {
+     "class": "Evidence",
+     "fields": {
+      "digests": {
+       "artifact": "6fcb604b9dc16afabd30a5023cec95ef7e23dd3cdaf9653f343b46018c95c694"
+      },
+      "execution": "fault-run-001",
+      "kind": "write_interruption",
+      "observation": "safe outcome observed",
+      "outcome": {
+       "enum": "Outcome",
+       "value": "safe_outcome_observed"
+      },
+      "recorded": "2026-10-20T10:00:00+00:00",
+      "reviewer": "reliability-reviewer",
+      "uri": "file://<tmp>/fault-run-001-partial_write-write_interruption.bin"
+     }
+    },
+    {
+     "class": "Evidence",
+     "fields": {
+      "digests": {
+       "artifact": "b737c6065cec267849cf291ba3be29d732b43680f87996a4d6f591ac86bc4161"
+      },
+      "execution": "fault-run-001",
+      "kind": "atomicity_check",
+      "observation": "safe outcome observed",
+      "outcome": {
+       "enum": "Outcome",
+       "value": "safe_outcome_observed"
+      },
+      "recorded": "2026-10-20T10:00:00+00:00",
+      "reviewer": "reliability-reviewer",
+      "uri": "file://<tmp>/fault-run-001-partial_write-atomicity_check.bin"
+     }
+    },
+    {
+     "class": "Evidence",
+     "fields": {
+      "digests": {
+       "artifact": "85d0828e6d4210a5cab7926e6aa4a548e498d421713a4ede61442c3ef1df91c7"
+      },
+      "execution": "fault-run-001",
+      "kind": "artifact_integrity",
+      "observation": "safe outcome observed",
+      "outcome": {
+       "enum": "Outcome",
+       "value": "safe_outcome_observed"
+      },
+      "recorded": "2026-10-20T10:00:00+00:00",
+      "reviewer": "reliability-reviewer",
+      "uri": "file://<tmp>/fault-run-001-partial_write-artifact_integrity.bin"
+     }
+    }
+   ],
+   "outcome": {
+    "enum": "Expectation",
+    "value": "preserve_durable_artifact"
+   },
+   "recoverability": {
+    "enum": "Recoverability",
+    "value": "automatic"
+   },
+   "requirements": [
+    "write_interruption",
+    "atomicity_check",
+    "artifact_integrity"
+   ],
+   "scenario": {
+    "enum": "Contingency",
+    "value": "partial_write"
+   },
+   "verification": {
+    "enum": "Verification",
+    "value": "passed"
+   }
+  }
+ }
+}

@@ -1,0 +1,110 @@
+{
+ "called": [
+  1
+ ],
+ "calls": [],
+ "decision": {
+  "action": "recommend",
+  "challenger": null,
+  "escalation": "esc-43",
+  "reasons": [
+   "windowed loss 0.400 is above 0.200 over 200 outcomes",
+   "the loop's L1 alarm fired"
+  ],
+  "retrain": false,
+  "withheld": null
+ },
+ "found": null,
+ "history": [
+  {
+   "at": 1000.0,
+   "facts": {
+    "action": "recommend",
+    "batch": 40,
+    "challenger": null,
+    "escalation": "esc-43",
+    "reasons": [
+     "windowed loss 0.400 is above 0.200 over 200 outcomes",
+     "the loop's L1 alarm fired"
+    ],
+    "retrain": false,
+    "withheld": null
+   },
+   "hash": "57a6af38c97aac5f79237d428cadc7b0c7598143a931a1f904b21fb8c50e8e2b",
+   "kind": "retrain_decision",
+   "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+   "seq": 0
+  },
+  {
+   "at": 1000.0,
+   "facts": {
+    "challenger": "c1",
+    "reasons": [
+     "the loop has no promotion proposal for 'c1'"
+    ]
+   },
+   "hash": "de4a174f06ec3d52ea50acaad718019405aae1cb10629b2cfc090c22ede89ca8",
+   "kind": "replacement_refused",
+   "prev": "57a6af38c97aac5f79237d428cadc7b0c7598143a931a1f904b21fb8c50e8e2b",
+   "seq": 1
+  }
+ ],
+ "kinds": [
+  "open",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "alarm",
+  "escalation",
+  "observe_summary",
+  "observe_summary",
+  "observe_summary",
+  "escalation",
+  "attestation",
+  "retrain",
+  "challenger_result"
+ ],
+ "nominations": [],
+ "refused": {
+  "done": false,
+  "outcome": null,
+  "reasons": [
+   "the loop has no promotion proposal for 'c1'"
+  ]
+ },
+ "trained": "challenger-1"
+}

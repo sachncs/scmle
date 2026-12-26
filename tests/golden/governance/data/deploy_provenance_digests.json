@@ -1,0 +1,10 @@
+{
+ "absent": {
+  "message": "cannot read the bundle manifest at <tmp>/no/model_manifest.json",
+  "raises": "ArtifactError"
+ },
+ "checksum": "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+ "digest": "sha256:c75ceafe38d1b575d13beb309829a96f087d2dc50dc10da5e6320d4261c87967",
+ "fingerprint": "sha256:9a129038d9a00aed0cf6a7ea059ca50a813449061ab87848cf1a13eafdf33b2c",
+ "identify": "sha256:c75ceafe38d1b575d13beb309829a96f087d2dc50dc10da5e6320d4261c87967"
+}

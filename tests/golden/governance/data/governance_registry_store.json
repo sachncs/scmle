@@ -1,0 +1,154 @@
+{
+ "aliases": {
+  "champion": 1,
+  "shadow": 2
+ },
+ "content": "b1359a543949ee4819a704ef623004e0ec18fab996617a6db74f640b69b349cf",
+ "first": {
+  "class": "Release",
+  "fields": {
+   "config": {},
+   "content_id": "b1359a543949ee4819a704ef623004e0ec18fab996617a6db74f640b69b349cf",
+   "metrics": {
+    "auc": 0.8
+   },
+   "model": "churn",
+   "path": "churn/v1",
+   "registered_at": "<masked>",
+   "run_id": "r1",
+   "signed": true,
+   "version": 1
+  }
+ },
+ "index": {
+  "models": {
+   "churn": {
+    "aliases": {
+     "champion": 1,
+     "shadow": 2
+    },
+    "versions": {
+     "1": {
+      "config": {},
+      "content_id": "b1359a543949ee4819a704ef623004e0ec18fab996617a6db74f640b69b349cf",
+      "metrics": {
+       "auc": 0.8
+      },
+      "model": "churn",
+      "path": "churn/v1",
+      "registered_at": "<masked>",
+      "run_id": "r1",
+      "signed": true,
+      "version": 1
+     },
+     "2": {
+      "config": {},
+      "content_id": "c52747804789e256e8423f976810171ce1e8984906eb95ccd1b35bbf1e632c2f",
+      "metrics": {},
+      "model": "churn",
+      "path": "churn/v2",
+      "registered_at": "<masked>",
+      "run_id": "r2",
+      "signed": true,
+      "version": 2
+     }
+    }
+   }
+  }
+ },
+ "resolve": [
+  {
+   "class": "Release",
+   "fields": {
+    "config": {},
+    "content_id": "b1359a543949ee4819a704ef623004e0ec18fab996617a6db74f640b69b349cf",
+    "metrics": {
+     "auc": 0.8
+    },
+    "model": "churn",
+    "path": "churn/v1",
+    "registered_at": "<masked>",
+    "run_id": "r1",
+    "signed": true,
+    "version": 1
+   }
+  },
+  {
+   "class": "Release",
+   "fields": {
+    "config": {},
+    "content_id": "c52747804789e256e8423f976810171ce1e8984906eb95ccd1b35bbf1e632c2f",
+    "metrics": {},
+    "model": "churn",
+    "path": "churn/v2",
+    "registered_at": "<masked>",
+    "run_id": "r2",
+    "signed": true,
+    "version": 2
+   }
+  },
+  {
+   "message": "churn has no alias 'nope'",
+   "raises": "ArtifactError"
+  },
+  {
+   "message": "churn v9 is not registered",
+   "raises": "ArtifactError"
+  }
+ ],
+ "same": true,
+ "second": {
+  "class": "Release",
+  "fields": {
+   "config": {},
+   "content_id": "c52747804789e256e8423f976810171ce1e8984906eb95ccd1b35bbf1e632c2f",
+   "metrics": {},
+   "model": "churn",
+   "path": "churn/v2",
+   "registered_at": "<masked>",
+   "run_id": "r2",
+   "signed": true,
+   "version": 2
+  }
+ },
+ "unapproved": {
+  "message": "champion promotion requires independent approval",
+  "raises": "ArtifactError"
+ },
+ "unknown": {
+  "message": "unknown model 'other'",
+  "raises": "ArtifactError"
+ },
+ "versions": [
+  {
+   "class": "Release",
+   "fields": {
+    "config": {},
+    "content_id": "b1359a543949ee4819a704ef623004e0ec18fab996617a6db74f640b69b349cf",
+    "metrics": {
+     "auc": 0.8
+    },
+    "model": "churn",
+    "path": "churn/v1",
+    "registered_at": "<masked>",
+    "run_id": "r1",
+    "signed": true,
+    "version": 1
+   }
+  },
+  {
+   "class": "Release",
+   "fields": {
+    "config": {},
+    "content_id": "c52747804789e256e8423f976810171ce1e8984906eb95ccd1b35bbf1e632c2f",
+    "metrics": {},
+    "model": "churn",
+    "path": "churn/v2",
+    "registered_at": "<masked>",
+    "run_id": "r2",
+    "signed": true,
+    "version": 2
+   }
+  }
+ ]
+}

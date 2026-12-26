@@ -1,0 +1,146 @@
+{
+ "again": {
+  "done": false,
+  "reasons": [
+   "there is no previous known-good revision"
+  ],
+  "restored": null,
+  "revision": null,
+  "version": null
+ },
+ "aliases": {
+  "champion": 1,
+  "previous": 2
+ },
+ "approvals": [
+  null,
+  null,
+  null
+ ],
+ "events": [
+  {
+   "body": {
+    "alpha_promo": "1/20",
+    "charter_hash": "cccccccc",
+    "ledger_version": 1,
+    "policy": {},
+    "policy_hash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "system_keys": []
+   },
+   "kind": "open"
+  },
+  {
+   "body": {
+    "environment": "production",
+    "event": "promoted",
+    "image_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "model": "churn",
+    "provider": "memory",
+    "reasons": [],
+    "restored": null,
+    "revision": "serve-2",
+    "version": 1
+   },
+   "kind": "deployment"
+  },
+  {
+   "body": {
+    "environment": "production",
+    "event": "promoted",
+    "image_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "model": "churn",
+    "provider": "memory",
+    "reasons": [],
+    "restored": null,
+    "revision": "serve-3",
+    "version": 2
+   },
+   "kind": "deployment"
+  },
+  {
+   "body": {
+    "environment": "staging",
+    "event": "promoted",
+    "image_digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+    "model": "churn",
+    "provider": "memory",
+    "reasons": [],
+    "restored": null,
+    "revision": "serve-4",
+    "version": 3
+   },
+   "kind": "deployment"
+  },
+  {
+   "body": {
+    "environment": "production",
+    "event": "rolled_back",
+    "image_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "model": "churn",
+    "provider": "memory",
+    "reasons": [],
+    "restored": null,
+    "revision": "serve-2",
+    "version": 1
+   },
+   "kind": "deployment"
+  }
+ ],
+ "production": {
+  "confirmed_at": "<masked>",
+  "image_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "known_good": [],
+  "revision": "serve-2",
+  "version": 1
+ },
+ "reconciled": {
+  "consistent": true,
+  "environment": "staging",
+  "findings": [],
+  "model": "churn"
+ },
+ "rolled": {
+  "done": true,
+  "reasons": [],
+  "restored": null,
+  "revision": "serve-2",
+  "version": 1
+ },
+ "states": {
+  "1": {
+   "enum": "State",
+   "value": "production"
+  },
+  "2": {
+   "enum": "State",
+   "value": "retired"
+  },
+  "3": {
+   "enum": "State",
+   "value": "approved"
+  }
+ },
+ "steps": {
+  "first": {
+   "done": true,
+   "reasons": [],
+   "restored": null,
+   "revision": "serve-2",
+   "version": 1
+  },
+  "second": {
+   "done": true,
+   "reasons": [],
+   "restored": null,
+   "revision": "serve-3",
+   "version": 2
+  },
+  "staging": {
+   "done": true,
+   "reasons": [],
+   "restored": null,
+   "revision": "serve-4",
+   "version": 3
+  }
+ }
+}

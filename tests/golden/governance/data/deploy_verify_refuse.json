@@ -1,0 +1,11 @@
+[
+ null,
+ null,
+ null,
+ {
+  "message": "the signing key is the published demo fixture; configure a managed key with $SCMLE_SIGNING_KEY or $SCMLE_SIGNING_KEY_FILE",
+  "raises": "ArtifactError"
+ },
+ null,
+ null
+]

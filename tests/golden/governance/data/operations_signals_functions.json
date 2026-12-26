@@ -1,0 +1,149 @@
+{
+ "convert": [],
+ "judge": [
+  {
+   "class": "Signal",
+   "fields": {
+    "category": {
+     "enum": "Category",
+     "value": "infrastructure"
+    },
+    "detail": {},
+    "direction": "max",
+    "name": "x",
+    "samples": 50,
+    "status": {
+     "enum": "Status",
+     "value": "breached"
+    },
+    "threshold": 0.1,
+    "value": 0.2
+   }
+  },
+  {
+   "class": "Signal",
+   "fields": {
+    "category": {
+     "enum": "Category",
+     "value": "infrastructure"
+    },
+    "detail": {},
+    "direction": "min",
+    "name": "y",
+    "samples": 50,
+    "status": {
+     "enum": "Status",
+     "value": "breached"
+    },
+    "threshold": 0.99,
+    "value": 0.95
+   }
+  },
+  {
+   "class": "Signal",
+   "fields": {
+    "category": {
+     "enum": "Category",
+     "value": "data_quality"
+    },
+    "detail": {
+     "note": "few"
+    },
+    "direction": "max",
+    "name": "z",
+    "samples": 5,
+    "status": {
+     "enum": "Status",
+     "value": "insufficient_data"
+    },
+    "threshold": 0.1,
+    "value": null
+   }
+  }
+ ],
+ "measure": [
+  {
+   "age": 0.11,
+   "balance": 0.0,
+   "plan": 0.0
+  },
+  {
+   "age": 0.0115630387662,
+   "balance": 0.0,
+   "plan": 0.855995108755
+  },
+  {
+   "age": 0.0,
+   "balance": 0.0,
+   "plan": 0.12
+  }
+ ],
+ "misses": [
+  [
+   0.0,
+   1.0,
+   0.0
+  ],
+  {
+   "message": "predictions and labels must align",
+   "raises": "InputError"
+  }
+ ],
+ "quality": [
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": [
+     "age"
+    ]
+   },
+   "direction": "max",
+   "name": "feature_missing_increase",
+   "samples": 200,
+   "status": "breached",
+   "threshold": 0.05,
+   "value": 0.11
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "features": []
+   },
+   "direction": "max",
+   "name": "unseen_category_rate",
+   "samples": 200,
+   "status": "ok",
+   "threshold": 0.2,
+   "value": 0.12
+  },
+  {
+   "category": "data_quality",
+   "detail": {
+    "worst": [
+     [
+      "plan",
+      0.856
+     ],
+     [
+      "age",
+      0.0116
+     ],
+     [
+      "balance",
+      0.0
+     ]
+    ]
+   },
+   "direction": "max",
+   "name": "feature_psi_max",
+   "samples": 200,
+   "status": "breached",
+   "threshold": 0.25,
+   "value": 0.855995108755
+  }
+ ],
+ "window": {
+  "message": "sample_rate must be in (0, 1]",
+  "raises": "InputError"
+ }
+}

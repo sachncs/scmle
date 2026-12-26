@@ -1,0 +1,258 @@
+{
+ "acted": {
+  "body": {
+   "action": "incident_acknowledged",
+   "actor": "op",
+   "at": "<masked>",
+   "event": "admin",
+   "incident_id": "inc-762cb80e905b",
+   "note": "seen",
+   "outcome": "allowed"
+  },
+  "hash": "<masked>",
+  "kind": "audit",
+  "prev": "<masked>",
+  "seq": 2
+ },
+ "after": [],
+ "badaction": {
+  "message": "unknown operator action",
+  "raises": "InputError"
+ },
+ "breach": {
+  "classification": {
+   "breached": [
+    "availability"
+   ],
+   "categories": [
+    "infrastructure"
+   ],
+   "caveats": [],
+   "response": "check the runtime and its dependencies; restart or roll back the release",
+   "severity": "critical",
+   "unobserved": [],
+   "verdict": "infrastructure"
+  },
+  "deliveries": [
+   {
+    "attempts": 1,
+    "code": 200,
+    "delivered": true,
+    "idempotency": "91f3cb4d1bce589930eefa7320a102c5",
+    "kind": "pager",
+    "reason": "delivered"
+   },
+   {
+    "attempts": 1,
+    "code": 200,
+    "delivered": true,
+    "idempotency": "3279e56fe2aa5c7293492f8285f64b08",
+    "kind": "ticket",
+    "reason": "delivered"
+   }
+  ],
+  "digests": {
+   "telemetry": "82cbdcc59236ba866294e583249af6ddae253ec49efa296027d5facc3b0e5219"
+  },
+  "head": "<masked>",
+  "incident": "inc-762cb80e905b"
+ },
+ "expired": 2,
+ "quiet": {
+  "classification": {
+   "breached": [],
+   "categories": [],
+   "caveats": [],
+   "response": "no action",
+   "severity": "info",
+   "unobserved": [],
+   "verdict": "none"
+  },
+  "deliveries": [],
+  "digests": {
+   "telemetry": "0471e0795729a04fa42f628f56591c094e9a1415407aa51044e07018033ac2e8"
+  },
+  "head": "<masked>",
+  "incident": null
+ },
+ "retained": [
+  {
+   "artifact_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "at": "<masked>",
+   "model_version": "v1",
+   "signals": [
+    {
+     "category": "infrastructure",
+     "detail": {},
+     "direction": "max",
+     "name": "server_error_rate",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.05,
+     "value": 0.025
+    },
+    {
+     "category": "infrastructure",
+     "detail": {},
+     "direction": "min",
+     "name": "availability",
+     "samples": 100,
+     "status": "breached",
+     "threshold": 0.99,
+     "value": 1.98
+    },
+    {
+     "category": "infrastructure",
+     "detail": {},
+     "direction": "max",
+     "name": "latency_p95_seconds",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 1.0,
+     "value": 0.5
+    },
+    {
+     "category": "data_quality",
+     "detail": {},
+     "direction": "max",
+     "name": "invalid_request_rate",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.05,
+     "value": 0.025
+    },
+    {
+     "category": "data_quality",
+     "detail": {},
+     "direction": "max",
+     "name": "feature_missing_increase",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.05,
+     "value": 0.025
+    },
+    {
+     "category": "data_quality",
+     "detail": {},
+     "direction": "max",
+     "name": "unseen_category_rate",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.2,
+     "value": 0.1
+    },
+    {
+     "category": "data_quality",
+     "detail": {},
+     "direction": "max",
+     "name": "feature_psi_max",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.25,
+     "value": 0.125
+    },
+    {
+     "category": "model_performance",
+     "detail": {},
+     "direction": "max",
+     "name": "windowed_loss",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.15,
+     "value": 0.075
+    }
+   ]
+  },
+  {
+   "artifact_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "at": "<masked>",
+   "model_version": "v1",
+   "signals": [
+    {
+     "category": "infrastructure",
+     "detail": {},
+     "direction": "max",
+     "name": "server_error_rate",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.05,
+     "value": 0.025
+    },
+    {
+     "category": "infrastructure",
+     "detail": {},
+     "direction": "min",
+     "name": "availability",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.99,
+     "value": 0.495
+    },
+    {
+     "category": "infrastructure",
+     "detail": {},
+     "direction": "max",
+     "name": "latency_p95_seconds",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 1.0,
+     "value": 0.5
+    },
+    {
+     "category": "data_quality",
+     "detail": {},
+     "direction": "max",
+     "name": "invalid_request_rate",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.05,
+     "value": 0.025
+    },
+    {
+     "category": "data_quality",
+     "detail": {},
+     "direction": "max",
+     "name": "feature_missing_increase",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.05,
+     "value": 0.025
+    },
+    {
+     "category": "data_quality",
+     "detail": {},
+     "direction": "max",
+     "name": "unseen_category_rate",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.2,
+     "value": 0.1
+    },
+    {
+     "category": "data_quality",
+     "detail": {},
+     "direction": "max",
+     "name": "feature_psi_max",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.25,
+     "value": 0.125
+    },
+    {
+     "category": "model_performance",
+     "detail": {},
+     "direction": "max",
+     "name": "windowed_loss",
+     "samples": 100,
+     "status": "ok",
+     "threshold": 0.15,
+     "value": 0.075
+    }
+   ]
+  }
+ ],
+ "unknown": {
+  "message": "inc-x was not opened here",
+  "raises": "InputError"
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "good": {
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+   "base_image": {
+    "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "image": "python:3.12"
+   },
+   "provenance_sha256": "6fefbc52a72555e48c2ee512c9c4ca17febaa194ad05879dd5213f63e16f0837"
+  },
+  "predicateType": "https://scmle.dev/attestation/image-binding/v1",
+  "subject": [
+   {
+    "digest": {
+     "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "name": "image"
+   }
+  ]
+ },
+ "key": {
+  "message": "attestation signature is invalid: the statement was modified or signed with a different key",
+  "raises": "ArtifactError"
+ },
+ "other": {
+  "message": "image attestation is for a different image digest",
+  "raises": "ArtifactError"
+ }
+}

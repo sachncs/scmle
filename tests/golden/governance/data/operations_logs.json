@@ -1,0 +1,54 @@
+{
+ "emitted": {
+  "api_token": "[redacted]",
+  "artifact_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "level": "info",
+  "message": "hello",
+  "model_version": "v1",
+  "password": "[redacted]",
+  "service": "serve",
+  "trace_id": "0123456789abcdef0123456789abcdef",
+  "ts": 1234.568,
+  "user": "u"
+ },
+ "extract": [
+  "0123456789abcdef0123456789abcdef",
+  null,
+  null,
+  null
+ ],
+ "header": "00-0123456789abcdef0123456789abcdef--01",
+ "level": {
+  "message": "level must be one of ('debug', 'info', 'warning', 'error', 'critical')",
+  "raises": "InputError"
+ },
+ "lines": [
+  "{\"api_token\": \"[redacted]\", \"artifact_digest\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"level\": \"info\", \"message\": \"hello\", \"model_version\": \"v1\", \"password\": \"[redacted]\", \"service\": \"serve\", \"trace_id\": \"0123456789abcdef0123456789abcdef\", \"ts\": 1234.568, \"user\": \"u\"}"
+ ],
+ "neither": {
+  "message": "give exactly one of path and sink",
+  "raises": "InputError"
+ },
+ "propagate": "0123456789abcdef0123456789abcdef",
+ "reserved": {
+  "message": "reserved field names: ['ts']",
+  "raises": "InputError"
+ },
+ "scrub": {
+  "nested": {
+   "ok": [
+    1,
+    {
+     "auth": 2
+    }
+   ],
+   "secret_key": "[redacted]"
+  },
+  "token": "[redacted]",
+  "url": "https://user:pass@host/x"
+ },
+ "short": {
+  "message": "trace_id must be 32 lowercase hex digits",
+  "raises": "InputError"
+ }
+}
