@@ -1,0 +1,113 @@
+{
+ "feed": "c7f33a14d19a0a23622c9062276be1a2b38d6f922b37a66de7c7abc662aa997b",
+ "fingerprint": "6b3ca12c4ad0b4ddece8f518a84cd867cc717270a9594310d304c155db68bbf6",
+ "identity": "src_f7aa62506f235ac60cbc7e95f8d57078e3fb360cb515d591b9718b5374d92e63",
+ "introspect": {
+  "columns": [
+   {
+    "name": "id",
+    "type_name": "unknown"
+   },
+   {
+    "name": "label",
+    "type_name": "unknown"
+   }
+  ]
+ },
+ "pages": [
+  {
+   "digest": null,
+   "more": true,
+   "offset": 2,
+   "rows": [
+    [
+     1,
+     "a"
+    ],
+    [
+     2,
+     "b"
+    ]
+   ],
+   "schema": {
+    "columns": [
+     {
+      "name": "id",
+      "type_name": "unknown"
+     },
+     {
+      "name": "label",
+      "type_name": "unknown"
+     }
+    ]
+   }
+  },
+  {
+   "digest": null,
+   "more": false,
+   "offset": 3,
+   "rows": [
+    [
+     3,
+     "c"
+    ]
+   ],
+   "schema": {
+    "columns": [
+     {
+      "name": "id",
+      "type_name": "unknown"
+     },
+     {
+      "name": "label",
+      "type_name": "unknown"
+     }
+    ]
+   }
+  }
+ ],
+ "readonly": {
+  "": {
+   "error": "ConnectorError",
+   "message": "query refused by the read-only allow-list: statement does not start with SELECT, WITH or VALUES"
+  },
+  "-- comment\nselect 1": null,
+  "DELETE FROM x": {
+   "error": "ConnectorError",
+   "message": "query refused by the read-only allow-list: statement does not start with SELECT, WITH or VALUES"
+  },
+  "INSERT INTO x VALUES (1)": {
+   "error": "ConnectorError",
+   "message": "query refused by the read-only allow-list: statement does not start with SELECT, WITH or VALUES"
+  },
+  "SELECT 1": null,
+  "SELECT 1; SELECT 2": {
+   "error": "ConnectorError",
+   "message": "query refused by the read-only allow-list: more than one statement"
+  },
+  "select 'drop table' from x": null,
+  "with t as (select 1) select * from t": null
+ },
+ "release": null,
+ "schema": {
+  "columns": [
+   {
+    "name": "id",
+    "type_name": "unknown"
+   },
+   {
+    "name": "label",
+    "type_name": "unknown"
+   }
+  ]
+ },
+ "scheme": {
+  "error": "SchemeError",
+  "message": "unsupported URI scheme 's3'; supported schemes: ('dbapi', 'sqlite')"
+ },
+ "snapshot": "6b3ca12c4ad0b4ddece8f518a84cd867cc717270a9594310d304c155db68bbf6",
+ "write": {
+  "error": "ConnectorError",
+  "message": "query refused by the read-only allow-list: statement does not start with SELECT, WITH or VALUES"
+ }
+}

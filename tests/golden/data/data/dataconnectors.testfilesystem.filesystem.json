@@ -1,0 +1,150 @@
+{
+ "badlimit": {
+  "error": "InputError",
+  "message": "limit must be positive"
+ },
+ "changed": {
+  "error": "ConnectorError",
+  "message": "local file content changed since the checkpoint was created"
+ },
+ "checksum": "28b299da443c8f28db4b70ba9bb32a4dc3752b744787eeffc214fcdb9b70c706",
+ "checksumsmall": "28b299da443c8f28db4b70ba9bb32a4dc3752b744787eeffc214fcdb9b70c706",
+ "crossed": {
+  "error": "CheckpointError",
+  "message": "checkpoint belongs to a different source"
+ },
+ "digest": "28b299da443c8f28db4b70ba9bb32a4dc3752b744787eeffc214fcdb9b70c706",
+ "missing": {
+  "error": "RetryError",
+  "message": "schema failed after 3 attempt(s): dataset not found: <tmp>/none.csv"
+ },
+ "pages": [
+  {
+   "digest": "28b299da443c8f28db4b70ba9bb32a4dc3752b744787eeffc214fcdb9b70c706",
+   "more": true,
+   "offset": 2,
+   "rows": [
+    [
+     1,
+     "a"
+    ],
+    [
+     2,
+     "b"
+    ]
+   ],
+   "schema": {
+    "columns": [
+     {
+      "name": "id",
+      "type_name": "int64"
+     },
+     {
+      "name": "label",
+      "type_name": "str"
+     }
+    ]
+   }
+  },
+  {
+   "digest": "28b299da443c8f28db4b70ba9bb32a4dc3752b744787eeffc214fcdb9b70c706",
+   "more": false,
+   "offset": 4,
+   "rows": [
+    [
+     3,
+     "c"
+    ],
+    [
+     4,
+     "d"
+    ]
+   ],
+   "schema": {
+    "columns": [
+     {
+      "name": "id",
+      "type_name": "int64"
+     },
+     {
+      "name": "label",
+      "type_name": "str"
+     }
+    ]
+   }
+  }
+ ],
+ "parquet": [
+  {
+   "digest": "d040462261159b4d1ec81b0118d97c157eb035fc1af60ecf8a52ff08e0113ce4",
+   "more": true,
+   "offset": 3,
+   "rows": [
+    [
+     1,
+     "a"
+    ],
+    [
+     2,
+     "b"
+    ],
+    [
+     3,
+     "c"
+    ]
+   ],
+   "schema": {
+    "columns": [
+     {
+      "name": "id",
+      "type_name": "int64"
+     },
+     {
+      "name": "label",
+      "type_name": "str"
+     }
+    ]
+   }
+  },
+  {
+   "digest": "d040462261159b4d1ec81b0118d97c157eb035fc1af60ecf8a52ff08e0113ce4",
+   "more": false,
+   "offset": 4,
+   "rows": [
+    [
+     4,
+     "d"
+    ]
+   ],
+   "schema": {
+    "columns": [
+     {
+      "name": "id",
+      "type_name": "int64"
+     },
+     {
+      "name": "label",
+      "type_name": "str"
+     }
+    ]
+   }
+  }
+ ],
+ "remote": {
+  "error": "SchemeError",
+  "message": "unsupported URI scheme 's3'; supported schemes: ('', 'file')"
+ },
+ "sameidentity": true,
+ "schema": {
+  "columns": [
+   {
+    "name": "id",
+    "type_name": "int64"
+   },
+   {
+    "name": "label",
+    "type_name": "str"
+   }
+  ]
+ }
+}

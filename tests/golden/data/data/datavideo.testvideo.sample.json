@@ -1,0 +1,242 @@
+{
+ "badclip": [
+  {
+   "class": "Sample",
+   "fields": {
+    "encoded": {
+     "bytes": 7,
+     "sha256": "8d3cbc15ebd044e03bbfa02a73b498b63bf01a2c7c85d110bb7471d37e765009"
+    },
+    "file_hash": "8d3cbc15ebd044e03bbfa02a73b498b63bf01a2c7c85d110bb7471d37e765009",
+    "group": null,
+    "label": null,
+    "metadata": {
+     "class": "Metadata",
+     "fields": {
+      "audio_duration_seconds": null,
+      "codec": "h264",
+      "format": "mp4",
+      "frames": 10,
+      "height": 2,
+      "offset": null,
+      "rate": 5.0,
+      "tolerance": null,
+      "tracks": 0,
+      "width": 4
+     }
+    },
+    "size": 7,
+    "source": "mem://e",
+    "time": null
+   }
+  },
+  {
+   "error": "VideoError",
+   "message": "video payload exceeds the configured byte limit"
+  }
+ ],
+ "badmeta": [
+  {
+   "error": "InputError",
+   "message": "format and codec must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "format and codec must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "video dimensions must be positive"
+  },
+  {
+   "error": "InputError",
+   "message": "video frame timing must be positive"
+  },
+  {
+   "error": "InputError",
+   "message": "video frame timing must be positive"
+  },
+  {
+   "error": "InputError",
+   "message": "audio_tracks must not be negative"
+  },
+  {
+   "error": "InputError",
+   "message": "synchronization metadata requires at least one audio track"
+  },
+  {
+   "error": "InputError",
+   "message": "audio_duration_seconds must be positive"
+  }
+ ],
+ "clip": {
+  "class": "Sample",
+  "fields": {
+   "encoded": {
+    "bytes": 7,
+    "sha256": "9967789f3335faa47e9cfd76f2b797fc0a7b1b415e65219c57186d6d41d2996a"
+   },
+   "file_hash": "9967789f3335faa47e9cfd76f2b797fc0a7b1b415e65219c57186d6d41d2996a",
+   "group": "g",
+   "label": "x",
+   "metadata": {
+    "class": "Metadata",
+    "fields": {
+     "audio_duration_seconds": null,
+     "codec": "h264",
+     "format": "mp4",
+     "frames": 10,
+     "height": 2,
+     "offset": null,
+     "rate": 5.0,
+     "tolerance": null,
+     "tracks": 0,
+     "width": 4
+    }
+   },
+   "size": 7,
+   "source": "mem://a",
+   "time": "2020-01-01T00:00:00+00:00"
+  }
+ },
+ "identify": [
+  "memory://",
+  "mem://x",
+  "S3://Bucket/v.mp4"
+ ],
+ "measure": [
+  {
+   "dtype": "float64",
+   "shape": [
+    2,
+    4,
+    3
+   ],
+   "values": [
+    [
+     [
+      30.0,
+      30.0,
+      30.0
+     ],
+     [
+      30.0,
+      30.0,
+      30.0
+     ],
+     [
+      30.0,
+      30.0,
+      30.0
+     ],
+     [
+      30.0,
+      30.0,
+      30.0
+     ]
+    ],
+    [
+     [
+      30.0,
+      30.0,
+      30.0
+     ],
+     [
+      30.0,
+      30.0,
+      30.0
+     ],
+     [
+      30.0,
+      30.0,
+      30.0
+     ],
+     [
+      30.0,
+      30.0,
+      30.0
+     ]
+    ]
+   ]
+  },
+  {
+   "error": "VideoError",
+   "message": "decoded video frame exceeds the configured pixel limit"
+  },
+  {
+   "dtype": "float64",
+   "shape": [
+    1,
+    1
+   ],
+   "values": [
+    [
+     0.0
+    ]
+   ]
+  },
+  {
+   "error": "VideoError",
+   "message": "video frame decoding failed"
+  }
+ ],
+ "profile": {
+  "class": "Profile",
+  "fields": {
+   "audio_duration_seconds": null,
+   "codec": "h264",
+   "duration": 2.0,
+   "format": "mp4",
+   "frames": 10,
+   "height": 2,
+   "offset": null,
+   "rate": 5.0,
+   "size": 7,
+   "source": "mem://a",
+   "synchrony": "not_applicable",
+   "time": null,
+   "tolerance": null,
+   "tracks": 0,
+   "width": 4
+  }
+ },
+ "seconds": 2.0,
+ "stride": [
+  [
+   0
+  ],
+  [
+   0,
+   1,
+   2
+  ],
+  [
+   0,
+   3,
+   6,
+   9
+  ]
+ ],
+ "synchrony": [
+  "not_applicable",
+  "unknown",
+  "within_tolerance",
+  "out_of_tolerance"
+ ],
+ "timestamp": [
+  "2020-01-01T00:00:00+00:00",
+  "2020-01-01T00:00:00+00:00",
+  {
+   "error": "TemporalError",
+   "message": "observation time must be timezone-aware"
+  },
+  {
+   "error": "TemporalError",
+   "message": "invalid observation time: 'bad'"
+  },
+  {
+   "error": "TemporalError",
+   "message": "observation time must be datetime or text"
+  }
+ ]
+}

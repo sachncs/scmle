@@ -1,0 +1,1060 @@
+{
+ "badkind": {
+  "error": "InputError",
+  "message": "kind must not be empty"
+ },
+ "canonize": "{\"blockers\":[\"source_acquisition_method_not_declared\",\"privacy_and_retention_not_assessed\",\"missingness_policy_not_declared\",\"duplicate_policy_not_declared\",\"custom\"],\"columns\":[{\"kind\":\"float64\",\"name\":\"x\"},{\"kind\":\"str\",\"name\":\"kind\"},{\"kind\":\"int64\",\"name\":\"y\"}],\"digests\":{\"content\":\"sha256:a9dda0c56781f906acd2404f138fa968d8be2a6336a4b3bb0c5259d45f7cd06f\"},\"duplicates\":{\"fraction\":0.4,\"method\":\"pandas.DataFrame.duplicated(keep=False)\",\"rows\":2,\"status\":\"observed\"},\"kind\":\"pandas_dataframe\",\"label\":{\"distinct\":2,\"distribution\":{\"0\":2,\"1\":3},\"field\":\"y\",\"missing\":0,\"observed\":5,\"status\":\"observed\"},\"limitations\":[\"curation_only_no_model_fit_or_performance_claim\",\"missing_values_are_reported_not_repaired\",\"duplicate_rows_are_reported_not_removed\",\"extra\"],\"missingness\":{\"fields\":{\"kind\":1,\"x\":1,\"y\":0},\"incomplete\":2,\"missing\":2,\"missing_fraction\":0.13333333333333333,\"status\":\"observed\",\"total\":15},\"samples\":5,\"schema_version\":3,\"shape\":[5,3],\"source\":{\"acquisition\":\"\",\"identity\":\"sha256:4d3738f9479dae5f4ca4a0a494716ff2208751810661f4386f8ba3c46bde1938\",\"owner\":\"team\",\"privacy\":\"\",\"uri\":\"s3://bucket/frame.csv\",\"version\":\"\"}}",
+ "contents": {
+  "blockers": [
+   "source_acquisition_method_not_declared",
+   "privacy_and_retention_not_assessed",
+   "missingness_policy_not_declared",
+   "duplicate_policy_not_declared",
+   "custom"
+  ],
+  "columns": [
+   {
+    "kind": "float64",
+    "name": "x"
+   },
+   {
+    "kind": "str",
+    "name": "kind"
+   },
+   {
+    "kind": "int64",
+    "name": "y"
+   }
+  ],
+  "digests": {
+   "content": "sha256:a9dda0c56781f906acd2404f138fa968d8be2a6336a4b3bb0c5259d45f7cd06f"
+  },
+  "duplicates": {
+   "fraction": 0.4,
+   "method": "pandas.DataFrame.duplicated(keep=False)",
+   "rows": 2,
+   "status": "observed"
+  },
+  "kind": "pandas_dataframe",
+  "label": {
+   "distinct": 2,
+   "distribution": {
+    "0": 2,
+    "1": 3
+   },
+   "field": "y",
+   "missing": 0,
+   "observed": 5,
+   "status": "observed"
+  },
+  "limitations": [
+   "curation_only_no_model_fit_or_performance_claim",
+   "missing_values_are_reported_not_repaired",
+   "duplicate_rows_are_reported_not_removed",
+   "extra"
+  ],
+  "missingness": {
+   "fields": {
+    "kind": 1,
+    "x": 1,
+    "y": 0
+   },
+   "incomplete": 2,
+   "missing": 2,
+   "missing_fraction": 0.133333333333,
+   "status": "observed",
+   "total": 15
+  },
+  "samples": 5,
+  "schema_version": 3,
+  "shape": [
+   5,
+   3
+  ],
+  "source": {
+   "acquisition": "",
+   "identity": "sha256:4d3738f9479dae5f4ca4a0a494716ff2208751810661f4386f8ba3c46bde1938",
+   "owner": "team",
+   "privacy": "",
+   "uri": "s3://bucket/frame.csv",
+   "version": ""
+  }
+ },
+ "dict": {
+  "blockers": [
+   "source_acquisition_method_not_declared",
+   "privacy_and_retention_not_assessed",
+   "missingness_policy_not_declared",
+   "duplicate_policy_not_declared",
+   "custom"
+  ],
+  "columns": [
+   {
+    "kind": "float64",
+    "name": "x"
+   },
+   {
+    "kind": "str",
+    "name": "kind"
+   },
+   {
+    "kind": "int64",
+    "name": "y"
+   }
+  ],
+  "digest": "sha256:6f06424e07b6628416ff0a65494649071dd0dfb6c0d4c64251ab75172844752e",
+  "digests": {
+   "content": "sha256:a9dda0c56781f906acd2404f138fa968d8be2a6336a4b3bb0c5259d45f7cd06f"
+  },
+  "duplicates": {
+   "fraction": 0.4,
+   "method": "pandas.DataFrame.duplicated(keep=False)",
+   "rows": 2,
+   "status": "observed"
+  },
+  "kind": "pandas_dataframe",
+  "label": {
+   "distinct": 2,
+   "distribution": {
+    "0": 2,
+    "1": 3
+   },
+   "field": "y",
+   "missing": 0,
+   "observed": 5,
+   "status": "observed"
+  },
+  "limitations": [
+   "curation_only_no_model_fit_or_performance_claim",
+   "missing_values_are_reported_not_repaired",
+   "duplicate_rows_are_reported_not_removed",
+   "extra"
+  ],
+  "missingness": {
+   "fields": {
+    "kind": 1,
+    "x": 1,
+    "y": 0
+   },
+   "incomplete": 2,
+   "missing": 2,
+   "missing_fraction": 0.133333333333,
+   "status": "observed",
+   "total": 15
+  },
+  "samples": 5,
+  "schema_version": 3,
+  "shape": [
+   5,
+   3
+  ],
+  "source": {
+   "acquisition": "",
+   "identity": "sha256:4d3738f9479dae5f4ca4a0a494716ff2208751810661f4386f8ba3c46bde1938",
+   "owner": "team",
+   "privacy": "",
+   "uri": "s3://bucket/frame.csv",
+   "version": ""
+  }
+ },
+ "digest": "sha256:6f06424e07b6628416ff0a65494649071dd0dfb6c0d4c64251ab75172844752e",
+ "fromdict": true,
+ "gleaned": {
+  "blockers": [
+   "b"
+  ],
+  "columns": [
+   {
+    "kind": "int",
+    "name": "a"
+   }
+  ],
+  "digest": "sha256:ce398bc2a85e97a2dccce1c9758b01a6d968aa878f89f20578026da5ca7a7a3a",
+  "digests": {
+   "content": "sha256:abababababababababababababababababababababababababababababababab"
+  },
+  "duplicates": {
+   "fraction": 0.4,
+   "method": "pandas.DataFrame.duplicated(keep=False)",
+   "rows": 2,
+   "status": "observed"
+  },
+  "kind": "custom",
+  "label": {
+   "distinct": 2,
+   "distribution": {
+    "0": 2,
+    "1": 3
+   },
+   "field": "y",
+   "missing": 0,
+   "observed": 5,
+   "status": "observed"
+  },
+  "limitations": [
+   "adapter"
+  ],
+  "missingness": {
+   "fields": {
+    "kind": 1,
+    "x": 1,
+    "y": 0
+   },
+   "incomplete": 2,
+   "missing": 2,
+   "missing_fraction": 0.133333333333,
+   "status": "observed",
+   "total": 15
+  },
+  "samples": 2,
+  "schema_version": 3,
+  "shape": [
+   2
+  ],
+  "source": {
+   "acquisition": "",
+   "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+   "owner": "",
+   "privacy": "",
+   "uri": "memory:",
+   "version": ""
+  }
+ },
+ "inputs": {
+  "bytes": {
+   "blockers": [
+    "source_owner_not_declared",
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "label_contract_not_declared_for_supervised_use",
+    "modality_specific_decoder_not_declared"
+   ],
+   "columns": [
+    {
+     "kind": "bytes",
+     "name": "payload"
+    }
+   ],
+   "digest": "sha256:cf9ba913ace3790993cbd647559579b72bb49434ec57665dead58ce6e5a389f6",
+   "digests": {
+    "content": "sha256:808b59664b6adb9274e3bbd0766e7aec9659786c22fdb825c49ca7fda1c6236e"
+   },
+   "duplicates": {
+    "fraction": 0.0,
+    "method": "raw bytes have no row identity",
+    "rows": 0,
+    "status": "not_observed"
+   },
+   "kind": "bytes",
+   "label": {
+    "distinct": 0,
+    "distribution": {},
+    "field": null,
+    "missing": 0,
+    "observed": 0,
+    "status": "not_declared"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "modality_specific_decoding_was_not_attempted",
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "fields": {},
+    "incomplete": 0,
+    "missing": 0,
+    "missing_fraction": 0.0,
+    "status": "not_observed",
+    "total": 0
+   },
+   "samples": 1,
+   "schema_version": 3,
+   "shape": [
+    13
+   ],
+   "source": {
+    "acquisition": "",
+    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "owner": "",
+    "privacy": "",
+    "uri": "memory:",
+    "version": ""
+   }
+  },
+  "cube": {
+   "error": "KindError",
+   "message": "opaque data needs a caller-supplied SHA-256 content_identity"
+  },
+  "empty": {
+   "blockers": [
+    "source_owner_not_declared",
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "columns": [
+    {
+     "kind": "float64",
+     "name": "value"
+    }
+   ],
+   "digest": "sha256:be72628a61d5ce7554ba814d64a18c0a60992f6a05f5fa85d3aa4f2087854817",
+   "digests": {
+    "content": "sha256:55dff63fb1107e383245fa9ad92ad8692dd026e9e17d1a37d65e37a4f8ada46f"
+   },
+   "duplicates": {
+    "fraction": 0.0,
+    "method": "pandas.DataFrame.duplicated(keep=False)",
+    "rows": 0,
+    "status": "observed"
+   },
+   "kind": "sequence",
+   "label": {
+    "distinct": 0,
+    "distribution": {},
+    "field": null,
+    "missing": 0,
+    "observed": 0,
+    "status": "not_declared"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "fields": {
+     "value": 0
+    },
+    "incomplete": 0,
+    "missing": 0,
+    "missing_fraction": 0.0,
+    "status": "observed",
+    "total": 0
+   },
+   "samples": 0,
+   "schema_version": 3,
+   "shape": [
+    0,
+    1
+   ],
+   "source": {
+    "acquisition": "",
+    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "owner": "",
+    "privacy": "",
+    "uri": "memory:",
+    "version": ""
+   }
+  },
+  "frame": {
+   "blockers": [
+    "source_owner_not_declared",
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "label_contract_not_declared_for_supervised_use",
+    "missingness_policy_not_declared",
+    "duplicate_policy_not_declared"
+   ],
+   "columns": [
+    {
+     "kind": "float64",
+     "name": "x"
+    },
+    {
+     "kind": "str",
+     "name": "kind"
+    },
+    {
+     "kind": "int64",
+     "name": "y"
+    }
+   ],
+   "digest": "sha256:5d561e54452f61056d8e42f8785c512f5edb511f6bf88edb042e8237ea852153",
+   "digests": {
+    "content": "sha256:a9dda0c56781f906acd2404f138fa968d8be2a6336a4b3bb0c5259d45f7cd06f"
+   },
+   "duplicates": {
+    "fraction": 0.4,
+    "method": "pandas.DataFrame.duplicated(keep=False)",
+    "rows": 2,
+    "status": "observed"
+   },
+   "kind": "pandas_dataframe",
+   "label": {
+    "distinct": 0,
+    "distribution": {},
+    "field": null,
+    "missing": 0,
+    "observed": 0,
+    "status": "not_declared"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "label_was_not_declared",
+    "missing_values_are_reported_not_repaired",
+    "duplicate_rows_are_reported_not_removed"
+   ],
+   "missingness": {
+    "fields": {
+     "kind": 1,
+     "x": 1,
+     "y": 0
+    },
+    "incomplete": 2,
+    "missing": 2,
+    "missing_fraction": 0.133333333333,
+    "status": "observed",
+    "total": 15
+   },
+   "samples": 5,
+   "schema_version": 3,
+   "shape": [
+    5,
+    3
+   ],
+   "source": {
+    "acquisition": "",
+    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "owner": "",
+    "privacy": "",
+    "uri": "memory:",
+    "version": ""
+   }
+  },
+  "mapping": {
+   "blockers": [
+    "source_owner_not_declared",
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "columns": [
+    {
+     "kind": "int64",
+     "name": "a"
+    },
+    {
+     "kind": "str",
+     "name": "b"
+    }
+   ],
+   "digest": "sha256:520f7a6aa3f9b661132d58d60966d5ca7dcd570dae9b84556ad90f016917902b",
+   "digests": {
+    "content": "sha256:da91ba0364523a8fdf6629647b90886addad69184e0c8aca987e0ff109725998"
+   },
+   "duplicates": {
+    "fraction": 0.0,
+    "method": "pandas.DataFrame.duplicated(keep=False)",
+    "rows": 0,
+    "status": "observed"
+   },
+   "kind": "column_mapping",
+   "label": {
+    "distinct": 0,
+    "distribution": {},
+    "field": null,
+    "missing": 0,
+    "observed": 0,
+    "status": "not_declared"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "fields": {
+     "a": 0,
+     "b": 0
+    },
+    "incomplete": 0,
+    "missing": 0,
+    "missing_fraction": 0.0,
+    "status": "observed",
+    "total": 6
+   },
+   "samples": 3,
+   "schema_version": 3,
+   "shape": [
+    3,
+    2
+   ],
+   "source": {
+    "acquisition": "",
+    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "owner": "",
+    "privacy": "",
+    "uri": "memory:",
+    "version": ""
+   }
+  },
+  "matrix": {
+   "blockers": [
+    "source_owner_not_declared",
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "columns": [
+    {
+     "kind": "float64",
+     "name": "0"
+    },
+    {
+     "kind": "float64",
+     "name": "1"
+    },
+    {
+     "kind": "float64",
+     "name": "2"
+    },
+    {
+     "kind": "float64",
+     "name": "3"
+    }
+   ],
+   "digest": "sha256:980da422fb5a35b1c8b596cfd9a664a475acdc48eb1881f4c687494b1ef863bb",
+   "digests": {
+    "content": "sha256:907d4b7262d71ee429797e6b5a5480d01970d7fd960fc2adcc4b27d8832f1658"
+   },
+   "duplicates": {
+    "fraction": 0.0,
+    "method": "pandas.DataFrame.duplicated(keep=False)",
+    "rows": 0,
+    "status": "observed"
+   },
+   "kind": "numpy_array",
+   "label": {
+    "distinct": 0,
+    "distribution": {},
+    "field": null,
+    "missing": 0,
+    "observed": 0,
+    "status": "not_declared"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "fields": {
+     "0": 0,
+     "1": 0,
+     "2": 0,
+     "3": 0
+    },
+    "incomplete": 0,
+    "missing": 0,
+    "missing_fraction": 0.0,
+    "status": "observed",
+    "total": 12
+   },
+   "samples": 3,
+   "schema_version": 3,
+   "shape": [
+    3,
+    4
+   ],
+   "source": {
+    "acquisition": "",
+    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "owner": "",
+    "privacy": "",
+    "uri": "memory:",
+    "version": ""
+   }
+  },
+  "ragged": {
+   "error": "InputError",
+   "message": "mapping columns must have equal lengths"
+  },
+  "records": {
+   "blockers": [
+    "source_owner_not_declared",
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "label_contract_not_declared_for_supervised_use",
+    "missingness_policy_not_declared",
+    "duplicate_policy_not_declared"
+   ],
+   "columns": [
+    {
+     "kind": "int64",
+     "name": "a"
+    },
+    {
+     "kind": "str",
+     "name": "b"
+    }
+   ],
+   "digest": "sha256:fbfb3cd20750faa668eee5361a2ab81458482c528a23985231cfaf97d2318862",
+   "digests": {
+    "content": "sha256:08ca71ef2e1345eaddbd67627b2a338452c8a61cbdcd455edcdcdfaab3c357f0"
+   },
+   "duplicates": {
+    "fraction": 0.666666666667,
+    "method": "pandas.DataFrame.duplicated(keep=False)",
+    "rows": 2,
+    "status": "observed"
+   },
+   "kind": "record_sequence",
+   "label": {
+    "distinct": 0,
+    "distribution": {},
+    "field": null,
+    "missing": 0,
+    "observed": 0,
+    "status": "not_declared"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "label_was_not_declared",
+    "missing_values_are_reported_not_repaired",
+    "duplicate_rows_are_reported_not_removed"
+   ],
+   "missingness": {
+    "fields": {
+     "a": 0,
+     "b": 1
+    },
+    "incomplete": 1,
+    "missing": 1,
+    "missing_fraction": 0.166666666667,
+    "status": "observed",
+    "total": 6
+   },
+   "samples": 3,
+   "schema_version": 3,
+   "shape": [
+    3,
+    2
+   ],
+   "source": {
+    "acquisition": "",
+    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "owner": "",
+    "privacy": "",
+    "uri": "memory:",
+    "version": ""
+   }
+  },
+  "scalar": {
+   "blockers": [
+    "source_owner_not_declared",
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "columns": [
+    {
+     "kind": "int64",
+     "name": "value"
+    }
+   ],
+   "digest": "sha256:b6e8ee06adf82867a30d35ed8ff60d7cd3e1c6889466dd2b326b1af366ffe30b",
+   "digests": {
+    "content": "sha256:37056c9b4dc22a2ab4bda9c9f8272f69cec42435f2a6cad0c637078584e15b72"
+   },
+   "duplicates": {
+    "fraction": 0.0,
+    "method": "pandas.DataFrame.duplicated(keep=False)",
+    "rows": 0,
+    "status": "observed"
+   },
+   "kind": "scalar",
+   "label": {
+    "distinct": 0,
+    "distribution": {},
+    "field": null,
+    "missing": 0,
+    "observed": 0,
+    "status": "not_declared"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "fields": {
+     "value": 0
+    },
+    "incomplete": 0,
+    "missing": 0,
+    "missing_fraction": 0.0,
+    "status": "observed",
+    "total": 1
+   },
+   "samples": 1,
+   "schema_version": 3,
+   "shape": [],
+   "source": {
+    "acquisition": "",
+    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "owner": "",
+    "privacy": "",
+    "uri": "memory:",
+    "version": ""
+   }
+  },
+  "series": {
+   "blockers": [
+    "source_owner_not_declared",
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "label_contract_not_declared_for_supervised_use",
+    "missingness_policy_not_declared",
+    "duplicate_policy_not_declared"
+   ],
+   "columns": [
+    {
+     "kind": "float64",
+     "name": "s"
+    }
+   ],
+   "digest": "sha256:3799d64b02cae2c2c68bf20dd3bc2169ed5fbce3c7fbdcdddfdd98299e1ede68",
+   "digests": {
+    "content": "sha256:ab32940af404515f251105bae5535893f60c98100ae2ff8d1fb22376635555f7"
+   },
+   "duplicates": {
+    "fraction": 0.5,
+    "method": "pandas.DataFrame.duplicated(keep=False)",
+    "rows": 2,
+    "status": "observed"
+   },
+   "kind": "pandas_series",
+   "label": {
+    "distinct": 0,
+    "distribution": {},
+    "field": null,
+    "missing": 0,
+    "observed": 0,
+    "status": "not_declared"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "label_was_not_declared",
+    "missing_values_are_reported_not_repaired",
+    "duplicate_rows_are_reported_not_removed"
+   ],
+   "missingness": {
+    "fields": {
+     "s": 1
+    },
+    "incomplete": 1,
+    "missing": 1,
+    "missing_fraction": 0.25,
+    "status": "observed",
+    "total": 4
+   },
+   "samples": 4,
+   "schema_version": 3,
+   "shape": [
+    4,
+    1
+   ],
+   "source": {
+    "acquisition": "",
+    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "owner": "",
+    "privacy": "",
+    "uri": "memory:",
+    "version": ""
+   }
+  },
+  "text": {
+   "blockers": [
+    "source_owner_not_declared",
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "columns": [
+    {
+     "kind": "str",
+     "name": "value"
+    }
+   ],
+   "digest": "sha256:48f8f52b3e24fa512dd6a44bf67b1492521795239e3724c8e477a9088805a105",
+   "digests": {
+    "content": "sha256:934492198f585bd4e55ae7c65e5d263e4788b9232432c45ea96e5d7d6591e4a3"
+   },
+   "duplicates": {
+    "fraction": 0.0,
+    "method": "pandas.DataFrame.duplicated(keep=False)",
+    "rows": 0,
+    "status": "observed"
+   },
+   "kind": "scalar",
+   "label": {
+    "distinct": 0,
+    "distribution": {},
+    "field": null,
+    "missing": 0,
+    "observed": 0,
+    "status": "not_declared"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "fields": {
+     "value": 0
+    },
+    "incomplete": 0,
+    "missing": 0,
+    "missing_fraction": 0.0,
+    "status": "observed",
+    "total": 1
+   },
+   "samples": 1,
+   "schema_version": 3,
+   "shape": [],
+   "source": {
+    "acquisition": "",
+    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "owner": "",
+    "privacy": "",
+    "uri": "memory:",
+    "version": ""
+   }
+  },
+  "values": {
+   "blockers": [
+    "source_owner_not_declared",
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "label_contract_not_declared_for_supervised_use",
+    "duplicate_policy_not_declared"
+   ],
+   "columns": [
+    {
+     "kind": "int64",
+     "name": "value"
+    }
+   ],
+   "digest": "sha256:5f0012649365aabd8c9ed5eac2b7ab4307ef47b728b06b1ec1419e3e238cbcfb",
+   "digests": {
+    "content": "sha256:cea0311be9ce59a812a6d9e8fd352957a7ca826ce03c68dd3e6b0ba926d5eed6"
+   },
+   "duplicates": {
+    "fraction": 0.5,
+    "method": "pandas.DataFrame.duplicated(keep=False)",
+    "rows": 2,
+    "status": "observed"
+   },
+   "kind": "sequence",
+   "label": {
+    "distinct": 0,
+    "distribution": {},
+    "field": null,
+    "missing": 0,
+    "observed": 0,
+    "status": "not_declared"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "label_was_not_declared",
+    "duplicate_rows_are_reported_not_removed"
+   ],
+   "missingness": {
+    "fields": {
+     "value": 0
+    },
+    "incomplete": 0,
+    "missing": 0,
+    "missing_fraction": 0.0,
+    "status": "observed",
+    "total": 4
+   },
+   "samples": 4,
+   "schema_version": 3,
+   "shape": [
+    4,
+    1
+   ],
+   "source": {
+    "acquisition": "",
+    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "owner": "",
+    "privacy": "",
+    "uri": "memory:",
+    "version": ""
+   }
+  },
+  "vector": {
+   "blockers": [
+    "source_owner_not_declared",
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "columns": [
+    {
+     "kind": "int64",
+     "name": "value"
+    }
+   ],
+   "digest": "sha256:5ca25ba27eb178c4c68fe0b9eb395d966cdcf1e5b3729b18e3b91964a811d4e9",
+   "digests": {
+    "content": "sha256:e39d7b89b7b7a64a412326f911d14cc1a281e043425eaf48c2d500bc00824878"
+   },
+   "duplicates": {
+    "fraction": 0.0,
+    "method": "pandas.DataFrame.duplicated(keep=False)",
+    "rows": 0,
+    "status": "observed"
+   },
+   "kind": "numpy_array",
+   "label": {
+    "distinct": 0,
+    "distribution": {},
+    "field": null,
+    "missing": 0,
+    "observed": 0,
+    "status": "not_declared"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "fields": {
+     "value": 0
+    },
+    "incomplete": 0,
+    "missing": 0,
+    "missing_fraction": 0.0,
+    "status": "observed",
+    "total": 3
+   },
+   "samples": 3,
+   "schema_version": 3,
+   "shape": [
+    3
+   ],
+   "source": {
+    "acquisition": "",
+    "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+    "owner": "",
+    "privacy": "",
+    "uri": "memory:",
+    "version": ""
+   }
+  }
+ },
+ "junk": {
+  "error": "InputError",
+  "message": "catalog evidence is missing or invalid JSON"
+ },
+ "load": [
+  {
+   "blockers": [
+    "source_acquisition_method_not_declared",
+    "privacy_and_retention_not_assessed",
+    "missingness_policy_not_declared",
+    "duplicate_policy_not_declared",
+    "custom"
+   ],
+   "columns": [
+    {
+     "kind": "float64",
+     "name": "x"
+    },
+    {
+     "kind": "str",
+     "name": "kind"
+    },
+    {
+     "kind": "int64",
+     "name": "y"
+    }
+   ],
+   "digests": {
+    "content": "sha256:a9dda0c56781f906acd2404f138fa968d8be2a6336a4b3bb0c5259d45f7cd06f"
+   },
+   "duplicates": {
+    "fraction": 0.4,
+    "method": "pandas.DataFrame.duplicated(keep=False)",
+    "rows": 2,
+    "status": "observed"
+   },
+   "kind": "pandas_dataframe",
+   "label": {
+    "distinct": 2,
+    "distribution": {
+     "0": 2,
+     "1": 3
+    },
+    "field": "y",
+    "missing": 0,
+    "observed": 5,
+    "status": "observed"
+   },
+   "limitations": [
+    "curation_only_no_model_fit_or_performance_claim",
+    "missing_values_are_reported_not_repaired",
+    "duplicate_rows_are_reported_not_removed",
+    "extra"
+   ],
+   "missingness": {
+    "fields": {
+     "kind": 1,
+     "x": 1,
+     "y": 0
+    },
+    "incomplete": 2,
+    "missing": 2,
+    "missing_fraction": 0.133333333333,
+    "status": "observed",
+    "total": 15
+   },
+   "samples": 5,
+   "schema_version": 3,
+   "shape": [
+    5,
+    3
+   ],
+   "source": {
+    "acquisition": "",
+    "identity": "sha256:4d3738f9479dae5f4ca4a0a494716ff2208751810661f4386f8ba3c46bde1938",
+    "owner": "team",
+    "privacy": "",
+    "uri": "s3://bucket/frame.csv",
+    "version": ""
+   }
+  },
+  "sha256:6f06424e07b6628416ff0a65494649071dd0dfb6c0d4c64251ab75172844752e"
+ ],
+ "missing": {
+  "error": "InputError",
+  "message": "catalog evidence is missing or invalid JSON"
+ },
+ "reread": true,
+ "tampered": {
+  "error": "InputError",
+  "message": "catalog digest does not match catalog content"
+ },
+ "vet": [
+  {
+   "class": "Field",
+   "fields": {
+    "kind": "float64",
+    "name": "x"
+   }
+  },
+  {
+   "class": "Field",
+   "fields": {
+    "kind": "str",
+    "name": "kind"
+   }
+  },
+  {
+   "class": "Field",
+   "fields": {
+    "kind": "int64",
+    "name": "y"
+   }
+  }
+ ]
+}

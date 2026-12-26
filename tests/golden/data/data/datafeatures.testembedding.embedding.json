@@ -1,0 +1,89 @@
+{
+ "encoded": 3,
+ "fallback": {
+  "dtype": "float64",
+  "shape": [
+   4,
+   3
+  ],
+  "values": [
+   [
+    0.613666744011,
+    0.613666744011,
+    0.496816117483
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ],
+   [
+    0.613666744011,
+    0.613666744011,
+    0.496816117483
+   ],
+   [
+    0.0,
+    0.0,
+    0.0
+   ]
+  ]
+ },
+ "fallbackmode": "tfidf",
+ "fallbacknames": {
+  "dtype": "object",
+  "shape": [
+   3
+  ],
+  "values": [
+   "alpha",
+   "alpha beta",
+   "beta"
+  ]
+ },
+ "flatten": [
+  "x",
+  "1",
+  "y",
+  "2"
+ ],
+ "mode": [
+  "embedding",
+  2
+ ],
+ "names": {
+  "dtype": "<U11",
+  "shape": [
+   2
+  ],
+  "values": [
+   "embedding_0",
+   "embedding_1"
+  ]
+ },
+ "transform": {
+  "dtype": "float64",
+  "shape": [
+   4,
+   2
+  ],
+  "values": [
+   [
+    10.0,
+    0.0
+   ],
+   [
+    10.0,
+    1.0
+   ],
+   [
+    10.0,
+    0.0
+   ],
+   [
+    5.0,
+    2.0
+   ]
+  ]
+ }
+}

@@ -1,0 +1,1581 @@
+{
+ "badsplit": {
+  "error": "InputError",
+  "message": "validation_fraction + test_fraction must be < 1"
+ },
+ "badsummarize": [
+  {
+   "error": "KindError",
+   "message": "decoder must be callable"
+  },
+  {
+   "error": "InputError",
+   "message": "frame bounds must be positive"
+  }
+ ],
+ "cohorts": {
+  "test": [
+   "g3"
+  ],
+  "train": [
+   "g1",
+   "g2"
+  ],
+  "validation": [
+   "g0"
+  ]
+ },
+ "conflict": {
+  "blockers": [],
+  "digests": {
+   "dataset": "ef30ca7e69cf1fb0a7c2caff1e93c1d766ab96a0a2ee5bb3ad725b1057700ed2"
+  },
+  "findings": {
+   "quality": [],
+   "risk": [
+    {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "label_counts": {
+       "str:y": 1,
+       "unlabeled": 2
+      }
+     },
+     "identifier": "risk.video-mixed-label-state",
+     "owner": "data-curation",
+     "remediation": "Declare whether unlabeled clips are valid for the intended task.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "dataset": "ef30ca7e69cf1fb0a7c2caff1e93c1d766ab96a0a2ee5bb3ad725b1057700ed2"
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    }
+   ]
+  },
+  "modality": "video",
+  "profile": {
+   "codecs": [
+    "h264"
+   ],
+   "conflicting_label_groups": [],
+   "dimensions": [
+    [
+     4,
+     2
+    ]
+   ],
+   "duration_max_seconds": 2.0,
+   "duration_mean_seconds": 2.0,
+   "duration_min_seconds": 2.0,
+   "formats": [
+    "mp4"
+   ],
+   "label_counts": {
+    "str:y": 1,
+    "unlabeled": 2
+   },
+   "synchronization_statuses": [
+    "not_applicable"
+   ],
+   "temporal": {
+    "status": "absent"
+   },
+   "total_bytes": 15
+  },
+  "ready": true,
+  "samples": 3,
+  "schema_version": 2
+ },
+ "curate": {
+  "blockers": [],
+  "digests": {
+   "dataset": "4e51f7627d9541485f46b3b7f038415c0b24daa18be801fdd002c35aec69c28b"
+  },
+  "findings": {
+   "quality": [],
+   "risk": []
+  },
+  "modality": "video",
+  "profile": {
+   "codecs": [
+    "h264"
+   ],
+   "conflicting_label_groups": [],
+   "dimensions": [
+    [
+     4,
+     2
+    ]
+   ],
+   "duration_max_seconds": 3.2,
+   "duration_mean_seconds": 2.1,
+   "duration_min_seconds": 1.0,
+   "formats": [
+    "mp4"
+   ],
+   "label_counts": {
+    "str:a": 6,
+    "str:b": 6
+   },
+   "synchronization_statuses": [
+    "not_applicable"
+   ],
+   "temporal": {
+    "observation_time_max": "2020-01-12T00:00:00+00:00",
+    "observation_time_min": "2020-01-01T00:00:00+00:00",
+    "status": "complete"
+   },
+   "total_bytes": 110
+  },
+  "ready": true,
+  "samples": 12,
+  "schema_version": 2
+ },
+ "cutover": {
+  "class": "Chronology",
+  "fields": {
+   "cutoff": "2020-01-07T00:00:00+00:00",
+   "future": [
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "a2a9cf6047dc46b2eea1fafb92dbb2c9d94e4c37ad9b1a9ce4a1429670d11e36"
+      },
+      "file_hash": "a2a9cf6047dc46b2eea1fafb92dbb2c9d94e4c37ad9b1a9ce4a1429670d11e36",
+      "group": "g3",
+      "label": "b",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 12,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v7",
+      "time": "2020-01-08T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "b4ab322615d461e96fdb253cd1ed95b32c21a779ac74e2e797790ce69fd7e4fc"
+      },
+      "file_hash": "b4ab322615d461e96fdb253cd1ed95b32c21a779ac74e2e797790ce69fd7e4fc",
+      "group": "g0",
+      "label": "a",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 13,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v8",
+      "time": "2020-01-09T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "db76722b603030591995ccce894d8d6864492b58130992613bdaecd746389d50"
+      },
+      "file_hash": "db76722b603030591995ccce894d8d6864492b58130992613bdaecd746389d50",
+      "group": "g1",
+      "label": "b",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 14,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v9",
+      "time": "2020-01-10T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 10,
+       "sha256": "9f0254a61db34612c2fe052ceb5f1651c2679d3661e555f9a772de77dead38f1"
+      },
+      "file_hash": "9f0254a61db34612c2fe052ceb5f1651c2679d3661e555f9a772de77dead38f1",
+      "group": "g2",
+      "label": "a",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 15,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 10,
+      "source": "mem://v10",
+      "time": "2020-01-11T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 10,
+       "sha256": "4d996ea2a6508b181c69c6bdd2064c3cea79113c9a116b906a35bbb4057cde8a"
+      },
+      "file_hash": "4d996ea2a6508b181c69c6bdd2064c3cea79113c9a116b906a35bbb4057cde8a",
+      "group": "g3",
+      "label": "b",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 16,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 10,
+      "source": "mem://v11",
+      "time": "2020-01-12T00:00:00+00:00"
+     }
+    }
+   ],
+   "train": [
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "d449acb92215ed502901c9e6f6a4dc6d28e6856fb6754892becd148dee1b3e85"
+      },
+      "file_hash": "d449acb92215ed502901c9e6f6a4dc6d28e6856fb6754892becd148dee1b3e85",
+      "group": "g0",
+      "label": "a",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 5,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v0",
+      "time": "2020-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "2e6709af8dbfe7cd5abb2f716924848e527b4486c30c4509b0e4aa8171987335"
+      },
+      "file_hash": "2e6709af8dbfe7cd5abb2f716924848e527b4486c30c4509b0e4aa8171987335",
+      "group": "g1",
+      "label": "b",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 6,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v1",
+      "time": "2020-01-02T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "bddd3a6e5dab59fa05fa8fb0d789a3c2ad3c9982dcc4a368f3d5719f421ffda8"
+      },
+      "file_hash": "bddd3a6e5dab59fa05fa8fb0d789a3c2ad3c9982dcc4a368f3d5719f421ffda8",
+      "group": "g2",
+      "label": "a",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 7,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v2",
+      "time": "2020-01-03T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "c97811e4375fda6eb4b46693d20752e6d584a4ec8a7910a25c52f09988c2d4cb"
+      },
+      "file_hash": "c97811e4375fda6eb4b46693d20752e6d584a4ec8a7910a25c52f09988c2d4cb",
+      "group": "g3",
+      "label": "b",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 8,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v3",
+      "time": "2020-01-04T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "85261d40c625814f4e9eae3aac7948691fbcd76d4e19d85a71e30a665add4d3b"
+      },
+      "file_hash": "85261d40c625814f4e9eae3aac7948691fbcd76d4e19d85a71e30a665add4d3b",
+      "group": "g0",
+      "label": "a",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 9,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v4",
+      "time": "2020-01-05T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "ed8a2d8e007008d5582cc9fc8f72c361f32b698dc426c70691072aa18e5be1c8"
+      },
+      "file_hash": "ed8a2d8e007008d5582cc9fc8f72c361f32b698dc426c70691072aa18e5be1c8",
+      "group": "g1",
+      "label": "b",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 10,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v5",
+      "time": "2020-01-06T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "5a0d213bcb76501fe96df9a0a4e4f37b5c30c2b717c9d2eb30974b70af62f41d"
+      },
+      "file_hash": "5a0d213bcb76501fe96df9a0a4e4f37b5c30c2b717c9d2eb30974b70af62f41d",
+      "group": "g2",
+      "label": "a",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 11,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v6",
+      "time": "2020-01-07T00:00:00+00:00"
+     }
+    }
+   ]
+  }
+ },
+ "digest": "4e51f7627d9541485f46b3b7f038415c0b24daa18be801fdd002c35aec69c28b",
+ "drift": [
+  [],
+  [
+   {
+    "class": "Finding",
+    "fields": {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "codecs": [
+       "h264",
+       "vp9"
+      ],
+      "formats": [
+       "mp4",
+       "mkv"
+      ]
+     },
+     "identifier": "quality.video-encoding-drift",
+     "owner": "data-curation",
+     "remediation": "Choose an explicit decoder and normalization policy before training.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "sources": [
+       "mem://v0",
+       "mem://v1",
+       "mem://v2",
+       "mem://v3",
+       "mem://v4",
+       "mem://v5",
+       "mem://v6",
+       "mem://v7",
+       "mem://v8",
+       "mem://v9",
+       "mem://v10",
+       "mem://v11"
+      ]
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    }
+   },
+   {
+    "class": "Finding",
+    "fields": {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "dimensions": [
+       [
+        4,
+        2
+       ],
+       [
+        8,
+        8
+       ]
+      ]
+     },
+     "identifier": "quality.video-dimension-drift",
+     "owner": "data-curation",
+     "remediation": "Record frame resizing or bucketing as a versioned transformation.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "sources": [
+       "mem://v0",
+       "mem://v1",
+       "mem://v2",
+       "mem://v3",
+       "mem://v4",
+       "mem://v5",
+       "mem://v6",
+       "mem://v7",
+       "mem://v8",
+       "mem://v9",
+       "mem://v10",
+       "mem://v11"
+      ]
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    }
+   }
+  ]
+ ],
+ "duplicate": {
+  "error": "VideoError",
+  "message": "video dataset contains duplicate sources"
+ },
+ "empty": {
+  "error": "VideoError",
+  "message": "video dataset must contain at least one sample"
+ },
+ "lookahead": false,
+ "numerize": [
+  [
+   12,
+   10
+  ],
+  {
+   "dtype": "float64",
+   "shape": [
+    3,
+    10
+   ],
+   "values": [
+    [
+     1.0,
+     4.0,
+     2.0,
+     8.0,
+     2.0,
+     5.0,
+     5.0,
+     0.0,
+     9.0,
+     1.8
+    ],
+    [
+     1.2,
+     4.0,
+     2.0,
+     8.0,
+     2.0,
+     6.0,
+     5.0,
+     0.0,
+     9.0,
+     1.5
+    ],
+    [
+     1.4,
+     4.0,
+     2.0,
+     8.0,
+     2.0,
+     7.0,
+     5.0,
+     0.0,
+     9.0,
+     1.28571428571
+    ]
+   ]
+  },
+  {
+   "class": "Features",
+   "fields": {
+    "frames": [],
+    "names": [
+     "duration_seconds",
+     "width",
+     "height",
+     "pixel_count",
+     "aspect_ratio",
+     "frame_count",
+     "frames_per_second",
+     "audio_tracks",
+     "byte_size",
+     "bytes_per_frame"
+    ],
+    "sources": [
+     "mem://v0",
+     "mem://v1",
+     "mem://v2",
+     "mem://v3",
+     "mem://v4",
+     "mem://v5",
+     "mem://v6",
+     "mem://v7",
+     "mem://v8",
+     "mem://v9",
+     "mem://v10",
+     "mem://v11"
+    ],
+    "values": [
+     [
+      1.0,
+      4.0,
+      2.0,
+      8.0,
+      2.0,
+      5.0,
+      5.0,
+      0.0,
+      9.0,
+      1.8
+     ],
+     [
+      1.2,
+      4.0,
+      2.0,
+      8.0,
+      2.0,
+      6.0,
+      5.0,
+      0.0,
+      9.0,
+      1.5
+     ],
+     [
+      1.4,
+      4.0,
+      2.0,
+      8.0,
+      2.0,
+      7.0,
+      5.0,
+      0.0,
+      9.0,
+      1.28571428571
+     ],
+     [
+      1.6,
+      4.0,
+      2.0,
+      8.0,
+      2.0,
+      8.0,
+      5.0,
+      0.0,
+      9.0,
+      1.125
+     ],
+     [
+      1.8,
+      4.0,
+      2.0,
+      8.0,
+      2.0,
+      9.0,
+      5.0,
+      0.0,
+      9.0,
+      1.0
+     ],
+     [
+      2.0,
+      4.0,
+      2.0,
+      8.0,
+      2.0,
+      10.0,
+      5.0,
+      0.0,
+      9.0,
+      0.9
+     ],
+     [
+      2.2,
+      4.0,
+      2.0,
+      8.0,
+      2.0,
+      11.0,
+      5.0,
+      0.0,
+      9.0,
+      0.818181818182
+     ],
+     [
+      2.4,
+      4.0,
+      2.0,
+      8.0,
+      2.0,
+      12.0,
+      5.0,
+      0.0,
+      9.0,
+      0.75
+     ],
+     [
+      2.6,
+      4.0,
+      2.0,
+      8.0,
+      2.0,
+      13.0,
+      5.0,
+      0.0,
+      9.0,
+      0.692307692308
+     ],
+     [
+      2.8,
+      4.0,
+      2.0,
+      8.0,
+      2.0,
+      14.0,
+      5.0,
+      0.0,
+      9.0,
+      0.642857142857
+     ],
+     [
+      3.0,
+      4.0,
+      2.0,
+      8.0,
+      2.0,
+      15.0,
+      5.0,
+      0.0,
+      10.0,
+      0.666666666667
+     ],
+     [
+      3.2,
+      4.0,
+      2.0,
+      8.0,
+      2.0,
+      16.0,
+      5.0,
+      0.0,
+      10.0,
+      0.625
+     ]
+    ]
+   }
+  }
+ ],
+ "profiles": [
+  {
+   "class": "Profile",
+   "fields": {
+    "audio_duration_seconds": null,
+    "codec": "h264",
+    "duration": 1.0,
+    "format": "mp4",
+    "frames": 5,
+    "height": 2,
+    "offset": null,
+    "rate": 5.0,
+    "size": 9,
+    "source": "mem://v0",
+    "synchrony": "not_applicable",
+    "time": "2020-01-01T00:00:00+00:00",
+    "tolerance": null,
+    "tracks": 0,
+    "width": 4
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "audio_duration_seconds": null,
+    "codec": "h264",
+    "duration": 1.2,
+    "format": "mp4",
+    "frames": 6,
+    "height": 2,
+    "offset": null,
+    "rate": 5.0,
+    "size": 9,
+    "source": "mem://v1",
+    "synchrony": "not_applicable",
+    "time": "2020-01-02T00:00:00+00:00",
+    "tolerance": null,
+    "tracks": 0,
+    "width": 4
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "audio_duration_seconds": null,
+    "codec": "h264",
+    "duration": 1.4,
+    "format": "mp4",
+    "frames": 7,
+    "height": 2,
+    "offset": null,
+    "rate": 5.0,
+    "size": 9,
+    "source": "mem://v2",
+    "synchrony": "not_applicable",
+    "time": "2020-01-03T00:00:00+00:00",
+    "tolerance": null,
+    "tracks": 0,
+    "width": 4
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "audio_duration_seconds": null,
+    "codec": "h264",
+    "duration": 1.6,
+    "format": "mp4",
+    "frames": 8,
+    "height": 2,
+    "offset": null,
+    "rate": 5.0,
+    "size": 9,
+    "source": "mem://v3",
+    "synchrony": "not_applicable",
+    "time": "2020-01-04T00:00:00+00:00",
+    "tolerance": null,
+    "tracks": 0,
+    "width": 4
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "audio_duration_seconds": null,
+    "codec": "h264",
+    "duration": 1.8,
+    "format": "mp4",
+    "frames": 9,
+    "height": 2,
+    "offset": null,
+    "rate": 5.0,
+    "size": 9,
+    "source": "mem://v4",
+    "synchrony": "not_applicable",
+    "time": "2020-01-05T00:00:00+00:00",
+    "tolerance": null,
+    "tracks": 0,
+    "width": 4
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "audio_duration_seconds": null,
+    "codec": "h264",
+    "duration": 2.0,
+    "format": "mp4",
+    "frames": 10,
+    "height": 2,
+    "offset": null,
+    "rate": 5.0,
+    "size": 9,
+    "source": "mem://v5",
+    "synchrony": "not_applicable",
+    "time": "2020-01-06T00:00:00+00:00",
+    "tolerance": null,
+    "tracks": 0,
+    "width": 4
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "audio_duration_seconds": null,
+    "codec": "h264",
+    "duration": 2.2,
+    "format": "mp4",
+    "frames": 11,
+    "height": 2,
+    "offset": null,
+    "rate": 5.0,
+    "size": 9,
+    "source": "mem://v6",
+    "synchrony": "not_applicable",
+    "time": "2020-01-07T00:00:00+00:00",
+    "tolerance": null,
+    "tracks": 0,
+    "width": 4
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "audio_duration_seconds": null,
+    "codec": "h264",
+    "duration": 2.4,
+    "format": "mp4",
+    "frames": 12,
+    "height": 2,
+    "offset": null,
+    "rate": 5.0,
+    "size": 9,
+    "source": "mem://v7",
+    "synchrony": "not_applicable",
+    "time": "2020-01-08T00:00:00+00:00",
+    "tolerance": null,
+    "tracks": 0,
+    "width": 4
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "audio_duration_seconds": null,
+    "codec": "h264",
+    "duration": 2.6,
+    "format": "mp4",
+    "frames": 13,
+    "height": 2,
+    "offset": null,
+    "rate": 5.0,
+    "size": 9,
+    "source": "mem://v8",
+    "synchrony": "not_applicable",
+    "time": "2020-01-09T00:00:00+00:00",
+    "tolerance": null,
+    "tracks": 0,
+    "width": 4
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "audio_duration_seconds": null,
+    "codec": "h264",
+    "duration": 2.8,
+    "format": "mp4",
+    "frames": 14,
+    "height": 2,
+    "offset": null,
+    "rate": 5.0,
+    "size": 9,
+    "source": "mem://v9",
+    "synchrony": "not_applicable",
+    "time": "2020-01-10T00:00:00+00:00",
+    "tolerance": null,
+    "tracks": 0,
+    "width": 4
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "audio_duration_seconds": null,
+    "codec": "h264",
+    "duration": 3.0,
+    "format": "mp4",
+    "frames": 15,
+    "height": 2,
+    "offset": null,
+    "rate": 5.0,
+    "size": 10,
+    "source": "mem://v10",
+    "synchrony": "not_applicable",
+    "time": "2020-01-11T00:00:00+00:00",
+    "tolerance": null,
+    "tracks": 0,
+    "width": 4
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "audio_duration_seconds": null,
+    "codec": "h264",
+    "duration": 3.2,
+    "format": "mp4",
+    "frames": 16,
+    "height": 2,
+    "offset": null,
+    "rate": 5.0,
+    "size": 10,
+    "source": "mem://v11",
+    "synchrony": "not_applicable",
+    "time": "2020-01-12T00:00:00+00:00",
+    "tolerance": null,
+    "tracks": 0,
+    "width": 4
+   }
+  }
+ ],
+ "risks": [
+  [],
+  [
+   {
+    "class": "Finding",
+    "fields": {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "label_counts": {
+       "str:a": 1,
+       "unlabeled": 1
+      }
+     },
+     "identifier": "risk.video-mixed-label-state",
+     "owner": "data-curation",
+     "remediation": "Declare whether unlabeled clips are valid for the intended task.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "dataset": "h"
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    }
+   }
+  ]
+ ],
+ "split": {
+  "class": "Split",
+  "fields": {
+   "test": [
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "c97811e4375fda6eb4b46693d20752e6d584a4ec8a7910a25c52f09988c2d4cb"
+      },
+      "file_hash": "c97811e4375fda6eb4b46693d20752e6d584a4ec8a7910a25c52f09988c2d4cb",
+      "group": "g3",
+      "label": "b",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 8,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v3",
+      "time": "2020-01-04T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "a2a9cf6047dc46b2eea1fafb92dbb2c9d94e4c37ad9b1a9ce4a1429670d11e36"
+      },
+      "file_hash": "a2a9cf6047dc46b2eea1fafb92dbb2c9d94e4c37ad9b1a9ce4a1429670d11e36",
+      "group": "g3",
+      "label": "b",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 12,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v7",
+      "time": "2020-01-08T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 10,
+       "sha256": "4d996ea2a6508b181c69c6bdd2064c3cea79113c9a116b906a35bbb4057cde8a"
+      },
+      "file_hash": "4d996ea2a6508b181c69c6bdd2064c3cea79113c9a116b906a35bbb4057cde8a",
+      "group": "g3",
+      "label": "b",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 16,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 10,
+      "source": "mem://v11",
+      "time": "2020-01-12T00:00:00+00:00"
+     }
+    }
+   ],
+   "train": [
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "2e6709af8dbfe7cd5abb2f716924848e527b4486c30c4509b0e4aa8171987335"
+      },
+      "file_hash": "2e6709af8dbfe7cd5abb2f716924848e527b4486c30c4509b0e4aa8171987335",
+      "group": "g1",
+      "label": "b",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 6,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v1",
+      "time": "2020-01-02T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "bddd3a6e5dab59fa05fa8fb0d789a3c2ad3c9982dcc4a368f3d5719f421ffda8"
+      },
+      "file_hash": "bddd3a6e5dab59fa05fa8fb0d789a3c2ad3c9982dcc4a368f3d5719f421ffda8",
+      "group": "g2",
+      "label": "a",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 7,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v2",
+      "time": "2020-01-03T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "ed8a2d8e007008d5582cc9fc8f72c361f32b698dc426c70691072aa18e5be1c8"
+      },
+      "file_hash": "ed8a2d8e007008d5582cc9fc8f72c361f32b698dc426c70691072aa18e5be1c8",
+      "group": "g1",
+      "label": "b",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 10,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v5",
+      "time": "2020-01-06T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "5a0d213bcb76501fe96df9a0a4e4f37b5c30c2b717c9d2eb30974b70af62f41d"
+      },
+      "file_hash": "5a0d213bcb76501fe96df9a0a4e4f37b5c30c2b717c9d2eb30974b70af62f41d",
+      "group": "g2",
+      "label": "a",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 11,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v6",
+      "time": "2020-01-07T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "db76722b603030591995ccce894d8d6864492b58130992613bdaecd746389d50"
+      },
+      "file_hash": "db76722b603030591995ccce894d8d6864492b58130992613bdaecd746389d50",
+      "group": "g1",
+      "label": "b",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 14,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v9",
+      "time": "2020-01-10T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 10,
+       "sha256": "9f0254a61db34612c2fe052ceb5f1651c2679d3661e555f9a772de77dead38f1"
+      },
+      "file_hash": "9f0254a61db34612c2fe052ceb5f1651c2679d3661e555f9a772de77dead38f1",
+      "group": "g2",
+      "label": "a",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 15,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 10,
+      "source": "mem://v10",
+      "time": "2020-01-11T00:00:00+00:00"
+     }
+    }
+   ],
+   "validation": [
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "d449acb92215ed502901c9e6f6a4dc6d28e6856fb6754892becd148dee1b3e85"
+      },
+      "file_hash": "d449acb92215ed502901c9e6f6a4dc6d28e6856fb6754892becd148dee1b3e85",
+      "group": "g0",
+      "label": "a",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 5,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v0",
+      "time": "2020-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "85261d40c625814f4e9eae3aac7948691fbcd76d4e19d85a71e30a665add4d3b"
+      },
+      "file_hash": "85261d40c625814f4e9eae3aac7948691fbcd76d4e19d85a71e30a665add4d3b",
+      "group": "g0",
+      "label": "a",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 9,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v4",
+      "time": "2020-01-05T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "encoded": {
+       "bytes": 9,
+       "sha256": "b4ab322615d461e96fdb253cd1ed95b32c21a779ac74e2e797790ce69fd7e4fc"
+      },
+      "file_hash": "b4ab322615d461e96fdb253cd1ed95b32c21a779ac74e2e797790ce69fd7e4fc",
+      "group": "g0",
+      "label": "a",
+      "metadata": {
+       "class": "Metadata",
+       "fields": {
+        "audio_duration_seconds": null,
+        "codec": "h264",
+        "format": "mp4",
+        "frames": 13,
+        "height": 2,
+        "offset": null,
+        "rate": 5.0,
+        "tolerance": null,
+        "tracks": 0,
+        "width": 4
+       }
+      },
+      "size": 9,
+      "source": "mem://v8",
+      "time": "2020-01-09T00:00:00+00:00"
+     }
+    }
+   ]
+  }
+ },
+ "summarize": [
+  {
+   "dtype": "float64",
+   "shape": [
+    2,
+    15
+   ],
+   "values": [
+    [
+     2.0,
+     0.0,
+     2.0,
+     2.0,
+     1.0,
+     22.0,
+     0.0,
+     22.0,
+     22.0,
+     1.0,
+     42.0,
+     0.0,
+     42.0,
+     42.0,
+     1.0
+    ],
+    [
+     2.0,
+     0.0,
+     2.0,
+     2.0,
+     1.0,
+     22.0,
+     0.0,
+     22.0,
+     22.0,
+     1.0,
+     52.0,
+     0.0,
+     52.0,
+     52.0,
+     1.0
+    ]
+   ]
+  }
+ ],
+ "synchronization": [
+  {
+   "class": "Finding",
+   "fields": {
+    "blocking": true,
+    "confidence": 1.0,
+    "disposition": "open",
+    "evidence": {
+     "count": 1
+    },
+    "identifier": "quality.video-audio-sync-out-of-tolerance",
+    "owner": "data-curation",
+    "remediation": "Align audio and video or exclude synchronization-dependent tasks from the capability declaration.",
+    "reviewer": null,
+    "rule": "multimodal-curation.v1",
+    "scope": {
+     "sources": [
+      "mem://s"
+     ]
+    },
+    "severity": "error",
+    "timestamp": "<now>"
+   }
+  },
+  {
+   "class": "Finding",
+   "fields": {
+    "blocking": false,
+    "confidence": 1.0,
+    "disposition": "open",
+    "evidence": {
+     "count": 1
+    },
+    "identifier": "quality.video-audio-sync-unknown",
+    "owner": "data-curation",
+    "remediation": "Supply measured audio duration, offset, and tolerance before making audio-video timing claims.",
+    "reviewer": null,
+    "rule": "multimodal-curation.v1",
+    "scope": {
+     "sources": [
+      "mem://t"
+     ]
+    },
+    "severity": "warning",
+    "timestamp": "<now>"
+   }
+  }
+ ],
+ "timeline": [
+  {
+   "observation_time_max": "2020-01-12T00:00:00+00:00",
+   "observation_time_min": "2020-01-01T00:00:00+00:00",
+   "status": "complete"
+  },
+  {
+   "status": "absent"
+  }
+ ]
+}

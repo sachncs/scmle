@@ -1,0 +1,168 @@
+{
+ "batch": {
+  "class": "Batch",
+  "fields": {
+   "checkpoint": {
+    "class": "Checkpoint",
+    "fields": {
+     "sequence": 1,
+     "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+     "watermark": "2026-10-20T10:00:00+00:00"
+    }
+   },
+   "duplicates": [],
+   "events": [
+    {
+     "class": "Event",
+     "fields": {
+      "identifier": "a",
+      "ingested": "",
+      "occurred": "2026-10-20T10:00:00+00:00",
+      "payload": {
+       "value": 1
+      },
+      "sequence": 1
+     }
+    }
+   ],
+   "identity": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+   "late": [],
+   "more": true
+  }
+ },
+ "committed": {
+  "checkpoint": {
+   "sequence": 1,
+   "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+   "watermark": "2026-10-20T10:00:00+00:00"
+  },
+  "schema_version": 2,
+  "seen": [
+   "a"
+  ]
+ },
+ "crossed": {
+  "error": "IncrementalError",
+  "message": "source does not match ingestion ledger"
+ },
+ "finalize": [
+  {
+   "accepted": [
+    "a",
+    "b"
+   ],
+   "checkpoint": {
+    "sequence": 2,
+    "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+    "watermark": "2026-10-20T10:01:00+00:00"
+   },
+   "duplicates": [],
+   "schema_version": 3,
+   "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5"
+  },
+  {
+   "accepted": [],
+   "checkpoint": {
+    "sequence": 2,
+    "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+    "watermark": "2026-10-20T10:01:00+00:00"
+   },
+   "duplicates": [
+    "a",
+    "b"
+   ],
+   "schema_version": 3,
+   "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5"
+  }
+ ],
+ "lift": {
+  "checkpoint": {
+   "sequence": 1,
+   "source": "s"
+  }
+ },
+ "lower": {
+  "checkpoint": {
+   "sequence": 1,
+   "source_identity": "s"
+  }
+ },
+ "next": {
+  "class": "Batch",
+  "fields": {
+   "checkpoint": {
+    "class": "Checkpoint",
+    "fields": {
+     "sequence": 2,
+     "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+     "watermark": "2026-10-20T10:01:00+00:00"
+    }
+   },
+   "duplicates": [
+    "a"
+   ],
+   "events": [
+    {
+     "class": "Event",
+     "fields": {
+      "identifier": "b",
+      "ingested": "",
+      "occurred": "2026-10-20T10:01:00+00:00",
+      "payload": {
+       "value": 2
+      },
+      "sequence": 2
+     }
+    }
+   ],
+   "identity": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+   "late": [],
+   "more": false
+  }
+ },
+ "partition": [
+  [
+   {
+    "class": "Event",
+    "fields": {
+     "identifier": "a",
+     "ingested": "",
+     "occurred": "2026-10-20T10:00:00+00:00",
+     "payload": {
+      "value": 1
+     },
+     "sequence": 1
+    }
+   }
+  ],
+  [
+   "b"
+  ]
+ ],
+ "publish": null,
+ "published": "{\"a\": [1], \"b\": 1}\n",
+ "reclaim": null,
+ "same": true,
+ "settlement": true,
+ "shift": {
+  "checkpoint": {
+   "a": 1,
+   "b": 2
+  }
+ },
+ "stored": {
+  "checkpoint": {
+   "sequence": 1,
+   "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+   "watermark": "2026-10-20T10:00:00+00:00"
+  },
+  "schema_version": 2,
+  "seen": [
+   "a"
+  ]
+ },
+ "written": [
+  "a",
+  "b"
+ ]
+}

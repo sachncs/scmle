@@ -1,0 +1,283 @@
+{
+ "failing": {
+  "error": "RetryError",
+  "message": "read_object failed after 3 attempt(s): gone: s3://b/x.csv"
+ },
+ "fetch": {
+  "class": "Payload",
+  "fields": {
+   "digest": "28b299da443c8f28db4b70ba9bb32a4dc3752b744787eeffc214fcdb9b70c706",
+   "payload": {
+    "bytes": 25,
+    "sha256": "28b299da443c8f28db4b70ba9bb32a4dc3752b744787eeffc214fcdb9b70c706"
+   },
+   "size": 25,
+   "uri": "s3://bucket/source.csv"
+  }
+ },
+ "identity": "src_e97149605b0400e31802b509bd46e4f09596c3f5703746d4d801456513429c2a",
+ "load": {
+  "columns": [
+   "id",
+   "label"
+  ],
+  "dtypes": [
+   "int64",
+   "str"
+  ],
+  "index": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "rows": [
+   [
+    1,
+    "a"
+   ],
+   [
+    2,
+    "b"
+   ],
+   [
+    3,
+    "c"
+   ],
+   [
+    4,
+    "d"
+   ]
+  ]
+ },
+ "notbytes": {
+  "error": "ConnectorError",
+  "message": "object reader must return bytes"
+ },
+ "pages": [
+  {
+   "digest": "28b299da443c8f28db4b70ba9bb32a4dc3752b744787eeffc214fcdb9b70c706",
+   "more": true,
+   "offset": 2,
+   "rows": [
+    [
+     1,
+     "a"
+    ],
+    [
+     2,
+     "b"
+    ]
+   ],
+   "schema": {
+    "columns": [
+     {
+      "name": "id",
+      "type_name": "int64"
+     },
+     {
+      "name": "label",
+      "type_name": "str"
+     }
+    ]
+   }
+  },
+  {
+   "digest": "28b299da443c8f28db4b70ba9bb32a4dc3752b744787eeffc214fcdb9b70c706",
+   "more": false,
+   "offset": 4,
+   "rows": [
+    [
+     3,
+     "c"
+    ],
+    [
+     4,
+     "d"
+    ]
+   ],
+   "schema": {
+    "columns": [
+     {
+      "name": "id",
+      "type_name": "int64"
+     },
+     {
+      "name": "label",
+      "type_name": "str"
+     }
+    ]
+   }
+  }
+ ],
+ "schema": {
+  "columns": [
+   {
+    "name": "id",
+    "type_name": "int64"
+   },
+   {
+    "name": "label",
+    "type_name": "str"
+   }
+  ]
+ },
+ "scheme": {
+  "error": "SchemeError",
+  "message": "unsupported URI scheme 'ftp'; supported schemes: ('s3', 'gs', 'az', 'abfs', 'http', 'https')"
+ },
+ "unpack": {
+  "corrupt": {
+   "error": "ArrowInvalid",
+   "message": "Could not open Parquet input source '<Buffer>': Parquet file size is 4 bytes, smaller than the minimum file footer (8 bytes)"
+  },
+  "csv": {
+   "columns": [
+    "id",
+    "label"
+   ],
+   "dtypes": [
+    "int64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     1,
+     "a"
+    ],
+    [
+     2,
+     "b"
+    ],
+    [
+     3,
+     "c"
+    ],
+    [
+     4,
+     "d"
+    ]
+   ]
+  },
+  "gzip": {
+   "columns": [
+    "id",
+    "label"
+   ],
+   "dtypes": [
+    "int64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     1,
+     "a"
+    ],
+    [
+     2,
+     "b"
+    ],
+    [
+     3,
+     "c"
+    ],
+    [
+     4,
+     "d"
+    ]
+   ]
+  },
+  "json": {
+   "error": "ConnectorError",
+   "message": "unsupported tabular object format: x.json"
+  },
+  "jsonl": {
+   "columns": [
+    "id",
+    "label"
+   ],
+   "dtypes": [
+    "int64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     1,
+     "a"
+    ],
+    [
+     2,
+     "b"
+    ],
+    [
+     3,
+     "c"
+    ],
+    [
+     4,
+     "d"
+    ]
+   ]
+  },
+  "parquet": {
+   "columns": [
+    "id",
+    "label"
+   ],
+   "dtypes": [
+    "int64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     1,
+     "a"
+    ],
+    [
+     2,
+     "b"
+    ],
+    [
+     3,
+     "c"
+    ],
+    [
+     4,
+     "d"
+    ]
+   ]
+  },
+  "tsv": {
+   "error": "ConnectorError",
+   "message": "unsupported tabular object format: x.tsv"
+  },
+  "xls": {
+   "error": "ConnectorError",
+   "message": "unsupported tabular object format: x.xls"
+  }
+ }
+}

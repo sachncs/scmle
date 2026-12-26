@@ -1,0 +1,285 @@
+{
+ "attest": {
+  "limitations": [
+   "Classifier distinguishability is a shift signal, not proof of population bias.",
+   "Column gaps are univariate diagnostics and do not establish causality.",
+   "Only the leading bounded rows from each side are checked."
+  ],
+  "method": "out_of_fold_reference_classifier_and_column_gaps",
+  "metrics": {
+   "auc": 0.7912,
+   "column_gaps": [
+    {
+     "column": "a",
+     "p_value": 1.96583166514e-13,
+     "statistic": 0.44
+    },
+    {
+     "column": "k",
+     "p_value": null,
+     "statistic": 0.313333333333
+    }
+   ],
+   "representative": false,
+   "shared_columns": [
+    "a",
+    "k"
+   ]
+  },
+  "observation": "representativeness",
+  "sample_bounds": {
+   "checked_reference_rows": 150,
+   "checked_sample_rows": 150,
+   "maximum_rows_per_side": 20000,
+   "reference_rows": 150,
+   "sample_rows": 150,
+   "truncated": false
+  },
+  "seed": 0,
+  "status": "flagged",
+  "thresholds": {
+   "cross_validation_folds": 5,
+   "maximum_rows_per_side": 20000,
+   "minimum_rows_per_side": 50,
+   "unrepresentative_auc": 0.65
+  }
+ },
+ "contrast": [
+  {
+   "class": "Gap",
+   "fields": {
+    "column": "a",
+    "p_value": 1.96583166514e-13,
+    "statistic": 0.44
+   }
+  },
+  {
+   "class": "Gap",
+   "fields": {
+    "column": "k",
+    "p_value": null,
+    "statistic": 0.313333333333
+   }
+  }
+ ],
+ "disjoint": {
+  "class": "Observation",
+  "fields": {
+   "evidence": {
+    "limitations": [
+     "No common feature columns were available for comparison."
+    ],
+    "method": "out_of_fold_reference_classifier_and_column_gaps",
+    "metrics": {
+     "shared_columns": []
+    },
+    "observation": "representativeness",
+    "sample_bounds": {
+     "checked_reference_rows": 0,
+     "checked_sample_rows": 0,
+     "maximum_rows_per_side": 20000,
+     "reference_rows": 3,
+     "sample_rows": 150,
+     "truncated": false
+    },
+    "seed": 0,
+    "status": "not_evaluated",
+    "thresholds": {
+     "cross_validation_folds": 5,
+     "maximum_rows_per_side": 20000,
+     "minimum_rows_per_side": 50,
+     "unrepresentative_auc": 0.65
+    }
+   },
+   "note": "representativeness: the reference shares no feature columns"
+  }
+ },
+ "distinguish": {
+  "auc": 0.7912,
+  "gaps": [
+   {
+    "column": "a",
+    "p_value": 1.96583166514e-13,
+    "statistic": 0.44
+   },
+   {
+    "column": "k",
+    "p_value": null,
+    "statistic": 0.313333333333
+   }
+  ],
+  "representative": false
+ },
+ "same": {
+  "class": "Observation",
+  "fields": {
+   "evidence": {
+    "limitations": [
+     "Classifier distinguishability is a shift signal, not proof of population bias.",
+     "Column gaps are univariate diagnostics and do not establish causality.",
+     "Only the leading bounded rows from each side are checked."
+    ],
+    "method": "out_of_fold_reference_classifier_and_column_gaps",
+    "metrics": {
+     "auc": 0.556311111111,
+     "column_gaps": [
+      {
+       "column": "a",
+       "p_value": 0.983889675462,
+       "statistic": 0.0533333333333
+      },
+      {
+       "column": "k",
+       "p_value": null,
+       "statistic": 0.02
+      }
+     ],
+     "representative": true,
+     "shared_columns": [
+      "a",
+      "k"
+     ]
+    },
+    "observation": "representativeness",
+    "sample_bounds": {
+     "checked_reference_rows": 150,
+     "checked_sample_rows": 150,
+     "maximum_rows_per_side": 20000,
+     "reference_rows": 150,
+     "sample_rows": 150,
+     "truncated": false
+    },
+    "seed": 0,
+    "status": "clear",
+    "thresholds": {
+     "cross_validation_folds": 5,
+     "maximum_rows_per_side": 20000,
+     "minimum_rows_per_side": 50,
+     "unrepresentative_auc": 0.65
+    }
+   },
+   "note": null
+  }
+ },
+ "shifted": {
+  "class": "Observation",
+  "fields": {
+   "evidence": {
+    "limitations": [
+     "Classifier distinguishability is a shift signal, not proof of population bias.",
+     "Column gaps are univariate diagnostics and do not establish causality.",
+     "Only the leading bounded rows from each side are checked."
+    ],
+    "method": "out_of_fold_reference_classifier_and_column_gaps",
+    "metrics": {
+     "auc": 0.7912,
+     "column_gaps": [
+      {
+       "column": "a",
+       "p_value": 1.96583166514e-13,
+       "statistic": 0.44
+      },
+      {
+       "column": "k",
+       "p_value": null,
+       "statistic": 0.313333333333
+      }
+     ],
+     "representative": false,
+     "shared_columns": [
+      "a",
+      "k"
+     ]
+    },
+    "observation": "representativeness",
+    "sample_bounds": {
+     "checked_reference_rows": 150,
+     "checked_sample_rows": 150,
+     "maximum_rows_per_side": 20000,
+     "reference_rows": 150,
+     "sample_rows": 150,
+     "truncated": false
+    },
+    "seed": 0,
+    "status": "flagged",
+    "thresholds": {
+     "cross_validation_folds": 5,
+     "maximum_rows_per_side": 20000,
+     "minimum_rows_per_side": 50,
+     "unrepresentative_auc": 0.65
+    }
+   },
+   "note": "representativeness: development rows are distinguishable from the reference sample (AUC 0.79); the largest gap is in 'a'"
+  }
+ },
+ "tiny": {
+  "class": "Observation",
+  "fields": {
+   "evidence": {
+    "limitations": [
+     "The comparison was not evaluated because its data contract was not met."
+    ],
+    "method": "out_of_fold_reference_classifier_and_column_gaps",
+    "metrics": {
+     "error": "each side needs at least 50 rows",
+     "shared_columns": [
+      "a",
+      "k"
+     ]
+    },
+    "observation": "representativeness",
+    "sample_bounds": {
+     "checked_reference_rows": 3,
+     "checked_sample_rows": 3,
+     "maximum_rows_per_side": 20000,
+     "reference_rows": 3,
+     "sample_rows": 3,
+     "truncated": false
+    },
+    "seed": 0,
+    "status": "not_evaluated",
+    "thresholds": {
+     "cross_validation_folds": 5,
+     "maximum_rows_per_side": 20000,
+     "minimum_rows_per_side": 50,
+     "unrepresentative_auc": 0.65
+    }
+   },
+   "note": null
+  }
+ },
+ "withhold": {
+  "class": "Observation",
+  "fields": {
+   "evidence": {
+    "limitations": [
+     "limited"
+    ],
+    "method": "out_of_fold_reference_classifier_and_column_gaps",
+    "metrics": {
+     "shared_columns": [
+      "a"
+     ]
+    },
+    "observation": "representativeness",
+    "sample_bounds": {
+     "checked_reference_rows": 2,
+     "checked_sample_rows": 1,
+     "maximum_rows_per_side": 20000,
+     "reference_rows": 2,
+     "sample_rows": 1,
+     "truncated": false
+    },
+    "seed": 0,
+    "status": "not_evaluated",
+    "thresholds": {
+     "cross_validation_folds": 5,
+     "maximum_rows_per_side": 20000,
+     "minimum_rows_per_side": 50,
+     "unrepresentative_auc": 0.65
+    }
+   },
+   "note": "note"
+  }
+ }
+}

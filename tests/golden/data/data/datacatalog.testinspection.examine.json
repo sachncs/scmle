@@ -1,0 +1,1139 @@
+{
+ "bytes": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use",
+    "modality_specific_decoder_not_declared"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.0,
+     "method": "raw bytes have no row identity",
+     "rows": 0,
+     "status": "not_observed"
+    }
+   },
+   "identity": "sha256:808b59664b6adb9274e3bbd0766e7aec9659786c22fdb825c49ca7fda1c6236e",
+   "kind": "bytes",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "modality_specific_decoding_was_not_attempted",
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {},
+     "incomplete": 0,
+     "missing": 0,
+     "status": "not_observed",
+     "total": 0
+    }
+   },
+   "samples": 1,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "bytes",
+      "name": "payload"
+     }
+    }
+   ],
+   "shape": [
+    13
+   ]
+  }
+ },
+ "cube": {
+  "error": "KindError",
+  "message": "opaque data needs a caller-supplied SHA-256 content_identity"
+ },
+ "empty": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.0,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 0,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:55dff63fb1107e383245fa9ad92ad8692dd026e9e17d1a37d65e37a4f8ada46f",
+   "kind": "sequence",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "value": 0
+     },
+     "incomplete": 0,
+     "missing": 0,
+     "status": "observed",
+     "total": 0
+    }
+   },
+   "samples": 0,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "float64",
+      "name": "value"
+     }
+    }
+   ],
+   "shape": [
+    0,
+    1
+   ]
+  }
+ },
+ "frame": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use",
+    "missingness_policy_not_declared",
+    "duplicate_policy_not_declared"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.4,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 2,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:a9dda0c56781f906acd2404f138fa968d8be2a6336a4b3bb0c5259d45f7cd06f",
+   "kind": "pandas_dataframe",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "label_was_not_declared",
+    "missing_values_are_reported_not_repaired",
+    "duplicate_rows_are_reported_not_removed"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "kind": 1,
+      "x": 1,
+      "y": 0
+     },
+     "incomplete": 2,
+     "missing": 2,
+     "status": "observed",
+     "total": 15
+    }
+   },
+   "samples": 5,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "float64",
+      "name": "x"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "str",
+      "name": "kind"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "int64",
+      "name": "y"
+     }
+    }
+   ],
+   "shape": [
+    5,
+    3
+   ]
+  }
+ },
+ "labelled": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "missingness_policy_not_declared",
+    "duplicate_policy_not_declared"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.4,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 2,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:a9dda0c56781f906acd2404f138fa968d8be2a6336a4b3bb0c5259d45f7cd06f",
+   "kind": "pandas_dataframe",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 2,
+     "distribution": {
+      "0": 2,
+      "1": 3
+     },
+     "field": "y",
+     "missing": 0,
+     "observed": 5,
+     "status": "observed"
+    }
+   },
+   "limitations": [
+    "missing_values_are_reported_not_repaired",
+    "duplicate_rows_are_reported_not_removed"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "kind": 1,
+      "x": 1,
+      "y": 0
+     },
+     "incomplete": 2,
+     "missing": 2,
+     "status": "observed",
+     "total": 15
+    }
+   },
+   "samples": 5,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "float64",
+      "name": "x"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "str",
+      "name": "kind"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "int64",
+      "name": "y"
+     }
+    }
+   ],
+   "shape": [
+    5,
+    3
+   ]
+  }
+ },
+ "mapping": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.0,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 0,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:da91ba0364523a8fdf6629647b90886addad69184e0c8aca987e0ff109725998",
+   "kind": "column_mapping",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "a": 0,
+      "b": 0
+     },
+     "incomplete": 0,
+     "missing": 0,
+     "status": "observed",
+     "total": 6
+    }
+   },
+   "samples": 3,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "int64",
+      "name": "a"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "str",
+      "name": "b"
+     }
+    }
+   ],
+   "shape": [
+    3,
+    2
+   ]
+  }
+ },
+ "matrix": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.0,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 0,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:907d4b7262d71ee429797e6b5a5480d01970d7fd960fc2adcc4b27d8832f1658",
+   "kind": "numpy_array",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0
+     },
+     "incomplete": 0,
+     "missing": 0,
+     "status": "observed",
+     "total": 12
+    }
+   },
+   "samples": 3,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "float64",
+      "name": "0"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "float64",
+      "name": "1"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "float64",
+      "name": "2"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "float64",
+      "name": "3"
+     }
+    }
+   ],
+   "shape": [
+    3,
+    4
+   ]
+  }
+ },
+ "opaque": {
+  "error": "KindError",
+  "message": "opaque data needs a caller-supplied SHA-256 content_identity"
+ },
+ "opaquesupplied": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "schema_adapter_not_declared",
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.0,
+     "method": "opaque object has no row identity",
+     "rows": 0,
+     "status": "not_observed"
+    }
+   },
+   "identity": "sha256:abababababababababababababababababababababababababababababababab",
+   "kind": "object",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "schema_and_quality_metrics_were_not_observed",
+    "content_identity_was_supplied_by_caller",
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {},
+     "incomplete": 0,
+     "missing": 0,
+     "status": "not_observed",
+     "total": 0
+    }
+   },
+   "samples": 1,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "object",
+      "name": "value"
+     }
+    }
+   ],
+   "shape": []
+  }
+ },
+ "ragged": {
+  "error": "InputError",
+  "message": "mapping columns must have equal lengths"
+ },
+ "records": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use",
+    "missingness_policy_not_declared",
+    "duplicate_policy_not_declared"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.666666666667,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 2,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:08ca71ef2e1345eaddbd67627b2a338452c8a61cbdcd455edcdcdfaab3c357f0",
+   "kind": "record_sequence",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "label_was_not_declared",
+    "missing_values_are_reported_not_repaired",
+    "duplicate_rows_are_reported_not_removed"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "a": 0,
+      "b": 1
+     },
+     "incomplete": 1,
+     "missing": 1,
+     "status": "observed",
+     "total": 6
+    }
+   },
+   "samples": 3,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "int64",
+      "name": "a"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "str",
+      "name": "b"
+     }
+    }
+   ],
+   "shape": [
+    3,
+    2
+   ]
+  }
+ },
+ "scalar": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.0,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 0,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:37056c9b4dc22a2ab4bda9c9f8272f69cec42435f2a6cad0c637078584e15b72",
+   "kind": "scalar",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "value": 0
+     },
+     "incomplete": 0,
+     "missing": 0,
+     "status": "observed",
+     "total": 1
+    }
+   },
+   "samples": 1,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "int64",
+      "name": "value"
+     }
+    }
+   ],
+   "shape": []
+  }
+ },
+ "scrutinize": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "missingness_policy_not_declared",
+    "duplicate_policy_not_declared"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.4,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 2,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:24a068baba9da61fb21a64106e1099552b01eeaec9f8b76fea023a4d4f049569",
+   "kind": "dataframe",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 2,
+     "distribution": {
+      "0": 2,
+      "1": 3
+     },
+     "field": "y",
+     "missing": 0,
+     "observed": 5,
+     "status": "observed"
+    }
+   },
+   "limitations": [
+    "missing_values_are_reported_not_repaired",
+    "duplicate_rows_are_reported_not_removed"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "kind": 1,
+      "x": 1,
+      "y": 0
+     },
+     "incomplete": 2,
+     "missing": 2,
+     "status": "observed",
+     "total": 15
+    }
+   },
+   "samples": 5,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "float64",
+      "name": "x"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "str",
+      "name": "kind"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "int64",
+      "name": "y"
+     }
+    }
+   ],
+   "shape": [
+    5,
+    3
+   ]
+  }
+ },
+ "series": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use",
+    "missingness_policy_not_declared",
+    "duplicate_policy_not_declared"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.5,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 2,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:ab32940af404515f251105bae5535893f60c98100ae2ff8d1fb22376635555f7",
+   "kind": "pandas_series",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "label_was_not_declared",
+    "missing_values_are_reported_not_repaired",
+    "duplicate_rows_are_reported_not_removed"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "s": 1
+     },
+     "incomplete": 1,
+     "missing": 1,
+     "status": "observed",
+     "total": 4
+    }
+   },
+   "samples": 4,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "float64",
+      "name": "s"
+     }
+    }
+   ],
+   "shape": [
+    4,
+    1
+   ]
+  }
+ },
+ "supplied": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use",
+    "missingness_policy_not_declared",
+    "duplicate_policy_not_declared"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.4,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 2,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:abababababababababababababababababababababababababababababababab",
+   "kind": "pandas_dataframe",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "label_was_not_declared",
+    "missing_values_are_reported_not_repaired",
+    "duplicate_rows_are_reported_not_removed",
+    "content_identity_was_supplied_by_caller"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "kind": 1,
+      "x": 1,
+      "y": 0
+     },
+     "incomplete": 2,
+     "missing": 2,
+     "status": "observed",
+     "total": 15
+    }
+   },
+   "samples": 5,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "float64",
+      "name": "x"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "str",
+      "name": "kind"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "int64",
+      "name": "y"
+     }
+    }
+   ],
+   "shape": [
+    5,
+    3
+   ]
+  }
+ },
+ "text": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.0,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 0,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:934492198f585bd4e55ae7c65e5d263e4788b9232432c45ea96e5d7d6591e4a3",
+   "kind": "scalar",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "value": 0
+     },
+     "incomplete": 0,
+     "missing": 0,
+     "status": "observed",
+     "total": 1
+    }
+   },
+   "samples": 1,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "str",
+      "name": "value"
+     }
+    }
+   ],
+   "shape": []
+  }
+ },
+ "values": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use",
+    "duplicate_policy_not_declared"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.5,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 2,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:cea0311be9ce59a812a6d9e8fd352957a7ca826ce03c68dd3e6b0ba926d5eed6",
+   "kind": "sequence",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "label_was_not_declared",
+    "duplicate_rows_are_reported_not_removed"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "value": 0
+     },
+     "incomplete": 0,
+     "missing": 0,
+     "status": "observed",
+     "total": 4
+    }
+   },
+   "samples": 4,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "int64",
+      "name": "value"
+     }
+    }
+   ],
+   "shape": [
+    4,
+    1
+   ]
+  }
+ },
+ "vector": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.0,
+     "method": "pandas.DataFrame.duplicated(keep=False)",
+     "rows": 0,
+     "status": "observed"
+    }
+   },
+   "identity": "sha256:e39d7b89b7b7a64a412326f911d14cc1a281e043425eaf48c2d500bc00824878",
+   "kind": "numpy_array",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {
+      "value": 0
+     },
+     "incomplete": 0,
+     "missing": 0,
+     "status": "observed",
+     "total": 3
+    }
+   },
+   "samples": 3,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "int64",
+      "name": "value"
+     }
+    }
+   ],
+   "shape": [
+    3
+   ]
+  }
+ },
+ "weigh": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "label_contract_not_declared_for_supervised_use",
+    "modality_specific_decoder_not_declared"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.0,
+     "method": "raw bytes have no row identity",
+     "rows": 0,
+     "status": "not_observed"
+    }
+   },
+   "identity": "sha256:d7439bee24773bcbfa2d0a97947ee36227b10d1022b1a55847e928965bb6bfde",
+   "kind": "bytes",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   "limitations": [
+    "modality_specific_decoding_was_not_attempted",
+    "label_was_not_declared"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {},
+     "incomplete": 0,
+     "missing": 0,
+     "status": "not_observed",
+     "total": 0
+    }
+   },
+   "samples": 1,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "bytes",
+      "name": "payload"
+     }
+    }
+   ],
+   "shape": [
+    3
+   ]
+  }
+ },
+ "weighlabel": {
+  "class": "Observation",
+  "fields": {
+   "blockers": [
+    "declared_label_field_is_not_available",
+    "modality_specific_decoder_not_declared"
+   ],
+   "duplicates": {
+    "class": "Duplication",
+    "fields": {
+     "fraction": 0.0,
+     "method": "raw bytes have no row identity",
+     "rows": 0,
+     "status": "not_observed"
+    }
+   },
+   "identity": "sha256:abababababababababababababababababababababababababababababababab",
+   "kind": "bytes",
+   "label": {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": "y",
+     "missing": 0,
+     "observed": 0,
+     "status": "not_observed"
+    }
+   },
+   "limitations": [
+    "content_identity_was_supplied_by_caller",
+    "modality_specific_decoding_was_not_attempted",
+    "declared_label_could_not_be_observed"
+   ],
+   "missingness": {
+    "class": "Missingness",
+    "fields": {
+     "fields": {},
+     "incomplete": 0,
+     "missing": 0,
+     "status": "not_observed",
+     "total": 0
+    }
+   },
+   "samples": 1,
+   "schema": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "bytes",
+      "name": "payload"
+     }
+    }
+   ],
+   "shape": [
+    3
+   ]
+  }
+ }
+}

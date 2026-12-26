@@ -1,0 +1,49 @@
+{
+ "blocks": [],
+ "duplication": {
+  "fraction": 0.4,
+  "method": "pandas.DataFrame.duplicated(keep=False)",
+  "rows": 2,
+  "status": "observed"
+ },
+ "duplicationroundtrip": true,
+ "field": {
+  "kind": "float64",
+  "name": "x"
+ },
+ "fieldempty": {
+  "error": "InputError",
+  "message": "field name must not be empty"
+ },
+ "fieldlegacy": {
+  "kind": "int",
+  "name": "a"
+ },
+ "fraction": 0.133333333333,
+ "labeling": {
+  "distinct": 2,
+  "distribution": {
+   "0": 2,
+   "1": 3
+  },
+  "field": "y",
+  "missing": 0,
+  "observed": 5,
+  "status": "observed"
+ },
+ "labelroundtrip": true,
+ "limits": [],
+ "missingness": {
+  "fields": {
+   "kind": 1,
+   "x": 1,
+   "y": 0
+  },
+  "incomplete": 2,
+  "missing": 2,
+  "missing_fraction": 0.133333333333,
+  "status": "observed",
+  "total": 15
+ },
+ "missingroundtrip": true
+}

@@ -1,0 +1,67 @@
+{
+ "frame": [
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "str"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     1,
+     "x"
+    ],
+    [
+     2,
+     "y"
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "str"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     1,
+     "x"
+    ],
+    [
+     2,
+     "y"
+    ]
+   ]
+  },
+  {
+   "error": "DataError",
+   "message": "unsupported table type list"
+  },
+  {
+   "error": "DataError",
+   "message": "paths are read with the dataset loader"
+  }
+ ],
+ "tablelike": [
+  true,
+  true,
+  false,
+  false,
+  false
+ ]
+}

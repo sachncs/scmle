@@ -1,0 +1,79 @@
+{
+ "advance": {
+  "error": "InputError",
+  "message": "checkpoint must be bound before advancing"
+ },
+ "advancenegative": {
+  "error": "InputError",
+  "message": "rows must be non-negative"
+ },
+ "badbookmark": [
+  {
+   "error": "InputError",
+   "message": "offset must be non-negative"
+  },
+  "eDox"
+ ],
+ "badmark": {
+  "error": "InputError",
+  "message": "offset must be non-negative"
+ },
+ "bind": {
+  "class": "Bookmark",
+  "fields": {
+   "cursor": "c3JjXzIyMWE4NzdkNjBkZjg2NDQzOTU2ZjczMDc2ZGIzZGIxNTlkMTVlNTk2YjljZmRkMDljMmZjZWNhNTkwZGQ4OGI6Mg",
+   "digest": null,
+   "identity": "src_221a877d60df86443956f73076db3db159d15e596b9cfdd09c2fceca590dd88b",
+   "offset": 2
+  }
+ },
+ "bookmark": "c3JjXzIyMWE4NzdkNjBkZjg2NDQzOTU2ZjczMDc2ZGIzZGIxNTlkMTVlNTk2YjljZmRkMDljMmZjZWNhNTkwZGQ4OGI6Nw",
+ "canonicalize": {
+  "": {
+   "error": "InputError",
+   "message": "source_uri must not be empty"
+  },
+  "HTTPS://example.test/a/../b.csv": "https://example.test/a/../b.csv",
+  "gs://b/k?x=1": "gs://b/k?x=1",
+  "s3://Bucket/Key.csv": "s3://Bucket/Key.csv",
+  "warehouse://db/t": "warehouse://db/t"
+ },
+ "identify": {
+  "HTTPS://example.test/a/../b.csv": "src_1d80c075b7f969e06410a5489f9c6b63c54e7d69d9154a52e8332aa0e7e50d50",
+  "gs://b/k?x=1": "src_e07a5c552dcd5207d25d905f17e1a4d7790a8fca87c1a853204b37897bd33ff7",
+  "s3://Bucket/Key.csv": "src_9dabf5b025ed4bba968ea05b053189d3c4521d3a7231cd26b42dab4681b54740",
+  "warehouse://db/t": "src_a2e74bda2e4ddd6697d88180206d0f9e308bb0ea889713eff478382bdf86d1be"
+ },
+ "mark": {
+  "class": "Bookmark",
+  "fields": {
+   "cursor": null,
+   "digest": null,
+   "identity": "",
+   "offset": 2
+  }
+ },
+ "seal": {
+  "class": "Bookmark",
+  "fields": {
+   "cursor": "c3JjXzIyMWE4NzdkNjBkZjg2NDQzOTU2ZjczMDc2ZGIzZGIxNTlkMTVlNTk2YjljZmRkMDljMmZjZWNhNTkwZGQ4OGI6Mg",
+   "digest": "abababababababababababababababababababababababababababababababab",
+   "identity": "src_221a877d60df86443956f73076db3db159d15e596b9cfdd09c2fceca590dd88b",
+   "offset": 2
+  }
+ },
+ "unwrap": [
+  [
+   "src_221a877d60df86443956f73076db3db159d15e596b9cfdd09c2fceca590dd88b",
+   7
+  ],
+  {
+   "error": "InputError",
+   "message": "cursor is not a valid connector cursor"
+  },
+  {
+   "error": "InputError",
+   "message": "cursor must not be empty"
+  }
+ ]
+}

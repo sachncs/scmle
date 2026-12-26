@@ -1,0 +1,218 @@
+{
+ "dedupe": {
+  "fraction": 0.4,
+  "method": "pandas.DataFrame.duplicated(keep=False)",
+  "rows": 2,
+  "status": "observed"
+ },
+ "dedupetwin": {
+  "fraction": 1.0,
+  "method": "pandas.DataFrame.duplicated(keep=False)",
+  "rows": 2,
+  "status": "observed"
+ },
+ "dedupeunhashable": {
+  "fraction": 1.0,
+  "method": "pandas.DataFrame.duplicated(keep=False)",
+  "rows": 2,
+  "status": "observed"
+ },
+ "describe": [
+  {
+   "class": "Field",
+   "fields": {
+    "kind": "float64",
+    "name": "x"
+   }
+  },
+  {
+   "class": "Field",
+   "fields": {
+    "kind": "str",
+    "name": "kind"
+   }
+  },
+  {
+   "class": "Field",
+   "fields": {
+    "kind": "int64",
+    "name": "y"
+   }
+  }
+ ],
+ "describetwin": [
+  {
+   "class": "Field",
+   "fields": {
+    "kind": "int64",
+    "name": "a"
+   }
+  },
+  {
+   "class": "Field",
+   "fields": {
+    "kind": "int64",
+    "name": "a"
+   }
+  }
+ ],
+ "extract": {
+  "data_kind": "dataframe",
+  "rows": [
+   [
+    1.0,
+    "a",
+    0
+   ],
+   [
+    2.0,
+    "b",
+    1
+   ],
+   [
+    {
+     "non_finite": "nan"
+    },
+    "b",
+    1
+   ],
+   [
+    2.0,
+    "b",
+    1
+   ],
+   [
+    5.0,
+    {
+     "non_finite": "nan"
+    },
+    0
+   ]
+  ],
+  "schema": [
+   {
+    "kind": "float64",
+    "name": "x"
+   },
+   {
+    "kind": "str",
+    "name": "kind"
+   },
+   {
+    "kind": "int64",
+    "name": "y"
+   }
+  ],
+  "shape": [
+   5,
+   3
+  ]
+ },
+ "summarize": [
+  [
+   {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 2,
+     "distribution": {
+      "0": 2,
+      "1": 3
+     },
+     "field": "y",
+     "missing": 0,
+     "observed": 5,
+     "status": "observed"
+    }
+   },
+   [],
+   []
+  ],
+  [
+   {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 2,
+     "distribution": {
+      "\"a\"": 1,
+      "\"b\"": 3
+     },
+     "field": "kind",
+     "missing": 1,
+     "observed": 4,
+     "status": "observed"
+    }
+   },
+   [],
+   []
+  ],
+  [
+   {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": null,
+     "missing": 0,
+     "observed": 0,
+     "status": "not_declared"
+    }
+   },
+   [
+    "label_was_not_declared"
+   ],
+   [
+    "label_contract_not_declared_for_supervised_use"
+   ]
+  ],
+  [
+   {
+    "class": "Labeling",
+    "fields": {
+     "distinct": 0,
+     "distribution": {},
+     "field": "absent",
+     "missing": 0,
+     "observed": 0,
+     "status": "not_observed"
+    }
+   },
+   [
+    "declared_label_could_not_be_observed"
+   ],
+   [
+    "declared_label_field_is_not_available"
+   ]
+  ]
+ ],
+ "summarizenone": [
+  {
+   "class": "Labeling",
+   "fields": {
+    "distinct": 0,
+    "distribution": {},
+    "field": "y",
+    "missing": 0,
+    "observed": 0,
+    "status": "not_observed"
+   }
+  },
+  [
+   "declared_label_could_not_be_observed"
+  ],
+  [
+   "declared_label_field_is_not_available"
+  ]
+ ],
+ "tally": {
+  "fields": {
+   "kind": 1,
+   "x": 1,
+   "y": 0
+  },
+  "incomplete": 2,
+  "missing": 2,
+  "missing_fraction": 0.133333333333,
+  "status": "observed",
+  "total": 15
+ }
+}

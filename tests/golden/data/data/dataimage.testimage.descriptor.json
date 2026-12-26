@@ -1,0 +1,167 @@
+{
+ "baddescribe": [
+  {
+   "error": "InputError",
+   "message": "descriptors need 32 x 32 RGB pixels, got (8, 8, 3)"
+  },
+  {
+   "error": "InputError",
+   "message": "image dimensions must be positive"
+  }
+ ],
+ "describe": [
+  {
+   "dtype": "float64",
+   "shape": [
+    4
+   ],
+   "values": [
+    0.189393278296,
+    64.0,
+    48.0,
+    1.33333333333
+   ]
+  },
+  {
+   "dtype": "float64",
+   "shape": [
+    4
+   ],
+   "values": [
+    0.189393278296,
+    64.0,
+    48.0,
+    1.33333333333
+   ]
+  },
+  {
+   "dtype": "float64",
+   "shape": [
+    4
+   ],
+   "values": [
+    0.0322916666667,
+    64.0,
+    48.0,
+    1.33333333333
+   ]
+  },
+  {
+   "dtype": "float64",
+   "shape": [
+    4
+   ],
+   "values": [
+    0.0,
+    64.0,
+    48.0,
+    1.33333333333
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "dtype": "int64",
+   "shape": [
+    6
+   ],
+   "values": [
+    0,
+    0,
+    1,
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "dtype": "int64",
+   "shape": [
+    6
+   ],
+   "values": [
+    0,
+    1,
+    0,
+    1,
+    2,
+    3
+   ]
+  }
+ ],
+ "flat": {
+  "dtype": "bool",
+  "shape": [
+   4
+  ],
+  "values": [
+   false,
+   false,
+   false,
+   true
+  ]
+ },
+ "islands": [
+  [
+   0,
+   1,
+   2
+  ],
+  [
+   4,
+   5
+  ]
+ ],
+ "names": [
+  252,
+  [
+   "thumb_r_0_0",
+   "thumb_r_0_1",
+   "thumb_r_0_2"
+  ],
+  [
+   "edge_density",
+   "shape_width",
+   "shape_height",
+   "shape_aspect"
+  ]
+ ],
+ "signatures": {
+  "dtype": "uint64",
+  "shape": [
+   4
+  ],
+  "values": [
+   9238001752172012604,
+   9238001752172012604,
+   17361641481138401520,
+   0
+  ]
+ },
+ "summary": [
+  {
+   "dtype": "float64",
+   "shape": [
+    4
+   ],
+   "values": [
+    217.295765827,
+    217.295765827,
+    216.012683824,
+    212.709803922
+   ]
+  }
+ ],
+ "tail": [
+  5.42101086243e-20,
+  3.6815223179e-14,
+  2.78133612116e-10,
+  0.549673376874,
+  1.0
+ ],
+ "thumbnails": [
+  4,
+  64,
+  3
+ ]
+}

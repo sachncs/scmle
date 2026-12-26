@@ -1,0 +1,363 @@
+{
+ "declared": [
+  "EPSG:3857",
+  "OGC:CRS84",
+  "OGC:CRS84"
+ ],
+ "dtype": {
+  "geo_area": "float64",
+  "geo_height": "float64",
+  "geo_length": "float64",
+  "geo_parts": "int64",
+  "geo_type": "object",
+  "geo_vertices": "int64",
+  "geo_width": "float64",
+  "geo_x": "float64",
+  "geo_y": "float64",
+  "nope": "float64"
+ },
+ "foreign": {
+  "error": "UnsupportedError",
+  "message": "reading .shp vector files needs the optional geopandas library; GeoJSON is read without it"
+ },
+ "load": [
+  {
+   "crs": {
+    "properties": {
+     "name": "EPSG:3857"
+    },
+    "type": "name"
+   },
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       [
+        [
+         0,
+         0
+        ],
+        [
+         4,
+         0
+        ],
+        [
+         4,
+         3
+        ],
+        [
+         0,
+         3
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ],
+      "type": "Polygon"
+     },
+     "id": "poly",
+     "properties": {
+      "area": 12,
+      "label": "a",
+      "tags": [
+       1
+      ]
+     },
+     "type": "Feature"
+    },
+    {
+     "geometry": {
+      "coordinates": [
+       [
+        0,
+        0
+       ],
+       [
+        2,
+        0
+       ],
+       [
+        2,
+        2
+       ]
+      ],
+      "type": "LineString"
+     },
+     "id": "line",
+     "properties": {
+      "label": "b",
+      "time": "2026-01-01T00:00:00Z"
+     },
+     "type": "Feature"
+    },
+    {
+     "geometry": {
+      "coordinates": [
+       [
+        1,
+        1
+       ],
+       [
+        2,
+        2,
+        5
+       ]
+      ],
+      "type": "MultiPoint"
+     },
+     "id": "multi",
+     "properties": {
+      "flag": true,
+      "label": null
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "EPSG:3857"
+ ],
+ "loadbad": {
+  "error": "DataError",
+  "message": "vector file <tmp>/bad.geojson is not valid JSON: Expecting property name enclosed in double quotes"
+ },
+ "loadmissing": {
+  "error": "DataError",
+  "message": "cannot read vector file <tmp>/none.geojson"
+ },
+ "measure": [
+  2.0,
+  1.5,
+  4.0,
+  3.0,
+  12.0,
+  14.0,
+  5,
+  1,
+  "Polygon"
+ ],
+ "members": [
+  [
+   [
+    true,
+    [
+     {
+      "dtype": "float64",
+      "shape": [
+       5,
+       2
+      ],
+      "values": [
+       [
+        0.0,
+        0.0
+       ],
+       [
+        4.0,
+        0.0
+       ],
+       [
+        4.0,
+        3.0
+       ],
+       [
+        0.0,
+        3.0
+       ],
+       [
+        0.0,
+        0.0
+       ]
+      ]
+     }
+    ]
+   ]
+  ],
+  [
+   [
+    false,
+    [
+     {
+      "dtype": "float64",
+      "shape": [
+       3,
+       2
+      ],
+      "values": [
+       [
+        0.0,
+        0.0
+       ],
+       [
+        2.0,
+        0.0
+       ],
+       [
+        2.0,
+        2.0
+       ]
+      ]
+     }
+    ]
+   ]
+  ],
+  [
+   [
+    false,
+    [
+     {
+      "dtype": "float64",
+      "shape": [
+       1,
+       2
+      ],
+      "values": [
+       [
+        1.0,
+        1.0
+       ]
+      ]
+     }
+    ]
+   ],
+   [
+    false,
+    [
+     {
+      "dtype": "float64",
+      "shape": [
+       1,
+       2
+      ],
+      "values": [
+       [
+        2.0,
+        2.0
+       ]
+      ]
+     }
+    ]
+   ]
+  ]
+ ],
+ "planar": {
+  "dtype": "float64",
+  "shape": [
+   2,
+   2
+  ],
+  "values": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1.0,
+    2.0
+   ]
+  ]
+ },
+ "scalar": [
+  1,
+  "x",
+  null,
+  "[1,2]",
+  "{\"a\":1}",
+  true
+ ],
+ "shoelace": [
+  12.0,
+  -12.0
+ ],
+ "tabulate": {
+  "columns": [
+   "label",
+   "area",
+   "tags",
+   "time",
+   "flag",
+   "geo_x",
+   "geo_y",
+   "geo_width",
+   "geo_height",
+   "geo_area",
+   "geo_length",
+   "geo_vertices",
+   "geo_parts",
+   "geo_type"
+  ],
+  "dtypes": [
+   "str",
+   "float64",
+   "str",
+   "str",
+   "object",
+   "float64",
+   "float64",
+   "float64",
+   "float64",
+   "float64",
+   "float64",
+   "int64",
+   "int64",
+   "object"
+  ],
+  "index": [
+   0,
+   1,
+   2
+  ],
+  "rows": [
+   [
+    "a",
+    12.0,
+    "[1]",
+    "NaN",
+    null,
+    2.0,
+    1.5,
+    4.0,
+    3.0,
+    12.0,
+    14.0,
+    5,
+    1,
+    "Polygon"
+   ],
+   [
+    "b",
+    "NaN",
+    "NaN",
+    "2026-01-01T00:00:00Z",
+    null,
+    1.0,
+    1.0,
+    2.0,
+    2.0,
+    0.0,
+    4.0,
+    3,
+    1,
+    "LineString"
+   ],
+   [
+    "NaN",
+    "NaN",
+    "NaN",
+    "NaN",
+    true,
+    1.5,
+    1.5,
+    1.0,
+    1.0,
+    0.0,
+    0.0,
+    2,
+    2,
+    "MultiPoint"
+   ]
+  ]
+ }
+}

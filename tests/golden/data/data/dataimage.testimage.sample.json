@@ -1,0 +1,315 @@
+{
+ "augmentation": [
+  {
+   "operation": "flip",
+   "parameters": {
+    "axis": 1
+   },
+   "parent": "mem://img0",
+   "tool": "tool/1"
+  },
+  "{\"operation\":\"flip\",\"parameters\":{\"axis\":1},\"parent_source\":\"mem://img0\",\"tool\":\"tool/1\"}",
+  {
+   "class": "Augmentation",
+   "fields": {
+    "operation": "flip",
+    "parameters": {},
+    "source": "memory://",
+    "tool": ""
+   }
+  }
+ ],
+ "bounds": [
+  null,
+  {
+   "error": "ViolationError",
+   "message": "image dimensions must be positive"
+  },
+  {
+   "error": "ViolationError",
+   "message": "image has 1200 pixels; limit is 100"
+  },
+  null
+ ],
+ "configure": [
+  [
+   32,
+   32
+  ],
+  {
+   "error": "InputError",
+   "message": "target_size must contain two positive integers"
+  },
+  {
+   "error": "InputError",
+   "message": "mode must be one of ('L', 'RGB', 'RGBA'), got 'CMYK'"
+  },
+  {
+   "error": "InputError",
+   "message": "target_size must contain two positive integers"
+  }
+ ],
+ "curate": {
+  "error": "DependencyError",
+  "message": "image operation requires the optional 'Pillow' dependency; install it with 'pip install Pillow'"
+ },
+ "dataset": "7d0f23ae5eda115a718300b226100b6065070bbcf279d6eab78b034b57d39791",
+ "defects": [
+  {
+   "class": "Finding",
+   "fields": {
+    "blocking": false,
+    "confidence": 1.0,
+    "disposition": "open",
+    "evidence": {
+     "group_count": 1,
+     "groups": [
+      [
+       "mem://img0",
+       "mem://img1"
+      ]
+     ]
+    },
+    "identifier": "quality.image-near-duplicate-content",
+    "owner": "data-curation",
+    "remediation": "Review visually similar images and keep related content within one split before training.",
+    "reviewer": null,
+    "rule": "multimodal-curation.v1",
+    "scope": {
+     "dataset": "profiled_samples"
+    },
+    "severity": "warning",
+    "timestamp": "<now>"
+   }
+  }
+ ],
+ "empty": {
+  "class": "Dataset",
+  "fields": {
+   "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "samples": []
+  }
+ },
+ "examine": {
+  "error": "ViolationError",
+  "message": "could not decode image: 'NoneType' object has no attribute 'open'"
+ },
+ "hazards": [
+  [],
+  [
+   {
+    "class": "Finding",
+    "fields": {
+     "blocking": true,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "groups": [
+       {
+        "identity": "x",
+        "labels": [
+         "a",
+         "b"
+        ]
+       }
+      ]
+     },
+     "identifier": "risk.image-conflicting-duplicate-labels",
+     "owner": "data-curation",
+     "remediation": "Resolve the label conflict or explicitly exclude the affected content.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "dataset": "all_samples"
+     },
+     "severity": "error",
+     "timestamp": "<now>"
+    }
+   },
+   {
+    "class": "Finding",
+    "fields": {
+     "blocking": true,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "tags": [
+       "mem://img0"
+      ]
+     },
+     "identifier": "risk.image-sensitive-metadata",
+     "owner": "data-curation",
+     "remediation": "Review, redact, or explicitly approve image metadata before training or distribution.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "dataset": "all_samples"
+     },
+     "severity": "error",
+     "timestamp": "<now>"
+    }
+   },
+   {
+    "class": "Finding",
+    "fields": {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "label_counts": {
+       "str:a": 1,
+       "unlabeled": 1
+      }
+     },
+     "identifier": "risk.image-mixed-label-state",
+     "owner": "data-curation",
+     "remediation": "Declare whether unlabeled images are valid for the intended task before training.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "dataset": "all_samples"
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    }
+   }
+  ]
+ ],
+ "identify": [
+  "memory://",
+  "mem://x",
+  "S3://Bucket/a.png"
+ ],
+ "imprint": {
+  "error": "AttributeError",
+  "message": "'NoneType' object has no attribute 'convert'"
+ },
+ "palette": {
+  "error": "DependencyError",
+  "message": "image operation requires the optional 'Pillow' dependency; install it with 'pip install Pillow'"
+ },
+ "parse": {
+  "error": "DependencyError",
+  "message": "image operation requires the optional 'Pillow' dependency; install it with 'pip install Pillow'"
+ },
+ "pillow": {
+  "error": "DependencyError",
+  "message": "image operation requires the optional 'Pillow' dependency; install it with 'pip install Pillow'"
+ },
+ "sample": {
+  "augmentation": null,
+  "channels": 3,
+  "digests": {
+   "content": "3dd3f8d1db39a536c4f48318eda8e4a804f53fbc2b25b94e3aa98b201be050da",
+   "file": "3dd3f8d1db39a536c4f48318eda8e4a804f53fbc2b25b94e3aa98b201be050da"
+  },
+  "exif": [],
+  "format": "PNG",
+  "group": null,
+  "height": 3,
+  "label": "a",
+  "mode": "RGB",
+  "sensitive": [],
+  "size": 7,
+  "source": "mem://img0",
+  "width": 4
+ },
+ "split": {
+  "class": "Split",
+  "fields": {
+   "test": [
+    {
+     "class": "Sample",
+     "fields": {
+      "augmentation": null,
+      "channels": 3,
+      "content_hash": "3dd3f8d1db39a536c4f48318eda8e4a804f53fbc2b25b94e3aa98b201be050da",
+      "encoded": {
+       "bytes": 7,
+       "sha256": "3dd3f8d1db39a536c4f48318eda8e4a804f53fbc2b25b94e3aa98b201be050da"
+      },
+      "file_hash": "3dd3f8d1db39a536c4f48318eda8e4a804f53fbc2b25b94e3aa98b201be050da",
+      "format": "PNG",
+      "group": null,
+      "height": 3,
+      "label": "a",
+      "metadata": [],
+      "mode": "RGB",
+      "size": 7,
+      "source": "mem://img0",
+      "tags": [],
+      "width": 4
+     }
+    }
+   ],
+   "train": [
+    {
+     "class": "Sample",
+     "fields": {
+      "augmentation": null,
+      "channels": 3,
+      "content_hash": "0cf457e24a479f02fd4d34540389f720f0807dcff92a7562108165b2637ea82f",
+      "encoded": {
+       "bytes": 7,
+       "sha256": "0cf457e24a479f02fd4d34540389f720f0807dcff92a7562108165b2637ea82f"
+      },
+      "file_hash": "0cf457e24a479f02fd4d34540389f720f0807dcff92a7562108165b2637ea82f",
+      "format": "PNG",
+      "group": null,
+      "height": 3,
+      "label": "b",
+      "metadata": [],
+      "mode": "RGB",
+      "size": 7,
+      "source": "mem://img1",
+      "tags": [],
+      "width": 4
+     }
+    }
+   ],
+   "validation": [
+    {
+     "class": "Sample",
+     "fields": {
+      "augmentation": {
+       "class": "Augmentation",
+       "fields": {
+        "operation": "flip",
+        "parameters": {
+         "axis": 1
+        },
+        "source": "mem://img0",
+        "tool": "tool/1"
+       }
+      },
+      "channels": 3,
+      "content_hash": "5a0717cb6596468ea1dffa86011f9b0f497348d80421835b51799f9aeb455642",
+      "encoded": {
+       "bytes": 7,
+       "sha256": "5a0717cb6596468ea1dffa86011f9b0f497348d80421835b51799f9aeb455642"
+      },
+      "file_hash": "5a0717cb6596468ea1dffa86011f9b0f497348d80421835b51799f9aeb455642",
+      "format": "PNG",
+      "group": null,
+      "height": 3,
+      "label": null,
+      "metadata": [],
+      "mode": "RGB",
+      "size": 7,
+      "source": "mem://img2",
+      "tags": [],
+      "width": 4
+     }
+    }
+   ]
+  }
+ },
+ "summary": {
+  "augmented_sample_count": 1,
+  "external_parent_sources": [],
+  "operations": [
+   "flip"
+  ],
+  "status": "declared"
+ }
+}

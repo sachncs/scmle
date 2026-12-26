@@ -1,0 +1,90 @@
+{
+ "empty": {
+  "iso": false,
+  "texts": {
+   "dtype": "object",
+   "index": [],
+   "name": null,
+   "values": []
+  }
+ },
+ "iso": {
+  "iso": true,
+  "texts": {
+   "dtype": "str",
+   "index": [
+    0,
+    1
+   ],
+   "name": null,
+   "values": [
+    "2026-01-01",
+    "2026-02-03"
+   ]
+  }
+ },
+ "isotime": {
+  "iso": true,
+  "texts": {
+   "dtype": "str",
+   "index": [
+    0,
+    1
+   ],
+   "name": null,
+   "values": [
+    "2026-01-01T10:00:00",
+    "2026-02-03T11:30:00"
+   ]
+  }
+ },
+ "mixed": {
+  "iso": false,
+  "texts": {
+   "dtype": "str",
+   "index": [
+    0,
+    1
+   ],
+   "name": null,
+   "values": [
+    "2026-01-01",
+    "2026-01-01T10:00:00"
+   ]
+  }
+ },
+ "numbers": {
+  "iso": false,
+  "texts": null
+ },
+ "slashes": {
+  "iso": false,
+  "texts": {
+   "dtype": "str",
+   "index": [
+    0,
+    1
+   ],
+   "name": null,
+   "values": [
+    "01/02/2026",
+    "03/04/2026"
+   ]
+  }
+ },
+ "words": {
+  "iso": false,
+  "texts": {
+   "dtype": "str",
+   "index": [
+    0,
+    1
+   ],
+   "name": null,
+   "values": [
+    "a",
+    "b"
+   ]
+  }
+ }
+}

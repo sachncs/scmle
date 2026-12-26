@@ -1,0 +1,76 @@
+{
+ "arity": {
+  "error": "ConfigError",
+  "message": "node 's': ratio takes 2..2 inputs, got 1"
+ },
+ "clash": {
+  "error": "ConfigError",
+  "message": "node 'a' clashes with an existing column"
+ },
+ "columns": {
+  "error": "ConfigError",
+  "message": "node 's' uses unknown columns ['ghost']"
+ },
+ "lookup": {
+  "bin": "Bin",
+  "datepart": "Calendar",
+  "lag": "Lag",
+  "nope": {
+   "error": "ConfigError",
+   "message": "unknown feature operation 'nope'; available: ['abs', 'bin', 'clip', 'datepart', 'diff', 'difference', 'expanding_mean', 'is_missing', 'lag', 'log1p', 'product', 'ratio', 'rolling_mean', 'rolling_std', 'sqrt', 'square', 'standardize', 'sum']"
+  },
+  "rolling_mean": "Rolling",
+  "sqrt": "Sqrt",
+  "sum": "Sum"
+ },
+ "notime": {
+  "error": "ConfigError",
+  "message": "node 'p': lag needs data.time"
+ },
+ "ok": null,
+ "params": {
+  "error": "ConfigError",
+  "message": "node 's': unknown parameters ['bogus'] for clip; allowed: ['lower', 'upper']"
+ },
+ "roots": [
+  "a",
+  "b",
+  "c",
+  "when"
+ ],
+ "segregate": [
+  [
+   "prev",
+   "change",
+   "avg2",
+   "run",
+   "vol"
+  ],
+  [
+   "sq",
+   "total",
+   "gap",
+   "prod",
+   "ratio",
+   "l1p",
+   "absolute",
+   "sqr",
+   "miss",
+   "clipped",
+   "z",
+   "bucket",
+   "month",
+   "hour",
+   "dow"
+  ]
+ ],
+ "series": null,
+ "target": {
+  "error": "ConfigError",
+  "message": "node 'leak' uses the target as an input (leakage)"
+ },
+ "unknown": {
+  "error": "ConfigError",
+  "message": "unknown feature operation 'frobnicate'; available: ['abs', 'bin', 'clip', 'datepart', 'diff', 'difference', 'expanding_mean', 'is_missing', 'lag', 'log1p', 'product', 'ratio', 'rolling_mean', 'rolling_std', 'sqrt', 'square', 'standardize', 'sum']"
+ }
+}

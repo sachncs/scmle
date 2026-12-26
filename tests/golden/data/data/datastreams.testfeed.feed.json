@@ -1,0 +1,166 @@
+{
+ "align": [
+  "event_time",
+  {
+   "error": "StreamingError",
+   "message": "watermark column does not match the checkpoint"
+  },
+  {
+   "error": "StreamingError",
+   "message": "watermark column does not match the checkpoint"
+  }
+ ],
+ "batches": {
+  "events.csv": [
+   3,
+   1
+  ],
+  "events.jsonl": [
+   3,
+   1
+  ],
+  "events.parquet": [
+   3,
+   1
+  ]
+ },
+ "changed": {
+  "error": "StreamingError",
+  "message": "source snapshot does not match the checkpoint"
+ },
+ "column": {
+  "error": "StreamingError",
+  "message": "watermark column does not match the checkpoint"
+ },
+ "digest": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada",
+ "first": [
+  0,
+  {
+   "column": "event_time",
+   "digests": {
+    "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+   },
+   "offset": 2,
+   "source": "<src>",
+   "watermark": "2026-10-20T10:01:00+00:00"
+  },
+  true,
+  {
+   "columns": [
+    "event_id",
+    "event_time",
+    "value"
+   ],
+   "dtypes": [
+    "str",
+    "str",
+    "int64"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     "a",
+     "2026-10-20T10:00:00+00:00",
+     1
+    ],
+    [
+     "b",
+     "2026-10-20T10:01:00+00:00",
+     2
+    ]
+   ]
+  }
+ ],
+ "footprint": 96,
+ "locate": {
+  "events.csv": "Csv",
+  "events.jsonl": "Ndjson",
+  "events.parquet": "Chunked",
+  "none.parquet": {
+   "error": "DataError",
+   "message": "dataset not found: <tmp>/none.parquet"
+  },
+  "t.xlsx": {
+   "error": "DataError",
+   "message": "cannot stream '.xlsx' files; use Parquet, CSV or JSONL"
+  }
+ },
+ "pick": [
+  {
+   "columns": [
+    "event_id",
+    "event_time",
+    "value"
+   ],
+   "dtypes": [
+    "str",
+    "str",
+    "int64"
+   ],
+   "index": [
+    1,
+    2
+   ],
+   "rows": [
+    [
+     "b",
+     "2026-10-20T10:01:00+00:00",
+     2
+    ],
+    [
+     "c",
+     "2026-10-20T10:02:00+00:00",
+     3
+    ]
+   ]
+  },
+  true
+ ],
+ "pickend": {
+  "error": "StreamingError",
+  "message": "streaming source has no rows after the checkpoint"
+ },
+ "rebind": {
+  "column": null,
+  "digests": {
+   "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+  },
+  "offset": 0,
+  "source": "<src>",
+  "watermark": ""
+ },
+ "rebindother": {
+  "error": "StreamingError",
+  "message": "checkpoint belongs to another streaming source"
+ },
+ "second": [
+  2,
+  {
+   "column": "event_time",
+   "digests": {
+    "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+   },
+   "offset": 4,
+   "source": "<src>",
+   "watermark": "2026-10-20T10:03:00+00:00"
+  },
+  false
+ ],
+ "shape": {
+  "events.csv": [
+   null,
+   3
+  ],
+  "events.jsonl": [
+   null,
+   3
+  ],
+  "events.parquet": [
+   4,
+   3
+  ]
+ }
+}

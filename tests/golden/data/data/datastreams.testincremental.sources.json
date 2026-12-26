@@ -1,0 +1,321 @@
+{
+ "calls": [
+  [
+   "kafka://cluster/orders",
+   0,
+   2
+  ],
+  [
+   "kafka://cluster/orders",
+   0,
+   2
+  ],
+  [
+   "kafka://cluster/orders",
+   2,
+   2
+  ]
+ ],
+ "crossed": {
+  "error": "IncrementalError",
+  "message": "checkpoint belongs to a different source"
+ },
+ "first": {
+  "class": "Batch",
+  "fields": {
+   "checkpoint": {
+    "class": "Checkpoint",
+    "fields": {
+     "sequence": 2,
+     "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+     "watermark": "2026-10-20T10:01:00+00:00"
+    }
+   },
+   "duplicates": [
+    "b"
+   ],
+   "events": [
+    {
+     "class": "Event",
+     "fields": {
+      "identifier": "a",
+      "ingested": "",
+      "occurred": "2026-10-20T10:00:00+00:00",
+      "payload": {
+       "value": 1
+      },
+      "sequence": 1
+     }
+    },
+    {
+     "class": "Event",
+     "fields": {
+      "identifier": "b",
+      "ingested": "",
+      "occurred": "2026-10-20T10:01:00+00:00",
+      "payload": {
+       "value": 2
+      },
+      "sequence": 2
+     }
+    }
+   ],
+   "identity": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+   "late": [],
+   "more": true
+  }
+ },
+ "identity": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+ "oversized": {
+  "error": "IncrementalError",
+  "message": "event reader returned more events than requested"
+ },
+ "policies": {
+  "accept": {
+   "class": "Batch",
+   "fields": {
+    "checkpoint": {
+     "class": "Checkpoint",
+     "fields": {
+      "sequence": 3,
+      "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+      "watermark": "2026-10-20T10:02:00+00:00"
+     }
+    },
+    "duplicates": [],
+    "events": [
+     {
+      "class": "Event",
+      "fields": {
+       "identifier": "late",
+       "ingested": "",
+       "occurred": "2026-10-20T10:00:00+00:00",
+       "payload": {
+        "value": 1
+       },
+       "sequence": 1
+      }
+     },
+     {
+      "class": "Event",
+      "fields": {
+       "identifier": "fresh",
+       "ingested": "",
+       "occurred": "2026-10-20T10:02:00+00:00",
+       "payload": {
+        "value": 3
+       },
+       "sequence": 3
+      }
+     }
+    ],
+    "identity": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+    "late": [
+     "late"
+    ],
+    "more": false
+   }
+  },
+  "drop": {
+   "class": "Batch",
+   "fields": {
+    "checkpoint": {
+     "class": "Checkpoint",
+     "fields": {
+      "sequence": 3,
+      "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+      "watermark": "2026-10-20T10:02:00+00:00"
+     }
+    },
+    "duplicates": [],
+    "events": [
+     {
+      "class": "Event",
+      "fields": {
+       "identifier": "fresh",
+       "ingested": "",
+       "occurred": "2026-10-20T10:02:00+00:00",
+       "payload": {
+        "value": 3
+       },
+       "sequence": 3
+      }
+     }
+    ],
+    "identity": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+    "late": [
+     "late"
+    ],
+    "more": false
+   }
+  },
+  "reject": {
+   "error": "IncrementalError",
+   "message": "event 'late' is older than checkpoint"
+  }
+ },
+ "second": {
+  "class": "Batch",
+  "fields": {
+   "checkpoint": {
+    "class": "Checkpoint",
+    "fields": {
+     "sequence": 4,
+     "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+     "watermark": "2026-10-20T10:03:00+00:00"
+    }
+   },
+   "duplicates": [
+    "a",
+    "b"
+   ],
+   "events": [
+    {
+     "class": "Event",
+     "fields": {
+      "identifier": "c",
+      "ingested": "",
+      "occurred": "2026-10-20T10:03:00+00:00",
+      "payload": {
+       "value": 4
+      },
+      "sequence": 4
+     }
+    }
+   ],
+   "identity": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+   "late": [],
+   "more": false
+  }
+ },
+ "stream": [
+  {
+   "class": "Batch",
+   "fields": {
+    "checkpoint": {
+     "class": "Checkpoint",
+     "fields": {
+      "sequence": 2,
+      "source": "src_91927e8f475aa5f6016dc459eecd89e810da3e97457ef090df4018c132da600e",
+      "watermark": "2026-10-20T10:01:00+00:00"
+     }
+    },
+    "duplicates": [],
+    "events": [
+     {
+      "class": "Event",
+      "fields": {
+       "identifier": "a",
+       "ingested": "",
+       "occurred": "2026-10-20T10:00:00+00:00",
+       "payload": {
+        "value": 1
+       },
+       "sequence": 1
+      }
+     },
+     {
+      "class": "Event",
+      "fields": {
+       "identifier": "b",
+       "ingested": "",
+       "occurred": "2026-10-20T10:01:00+00:00",
+       "payload": {
+        "value": 2
+       },
+       "sequence": 2
+      }
+     }
+    ],
+    "identity": "src_91927e8f475aa5f6016dc459eecd89e810da3e97457ef090df4018c132da600e",
+    "late": [],
+    "more": false
+   }
+  },
+  {
+   "class": "Batch",
+   "fields": {
+    "checkpoint": {
+     "class": "Checkpoint",
+     "fields": {
+      "sequence": 3,
+      "source": "src_91927e8f475aa5f6016dc459eecd89e810da3e97457ef090df4018c132da600e",
+      "watermark": "2026-10-20T10:02:00+00:00"
+     }
+    },
+    "duplicates": [],
+    "events": [
+     {
+      "class": "Event",
+      "fields": {
+       "identifier": "c",
+       "ingested": "",
+       "occurred": "2026-10-20T10:02:00+00:00",
+       "payload": {
+        "value": 3
+       },
+       "sequence": 3
+      }
+     }
+    ],
+    "identity": "src_91927e8f475aa5f6016dc459eecd89e810da3e97457ef090df4018c132da600e",
+    "late": [],
+    "more": false
+   }
+  }
+ ],
+ "unconsumed": [
+  {
+   "class": "Event",
+   "fields": {
+    "identifier": "a",
+    "ingested": "",
+    "occurred": "2026-10-20T10:00:00+00:00",
+    "payload": {
+     "value": 1
+    },
+    "sequence": 1
+   }
+  },
+  {
+   "class": "Event",
+   "fields": {
+    "identifier": "b",
+    "ingested": "",
+    "occurred": "2026-10-20T10:01:00+00:00",
+    "payload": {
+     "value": 2
+    },
+    "sequence": 2
+   }
+  },
+  {
+   "class": "Event",
+   "fields": {
+    "identifier": "b",
+    "ingested": "",
+    "occurred": "2026-10-20T10:02:00+00:00",
+    "payload": {
+     "value": 3
+    },
+    "sequence": 3
+   }
+  },
+  {
+   "class": "Event",
+   "fields": {
+    "identifier": "c",
+    "ingested": "",
+    "occurred": "2026-10-20T10:03:00+00:00",
+    "payload": {
+     "value": 4
+    },
+    "sequence": 4
+   }
+  }
+ ],
+ "unconsumedstream": {
+  "error": "IncrementalError",
+  "message": "event streams require read_events with a checkpoint and limit"
+ }
+}

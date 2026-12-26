@@ -1,0 +1,22 @@
+{
+ ".bz2": {
+  "bytes": 18,
+  "sha256": "a25ef019f1bec849448c61558b4dcc09d0a4936cbb8c3a2ad566695f621703f7"
+ },
+ ".csv": {
+  "bytes": 18,
+  "sha256": "a25ef019f1bec849448c61558b4dcc09d0a4936cbb8c3a2ad566695f621703f7"
+ },
+ ".gz": {
+  "bytes": 18,
+  "sha256": "a25ef019f1bec849448c61558b4dcc09d0a4936cbb8c3a2ad566695f621703f7"
+ },
+ ".xz": {
+  "bytes": 18,
+  "sha256": "a25ef019f1bec849448c61558b4dcc09d0a4936cbb8c3a2ad566695f621703f7"
+ },
+ "bad": {
+  "error": "BadGzipFile",
+  "message": "Not a gzipped file (b'no')"
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "estimate": [
+  {
+   "error": "EventError",
+   "message": "a lateness bound covering 90% of delays at 90% confidence needs at least 22 events, got 5"
+  },
+  "",
+  ""
+ ],
+ "features": [
+  0,
+  "entity,cutoff,buy:count:1d,buy.amount,login.channel,login.meta.os,final\na,2026-01-01T02:00:00Z,2,5.0,,,True\nb,2026-01-01T02:00:00Z,0,,,,True\na,2026-01-01T09:00:00Z,2,5.0,app,x,False\n",
+  "{\"arrivals\": {\"timely\": 3, \"disordered\": 0, \"late\": 0, \"dropped\": 2}, \"lateness_seconds\": 0.0, \"watermark\": \"2026-01-01T03:00:00+00:00\", \"skipped\": 0}\n"
+ ],
+ "follow": [
+  0,
+  "{\"entity\": \"a\", \"cutoff\": \"2026-01-01T02:00:00+00:00\", \"buy:count:1d\": 2, \"buy.amount\": 5, \"final\": true}\n{\"entity\": \"b\", \"cutoff\": \"2026-01-01T02:00:00+00:00\", \"buy:count:1d\": 0, \"final\": true}\n{\"entity\": \"a\", \"cutoff\": \"2026-01-01T09:00:00+00:00\", \"buy:count:1d\": 2, \"buy.amount\": 5, \"login.channel\": \"app\", \"login.meta.os\": \"x\", \"final\": false}\n",
+  "{\"arrivals\": {\"timely\": 3, \"disordered\": 0, \"late\": 0, \"dropped\": 2}, \"lateness_seconds\": 0.0, \"watermark\": \"2026-01-01T03:00:00+00:00\", \"skipped\": 0}\n"
+ ]
+}

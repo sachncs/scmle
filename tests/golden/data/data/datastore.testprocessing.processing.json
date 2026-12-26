@@ -1,0 +1,144 @@
+{
+ "changed": {
+  "error": "ChangedError",
+  "message": "input/a.csv changed after it was processed"
+ },
+ "checkpoint": {
+  "class": "Checkpoint",
+  "fields": {
+   "processed": {
+    "input/a-copy.csv": "fa300217f43923541460085d9e4ed696420f044727c9d4ff9708fd0f8f37262d",
+    "input/a.csv": "fa300217f43923541460085d9e4ed696420f044727c9d4ff9708fd0f8f37262d",
+    "input/b.csv": "beae7a0f5b96c24c167a8de8cb8ef0f88ec500355795b2eba2f4d712b107e60c",
+    "input/c.csv": "eaf6b60d311063f4323d0506feb550f0852d5af0810434aed3ebac41568bbcb1"
+   },
+   "seen": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6"
+   ]
+  }
+ },
+ "decodebad": {
+  "error": "CorruptError",
+  "message": "checkpoint is corrupt: 'digest'"
+ },
+ "encoded": true,
+ "matches": [
+  null,
+  {
+   "error": "InputError",
+   "message": "digest or format mismatch"
+  }
+ ],
+ "outputs": {
+  "output/a.csv": {
+   "bytes": 56,
+   "sha256": "5759f8f9c2eafbaec23d0565343d17322a079e749259427211e57ad192d694ee"
+  },
+  "output/b.csv": {
+   "bytes": 41,
+   "sha256": "adc072bba88d44557040ea5da365da08ceb8037f7f53e9a75d3069beb24b31ee"
+  },
+  "output/c.csv": {
+   "bytes": 29,
+   "sha256": "385e40c93d2058ccc8b6630277b9e3aab6da5c5194fbb8bc8bd331a7ee29da0c"
+  }
+ },
+ "runs": [
+  {
+   "duplicates": [],
+   "error": null,
+   "failed": null,
+   "outputs": [
+    "output/a.csv",
+    "output/b.csv"
+   ],
+   "processed": [
+    "input/a.csv",
+    "input/b.csv"
+   ],
+   "retries": [],
+   "rows": {
+    "dropped": 2,
+    "used": 5
+   },
+   "skipped": []
+  },
+  {
+   "duplicates": [],
+   "error": null,
+   "failed": null,
+   "outputs": [],
+   "processed": [],
+   "retries": [],
+   "rows": {
+    "dropped": 0,
+    "used": 0
+   },
+   "skipped": [
+    "input/a.csv",
+    "input/b.csv"
+   ]
+  },
+  {
+   "duplicates": [],
+   "error": null,
+   "failed": null,
+   "outputs": [
+    "output/c.csv"
+   ],
+   "processed": [
+    "input/c.csv"
+   ],
+   "retries": [],
+   "rows": {
+    "dropped": 1,
+    "used": 1
+   },
+   "skipped": [
+    "input/a.csv",
+    "input/b.csv"
+   ]
+  },
+  {
+   "duplicates": [],
+   "error": null,
+   "failed": null,
+   "outputs": [],
+   "processed": [],
+   "retries": [],
+   "rows": {
+    "dropped": 0,
+    "used": 0
+   },
+   "skipped": [
+    "input/a.csv",
+    "input/b.csv",
+    "input/c.csv"
+   ]
+  },
+  {
+   "duplicates": [
+    "input/a-copy.csv"
+   ],
+   "error": null,
+   "failed": null,
+   "outputs": [],
+   "processed": [],
+   "retries": [],
+   "rows": {
+    "dropped": 0,
+    "used": 0
+   },
+   "skipped": [
+    "input/a.csv",
+    "input/b.csv",
+    "input/c.csv"
+   ]
+  }
+ ]
+}

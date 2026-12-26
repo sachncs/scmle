@@ -1,0 +1,1284 @@
+{
+ "badgraph": [
+  {
+   "class": "Dataset",
+   "fields": {
+    "directed": true,
+    "edges": [
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "default",
+       "source": "a",
+       "target": "b",
+       "time": null,
+       "weight": 1.0
+      }
+     }
+    ],
+    "features": [],
+    "nodes": [
+     {
+      "class": "Node",
+      "fields": {
+       "features": [],
+       "identifier": "a",
+       "label": null
+      }
+     }
+    ],
+    "uri": "memory://"
+   }
+  },
+  {
+   "class": "Dataset",
+   "fields": {
+    "directed": true,
+    "edges": [],
+    "features": [],
+    "nodes": [],
+    "uri": "memory://"
+   }
+  }
+ ],
+ "loop": {
+  "canonicalize": [
+   [
+    "a",
+    "b",
+    "default",
+    ""
+   ],
+   [
+    "c",
+    "c",
+    "default",
+    ""
+   ]
+  ],
+  "census": {
+   "degree": {
+    "high": 1,
+    "low": 1,
+    "mean": 1.0
+   },
+   "dimension": 0,
+   "isolated": 0,
+   "labeled": 0,
+   "nodes": 3
+  },
+  "components": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "c"
+   ]
+  ],
+  "curate": {
+   "blockers": [],
+   "digests": {
+    "dataset": "8129f66b984f081553f2b1b4277bfc79265829aa1ffce2a54a84f1761cdc8402"
+   },
+   "findings": {
+    "quality": [
+     {
+      "blocking": false,
+      "confidence": 1.0,
+      "disposition": "open",
+      "evidence": {
+       "node_count": 3
+      },
+      "identifier": "quality.graph-no-declared-features",
+      "owner": "data-curation",
+      "remediation": "Declare node features or select a topology-only model explicitly.",
+      "reviewer": null,
+      "rule": "multimodal-curation.v1",
+      "scope": {
+       "source": "memory://"
+      },
+      "severity": "info",
+      "timestamp": "<now>"
+     }
+    ],
+    "risk": []
+   },
+   "modality": "graph",
+   "profile": {
+    "components": 2,
+    "digests": {
+     "graph": "8129f66b984f081553f2b1b4277bfc79265829aa1ffce2a54a84f1761cdc8402"
+    },
+    "directed": false,
+    "edge": {
+     "duplicates": 0,
+     "edges": 2,
+     "loops": 1,
+     "weight": {
+      "high": 1.0,
+      "low": 1.0,
+      "mean": 1.0
+     }
+    },
+    "node": {
+     "degree": {
+      "high": 1,
+      "low": 1,
+      "mean": 1.0
+     },
+     "dimension": 0,
+     "isolated": 0,
+     "label_counts": {
+      "unlabeled": 3
+     },
+     "labeled": 0,
+     "nodes": 3
+    },
+    "temporal": {
+     "status": "absent"
+    }
+   },
+   "ready": true,
+   "samples": 3,
+   "schema_version": 2
+  },
+  "dataset": {
+   "class": "Dataset",
+   "fields": {
+    "directed": false,
+    "edges": [
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "default",
+       "source": "a",
+       "target": "b",
+       "time": null,
+       "weight": 1.0
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "default",
+       "source": "c",
+       "target": "c",
+       "time": null,
+       "weight": 1.0
+      }
+     }
+    ],
+    "features": [],
+    "nodes": [
+     {
+      "class": "Node",
+      "fields": {
+       "features": [],
+       "identifier": "a",
+       "label": null
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [],
+       "identifier": "b",
+       "label": null
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [],
+       "identifier": "c",
+       "label": null
+      }
+     }
+    ],
+    "uri": "memory://"
+   }
+  },
+  "ensure": {
+   "error": "ValidationError",
+   "message": "self-loop found on node 'c'"
+  },
+  "findings": [
+   [
+    {
+     "class": "Finding",
+     "fields": {
+      "blocking": false,
+      "confidence": 1.0,
+      "disposition": "open",
+      "evidence": {
+       "node_count": 3
+      },
+      "identifier": "quality.graph-no-declared-features",
+      "owner": "data-curation",
+      "remediation": "Declare node features or select a topology-only model explicitly.",
+      "reviewer": null,
+      "rule": "multimodal-curation.v1",
+      "scope": {
+       "source": "memory://"
+      },
+      "severity": "info",
+      "timestamp": "<now>"
+     }
+    }
+   ],
+   [
+    {
+     "class": "Finding",
+     "fields": {
+      "blocking": false,
+      "confidence": 1.0,
+      "disposition": "open",
+      "evidence": {
+       "label_counts": {
+        "str:a": 2,
+        "unlabeled": 1
+       }
+      },
+      "identifier": "risk.graph-mixed-label-state",
+      "owner": "data-curation",
+      "remediation": "Declare whether unlabeled nodes are valid for the intended graph task before training.",
+      "reviewer": null,
+      "rule": "multimodal-curation.v1",
+      "scope": {
+       "source": "memory://"
+      },
+      "severity": "warning",
+      "timestamp": "<now>"
+     }
+    }
+   ]
+  ],
+  "identifiers": [
+   "a",
+   "b",
+   "c"
+  ],
+  "identity": "8129f66b984f081553f2b1b4277bfc79265829aa1ffce2a54a84f1761cdc8402",
+  "inspect": {
+   "duplicates": 0,
+   "edges": 2,
+   "loops": 1,
+   "weight": {
+    "high": 1.0,
+    "low": 1.0,
+    "mean": 1.0
+   }
+  },
+  "prepare": {
+   "error": "ValidationError",
+   "message": "self-loop found on node 'c'"
+  },
+  "profile": {
+   "components": 2,
+   "digests": {
+    "graph": "8129f66b984f081553f2b1b4277bfc79265829aa1ffce2a54a84f1761cdc8402"
+   },
+   "directed": false,
+   "edge": {
+    "duplicates": 0,
+    "edges": 2,
+    "loops": 1,
+    "weight": {
+     "high": 1.0,
+     "low": 1.0,
+     "mean": 1.0
+    }
+   },
+   "node": {
+    "degree": {
+     "high": 1,
+     "low": 1,
+     "mean": 1.0
+    },
+    "dimension": 0,
+    "isolated": 0,
+    "labeled": 0,
+    "nodes": 3
+   }
+  },
+  "tally": {
+   "['a', 'b', 'default', '']": 1,
+   "['c', 'c', 'default', '']": 1
+  },
+  "timeline": {
+   "status": "absent"
+  },
+  "valid": [
+   false,
+   [
+    "self_loop"
+   ]
+  ],
+  "validate": {
+   "codes": [
+    "self_loop"
+   ],
+   "issues": [
+    {
+     "affected": [
+      "c"
+     ],
+     "code": "self_loop",
+     "message": "self-loop found on node 'c'"
+    }
+   ],
+   "valid": false
+  }
+ },
+ "plain": {
+  "canonicalize": [
+   [
+    "a",
+    "b",
+    "default",
+    ""
+   ],
+   [
+    "b",
+    "c",
+    "default",
+    ""
+   ],
+   [
+    "d",
+    "e",
+    "default",
+    ""
+   ]
+  ],
+  "census": {
+   "degree": {
+    "high": 2,
+    "low": 0,
+    "mean": 1.0
+   },
+   "dimension": 0,
+   "isolated": 1,
+   "labeled": 0,
+   "nodes": 6
+  },
+  "components": [
+   [
+    "a",
+    "b",
+    "c"
+   ],
+   [
+    "d",
+    "e"
+   ],
+   [
+    "z"
+   ]
+  ],
+  "curate": {
+   "blockers": [],
+   "digests": {
+    "dataset": "904fd6dde3d73aad9e9cd644fa579e34f2663db132723242e75308b2ae71648b"
+   },
+   "findings": {
+    "quality": [
+     {
+      "blocking": false,
+      "confidence": 1.0,
+      "disposition": "open",
+      "evidence": {
+       "isolated_node_count": 1
+      },
+      "identifier": "quality.graph-isolated-nodes",
+      "owner": "data-curation",
+      "remediation": "Confirm isolated nodes are valid for the intended task.",
+      "reviewer": null,
+      "rule": "multimodal-curation.v1",
+      "scope": {
+       "source": "memory://"
+      },
+      "severity": "warning",
+      "timestamp": "<now>"
+     },
+     {
+      "blocking": false,
+      "confidence": 1.0,
+      "disposition": "open",
+      "evidence": {
+       "node_count": 6
+      },
+      "identifier": "quality.graph-no-declared-features",
+      "owner": "data-curation",
+      "remediation": "Declare node features or select a topology-only model explicitly.",
+      "reviewer": null,
+      "rule": "multimodal-curation.v1",
+      "scope": {
+       "source": "memory://"
+      },
+      "severity": "info",
+      "timestamp": "<now>"
+     }
+    ],
+    "risk": []
+   },
+   "modality": "graph",
+   "profile": {
+    "components": 3,
+    "digests": {
+     "graph": "904fd6dde3d73aad9e9cd644fa579e34f2663db132723242e75308b2ae71648b"
+    },
+    "directed": false,
+    "edge": {
+     "duplicates": 0,
+     "edges": 3,
+     "loops": 0,
+     "weight": {
+      "high": 1.0,
+      "low": 1.0,
+      "mean": 1.0
+     }
+    },
+    "node": {
+     "degree": {
+      "high": 2,
+      "low": 0,
+      "mean": 1.0
+     },
+     "dimension": 0,
+     "isolated": 1,
+     "label_counts": {
+      "unlabeled": 6
+     },
+     "labeled": 0,
+     "nodes": 6
+    },
+    "temporal": {
+     "status": "absent"
+    }
+   },
+   "ready": true,
+   "samples": 6,
+   "schema_version": 2
+  },
+  "dataset": {
+   "class": "Dataset",
+   "fields": {
+    "directed": false,
+    "edges": [
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "default",
+       "source": "a",
+       "target": "b",
+       "time": null,
+       "weight": 1.0
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "default",
+       "source": "b",
+       "target": "c",
+       "time": null,
+       "weight": 1.0
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "default",
+       "source": "d",
+       "target": "e",
+       "time": null,
+       "weight": 1.0
+      }
+     }
+    ],
+    "features": [],
+    "nodes": [
+     {
+      "class": "Node",
+      "fields": {
+       "features": [],
+       "identifier": "a",
+       "label": null
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [],
+       "identifier": "b",
+       "label": null
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [],
+       "identifier": "c",
+       "label": null
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [],
+       "identifier": "d",
+       "label": null
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [],
+       "identifier": "e",
+       "label": null
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [],
+       "identifier": "z",
+       "label": null
+      }
+     }
+    ],
+    "uri": "memory://"
+   }
+  },
+  "ensure": null,
+  "findings": [
+   [
+    {
+     "class": "Finding",
+     "fields": {
+      "blocking": false,
+      "confidence": 1.0,
+      "disposition": "open",
+      "evidence": {
+       "isolated_node_count": 1
+      },
+      "identifier": "quality.graph-isolated-nodes",
+      "owner": "data-curation",
+      "remediation": "Confirm isolated nodes are valid for the intended task.",
+      "reviewer": null,
+      "rule": "multimodal-curation.v1",
+      "scope": {
+       "source": "memory://"
+      },
+      "severity": "warning",
+      "timestamp": "<now>"
+     }
+    },
+    {
+     "class": "Finding",
+     "fields": {
+      "blocking": false,
+      "confidence": 1.0,
+      "disposition": "open",
+      "evidence": {
+       "node_count": 6
+      },
+      "identifier": "quality.graph-no-declared-features",
+      "owner": "data-curation",
+      "remediation": "Declare node features or select a topology-only model explicitly.",
+      "reviewer": null,
+      "rule": "multimodal-curation.v1",
+      "scope": {
+       "source": "memory://"
+      },
+      "severity": "info",
+      "timestamp": "<now>"
+     }
+    }
+   ],
+   [
+    {
+     "class": "Finding",
+     "fields": {
+      "blocking": false,
+      "confidence": 1.0,
+      "disposition": "open",
+      "evidence": {
+       "label_counts": {
+        "str:a": 2,
+        "unlabeled": 1
+       }
+      },
+      "identifier": "risk.graph-mixed-label-state",
+      "owner": "data-curation",
+      "remediation": "Declare whether unlabeled nodes are valid for the intended graph task before training.",
+      "reviewer": null,
+      "rule": "multimodal-curation.v1",
+      "scope": {
+       "source": "memory://"
+      },
+      "severity": "warning",
+      "timestamp": "<now>"
+     }
+    }
+   ]
+  ],
+  "identifiers": [
+   "a",
+   "b",
+   "c",
+   "d",
+   "e",
+   "z"
+  ],
+  "identity": "904fd6dde3d73aad9e9cd644fa579e34f2663db132723242e75308b2ae71648b",
+  "inspect": {
+   "duplicates": 0,
+   "edges": 3,
+   "loops": 0,
+   "weight": {
+    "high": 1.0,
+    "low": 1.0,
+    "mean": 1.0
+   }
+  },
+  "prepare": {
+   "class": "Features",
+   "fields": {
+    "identifiers": [
+     "a",
+     "b",
+     "c",
+     "d",
+     "e",
+     "z"
+    ],
+    "names": [
+     "out_degree",
+     "in_degree",
+     "weighted_degree"
+    ],
+    "standardized": false,
+    "values": [
+     [
+      1.0,
+      0.0,
+      1.0
+     ],
+     [
+      1.0,
+      1.0,
+      2.0
+     ],
+     [
+      0.0,
+      1.0,
+      1.0
+     ],
+     [
+      1.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      1.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      0.0
+     ]
+    ]
+   }
+  },
+  "profile": {
+   "components": 3,
+   "digests": {
+    "graph": "904fd6dde3d73aad9e9cd644fa579e34f2663db132723242e75308b2ae71648b"
+   },
+   "directed": false,
+   "edge": {
+    "duplicates": 0,
+    "edges": 3,
+    "loops": 0,
+    "weight": {
+     "high": 1.0,
+     "low": 1.0,
+     "mean": 1.0
+    }
+   },
+   "node": {
+    "degree": {
+     "high": 2,
+     "low": 0,
+     "mean": 1.0
+    },
+    "dimension": 0,
+    "isolated": 1,
+    "labeled": 0,
+    "nodes": 6
+   }
+  },
+  "tally": {
+   "['a', 'b', 'default', '']": 1,
+   "['b', 'c', 'default', '']": 1,
+   "['d', 'e', 'default', '']": 1
+  },
+  "timeline": {
+   "status": "absent"
+  },
+  "valid": [
+   true,
+   []
+  ],
+  "validate": {
+   "codes": [],
+   "issues": [],
+   "valid": true
+  }
+ },
+ "timed": {
+  "canonicalize": [
+   [
+    "a",
+    "b",
+    "r",
+    "2020-01-01T00:00:00+00:00"
+   ],
+   [
+    "a",
+    "b",
+    "r",
+    "2020-01-11T00:00:00+00:00"
+   ],
+   [
+    "a",
+    "e",
+    "r",
+    "2020-01-09T00:00:00+00:00"
+   ]
+  ],
+  "census": {
+   "degree": {
+    "high": 4,
+    "low": 1,
+    "mean": 2.2
+   },
+   "dimension": 2,
+   "isolated": 0,
+   "labeled": 10,
+   "nodes": 10
+  },
+  "components": [
+   [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h"
+   ],
+   [
+    "i",
+    "j"
+   ]
+  ],
+  "curate": {
+   "blockers": [],
+   "digests": {
+    "dataset": "8c1b03c8065b2f843074d2e8a2694848c12fa618e7d89e3fd8eb847d52f4611b"
+   },
+   "findings": {
+    "quality": [],
+    "risk": []
+   },
+   "modality": "graph",
+   "profile": {
+    "components": 2,
+    "digests": {
+     "graph": "8c1b03c8065b2f843074d2e8a2694848c12fa618e7d89e3fd8eb847d52f4611b"
+    },
+    "directed": true,
+    "edge": {
+     "duplicates": 0,
+     "edges": 11,
+     "loops": 0,
+     "weight": {
+      "high": 5.5,
+      "low": 0.5,
+      "mean": 3.0
+     }
+    },
+    "node": {
+     "degree": {
+      "high": 4,
+      "low": 1,
+      "mean": 2.2
+     },
+     "dimension": 2,
+     "isolated": 0,
+     "label_counts": {
+      "str:a": 5,
+      "str:b": 5
+     },
+     "labeled": 10,
+     "nodes": 10
+    },
+    "temporal": {
+     "event_time_max": "2020-01-11T00:00:00+00:00",
+     "event_time_min": "2020-01-01T00:00:00+00:00",
+     "status": "complete"
+    }
+   },
+   "ready": true,
+   "samples": 10,
+   "schema_version": 2
+  },
+  "dataset": {
+   "class": "Dataset",
+   "fields": {
+    "directed": true,
+    "edges": [
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "r",
+       "source": "a",
+       "target": "b",
+       "time": "2020-01-01T00:00:00+00:00",
+       "weight": 0.5
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "r",
+       "source": "a",
+       "target": "b",
+       "time": "2020-01-11T00:00:00+00:00",
+       "weight": 5.5
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "r",
+       "source": "a",
+       "target": "e",
+       "time": "2020-01-09T00:00:00+00:00",
+       "weight": 4.5
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "q",
+       "source": "b",
+       "target": "c",
+       "time": "2020-01-02T00:00:00+00:00",
+       "weight": 1.0
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "r",
+       "source": "c",
+       "target": "d",
+       "time": "2020-01-03T00:00:00+00:00",
+       "weight": 1.5
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "q",
+       "source": "d",
+       "target": "a",
+       "time": "2020-01-04T00:00:00+00:00",
+       "weight": 2.0
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "r",
+       "source": "e",
+       "target": "f",
+       "time": "2020-01-05T00:00:00+00:00",
+       "weight": 2.5
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "q",
+       "source": "f",
+       "target": "g",
+       "time": "2020-01-06T00:00:00+00:00",
+       "weight": 3.0
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "r",
+       "source": "g",
+       "target": "h",
+       "time": "2020-01-07T00:00:00+00:00",
+       "weight": 3.5
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "q",
+       "source": "h",
+       "target": "e",
+       "time": "2020-01-08T00:00:00+00:00",
+       "weight": 4.0
+      }
+     },
+     {
+      "class": "Edge",
+      "fields": {
+       "relation": "q",
+       "source": "i",
+       "target": "j",
+       "time": "2020-01-10T00:00:00+00:00",
+       "weight": 5.0
+      }
+     }
+    ],
+    "features": [
+     "f1",
+     "f2"
+    ],
+    "nodes": [
+     {
+      "class": "Node",
+      "fields": {
+       "features": [
+        0.0,
+        0.0
+       ],
+       "identifier": "a",
+       "label": "a"
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [
+        1.0,
+        1.0
+       ],
+       "identifier": "b",
+       "label": "b"
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [
+        2.0,
+        2.0
+       ],
+       "identifier": "c",
+       "label": "a"
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [
+        3.0,
+        0.0
+       ],
+       "identifier": "d",
+       "label": "b"
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [
+        4.0,
+        1.0
+       ],
+       "identifier": "e",
+       "label": "a"
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [
+        5.0,
+        2.0
+       ],
+       "identifier": "f",
+       "label": "b"
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [
+        6.0,
+        0.0
+       ],
+       "identifier": "g",
+       "label": "a"
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [
+        7.0,
+        1.0
+       ],
+       "identifier": "h",
+       "label": "b"
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [
+        8.0,
+        2.0
+       ],
+       "identifier": "i",
+       "label": "a"
+      }
+     },
+     {
+      "class": "Node",
+      "fields": {
+       "features": [
+        9.0,
+        0.0
+       ],
+       "identifier": "j",
+       "label": "b"
+      }
+     }
+    ],
+    "uri": "memory://"
+   }
+  },
+  "ensure": null,
+  "findings": [
+   [],
+   [
+    {
+     "class": "Finding",
+     "fields": {
+      "blocking": false,
+      "confidence": 1.0,
+      "disposition": "open",
+      "evidence": {
+       "label_counts": {
+        "str:a": 2,
+        "unlabeled": 1
+       }
+      },
+      "identifier": "risk.graph-mixed-label-state",
+      "owner": "data-curation",
+      "remediation": "Declare whether unlabeled nodes are valid for the intended graph task before training.",
+      "reviewer": null,
+      "rule": "multimodal-curation.v1",
+      "scope": {
+       "source": "memory://"
+      },
+      "severity": "warning",
+      "timestamp": "<now>"
+     }
+    }
+   ]
+  ],
+  "identifiers": [
+   "a",
+   "b",
+   "c",
+   "d",
+   "e",
+   "f",
+   "g",
+   "h",
+   "i",
+   "j"
+  ],
+  "identity": "8c1b03c8065b2f843074d2e8a2694848c12fa618e7d89e3fd8eb847d52f4611b",
+  "inspect": {
+   "duplicates": 0,
+   "edges": 11,
+   "loops": 0,
+   "weight": {
+    "high": 5.5,
+    "low": 0.5,
+    "mean": 3.0
+   }
+  },
+  "prepare": {
+   "class": "Features",
+   "fields": {
+    "identifiers": [
+     "a",
+     "b",
+     "c",
+     "d",
+     "e",
+     "f",
+     "g",
+     "h",
+     "i",
+     "j"
+    ],
+    "names": [
+     "f1",
+     "f2",
+     "out_degree",
+     "in_degree",
+     "weighted_degree"
+    ],
+    "standardized": false,
+    "values": [
+     [
+      0.0,
+      0.0,
+      3.0,
+      1.0,
+      12.5
+     ],
+     [
+      1.0,
+      1.0,
+      1.0,
+      2.0,
+      7.0
+     ],
+     [
+      2.0,
+      2.0,
+      1.0,
+      1.0,
+      2.5
+     ],
+     [
+      3.0,
+      0.0,
+      1.0,
+      1.0,
+      3.5
+     ],
+     [
+      4.0,
+      1.0,
+      1.0,
+      2.0,
+      11.0
+     ],
+     [
+      5.0,
+      2.0,
+      1.0,
+      1.0,
+      5.5
+     ],
+     [
+      6.0,
+      0.0,
+      1.0,
+      1.0,
+      6.5
+     ],
+     [
+      7.0,
+      1.0,
+      1.0,
+      1.0,
+      7.5
+     ],
+     [
+      8.0,
+      2.0,
+      1.0,
+      0.0,
+      5.0
+     ],
+     [
+      9.0,
+      0.0,
+      0.0,
+      1.0,
+      5.0
+     ]
+    ]
+   }
+  },
+  "profile": {
+   "components": 2,
+   "digests": {
+    "graph": "8c1b03c8065b2f843074d2e8a2694848c12fa618e7d89e3fd8eb847d52f4611b"
+   },
+   "directed": true,
+   "edge": {
+    "duplicates": 0,
+    "edges": 11,
+    "loops": 0,
+    "weight": {
+     "high": 5.5,
+     "low": 0.5,
+     "mean": 3.0
+    }
+   },
+   "node": {
+    "degree": {
+     "high": 4,
+     "low": 1,
+     "mean": 2.2
+    },
+    "dimension": 2,
+    "isolated": 0,
+    "labeled": 10,
+    "nodes": 10
+   }
+  },
+  "tally": {
+   "['a', 'b', 'r', '2020-01-01T00:00:00+00:00']": 1,
+   "['a', 'b', 'r', '2020-01-11T00:00:00+00:00']": 1,
+   "['a', 'e', 'r', '2020-01-09T00:00:00+00:00']": 1,
+   "['b', 'c', 'q', '2020-01-02T00:00:00+00:00']": 1,
+   "['c', 'd', 'r', '2020-01-03T00:00:00+00:00']": 1,
+   "['d', 'a', 'q', '2020-01-04T00:00:00+00:00']": 1,
+   "['e', 'f', 'r', '2020-01-05T00:00:00+00:00']": 1,
+   "['f', 'g', 'q', '2020-01-06T00:00:00+00:00']": 1,
+   "['g', 'h', 'r', '2020-01-07T00:00:00+00:00']": 1,
+   "['h', 'e', 'q', '2020-01-08T00:00:00+00:00']": 1,
+   "['i', 'j', 'q', '2020-01-10T00:00:00+00:00']": 1
+  },
+  "timeline": {
+   "event_time_max": "2020-01-11T00:00:00+00:00",
+   "event_time_min": "2020-01-01T00:00:00+00:00",
+   "status": "complete"
+  },
+  "valid": [
+   true,
+   []
+  ],
+  "validate": {
+   "codes": [],
+   "issues": [],
+   "valid": true
+  }
+ }
+}

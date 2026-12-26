@@ -1,0 +1,359 @@
+{
+ "clean": {
+  "inference": {
+   "dataset": "orders",
+   "decision": "passed",
+   "findings": [
+    {
+     "detail": "",
+     "granular": false,
+     "passed": true,
+     "policy": "fail",
+     "rows": [],
+     "rule": "schema",
+     "violations": 0
+    },
+    {
+     "detail": "0s old, limit 7200s",
+     "granular": false,
+     "passed": true,
+     "policy": "fail",
+     "rows": [],
+     "rule": "freshness",
+     "violations": 0
+    },
+    {
+     "detail": "3 rows, need 3",
+     "granular": false,
+     "passed": true,
+     "policy": "fail",
+     "rows": [],
+     "rule": "min_rows",
+     "violations": 0
+    },
+    {
+     "detail": "repeated key ['id']",
+     "granular": true,
+     "passed": true,
+     "policy": "fail",
+     "rows": [],
+     "rule": "unique_key",
+     "violations": 0
+    }
+   ],
+   "rows": {
+    "received": 3,
+    "used": 3
+   },
+   "snapshot": "<snapshot>",
+   "stage": "inference"
+  },
+  "train": {
+   "dataset": "orders",
+   "decision": "passed",
+   "findings": [
+    {
+     "detail": "",
+     "granular": false,
+     "passed": true,
+     "policy": "fail",
+     "rows": [],
+     "rule": "schema",
+     "violations": 0
+    },
+    {
+     "detail": "0s old, limit 7200s",
+     "granular": false,
+     "passed": true,
+     "policy": "fail",
+     "rows": [],
+     "rule": "freshness",
+     "violations": 0
+    },
+    {
+     "detail": "3 rows, need 3",
+     "granular": false,
+     "passed": true,
+     "policy": "fail",
+     "rows": [],
+     "rule": "min_rows",
+     "violations": 0
+    },
+    {
+     "detail": "repeated key ['id']",
+     "granular": true,
+     "passed": true,
+     "policy": "fail",
+     "rows": [],
+     "rule": "unique_key",
+     "violations": 0
+    }
+   ],
+   "rows": {
+    "received": 3,
+    "used": 3
+   },
+   "snapshot": "<snapshot>",
+   "stage": "train"
+  }
+ },
+ "dataset": {
+  "after": {
+   "dataset": "orders",
+   "decision": "passed",
+   "findings": [
+    {
+     "detail": "1 rows, need 1",
+     "granular": false,
+     "passed": true,
+     "policy": "fail",
+     "rows": [],
+     "rule": "min_rows",
+     "violations": 0
+    }
+   ],
+   "rows": {
+    "received": 1,
+    "used": 1
+   },
+   "snapshot": "<snapshot>",
+   "stage": "train"
+  },
+  "blocked": {
+   "error": "GateError",
+   "message": "snapshot <snapshot> is quarantined"
+  },
+  "held": {
+   "error": "GateError",
+   "message": "snapshot quarantined: min_rows: 1 rows, need 5"
+  },
+  "locate": "quarantine/<snapshot>/DATASET.json",
+  "release": null
+ },
+ "enums": [
+  [
+   "fail",
+   "quarantine",
+   "warn"
+  ],
+  [
+   "train",
+   "inference"
+  ]
+ ],
+ "errors": [
+  {
+   "error": "ConfigError",
+   "message": "a gate needs at least one rule"
+  },
+  {
+   "error": "ValueError",
+   "message": "'explode' is not a valid Severity"
+  }
+ ],
+ "membership": {
+  "dataset": "orders",
+  "decision": "rows_quarantined",
+  "findings": [
+   {
+    "detail": "region not in ['north', 'south']",
+    "granular": true,
+    "passed": false,
+    "policy": "quarantine",
+    "rows": [
+     3
+    ],
+    "rule": "allowed_values",
+    "violations": 1
+   }
+  ],
+  "rows": {
+   "received": 4,
+   "used": 3
+  },
+  "snapshot": "<snapshot>",
+  "stage": "train"
+ },
+ "quarantine": {
+  "frame": {
+   "columns": [
+    "id",
+    "amount",
+    "region"
+   ],
+   "dtypes": [
+    "int64",
+    "float64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1,
+     10.5,
+     "north"
+    ],
+    [
+     2,
+     20.0,
+     "south"
+    ],
+    [
+     3,
+     5.25,
+     "north"
+    ]
+   ]
+  },
+  "held": {
+   "bytes": 58,
+   "sha256": "f372dab3e698a81077fa2cff3dfdd705e4ffa01fdbaf906de5d956b366e91185"
+  },
+  "report": {
+   "dataset": "orders",
+   "decision": "rows_quarantined",
+   "findings": [
+    {
+     "detail": "repeated key ['id']",
+     "granular": true,
+     "passed": false,
+     "policy": "quarantine",
+     "rows": [
+      3
+     ],
+     "rule": "unique_key",
+     "violations": 1
+    },
+    {
+     "detail": "amount outside [0, 1000]",
+     "granular": true,
+     "passed": false,
+     "policy": "quarantine",
+     "rows": [
+      4,
+      5
+     ],
+     "rule": "range",
+     "violations": 2
+    }
+   ],
+   "rows": {
+    "received": 6,
+    "used": 3
+   },
+   "snapshot": "<snapshot>",
+   "stage": "inference"
+  }
+ },
+ "stages": {
+  "class": "Screening",
+  "fields": {
+   "frame": {
+    "columns": [
+     "id",
+     "amount",
+     "region"
+    ],
+    "dtypes": [
+     "int64",
+     "float64",
+     "str"
+    ],
+    "index": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "rows": [
+     [
+      1,
+      10.5,
+      "north"
+     ],
+     [
+      2,
+      20.0,
+      "south"
+     ],
+     [
+      3,
+      5.25,
+      "north"
+     ],
+     [
+      6,
+      1.0,
+      "mars"
+     ]
+    ]
+   },
+   "quarantined": {
+    "columns": [
+     "id",
+     "amount",
+     "region"
+    ],
+    "dtypes": [
+     "int64",
+     "float64",
+     "str"
+    ],
+    "index": [],
+    "rows": []
+   },
+   "report": {
+    "class": "Assessment",
+    "fields": {
+     "dataset": "orders",
+     "decision": "passed",
+     "findings": [],
+     "rows_in": 4,
+     "rows_out": 4,
+     "snapshot": "<snapshot>",
+     "stage": "inference"
+    }
+   }
+  }
+ },
+ "stale": {
+  "error": "GateError",
+  "message": "freshness: 32400s old, limit 7200s"
+ },
+ "warn": {
+  "dataset": "orders",
+  "decision": "passed_with_warnings",
+  "findings": [
+   {
+    "detail": "amount: 0.500 null, limit 0.1",
+    "granular": false,
+    "passed": false,
+    "policy": "warn",
+    "rows": [],
+    "rule": "null_fraction",
+    "violations": 1
+   },
+   {
+    "detail": "null amount",
+    "granular": true,
+    "passed": false,
+    "policy": "warn",
+    "rows": [
+     0
+    ],
+    "rule": "no_nulls",
+    "violations": 1
+   }
+  ],
+  "rows": {
+   "received": 2,
+   "used": 2
+  },
+  "snapshot": "<snapshot>",
+  "stage": "train"
+ }
+}

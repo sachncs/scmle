@@ -1,0 +1,77 @@
+{
+ "pairs": [
+  [
+   {
+    "class": "Match",
+    "fields": {
+     "left": "a",
+     "right": "c"
+    }
+   }
+  ],
+  {
+   "error": "GeometryError",
+   "message": "spatial join exceeds the match limit; provide a bounded output policy"
+  },
+  {
+   "error": "GeometryError",
+   "message": "spatial join exceeds the match limit; provide a bounded output policy"
+  }
+ ],
+ "probe": [
+  true,
+  false,
+  {
+   "error": "GeometryError",
+   "message": "spatial join predicate must return a boolean"
+  },
+  {
+   "error": "GeometryError",
+   "message": "caller-owned spatial join predicate failed"
+  }
+ ],
+ "transform": [
+  [
+   {
+    "class": "Placemark",
+    "fields": {
+     "digest": "21259eb0d181d4947ca350703ecadee2075390f304ab067f001bb9125e77e679",
+     "geometry": {
+      "coordinates": [
+       7.0,
+       0.0
+      ],
+      "type": "Point"
+     },
+     "geometry_hash": "69feb9caa50b3f594738ebe4f486f869a9f98d7dc127fb50ee544ff4cf82521c",
+     "identifier": "a",
+     "label": null,
+     "properties": {},
+     "time": null
+    }
+   },
+   {
+    "class": "Placemark",
+    "fields": {
+     "digest": "069980a0f1a3ed1b5e0097d359827d20fb47e43188c3b11ad072354f4bac8a46",
+     "geometry": {
+      "coordinates": [
+       7.0,
+       1.0
+      ],
+      "type": "Point"
+     },
+     "geometry_hash": "5cbce8960aa1dc4bf66aa534bb7045f3767e72fbddb2e4061cc58ca1258cb691",
+     "identifier": "b",
+     "label": null,
+     "properties": {},
+     "time": null
+    }
+   }
+  ],
+  {
+   "error": "GeometryError",
+   "message": "coordinate transformation changed feature metadata"
+  }
+ ]
+}

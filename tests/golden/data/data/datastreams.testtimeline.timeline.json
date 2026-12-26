@@ -1,0 +1,100 @@
+{
+ "badevent": [
+  {
+   "error": "TypeError",
+   "message": "Event.__init__() missing 1 required positional argument: 'payload'"
+  },
+  {
+   "error": "TypeError",
+   "message": "Event.__init__() missing 1 required positional argument: 'payload'"
+  },
+  {
+   "error": "TypeError",
+   "message": "Event.__init__() missing 1 required positional argument: 'payload'"
+  }
+ ],
+ "batch": [
+  "a",
+  "b",
+  "c"
+ ],
+ "bind": {
+  "error": "InputError",
+  "message": "source must not be empty"
+ },
+ "bindother": {
+  "error": "InputError",
+  "message": "checkpoint belongs to a different source"
+ },
+ "bindsame": {
+  "sequence": 1,
+  "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+  "watermark": "2026-10-20T10:00:00+00:00"
+ },
+ "checkpoint": {
+  "sequence": 1,
+  "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+  "watermark": "2026-10-20T10:00:00+00:00"
+ },
+ "checkpointfromdict": true,
+ "event": [
+  {
+   "identifier": "a",
+   "occurred": "2026-10-20T10:00:00+00:00",
+   "payload": {
+    "value": 1
+   },
+   "schema_version": 2,
+   "sequence": 1
+  },
+  {
+   "identifier": "b",
+   "occurred": "2026-10-20T10:03:00+00:00",
+   "payload": {
+    "value": 2
+   },
+   "schema_version": 2,
+   "sequence": 2
+  },
+  {
+   "identifier": "c",
+   "occurred": "2026-10-20T10:01:00+00:00",
+   "payload": {
+    "value": 3
+   },
+   "schema_version": 2,
+   "sequence": 3
+  }
+ ],
+ "forward": {
+  "sequence": 3,
+  "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+  "watermark": "2026-10-20T10:03:00+00:00"
+ },
+ "fromdict": true,
+ "horizon": [
+  "2026-10-20T10:03:00+00:00",
+  "2026-10-20T11:00:00+00:00"
+ ],
+ "lateness": [
+  "accept",
+  "drop",
+  "reject"
+ ],
+ "parse": [
+  "2026-10-20T10:00:00+00:00",
+  "2026-10-20T10:00:00+00:00",
+  {
+   "error": "InputError",
+   "message": "t must include a timezone"
+  },
+  {
+   "error": "InputError",
+   "message": "t must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "t must not be empty"
+  }
+ ]
+}

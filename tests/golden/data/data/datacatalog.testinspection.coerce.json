@@ -1,0 +1,660 @@
+{
+ "adopt": [
+  [
+   {
+    "columns": [
+     "x",
+     "kind",
+     "y"
+    ],
+    "dtypes": [
+     "float64",
+     "str",
+     "int64"
+    ],
+    "index": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "rows": [
+     [
+      1.0,
+      "a",
+      0
+     ],
+     [
+      2.0,
+      "b",
+      1
+     ],
+     [
+      "NaN",
+      "b",
+      1
+     ],
+     [
+      2.0,
+      "b",
+      1
+     ],
+     [
+      5.0,
+      "NaN",
+      0
+     ]
+    ]
+   },
+   "pandas_dataframe",
+   [
+    5,
+    3
+   ]
+  ],
+  [
+   {
+    "columns": [
+     "n"
+    ],
+    "dtypes": [
+     "int64"
+    ],
+    "index": [
+     0,
+     1
+    ],
+    "rows": [
+     [
+      1
+     ],
+     [
+      2
+     ]
+    ]
+   },
+   "pandas_series",
+   [
+    2,
+    1
+   ]
+  ]
+ ],
+ "assemble": [
+  [
+   {
+    "columns": [
+     "a"
+    ],
+    "dtypes": [
+     "int64"
+    ],
+    "index": [
+     0,
+     1
+    ],
+    "rows": [
+     [
+      1
+     ],
+     [
+      2
+     ]
+    ]
+   },
+   "column_mapping",
+   [
+    2,
+    1
+   ]
+  ],
+  [
+   {
+    "columns": [
+     "a",
+     "b"
+    ],
+    "dtypes": [
+     "int64",
+     "int64"
+    ],
+    "index": [
+     0
+    ],
+    "rows": [
+     [
+      1,
+      2
+     ]
+    ]
+   },
+   "record_mapping",
+   [
+    1,
+    2
+   ]
+  ],
+  {
+   "error": "InputError",
+   "message": "mapping columns must have equal lengths"
+  }
+ ],
+ "bytes": [
+  null,
+  "bytes",
+  [
+   13
+  ]
+ ],
+ "cube": [
+  null,
+  "numpy_array",
+  [
+   2,
+   2,
+   2
+  ]
+ ],
+ "empty": [
+  {
+   "columns": [
+    "value"
+   ],
+   "dtypes": [
+    "float64"
+   ],
+   "index": [],
+   "rows": []
+  },
+  "sequence",
+  [
+   0,
+   1
+  ]
+ ],
+ "fallback": [
+  [
+   null,
+   "bytes",
+   [
+    3
+   ]
+  ],
+  [
+   {
+    "columns": [
+     "value"
+    ],
+    "dtypes": [
+     "float64"
+    ],
+    "index": [
+     0
+    ],
+    "rows": [
+     [
+      3.5
+     ]
+    ]
+   },
+   "scalar",
+   []
+  ],
+  [
+   {
+    "columns": [
+     "value"
+    ],
+    "dtypes": [
+     "object"
+    ],
+    "index": [
+     0
+    ],
+    "rows": [
+     [
+      null
+     ]
+    ]
+   },
+   "scalar",
+   []
+  ],
+  [
+   null,
+   "object",
+   []
+  ]
+ ],
+ "frame": [
+  {
+   "columns": [
+    "x",
+    "kind",
+    "y"
+   ],
+   "dtypes": [
+    "float64",
+    "str",
+    "int64"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "rows": [
+    [
+     1.0,
+     "a",
+     0
+    ],
+    [
+     2.0,
+     "b",
+     1
+    ],
+    [
+     "NaN",
+     "b",
+     1
+    ],
+    [
+     2.0,
+     "b",
+     1
+    ],
+    [
+     5.0,
+     "NaN",
+     0
+    ]
+   ]
+  },
+  "pandas_dataframe",
+  [
+   5,
+   3
+  ]
+ ],
+ "mapping": [
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1,
+     "x"
+    ],
+    [
+     2,
+     "y"
+    ],
+    [
+     3,
+     "x"
+    ]
+   ]
+  },
+  "column_mapping",
+  [
+   3,
+   2
+  ]
+ ],
+ "matrix": [
+  {
+   "columns": [
+    "0",
+    "1",
+    "2",
+    "3"
+   ],
+   "dtypes": [
+    "float64",
+    "float64",
+    "float64",
+    "float64"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     0.0,
+     1.0,
+     2.0,
+     3.0
+    ],
+    [
+     4.0,
+     5.0,
+     6.0,
+     7.0
+    ],
+    [
+     8.0,
+     9.0,
+     10.0,
+     11.0
+    ]
+   ]
+  },
+  "numpy_array",
+  [
+   3,
+   4
+  ]
+ ],
+ "measure": [
+  5,
+  3
+ ],
+ "ragged": {
+  "error": "InputError",
+  "message": "mapping columns must have equal lengths"
+ },
+ "records": [
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1,
+     "x"
+    ],
+    [
+     1,
+     "x"
+    ],
+    [
+     2,
+     "NaN"
+    ]
+   ]
+  },
+  "record_sequence",
+  [
+   3,
+   2
+  ]
+ ],
+ "scalar": [
+  {
+   "columns": [
+    "value"
+   ],
+   "dtypes": [
+    "int64"
+   ],
+   "index": [
+    0
+   ],
+   "rows": [
+    [
+     42
+    ]
+   ]
+  },
+  "scalar",
+  []
+ ],
+ "sequential": {
+  "bytes": false,
+  "cube": true,
+  "empty": true,
+  "frame": false,
+  "mapping": false,
+  "matrix": true,
+  "ragged": false,
+  "records": true,
+  "scalar": false,
+  "series": false,
+  "text": false,
+  "values": true,
+  "vector": true
+ },
+ "series": [
+  {
+   "columns": [
+    "s"
+   ],
+   "dtypes": [
+    "float64"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     1.0
+    ],
+    [
+     2.0
+    ],
+    [
+     2.0
+    ],
+    [
+     "NaN"
+    ]
+   ]
+  },
+  "pandas_series",
+  [
+   4,
+   1
+  ]
+ ],
+ "tabulate": [
+  [
+   {
+    "columns": [
+     "value"
+    ],
+    "dtypes": [
+     "int64"
+    ],
+    "index": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "rows": [
+     [
+      0
+     ],
+     [
+      1
+     ],
+     [
+      2
+     ],
+     [
+      3
+     ]
+    ]
+   },
+   "numpy_array",
+   [
+    4
+   ]
+  ],
+  [
+   {
+    "columns": [
+     "0",
+     "1"
+    ],
+    "dtypes": [
+     "float64",
+     "float64"
+    ],
+    "index": [
+     0,
+     1
+    ],
+    "rows": [
+     [
+      1.0,
+      1.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ]
+   },
+   "numpy_array",
+   [
+    2,
+    2
+   ]
+  ],
+  [
+   null,
+   "numpy_array",
+   [
+    1,
+    1,
+    1
+   ]
+  ],
+  [
+   {
+    "columns": [
+     "value"
+    ],
+    "dtypes": [
+     "int64"
+    ],
+    "index": [
+     0
+    ],
+    "rows": [
+     [
+      5
+     ]
+    ]
+   },
+   "numpy_scalar",
+   []
+  ]
+ ],
+ "text": [
+  {
+   "columns": [
+    "value"
+   ],
+   "dtypes": [
+    "str"
+   ],
+   "index": [
+    0
+   ],
+   "rows": [
+    [
+     "hello"
+    ]
+   ]
+  },
+  "scalar",
+  []
+ ],
+ "values": [
+  {
+   "columns": [
+    "value"
+   ],
+   "dtypes": [
+    "int64"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     3
+    ]
+   ]
+  },
+  "sequence",
+  [
+   4,
+   1
+  ]
+ ],
+ "vector": [
+  {
+   "columns": [
+    "value"
+   ],
+   "dtypes": [
+    "int64"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     3
+    ],
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ]
+  },
+  "numpy_array",
+  [
+   3
+  ]
+ ]
+}

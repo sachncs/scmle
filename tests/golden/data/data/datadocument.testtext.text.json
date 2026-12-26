@@ -1,0 +1,305 @@
+{
+ "bucketize": [
+  "str:a",
+  "float:1.0",
+  "bool:True",
+  "unlabeled",
+  "int:2"
+ ],
+ "candidates": {
+  "error": "AttributeError",
+  "message": "'str' object has no attribute 'tobytes'"
+ },
+ "citation": {
+  "error": "TypeError",
+  "message": "'method' object is not iterable"
+ },
+ "cluster": [
+  0,
+  1,
+  2,
+  2,
+  4,
+  5
+ ],
+ "detect": {
+  "": "unknown",
+  "123 !!": "unknown",
+  "abc\u00e9\u00e9": "en",
+  "ab\u00e9\u00e9": "unknown",
+  "hello": "en",
+  "\u0928\u092e\u0938\u094d\u0924\u0947 abc": "hi"
+ },
+ "elements": [
+  {
+   "confidence": 0.9,
+   "digests": {
+    "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "elements": [
+    {
+     "confidence": null,
+     "end": 2,
+     "kind": "table",
+     "page_number": 1,
+     "start": 0,
+     "table_columns": 1,
+     "table_rows": 1
+    }
+   ],
+   "provider": "p",
+   "source": "s",
+   "version": "1"
+  },
+  0,
+  {
+   "error": "InputError",
+   "message": "document element must have a positive range"
+  },
+  {
+   "error": "InputError",
+   "message": "document layout source must not be empty"
+  }
+ ],
+ "forest": [
+  0,
+  [
+   0,
+   0,
+   0,
+   0
+  ]
+ ],
+ "formats": [
+  "text",
+  "markdown",
+  "pdf"
+ ],
+ "merge": {
+  "dtype": "<U1",
+  "shape": [
+   4
+  ],
+  "values": [
+   "0",
+   "1",
+   "1",
+   "0"
+  ]
+ },
+ "permutations": [
+  {
+   "dtype": "uint64",
+   "shape": [
+    4
+   ],
+   "values": [
+    971535445,
+    498860593,
+    1399208791,
+    1778343491
+   ]
+  },
+  {
+   "dtype": "uint64",
+   "shape": [
+    4
+   ],
+   "values": [
+    1709853953,
+    812521128,
+    870521885,
+    1987548970
+   ]
+  }
+ ],
+ "pii": [
+  {},
+  {
+   "email": 1,
+   "phone": 1
+  },
+  {
+   "ssn": 1
+  }
+ ],
+ "resemblance": [
+  1.0,
+  0.0,
+  1.0
+ ],
+ "segment": [
+  [
+   {
+    "class": "Span",
+    "fields": {
+     "end": 10,
+     "kind": "page",
+     "label": "page 1",
+     "page_number": 1,
+     "start": 0
+    }
+   },
+   {
+    "class": "Span",
+    "fields": {
+     "end": 23,
+     "kind": "page",
+     "label": "page 2",
+     "page_number": 2,
+     "start": 11
+    }
+   },
+   {
+    "class": "Span",
+    "fields": {
+     "end": 12,
+     "kind": "section",
+     "label": "One",
+     "page_number": 1,
+     "start": 0
+    }
+   },
+   {
+    "class": "Span",
+    "fields": {
+     "end": 23,
+     "kind": "section",
+     "label": "Two",
+     "page_number": 2,
+     "start": 12
+    }
+   }
+  ],
+  [
+   {
+    "class": "Span",
+    "fields": {
+     "end": 5,
+     "kind": "page",
+     "label": "page 1",
+     "page_number": 1,
+     "start": 0
+    }
+   },
+   {
+    "class": "Span",
+    "fields": {
+     "end": 12,
+     "kind": "page",
+     "label": "page 2",
+     "page_number": 2,
+     "start": 6
+    }
+   },
+   {
+    "class": "Span",
+    "fields": {
+     "end": 6,
+     "kind": "section",
+     "label": "One",
+     "page_number": 1,
+     "start": 0
+    }
+   },
+   {
+    "class": "Span",
+    "fields": {
+     "end": 12,
+     "kind": "section",
+     "label": "Two",
+     "page_number": 2,
+     "start": 6
+    }
+   }
+  ],
+  [
+   {
+    "class": "Span",
+    "fields": {
+     "end": 1,
+     "kind": "page",
+     "label": "page 1",
+     "page_number": 1,
+     "start": 0
+    }
+   },
+   {
+    "class": "Span",
+    "fields": {
+     "end": 27,
+     "kind": "page",
+     "label": "page 3",
+     "page_number": 3,
+     "start": 3
+    }
+   },
+   {
+    "class": "Span",
+    "fields": {
+     "end": 27,
+     "kind": "section",
+     "label": "six",
+     "page_number": 3,
+     "start": 14
+    }
+   }
+  ],
+  [
+   {
+    "class": "Span",
+    "fields": {
+     "end": 14,
+     "kind": "page",
+     "label": "page 1",
+     "page_number": 1,
+     "start": 0
+    }
+   }
+  ]
+ ],
+ "shingle": [
+  [
+   291799807,
+   410544020,
+   436605225,
+   476065433,
+   819161547
+  ],
+  [
+   120557996,
+   229749052,
+   456264389,
+   685310417,
+   808417741
+  ],
+  [
+   410544020,
+   819161547,
+   1570668592,
+   1738715074,
+   1850581023
+  ],
+  [
+   410544020,
+   819161547,
+   1570668592,
+   1738715074,
+   1850581023
+  ],
+  [
+   138277359,
+   216058245,
+   525686625,
+   1165514565,
+   1656740117
+  ],
+  [
+   912681763,
+   917479557,
+   1151031945,
+   1182029820,
+   1194420420
+  ]
+ ]
+}

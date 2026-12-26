@@ -1,0 +1,1400 @@
+{
+ "badprepare": [
+  {
+   "error": "InputError",
+   "message": "max_frames must be at least one"
+  },
+  {
+   "error": "InputError",
+   "message": "start_frame must not be negative"
+  }
+ ],
+ "badsplit": {
+  "error": "InputError",
+  "message": "validation_fraction must be in [0, 1)"
+ },
+ "badtranscript": {
+  "error": "InputError",
+  "message": "transcript text must not be empty"
+ },
+ "conflict": {
+  "blockers": [
+   "risk.audio-conflicting-duplicate-labels"
+  ],
+  "digests": {
+   "dataset": "dd9cdb085caaaf4db2176814a08955d1a9c23582dd05e8b66c06206873930e24"
+  },
+  "findings": {
+   "quality": [],
+   "risk": [
+    {
+     "blocking": true,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "groups": [
+       {
+        "identity": "6083be9c26d7696444e7eb5d7511e03c859b5c6e4bdc95efdfbd2324be0aa378",
+        "labels": [
+         "str:a",
+         "str:b"
+        ],
+        "sources": [
+         "mem://conflict",
+         "mem://copy"
+        ]
+       }
+      ]
+     },
+     "identifier": "risk.audio-conflicting-duplicate-labels",
+     "owner": "data-curation",
+     "remediation": "Resolve the label conflict or explicitly exclude the affected audio content.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "dataset": "dd9cdb085caaaf4db2176814a08955d1a9c23582dd05e8b66c06206873930e24"
+     },
+     "severity": "error",
+     "timestamp": "<now>"
+    }
+   ]
+  },
+  "modality": "audio",
+  "profile": {
+   "channels": [
+    1
+   ],
+   "conflicting_label_groups": [
+    {
+     "identity": "6083be9c26d7696444e7eb5d7511e03c859b5c6e4bdc95efdfbd2324be0aa378",
+     "labels": [
+      "str:a",
+      "str:b"
+     ],
+     "sources": [
+      "mem://conflict",
+      "mem://copy"
+     ]
+    }
+   ],
+   "duration_max_seconds": 0.5,
+   "duration_mean_seconds": 0.5,
+   "duration_min_seconds": 0.5,
+   "formats": [
+    "wav"
+   ],
+   "label_counts": {
+    "str:a": 2,
+    "str:b": 1
+   },
+   "sample_rates": [
+    8
+   ],
+   "total_bytes": 156,
+   "transcript_confidence_max": null,
+   "transcript_confidence_min": null,
+   "transcript_coverage": 0.0,
+   "transcript_languages": [],
+   "transcript_providers": [],
+   "transcript_segment_count": 0,
+   "transcript_sources": []
+  },
+  "ready": false,
+  "samples": 3,
+  "schema_version": 2
+ },
+ "curate": {
+  "blockers": [],
+  "digests": {
+   "dataset": "737f9453935194f9222fd2b9a1b12d4ab635b3e6b526b58b0884587e05ddea42"
+  },
+  "findings": {
+   "quality": [],
+   "risk": []
+  },
+  "modality": "audio",
+  "profile": {
+   "channels": [
+    1
+   ],
+   "conflicting_label_groups": [],
+   "duration_max_seconds": 0.5,
+   "duration_mean_seconds": 0.5,
+   "duration_min_seconds": 0.5,
+   "formats": [
+    "wav"
+   ],
+   "label_counts": {
+    "str:a": 6,
+    "str:b": 6
+   },
+   "sample_rates": [
+    8
+   ],
+   "total_bytes": 624,
+   "transcript_confidence_max": null,
+   "transcript_confidence_min": null,
+   "transcript_coverage": 0.0,
+   "transcript_languages": [],
+   "transcript_providers": [],
+   "transcript_segment_count": 0,
+   "transcript_sources": []
+  },
+  "ready": true,
+  "samples": 12,
+  "schema_version": 2
+ },
+ "decodebad": {
+  "error": "DecoderError",
+  "message": "this audio container requires an explicit codec probe"
+ },
+ "digest": "737f9453935194f9222fd2b9a1b12d4ab635b3e6b526b58b0884587e05ddea42",
+ "duplicate": {
+  "error": "ValidationError",
+  "message": "audio dataset contains duplicate sources"
+ },
+ "empty": {
+  "error": "ValidationError",
+  "message": "audio dataset must contain at least one sample"
+ },
+ "evidence": {
+  "test": [],
+  "train": [
+   "g0",
+   "g1"
+  ],
+  "validation": []
+ },
+ "features": [
+  [
+   12,
+   13
+  ],
+  {
+   "dtype": "float64",
+   "shape": [
+    12,
+    13
+   ],
+   "values": [
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     1.0,
+     0.25,
+     2.0,
+     32768.0,
+     0.5,
+     8.0,
+     1.0,
+     2.0
+    ],
+    [
+     0.0305328369141,
+     0.0305328369141,
+     0.04315837827,
+     0.06103515625,
+     0.0,
+     0.5,
+     0.25,
+     2.0,
+     32768.0,
+     0.5,
+     8.0,
+     1.0,
+     2.0
+    ],
+    [
+     0.0610656738281,
+     0.0610656738281,
+     0.0863167565399,
+     0.1220703125,
+     0.0,
+     0.5,
+     0.25,
+     2.0,
+     32768.0,
+     0.5,
+     8.0,
+     1.0,
+     2.0
+    ],
+    [
+     0.0915985107422,
+     0.0915985107422,
+     0.12947513481,
+     0.18310546875,
+     0.0,
+     0.5,
+     0.25,
+     2.0,
+     32768.0,
+     0.5,
+     8.0,
+     1.0,
+     2.0
+    ],
+    [
+     0.122131347656,
+     0.122131347656,
+     0.17263351308,
+     0.244140625,
+     0.0,
+     0.5,
+     0.25,
+     2.0,
+     32768.0,
+     0.5,
+     8.0,
+     1.0,
+     2.0
+    ],
+    [
+     0.15266418457,
+     0.15266418457,
+     0.21579189135,
+     0.30517578125,
+     0.0,
+     0.5,
+     0.25,
+     2.0,
+     32768.0,
+     0.5,
+     8.0,
+     1.0,
+     2.0
+    ],
+    [
+     0.183197021484,
+     0.183197021484,
+     0.25895026962,
+     0.3662109375,
+     0.0,
+     0.5,
+     0.25,
+     2.0,
+     32768.0,
+     0.5,
+     8.0,
+     1.0,
+     2.0
+    ],
+    [
+     0.213729858398,
+     0.213729858398,
+     0.30210864789,
+     0.42724609375,
+     0.0,
+     0.5,
+     0.25,
+     2.0,
+     32768.0,
+     0.5,
+     8.0,
+     1.0,
+     2.0
+    ],
+    [
+     0.244262695312,
+     0.244262695312,
+     0.34526702616,
+     0.48828125,
+     0.0,
+     0.5,
+     0.25,
+     2.0,
+     32768.0,
+     0.5,
+     8.0,
+     1.0,
+     2.0
+    ],
+    [
+     0.274795532227,
+     0.274795532227,
+     0.38842540443,
+     0.54931640625,
+     0.0,
+     0.5,
+     0.25,
+     2.0,
+     32768.0,
+     0.5,
+     8.0,
+     1.0,
+     2.0
+    ],
+    [
+     0.305328369141,
+     0.305328369141,
+     0.4315837827,
+     0.6103515625,
+     0.0,
+     0.5,
+     0.25,
+     2.0,
+     32768.0,
+     0.5,
+     8.0,
+     1.0,
+     2.0
+    ],
+    [
+     0.335861206055,
+     0.335861206055,
+     0.474742160969,
+     0.67138671875,
+     0.0,
+     0.5,
+     0.25,
+     2.0,
+     32768.0,
+     0.5,
+     8.0,
+     1.0,
+     2.0
+    ]
+   ]
+  },
+  {
+   "class": "Features",
+   "fields": {
+    "names": [
+     "mean_amplitude",
+     "mean_absolute_amplitude",
+     "rms_amplitude",
+     "peak_amplitude",
+     "clipping_fraction",
+     "silence_fraction",
+     "observed_duration_seconds",
+     "frames_observed",
+     "pcm_scale",
+     "duration_seconds",
+     "sample_rate",
+     "channels",
+     "sample_width"
+    ],
+    "observed": [
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2
+    ],
+    "sources": [
+     "mem://clip0",
+     "mem://clip1",
+     "mem://clip2",
+     "mem://clip3",
+     "mem://clip4",
+     "mem://clip5",
+     "mem://clip6",
+     "mem://clip7",
+     "mem://clip8",
+     "mem://clip9",
+     "mem://clip10",
+     "mem://clip11"
+    ],
+    "truncated": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "values": [
+     [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.25,
+      2.0,
+      32768.0,
+      0.5,
+      8.0,
+      1.0,
+      2.0
+     ],
+     [
+      0.0305328369141,
+      0.0305328369141,
+      0.04315837827,
+      0.06103515625,
+      0.0,
+      0.5,
+      0.25,
+      2.0,
+      32768.0,
+      0.5,
+      8.0,
+      1.0,
+      2.0
+     ],
+     [
+      0.0610656738281,
+      0.0610656738281,
+      0.0863167565399,
+      0.1220703125,
+      0.0,
+      0.5,
+      0.25,
+      2.0,
+      32768.0,
+      0.5,
+      8.0,
+      1.0,
+      2.0
+     ],
+     [
+      0.0915985107422,
+      0.0915985107422,
+      0.12947513481,
+      0.18310546875,
+      0.0,
+      0.5,
+      0.25,
+      2.0,
+      32768.0,
+      0.5,
+      8.0,
+      1.0,
+      2.0
+     ],
+     [
+      0.122131347656,
+      0.122131347656,
+      0.17263351308,
+      0.244140625,
+      0.0,
+      0.5,
+      0.25,
+      2.0,
+      32768.0,
+      0.5,
+      8.0,
+      1.0,
+      2.0
+     ],
+     [
+      0.15266418457,
+      0.15266418457,
+      0.21579189135,
+      0.30517578125,
+      0.0,
+      0.5,
+      0.25,
+      2.0,
+      32768.0,
+      0.5,
+      8.0,
+      1.0,
+      2.0
+     ],
+     [
+      0.183197021484,
+      0.183197021484,
+      0.25895026962,
+      0.3662109375,
+      0.0,
+      0.5,
+      0.25,
+      2.0,
+      32768.0,
+      0.5,
+      8.0,
+      1.0,
+      2.0
+     ],
+     [
+      0.213729858398,
+      0.213729858398,
+      0.30210864789,
+      0.42724609375,
+      0.0,
+      0.5,
+      0.25,
+      2.0,
+      32768.0,
+      0.5,
+      8.0,
+      1.0,
+      2.0
+     ],
+     [
+      0.244262695312,
+      0.244262695312,
+      0.34526702616,
+      0.48828125,
+      0.0,
+      0.5,
+      0.25,
+      2.0,
+      32768.0,
+      0.5,
+      8.0,
+      1.0,
+      2.0
+     ],
+     [
+      0.274795532227,
+      0.274795532227,
+      0.38842540443,
+      0.54931640625,
+      0.0,
+      0.5,
+      0.25,
+      2.0,
+      32768.0,
+      0.5,
+      8.0,
+      1.0,
+      2.0
+     ],
+     [
+      0.305328369141,
+      0.305328369141,
+      0.4315837827,
+      0.6103515625,
+      0.0,
+      0.5,
+      0.25,
+      2.0,
+      32768.0,
+      0.5,
+      8.0,
+      1.0,
+      2.0
+     ],
+     [
+      0.335861206055,
+      0.335861206055,
+      0.474742160969,
+      0.67138671875,
+      0.0,
+      0.5,
+      0.25,
+      2.0,
+      32768.0,
+      0.5,
+      8.0,
+      1.0,
+      2.0
+     ]
+    ]
+   }
+  }
+ ],
+ "full": {
+  "dtype": "float64",
+  "shape": [
+   12,
+   13
+  ],
+  "values": [
+   [
+    -0.00762939453125,
+    0.00762939453125,
+    0.0152587890625,
+    0.030517578125,
+    0.0,
+    0.75,
+    0.5,
+    4.0,
+    32768.0,
+    0.5,
+    8.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.00763702392578,
+    0.0228958129883,
+    0.03411969301,
+    0.06103515625,
+    0.0,
+    0.5,
+    0.5,
+    4.0,
+    32768.0,
+    0.5,
+    8.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0229034423828,
+    0.0381622314453,
+    0.0629136064253,
+    0.1220703125,
+    0.0,
+    0.5,
+    0.5,
+    4.0,
+    32768.0,
+    0.5,
+    8.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0381698608398,
+    0.0534286499023,
+    0.0928156016555,
+    0.18310546875,
+    0.0,
+    0.5,
+    0.5,
+    4.0,
+    32768.0,
+    0.5,
+    8.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0534362792969,
+    0.0686950683594,
+    0.12302030549,
+    0.244140625,
+    0.0,
+    0.5,
+    0.5,
+    4.0,
+    32768.0,
+    0.5,
+    8.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0687026977539,
+    0.0839614868164,
+    0.153348951186,
+    0.30517578125,
+    0.0,
+    0.5,
+    0.5,
+    4.0,
+    32768.0,
+    0.5,
+    8.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.0839691162109,
+    0.0992279052734,
+    0.183740174463,
+    0.3662109375,
+    0.0,
+    0.5,
+    0.5,
+    4.0,
+    32768.0,
+    0.5,
+    8.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.099235534668,
+    0.11449432373,
+    0.214167336932,
+    0.42724609375,
+    0.0,
+    0.5,
+    0.5,
+    4.0,
+    32768.0,
+    0.5,
+    8.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.114501953125,
+    0.129760742188,
+    0.244617027862,
+    0.48828125,
+    0.0,
+    0.5,
+    0.5,
+    4.0,
+    32768.0,
+    0.5,
+    8.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.129768371582,
+    0.145027160645,
+    0.275081766111,
+    0.54931640625,
+    0.0,
+    0.5,
+    0.5,
+    4.0,
+    32768.0,
+    0.5,
+    8.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.145034790039,
+    0.160293579102,
+    0.305557050955,
+    0.6103515625,
+    0.0,
+    0.5,
+    0.5,
+    4.0,
+    32768.0,
+    0.5,
+    8.0,
+    1.0,
+    2.0
+   ],
+   [
+    0.160301208496,
+    0.175559997559,
+    0.336040013011,
+    0.67138671875,
+    0.0,
+    0.5,
+    0.5,
+    4.0,
+    32768.0,
+    0.5,
+    8.0,
+    1.0,
+    2.0
+   ]
+  ]
+ },
+ "identify": [
+  "mem://x",
+  "S3://Bucket/a.wav"
+ ],
+ "profile": {
+  "class": "Profile",
+  "fields": {
+   "byte_size": 52,
+   "channels": 1,
+   "duration_seconds": 0.5,
+   "format": "wav",
+   "frame_count": 4,
+   "sample_rate": 8,
+   "source": "mem://clip0",
+   "transcript_present": false,
+   "transcript_segment_count": 0
+  }
+ },
+ "profiles": [
+  {
+   "class": "Profile",
+   "fields": {
+    "byte_size": 52,
+    "channels": 1,
+    "duration_seconds": 0.5,
+    "format": "wav",
+    "frame_count": 4,
+    "sample_rate": 8,
+    "source": "mem://clip0",
+    "transcript_present": false,
+    "transcript_segment_count": 0
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "byte_size": 52,
+    "channels": 1,
+    "duration_seconds": 0.5,
+    "format": "wav",
+    "frame_count": 4,
+    "sample_rate": 8,
+    "source": "mem://clip1",
+    "transcript_present": false,
+    "transcript_segment_count": 0
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "byte_size": 52,
+    "channels": 1,
+    "duration_seconds": 0.5,
+    "format": "wav",
+    "frame_count": 4,
+    "sample_rate": 8,
+    "source": "mem://clip2",
+    "transcript_present": false,
+    "transcript_segment_count": 0
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "byte_size": 52,
+    "channels": 1,
+    "duration_seconds": 0.5,
+    "format": "wav",
+    "frame_count": 4,
+    "sample_rate": 8,
+    "source": "mem://clip3",
+    "transcript_present": false,
+    "transcript_segment_count": 0
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "byte_size": 52,
+    "channels": 1,
+    "duration_seconds": 0.5,
+    "format": "wav",
+    "frame_count": 4,
+    "sample_rate": 8,
+    "source": "mem://clip4",
+    "transcript_present": false,
+    "transcript_segment_count": 0
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "byte_size": 52,
+    "channels": 1,
+    "duration_seconds": 0.5,
+    "format": "wav",
+    "frame_count": 4,
+    "sample_rate": 8,
+    "source": "mem://clip5",
+    "transcript_present": false,
+    "transcript_segment_count": 0
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "byte_size": 52,
+    "channels": 1,
+    "duration_seconds": 0.5,
+    "format": "wav",
+    "frame_count": 4,
+    "sample_rate": 8,
+    "source": "mem://clip6",
+    "transcript_present": false,
+    "transcript_segment_count": 0
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "byte_size": 52,
+    "channels": 1,
+    "duration_seconds": 0.5,
+    "format": "wav",
+    "frame_count": 4,
+    "sample_rate": 8,
+    "source": "mem://clip7",
+    "transcript_present": false,
+    "transcript_segment_count": 0
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "byte_size": 52,
+    "channels": 1,
+    "duration_seconds": 0.5,
+    "format": "wav",
+    "frame_count": 4,
+    "sample_rate": 8,
+    "source": "mem://clip8",
+    "transcript_present": false,
+    "transcript_segment_count": 0
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "byte_size": 52,
+    "channels": 1,
+    "duration_seconds": 0.5,
+    "format": "wav",
+    "frame_count": 4,
+    "sample_rate": 8,
+    "source": "mem://clip9",
+    "transcript_present": false,
+    "transcript_segment_count": 0
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "byte_size": 52,
+    "channels": 1,
+    "duration_seconds": 0.5,
+    "format": "wav",
+    "frame_count": 4,
+    "sample_rate": 8,
+    "source": "mem://clip10",
+    "transcript_present": false,
+    "transcript_segment_count": 0
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "byte_size": 52,
+    "channels": 1,
+    "duration_seconds": 0.5,
+    "format": "wav",
+    "frame_count": 4,
+    "sample_rate": 8,
+    "source": "mem://clip11",
+    "transcript_present": false,
+    "transcript_segment_count": 0
+   }
+  }
+ ],
+ "sample": {
+  "class": "Sample",
+  "fields": {
+   "encoded": {
+    "bytes": 52,
+    "sha256": "cf4f3f6daa827dc1b3302b48cad4f77b2cf875d08f8660ac87eb7a248e2d5d4d"
+   },
+   "file_hash": "cf4f3f6daa827dc1b3302b48cad4f77b2cf875d08f8660ac87eb7a248e2d5d4d",
+   "group": "g0",
+   "label": "a",
+   "metadata": {
+    "class": "Metadata",
+    "fields": {
+     "channels": 1,
+     "format": "wav",
+     "frame_count": 4,
+     "sample_rate": 8,
+     "sample_width": 2
+    }
+   },
+   "size": 52,
+   "source": "mem://clip0",
+   "transcript": null
+  }
+ },
+ "seconds": 0.5,
+ "segment": [
+  {
+   "error": "InputError",
+   "message": "transcript segment time bounds are invalid"
+  },
+  {
+   "error": "InputError",
+   "message": "transcript segment text must not be empty"
+  }
+ ],
+ "split": [
+  {
+   "class": "Split",
+   "fields": {
+    "test": [
+     {
+      "class": "Sample",
+      "fields": {
+       "encoded": {
+        "bytes": 52,
+        "sha256": "7ebc3a57032a3f9ceaa7d27b749df77a9197ac103c6e60b547d3013bb179793b"
+       },
+       "file_hash": "7ebc3a57032a3f9ceaa7d27b749df77a9197ac103c6e60b547d3013bb179793b",
+       "group": "g3",
+       "label": "b",
+       "metadata": {
+        "class": "Metadata",
+        "fields": {
+         "channels": 1,
+         "format": "wav",
+         "frame_count": 4,
+         "sample_rate": 8,
+         "sample_width": 2
+        }
+       },
+       "size": 52,
+       "source": "mem://clip3",
+       "transcript": null
+      }
+     },
+     {
+      "class": "Sample",
+      "fields": {
+       "encoded": {
+        "bytes": 52,
+        "sha256": "1318e97f7be77aef2e8f3f41f806df65828a8d6304b762667c5335bc3ea26e3a"
+       },
+       "file_hash": "1318e97f7be77aef2e8f3f41f806df65828a8d6304b762667c5335bc3ea26e3a",
+       "group": "g3",
+       "label": "b",
+       "metadata": {
+        "class": "Metadata",
+        "fields": {
+         "channels": 1,
+         "format": "wav",
+         "frame_count": 4,
+         "sample_rate": 8,
+         "sample_width": 2
+        }
+       },
+       "size": 52,
+       "source": "mem://clip7",
+       "transcript": null
+      }
+     },
+     {
+      "class": "Sample",
+      "fields": {
+       "encoded": {
+        "bytes": 52,
+        "sha256": "e694656abea8497951076f9c3ba23e96c8b43e52cfbd1688e42c0084df311141"
+       },
+       "file_hash": "e694656abea8497951076f9c3ba23e96c8b43e52cfbd1688e42c0084df311141",
+       "group": "g3",
+       "label": "b",
+       "metadata": {
+        "class": "Metadata",
+        "fields": {
+         "channels": 1,
+         "format": "wav",
+         "frame_count": 4,
+         "sample_rate": 8,
+         "sample_width": 2
+        }
+       },
+       "size": 52,
+       "source": "mem://clip11",
+       "transcript": null
+      }
+     }
+    ],
+    "train": [
+     {
+      "class": "Sample",
+      "fields": {
+       "encoded": {
+        "bytes": 52,
+        "sha256": "6083be9c26d7696444e7eb5d7511e03c859b5c6e4bdc95efdfbd2324be0aa378"
+       },
+       "file_hash": "6083be9c26d7696444e7eb5d7511e03c859b5c6e4bdc95efdfbd2324be0aa378",
+       "group": "g1",
+       "label": "b",
+       "metadata": {
+        "class": "Metadata",
+        "fields": {
+         "channels": 1,
+         "format": "wav",
+         "frame_count": 4,
+         "sample_rate": 8,
+         "sample_width": 2
+        }
+       },
+       "size": 52,
+       "source": "mem://clip1",
+       "transcript": null
+      }
+     },
+     {
+      "class": "Sample",
+      "fields": {
+       "encoded": {
+        "bytes": 52,
+        "sha256": "52bd474e8c039a486eca527b2af7570840eea0303914f966e5d5dabb6aa5131b"
+       },
+       "file_hash": "52bd474e8c039a486eca527b2af7570840eea0303914f966e5d5dabb6aa5131b",
+       "group": "g2",
+       "label": "a",
+       "metadata": {
+        "class": "Metadata",
+        "fields": {
+         "channels": 1,
+         "format": "wav",
+         "frame_count": 4,
+         "sample_rate": 8,
+         "sample_width": 2
+        }
+       },
+       "size": 52,
+       "source": "mem://clip2",
+       "transcript": null
+      }
+     },
+     {
+      "class": "Sample",
+      "fields": {
+       "encoded": {
+        "bytes": 52,
+        "sha256": "68b8f26e065cccd390afbf24bd6c700263a0841eae1067366e00817cd050f6fd"
+       },
+       "file_hash": "68b8f26e065cccd390afbf24bd6c700263a0841eae1067366e00817cd050f6fd",
+       "group": "g1",
+       "label": "b",
+       "metadata": {
+        "class": "Metadata",
+        "fields": {
+         "channels": 1,
+         "format": "wav",
+         "frame_count": 4,
+         "sample_rate": 8,
+         "sample_width": 2
+        }
+       },
+       "size": 52,
+       "source": "mem://clip5",
+       "transcript": null
+      }
+     },
+     {
+      "class": "Sample",
+      "fields": {
+       "encoded": {
+        "bytes": 52,
+        "sha256": "22017c716ca846db1f66cd5855d088095e71c40d18a25fcd0ca33ca1dc223856"
+       },
+       "file_hash": "22017c716ca846db1f66cd5855d088095e71c40d18a25fcd0ca33ca1dc223856",
+       "group": "g2",
+       "label": "a",
+       "metadata": {
+        "class": "Metadata",
+        "fields": {
+         "channels": 1,
+         "format": "wav",
+         "frame_count": 4,
+         "sample_rate": 8,
+         "sample_width": 2
+        }
+       },
+       "size": 52,
+       "source": "mem://clip6",
+       "transcript": null
+      }
+     },
+     {
+      "class": "Sample",
+      "fields": {
+       "encoded": {
+        "bytes": 52,
+        "sha256": "13bcf8e6712e0c98c08a3ee0387ea3a2de2f58cbea4d1aa9d24c198230a018aa"
+       },
+       "file_hash": "13bcf8e6712e0c98c08a3ee0387ea3a2de2f58cbea4d1aa9d24c198230a018aa",
+       "group": "g1",
+       "label": "b",
+       "metadata": {
+        "class": "Metadata",
+        "fields": {
+         "channels": 1,
+         "format": "wav",
+         "frame_count": 4,
+         "sample_rate": 8,
+         "sample_width": 2
+        }
+       },
+       "size": 52,
+       "source": "mem://clip9",
+       "transcript": null
+      }
+     },
+     {
+      "class": "Sample",
+      "fields": {
+       "encoded": {
+        "bytes": 52,
+        "sha256": "725feeb795ac2f9eda03715393d6abcae2bb8f2301fa1ab19aa74e6ee4a81947"
+       },
+       "file_hash": "725feeb795ac2f9eda03715393d6abcae2bb8f2301fa1ab19aa74e6ee4a81947",
+       "group": "g2",
+       "label": "a",
+       "metadata": {
+        "class": "Metadata",
+        "fields": {
+         "channels": 1,
+         "format": "wav",
+         "frame_count": 4,
+         "sample_rate": 8,
+         "sample_width": 2
+        }
+       },
+       "size": 52,
+       "source": "mem://clip10",
+       "transcript": null
+      }
+     }
+    ],
+    "validation": [
+     {
+      "class": "Sample",
+      "fields": {
+       "encoded": {
+        "bytes": 52,
+        "sha256": "cf4f3f6daa827dc1b3302b48cad4f77b2cf875d08f8660ac87eb7a248e2d5d4d"
+       },
+       "file_hash": "cf4f3f6daa827dc1b3302b48cad4f77b2cf875d08f8660ac87eb7a248e2d5d4d",
+       "group": "g0",
+       "label": "a",
+       "metadata": {
+        "class": "Metadata",
+        "fields": {
+         "channels": 1,
+         "format": "wav",
+         "frame_count": 4,
+         "sample_rate": 8,
+         "sample_width": 2
+        }
+       },
+       "size": 52,
+       "source": "mem://clip0",
+       "transcript": null
+      }
+     },
+     {
+      "class": "Sample",
+      "fields": {
+       "encoded": {
+        "bytes": 52,
+        "sha256": "24760b07a6d4465981e202a151e91e1f92f0e4f66a1b0bb199460719865362d6"
+       },
+       "file_hash": "24760b07a6d4465981e202a151e91e1f92f0e4f66a1b0bb199460719865362d6",
+       "group": "g0",
+       "label": "a",
+       "metadata": {
+        "class": "Metadata",
+        "fields": {
+         "channels": 1,
+         "format": "wav",
+         "frame_count": 4,
+         "sample_rate": 8,
+         "sample_width": 2
+        }
+       },
+       "size": 52,
+       "source": "mem://clip4",
+       "transcript": null
+      }
+     },
+     {
+      "class": "Sample",
+      "fields": {
+       "encoded": {
+        "bytes": 52,
+        "sha256": "195e8eb3c868da9741507801babb8bbdb8c5791bfd0f0719c1903f4633556cad"
+       },
+       "file_hash": "195e8eb3c868da9741507801babb8bbdb8c5791bfd0f0719c1903f4633556cad",
+       "group": "g0",
+       "label": "a",
+       "metadata": {
+        "class": "Metadata",
+        "fields": {
+         "channels": 1,
+         "format": "wav",
+         "frame_count": 4,
+         "sample_rate": 8,
+         "sample_width": 2
+        }
+       },
+       "size": 52,
+       "source": "mem://clip8",
+       "transcript": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "test": [
+    "g3"
+   ],
+   "train": [
+    "g1",
+    "g2"
+   ],
+   "validation": [
+    "g0"
+   ]
+  }
+ ],
+ "transcribed": {
+  "class": "Sample",
+  "fields": {
+   "encoded": {
+    "bytes": 48,
+    "sha256": "b1e0a0b9a7a022e061ff4ac4a0a4871eca3038c01fa50699964ecf0b40ee685b"
+   },
+   "file_hash": "b1e0a0b9a7a022e061ff4ac4a0a4871eca3038c01fa50699964ecf0b40ee685b",
+   "group": null,
+   "label": null,
+   "metadata": {
+    "class": "Metadata",
+    "fields": {
+     "channels": 1,
+     "format": "wav",
+     "frame_count": 2,
+     "sample_rate": 8,
+     "sample_width": 2
+    }
+   },
+   "size": 48,
+   "source": "mem://t",
+   "transcript": {
+    "class": "Transcript",
+    "fields": {
+     "confidence": 0.9,
+     "language": "en",
+     "provider": "p",
+     "segments": [
+      {
+       "class": "Segment",
+       "fields": {
+        "confidence": 0.8,
+        "end_seconds": 0.1,
+        "start_seconds": 0.0,
+        "text": "hi"
+       }
+      }
+     ],
+     "source": "s",
+     "text": "hi there",
+     "version": "1"
+    }
+   }
+  }
+ },
+ "transcript": {
+  "confidence": 0.5,
+  "language": "en",
+  "provider": "p",
+  "segments": [],
+  "source": "s",
+  "text": "hi there",
+  "version": "1"
+ }
+}

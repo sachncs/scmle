@@ -1,0 +1,283 @@
+{
+ "allocate": [
+  [
+   [
+    "g0",
+    "g6"
+   ],
+   [
+    "g1",
+    "g5"
+   ]
+  ],
+  [
+   [
+    "g0",
+    "g5"
+   ],
+   [
+    "g1",
+    "g6"
+   ]
+  ]
+ ],
+ "audit": [
+  null,
+  {
+   "error": "InputError",
+   "message": "manifest does not match dataset_hash"
+  },
+  {
+   "error": "InputError",
+   "message": "manifest does not match sample_count"
+  }
+ ],
+ "blockers": [],
+ "conflict": [],
+ "digest": [
+  "7e18f737311b2dc3b2f269dd78396b0351f14fb66efa879f768cb23181883c78",
+  "7e18f737311b2dc3b2f269dd78396b0351f14fb66efa879f768cb23181883c78"
+ ],
+ "disclose": [
+  {
+   "required_action": "record source ownership and lineage before promotion",
+   "status": "adapter_source_metadata_not_declared"
+  },
+  {
+   "required_action": "record consent, PII classification, retention, and access policy before promotion",
+   "status": "not_assessed"
+  }
+ ],
+ "findings": [],
+ "flaw": {
+  "class": "Finding",
+  "fields": {
+   "blocking": false,
+   "confidence": 1.0,
+   "disposition": "open",
+   "evidence": {
+    "count": 1
+   },
+   "identifier": "f1",
+   "owner": "data-curation",
+   "remediation": "fix it",
+   "reviewer": null,
+   "rule": "multimodal-curation.v1",
+   "scope": {
+    "column": "x"
+   },
+   "severity": "warning",
+   "timestamp": "<now>"
+  }
+ },
+ "govern": [
+  null,
+  {
+   "error": "InputError",
+   "message": "privacy must contain non-empty values"
+  }
+ ],
+ "identify": [
+  "e23599f37d04f11d5e7c22462fb56165c2ee8dc65cc6ed3d0a9366dcc7777c1f",
+  6
+ ],
+ "proofread": [
+  null,
+  {
+   "error": "InputError",
+   "message": "modality must not be empty"
+  },
+  {
+   "error": "InputError",
+   "message": "sample_count must not be negative"
+  },
+  {
+   "error": "InputError",
+   "message": "limitations must contain non-empty values"
+  }
+ ],
+ "proportions": [
+  null,
+  {
+   "error": "InputError",
+   "message": "validation_fraction + test_fraction must be < 1"
+  },
+  {
+   "error": "InputError",
+   "message": "validation_fraction must be in [0, 1)"
+  }
+ ],
+ "release": true,
+ "roundtrip": {
+  "blockers": [],
+  "digests": {
+   "dataset": "e23599f37d04f11d5e7c22462fb56165c2ee8dc65cc6ed3d0a9366dcc7777c1f"
+  },
+  "findings": {
+   "quality": [],
+   "risk": []
+  },
+  "modality": "audio",
+  "profile": {
+   "channels": [
+    1
+   ],
+   "conflicting_label_groups": [],
+   "duration_max_seconds": 0.375,
+   "duration_mean_seconds": 0.375,
+   "duration_min_seconds": 0.375,
+   "formats": [
+    "wav"
+   ],
+   "label_counts": {
+    "str:a": 3,
+    "str:b": 3
+   },
+   "sample_rates": [
+    8
+   ],
+   "total_bytes": 300,
+   "transcript_confidence_max": null,
+   "transcript_confidence_min": null,
+   "transcript_coverage": 0.0,
+   "transcript_languages": [],
+   "transcript_providers": [],
+   "transcript_segment_count": 0,
+   "transcript_sources": []
+  },
+  "ready": true,
+  "samples": 6,
+  "schema_version": 2
+ },
+ "severity": [
+  "info",
+  "warning",
+  "error",
+  "critical"
+ ],
+ "sheet": {
+  "curation": {
+   "blockers": [],
+   "digests": {
+    "dataset": "e23599f37d04f11d5e7c22462fb56165c2ee8dc65cc6ed3d0a9366dcc7777c1f"
+   },
+   "findings": {
+    "quality": [],
+    "risk": []
+   },
+   "modality": "audio",
+   "profile": {
+    "channels": [
+     1
+    ],
+    "conflicting_label_groups": [],
+    "duration_max_seconds": 0.375,
+    "duration_mean_seconds": 0.375,
+    "duration_min_seconds": 0.375,
+    "formats": [
+     "wav"
+    ],
+    "label_counts": {
+     "str:a": 3,
+     "str:b": 3
+    },
+    "sample_rates": [
+     8
+    ],
+    "total_bytes": 300,
+    "transcript_confidence_max": null,
+    "transcript_confidence_min": null,
+    "transcript_coverage": 0.0,
+    "transcript_languages": [],
+    "transcript_providers": [],
+    "transcript_segment_count": 0,
+    "transcript_sources": []
+   },
+   "ready": true,
+   "samples": 6,
+   "schema_version": 2
+  },
+  "digests": {
+   "dataset": "e23599f37d04f11d5e7c22462fb56165c2ee8dc65cc6ed3d0a9366dcc7777c1f"
+  },
+  "limitations": [
+   "small synthetic set"
+  ],
+  "manifest": {
+   "digests": {
+    "content": "e23599f37d04f11d5e7c22462fb56165c2ee8dc65cc6ed3d0a9366dcc7777c1f"
+   },
+   "findings": [],
+   "identifier": "audio-e23599f37d04f11d",
+   "lineage": {
+    "adjudication": "",
+    "annotator": "",
+    "digests": {},
+    "evolution": "",
+    "generator": "",
+    "labelling": "",
+    "parents": [],
+    "partitions": [],
+    "snapshot": "",
+    "transformations": []
+   },
+   "modality": "audio",
+   "privacy": {
+    "access": "",
+    "classification": "unclassified",
+    "consent": "",
+    "deletion": "",
+    "identifying": false,
+    "redaction": false,
+    "retention": "",
+    "sensitive": []
+   },
+   "samples": 6,
+   "schema_version": 2,
+   "snapshot": "e23599f37d04f11d5e7c22462fb56165c2ee8dc65cc6ed3d0a9366dcc7777c1f",
+   "source": {
+    "access": "",
+    "acquisition": "",
+    "captured": "",
+    "definitions": {},
+    "license": "",
+    "owner": "",
+    "prefix": "",
+    "query": "",
+    "sampling": "",
+    "timezone": "",
+    "units": {}
+   },
+   "task": "classification"
+  },
+  "modality": "audio",
+  "privacy": {
+   "required_action": "record consent, PII classification, retention, and access policy before promotion",
+   "status": "not_assessed"
+  },
+  "provenance": {
+   "required_action": "record source ownership and lineage before promotion",
+   "status": "adapter_source_metadata_not_declared"
+  },
+  "samples": 6,
+  "schema_version": 2,
+  "use": "bounded lifecycle validation and baseline comparison"
+ },
+ "stratify": [
+  [
+   "g2",
+   "g3"
+  ],
+  [
+   "g0",
+   "g1"
+  ]
+ ],
+ "tally": {
+  "bool:True": 1,
+  "float:2.5": 1,
+  "int:1": 1,
+  "str:a": 2,
+  "unlabeled": 1
+ }
+}

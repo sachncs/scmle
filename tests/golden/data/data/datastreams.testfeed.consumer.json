@@ -1,0 +1,105 @@
+{
+ "acknowledged": [
+  {
+   "batch": "<batch>",
+   "checkpoint": {
+    "column": "event_time",
+    "digests": {
+     "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+    },
+    "offset": 2,
+    "source": "<src>",
+    "watermark": "2026-10-20T10:01:00+00:00"
+   },
+   "consumer": "events-consumer",
+   "schema_version": 2,
+   "source": "<src>"
+  },
+  {
+   "batch": "<batch>",
+   "checkpoint": {
+    "column": "event_time",
+    "digests": {
+     "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+    },
+    "offset": 4,
+    "source": "<src>",
+    "watermark": "2026-10-20T10:03:00+00:00"
+   },
+   "consumer": "events-consumer",
+   "schema_version": 2,
+   "source": "<src>"
+  }
+ ],
+ "changed": {
+  "error": "StreamingError",
+  "message": "durable streaming state belongs to another source snapshot"
+ },
+ "failed": {
+  "error": "StreamingError",
+  "message": "external acknowledgement failed; retry is required"
+ },
+ "finalized": {
+  "class": "Receipt",
+  "fields": {
+   "accepted": true,
+   "acknowledgement": null,
+   "batch": "<batch>",
+   "checkpoint": {
+    "class": "Checkpoint",
+    "fields": {
+     "column": null,
+     "digests": {
+      "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+     },
+     "offset": 4,
+     "source": "<src>",
+     "watermark": ""
+    }
+   },
+   "duplicate": false,
+   "identity": "<src>",
+   "receipt": null
+  }
+ },
+ "handoff": "<batch>",
+ "second": {
+  "class": "Receipt",
+  "fields": {
+   "accepted": true,
+   "acknowledgement": null,
+   "batch": "<batch>",
+   "checkpoint": {
+    "class": "Checkpoint",
+    "fields": {
+     "column": "event_time",
+     "digests": {
+      "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+     },
+     "offset": 4,
+     "source": "<src>",
+     "watermark": "2026-10-20T10:03:00+00:00"
+    }
+   },
+   "duplicate": false,
+   "identity": "<src>",
+   "receipt": null
+  }
+ },
+ "written": [
+  [
+   [
+    "a",
+    "b"
+   ],
+   "<batch>"
+  ],
+  [
+   [
+    "c",
+    "d"
+   ],
+   "<batch>"
+  ]
+ ]
+}

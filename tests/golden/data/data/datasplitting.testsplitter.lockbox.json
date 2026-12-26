@@ -1,0 +1,60 @@
+{
+ "again": {
+  "error": "LeakageError",
+  "message": "test set was already used for final evaluation"
+ },
+ "early": {
+  "error": "LeakageError",
+  "message": "test set is locked: invalid token"
+ },
+ "opened": [
+  {
+   "columns": [
+    "a"
+   ],
+   "dtypes": [
+    "float64"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     1.0
+    ],
+    [
+     2.0
+    ]
+   ]
+  },
+  {
+   "dtype": "int64",
+   "index": [
+    0,
+    1
+   ],
+   "name": null,
+   "values": [
+    0,
+    1
+   ]
+  }
+ ],
+ "rebind": {
+  "error": "LeakageError",
+  "message": "test set is already bound or used"
+ },
+ "state": [
+  [
+   5,
+   6
+  ],
+  true,
+  "digest"
+ ],
+ "unbound": {
+  "error": "LeakageError",
+  "message": "test set is locked: binding mismatch"
+ }
+}

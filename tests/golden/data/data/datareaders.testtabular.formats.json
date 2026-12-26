@@ -1,0 +1,473 @@
+{
+ "extensions": [
+  ".arrow",
+  ".csv",
+  ".csv.bz2",
+  ".csv.gz",
+  ".csv.xz",
+  ".csv.zip",
+  ".feather",
+  ".json",
+  ".jsonl",
+  ".jsonl.gz",
+  ".ndjson",
+  ".ndjson.gz",
+  ".parquet",
+  ".pq",
+  ".tab",
+  ".tab.gz",
+  ".tsv",
+  ".tsv.gz",
+  ".xlsm",
+  ".xlsx"
+ ],
+ "pick": {
+  "empty.csv": "Csv",
+  "f.csv": "Csv",
+  "f.feather": "Feather",
+  "f.json": "Json",
+  "f.jsonl": "Jsonl",
+  "f.parquet": "Parquet",
+  "f.tsv": "Tsv",
+  "f.txt": {
+   "error": "DataError",
+   "message": "unsupported file type 'f.txt'; use one of ['.arrow', '.csv', '.csv.bz2', '.csv.gz', '.csv.xz', '.csv.zip', '.feather', '.json', '.jsonl', '.jsonl.gz', '.ndjson', '.ndjson.gz', '.parquet', '.pq', '.tab', '.tab.gz', '.tsv', '.tsv.gz', '.xlsm', '.xlsx']"
+  },
+  "missing.csv": "Csv"
+ },
+ "rawhash": "ff8237ce22e854d3332e3cdfafb0fb2ee8de3c7b340d286143fc1c47d521fab8",
+ "rawhashmissing": "",
+ "rawhashremote": "",
+ "read": {
+  "empty.csv": {
+   "error": "DataError",
+   "message": "empty.csv contains no rows"
+  },
+  "f.csv": {
+   "columns": [
+    "a",
+    "b",
+    "c"
+   ],
+   "dtypes": [
+    "int64",
+    "str",
+    "float64"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1,
+     "x",
+     0.5
+    ],
+    [
+     2,
+     "y",
+     "Infinity"
+    ],
+    [
+     3,
+     "NaN",
+     -1.0
+    ]
+   ]
+  },
+  "f.feather": {
+   "columns": [
+    "a",
+    "b",
+    "c"
+   ],
+   "dtypes": [
+    "int64",
+    "str",
+    "float64"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1,
+     "x",
+     0.5
+    ],
+    [
+     2,
+     "y",
+     "Infinity"
+    ],
+    [
+     3,
+     "NaN",
+     -1.0
+    ]
+   ]
+  },
+  "f.json": {
+   "columns": [
+    "a",
+    "b",
+    "c"
+   ],
+   "dtypes": [
+    "int64",
+    "str",
+    "float64"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1,
+     "x",
+     0.5
+    ],
+    [
+     2,
+     "y",
+     "NaN"
+    ],
+    [
+     3,
+     "NaN",
+     -1.0
+    ]
+   ]
+  },
+  "f.jsonl": {
+   "columns": [
+    "a",
+    "b",
+    "c"
+   ],
+   "dtypes": [
+    "int64",
+    "str",
+    "float64"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1,
+     "x",
+     0.5
+    ],
+    [
+     2,
+     "y",
+     "NaN"
+    ],
+    [
+     3,
+     "NaN",
+     -1.0
+    ]
+   ]
+  },
+  "f.parquet": {
+   "columns": [
+    "a",
+    "b",
+    "c"
+   ],
+   "dtypes": [
+    "int64",
+    "str",
+    "float64"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1,
+     "x",
+     0.5
+    ],
+    [
+     2,
+     "y",
+     "Infinity"
+    ],
+    [
+     3,
+     "NaN",
+     -1.0
+    ]
+   ]
+  },
+  "f.tsv": {
+   "columns": [
+    "a",
+    "b",
+    "c"
+   ],
+   "dtypes": [
+    "int64",
+    "str",
+    "float64"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1,
+     "x",
+     0.5
+    ],
+    [
+     2,
+     "y",
+     "Infinity"
+    ],
+    [
+     3,
+     "NaN",
+     -1.0
+    ]
+   ]
+  },
+  "f.txt": {
+   "error": "DataError",
+   "message": "unsupported file type 'f.txt'; use one of ['.arrow', '.csv', '.csv.bz2', '.csv.gz', '.csv.xz', '.csv.zip', '.feather', '.json', '.jsonl', '.jsonl.gz', '.ndjson', '.ndjson.gz', '.parquet', '.pq', '.tab', '.tab.gz', '.tsv', '.tsv.gz', '.xlsm', '.xlsx']"
+  },
+  "missing.csv": {
+   "error": "DataError",
+   "message": "dataset not found: <tmp>/missing.csv"
+  }
+ },
+ "stream": {
+  "f.csv": [
+   {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "dtypes": [
+     "int64",
+     "str",
+     "float64"
+    ],
+    "index": [
+     0,
+     1
+    ],
+    "rows": [
+     [
+      1,
+      "x",
+      0.5
+     ],
+     [
+      2,
+      "y",
+      "Infinity"
+     ]
+    ]
+   },
+   {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "dtypes": [
+     "int64",
+     "float64",
+     "float64"
+    ],
+    "index": [
+     0
+    ],
+    "rows": [
+     [
+      3,
+      "NaN",
+      -1.0
+     ]
+    ]
+   }
+  ],
+  "f.json": [
+   {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "dtypes": [
+     "int64",
+     "str",
+     "float64"
+    ],
+    "index": [
+     0,
+     1
+    ],
+    "rows": [
+     [
+      1,
+      "x",
+      0.5
+     ],
+     [
+      2,
+      "y",
+      "NaN"
+     ]
+    ]
+   },
+   {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "dtypes": [
+     "int64",
+     "str",
+     "float64"
+    ],
+    "index": [
+     0
+    ],
+    "rows": [
+     [
+      3,
+      "NaN",
+      -1.0
+     ]
+    ]
+   }
+  ],
+  "f.jsonl": [
+   {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "dtypes": [
+     "int64",
+     "str",
+     "float64"
+    ],
+    "index": [
+     0,
+     1
+    ],
+    "rows": [
+     [
+      1,
+      "x",
+      0.5
+     ],
+     [
+      2,
+      "y",
+      "NaN"
+     ]
+    ]
+   },
+   {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "dtypes": [
+     "int64",
+     "float64",
+     "int64"
+    ],
+    "index": [
+     0
+    ],
+    "rows": [
+     [
+      3,
+      "NaN",
+      -1
+     ]
+    ]
+   }
+  ],
+  "f.parquet": [
+   {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "dtypes": [
+     "int64",
+     "str",
+     "float64"
+    ],
+    "index": [
+     0,
+     1
+    ],
+    "rows": [
+     [
+      1,
+      "x",
+      0.5
+     ],
+     [
+      2,
+      "y",
+      "Infinity"
+     ]
+    ]
+   },
+   {
+    "columns": [
+     "a",
+     "b",
+     "c"
+    ],
+    "dtypes": [
+     "int64",
+     "str",
+     "float64"
+    ],
+    "index": [
+     0
+    ],
+    "rows": [
+     [
+      3,
+      "NaN",
+      -1.0
+     ]
+    ]
+   }
+  ]
+ },
+ "streamzero": {
+  "error": "DataError",
+  "message": "rows per chunk must be positive"
+ }
+}

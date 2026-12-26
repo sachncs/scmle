@@ -1,0 +1,130 @@
+{
+ "apart": [
+  [
+   {
+    "dtype": "int64",
+    "shape": [
+     2
+    ],
+    "values": [
+     0,
+     2
+    ]
+   },
+   {
+    "dtype": "int64",
+    "shape": [
+     3
+    ],
+    "values": [
+     3,
+     4,
+     5
+    ]
+   }
+  ],
+  [
+   {
+    "dtype": "int64",
+    "shape": [
+     4
+    ],
+    "values": [
+     1,
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "dtype": "int64",
+    "shape": [
+     1
+    ],
+    "values": [
+     6
+    ]
+   }
+  ]
+ ],
+ "apartleast": [],
+ "untie": [
+  [
+   {
+    "dtype": "int64",
+    "shape": [
+     2
+    ],
+    "values": [
+     0,
+     1
+    ]
+   },
+   {
+    "dtype": "int64",
+    "shape": [
+     3
+    ],
+    "values": [
+     3,
+     4,
+     5
+    ]
+   }
+  ],
+  [
+   {
+    "dtype": "int64",
+    "shape": [
+     6
+    ],
+    "values": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "dtype": "int64",
+    "shape": [
+     2
+    ],
+    "values": [
+     6,
+     7
+    ]
+   }
+  ]
+ ],
+ "untieleast": [
+  [
+   {
+    "dtype": "int64",
+    "shape": [
+     6
+    ],
+    "values": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   {
+    "dtype": "int64",
+    "shape": [
+     2
+    ],
+    "values": [
+     6,
+     7
+    ]
+   }
+  ]
+ ]
+}

@@ -1,0 +1,255 @@
+{
+ "edge": [
+  {
+   "class": "Edge",
+   "fields": {
+    "relation": "default",
+    "source": "a",
+    "target": "b",
+    "time": "2020-01-01T00:00:00+00:00",
+    "weight": 2.0
+   }
+  },
+  {
+   "error": "InputError",
+   "message": "edge source must be a non-empty string"
+  },
+  {
+   "class": "Edge",
+   "fields": {
+    "relation": "default",
+    "source": "a",
+    "target": "b",
+    "time": null,
+    "weight": -1.0
+   }
+  },
+  {
+   "error": "InputError",
+   "message": "edge weight must be finite"
+  },
+  {
+   "error": "InputError",
+   "message": "edge relation must be a non-empty string"
+  },
+  {
+   "error": "KindError",
+   "message": "event_time must be a datetime"
+  }
+ ],
+ "edgelist": [
+  [
+   {
+    "class": "Edge",
+    "fields": {
+     "relation": "default",
+     "source": "a",
+     "target": "b",
+     "time": "2020-01-01T00:00:00+00:00",
+     "weight": 2.0
+    }
+   },
+   {
+    "class": "Edge",
+    "fields": {
+     "relation": "x",
+     "source": "b",
+     "target": "c",
+     "time": "2020-01-02T00:00:00+00:00",
+     "weight": 1.0
+    }
+   }
+  ],
+  [
+   {
+    "class": "Edge",
+    "fields": {
+     "relation": "default",
+     "source": "a",
+     "target": "b",
+     "time": null,
+     "weight": 1.5
+    }
+   },
+   {
+    "class": "Edge",
+    "fields": {
+     "relation": "default",
+     "source": "b",
+     "target": "c",
+     "time": null,
+     "weight": 2.0
+    }
+   }
+  ],
+  {
+   "error": "ParseError",
+   "message": "graph edge file not found: <tmp>/missing.csv"
+  }
+ ],
+ "identify": [
+  "904fd6dde3d73aad9e9cd644fa579e34f2663db132723242e75308b2ae71648b",
+  "8c1b03c8065b2f843074d2e8a2694848c12fa618e7d89e3fd8eb847d52f4611b"
+ ],
+ "issue": {
+  "affected": [
+   "a"
+  ],
+  "code": "code",
+  "message": "message"
+ },
+ "lines": [
+  {
+   "source": "a",
+   "target": "b",
+   "weight": 2,
+   "when": "2020-01-01T00:00:00Z"
+  },
+  {
+   "relation": "x",
+   "source": "b",
+   "target": "c",
+   "when": "2020-01-02T00:00:00Z"
+  }
+ ],
+ "linesbad": {
+  "error": "ParseError",
+  "message": "malformed JSONL at line 1: Expecting property name enclosed in double quotes"
+ },
+ "link": [
+  [
+   {
+    "class": "Edge",
+    "fields": {
+     "relation": "default",
+     "source": "a",
+     "target": "b",
+     "time": null,
+     "weight": 1.0
+    }
+   },
+   {
+    "class": "Edge",
+    "fields": {
+     "relation": "back",
+     "source": "b",
+     "target": "a",
+     "time": null,
+     "weight": 3.0
+    }
+   }
+  ],
+  {
+   "error": "ParseError",
+   "message": "edge record 1 must contain 'source' and 'target'"
+  },
+  [
+   {
+    "class": "Edge",
+    "fields": {
+     "relation": "default",
+     "source": "a",
+     "target": "b",
+     "time": null,
+     "weight": 2.0
+    }
+   }
+  ]
+ ],
+ "load": [
+  [
+   {
+    "class": "Node",
+    "fields": {
+     "features": [],
+     "identifier": "a",
+     "label": null
+    }
+   },
+   {
+    "class": "Node",
+    "fields": {
+     "features": [],
+     "identifier": "b",
+     "label": null
+    }
+   },
+   {
+    "class": "Node",
+    "fields": {
+     "features": [],
+     "identifier": "c",
+     "label": null
+    }
+   }
+  ],
+  [
+   {
+    "class": "Edge",
+    "fields": {
+     "relation": "default",
+     "source": "a",
+     "target": "b",
+     "time": "2020-01-01T00:00:00+00:00",
+     "weight": 2.0
+    }
+   },
+   {
+    "class": "Edge",
+    "fields": {
+     "relation": "x",
+     "source": "b",
+     "target": "c",
+     "time": "2020-01-02T00:00:00+00:00",
+     "weight": 1.0
+    }
+   }
+  ],
+  true
+ ],
+ "node": [
+  {
+   "class": "Node",
+   "fields": {
+    "features": [
+     1.0,
+     2.5
+    ],
+    "identifier": "a",
+    "label": "x"
+   }
+  },
+  {
+   "error": "InputError",
+   "message": "node_id must be a non-empty string"
+  },
+  {
+   "error": "InputError",
+   "message": "node_id must be a non-empty string"
+  },
+  {
+   "error": "KindError",
+   "message": "node features must be numeric"
+  },
+  {
+   "error": "InputError",
+   "message": "node features must be finite"
+  }
+ ],
+ "normalize": [
+  "2020-01-01T00:00:00+00:00",
+  "2020-01-01T00:00:00+00:00",
+  {
+   "error": "TemporalError",
+   "message": "graph event time must be timezone-aware"
+  },
+  {
+   "error": "TemporalError",
+   "message": "invalid graph event time: 'bad'"
+  },
+  {
+   "error": "TemporalError",
+   "message": "graph event time must be datetime or text"
+  }
+ ]
+}

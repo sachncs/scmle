@@ -1,0 +1,76 @@
+{
+ "advance": [
+  "2026-10-20T10:05:00+00:00",
+  "2026-10-21T00:00:00+00:00",
+  "",
+  "1970-01-01T00:00:00+00:00"
+ ],
+ "assay": [
+  null,
+  {
+   "error": "InputError",
+   "message": "d must be a SHA-256 hex digest"
+  },
+  {
+   "error": "InputError",
+   "message": "d must be a SHA-256 hex digest"
+  },
+  {
+   "error": "InputError",
+   "message": "d must be a SHA-256 hex digest"
+  }
+ ],
+ "checkpoint": {
+  "column": "t",
+  "digests": {
+   "snapshot": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "offset": 2,
+  "source": "src_1111111111111111111111111111111111111111111111111111111111111111",
+  "watermark": "2026-10-20T10:00:00+00:00"
+ },
+ "flatten": {
+  "offset": 1,
+  "snapshot_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+ },
+ "fromdict": true,
+ "nest": {
+  "digests": {
+   "snapshot": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "offset": 1
+ },
+ "shift": {
+  "checkpoint": {
+   "x": 1,
+   "y": 2
+  }
+ },
+ "transactionlift": {
+  "checkpoint": {
+   "digests": {
+    "snapshot": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   }
+  }
+ },
+ "transactionlower": {
+  "checkpoint": {
+   "snapshot_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+ },
+ "validate": [
+  "2026-10-20T10:00:00+00:00",
+  {
+   "error": "InputError",
+   "message": "w must include a timezone"
+  },
+  {
+   "error": "InputError",
+   "message": "w must be ISO-8601"
+  },
+  {
+   "error": "InputError",
+   "message": "w must be ISO-8601"
+  }
+ ]
+}

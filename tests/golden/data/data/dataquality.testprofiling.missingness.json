@@ -1,0 +1,48 @@
+{
+ "chisquare": [
+  "chi-square",
+  1.55831503396e-44,
+  0.989950758718
+ ],
+ "classification": [
+  {
+   "column": "a",
+   "effect": 0.989950758718,
+   "informative": true,
+   "missing": 0.465,
+   "p_value": 1.55831503396e-44,
+   "test": "chi-square"
+  },
+  {
+   "column": "b",
+   "effect": 0.00250614760168,
+   "informative": false,
+   "missing": 0.2,
+   "p_value": 0.971727071887,
+   "test": "chi-square"
+  }
+ ],
+ "mannwhitney": [
+  "mann-whitney",
+  0.851005589848,
+  0.019375
+ ],
+ "regression": [
+  {
+   "column": "a",
+   "effect": 0.0943623756406,
+   "informative": false,
+   "missing": 0.465,
+   "p_value": 0.250651936474,
+   "test": "mann-whitney"
+  },
+  {
+   "column": "b",
+   "effect": 0.019375,
+   "informative": false,
+   "missing": 0.2,
+   "p_value": 0.851005589848,
+   "test": "mann-whitney"
+  }
+ ]
+}

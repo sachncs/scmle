@@ -1,0 +1,52 @@
+{
+ "assay": [
+  "sha256:abababababababababababababababababababababababababababababababab",
+  "sha256:abababababababababababababababababababababababababababababababab",
+  {
+   "error": "InputError",
+   "message": "digest must be a SHA-256 digest"
+  },
+  {
+   "error": "InputError",
+   "message": "digest must be a SHA-256 digest"
+  },
+  "sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+ ],
+ "normalize": {
+  "  https://host/a?b=1#c  ": "https://host/a?b=1#c",
+  "S3://Bucket/Key.csv": "s3://Bucket/Key.csv",
+  "memory://": "memory:"
+ },
+ "source": {
+  "badversion": {
+   "error": "KindError",
+   "message": "version must be a string"
+  },
+  "default": {
+   "acquisition": "",
+   "identity": "sha256:65e8605b5ae736d87aec44ca04aa892b2b261ff173b1f12c8143fa41909e12d9",
+   "owner": "",
+   "privacy": "",
+   "uri": "memory:",
+   "version": ""
+  },
+  "dict": {
+   "acquisition": "export",
+   "identity": "sha256:5af670ae8a90b5e02541e087f3f411ee95d7609a0fc9b2509f64c87e157abb2b",
+   "owner": "team",
+   "privacy": "internal",
+   "uri": "s3://bucket/data.csv",
+   "version": "v1"
+  },
+  "empty": {
+   "error": "InputError",
+   "message": "uri must not be empty"
+  },
+  "identity": "sha256:5af670ae8a90b5e02541e087f3f411ee95d7609a0fc9b2509f64c87e157abb2b",
+  "legacy": {
+   "error": "InputError",
+   "message": "source_identity does not match source fields"
+  },
+  "roundtrip": true
+ }
+}

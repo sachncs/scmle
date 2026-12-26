@@ -1,0 +1,209 @@
+{
+ "confidence": [
+  [],
+  [
+   {
+    "class": "Finding",
+    "fields": {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "sample_count": 2
+     },
+     "identifier": "quality.audio-transcript-confidence-missing",
+     "owner": "data-curation",
+     "remediation": "Obtain confidence from the transcript provider or record why confidence is unavailable before using transcript-dependent claims.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "sources": []
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    }
+   }
+  ],
+  []
+ ],
+ "drift": [
+  [],
+  [
+   {
+    "class": "Finding",
+    "fields": {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "formats": [
+       "a",
+       "b"
+      ]
+     },
+     "identifier": "quality.audio-format-drift",
+     "owner": "data-curation",
+     "remediation": "Select an explicit codec normalization policy before training.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "sources": [
+       "mem://a",
+       "mem://b"
+      ]
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    }
+   },
+   {
+    "class": "Finding",
+    "fields": {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "channels": [
+       1,
+       2
+      ],
+      "sample_rates": [
+       8
+      ]
+     },
+     "identifier": "quality.audio-shape-drift",
+     "owner": "data-curation",
+     "remediation": "Resample or channel-normalize with the transformation recorded.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "sources": [
+       "mem://a",
+       "mem://b"
+      ]
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    }
+   }
+  ],
+  [
+   {
+    "class": "Finding",
+    "fields": {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "channels": [
+       1
+      ],
+      "sample_rates": [
+       8,
+       16
+      ]
+     },
+     "identifier": "quality.audio-shape-drift",
+     "owner": "data-curation",
+     "remediation": "Resample or channel-normalize with the transformation recorded.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "sources": [
+       "mem://a",
+       "mem://b"
+      ]
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    }
+   }
+  ]
+ ],
+ "risks": [
+  [],
+  [
+   {
+    "class": "Finding",
+    "fields": {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "label_counts": {
+       "str:a": 1,
+       "unlabeled": 1
+      }
+     },
+     "identifier": "risk.audio-mixed-label-state",
+     "owner": "data-curation",
+     "remediation": "Declare whether unlabeled clips are valid for the intended task.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "dataset": "h"
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    }
+   }
+  ],
+  [
+   {
+    "class": "Finding",
+    "fields": {
+     "blocking": true,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "groups": [
+       {
+        "identity": "x",
+        "labels": [
+         "a",
+         "b"
+        ]
+       }
+      ]
+     },
+     "identifier": "risk.audio-conflicting-duplicate-labels",
+     "owner": "data-curation",
+     "remediation": "Resolve the label conflict or explicitly exclude the affected audio content.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "dataset": "h"
+     },
+     "severity": "error",
+     "timestamp": "<now>"
+    }
+   }
+  ]
+ ],
+ "transcription": [
+  {
+   "transcript_confidence_max": 0.4,
+   "transcript_confidence_min": 0.4,
+   "transcript_coverage": 0.5,
+   "transcript_languages": [
+    "en"
+   ],
+   "transcript_providers": [
+    "p"
+   ],
+   "transcript_segment_count": 0,
+   "transcript_sources": [
+    "s"
+   ]
+  },
+  {
+   "transcript_confidence_max": null,
+   "transcript_confidence_min": null,
+   "transcript_coverage": 0.0,
+   "transcript_languages": [],
+   "transcript_providers": [],
+   "transcript_segment_count": 0,
+   "transcript_sources": []
+  }
+ ]
+}

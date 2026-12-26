@@ -1,0 +1,78 @@
+{
+ "adopt": {
+  "acquisition": "",
+  "identity": "sha256:2afe663bd08631419ab48fe0803c0133ecb9c3f35896dc322569506d75514547",
+  "owner": "",
+  "privacy": "",
+  "uri": "s3://bucket/a",
+  "version": ""
+ },
+ "census": [
+  null,
+  {
+   "error": "KindError",
+   "message": "samples must be an integer"
+  },
+  {
+   "error": "InputError",
+   "message": "samples must not be negative"
+  },
+  {
+   "error": "InputError",
+   "message": "unsupported catalog schema version"
+  },
+  {
+   "error": "KindError",
+   "message": "schema_version must be an integer"
+  }
+ ],
+ "fingerprint": [
+  {
+   "content": "sha256:abababababababababababababababababababababababababababababababab"
+  },
+  {
+   "content": "sha256:abababababababababababababababababababababababababababababababab"
+  },
+  {
+   "error": "InputError",
+   "message": "digests must hold the content digest"
+  },
+  {
+   "error": "InputError",
+   "message": "digests must hold the content digest"
+  }
+ ],
+ "lift": {
+  "columns": [
+   {
+    "kind": "int",
+    "name": "a"
+   }
+  ],
+  "source": {
+   "acquisition": "m",
+   "uri": "s3://b/k"
+  }
+ },
+ "lower": {
+  "columns": [
+   {
+    "data_type": "int",
+    "name": "a"
+   }
+  ],
+  "source": {
+   "acquisition_method": "m",
+   "uri": "s3://b/k"
+  }
+ },
+ "version": 3,
+ "withhold": [
+  [
+   "source_owner_not_declared",
+   "source_acquisition_method_not_declared",
+   "privacy_and_retention_not_assessed"
+  ],
+  []
+ ]
+}

@@ -1,0 +1,458 @@
+{
+ "csv": {
+  "absent": {
+   "error": "ConfigError",
+   "message": "<tmp>/csv holds no table 'items'; it holds ['customers', 'orders']"
+  },
+  "customers": {
+   "columns": [
+    "customer_id",
+    "since",
+    "segment"
+   ],
+   "dtypes": [
+    "int64",
+    "float64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1,
+     0.0,
+     "a"
+    ],
+    [
+     1,
+     8.0,
+     "b"
+    ],
+    [
+     2,
+     0.0,
+     "c"
+    ]
+   ]
+  },
+  "features": {
+   "columns": [
+    "customers__since",
+    "customers__segment",
+    "orders__sum__amount__all"
+   ],
+   "dtypes": [
+    "float64",
+    "str",
+    "float64"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     8.0,
+     "b",
+     30.0
+    ],
+    [
+     8.0,
+     "b",
+     60.0
+    ],
+    [
+     0.0,
+     "c",
+     7.0
+    ],
+    [
+     "NaN",
+     "NaN",
+     0.0
+    ]
+   ]
+  },
+  "kind": "Csv",
+  "names": [
+   "customers",
+   "orders"
+  ],
+  "orders": {
+   "columns": [
+    "order_id",
+    "customer_id",
+    "created",
+    "recorded",
+    "amount",
+    "channel"
+   ],
+   "dtypes": [
+    "int64",
+    "int64",
+    "float64",
+    "float64",
+    "float64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     1,
+     1,
+     1.0,
+     1.0,
+     10.0,
+     "web"
+    ],
+    [
+     2,
+     1,
+     5.0,
+     6.0,
+     20.0,
+     "shop"
+    ],
+    [
+     3,
+     1,
+     10.0,
+     12.0,
+     30.0,
+     "web"
+    ],
+    [
+     4,
+     2,
+     3.0,
+     "NaN",
+     7.0,
+     "web"
+    ]
+   ]
+  }
+ },
+ "errors": {
+  "absent": {
+   "error": "ConfigError",
+   "message": "no table store at <tmp>/absent"
+  },
+  "file": {
+   "error": "ConfigError",
+   "message": "<tmp>/csv/orders.csv is not a SQLite database"
+  },
+  "kind": {
+   "error": "ConfigError",
+   "message": "unknown store kind 'xml'; use one of ['csv', 'parquet', 'sqlite']"
+  },
+  "stated": "Csv"
+ },
+ "opener": [
+  4
+ ],
+ "parquet": {
+  "absent": {
+   "error": "ConfigError",
+   "message": "<tmp>/parquet holds no table 'items'; it holds ['customers', 'orders']"
+  },
+  "customers": {
+   "columns": [
+    "customer_id",
+    "since",
+    "segment"
+   ],
+   "dtypes": [
+    "int64",
+    "float64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1,
+     0.0,
+     "a"
+    ],
+    [
+     1,
+     8.0,
+     "b"
+    ],
+    [
+     2,
+     0.0,
+     "c"
+    ]
+   ]
+  },
+  "features": {
+   "columns": [
+    "customers__since",
+    "customers__segment",
+    "orders__sum__amount__all"
+   ],
+   "dtypes": [
+    "float64",
+    "str",
+    "float64"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     8.0,
+     "b",
+     30.0
+    ],
+    [
+     8.0,
+     "b",
+     60.0
+    ],
+    [
+     0.0,
+     "c",
+     7.0
+    ],
+    [
+     "NaN",
+     "NaN",
+     0.0
+    ]
+   ]
+  },
+  "kind": "Parquet",
+  "names": [
+   "customers",
+   "orders"
+  ],
+  "orders": {
+   "columns": [
+    "order_id",
+    "customer_id",
+    "created",
+    "recorded",
+    "amount",
+    "channel"
+   ],
+   "dtypes": [
+    "int64",
+    "int64",
+    "float64",
+    "float64",
+    "float64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     1,
+     1,
+     1.0,
+     1.0,
+     10.0,
+     "web"
+    ],
+    [
+     2,
+     1,
+     5.0,
+     6.0,
+     20.0,
+     "shop"
+    ],
+    [
+     3,
+     1,
+     10.0,
+     12.0,
+     30.0,
+     "web"
+    ],
+    [
+     4,
+     2,
+     3.0,
+     "NaN",
+     7.0,
+     "web"
+    ]
+   ]
+  }
+ },
+ "quote": [
+  "\"orders\"",
+  "\"we\"\"ird\"",
+  "\"two words\""
+ ],
+ "readonly": {
+  "error": "OperationalError",
+  "message": "attempt to write a readonly database"
+ },
+ "sqlite": {
+  "absent": {
+   "error": "ConfigError",
+   "message": "<tmp>/base.sqlite holds no table 'items'; it holds ['customers', 'orders']"
+  },
+  "customers": {
+   "columns": [
+    "customer_id",
+    "since",
+    "segment"
+   ],
+   "dtypes": [
+    "int64",
+    "float64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1,
+     0.0,
+     "a"
+    ],
+    [
+     1,
+     8.0,
+     "b"
+    ],
+    [
+     2,
+     0.0,
+     "c"
+    ]
+   ]
+  },
+  "features": {
+   "columns": [
+    "customers__since",
+    "customers__segment",
+    "orders__sum__amount__all"
+   ],
+   "dtypes": [
+    "float64",
+    "str",
+    "float64"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     8.0,
+     "b",
+     30.0
+    ],
+    [
+     8.0,
+     "b",
+     60.0
+    ],
+    [
+     0.0,
+     "c",
+     7.0
+    ],
+    [
+     "NaN",
+     "NaN",
+     0.0
+    ]
+   ]
+  },
+  "kind": "Database",
+  "names": [
+   "customers",
+   "orders"
+  ],
+  "orders": {
+   "columns": [
+    "order_id",
+    "customer_id",
+    "created",
+    "recorded",
+    "amount",
+    "channel"
+   ],
+   "dtypes": [
+    "int64",
+    "int64",
+    "float64",
+    "float64",
+    "float64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     1,
+     1,
+     1.0,
+     1.0,
+     10.0,
+     "web"
+    ],
+    [
+     2,
+     1,
+     5.0,
+     6.0,
+     20.0,
+     "shop"
+    ],
+    [
+     3,
+     1,
+     10.0,
+     12.0,
+     30.0,
+     "web"
+    ],
+    [
+     4,
+     2,
+     3.0,
+     "NaN",
+     7.0,
+     "web"
+    ]
+   ]
+  }
+ }
+}

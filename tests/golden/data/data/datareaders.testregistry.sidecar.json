@@ -1,0 +1,5 @@
+{
+ "locked": true,
+ "lockfile": "<tmp>/state.json.lock",
+ "pending": "<tmp>/state.json.ack"
+}

@@ -1,0 +1,43 @@
+{
+ "badwindow": {
+  "code": 2,
+  "stderr": "{\"error\": \"a window is KIND[.FIELD]:STATISTIC:SPAN, got 'nonsense'\"}\n",
+  "stdout": ""
+ },
+ "features": {
+  "code": 0,
+  "stderr": "{\"arrivals\": {\"timely\": 3, \"disordered\": 1, \"late\": 0, \"dropped\": 1}, \"lateness_seconds\": 3600.0, \"watermark\": \"2026-01-01T02:00:00+00:00\", \"skipped\": 0}\n",
+  "stdout": ""
+ },
+ "featuresstdout": {
+  "code": 0,
+  "stderr": "{\"arrivals\": {\"timely\": 3, \"disordered\": 0, \"late\": 2, \"dropped\": 0}, \"lateness_seconds\": 0.0, \"watermark\": \"2026-01-01T03:00:00+00:00\", \"skipped\": 0}\n",
+  "stdout": "entity,cutoff,buy:count:1d,buy.amount,login.channel,login.meta.os,final\na,2026-01-01T02:00:00Z,3,5,,,False\nb,2026-01-01T02:00:00Z,1,7,,,False\na,2026-01-01T09:00:00Z,3,5,app,x,False\n"
+ },
+ "follow": {
+  "code": 0,
+  "stderr": "{\"arrivals\": {\"timely\": 3, \"disordered\": 0, \"late\": 0, \"dropped\": 2}, \"lateness_seconds\": 0.0, \"watermark\": \"2026-01-01T03:00:00+00:00\", \"skipped\": 0}\n",
+  "stdout": "{\"entity\": \"a\", \"cutoff\": \"2026-01-01T02:00:00+00:00\", \"buy:count:1d\": 2, \"buy.amount\": 5, \"final\": true}\n{\"entity\": \"b\", \"cutoff\": \"2026-01-01T02:00:00+00:00\", \"buy:count:1d\": 0, \"final\": true}\n{\"entity\": \"a\", \"cutoff\": \"2026-01-01T09:00:00+00:00\", \"buy:count:1d\": 2, \"buy.amount\": 5, \"login.channel\": \"app\", \"login.meta.os\": \"x\", \"final\": false}\n"
+ },
+ "lateness": {
+  "code": 2,
+  "stderr": "{\"error\": \"a lateness bound covering 99% of delays at 95% confidence needs at least 299 events, got 5\"}\n",
+  "stdout": ""
+ },
+ "lenient": {
+  "code": 2,
+  "stderr": "{\"error\": \"failed to read events.jsonl: Unexpected character found when decoding 'null'\"}\n",
+  "stdout": ""
+ },
+ "output": "entity,cutoff,buy.amount:total:3h,*:count:1d,buy.amount,login.channel,login.meta.os,final\na,2026-01-01T02:00:00Z,15.0,2,5,,,False\nb,2026-01-01T02:00:00Z,7.0,1,7,,,False\na,2026-01-01T09:00:00Z,0.0,3,5,app,x,False\n",
+ "reject": {
+  "code": 2,
+  "stderr": "{\"error\": \"event of 'b' at 2026-01-01 01:00:00 is older than the watermark 2026-01-01 02:00:00\"}\n",
+  "stdout": ""
+ },
+ "strict": {
+  "code": 2,
+  "stderr": "{\"error\": \"failed to read events.jsonl: Unexpected character found when decoding 'null'\"}\n",
+  "stdout": ""
+ }
+}

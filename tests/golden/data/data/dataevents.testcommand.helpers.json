@@ -1,0 +1,93 @@
+{
+ "answer": "{\"entity\": \"a\", \"cutoff\": \"2026-01-01T02:00:00+00:00\", \"buy.amount:total:3h\": 15.0, \"buy.amount\": 5, \"final\": false}",
+ "codes": [
+  0,
+  2
+ ],
+ "parser": {
+  "features": {
+   "action": "features",
+   "cutoff": "cutoff",
+   "entity": "entity",
+   "events": [
+    "e.jsonl"
+   ],
+   "lateness": "0s",
+   "lenient": false,
+   "output": null,
+   "payload": "payload",
+   "policy": "drop",
+   "queries": "q.csv",
+   "time": "time",
+   "type": "type",
+   "window": [
+    "a:count:1h"
+   ]
+  },
+  "follow": {
+   "action": "follow",
+   "cutoff": "cutoff",
+   "entity": "entity",
+   "events": [
+    "e.jsonl"
+   ],
+   "idle": 30.0,
+   "lateness": "0s",
+   "lenient": false,
+   "payload": "payload",
+   "policy": "drop",
+   "poll": 1.0,
+   "queries": "q.csv",
+   "time": "time",
+   "type": "type",
+   "window": [
+    "a:count:1h"
+   ]
+  },
+  "lateness": {
+   "action": "lateness",
+   "confidence": 0.95,
+   "coverage": 0.99,
+   "entity": "entity",
+   "events": [
+    "e.jsonl",
+    "f.jsonl"
+   ],
+   "lenient": false,
+   "payload": "payload",
+   "time": "time",
+   "type": "type"
+  }
+ },
+ "plain": [
+  1,
+  2.5,
+  null,
+  "x",
+  null,
+  true
+ ],
+ "stderr": "oops\n{\"arrivals\": {\"timely\": 3, \"disordered\": 1, \"late\": 0, \"dropped\": 1}, \"lateness_seconds\": 3600.0, \"watermark\": \"2026-01-01T02:00:00+00:00\", \"skipped\": 2}\n",
+ "stdout": "hello\na,b\n1.5,x\n",
+ "summary": {
+  "arrivals": {
+   "disordered": 1,
+   "dropped": 1,
+   "late": 0,
+   "timely": 3
+  },
+  "lateness_seconds": 3600.0,
+  "skipped": 3,
+  "watermark": "2026-01-01T02:00:00+00:00"
+ },
+ "supply": "File",
+ "supplylines": "File",
+ "written": {
+  ".csv": "a,b\n1.5,x\n",
+  ".jsonl": "{\"a\":1.5,\"b\":\"x\"}\n",
+  "json": {
+   "error": "InputError",
+   "message": "--output must end in .csv, .parquet or .jsonl: <tmp>/out.json"
+  }
+ }
+}

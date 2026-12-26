@@ -1,0 +1,131 @@
+{
+ "changed": {
+  "error": "ConnectorError",
+  "message": "streaming JSON record fields changed within the object"
+ },
+ "classify": [
+  "int",
+  "float",
+  "str",
+  "bool",
+  "null",
+  "array",
+  "object"
+ ],
+ "corrupt": {
+  "error": "ConnectorError",
+  "message": "streaming object contains invalid UTF-8 JSON"
+ },
+ "fetch": {
+  "bytes": 10,
+  "sha256": "be396847f959e0afbaa8ded493055e384cf298c20a97e33f45b0c3db927d84fc"
+ },
+ "identity": "src_270566cc43fc47edca683671ad8cfa356021897616628b8a0718b7bd9ad58db9",
+ "interpret": [
+  [
+   {
+    "class": "Columns",
+    "fields": {
+     "columns": [
+      {
+       "class": "Field",
+       "fields": {
+        "kind": "int",
+        "name": "a"
+       }
+      }
+     ]
+    }
+   },
+   [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ]
+  ],
+  {
+   "error": "ConnectorError",
+   "message": "streaming JSON record fields changed within the object"
+  },
+  {
+   "error": "ConnectorError",
+   "message": "streaming object contains invalid UTF-8 JSON"
+  },
+  {
+   "error": "ConnectorError",
+   "message": "streaming JSON records must be objects"
+  }
+ ],
+ "measure": 63,
+ "oversized": {
+  "error": "ConnectorError",
+  "message": "a JSON record exceeds max_record_bytes"
+ },
+ "pages": [
+  {
+   "digest": null,
+   "more": true,
+   "offset": 42,
+   "rows": [
+    [
+     1,
+     "a"
+    ],
+    [
+     2,
+     "b"
+    ]
+   ],
+   "schema": {
+    "columns": [
+     {
+      "name": "id",
+      "type_name": "int"
+     },
+     {
+      "name": "label",
+      "type_name": "str"
+     }
+    ]
+   }
+  },
+  {
+   "digest": null,
+   "more": false,
+   "offset": 63,
+   "rows": [
+    [
+     3,
+     "c"
+    ]
+   ],
+   "schema": {
+    "columns": [
+     {
+      "name": "id",
+      "type_name": "int"
+     },
+     {
+      "name": "label",
+      "type_name": "str"
+     }
+    ]
+   }
+  }
+ ],
+ "schema": {
+  "columns": [
+   {
+    "name": "id",
+    "type_name": "int"
+   },
+   {
+    "name": "label",
+    "type_name": "str"
+   }
+  ]
+ }
+}

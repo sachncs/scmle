@@ -1,0 +1,153 @@
+{
+ "bad": {
+  "delay": {
+   "error": "ConfigError",
+   "message": "schema table delay must be a number"
+  },
+  "noname": {
+   "error": "ConfigError",
+   "message": "schema table name must be a non-empty string"
+  },
+  "notlist": {
+   "error": "ConfigError",
+   "message": "schema tables and links must be lists"
+  },
+  "notobject": {
+   "error": "ConfigError",
+   "message": "schema entries must be objects"
+  },
+  "unknownlink": {
+   "error": "ConfigError",
+   "message": "links name undeclared tables ['u']"
+  }
+ },
+ "check": null,
+ "checkcolumn": {
+  "error": "SchemaError",
+  "message": "table 'customers' lacks declared columns ['since']"
+ },
+ "checkmissing": {
+  "error": "ConfigError",
+  "message": "table 'customers' was not read"
+ },
+ "columns": [
+  "created",
+  "recorded"
+ ],
+ "duplicates": 0,
+ "link": [
+  {
+   "class": "Link",
+   "fields": {
+    "cardinality": "one_to_many",
+    "key": "customer_id",
+    "name": "orders",
+    "table": "orders",
+    "target": "customer_id"
+   }
+  },
+  {
+   "class": "Link",
+   "fields": {
+    "cardinality": "many_to_one",
+    "key": "customer_id",
+    "name": "customers",
+    "table": "customers",
+    "target": "customer_id"
+   }
+  },
+  {
+   "error": "ConfigError",
+   "message": "no link 'nope' is declared"
+  }
+ ],
+ "optional": [
+  "x",
+  null,
+  {
+   "error": "ConfigError",
+   "message": "schema what must be a non-empty string"
+  },
+  {
+   "error": "ConfigError",
+   "message": "schema what must be a non-empty string"
+  }
+ ],
+ "parse": {
+  "class": "Schema",
+  "fields": {
+   "links": [
+    {
+     "class": "Link",
+     "fields": {
+      "cardinality": "one_to_many",
+      "key": "customer_id",
+      "name": "orders",
+      "table": "orders",
+      "target": "customer_id"
+     }
+    },
+    {
+     "class": "Link",
+     "fields": {
+      "cardinality": "many_to_one",
+      "key": "customer_id",
+      "name": "customers",
+      "table": "customers",
+      "target": "customer_id"
+     }
+    }
+   ],
+   "tables": [
+    {
+     "class": "Table",
+     "fields": {
+      "delay": 0.5,
+      "event": "created",
+      "known": "recorded",
+      "name": "orders"
+     }
+    },
+    {
+     "class": "Table",
+     "fields": {
+      "delay": 0.0,
+      "event": "since",
+      "known": null,
+      "name": "customers"
+     }
+    }
+   ]
+  }
+ },
+ "table": [
+  {
+   "class": "Table",
+   "fields": {
+    "delay": 0.5,
+    "event": "created",
+    "known": "recorded",
+    "name": "orders"
+   }
+  },
+  {
+   "error": "ConfigError",
+   "message": "no table 'nope' is declared"
+  }
+ ],
+ "text": [
+  "x",
+  {
+   "error": "ConfigError",
+   "message": "schema what must be a non-empty string"
+  },
+  {
+   "error": "ConfigError",
+   "message": "schema what must be a non-empty string"
+  },
+  {
+   "error": "ConfigError",
+   "message": "schema what must be a non-empty string"
+  }
+ ]
+}

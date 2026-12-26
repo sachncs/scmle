@@ -1,0 +1,23 @@
+{
+ "describe": [
+  265
+ ],
+ "frames": [
+  8,
+  32,
+  32,
+  3
+ ],
+ "missing": {
+  "error": "VideoError",
+  "message": "could not decode video: <tmp>/none.mp4: No such file or directory\n"
+ },
+ "probe": [
+  32,
+  24,
+  10,
+  5.0,
+  "mpeg4",
+  0
+ ]
+}

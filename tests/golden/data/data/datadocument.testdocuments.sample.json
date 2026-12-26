@@ -1,0 +1,170 @@
+{
+ "bad": {
+  "content": {
+   "error": "DocumentError",
+   "message": "document content must not be empty"
+  },
+  "digest": {
+   "error": "DocumentError",
+   "message": "source_digest must be a lowercase SHA-256 digest"
+  },
+  "encoding": {
+   "error": "DocumentError",
+   "message": "document encoding must be UTF-8"
+  },
+  "identifier": {
+   "error": "DocumentError",
+   "message": "document_id must not be empty"
+  },
+  "layout": {
+   "error": "DocumentError",
+   "message": "document layout element exceeds decoded content"
+  }
+ },
+ "fingerprint": "document-ba7816bf8f01cfea",
+ "loadbytes": {
+  "class": "Sample",
+  "fields": {
+   "content": "plain bytes text",
+   "content_hash": "566ca2de5ce51e4e3dff63d92be9853bfddfdeb35bd33ed44ef22906c85f5e68",
+   "digest": "566ca2de5ce51e4e3dff63d92be9853bfddfdeb35bd33ed44ef22906c85f5e68",
+   "encoding": "utf-8",
+   "format": "text",
+   "identifier": "document-566ca2de5ce51e4e",
+   "label": null,
+   "layout": null,
+   "provenance": [
+    {
+     "class": "Span",
+     "fields": {
+      "end": 16,
+      "kind": "page",
+      "label": "page 1",
+      "page_number": 1,
+      "start": 0
+     }
+    }
+   ],
+   "size": 16,
+   "uri": "memory://"
+  }
+ },
+ "loadcp1252": {
+  "error": "DocumentError",
+  "message": "document is not valid UTF-8"
+ },
+ "loadlimit": {
+  "error": "DocumentError",
+  "message": "document exceeds the configured size limit"
+ },
+ "loadpath": {
+  "class": "Sample",
+  "fields": {
+   "content": "# Heading\nBody text.",
+   "content_hash": "5e0fbaeae084d65cfa4d6dbbfe34174489a0cf3150c0b23c8bae656551fd4c38",
+   "digest": "5e0fbaeae084d65cfa4d6dbbfe34174489a0cf3150c0b23c8bae656551fd4c38",
+   "encoding": "utf-8",
+   "format": "markdown",
+   "identifier": "doc.md",
+   "label": null,
+   "layout": null,
+   "provenance": [
+    {
+     "class": "Span",
+     "fields": {
+      "end": 20,
+      "kind": "page",
+      "label": "page 1",
+      "page_number": 1,
+      "start": 0
+     }
+    },
+    {
+     "class": "Span",
+     "fields": {
+      "end": 20,
+      "kind": "section",
+      "label": "Heading",
+      "page_number": 1,
+      "start": 0
+     }
+    }
+   ],
+   "size": 20,
+   "uri": "file://<tmp>/doc.md"
+  }
+ },
+ "loadpdf": {
+  "error": "DependencyError",
+  "message": "PDF input requires the optional document parser extra"
+ },
+ "profile": {
+  "class": "Profile",
+  "fields": {
+   "character_count": 40,
+   "document_id": "d",
+   "language": "en",
+   "token_count": 5,
+   "truncated": true
+  }
+ },
+ "sample": {
+  "class": "Sample",
+  "fields": {
+   "content": "# Title\nbody",
+   "content_hash": "443322555eb2c220387613502ec1da543142858975e4a287e65e2b19135161f6",
+   "digest": null,
+   "encoding": "utf-8",
+   "format": "text",
+   "identifier": "d",
+   "label": null,
+   "layout": null,
+   "provenance": [
+    {
+     "class": "Span",
+     "fields": {
+      "end": 12,
+      "kind": "page",
+      "label": "page 1",
+      "page_number": 1,
+      "start": 0
+     }
+    },
+    {
+     "class": "Span",
+     "fields": {
+      "end": 12,
+      "kind": "section",
+      "label": "Title",
+      "page_number": 1,
+      "start": 0
+     }
+    }
+   ],
+   "size": 12,
+   "uri": ""
+  }
+ },
+ "slurp": [
+  {
+   "bytes": 20,
+   "sha256": "5e0fbaeae084d65cfa4d6dbbfe34174489a0cf3150c0b23c8bae656551fd4c38"
+  },
+  {
+   "error": "DocumentError",
+   "message": "document exceeds the configured size limit"
+  }
+ ],
+ "sniff": "markdown",
+ "unicode": [
+  "ok",
+  {
+   "error": "DocumentError",
+   "message": "document is not valid UTF-8"
+  },
+  {
+   "error": "DocumentError",
+   "message": "document is not valid UTF-8"
+  }
+ ]
+}

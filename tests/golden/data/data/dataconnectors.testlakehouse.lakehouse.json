@@ -1,0 +1,114 @@
+{
+ "abstract": {
+  "error": "TypeError",
+  "message": "Can't instantiate abstract class Adapter without an implementation for abstract methods 'read', 'schema'"
+ },
+ "badrows": {
+  "error": "ConnectorError",
+  "message": "warehouse row width does not match its schema"
+ },
+ "columns": [
+  {
+   "error": "InputError",
+   "message": "source schema must contain at least one column"
+  },
+  {
+   "error": "InputError",
+   "message": "source schema contains duplicate column names"
+  },
+  {
+   "error": "InputError",
+   "message": "column name must not be empty"
+  }
+ ],
+ "identity": "src_5fb9c090bd9a6b306762244759761618f25a01347de973eb241f4f272ad2f499",
+ "pages": [
+  {
+   "digest": null,
+   "more": true,
+   "offset": 2,
+   "rows": [
+    [
+     1,
+     "a"
+    ],
+    [
+     2,
+     "b"
+    ]
+   ],
+   "schema": {
+    "columns": [
+     {
+      "name": "id",
+      "type_name": "int64"
+     },
+     {
+      "name": "label",
+      "type_name": "str"
+     }
+    ]
+   }
+  },
+  {
+   "digest": null,
+   "more": false,
+   "offset": 4,
+   "rows": [
+    [
+     3,
+     "c"
+    ],
+    [
+     4,
+     "d"
+    ]
+   ],
+   "schema": {
+    "columns": [
+     {
+      "name": "id",
+      "type_name": "int64"
+     },
+     {
+      "name": "label",
+      "type_name": "str"
+     }
+    ]
+   }
+  }
+ ],
+ "schema": {
+  "columns": [
+   {
+    "name": "id",
+    "type_name": "int64"
+   },
+   {
+    "name": "label",
+    "type_name": "str"
+   }
+  ]
+ },
+ "vet": {
+  "class": "Columns",
+  "fields": {
+   "columns": [
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "int64",
+      "name": "id"
+     }
+    },
+    {
+     "class": "Field",
+     "fields": {
+      "kind": "str",
+      "name": "label"
+     }
+    }
+   ]
+  }
+ }
+}

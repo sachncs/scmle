@@ -1,0 +1,183 @@
+{
+ "canonicalize": {
+  "": "memory://",
+  "<in-memory>": "memory://",
+  "<memory>": "memory://",
+  "S3://B/k": "s3://B/k",
+  "https://h/p?q": "https://h/p?q"
+ },
+ "datahash": "25eda52546375095",
+ "datahashindex": "25eda52546375095",
+ "identify": "snap_8853b15811d89b82c64e8dd289f424d1f6dfcd9c2d11d7c6e640f30b449adf85",
+ "identifymemory": "snap_2dc4b665d4045f95ec60f3f75820803b9e744bab0ff3fe4c327cb614e5121822",
+ "manifest": {
+  "class": "Manifest",
+  "fields": {
+   "columns": 3,
+   "digests": {
+    "data": "25eda52546375095",
+    "schema": "1ee1942dff8d034f"
+   },
+   "findings": [],
+   "identifier": "ds_25eda525",
+   "lineage": {
+    "class": "Ancestry",
+    "fields": {
+     "adjudication": "",
+     "annotator": "",
+     "digests": {
+      "tabular-frame": "25eda52546375095"
+     },
+     "evolution": "",
+     "generator": "",
+     "labelling": "",
+     "parents": [],
+     "partitions": [],
+     "snapshot": "snap_8853b15811d89b82c64e8dd289f424d1f6dfcd9c2d11d7c6e640f30b449adf85",
+     "transformations": []
+    }
+   },
+   "modality": "tabular",
+   "privacy": {
+    "class": "Confidentiality",
+    "fields": {
+     "access": "",
+     "classification": "unclassified",
+     "consent": "",
+     "deletion": "",
+     "identifying": false,
+     "redaction": false,
+     "retention": "",
+     "sensitive": []
+    }
+   },
+   "rows": 2,
+   "schema_version": 2,
+   "snapshot": "snap_8853b15811d89b82c64e8dd289f424d1f6dfcd9c2d11d7c6e640f30b449adf85",
+   "source": {
+    "class": "Origin",
+    "fields": {
+     "access": "",
+     "acquisition": "s3-uri",
+     "captured": "",
+     "definitions": {},
+     "license": "",
+     "owner": "",
+     "prefix": "",
+     "query": "",
+     "sampling": "",
+     "timezone": "",
+     "units": {}
+    }
+   },
+   "target": "a",
+   "task": "",
+   "uri": "s3://bucket/data.csv"
+  }
+ },
+ "manifestmemory": {
+  "class": "Manifest",
+  "fields": {
+   "columns": 3,
+   "digests": {
+    "data": "25eda52546375095",
+    "schema": "1ee1942dff8d034f"
+   },
+   "findings": [],
+   "identifier": "ds_25eda525",
+   "lineage": {
+    "class": "Ancestry",
+    "fields": {
+     "adjudication": "",
+     "annotator": "",
+     "digests": {
+      "tabular-frame": "25eda52546375095"
+     },
+     "evolution": "",
+     "generator": "",
+     "labelling": "",
+     "parents": [],
+     "partitions": [],
+     "snapshot": "snap_2dc4b665d4045f95ec60f3f75820803b9e744bab0ff3fe4c327cb614e5121822",
+     "transformations": []
+    }
+   },
+   "modality": "image",
+   "privacy": {
+    "class": "Confidentiality",
+    "fields": {
+     "access": "",
+     "classification": "unclassified",
+     "consent": "",
+     "deletion": "",
+     "identifying": false,
+     "redaction": false,
+     "retention": "",
+     "sensitive": []
+    }
+   },
+   "rows": 2,
+   "schema_version": 2,
+   "snapshot": "snap_2dc4b665d4045f95ec60f3f75820803b9e744bab0ff3fe4c327cb614e5121822",
+   "source": {
+    "class": "Origin",
+    "fields": {
+     "access": "",
+     "acquisition": "memory",
+     "captured": "",
+     "definitions": {},
+     "license": "",
+     "owner": "",
+     "prefix": "",
+     "query": "",
+     "sampling": "",
+     "timezone": "",
+     "units": {}
+    }
+   },
+   "target": "a",
+   "task": "",
+   "uri": ""
+  }
+ },
+ "sanitize": [
+  {
+   "columns": [
+    "a",
+    "b",
+    "c"
+   ],
+   "dtypes": [
+    "int64",
+    "str",
+    "float64"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     1,
+     "x",
+     "NaN"
+    ],
+    [
+     2,
+     "y",
+     1.0
+    ]
+   ]
+  },
+  {
+   "c": 1
+  }
+ ],
+ "schemahash": "1ee1942dff8d034f",
+ "semantic": {
+  "": "memory",
+  "/abs/path.csv": "local-file",
+  "S3://B/k": "s3-uri",
+  "gs://x": "gs-uri"
+ }
+}

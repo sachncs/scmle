@@ -1,0 +1,528 @@
+{
+ "ambiguous": {
+  "sniff": {
+   "error": "InputError",
+   "message": "the header splits on each of [',', ';']; state the delimiter"
+  }
+ },
+ "big": {
+  "check": null,
+  "parse": {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "int64"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     9007199254740993,
+     1
+    ],
+    [
+     2,
+     2
+    ]
+   ]
+  },
+  "records": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "9007199254740993",
+    "1"
+   ],
+   [
+    "2",
+    "2"
+   ]
+  ],
+  "sniff": ","
+ },
+ "bigmixed": {
+  "check": null,
+  "parse": {
+   "columns": [
+    "a"
+   ],
+   "dtypes": [
+    "object"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     9007199254740993
+    ],
+    [
+     2.5
+    ]
+   ]
+  },
+  "records": [
+   [
+    "a"
+   ],
+   [
+    "9007199254740993"
+   ],
+   [
+    "2.5"
+   ]
+  ],
+  "sniff": ","
+ },
+ "comma": {
+  "check": null,
+  "parse": {
+   "columns": [
+    "a",
+    "b",
+    "c"
+   ],
+   "dtypes": [
+    "int64",
+    "int64",
+    "int64"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     4,
+     5,
+     6
+    ]
+   ]
+  },
+  "records": [
+   [
+    "a",
+    "b",
+    "c"
+   ],
+   [
+    "1",
+    "2",
+    "3"
+   ],
+   [
+    "4",
+    "5",
+    "6"
+   ]
+  ],
+  "sniff": ","
+ },
+ "duplicate": {
+  "check": {
+   "error": "InputError",
+   "message": "duplicate column names: ['a']"
+  },
+  "parse": {
+   "columns": [
+    "a",
+    "a.1"
+   ],
+   "dtypes": [
+    "int64",
+    "int64"
+   ],
+   "index": [
+    0
+   ],
+   "rows": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  "records": [
+   [
+    "a",
+    "a"
+   ],
+   [
+    "1",
+    "2"
+   ]
+  ],
+  "sniff": ","
+ },
+ "empty": {
+  "check": null,
+  "parse": {
+   "error": "EmptyDataError",
+   "message": "No columns to parse from file"
+  },
+  "records": [],
+  "sniff": ","
+ },
+ "gaps": {
+  "check": null,
+  "parse": {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "float64",
+    "str"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     1.0,
+     "NaN"
+    ],
+    [
+     "NaN",
+     "x"
+    ],
+    [
+     3.0,
+     "y"
+    ]
+   ]
+  },
+  "records": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "1",
+    ""
+   ],
+   [
+    "",
+    "x"
+   ],
+   [
+    "3",
+    "y"
+   ]
+  ],
+  "sniff": ","
+ },
+ "header": {
+  "check": null,
+  "parse": {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "object",
+    "object"
+   ],
+   "index": [],
+   "rows": []
+  },
+  "records": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "sniff": ","
+ },
+ "padded": {
+  "check": null,
+  "parse": {
+   "columns": [
+    "code",
+    "v"
+   ],
+   "dtypes": [
+    "str",
+    "int64"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     "007",
+     1
+    ],
+    [
+     "010",
+     2
+    ]
+   ]
+  },
+  "records": [
+   [
+    "code",
+    "v"
+   ],
+   [
+    "007",
+    "1"
+   ],
+   [
+    "010",
+    "2"
+   ]
+  ],
+  "sniff": ","
+ },
+ "pipe": {
+  "check": null,
+  "parse": {
+   "columns": [
+    "a",
+    "b",
+    "c"
+   ],
+   "dtypes": [
+    "int64",
+    "int64",
+    "int64"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     4,
+     5,
+     6
+    ]
+   ]
+  },
+  "records": [
+   [
+    "a",
+    "b",
+    "c"
+   ],
+   [
+    "1",
+    "2",
+    "3"
+   ],
+   [
+    "4",
+    "5",
+    "6"
+   ]
+  ],
+  "sniff": "|"
+ },
+ "quoted": {
+  "check": null,
+  "parse": {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "str",
+    "int64"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     "x,1",
+     2
+    ],
+    [
+     "y\n2",
+     3
+    ]
+   ]
+  },
+  "records": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "x,1",
+    "2"
+   ],
+   [
+    "y\n2",
+    "3"
+   ]
+  ],
+  "sniff": ","
+ },
+ "ragged": {
+  "check": {
+   "error": "InputError",
+   "message": "line 2 has 3 fields, the header 2"
+  },
+  "parse": {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "int64"
+   ],
+   "index": [
+    1
+   ],
+   "rows": [
+    [
+     2,
+     3
+    ]
+   ]
+  },
+  "records": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "1",
+    "2",
+    "3"
+   ]
+  ],
+  "sniff": ","
+ },
+ "semicolon": {
+  "check": null,
+  "parse": {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "float64",
+    "int64"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     1.5,
+     2
+    ],
+    [
+     3.5,
+     4
+    ]
+   ]
+  },
+  "records": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "1,5",
+    "2"
+   ],
+   [
+    "3,5",
+    "4"
+   ]
+  ],
+  "sniff": ";"
+ },
+ "tab": {
+  "check": null,
+  "parse": {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "str"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     1,
+     "x"
+    ],
+    [
+     2,
+     "y"
+    ]
+   ]
+  },
+  "records": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "1",
+    "x"
+   ],
+   [
+    "2",
+    "y"
+   ]
+  ],
+  "sniff": "\t"
+ },
+ "thousands": {
+  "check": null,
+  "parse": {
+   "error": "InputError",
+   "message": "column 'a' reads '1,500' with a decimal comma, but it may be a thousands separator; state the delimiter and fix the file"
+  },
+  "records": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "1,500",
+    "2"
+   ],
+   [
+    "3,250",
+    "4"
+   ]
+  ],
+  "sniff": ";"
+ }
+}

@@ -1,0 +1,173 @@
+{
+ "contents": [
+  {
+   "a": 1
+  },
+  {
+   "a": 2
+  },
+  {
+   "error": "EventError",
+   "message": "payload must be an object, got '[1]'"
+  },
+  {},
+  {},
+  {
+   "error": "EventError",
+   "message": "payload must be an object, got 3"
+  },
+  {}
+ ],
+ "flatten": [
+  {
+   "a": 1,
+   "b.c": "x",
+   "b.d.e": 2.5
+  },
+  {
+   "flag": true
+  },
+  {
+   "error": "EventError",
+   "message": "payload field 'list' must be a scalar or an object, got list"
+  },
+  {}
+ ],
+ "identity": [
+  "a",
+  "1",
+  "1",
+  "2.5",
+  "True",
+  "None"
+ ],
+ "instant": [
+  1767225600000000000,
+  1767225600000000000,
+  {
+   "error": "EventError",
+   "message": "time must be a timestamp, got the number 1700000000"
+  },
+  1767225600000000000,
+  1767225600000000000,
+  {
+   "error": "EventError",
+   "message": "time must be a timestamp, got 'nonsense'"
+  },
+  {
+   "error": "EventError",
+   "message": "time must be a timestamp, got None"
+  },
+  {
+   "error": "EventError",
+   "message": "time must be a timestamp, got the number 1.5"
+  }
+ ],
+ "missing": [
+  true,
+  true,
+  true,
+  false,
+  false,
+  false
+ ],
+ "parse": [
+  {
+   "class": "Event",
+   "fields": {
+    "entity": "a",
+    "kind": "buy",
+    "payload": {
+     "amount": 10
+    },
+    "time": 1767225600000000000
+   }
+  },
+  {
+   "class": "Event",
+   "fields": {
+    "entity": "a",
+    "kind": "buy",
+    "payload": {
+     "amount": 5
+    },
+    "time": 1767232800000000000
+   }
+  },
+  {
+   "class": "Event",
+   "fields": {
+    "entity": "b",
+    "kind": "buy",
+    "payload": {
+     "amount": 7
+    },
+    "time": 1767229200000000000
+   }
+  },
+  {
+   "class": "Event",
+   "fields": {
+    "entity": "a",
+    "kind": "buy",
+    "payload": {
+     "amount": 1000
+    },
+    "time": 1767227400000000000
+   }
+  },
+  {
+   "class": "Event",
+   "fields": {
+    "entity": "a",
+    "kind": "login",
+    "payload": {
+     "channel": "app",
+     "meta.os": "x"
+    },
+    "time": 1767236400000000000
+   }
+  },
+  {
+   "class": "Event",
+   "fields": {
+    "entity": "a",
+    "kind": "t",
+    "payload": {
+     "x": 1
+    },
+    "time": 1767225600000000000
+   }
+  },
+  {
+   "error": "EventError",
+   "message": "an event needs the field 'entity'"
+  },
+  {
+   "error": "EventError",
+   "message": "an event needs the field 'time'"
+  },
+  {
+   "error": "EventError",
+   "message": "time must be a timestamp, got the number 5"
+  }
+ ],
+ "span": [
+  604800000000000,
+  10800000000000,
+  900000000000,
+  10000000000,
+  0,
+  604800000000000,
+  5,
+  {
+   "error": "EventError",
+   "message": "a duration must be non-negative, got '-1D'"
+  },
+  {
+   "error": "EventError",
+   "message": "a duration must be non-negative, got 'bad'"
+  },
+  7200000000000
+ ]
+}

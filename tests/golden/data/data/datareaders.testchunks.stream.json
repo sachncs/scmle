@@ -1,0 +1,258 @@
+{
+ "delimiter": [
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "int64"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "rows": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     3,
+     0
+    ],
+    [
+     4,
+     1
+    ],
+    [
+     5,
+     2
+    ],
+    [
+     6,
+     0
+    ]
+   ]
+  }
+ ],
+ "detect": [
+  "utf-8",
+  "utf-8-sig",
+  "utf-16",
+  "cp1252",
+  "latin-1"
+ ],
+ "frames": [
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "int64"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     2
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "int64"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     3,
+     0
+    ],
+    [
+     4,
+     1
+    ],
+    [
+     5,
+     2
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "int64"
+   ],
+   "index": [
+    0
+   ],
+   "rows": [
+    [
+     6,
+     0
+    ]
+   ]
+  }
+ ],
+ "gzipframes": [
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "int64"
+   ],
+   "index": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "rows": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     3,
+     0
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "int64"
+   ],
+   "index": [
+    0,
+    1,
+    2
+   ],
+   "rows": [
+    [
+     4,
+     1
+    ],
+    [
+     5,
+     2
+    ],
+    [
+     6,
+     0
+    ]
+   ]
+  }
+ ],
+ "opened": {
+  "bytes": 8,
+  "sha256": "2ea16b3b043e08936014737f59da6bba1986ff4da96fbd423f124ea461ac82b9"
+ },
+ "render": "a,b\n1,\"x,y\"\n2,\"q\"\"\"\n",
+ "split": [
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "int64"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "a",
+    "b"
+   ],
+   "dtypes": [
+    "int64",
+    "int64"
+   ],
+   "index": [
+    0
+   ],
+   "rows": [
+    [
+     5,
+     6
+    ]
+   ]
+  }
+ ],
+ "zero": {
+  "error": "InputError",
+  "message": "rows per chunk must be positive"
+ }
+}

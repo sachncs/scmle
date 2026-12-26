@@ -1,0 +1,819 @@
+{
+ "assess": [
+  {
+   "class": "Finding",
+   "fields": {
+    "blocking": true,
+    "confidence": 1.0,
+    "disposition": "open",
+    "evidence": {
+     "match_counts": {
+      "email": 1
+     }
+    },
+    "identifier": "risk.document-sensitive-content",
+    "owner": "data-curation",
+    "remediation": "Redact or explicitly govern detected sensitive content before training or promotion.",
+    "reviewer": null,
+    "rule": "document-curation.v1",
+    "scope": {
+     "document_ids": [
+      "d1"
+     ]
+    },
+    "severity": "error",
+    "timestamp": "<now>"
+   }
+  },
+  {
+   "class": "Finding",
+   "fields": {
+    "blocking": true,
+    "confidence": 1.0,
+    "disposition": "open",
+    "evidence": {
+     "labels": [
+      "str:a",
+      "str:b"
+     ]
+    },
+    "identifier": "risk.conflicting-duplicate-labels",
+    "owner": "data-curation",
+    "remediation": "Resolve the label conflict or explicitly exclude the affected content.",
+    "reviewer": null,
+    "rule": "document-curation.v1",
+    "scope": {
+     "document_ids": [
+      "d2",
+      "d2"
+     ]
+    },
+    "severity": "error",
+    "timestamp": "<now>"
+   }
+  },
+  {
+   "class": "Finding",
+   "fields": {
+    "blocking": false,
+    "confidence": 1.0,
+    "disposition": "open",
+    "evidence": {
+     "label_counts": {
+      "str:a": 3,
+      "unlabeled": 1
+     }
+    },
+    "identifier": "risk.mixed-label-state",
+    "owner": "data-curation",
+    "remediation": "Declare whether unlabeled samples are valid for the intended task.",
+    "reviewer": null,
+    "rule": "document-curation.v1",
+    "scope": {
+     "dataset": "bf7e9af3301413a2a54b96816ebf0323387398466c3b937abc7407b405937110"
+    },
+    "severity": "warning",
+    "timestamp": "<now>"
+   }
+  }
+ ],
+ "badsplit": {
+  "error": "InputError",
+  "message": "validation_fraction + test_fraction must be < 1"
+ },
+ "curate": {
+  "blockers": [
+   "risk.document-sensitive-content",
+   "risk.conflicting-duplicate-labels"
+  ],
+  "characters": 100000,
+  "citations": 0,
+  "counts": {
+   "formats": {
+    "text": 8
+   },
+   "labels": {
+    "str:a": 3,
+    "str:b": 4,
+    "unlabeled": 1
+   },
+   "languages": {
+    "en": 7,
+    "hi": 1
+   },
+   "sensitive": {
+    "email": 1,
+    "phone": 1
+   }
+  },
+  "digests": {
+   "dataset": "bf7e9af3301413a2a54b96816ebf0323387398466c3b937abc7407b405937110"
+  },
+  "documents": 7,
+  "duplicates": [
+   [
+    "d2",
+    "d2"
+   ]
+  ],
+  "findings": {
+   "quality": [
+    {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "group_count": 1
+     },
+     "identifier": "quality.duplicate-document-content",
+     "owner": "data-curation",
+     "remediation": "Confirm duplicates are intentional or deduplicate before training.",
+     "reviewer": null,
+     "rule": "document-curation.v1",
+     "scope": {
+      "groups": [
+       [
+        "d2",
+        "d2"
+       ]
+      ]
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    },
+    {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "sample_count": 1
+     },
+     "identifier": "quality.document-source-traceability-incomplete",
+     "owner": "data-curation",
+     "remediation": "Provide both the source URI and raw-source digest before claiming citation traceability.",
+     "reviewer": null,
+     "rule": "document-curation.v1",
+     "scope": {
+      "document_ids": [
+       "d9"
+      ]
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    }
+   ],
+   "risk": [
+    {
+     "blocking": true,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "match_counts": {
+       "email": 1,
+       "phone": 1
+      }
+     },
+     "identifier": "risk.document-sensitive-content",
+     "owner": "data-curation",
+     "remediation": "Redact or explicitly govern detected sensitive content before training or promotion.",
+     "reviewer": null,
+     "rule": "document-curation.v1",
+     "scope": {
+      "document_ids": [
+       "d1"
+      ]
+     },
+     "severity": "error",
+     "timestamp": "<now>"
+    },
+    {
+     "blocking": true,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "labels": [
+       "str:a",
+       "str:b"
+      ]
+     },
+     "identifier": "risk.conflicting-duplicate-labels",
+     "owner": "data-curation",
+     "remediation": "Resolve the label conflict or explicitly exclude the affected content.",
+     "reviewer": null,
+     "rule": "document-curation.v1",
+     "scope": {
+      "document_ids": [
+       "d2",
+       "d2"
+      ]
+     },
+     "severity": "error",
+     "timestamp": "<now>"
+    },
+    {
+     "blocking": false,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "label_counts": {
+       "str:a": 3,
+       "str:b": 4,
+       "unlabeled": 1
+      }
+     },
+     "identifier": "risk.mixed-label-state",
+     "owner": "data-curation",
+     "remediation": "Declare whether unlabeled samples are valid for the intended task.",
+     "reviewer": null,
+     "rule": "document-curation.v1",
+     "scope": {
+      "dataset": "bf7e9af3301413a2a54b96816ebf0323387398466c3b937abc7407b405937110"
+     },
+     "severity": "warning",
+     "timestamp": "<now>"
+    }
+   ]
+  },
+  "layout": {
+   "coverage": 0.125,
+   "elements": 1,
+   "providers": [
+    "p"
+   ]
+  },
+  "ocr": {
+   "high": 0.4,
+   "low": 0.4
+  },
+  "profiles": [
+   {
+    "character_count": 92,
+    "document_id": "d0",
+    "language": "en",
+    "token_count": 17,
+    "truncated": false
+   },
+   {
+    "character_count": 77,
+    "document_id": "d1",
+    "language": "en",
+    "token_count": 15,
+    "truncated": false
+   },
+   {
+    "character_count": 44,
+    "document_id": "d2",
+    "language": "en",
+    "token_count": 9,
+    "truncated": false
+   },
+   {
+    "character_count": 44,
+    "document_id": "d3",
+    "language": "en",
+    "token_count": 9,
+    "truncated": false
+   },
+   {
+    "character_count": 30,
+    "document_id": "d4",
+    "language": "hi",
+    "token_count": 11,
+    "truncated": false
+   },
+   {
+    "character_count": 67,
+    "document_id": "d5",
+    "language": "en",
+    "token_count": 9,
+    "truncated": false
+   },
+   {
+    "character_count": 44,
+    "document_id": "d2",
+    "language": "en",
+    "token_count": 9,
+    "truncated": false
+   },
+   {
+    "character_count": 12,
+    "document_id": "d9",
+    "language": "en",
+    "token_count": 2,
+    "truncated": false
+   }
+  ],
+  "ready": false,
+  "samples": 8,
+  "schema_version": 2,
+  "tables": 1,
+  "tokens": 20000,
+  "traceability": 0.0
+ },
+ "digest": "bf7e9af3301413a2a54b96816ebf0323387398466c3b937abc7407b405937110",
+ "empty": {
+  "error": "DocumentError",
+  "message": "document dataset must contain at least one sample"
+ },
+ "flaw": {
+  "class": "Finding",
+  "fields": {
+   "blocking": true,
+   "confidence": 1.0,
+   "disposition": "open",
+   "evidence": {
+    "b": 2
+   },
+   "identifier": "x",
+   "owner": "data-curation",
+   "remediation": "fix",
+   "reviewer": null,
+   "rule": "document-curation.v1",
+   "scope": {
+    "a": 1
+   },
+   "severity": "info",
+   "timestamp": "<now>"
+  }
+ },
+ "group": [
+  [
+   "d2",
+   "d2"
+  ]
+ ],
+ "inspect": [
+  {
+   "class": "Finding",
+   "fields": {
+    "blocking": false,
+    "confidence": 1.0,
+    "disposition": "open",
+    "evidence": {
+     "group_count": 1
+    },
+    "identifier": "quality.duplicate-document-content",
+    "owner": "data-curation",
+    "remediation": "Confirm duplicates are intentional or deduplicate before training.",
+    "reviewer": null,
+    "rule": "document-curation.v1",
+    "scope": {
+     "groups": [
+      [
+       "d2",
+       "d2"
+      ]
+     ]
+    },
+    "severity": "warning",
+    "timestamp": "<now>"
+   }
+  },
+  {
+   "class": "Finding",
+   "fields": {
+    "blocking": false,
+    "confidence": 1.0,
+    "disposition": "open",
+    "evidence": {
+     "sample_count": 1
+    },
+    "identifier": "quality.document-source-traceability-incomplete",
+    "owner": "data-curation",
+    "remediation": "Provide both the source URI and raw-source digest before claiming citation traceability.",
+    "reviewer": null,
+    "rule": "document-curation.v1",
+    "scope": {
+     "document_ids": [
+      "d9"
+     ]
+    },
+    "severity": "warning",
+    "timestamp": "<now>"
+   }
+  }
+ ],
+ "layering": {
+  "layout_element_count": 1,
+  "layout_providers": [
+   "p"
+  ],
+  "ocr_confidence_max": 0.4,
+  "ocr_confidence_min": 0.4,
+  "tables": 1
+ },
+ "legibility": [],
+ "profile": [
+  {
+   "class": "Profile",
+   "fields": {
+    "character_count": 92,
+    "document_id": "d0",
+    "language": "en",
+    "token_count": 17,
+    "truncated": false
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "character_count": 77,
+    "document_id": "d1",
+    "language": "en",
+    "token_count": 15,
+    "truncated": false
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "character_count": 44,
+    "document_id": "d2",
+    "language": "en",
+    "token_count": 9,
+    "truncated": false
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "character_count": 44,
+    "document_id": "d3",
+    "language": "en",
+    "token_count": 9,
+    "truncated": false
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "character_count": 30,
+    "document_id": "d4",
+    "language": "hi",
+    "token_count": 11,
+    "truncated": false
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "character_count": 67,
+    "document_id": "d5",
+    "language": "en",
+    "token_count": 9,
+    "truncated": false
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "character_count": 44,
+    "document_id": "d2",
+    "language": "en",
+    "token_count": 9,
+    "truncated": false
+   }
+  },
+  {
+   "class": "Profile",
+   "fields": {
+    "character_count": 12,
+    "document_id": "d9",
+    "language": "en",
+    "token_count": 2,
+    "truncated": false
+   }
+  }
+ ],
+ "sensitivity": [
+  {
+   "email": 1,
+   "phone": 1
+  },
+  [
+   "d1"
+  ]
+ ],
+ "split": {
+  "class": "Split",
+  "fields": {
+   "test": [
+    {
+     "class": "Sample",
+     "fields": {
+      "content": "The quick brown fox jumps over the lazy dog.",
+      "content_hash": "ef537f25c895bfa782526529a9b63d97aa631564d5d789c2b765448c8635fb6c",
+      "digest": null,
+      "encoding": "utf-8",
+      "format": "text",
+      "identifier": "d2",
+      "label": "a",
+      "layout": null,
+      "provenance": [
+       {
+        "class": "Span",
+        "fields": {
+         "end": 44,
+         "kind": "page",
+         "label": "page 1",
+         "page_number": 1,
+         "start": 0
+        }
+       }
+      ],
+      "size": 44,
+      "uri": ""
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "content": "The quick brown fox jumps over the lazy dog.",
+      "content_hash": "ef537f25c895bfa782526529a9b63d97aa631564d5d789c2b765448c8635fb6c",
+      "digest": null,
+      "encoding": "utf-8",
+      "format": "text",
+      "identifier": "d2",
+      "label": "b",
+      "layout": null,
+      "provenance": [
+       {
+        "class": "Span",
+        "fields": {
+         "end": 44,
+         "kind": "page",
+         "label": "page 1",
+         "page_number": 1,
+         "start": 0
+        }
+       }
+      ],
+      "size": 44,
+      "uri": ""
+     }
+    }
+   ],
+   "train": [
+    {
+     "class": "Sample",
+     "fields": {
+      "content": "# Intro\nThe quick brown fox jumps over the lazy dog.\f## Next\nMore text about foxes and dogs.",
+      "content_hash": "9d4983558c732620cdb0dc758c0696e5e6899f9885714796b9c5d12ad9d4a17b",
+      "digest": null,
+      "encoding": "utf-8",
+      "format": "text",
+      "identifier": "d0",
+      "label": "a",
+      "layout": null,
+      "provenance": [
+       {
+        "class": "Span",
+        "fields": {
+         "end": 52,
+         "kind": "page",
+         "label": "page 1",
+         "page_number": 1,
+         "start": 0
+        }
+       },
+       {
+        "class": "Span",
+        "fields": {
+         "end": 92,
+         "kind": "page",
+         "label": "page 2",
+         "page_number": 2,
+         "start": 53
+        }
+       },
+       {
+        "class": "Span",
+        "fields": {
+         "end": 53,
+         "kind": "section",
+         "label": "Intro",
+         "page_number": 1,
+         "start": 0
+        }
+       },
+       {
+        "class": "Span",
+        "fields": {
+         "end": 92,
+         "kind": "section",
+         "label": "Next",
+         "page_number": 2,
+         "start": 53
+        }
+       }
+      ],
+      "size": 92,
+      "uri": ""
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "content": "Contact jane@example.com or call 555-123-4567 for the quick brown fox report.",
+      "content_hash": "d460010d16210196334b6746280ea97ba02db93b4dad11749fe7b5dafb29674a",
+      "digest": null,
+      "encoding": "utf-8",
+      "format": "text",
+      "identifier": "d1",
+      "label": "b",
+      "layout": null,
+      "provenance": [
+       {
+        "class": "Span",
+        "fields": {
+         "end": 77,
+         "kind": "page",
+         "label": "page 1",
+         "page_number": 1,
+         "start": 0
+        }
+       }
+      ],
+      "size": 77,
+      "uri": ""
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "content": "\u0928\u092e\u0938\u094d\u0924\u0947 \u0926\u0941\u0928\u093f\u092f\u093e \u092f\u0939 \u090f\u0915 \u092a\u0930\u0940\u0915\u094d\u0937\u0923 \u0939\u0948",
+      "content_hash": "47cb9b6bef02280d0e8b09576c3ab64b6c9d349d22ad5be1b6a7dce212281b9c",
+      "digest": null,
+      "encoding": "utf-8",
+      "format": "text",
+      "identifier": "d4",
+      "label": "a",
+      "layout": null,
+      "provenance": [
+       {
+        "class": "Span",
+        "fields": {
+         "end": 30,
+         "kind": "page",
+         "label": "page 1",
+         "page_number": 1,
+         "start": 0
+        }
+       }
+      ],
+      "size": 80,
+      "uri": ""
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "content": "Entirely different content regarding tables and figures in reports.",
+      "content_hash": "3b03386b155a96fc3f29e569f45281c99edbccb5ac1d93af66d6dd6bbdf6db1b",
+      "digest": null,
+      "encoding": "utf-8",
+      "format": "text",
+      "identifier": "d5",
+      "label": "b",
+      "layout": null,
+      "provenance": [
+       {
+        "class": "Span",
+        "fields": {
+         "end": 67,
+         "kind": "page",
+         "label": "page 1",
+         "page_number": 1,
+         "start": 0
+        }
+       }
+      ],
+      "size": 67,
+      "uri": ""
+     }
+    },
+    {
+     "class": "Sample",
+     "fields": {
+      "content": "Scanned page",
+      "content_hash": "6dde6b34bcd77b8f28cc61e73c025320c2e64062be5628faa0ba660bb6d55bd5",
+      "digest": null,
+      "encoding": "utf-8",
+      "format": "text",
+      "identifier": "d9",
+      "label": null,
+      "layout": {
+       "class": "Layout",
+       "fields": {
+        "confidence": 0.4,
+        "elements": [
+         {
+          "class": "Element",
+          "fields": {
+           "confidence": null,
+           "end": 2,
+           "kind": "table",
+           "page_number": 1,
+           "start": 0,
+           "table_columns": 1,
+           "table_rows": 1
+          }
+         }
+        ],
+        "provider": "p",
+        "source": "s",
+        "source_digest": null,
+        "version": "1"
+       }
+      },
+      "provenance": [
+       {
+        "class": "Span",
+        "fields": {
+         "end": 12,
+         "kind": "page",
+         "label": "page 1",
+         "page_number": 1,
+         "start": 0
+        }
+       }
+      ],
+      "size": 12,
+      "uri": "s3://b/d9.pdf"
+     }
+    }
+   ],
+   "validation": [
+    {
+     "class": "Sample",
+     "fields": {
+      "content": "The quick brown fox jumps over the lazy dog!",
+      "content_hash": "66163cdaaaad4fa4f7f5e385778d100965f3c2c8653974033badac8caf1958d5",
+      "digest": null,
+      "encoding": "utf-8",
+      "format": "text",
+      "identifier": "d3",
+      "label": "b",
+      "layout": null,
+      "provenance": [
+       {
+        "class": "Span",
+        "fields": {
+         "end": 44,
+         "kind": "page",
+         "label": "page 1",
+         "page_number": 1,
+         "start": 0
+        }
+       }
+      ],
+      "size": 44,
+      "uri": ""
+     }
+    }
+   ]
+  }
+ },
+ "splitindex": {
+  "test": [
+   "d2"
+  ],
+  "train": [
+   "d0",
+   "d1",
+   "d4",
+   "d5",
+   "d9"
+  ],
+  "validation": [
+   "d3"
+  ]
+ },
+ "traceability": [
+  {
+   "class": "Finding",
+   "fields": {
+    "blocking": false,
+    "confidence": 1.0,
+    "disposition": "open",
+    "evidence": {
+     "sample_count": 3
+    },
+    "identifier": "quality.document-source-traceability-incomplete",
+    "owner": "data-curation",
+    "remediation": "Provide both the source URI and raw-source digest before claiming citation traceability.",
+    "reviewer": null,
+    "rule": "document-curation.v1",
+    "scope": {
+     "document_ids": [
+      "d9",
+      "t",
+      "u"
+     ]
+    },
+    "severity": "warning",
+    "timestamp": "<now>"
+   }
+  }
+ ]
+}

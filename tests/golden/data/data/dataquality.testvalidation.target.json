@@ -1,0 +1,206 @@
+{
+ "check": {
+  "None": {
+   "error": "BlockedError",
+   "message": "event column 'None' not found"
+  },
+  "event": {
+   "error": "BlockedError",
+   "message": "only 9 event(s) observed; survival models need at least 10"
+  },
+  "missing": {
+   "error": "BlockedError",
+   "message": "event column 'missing' not found"
+  },
+  "partial": {
+   "error": "BlockedError",
+   "message": "event column 'partial' must hold 0 (censored) or 1 (event) in every row"
+  },
+  "value": {
+   "error": "BlockedError",
+   "message": "event column 'value' must hold 0 (censored) or 1 (event) in every row"
+  }
+ },
+ "infer": {
+  "binary": "binary_classification",
+  "integers": "regression",
+  "multiclass": "multiclass_classification",
+  "ordinal": "multiclass_classification",
+  "regression": "regression",
+  "single": {
+   "error": "BlockedError",
+   "message": "target 'None' has 1 distinct value(s); there is nothing to learn"
+  }
+ },
+ "quantitative": [
+  true,
+  true,
+  false,
+  false
+ ],
+ "resolve": {
+  "auto": {
+   "binary": "binary_classification",
+   "integers": "regression",
+   "multiclass": "multiclass_classification",
+   "ordinal": "multiclass_classification",
+   "regression": "regression",
+   "single": {
+    "error": "BlockedError",
+    "message": "target 'None' has 1 distinct value(s); there is nothing to learn"
+   }
+  },
+  "binary_classification": {
+   "binary": "binary_classification",
+   "integers": {
+    "error": "BlockedError",
+    "message": "binary_classification requested but target has 25 classes"
+   },
+   "multiclass": {
+    "error": "BlockedError",
+    "message": "binary_classification requested but target has 3 classes"
+   },
+   "ordinal": {
+    "error": "BlockedError",
+    "message": "binary_classification requested but target has 3 classes"
+   },
+   "regression": {
+    "error": "BlockedError",
+    "message": "binary_classification requested but target has 40 classes"
+   },
+   "single": {
+    "error": "BlockedError",
+    "message": "classification needs >=2 classes; target has 1"
+   }
+  },
+  "ordinal": {
+   "binary": {
+    "error": "BlockedError",
+    "message": "ordinal_order omits label(s) present in the data: ['0', '1']"
+   },
+   "integers": {
+    "error": "BlockedError",
+    "message": "ordinal_order omits label(s) present in the data: ['0', '1', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '2', '20', '21', '22', '23', '24', '3', '4', '5', '6', '7', '8', '9']"
+   },
+   "multiclass": {
+    "error": "BlockedError",
+    "message": "ordinal_order omits label(s) present in the data: ['a', 'b', 'c']"
+   },
+   "ordinal": "ordinal",
+   "regression": {
+    "error": "BlockedError",
+    "message": "ordinal_order omits label(s) present in the data: ['0.0', '0.2564102564102564', '0.5128205128205128', '0.7692307692307692', '1.0256410256410255', '1.282051282051282', '1.5384615384615383', '1.7948717948717947', '10.0', '2.051282051282051', '2.3076923076923075', '2.564102564102564', '2.8205128205128203', '3.0769230769230766', '3.333333333333333', '3.5897435897435894', '3.846153846153846', '4.102564102564102', '4.358974358974359', '4.615384615384615', '4.871794871794871', '5.128205128205128', '5.384615384615384', '5.6410256410256405', '5.897435897435897', '6.153846153846153', '6.41025641025641', '6.666666666666666', '6.9230769230769225', '7.179487179487179', '7.435897435897435', '7.692307692307692', '7.948717948717948', '8.205128205128204', '8.46153846153846', '8.717948717948717', '8.974358974358974', '9.23076923076923', '9.487179487179485', '9.743589743589743']"
+   },
+   "single": {
+    "error": "BlockedError",
+    "message": "ordinal_order omits label(s) present in the data: ['1']"
+   }
+  },
+  "ranking": {
+   "binary": "ranking",
+   "integers": "ranking",
+   "multiclass": {
+    "error": "BlockedError",
+    "message": "ranking needs a relevance target of non-negative whole numbers (0 = not relevant)"
+   },
+   "ordinal": {
+    "error": "BlockedError",
+    "message": "ranking needs a relevance target of non-negative whole numbers (0 = not relevant)"
+   },
+   "regression": {
+    "error": "BlockedError",
+    "message": "ranking needs a relevance target of non-negative whole numbers (0 = not relevant)"
+   },
+   "single": "ranking"
+  },
+  "regression": {
+   "binary": "regression",
+   "integers": "regression",
+   "multiclass": {
+    "error": "BlockedError",
+    "message": "regression requested but the target is not numeric"
+   },
+   "ordinal": {
+    "error": "BlockedError",
+    "message": "regression requested but the target is not numeric"
+   },
+   "regression": "regression",
+   "single": "regression"
+  },
+  "survival": {
+   "binary": {
+    "error": "BlockedError",
+    "message": "survival needs a numeric duration target greater than zero"
+   },
+   "integers": {
+    "error": "BlockedError",
+    "message": "survival needs a numeric duration target greater than zero"
+   },
+   "multiclass": {
+    "error": "BlockedError",
+    "message": "survival needs a numeric duration target greater than zero"
+   },
+   "ordinal": {
+    "error": "BlockedError",
+    "message": "survival needs a numeric duration target greater than zero"
+   },
+   "regression": {
+    "error": "BlockedError",
+    "message": "survival needs a numeric duration target greater than zero"
+   },
+   "single": "survival"
+  },
+  "uplift": {
+   "binary": "uplift",
+   "integers": "uplift",
+   "multiclass": {
+    "error": "BlockedError",
+    "message": "uplift needs a numeric outcome"
+   },
+   "ordinal": {
+    "error": "BlockedError",
+    "message": "uplift needs a numeric outcome"
+   },
+   "regression": "uplift",
+   "single": "uplift"
+  }
+ },
+ "targets": [
+  null,
+  null,
+  {
+   "error": "BlockedError",
+   "message": "target column 'partial' has missing values"
+  },
+  {
+   "error": "BlockedError",
+   "message": "label column 'label' must hold 0 or 1"
+  },
+  {
+   "error": "BlockedError",
+   "message": "target column 'ghost' not found"
+  }
+ ],
+ "treatment": {
+  "None": {
+   "error": "BlockedError",
+   "message": "treatment column 'None' not found"
+  },
+  "arm": {
+   "error": "BlockedError",
+   "message": "each arm needs at least 20 rows"
+  },
+  "missing": {
+   "error": "BlockedError",
+   "message": "treatment column 'missing' not found"
+  },
+  "onearm": {
+   "error": "BlockedError",
+   "message": "each arm needs at least 20 rows"
+  },
+  "partial": {
+   "error": "BlockedError",
+   "message": "treatment column 'partial' must hold 0 (control) or 1 (treated) in every row"
+  }
+ }
+}

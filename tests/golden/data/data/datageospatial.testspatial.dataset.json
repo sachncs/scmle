@@ -1,0 +1,1997 @@
+{
+ "autocorrelate": {
+  "edges": 82,
+  "features": 36,
+  "neighbors": 4,
+  "p_value": 0.05,
+  "permutations": 19,
+  "seed": 3,
+  "statistic": 0.834590166013
+ },
+ "collect": {
+  "dtype": "float64",
+  "shape": [
+   5
+  ],
+  "values": [
+   0.218,
+   1.121,
+   2.124,
+   3.273,
+   4.05
+  ]
+ },
+ "connect": [
+  [
+   0,
+   1
+  ],
+  [
+   0,
+   6
+  ],
+  [
+   1,
+   7
+  ],
+  [
+   2,
+   3
+  ],
+  [
+   2,
+   8
+  ],
+  [
+   3,
+   4
+  ],
+  [
+   3,
+   9
+  ],
+  [
+   4,
+   5
+  ],
+  [
+   5,
+   11
+  ],
+  [
+   6,
+   7
+  ]
+ ],
+ "curate": {
+  "blockers": [],
+  "digests": {
+   "dataset": "0ec1a45a8763f7b6f68b04f4b8ddf09ed2ce538f2e75f042ddd2279a029fe708"
+  },
+  "findings": {
+   "quality": [],
+   "risk": []
+  },
+  "modality": "geospatial",
+  "profile": {
+   "bounds": [
+    0.0294126099307,
+    0.0671711506109,
+    51.862034632,
+    51.7272801805
+   ],
+   "crs": "EPSG:3857",
+   "digests": {
+    "content": "0ec1a45a8763f7b6f68b04f4b8ddf09ed2ce538f2e75f042ddd2279a029fe708"
+   },
+   "features": 36,
+   "geometries": [
+    "Point"
+   ],
+   "label_counts": {
+    "float:0.218": 1,
+    "float:0.589": 1,
+    "float:1.121": 1,
+    "float:1.265": 1,
+    "float:1.625": 1,
+    "float:1.627": 1,
+    "float:2.124": 1,
+    "float:2.28": 1,
+    "float:2.366": 1,
+    "float:2.546": 1,
+    "float:2.587": 1,
+    "float:2.616": 1,
+    "float:3.179": 1,
+    "float:3.273": 1,
+    "float:3.387": 1,
+    "float:3.775": 1,
+    "float:3.787": 1,
+    "float:3.809": 1,
+    "float:4.05": 1,
+    "float:4.22": 1,
+    "float:4.397": 1,
+    "float:4.62": 1,
+    "float:4.626": 1,
+    "float:4.661": 1,
+    "float:5.09": 2,
+    "float:5.136": 1,
+    "float:5.697": 1,
+    "float:5.726": 1,
+    "float:5.732": 1,
+    "float:6.201": 1,
+    "float:6.294": 1,
+    "float:6.652": 1,
+    "float:6.694": 1,
+    "float:7.407": 1,
+    "float:7.752": 1
+   },
+   "spatial_autocorrelation": {
+    "edges": 82,
+    "features": 36,
+    "neighbors": 4,
+    "p_value": 0.01,
+    "permutations": 99,
+    "seed": 0,
+    "statistic": 0.834590166013
+   },
+   "temporal": {
+    "observation_time_max": "2026-06-01T00:00:00+00:00",
+    "observation_time_min": "2026-01-01T00:00:00+00:00",
+    "status": "complete"
+   }
+  },
+  "ready": true,
+  "samples": 36,
+  "schema_version": 2
+ },
+ "curatecategorical": {
+  "blockers": [
+   "quality.geospatial-missing-crs"
+  ],
+  "digests": {
+   "dataset": "38ac47c9879a56a04180b20e5f89a2cfbee5ab6c00e811127cc6d589a713c4d0"
+  },
+  "findings": {
+   "quality": [
+    {
+     "blocking": true,
+     "confidence": 1.0,
+     "disposition": "open",
+     "evidence": {
+      "feature_count": 36
+     },
+     "identifier": "quality.geospatial-missing-crs",
+     "owner": "data-curation",
+     "remediation": "Declare the source CRS before spatial transforms or modelling.",
+     "reviewer": null,
+     "rule": "multimodal-curation.v1",
+     "scope": {
+      "source": "memory://"
+     },
+     "severity": "error",
+     "timestamp": "<now>"
+    }
+   ],
+   "risk": []
+  },
+  "modality": "geospatial",
+  "profile": {
+   "bounds": [
+    0.0294126099307,
+    0.0671711506109,
+    51.862034632,
+    51.7272801805
+   ],
+   "crs": "",
+   "digests": {
+    "content": "38ac47c9879a56a04180b20e5f89a2cfbee5ab6c00e811127cc6d589a713c4d0"
+   },
+   "features": 36,
+   "geometries": [
+    "Point"
+   ],
+   "label_counts": {
+    "str:a": 18,
+    "str:b": 18
+   },
+   "spatial_autocorrelation": {
+    "status": "blocked_missing_crs"
+   },
+   "temporal": {
+    "observation_time_max": "2026-06-01T00:00:00+00:00",
+    "observation_time_min": "2026-01-01T00:00:00+00:00",
+    "status": "complete"
+   }
+  },
+  "ready": false,
+  "samples": 36,
+  "schema_version": 2
+ },
+ "cutover": {
+  "class": "Chronology",
+  "fields": {
+   "cutoff": "2026-04-01T00:00:00+00:00",
+   "future": [
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "44fc8fa2f7eeb2f87d389bababb747da7e4737da137a62785638a6dabc7df53e",
+      "geometry": {
+       "coordinates": [
+        41.7148085532,
+        0.0671711506109
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "397e82c1b916f18ea1bed5800b9d7f57a846aa73ff9ac7f9e2056d33a3a06dbe",
+      "identifier": "p4",
+      "label": 4.05,
+      "properties": {
+       "n": 4
+      },
+      "time": "2026-05-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "8bcbec19e87a73be281e29472adf6246b873c72096ce1c96e8450c873f8d7c05",
+      "geometry": {
+       "coordinates": [
+        50.3513112412,
+        1.7263578447
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "23aaee851e6c280d8819e7ecd4e21412c42c5e136ec7f2ada07b93d619a76f36",
+      "identifier": "p5",
+      "label": 5.09,
+      "properties": {
+       "n": 5
+      },
+      "time": "2026-06-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "b68e648d67235698c49ad99740436cccc989555114b5d1b52ff7fac8a76c677e",
+      "geometry": {
+       "coordinates": [
+        41.3768934611,
+        10.777842848
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "c96902da82f36cc84ddde6a0399f5fb9f312b851e7d479620673eca5aa9d3777",
+      "identifier": "p10",
+      "label": 4.661,
+      "properties": {
+       "n": 10
+      },
+      "time": "2026-05-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "3da40a90ee15e641451e91c3de5019827e99cafdeec649d2a257eb73f5dbf843",
+      "geometry": {
+       "coordinates": [
+        51.4429766804,
+        11.050708645
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "2b9a69ecebac733cea1826e89cdb5f9228030332c6591ae7217aa27dbdc72991",
+      "identifier": "p11",
+      "label": 5.732,
+      "properties": {
+       "n": 11
+      },
+      "time": "2026-06-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "ff57df161c3c52009c67703d52b33b697f1e4f2dcac24901c2f3afda18a7cc9a",
+      "geometry": {
+       "coordinates": [
+        40.1680306872,
+        21.6652882953
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "e58259b3a4ca9200896a6821c64f0895affeecdf5f252244a78f0b4a3ac69991",
+      "identifier": "p16",
+      "label": 5.136,
+      "properties": {
+       "n": 16
+      },
+      "time": "2026-05-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "436139985c1e1e03d444e929f47674ed83d129d59b837c8212d0c3b8908de265",
+      "geometry": {
+       "coordinates": [
+        50.478738886,
+        21.7529684616
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "95051f09759bba4d0c62fba3025e89a613d80d012c7909165abba140cc77210f",
+      "identifier": "p17",
+      "label": 6.201,
+      "properties": {
+       "n": 17
+      },
+      "time": "2026-06-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "2fdd4589f6b7c5888ae4dd7a9b7e41a9a1b7523f7a0bde34955f8ff2312e5765",
+      "geometry": {
+       "coordinates": [
+        40.3990308879,
+        31.884226221
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "6a3d25bc50b7a9bb0e2857da900290e7b8478191f35689a0cdf6b70e4c632da1",
+      "identifier": "p22",
+      "label": 5.697,
+      "properties": {
+       "n": 22
+      },
+      "time": "2026-05-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "7d2efa044ae956697251eceba70024873498c54aba981f17eaf121e2b14ee2ac",
+      "geometry": {
+       "coordinates": [
+        50.2109905591,
+        31.2582163031
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "d61191e44a5ae15cd40cbf0bdd4fb3505444ee2411a4ecd304a75ededf366502",
+      "identifier": "p23",
+      "label": 6.652,
+      "properties": {
+       "n": 23
+      },
+      "time": "2026-06-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "171956732ca9c152b8a20d95f1f38afc375a14346502088955bf14500d7db42e",
+      "geometry": {
+       "coordinates": [
+        41.422285756,
+        41.8641193732
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "00a9e52900ed1af03f48c4fe4c2126839350384d80716dc47d8f0bc8ca88fde2",
+      "identifier": "p28",
+      "label": 6.294,
+      "properties": {
+       "n": 28
+      },
+      "time": "2026-05-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "0a42a770aeaeaa0ad879718ffaf2def43608aae16c8a39d470247ba71c4d5adc",
+      "geometry": {
+       "coordinates": [
+        51.4580302342,
+        41.8548478572
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "19d4cb377ab492acb64e6112efeec93c399049e5f09b5073c8ee6ae03ef4ac9e",
+      "identifier": "p29",
+      "label": 7.407,
+      "properties": {
+       "n": 29
+      },
+      "time": "2026-06-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "d5dce0e0001709cbf0d476bd9c75464d9c908b68f878d1a87bd22582eca5de61",
+      "geometry": {
+       "coordinates": [
+        40.5322605446,
+        51.0778688152
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "ca111019609d436a01e67083c59903decc500298596ddc53dcd507c8ab040937",
+      "identifier": "p34",
+      "label": 6.694,
+      "properties": {
+       "n": 34
+      },
+      "time": "2026-05-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "cfd529e8738493bbb49b9b1658fd40a3af5d0ca2783556b59db0c8b8a6377d6e",
+      "geometry": {
+       "coordinates": [
+        51.862034632,
+        50.0810214224
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "b231eabbd2e5ac6941d6f2e049c1f62d9c24727026e3cb1c92b5a1385a5566fa",
+      "identifier": "p35",
+      "label": 7.752,
+      "properties": {
+       "n": 35
+      },
+      "time": "2026-06-01T00:00:00+00:00"
+     }
+    }
+   ],
+   "train": [
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "ee83f4a5b6a3c5d28afd6b6f908876344231afd5f430ca6defe97f97a490f754",
+      "geometry": {
+       "coordinates": [
+        1.27392337464,
+        0.539573427528
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "e233cf87938f2fbef66847fbeb07fff47a942cf07405ebd68809339b1711c296",
+      "identifier": "p0",
+      "label": 0.218,
+      "properties": {
+       "n": 0
+      },
+      "time": "2026-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "96bc77d1220b4ff13dc04ae373a299bfc052f659d5b6b56054cf5413001505e5",
+      "geometry": {
+       "coordinates": [
+        10.0330552711,
+        1.6265404784
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "846f3fd18e1ce066059bfab1c02b8109b6bfafe54d62350f8a9fdc73472d5253",
+      "identifier": "p1",
+      "label": 1.121,
+      "properties": {
+       "n": 1
+      },
+      "time": "2026-02-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "292cf658bfdd144575f74a918f2fbeb05c7ca50218f5ac50bdf504a8f753c563",
+      "geometry": {
+       "coordinates": [
+        21.2132715515,
+        1.45899312197
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "41f470649fd38ba1bfb1c749783bd4bfd3d7398bedad5186b7cfc5d91776871f",
+      "identifier": "p2",
+      "label": 2.124,
+      "properties": {
+       "n": 2
+      },
+      "time": "2026-03-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "d6ca8b2bff2688bbf14a99392265503db7961c06443777c84eda19a5215fb2c1",
+      "geometry": {
+       "coordinates": [
+        31.8701448476,
+        1.63170710824
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "c40f80506855f8ebc7113004f283786d3ffcef676d971c180419ac95a2df7b41",
+      "identifier": "p3",
+      "label": 3.273,
+      "properties": {
+       "n": 3
+      },
+      "time": "2026-04-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "4b6e6ddc6a66a6acf207f03ffb01aec6aab4cb020e948ae3327b9e7b9dc90e1a",
+      "geometry": {
+       "coordinates": [
+        0.599423781075,
+        10.8453744424
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "e8ce24ff803ea8d5e725827e63f48a0f22cd398ce0913ad8ee432f0c8f56ef72",
+      "identifier": "p6",
+      "label": 0.589,
+      "properties": {
+       "n": 6
+      },
+      "time": "2026-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "3f4a3a8f3300f7c996622ef404658035015c12b3439984a27327e3fd6a04954e",
+      "geometry": {
+       "coordinates": [
+        10.248566553,
+        11.3412488294
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "00377ce50dc13a28390454b61acaca53193165ba3975029ec5c1f2cd215b4568",
+      "identifier": "p7",
+      "label": 1.627,
+      "properties": {
+       "n": 7
+      },
+      "time": "2026-02-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "1624d54f64bab742862b157fa218c644acaa815edadf030858d56a62161118c1",
+      "geometry": {
+       "coordinates": [
+        21.230770223,
+        10.7673551085
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "a2a5f2f7f89276885e4accb98754890f245c72f088a43bf3b265c7abbb6391cd",
+      "identifier": "p8",
+      "label": 2.587,
+      "properties": {
+       "n": 8
+      },
+      "time": "2026-03-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "d3bee3270e349a5252ab171b5a2fe20fc4a560e7840cb0d9d9b06a749d5dfc7c",
+      "geometry": {
+       "coordinates": [
+        31.9616706776,
+        11.371083969
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "13420234fc30669e13e2d1ff81f69b4964d884cacca9e7d0a7380e8d1a8fa7da",
+      "identifier": "p9",
+      "label": 3.787,
+      "properties": {
+       "n": 9
+      },
+      "time": "2026-04-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "28ef1878fd4ed00b7c9185afe9568254b2c18744c8b189c4df27ca3db41e4860",
+      "geometry": {
+       "coordinates": [
+        0.971670717664,
+        21.7789756687
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "5f58173601a728523801154493eb7d96b93de2fe69911f59cc800be157099f51",
+      "identifier": "p12",
+      "label": 1.265,
+      "properties": {
+       "n": 12
+      },
+      "time": "2026-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "2d6247d7687bfc83d084874e132e214003f0f1361aeb5db40aa0b0d86ba63e84",
+      "geometry": {
+       "coordinates": [
+        10.7155903934,
+        21.1430596615
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "402447f961adc4353f9b6e8690d19eb27dfc9b014e0afe5a765d295477a59fc5",
+      "identifier": "p13",
+      "label": 2.28,
+      "properties": {
+       "n": 13
+      },
+      "time": "2026-02-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "63096bd3a417cbbc19df37809373f2b495632f8fddc7bd065a0bbb8df91a024b",
+      "geometry": {
+       "coordinates": [
+        21.1886000604,
+        20.675822451
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "c544ab57e4b09b9b6e6817e6edf431fb8c28e3b2231c0841e72a72da94aa8519",
+      "identifier": "p14",
+      "label": 3.179,
+      "properties": {
+       "n": 14
+      },
+      "time": "2026-03-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "a75668e4b3d8cd9477f7881245f564f043834bb66d3dc17b79ad0a4d01212155",
+      "geometry": {
+       "coordinates": [
+        31.780548704,
+        20.4543151871
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "ca53873613dd109a95e660a33e3a6e988bdbeda933b97649fa864cac025d8ab2",
+      "identifier": "p15",
+      "label": 4.397,
+      "properties": {
+       "n": 15
+      },
+      "time": "2026-04-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "7bf5ec135decaa1e8f0a6cdd6e7d81b9c8ac99ceb05e489f40ae216f3dedf068",
+      "geometry": {
+       "coordinates": [
+        0.672234121091,
+        30.3005589338
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "a51a903e1c4aa8d1b8e01ba2c183d6f92f95aa81761b24a296b28c20960ea4eb",
+      "identifier": "p18",
+      "label": 1.625,
+      "properties": {
+       "n": 18
+      },
+      "time": "2026-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "43bfa4a4acc316dbb69f9b83d2611143497260f7f43225bd829f402ba05816df",
+      "geometry": {
+       "coordinates": [
+        11.5926485406,
+        30.461284418
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "55f4fa3697d787f237cf8e8dfc2abb69d3c5682ae022b29acf3fe5e083aa0083",
+      "identifier": "p19",
+      "label": 2.616,
+      "properties": {
+       "n": 19
+      },
+      "time": "2026-02-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "0d863de330db15678c83aeb026490c38d19e93ccf0baee7213976da1c407b1af",
+      "geometry": {
+       "coordinates": [
+        20.8091036796,
+        30.397026089
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "66b6a4be830718acdb677d87e38b241dddd600573c98fc686043c019124d080b",
+      "identifier": "p20",
+      "label": 3.775,
+      "properties": {
+       "n": 20
+      },
+      "time": "2026-03-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "b15a308f67dadc31a30f4ed50a4b517c1f4f519546e0b1cf9142378aff42a12d",
+      "geometry": {
+       "coordinates": [
+        31.160664772,
+        30.5973922656
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "b66b820076dedac4b4339350561da4db7a7a73c90f47a452104952bc3e2f8cde",
+      "identifier": "p21",
+      "label": 4.62,
+      "properties": {
+       "n": 21
+      },
+      "time": "2026-04-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "a2b7b1e8096e987f831304b33bfee0d28bbd478e5f7794802ea316873ebc8a1f",
+      "geometry": {
+       "coordinates": [
+        0.880754309432,
+        41.9091809874
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "0586d7a152aec4470d5582c5a876a9063bd34b8ccd98392b3d4dbcecd40a7cf8",
+      "identifier": "p24",
+      "label": 2.366,
+      "properties": {
+       "n": 24
+      },
+      "time": "2026-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "1490a6b96365848ba9aab04d22145ab6f6d969f55f153e99c5556d5b0c0571f7",
+      "geometry": {
+       "coordinates": [
+        11.9901930105,
+        41.8978873499
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "7bdfdc985b81e6e4de8f17ccce7159cc98d5251fd7cdbb9159b9caf1742ecadd",
+      "identifier": "p25",
+      "label": 3.387,
+      "properties": {
+       "n": 25
+      },
+      "time": "2026-02-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "e7a9e4ab28a231c70a0c668f85b27f7214ec13744302acff6a5cfbe194d50ccb",
+      "geometry": {
+       "coordinates": [
+        21.5154576906,
+        40.994845391
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "06222345928c141c3cda13e6834686a607b66a087bd962c0a5ecffb5d84a17b6",
+      "identifier": "p26",
+      "label": 4.22,
+      "properties": {
+       "n": 26
+      },
+      "time": "2026-03-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "4a025f493710e85fe7af84e56f0260d22c5b5cd35868f0db3d77b22d18453028",
+      "geometry": {
+       "coordinates": [
+        31.5715714014,
+        40.8293116987
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "073b757c969b0b0f2dd4109b5f49700e3f3c960a143876cd484d4d22ccef2740",
+      "identifier": "p27",
+      "label": 5.09,
+      "properties": {
+       "n": 27
+      },
+      "time": "2026-04-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "4544b409146e66857c5e2d3d9e1ccf0d00a700e5cbda6e4ce545f8270fd09bb6",
+      "geometry": {
+       "coordinates": [
+        0.0294126099307,
+        51.7272801805
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "820db81f0e26383dfb279a608a769b80f4b96c84451f3aedf565b76bbd4bd857",
+      "identifier": "p30",
+      "label": 2.546,
+      "properties": {
+       "n": 30
+      },
+      "time": "2026-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "6383bf47b35b666089d8797820d0b63fba46cff1dab3bde1d48ab3e787ed234c",
+      "geometry": {
+       "coordinates": [
+        11.9144203592,
+        50.2975280245
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "5ba950fda4e48af36777a8207d12e01047cf673d70f7139875f2467c66350cba",
+      "identifier": "p31",
+      "label": 3.809,
+      "properties": {
+       "n": 31
+      },
+      "time": "2026-02-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "0b587e5a9f507352f3764bcd5cf4ed307618e17ec9d22a55457b1c3bcf3ca60d",
+      "geometry": {
+       "coordinates": [
+        21.7798711114,
+        51.6447476551
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "b4e1b40a6f56811681946bb923d9902eae80606bb6449080f73fce1db46773af",
+      "identifier": "p32",
+      "label": 4.626,
+      "properties": {
+       "n": 32
+      },
+      "time": "2026-03-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "1bb8ea42d89298a5f958294f70dc730f101ccf38ce0f4058aeae3bb235504b82",
+      "geometry": {
+       "coordinates": [
+        30.4647458393,
+        51.6037611574
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "643a26d94af82e44f24e7b44af1a64fdec8e6b50808de6c29ee93014e43c59f4",
+      "identifier": "p33",
+      "label": 5.726,
+      "properties": {
+       "n": 33
+      },
+      "time": "2026-04-01T00:00:00+00:00"
+     }
+    }
+   ]
+  }
+ },
+ "digest": "0ec1a45a8763f7b6f68b04f4b8ddf09ed2ce538f2e75f042ddd2279a029fe708",
+ "duplicate": {
+  "error": "GeometryError",
+  "message": "geospatial dataset contains duplicate feature IDs"
+ },
+ "envelop": {
+  "l": [
+   0,
+   0,
+   2,
+   2
+  ],
+  "p": [
+   1,
+   0,
+   1,
+   0
+  ]
+ },
+ "findings": [
+  [],
+  []
+ ],
+ "join": {
+  "comparisons": 72,
+  "crs": "EPSG:3857",
+  "digests": {
+   "left": "0ec1a45a8763f7b6f68b04f4b8ddf09ed2ce538f2e75f042ddd2279a029fe708",
+   "right": "c767421ba03b8b005a54ecb674554b3e314f59fe331e0dbab33ca7fcaaadbf60"
+  },
+  "features": {
+   "left": 36,
+   "right": 2
+  },
+  "limits": {
+   "comparisons": 100000,
+   "matches": 100000
+  },
+  "matched": 1,
+  "matches": [
+   {
+    "left": "p0",
+    "right": "p0"
+   }
+  ],
+  "predicate": "near/v1",
+  "unmatched": {
+   "left": 35,
+   "right": 1
+  }
+ },
+ "joinlimit": {
+  "error": "GeometryError",
+  "message": "spatial join exceeds the comparison limit; provide a bounded indexed policy"
+ },
+ "parse": {
+  "class": "Dataset",
+  "fields": {
+   "crs": "EPSG:3857",
+   "digest": "b75ec63e23424a500c220ba53be19be412e1b834924828f7b6662d97cddb62f0",
+   "features": [
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "4360958724dc25a3e8bdd3e6ac6b8169175ac75c59d756bc63c8d59ba0f8f610",
+      "geometry": {
+       "coordinates": [
+        [
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          0
+         ],
+         [
+          4,
+          3
+         ],
+         [
+          0,
+          3
+         ],
+         [
+          0,
+          0
+         ]
+        ]
+       ],
+       "type": "Polygon"
+      },
+      "geometry_hash": "50e2ad840c9745ffa54fd9efbc68236a8f20bcef30a2b2212f380072a5d96567",
+      "identifier": "poly",
+      "label": null,
+      "properties": {
+       "area": 12,
+       "label": "a",
+       "tags": [
+        1
+       ]
+      },
+      "time": null
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "a7ea98789cb850cc6c94cb00e3feb6a0e4cda8895c61d96f94521d560d6fe0e4",
+      "geometry": {
+       "coordinates": [
+        [
+         0,
+         0
+        ],
+        [
+         2,
+         0
+        ],
+        [
+         2,
+         2
+        ]
+       ],
+       "type": "LineString"
+      },
+      "geometry_hash": "a835c525aec250532572fc86c2a69f388157fb7adfe8c3b27658cdbdef9a8af0",
+      "identifier": "line",
+      "label": null,
+      "properties": {
+       "label": "b",
+       "time": "2026-01-01T00:00:00Z"
+      },
+      "time": null
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "9f0969229acb64093d74f78e5c64db82f9149d301d0baca04593a31b9b5455fe",
+      "geometry": {
+       "coordinates": [
+        [
+         1,
+         1
+        ],
+        [
+         2,
+         2,
+         5
+        ]
+       ],
+       "type": "MultiPoint"
+      },
+      "geometry_hash": "b69c2101a54e396bf5c9c122a7120597c406eb5e83b075a6c8b4ed591d18f722",
+      "identifier": "multi",
+      "label": null,
+      "properties": {
+       "flag": true,
+       "label": null
+      },
+      "time": null
+     }
+    }
+   ],
+   "source": "memory://"
+  }
+ },
+ "permute": 0.05,
+ "prepare": [
+  [
+   36,
+   9
+  ],
+  {
+   "dtype": "float64",
+   "shape": [
+    3,
+    9
+   ],
+   "values": [
+    [
+     1.27392337464,
+     0.539573427528,
+     1.27392337464,
+     0.539573427528,
+     0.0,
+     0.0,
+     1.27392337464,
+     0.539573427528,
+     2.0
+    ],
+    [
+     10.0330552711,
+     1.6265404784,
+     10.0330552711,
+     1.6265404784,
+     0.0,
+     0.0,
+     10.0330552711,
+     1.6265404784,
+     2.0
+    ],
+    [
+     21.2132715515,
+     1.45899312197,
+     21.2132715515,
+     1.45899312197,
+     0.0,
+     0.0,
+     21.2132715515,
+     1.45899312197,
+     2.0
+    ]
+   ]
+  }
+ ],
+ "profile": {
+  "bounds": [
+   0.0294126099307,
+   0.0671711506109,
+   51.862034632,
+   51.7272801805
+  ],
+  "crs": "EPSG:3857",
+  "digests": {
+   "content": "0ec1a45a8763f7b6f68b04f4b8ddf09ed2ce538f2e75f042ddd2279a029fe708"
+  },
+  "features": 36,
+  "geometries": [
+   "Point"
+  ]
+ },
+ "reproject": {
+  "crs": "EPSG:4326",
+  "dataset_hash": "8432f356a06bb4fe44deaf51665665b565f892ea2f44751eb33d7bfe0f757fe8",
+  "report": {
+   "crs": {
+    "source": "EPSG:3857",
+    "target": "EPSG:4326"
+   },
+   "digests": {
+    "source": "0ec1a45a8763f7b6f68b04f4b8ddf09ed2ce538f2e75f042ddd2279a029fe708",
+    "target": "8432f356a06bb4fe44deaf51665665b565f892ea2f44751eb33d7bfe0f757fe8"
+   },
+   "features": 36,
+   "transformer": "identity/v1"
+  }
+ },
+ "reprojectsame": {
+  "error": "InputError",
+  "message": "target_crs must differ from the source CRS"
+ },
+ "straddle": {
+  "block": 1.0,
+  "blocks": [
+   {
+    "block_count": 9,
+    "feature_id": "l"
+   },
+   {
+    "block_count": 1,
+    "feature_id": "p"
+   }
+  ],
+  "crossing": [
+   "l"
+  ],
+  "features": 2,
+  "spread": 2,
+  "status": "potential_leakage",
+  "truncated": [
+   "l"
+  ]
+ },
+ "tile": {
+  "class": "Partition",
+  "fields": {
+   "block_size": 20.0,
+   "blocks": {
+    "test": [
+     "2:1"
+    ],
+    "train": [
+     "0:0",
+     "0:1",
+     "0:2",
+     "1:0",
+     "1:1",
+     "2:0",
+     "2:2"
+    ],
+    "validation": [
+     "1:2"
+    ]
+   },
+   "test": [
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "ff57df161c3c52009c67703d52b33b697f1e4f2dcac24901c2f3afda18a7cc9a",
+      "geometry": {
+       "coordinates": [
+        40.1680306872,
+        21.6652882953
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "e58259b3a4ca9200896a6821c64f0895affeecdf5f252244a78f0b4a3ac69991",
+      "identifier": "p16",
+      "label": 5.136,
+      "properties": {
+       "n": 16
+      },
+      "time": "2026-05-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "436139985c1e1e03d444e929f47674ed83d129d59b837c8212d0c3b8908de265",
+      "geometry": {
+       "coordinates": [
+        50.478738886,
+        21.7529684616
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "95051f09759bba4d0c62fba3025e89a613d80d012c7909165abba140cc77210f",
+      "identifier": "p17",
+      "label": 6.201,
+      "properties": {
+       "n": 17
+      },
+      "time": "2026-06-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "2fdd4589f6b7c5888ae4dd7a9b7e41a9a1b7523f7a0bde34955f8ff2312e5765",
+      "geometry": {
+       "coordinates": [
+        40.3990308879,
+        31.884226221
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "6a3d25bc50b7a9bb0e2857da900290e7b8478191f35689a0cdf6b70e4c632da1",
+      "identifier": "p22",
+      "label": 5.697,
+      "properties": {
+       "n": 22
+      },
+      "time": "2026-05-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "7d2efa044ae956697251eceba70024873498c54aba981f17eaf121e2b14ee2ac",
+      "geometry": {
+       "coordinates": [
+        50.2109905591,
+        31.2582163031
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "d61191e44a5ae15cd40cbf0bdd4fb3505444ee2411a4ecd304a75ededf366502",
+      "identifier": "p23",
+      "label": 6.652,
+      "properties": {
+       "n": 23
+      },
+      "time": "2026-06-01T00:00:00+00:00"
+     }
+    }
+   ],
+   "train": [
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "ee83f4a5b6a3c5d28afd6b6f908876344231afd5f430ca6defe97f97a490f754",
+      "geometry": {
+       "coordinates": [
+        1.27392337464,
+        0.539573427528
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "e233cf87938f2fbef66847fbeb07fff47a942cf07405ebd68809339b1711c296",
+      "identifier": "p0",
+      "label": 0.218,
+      "properties": {
+       "n": 0
+      },
+      "time": "2026-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "96bc77d1220b4ff13dc04ae373a299bfc052f659d5b6b56054cf5413001505e5",
+      "geometry": {
+       "coordinates": [
+        10.0330552711,
+        1.6265404784
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "846f3fd18e1ce066059bfab1c02b8109b6bfafe54d62350f8a9fdc73472d5253",
+      "identifier": "p1",
+      "label": 1.121,
+      "properties": {
+       "n": 1
+      },
+      "time": "2026-02-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "292cf658bfdd144575f74a918f2fbeb05c7ca50218f5ac50bdf504a8f753c563",
+      "geometry": {
+       "coordinates": [
+        21.2132715515,
+        1.45899312197
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "41f470649fd38ba1bfb1c749783bd4bfd3d7398bedad5186b7cfc5d91776871f",
+      "identifier": "p2",
+      "label": 2.124,
+      "properties": {
+       "n": 2
+      },
+      "time": "2026-03-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "d6ca8b2bff2688bbf14a99392265503db7961c06443777c84eda19a5215fb2c1",
+      "geometry": {
+       "coordinates": [
+        31.8701448476,
+        1.63170710824
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "c40f80506855f8ebc7113004f283786d3ffcef676d971c180419ac95a2df7b41",
+      "identifier": "p3",
+      "label": 3.273,
+      "properties": {
+       "n": 3
+      },
+      "time": "2026-04-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "44fc8fa2f7eeb2f87d389bababb747da7e4737da137a62785638a6dabc7df53e",
+      "geometry": {
+       "coordinates": [
+        41.7148085532,
+        0.0671711506109
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "397e82c1b916f18ea1bed5800b9d7f57a846aa73ff9ac7f9e2056d33a3a06dbe",
+      "identifier": "p4",
+      "label": 4.05,
+      "properties": {
+       "n": 4
+      },
+      "time": "2026-05-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "8bcbec19e87a73be281e29472adf6246b873c72096ce1c96e8450c873f8d7c05",
+      "geometry": {
+       "coordinates": [
+        50.3513112412,
+        1.7263578447
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "23aaee851e6c280d8819e7ecd4e21412c42c5e136ec7f2ada07b93d619a76f36",
+      "identifier": "p5",
+      "label": 5.09,
+      "properties": {
+       "n": 5
+      },
+      "time": "2026-06-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "4b6e6ddc6a66a6acf207f03ffb01aec6aab4cb020e948ae3327b9e7b9dc90e1a",
+      "geometry": {
+       "coordinates": [
+        0.599423781075,
+        10.8453744424
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "e8ce24ff803ea8d5e725827e63f48a0f22cd398ce0913ad8ee432f0c8f56ef72",
+      "identifier": "p6",
+      "label": 0.589,
+      "properties": {
+       "n": 6
+      },
+      "time": "2026-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "3f4a3a8f3300f7c996622ef404658035015c12b3439984a27327e3fd6a04954e",
+      "geometry": {
+       "coordinates": [
+        10.248566553,
+        11.3412488294
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "00377ce50dc13a28390454b61acaca53193165ba3975029ec5c1f2cd215b4568",
+      "identifier": "p7",
+      "label": 1.627,
+      "properties": {
+       "n": 7
+      },
+      "time": "2026-02-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "1624d54f64bab742862b157fa218c644acaa815edadf030858d56a62161118c1",
+      "geometry": {
+       "coordinates": [
+        21.230770223,
+        10.7673551085
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "a2a5f2f7f89276885e4accb98754890f245c72f088a43bf3b265c7abbb6391cd",
+      "identifier": "p8",
+      "label": 2.587,
+      "properties": {
+       "n": 8
+      },
+      "time": "2026-03-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "d3bee3270e349a5252ab171b5a2fe20fc4a560e7840cb0d9d9b06a749d5dfc7c",
+      "geometry": {
+       "coordinates": [
+        31.9616706776,
+        11.371083969
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "13420234fc30669e13e2d1ff81f69b4964d884cacca9e7d0a7380e8d1a8fa7da",
+      "identifier": "p9",
+      "label": 3.787,
+      "properties": {
+       "n": 9
+      },
+      "time": "2026-04-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "b68e648d67235698c49ad99740436cccc989555114b5d1b52ff7fac8a76c677e",
+      "geometry": {
+       "coordinates": [
+        41.3768934611,
+        10.777842848
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "c96902da82f36cc84ddde6a0399f5fb9f312b851e7d479620673eca5aa9d3777",
+      "identifier": "p10",
+      "label": 4.661,
+      "properties": {
+       "n": 10
+      },
+      "time": "2026-05-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "3da40a90ee15e641451e91c3de5019827e99cafdeec649d2a257eb73f5dbf843",
+      "geometry": {
+       "coordinates": [
+        51.4429766804,
+        11.050708645
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "2b9a69ecebac733cea1826e89cdb5f9228030332c6591ae7217aa27dbdc72991",
+      "identifier": "p11",
+      "label": 5.732,
+      "properties": {
+       "n": 11
+      },
+      "time": "2026-06-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "28ef1878fd4ed00b7c9185afe9568254b2c18744c8b189c4df27ca3db41e4860",
+      "geometry": {
+       "coordinates": [
+        0.971670717664,
+        21.7789756687
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "5f58173601a728523801154493eb7d96b93de2fe69911f59cc800be157099f51",
+      "identifier": "p12",
+      "label": 1.265,
+      "properties": {
+       "n": 12
+      },
+      "time": "2026-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "2d6247d7687bfc83d084874e132e214003f0f1361aeb5db40aa0b0d86ba63e84",
+      "geometry": {
+       "coordinates": [
+        10.7155903934,
+        21.1430596615
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "402447f961adc4353f9b6e8690d19eb27dfc9b014e0afe5a765d295477a59fc5",
+      "identifier": "p13",
+      "label": 2.28,
+      "properties": {
+       "n": 13
+      },
+      "time": "2026-02-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "63096bd3a417cbbc19df37809373f2b495632f8fddc7bd065a0bbb8df91a024b",
+      "geometry": {
+       "coordinates": [
+        21.1886000604,
+        20.675822451
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "c544ab57e4b09b9b6e6817e6edf431fb8c28e3b2231c0841e72a72da94aa8519",
+      "identifier": "p14",
+      "label": 3.179,
+      "properties": {
+       "n": 14
+      },
+      "time": "2026-03-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "a75668e4b3d8cd9477f7881245f564f043834bb66d3dc17b79ad0a4d01212155",
+      "geometry": {
+       "coordinates": [
+        31.780548704,
+        20.4543151871
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "ca53873613dd109a95e660a33e3a6e988bdbeda933b97649fa864cac025d8ab2",
+      "identifier": "p15",
+      "label": 4.397,
+      "properties": {
+       "n": 15
+      },
+      "time": "2026-04-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "7bf5ec135decaa1e8f0a6cdd6e7d81b9c8ac99ceb05e489f40ae216f3dedf068",
+      "geometry": {
+       "coordinates": [
+        0.672234121091,
+        30.3005589338
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "a51a903e1c4aa8d1b8e01ba2c183d6f92f95aa81761b24a296b28c20960ea4eb",
+      "identifier": "p18",
+      "label": 1.625,
+      "properties": {
+       "n": 18
+      },
+      "time": "2026-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "43bfa4a4acc316dbb69f9b83d2611143497260f7f43225bd829f402ba05816df",
+      "geometry": {
+       "coordinates": [
+        11.5926485406,
+        30.461284418
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "55f4fa3697d787f237cf8e8dfc2abb69d3c5682ae022b29acf3fe5e083aa0083",
+      "identifier": "p19",
+      "label": 2.616,
+      "properties": {
+       "n": 19
+      },
+      "time": "2026-02-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "0d863de330db15678c83aeb026490c38d19e93ccf0baee7213976da1c407b1af",
+      "geometry": {
+       "coordinates": [
+        20.8091036796,
+        30.397026089
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "66b6a4be830718acdb677d87e38b241dddd600573c98fc686043c019124d080b",
+      "identifier": "p20",
+      "label": 3.775,
+      "properties": {
+       "n": 20
+      },
+      "time": "2026-03-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "b15a308f67dadc31a30f4ed50a4b517c1f4f519546e0b1cf9142378aff42a12d",
+      "geometry": {
+       "coordinates": [
+        31.160664772,
+        30.5973922656
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "b66b820076dedac4b4339350561da4db7a7a73c90f47a452104952bc3e2f8cde",
+      "identifier": "p21",
+      "label": 4.62,
+      "properties": {
+       "n": 21
+      },
+      "time": "2026-04-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "a2b7b1e8096e987f831304b33bfee0d28bbd478e5f7794802ea316873ebc8a1f",
+      "geometry": {
+       "coordinates": [
+        0.880754309432,
+        41.9091809874
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "0586d7a152aec4470d5582c5a876a9063bd34b8ccd98392b3d4dbcecd40a7cf8",
+      "identifier": "p24",
+      "label": 2.366,
+      "properties": {
+       "n": 24
+      },
+      "time": "2026-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "1490a6b96365848ba9aab04d22145ab6f6d969f55f153e99c5556d5b0c0571f7",
+      "geometry": {
+       "coordinates": [
+        11.9901930105,
+        41.8978873499
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "7bdfdc985b81e6e4de8f17ccce7159cc98d5251fd7cdbb9159b9caf1742ecadd",
+      "identifier": "p25",
+      "label": 3.387,
+      "properties": {
+       "n": 25
+      },
+      "time": "2026-02-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "171956732ca9c152b8a20d95f1f38afc375a14346502088955bf14500d7db42e",
+      "geometry": {
+       "coordinates": [
+        41.422285756,
+        41.8641193732
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "00a9e52900ed1af03f48c4fe4c2126839350384d80716dc47d8f0bc8ca88fde2",
+      "identifier": "p28",
+      "label": 6.294,
+      "properties": {
+       "n": 28
+      },
+      "time": "2026-05-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "0a42a770aeaeaa0ad879718ffaf2def43608aae16c8a39d470247ba71c4d5adc",
+      "geometry": {
+       "coordinates": [
+        51.4580302342,
+        41.8548478572
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "19d4cb377ab492acb64e6112efeec93c399049e5f09b5073c8ee6ae03ef4ac9e",
+      "identifier": "p29",
+      "label": 7.407,
+      "properties": {
+       "n": 29
+      },
+      "time": "2026-06-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "4544b409146e66857c5e2d3d9e1ccf0d00a700e5cbda6e4ce545f8270fd09bb6",
+      "geometry": {
+       "coordinates": [
+        0.0294126099307,
+        51.7272801805
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "820db81f0e26383dfb279a608a769b80f4b96c84451f3aedf565b76bbd4bd857",
+      "identifier": "p30",
+      "label": 2.546,
+      "properties": {
+       "n": 30
+      },
+      "time": "2026-01-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "6383bf47b35b666089d8797820d0b63fba46cff1dab3bde1d48ab3e787ed234c",
+      "geometry": {
+       "coordinates": [
+        11.9144203592,
+        50.2975280245
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "5ba950fda4e48af36777a8207d12e01047cf673d70f7139875f2467c66350cba",
+      "identifier": "p31",
+      "label": 3.809,
+      "properties": {
+       "n": 31
+      },
+      "time": "2026-02-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "d5dce0e0001709cbf0d476bd9c75464d9c908b68f878d1a87bd22582eca5de61",
+      "geometry": {
+       "coordinates": [
+        40.5322605446,
+        51.0778688152
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "ca111019609d436a01e67083c59903decc500298596ddc53dcd507c8ab040937",
+      "identifier": "p34",
+      "label": 6.694,
+      "properties": {
+       "n": 34
+      },
+      "time": "2026-05-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "cfd529e8738493bbb49b9b1658fd40a3af5d0ca2783556b59db0c8b8a6377d6e",
+      "geometry": {
+       "coordinates": [
+        51.862034632,
+        50.0810214224
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "b231eabbd2e5ac6941d6f2e049c1f62d9c24727026e3cb1c92b5a1385a5566fa",
+      "identifier": "p35",
+      "label": 7.752,
+      "properties": {
+       "n": 35
+      },
+      "time": "2026-06-01T00:00:00+00:00"
+     }
+    }
+   ],
+   "validation": [
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "e7a9e4ab28a231c70a0c668f85b27f7214ec13744302acff6a5cfbe194d50ccb",
+      "geometry": {
+       "coordinates": [
+        21.5154576906,
+        40.994845391
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "06222345928c141c3cda13e6834686a607b66a087bd962c0a5ecffb5d84a17b6",
+      "identifier": "p26",
+      "label": 4.22,
+      "properties": {
+       "n": 26
+      },
+      "time": "2026-03-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "4a025f493710e85fe7af84e56f0260d22c5b5cd35868f0db3d77b22d18453028",
+      "geometry": {
+       "coordinates": [
+        31.5715714014,
+        40.8293116987
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "073b757c969b0b0f2dd4109b5f49700e3f3c960a143876cd484d4d22ccef2740",
+      "identifier": "p27",
+      "label": 5.09,
+      "properties": {
+       "n": 27
+      },
+      "time": "2026-04-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "0b587e5a9f507352f3764bcd5cf4ed307618e17ec9d22a55457b1c3bcf3ca60d",
+      "geometry": {
+       "coordinates": [
+        21.7798711114,
+        51.6447476551
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "b4e1b40a6f56811681946bb923d9902eae80606bb6449080f73fce1db46773af",
+      "identifier": "p32",
+      "label": 4.626,
+      "properties": {
+       "n": 32
+      },
+      "time": "2026-03-01T00:00:00+00:00"
+     }
+    },
+    {
+     "class": "Placemark",
+     "fields": {
+      "digest": "1bb8ea42d89298a5f958294f70dc730f101ccf38ce0f4058aeae3bb235504b82",
+      "geometry": {
+       "coordinates": [
+        30.4647458393,
+        51.6037611574
+       ],
+       "type": "Point"
+      },
+      "geometry_hash": "643a26d94af82e44f24e7b44af1a64fdec8e6b50808de6c29ee93014e43c59f4",
+      "identifier": "p33",
+      "label": 5.726,
+      "properties": {
+       "n": 33
+      },
+      "time": "2026-04-01T00:00:00+00:00"
+     }
+    }
+   ]
+  }
+ },
+ "tiles": {
+  "test": [
+   "2:1"
+  ],
+  "train": [
+   "0:0",
+   "0:1",
+   "0:2",
+   "1:0",
+   "1:1",
+   "2:0",
+   "2:2"
+  ],
+  "validation": [
+   "1:2"
+  ]
+ },
+ "timeline": {
+  "observation_time_max": "2026-06-01T00:00:00+00:00",
+  "observation_time_min": "2026-01-01T00:00:00+00:00",
+  "status": "complete"
+ },
+ "vet": [
+  null,
+  {
+   "error": "GeometryError",
+   "message": "spatial joins require a declared CRS on both datasets"
+  },
+  {
+   "error": "GeometryError",
+   "message": "spatial joins require matching CRS declarations; reproject through an explicit caller-owned policy first"
+  }
+ ]
+}

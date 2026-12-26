@@ -1,0 +1,104 @@
+{
+ "empty": {
+  "Count": 0,
+  "Distinct": 0,
+  "Latest": null,
+  "Least": "NaN",
+  "Mean": "NaN",
+  "Most": "NaN",
+  "Recency": "NaN",
+  "Total": 0.0
+ },
+ "every": [
+  "Count",
+  "Total",
+  "Mean",
+  "Least",
+  "Most",
+  "Latest",
+  "Distinct",
+  "Recency"
+ ],
+ "measure": {
+  "Count": 3,
+  "Distinct": 3,
+  "Latest": 2.5,
+  "Least": 1.0,
+  "Mean": 1.75,
+  "Most": 2.5,
+  "Recency": 1.0,
+  "Total": 3.5
+ },
+ "named": [
+  "Count",
+  "Total",
+  "Mean",
+  "Least",
+  "Most",
+  "Latest",
+  "Distinct",
+  "Recency",
+  {
+   "error": "EventError",
+   "message": "unknown statistic 'bogus'; known: ['count', 'distinct', 'last', 'max', 'mean', 'min', 'recency', 'total']"
+  }
+ ],
+ "numbers": [
+  1.0,
+  2.5
+ ],
+ "parse": [
+  [
+   "buy.amount:total:3h",
+   10800000000000
+  ],
+  [
+   "*:count:1d",
+   86400000000000
+  ],
+  [
+   "buy.amount:mean:1d",
+   86400000000000
+  ],
+  [
+   "login.channel:last:1d",
+   86400000000000
+  ],
+  [
+   "buy.amount:min:1d",
+   86400000000000
+  ],
+  [
+   "buy.amount:max:1d",
+   86400000000000
+  ],
+  [
+   "buy.amount:distinct:1d",
+   86400000000000
+  ],
+  [
+   "buy:recency:1d",
+   86400000000000
+  ],
+  [
+   "a.b.c:count:1h",
+   3600000000000
+  ],
+  {
+   "error": "EventError",
+   "message": "a window is KIND[.FIELD]:STATISTIC:SPAN, got 'bad'"
+  },
+  {
+   "error": "EventError",
+   "message": "a window is KIND[.FIELD]:STATISTIC:SPAN, got 'a.:count:1h'"
+  },
+  {
+   "error": "EventError",
+   "message": "unknown statistic 'nope'; known: ['count', 'distinct', 'last', 'max', 'mean', 'min', 'recency', 'total']"
+  },
+  {
+   "error": "EventError",
+   "message": "a window's span must be positive: 'a:count:0s'"
+  }
+ ]
+}

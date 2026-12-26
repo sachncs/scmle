@@ -1,0 +1,87 @@
+{
+ "attempts": 4,
+ "broken": {
+  "error": "RetryError",
+  "message": "op failed after 2 attempt(s): down"
+ },
+ "brokenserialized": {
+  "error": "RetryError",
+  "message": "op failed after 1 attempt(s): down"
+ },
+ "checkpoint": {
+  "category": "data",
+  "code": "bad",
+  "details": {
+   "code": "bad",
+   "offset": 1,
+   "source_uri": "s3://b/k"
+  },
+  "message": "bad cursor",
+  "source_uri": "s3://b/k"
+ },
+ "flaky": [
+  "ok",
+  3
+ ],
+ "refused": {
+  "error": "ConnectorError",
+  "message": "nope"
+ },
+ "retries": [
+  {
+   "class": "Retries",
+   "fields": {
+    "delay": 0.0,
+    "limit": 2
+   }
+  },
+  {
+   "error": "InputError",
+   "message": "max_retries must be non-negative"
+  },
+  {
+   "error": "InputError",
+   "message": "delay_seconds must be finite and non-negative"
+  }
+ ],
+ "retryerror": {
+  "category": "data",
+  "code": "retry_exhausted",
+  "details": {
+   "attempts": 2,
+   "code": "retry_exhausted",
+   "last_error": "x",
+   "last_error_type": "OSError",
+   "operation": "op",
+   "source_uri": "s3://b/k"
+  },
+  "message": "op failed after 2 attempt(s): x",
+  "source_uri": "s3://b/k"
+ },
+ "scheme": {
+  "category": "data",
+  "code": "unsupported_uri_scheme",
+  "details": {
+   "code": "unsupported_uri_scheme",
+   "scheme": "ftp",
+   "source_uri": "ftp://x",
+   "supported_schemes": [
+    "s3",
+    "gs"
+   ]
+  },
+  "message": "unsupported URI scheme 'ftp'; supported schemes: ('s3', 'gs')",
+  "source_uri": "ftp://x"
+ },
+ "serialize": {
+  "category": "data",
+  "code": "code",
+  "details": {
+   "code": "code",
+   "n": 1,
+   "source_uri": "s3://b/k"
+  },
+  "message": "message",
+  "source_uri": "s3://b/k"
+ }
+}

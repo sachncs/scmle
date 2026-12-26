@@ -1,0 +1,91 @@
+{
+ "ackfromdict": true,
+ "acknowledged": [
+  {
+   "checkpoint": {
+    "sequence": 2,
+    "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+    "watermark": "2026-10-20T10:01:00+00:00"
+   },
+   "consumer": "orders-worker",
+   "events": [
+    "a",
+    "b"
+   ],
+   "schema_version": 2,
+   "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5"
+  }
+ ],
+ "again": {
+  "acknowledged": [
+   "a",
+   "b"
+  ],
+  "consumer": "orders-worker",
+  "receipt": {
+   "accepted": [],
+   "checkpoint": {
+    "sequence": 2,
+    "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+    "watermark": "2026-10-20T10:01:00+00:00"
+   },
+   "duplicates": [],
+   "schema_version": 3,
+   "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5"
+  },
+  "schema_version": 3,
+  "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5"
+ },
+ "broken": {
+  "error": "IncrementalError",
+  "message": "transport acknowledgement failed; retry is required"
+ },
+ "handoff": [],
+ "pending": true,
+ "reclaimed": {
+  "class": "Acknowledgement",
+  "fields": {
+   "checkpoint": {
+    "class": "Checkpoint",
+    "fields": {
+     "sequence": 2,
+     "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+     "watermark": "2026-10-20T10:01:00+00:00"
+    }
+   },
+   "consumer": "orders-worker",
+   "events": [
+    "a",
+    "b"
+   ],
+   "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5"
+  }
+ },
+ "result": {
+  "acknowledged": [
+   "a",
+   "b"
+  ],
+  "consumer": "orders-worker",
+  "receipt": {
+   "accepted": [
+    "a",
+    "b"
+   ],
+   "checkpoint": {
+    "sequence": 2,
+    "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5",
+    "watermark": "2026-10-20T10:01:00+00:00"
+   },
+   "duplicates": [],
+   "schema_version": 3,
+   "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5"
+  },
+  "schema_version": 3,
+  "source": "src_b2a92d1723d8ce54d8e43d1c6187c20d5eb9258cf659a3ffb249976ac7ba7af5"
+ },
+ "written": [
+  "a",
+  "b"
+ ]
+}

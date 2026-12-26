@@ -1,0 +1,140 @@
+{
+ "adapt": {
+  "bytes": 56,
+  "sha256": "fa300217f43923541460085d9e4ed696420f044727c9d4ff9708fd0f8f37262d"
+ },
+ "badcontracts": [
+  {
+   "error": "ConfigError",
+   "message": "a contract needs a name, a schema version and columns"
+  },
+  {
+   "error": "ConfigError",
+   "message": "column 'a': kind must be one of ('int', 'float', 'bool', 'datetime', 'string')"
+  },
+  {
+   "error": "ConfigError",
+   "message": "key columns not in columns: ['b']"
+  },
+  {
+   "error": "ConfigError",
+   "message": "max_age_seconds must be positive"
+  }
+ ],
+ "categorize": {
+  "b": "bool",
+  "f": "float",
+  "i": "int",
+  "o": "string",
+  "s": "string",
+  "t": "datetime"
+ },
+ "child": true,
+ "contract": [
+  "sha256:b6543341f730b7fa1f03c68e9b6190879fe7e6718d772209362974860bd14ef3",
+  [],
+  [
+   "missing column region"
+  ]
+ ],
+ "drifted": [
+  false,
+  false
+ ],
+ "dtypes": {
+  "b": "bool",
+  "f": "float",
+  "i": "int",
+  "o": "string",
+  "s": "string",
+  "t": "datetime"
+ },
+ "fingerprint": [
+  "sha256:54cc4ba95ecc726d18fc936d400cecda9e60a5bf2be77516853d66428a6e66e7",
+  "sha256:54cc4ba95ecc726d18fc936d400cecda9e60a5bf2be77516853d66428a6e66e7"
+ ],
+ "frame": {
+  "columns": [
+   "id",
+   "amount",
+   "region"
+  ],
+  "dtypes": [
+   "int64",
+   "float64",
+   "str"
+  ],
+  "index": [
+   0,
+   1,
+   2
+  ],
+  "rows": [
+   [
+    1,
+    10.5,
+    "north"
+   ],
+   [
+    2,
+    20.0,
+    "south"
+   ],
+   [
+    3,
+    5.25,
+    "north"
+   ]
+  ]
+ },
+ "free": "unknown",
+ "logged": 2,
+ "missing": {
+  "error": "AbsentError",
+  "message": "no object 'missing.csv'"
+ },
+ "parse": [
+  "<time>",
+  "<time>",
+  {
+   "error": "ValueError",
+   "message": "Invalid isoformat string: 'nope'"
+  }
+ ],
+ "record": {
+  "age": 0.0,
+  "conforms": true,
+  "dataset": "orders",
+  "digests": {
+   "schema": "sha256:b6543341f730b7fa1f03c68e9b6190879fe7e6718d772209362974860bd14ef3"
+  },
+  "freshness": "fresh",
+  "identifier": "<snapshot>",
+  "lineage": [],
+  "modified": "<now>",
+  "read": "<now>",
+  "rows": 3,
+  "schema_version": "2",
+  "sha256": "fa300217f43923541460085d9e4ed696420f044727c9d4ff9708fd0f8f37262d",
+  "size": 56,
+  "staleness": 7200,
+  "uri": "file://<tmp>/root/in/orders.csv",
+  "version": "fa300217f43923541460085d9e4ed696420f044727c9d4ff9708fd0f8f37262d"
+ },
+ "stale": [
+  "stale",
+  18000.0
+ ],
+ "trace": [
+  true,
+  true
+ ],
+ "traceunknown": {
+  "error": "SnapshotError",
+  "message": "snapshot snap-unknown was never recorded"
+ },
+ "unreadable": {
+  "error": "SnapshotError",
+  "message": "cannot decode file://<tmp>/root/x.bin: unsupported tabular object format: x.bin"
+ }
+}

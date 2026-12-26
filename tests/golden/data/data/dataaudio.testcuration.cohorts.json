@@ -1,0 +1,79 @@
+{
+ "baddivide": {
+  "error": "InputError",
+  "message": "validation_fraction + test_fraction must be < 1"
+ },
+ "bucket": [
+  "str:a",
+  "int:1",
+  "float:1.5",
+  "bool:True",
+  "unlabeled",
+  "float:nan"
+ ],
+ "consensus": {
+  "g0": "str:a",
+  "g1": "str:a",
+  "g2": "str:a",
+  "g3": "str:a",
+  "g4": "str:a",
+  "g5": "str:a",
+  "g6": "str:a"
+ },
+ "divide": [
+  [
+   "s0",
+   "s1",
+   "s2",
+   "s4",
+   "s5",
+   "s7",
+   "s8",
+   "s9",
+   "s11",
+   "s12",
+   "s14",
+   "s15",
+   "s16",
+   "s18",
+   "s19"
+  ],
+  [
+   "s6",
+   "s13"
+  ],
+  [
+   "s3",
+   "s10",
+   "s17"
+  ]
+ ],
+ "divideplain": [
+  [
+   "s0",
+   "s5",
+   "s6",
+   "s7",
+   "s12",
+   "s13",
+   "s14",
+   "s19"
+  ],
+  [
+   "s1",
+   "s4",
+   "s8",
+   "s11",
+   "s15",
+   "s18"
+  ],
+  [
+   "s2",
+   "s3",
+   "s9",
+   "s10",
+   "s16",
+   "s17"
+  ]
+ ]
+}

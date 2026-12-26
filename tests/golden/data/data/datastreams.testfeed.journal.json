@@ -1,0 +1,388 @@
+{
+ "acknowledgement": {
+  "batch": "<batch>",
+  "checkpoint": {
+   "column": "event_time",
+   "digests": {
+    "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+   },
+   "offset": 2,
+   "source": "<src>",
+   "watermark": "2026-10-20T10:01:00+00:00"
+  },
+  "consumer": "events-consumer",
+  "schema_version": 2,
+  "source": "<src>"
+ },
+ "ackroundtrip": true,
+ "adjoin": {
+  "error": "StreamingError",
+  "message": "batch does not start at the durable checkpoint"
+ },
+ "batch": [
+  0,
+  true,
+  {
+   "column": "event_time",
+   "digests": {
+    "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+   },
+   "offset": 2,
+   "source": "<src>",
+   "watermark": "2026-10-20T10:01:00+00:00"
+  },
+  {
+   "columns": [
+    "event_id",
+    "event_time",
+    "value"
+   ],
+   "dtypes": [
+    "str",
+    "str",
+    "int64"
+   ],
+   "index": [
+    0,
+    1
+   ],
+   "rows": [
+    [
+     "a",
+     "2026-10-20T10:00:00+00:00",
+     1
+    ],
+    [
+     "b",
+     "2026-10-20T10:01:00+00:00",
+     2
+    ]
+   ]
+  }
+ ],
+ "confine": [
+  null,
+  {
+   "error": "StreamingError",
+   "message": "m1"
+  },
+  {
+   "error": "StreamingError",
+   "message": "m2"
+  }
+ ],
+ "durable": {
+  "checkpoint": {
+   "column": "event_time",
+   "digests": {
+    "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+   },
+   "offset": 2,
+   "source": "<src>",
+   "watermark": "2026-10-20T10:01:00+00:00"
+  },
+  "commitments": [
+   {
+    "acknowledgement": {
+     "batch": "<batch>",
+     "checkpoint": {
+      "column": "event_time",
+      "digests": {
+       "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+      },
+      "offset": 2,
+      "source": "<src>",
+      "watermark": "2026-10-20T10:01:00+00:00"
+     },
+     "consumer": "events-consumer",
+     "schema_version": 2,
+     "source": "<src>"
+    },
+    "batch": "<batch>",
+    "receipt": {
+     "batch": "<batch>",
+     "checkpoint": {
+      "column": "event_time",
+      "digests": {
+       "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+      },
+      "offset": 2,
+      "source": "<src>",
+      "watermark": "2026-10-20T10:01:00+00:00"
+     },
+     "receipt": "sink-receipt-1",
+     "source": "<src>"
+    },
+    "schema_version": 2,
+    "source": "<src>"
+   }
+  ],
+  "committed": [
+   "<batch>"
+  ],
+  "schema_version": 3
+ },
+ "first": {
+  "class": "Receipt",
+  "fields": {
+   "accepted": true,
+   "acknowledgement": {
+    "class": "Acknowledgement",
+    "fields": {
+     "batch": "<batch>",
+     "checkpoint": {
+      "class": "Checkpoint",
+      "fields": {
+       "column": "event_time",
+       "digests": {
+        "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+       },
+       "offset": 2,
+       "source": "<src>",
+       "watermark": "2026-10-20T10:01:00+00:00"
+      }
+     },
+     "consumer": "events-consumer",
+     "source": "<src>"
+    }
+   },
+   "batch": "<batch>",
+   "checkpoint": {
+    "class": "Checkpoint",
+    "fields": {
+     "column": "event_time",
+     "digests": {
+      "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+     },
+     "offset": 2,
+     "source": "<src>",
+     "watermark": "2026-10-20T10:01:00+00:00"
+    }
+   },
+   "duplicate": false,
+   "identity": "<src>",
+   "receipt": {
+    "class": "Voucher",
+    "fields": {
+     "batch": "<batch>",
+     "checkpoint": {
+      "class": "Checkpoint",
+      "fields": {
+       "column": "event_time",
+       "digests": {
+        "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+       },
+       "offset": 2,
+       "source": "<src>",
+       "watermark": "2026-10-20T10:01:00+00:00"
+      }
+     },
+     "receipt": "sink-receipt-1",
+     "source": "<src>"
+    }
+   }
+  }
+ },
+ "keys": [
+  "<batch>"
+ ],
+ "reclaim": null,
+ "replay": {
+  "class": "Receipt",
+  "fields": {
+   "accepted": false,
+   "acknowledgement": {
+    "class": "Acknowledgement",
+    "fields": {
+     "batch": "<batch>",
+     "checkpoint": {
+      "class": "Checkpoint",
+      "fields": {
+       "column": "event_time",
+       "digests": {
+        "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+       },
+       "offset": 2,
+       "source": "<src>",
+       "watermark": "2026-10-20T10:01:00+00:00"
+      }
+     },
+     "consumer": "events-consumer",
+     "source": "<src>"
+    }
+   },
+   "batch": "<batch>",
+   "checkpoint": {
+    "class": "Checkpoint",
+    "fields": {
+     "column": "event_time",
+     "digests": {
+      "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+     },
+     "offset": 2,
+     "source": "<src>",
+     "watermark": "2026-10-20T10:01:00+00:00"
+    }
+   },
+   "duplicate": true,
+   "identity": "<src>",
+   "receipt": {
+    "class": "Voucher",
+    "fields": {
+     "batch": "<batch>",
+     "checkpoint": {
+      "class": "Checkpoint",
+      "fields": {
+       "column": "event_time",
+       "digests": {
+        "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+       },
+       "offset": 2,
+       "source": "<src>",
+       "watermark": "2026-10-20T10:01:00+00:00"
+      }
+     },
+     "receipt": "sink-receipt-1",
+     "source": "<src>"
+    }
+   }
+  }
+ },
+ "second": {
+  "class": "Receipt",
+  "fields": {
+   "accepted": false,
+   "acknowledgement": {
+    "class": "Acknowledgement",
+    "fields": {
+     "batch": "<batch>",
+     "checkpoint": {
+      "class": "Checkpoint",
+      "fields": {
+       "column": "event_time",
+       "digests": {
+        "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+       },
+       "offset": 2,
+       "source": "<src>",
+       "watermark": "2026-10-20T10:01:00+00:00"
+      }
+     },
+     "consumer": "events-consumer",
+     "source": "<src>"
+    }
+   },
+   "batch": "<batch>",
+   "checkpoint": {
+    "class": "Checkpoint",
+    "fields": {
+     "column": "event_time",
+     "digests": {
+      "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+     },
+     "offset": 2,
+     "source": "<src>",
+     "watermark": "2026-10-20T10:01:00+00:00"
+    }
+   },
+   "duplicate": true,
+   "identity": "<src>",
+   "receipt": {
+    "class": "Voucher",
+    "fields": {
+     "batch": "<batch>",
+     "checkpoint": {
+      "class": "Checkpoint",
+      "fields": {
+       "column": "event_time",
+       "digests": {
+        "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+       },
+       "offset": 2,
+       "source": "<src>",
+       "watermark": "2026-10-20T10:01:00+00:00"
+      }
+     },
+     "receipt": "sink-receipt-1",
+     "source": "<src>"
+    }
+   }
+  }
+ },
+ "settle": {
+  "error": "InputError",
+  "message": "committed must be sorted and unique"
+ },
+ "state": {
+  "checkpoint": {
+   "column": "event_time",
+   "digests": {
+    "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+   },
+   "offset": 2,
+   "source": "<src>",
+   "watermark": "2026-10-20T10:01:00+00:00"
+  },
+  "commitments": [
+   {
+    "acknowledgement": {
+     "batch": "<batch>",
+     "checkpoint": {
+      "column": "event_time",
+      "digests": {
+       "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+      },
+      "offset": 2,
+      "source": "<src>",
+      "watermark": "2026-10-20T10:01:00+00:00"
+     },
+     "consumer": "events-consumer",
+     "schema_version": 2,
+     "source": "<src>"
+    },
+    "batch": "<batch>",
+    "receipt": {
+     "batch": "<batch>",
+     "checkpoint": {
+      "column": "event_time",
+      "digests": {
+       "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+      },
+      "offset": 2,
+      "source": "<src>",
+      "watermark": "2026-10-20T10:01:00+00:00"
+     },
+     "receipt": "sink-receipt-1",
+     "source": "<src>"
+    },
+    "schema_version": 2,
+    "source": "<src>"
+   }
+  ],
+  "committed": [
+   "<batch>"
+  ],
+  "schema_version": 3
+ },
+ "stateroundtrip": true,
+ "validate": null,
+ "voucher": {
+  "batch": "<batch>",
+  "checkpoint": {
+   "column": "event_time",
+   "digests": {
+    "snapshot": "c36f8a038c2ed5fe55668a43fff93915f9ed09eb802dcd1c5563944ac4f3fada"
+   },
+   "offset": 2,
+   "source": "<src>",
+   "watermark": "2026-10-20T10:01:00+00:00"
+  },
+  "receipt": "sink-receipt-1",
+  "source": "<src>"
+ },
+ "voucherroundtrip": true,
+ "wrongreceipt": {
+  "error": "StreamingError",
+  "message": "sink receipt belongs to another batch"
+ }
+}
