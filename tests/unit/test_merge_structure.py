@@ -14,13 +14,13 @@ from scmle.pipeline import profiler
 
 def test_withhold_keeps_levels_at_the_floor_and_counts_the_rest():
     top = {"common": artifacts.FLOOR, "rare": artifacts.FLOOR - 1, "x": 1}
-    kept, count = profiler.withhold(top)
+    kept, count = profiler.Assay.withhold(top)
     assert kept == {"common": artifacts.FLOOR}
     assert count == 2
 
 
 def test_withhold_counts_nothing_when_every_level_is_frequent():
-    kept, count = profiler.withhold({"a": artifacts.FLOOR + 3})
+    kept, count = profiler.Assay.withhold({"a": artifacts.FLOOR + 3})
     assert kept == {"a": artifacts.FLOOR + 3}
     assert count == 0
 
@@ -46,7 +46,7 @@ def test_a_profile_withholds_rare_levels_of_a_listed_column():
         }
     )
     spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
-    resolved = target.Resolver(spec).resolve(frame["y"])
+    resolved = target.Resolver.choose(spec).resolve(frame["y"])
     manifest = tabular.Snapshot(frame=frame).manifest("y")
     result = profiler.Profiler(spec).profile(frame, manifest, resolved)
     described = result.statistics["cat"]

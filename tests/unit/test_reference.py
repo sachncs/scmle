@@ -10,11 +10,11 @@ from scmle.data import reference
 
 def test_psi_is_zero_for_identical_and_grows_with_shift():
     even = numpy.full(10, 0.1)
-    assert reference.divergence(even, even) == pytest.approx(0.0)
+    assert reference.Reference.divergence(even, even) == pytest.approx(0.0)
     shifted = numpy.array(
         [0.3, 0.2, 0.1, 0.1, 0.1, 0.05, 0.05, 0.05, 0.03, 0.02]
     )
-    assert reference.divergence(even, shifted) > 0.25
+    assert reference.Reference.divergence(even, shifted) > 0.25
 
 
 def test_numeric_reference_detects_a_mean_shift_but_not_resampling():

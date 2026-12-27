@@ -116,7 +116,7 @@ class TestCounted:
 
         monkeypatch.setattr(screen, "vet", record)
         spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
-        resolver = scmle.data.validation.target.Resolver(spec)
+        resolver = scmle.data.validation.target.Resolver.choose(spec)
         task = resolver.resolve(development["y"])
         manifest = tabular.Snapshot(frame=development).manifest("y")
         profiler.Profiler(spec).profile(

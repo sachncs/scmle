@@ -325,7 +325,7 @@ def gate_h3(replicates: int, base: int = 0) -> dict[str, Any]:
         edges[0], edges[-1] = -numpy.inf, numpy.inf
         expected = numpy.histogram(stream.z[:100].ravel(), edges)[0]
         actual = numpy.histogram(stream.z[150:].ravel(), edges)[0]
-        psi = reference.divergence(
+        psi = reference.Reference.divergence(
             expected / expected.sum(), actual / actual.sum()
         )
         psi_flag += int(psi >= scmle.monitoring.monitor.Thresholds().high)

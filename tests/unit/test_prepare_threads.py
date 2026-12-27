@@ -29,7 +29,7 @@ def config(cpu=None):
 
 
 def run(frame, spec):
-    resolved = scmle.data.validation.target.Resolver(spec).resolve(
+    resolved = scmle.data.validation.target.Resolver.choose(spec).resolve(
         frame["y"]
     )
     manifest = tabular.Snapshot(frame=frame).manifest("y")
@@ -48,9 +48,9 @@ def openmp():
 
 
 def test_cap_never_exceeds_the_configured_cpu_or_the_preparation_cap():
-    assert profiler.cap(None) == profiler.THREADS
-    assert profiler.cap(1) == 1
-    assert profiler.cap(64) == min(64, profiler.THREADS)
+    assert profiler.Profiler.cap(None) == profiler.THREADS
+    assert profiler.Profiler.cap(1) == 1
+    assert profiler.Profiler.cap(64) == min(64, profiler.THREADS)
 
 
 def test_profile_runs_under_the_preparation_cap(monkeypatch):

@@ -683,7 +683,7 @@ def dated(
     advance (a due date) is late by this reading and must be given as a lead
     time (days from the cutoff) instead. Only date columns are read, a
     datetime column or text the data reader reads as dates (ISO 8601 of one
-    layout, `scmle.data.validation.dates.iso`): a number that measures
+    layout, `scmle.data.validation.dates.Column.iso`): a number that measures
     something known later (a call's duration) is not a date.
 
     Args:
@@ -713,7 +713,7 @@ def dated(
     for name in names:
         series = frame[name]
         if not pandas.api.types.is_datetime64_any_dtype(series):
-            if not dates.iso(series):
+            if not dates.Column(series).iso():
                 continue
             series = pandas.to_datetime(series)
         zone = series.dt.tz

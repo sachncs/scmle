@@ -48,123 +48,6 @@ SEVERE_IMBALANCE = 10.0
 THREADS = 1
 
 
-def cap(cpu: int | None) -> int:
-    """Returns the math-library threads preparation may use.
-
-    Args:
-        cpu: The run's `resources.cpu`, or None when unset.
-
-    Returns:
-        `THREADS`, lowered to `cpu` when that is smaller.
-    """
-    return THREADS if cpu is None else min(cpu, THREADS)
-
-
-def summarize(
-    target: pandas.Series, task: tasks.Task
-) -> tuple[dict[str, Any], list[str]]:
-    """Summarizes the target distribution and imbalance risk.
-
-    Args:
-        target: The target column.
-        task: Resolved task type.
-
-    Returns:
-        A pair of the summary dict and the risk sentences. For
-        classification the summary holds class counts and the imbalance
-        ratio (largest to smallest class) and the risks include a warning
-        when the ratio reaches `SEVERE_IMBALANCE`. Otherwise the summary
-        holds mean, std and skew, and the risks are empty.
-    """
-    if not task.classification:
-        moments = target.astype(float).agg(["mean", "std", "skew"])
-        stats = {str(k): float(v) for k, v in moments.to_dict().items()}
-        return {"task": task.value, **stats}, []
-    counts = target.value_counts()
-    ratio = float(counts.iloc[0] / counts.iloc[-1])
-    summary = {
-        "task": task.value,
-        "n_classes": len(counts),
-        "class_counts": {str(k): int(v) for k, v in counts.items()},
-        "imbalance_ratio": ratio,
-    }
-    risks = []
-    if ratio >= SEVERE_IMBALANCE:
-        risks.append(f"severe class imbalance (ratio {ratio:.1f}:1)")
-    return summary, risks
-
-
-def withhold(top: Mapping[str, int]) -> tuple[dict[str, int], int]:
-    """Drops from one column's `top` the levels too rare to publish.
-
-    The statistics are written to `dataset_profile.json`. A level shared by
-    fewer than `artifacts.FLOOR` rows (k-anonymity at k = 5) can single out
-    the rows that hold it, such as a name or an identifier, so it is
-    withheld.
-
-    Args:
-        top: The column's listed levels and their row counts.
-
-    Returns:
-        The levels kept and how many were withheld.
-    """
-    kept = {k: n for k, n in top.items() if n >= artifacts.FLOOR}
-    return kept, len(top) - len(kept)
-
-
-def sieve(
-    inspector: inspection.Inspection,
-    frame: pandas.DataFrame,
-    names: list[str],
-    task: tasks.Task,
-    total: int | None,
-    counted: pandas.DataFrame | None = None,
-) -> screen.Screen | None:
-    """Screens the development rows within their allotment (`Price.allot`).
-
-    `screen.vet` takes its limit as `SCREEN_SHARE` of the budget it gets,
-    so it gets the budget whose share is the allotment; a declined report
-    names the run's own budget and the allotment.
-
-    Args:
-        inspector: The profiler, whose `screen` runs at the full share.
-        frame: The development rows.
-        names: Feature columns to screen.
-        task: Resolved task type.
-        total: Rows in the whole dataset, or None when `frame` is all.
-        counted: Every row the split saw, which the duplication test
-            counts (`screen.vet`); None counts `frame`.
-
-    Returns:
-        The screen report, or None when no screen applies
-        (`Inspection.screen`).
-    """
-    spec = inspector.spec
-    limit = pricing.Price.allot(spec, frame, task, total)
-    data = spec.data
-    numeric = pandas.api.types.is_numeric_dtype(frame[data.target])
-    if limit is None or not (task.classification or numeric):
-        return inspector.screen(frame, names, task, counted)
-    report = screen.vet(
-        frame,
-        data.target,
-        "classification" if task.classification else "regression",
-        names,
-        spec.validation.seed,
-        data.group,
-        data.time,
-        time_budget_seconds=limit / screen.SCREEN_SHARE,
-        cutoff=data.cutoff,
-        known=data.known,
-        counted=counted,
-    )
-    if not report.rationale.startswith("work limit"):
-        return report
-    rationale = f"work limit of {limit:.1f} s, what the minimum run of a "
-    rationale += f"{spec.resources.budget:g} s time budget leaves the screen"
-    return dataclasses.replace(report, rationale=rationale)
-
-
 class Assay(inspection.Inspection):
     """The per-column findings of a profile, beyond `Inspection`'s checks.
 
@@ -176,6 +59,58 @@ class Assay(inspection.Inspection):
     """
 
     spec: tasks.Config
+
+    @staticmethod
+    def summarize(
+        target: pandas.Series, task: tasks.Task
+    ) -> tuple[dict[str, Any], list[str]]:
+        """Summarizes the target distribution and imbalance risk.
+
+        Args:
+            target: The target column.
+            task: Resolved task type.
+
+        Returns:
+            A pair of the summary dict and the risk sentences. For
+            classification the summary holds class counts and the imbalance
+            ratio (largest to smallest class) and the risks include a warning
+            when the ratio reaches `SEVERE_IMBALANCE`. Otherwise the summary
+            holds mean, std and skew, and the risks are empty.
+        """
+        if not task.classification:
+            moments = target.astype(float).agg(["mean", "std", "skew"])
+            stats = {str(k): float(v) for k, v in moments.to_dict().items()}
+            return {"task": task.value, **stats}, []
+        counts = target.value_counts()
+        ratio = float(counts.iloc[0] / counts.iloc[-1])
+        summary = {
+            "task": task.value,
+            "n_classes": len(counts),
+            "class_counts": {str(k): int(v) for k, v in counts.items()},
+            "imbalance_ratio": ratio,
+        }
+        risks = []
+        if ratio >= SEVERE_IMBALANCE:
+            risks.append(f"severe class imbalance (ratio {ratio:.1f}:1)")
+        return summary, risks
+
+    @staticmethod
+    def withhold(top: Mapping[str, int]) -> tuple[dict[str, int], int]:
+        """Drops from one column's `top` the levels too rare to publish.
+
+        The statistics are written to `dataset_profile.json`. A level shared by
+        fewer than `artifacts.FLOOR` rows (k-anonymity at k = 5) can single out
+        the rows that hold it, such as a name or an identifier, so it is
+        withheld.
+
+        Args:
+            top: The column's listed levels and their row counts.
+
+        Returns:
+            The levels kept and how many were withheld.
+        """
+        kept = {k: n for k, n in top.items() if n >= artifacts.FLOOR}
+        return kept, len(top) - len(kept)
 
     def constrain(self, numeric: list[str]) -> dict[str, int]:
         """Validates the monotonic constraints against the numeric features.
@@ -230,12 +165,12 @@ class Assay(inspection.Inspection):
         for described in statistics.values():
             if described.get("top") is None:
                 continue
-            kept, count = withhold(described["top"])
+            kept, count = self.withhold(described["top"])
             described["top"] = kept
             if count > 0:
                 described["withheld"] = count
         target = frame[self.spec.data.target]
-        kinds = {kind.name: kind for kind in columns.KINDS}
+        kinds = {kind.name: kind for kind in columns.Family.kinds}
         for family in ("numeric", "categorical"):
             kind = kinds[family]
             for name in features[family]:
@@ -302,6 +237,98 @@ class Profiler(Assay):
     are here.
     """
 
+    @staticmethod
+    def cap(cpu: int | None) -> int:
+        """Returns the math-library threads preparation may use.
+
+        Args:
+            cpu: The run's `resources.cpu`, or None when unset.
+
+        Returns:
+            `THREADS`, lowered to `cpu` when that is smaller.
+        """
+        return THREADS if cpu is None else min(cpu, THREADS)
+
+    def sieve(
+        self,
+        frame: pandas.DataFrame,
+        names: list[str],
+        task: tasks.Task,
+        total: int | None,
+        counted: pandas.DataFrame | None = None,
+    ) -> screen.Screen | None:
+        """Screens the development rows within their allotment (`Price.allot`).
+
+        `screen.vet` takes its limit as `SCREEN_SHARE` of the budget it gets,
+        so it gets the budget whose share is the allotment; a declined report
+        names the run's own budget and the allotment.
+
+        Args:
+            frame: The development rows.
+            names: Feature columns to screen.
+            task: Resolved task type.
+            total: Rows in the whole dataset, or None when `frame` is all.
+            counted: Every row the split saw, which the duplication test
+                counts (`screen.vet`); None counts `frame`.
+
+        Returns:
+            The screen report, or None when no screen applies
+            (`Inspection.screen`).
+        """
+        spec = self.spec
+        limit = pricing.Price.allot(spec, frame, task, total)
+        data = spec.data
+        numeric = pandas.api.types.is_numeric_dtype(frame[data.target])
+        if limit is None or not (task.classification or numeric):
+            return self.screen(frame, names, task, counted)
+        report = screen.vet(
+            frame,
+            data.target,
+            "classification" if task.classification else "regression",
+            names,
+            spec.validation.seed,
+            data.group,
+            data.time,
+            time_budget_seconds=limit / screen.SCREEN_SHARE,
+            cutoff=data.cutoff,
+            known=data.known,
+            counted=counted,
+        )
+        if not report.rationale.startswith("work limit"):
+            return report
+        rationale = f"work limit of {limit:.1f} s, what the minimum run of a "
+        rationale += (
+            f"{spec.resources.budget:g} s time budget leaves the screen"
+        )
+        return dataclasses.replace(report, rationale=rationale)
+
+    @staticmethod
+    def extend(
+        plan: scmle.contracts.data.Blueprint,
+        derived: tuple[tasks.Node, ...],
+        stamps: tuple[str, ...],
+        gaps: Any,
+    ) -> scmle.contracts.data.Blueprint:
+        """Adds the derived calendar features and informative gaps to a plan.
+
+        Args:
+            plan: The drafted feature plan.
+            derived: The calendar and trend features.
+            stamps: The datetime columns they derive from.
+            gaps: The missingness findings.
+
+        Returns:
+            The plan with the derived features as numeric inputs, their source
+            columns as extra inputs, and the informatively missing columns.
+        """
+        return dataclasses.replace(
+            plan,
+            numeric=plan.numeric + tuple(n.name for n in derived),
+            derived=derived,
+            extras=tuple(c for c in stamps if derived) + plan.text,
+            informative=tuple(f.column for f in gaps if f.informative),
+        )
+
     def __init__(self, spec: tasks.Config, texts: tuple[str, ...] = ()) -> None:
         """Initializes the profiler.
 
@@ -349,7 +376,7 @@ class Profiler(Assay):
                 that is not a numeric feature.
         """
         with threadpoolctl.threadpool_limits(
-            limits=cap(self.spec.resources.cpu)
+            limits=self.cap(self.spec.resources.cpu)
         ):
             return self.portray(
                 frame, manifest, task, read_seconds, total_rows, counted
@@ -438,7 +465,7 @@ class Profiler(Assay):
         roles = self.exclude(frame)
         # ISO date text is profiled, screened and expanded as the dates it
         # is, so the screen's `cutoff` reading sees it.
-        frame = columns.temporal(frame)
+        frame = columns.Datetime.temporal(frame)
         statistics, dropped, features, quality = self.inspect(frame, roles)
         usable = features["numeric"] + features["categorical"]
         if not (usable or features["datetime"] or features["text"]):
@@ -452,10 +479,10 @@ class Profiler(Assay):
         quality += notes
         self.describe(frame, statistics, features, task)
         screened = usable + features["datetime"] + features["text"]
-        report = sieve(self, frame, screened, task, total_rows, counted)
+        report = self.sieve(frame, screened, task, total_rows, counted)
         risks, notes = self.expose(report)
         quality += notes
-        target_summary, target_risks = summarize(target, task)
+        target_summary, target_risks = self.summarize(target, task)
         base_plan = self.draft(target, features, statistics, dropped)
         dataset_statistics = fingerprint.imprint(
             frame,
@@ -472,7 +499,7 @@ class Profiler(Assay):
         difficulty = dataset_statistics["ml_difficulty"]
         if difficulty.get("skipped"):
             quality.append(f"ml_difficulty skipped: {difficulty['reason']}")
-        feature_plan = extend(base_plan, derived, stamps, gaps)
+        feature_plan = self.extend(base_plan, derived, stamps, gaps)
         return scmle.contracts.data.Portrait(
             manifest=manifest,
             statistics=statistics,
@@ -484,30 +511,3 @@ class Profiler(Assay):
             missingness=tuple(f.encode() for f in gaps),
             leakage={} if report is None else report.encode(),
         )
-
-
-def extend(
-    plan: scmle.contracts.data.Blueprint,
-    derived: tuple[tasks.Node, ...],
-    stamps: tuple[str, ...],
-    gaps: Any,
-) -> scmle.contracts.data.Blueprint:
-    """Adds the derived calendar features and informative gaps to a plan.
-
-    Args:
-        plan: The drafted feature plan.
-        derived: The calendar and trend features.
-        stamps: The datetime columns they derive from.
-        gaps: The missingness findings.
-
-    Returns:
-        The plan with the derived features as numeric inputs, their source
-        columns as extra inputs, and the informatively missing columns.
-    """
-    return dataclasses.replace(
-        plan,
-        numeric=plan.numeric + tuple(n.name for n in derived),
-        derived=derived,
-        extras=tuple(c for c in stamps if derived) + plan.text,
-        informative=tuple(f.column for f in gaps if f.informative),
-    )

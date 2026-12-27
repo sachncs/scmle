@@ -18,9 +18,70 @@ from sklearn import base
 from scmle.data import transformers
 from scmle.runtime import worker
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 FALLBACK_TERMS = 200
+
+
+class Remote:
+    """Sentence embeddings computed in the PyTorch worker, which caches them.
+
+    Attributes:
+        model: Embedding model identifier.
+        width: Number of embedding dimensions, set by `probe`.
+        encoded: Strings the worker had to encode on the latest call.
+    """
+
+    def __init__(self, model: str) -> None:
+        """Stores the model name.
+
+        Args:
+            model: Embedding model identifier.
+        """
+        self.model = model
+        self.width = 0
+        self.encoded = 0
+
+    def transform(self, strings: list[str]) -> numpy.ndarray:
+        """Embeds unique strings in the worker and maps them back to rows.
+
+        Sets `encoded` to the number of strings the worker had to encode
+        (the rest came from its cache).
+
+        Args:
+            strings: The texts to embed, one per row; duplicates are sent to
+                the worker once.
+
+        Returns:
+            A matrix with one embedding row per input string, in input order.
+        """
+        unique = list(dict.fromkeys(strings))
+        matrix, encoded = worker.Client.shared().request(
+            "embed", (self.model, unique)
+        )
+        self.encoded = int(encoded)
+        position = {text: index for index, text in enumerate(unique)}
+        return numpy.asarray(matrix)[[position[t] for t in strings]]
+
+    def probe(self, strings: list[str]) -> Self:
+        """Embeds a few strings to learn the width and check the model works.
+
+        Args:
+            strings: The probe texts.
+
+        Returns:
+            This encoder, with `width` set.
+        """
+        self.width = int(self.transform(strings).shape[1])
+        return self
+
+    def get_feature_names_out(self) -> numpy.ndarray:
+        """Names of the embedding dimensions.
+
+        Returns:
+            `embedding_<i>` for each embedding dimension.
+        """
+        return numpy.array([f"embedding_{i}" for i in range(self.width)])
 
 
 class Embedder(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information, so its base classes are Any
@@ -30,9 +91,9 @@ class Embedder(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
         model: Embedding model identifier.
         fallback_terms: TF-IDF vocabulary size if embeddings are unavailable.
         mode_: `embedding` or `tfidf` after fitting.
-        width_: Number of output columns.
-        fallback_: The TF-IDF vectorizer when `mode_` is `tfidf`.
-        encoded_: Strings the worker had to encode on the latest call.
+        width_: Number of output columns in `embedding` mode.
+        encoder_: The `Remote` embeddings, or the TF-IDF vectorizer when
+            `mode_` is `tfidf`.
     """
 
     def __init__(
@@ -61,26 +122,15 @@ class Embedder(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
         """
         return [str(v) for v in numpy.asarray(texts, dtype=object).ravel()]
 
-    def request(self, strings: list[str]) -> numpy.ndarray:
-        """Embeds unique strings in the worker and maps them back to rows.
-
-        Sets `encoded_` to the number of strings the worker had to
-        encode (the rest came from its cache).
-
-        Args:
-            strings: The texts to embed, one per row; duplicates are sent to
-                the worker once.
+    @property
+    def encoded_(self) -> int:
+        """Strings the worker had to encode on the latest call.
 
         Returns:
-            A matrix with one embedding row per input string, in input order.
+            The count of the `Remote` encoder; there is none in `tfidf`
+            mode, so reading it then raises `AttributeError`.
         """
-        unique = list(dict.fromkeys(strings))
-        matrix, encoded = worker.Client.shared().request(
-            "embed", (self.model, unique)
-        )
-        self.encoded_ = int(encoded)
-        position = {text: index for index, text in enumerate(unique)}
-        return numpy.asarray(matrix)[[position[t] for t in strings]]
+        return int(self.encoder_.encoded)
 
     def fit(self, texts: Any, target: Any = None) -> Self:  # noqa: ARG002 -- scikit-learn fit signature
         """Checks the model works; otherwise falls back to TF-IDF.
@@ -98,19 +148,22 @@ class Embedder(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
         """
         strings = self.flatten(texts)
         try:
-            self.width_ = int(self.request(strings[:2] or [""]).shape[1])
-            self.mode_ = "embedding"
+            remote = Remote(self.model).probe(strings[:2] or [""])
         except Exception as error:  # noqa: BLE001 -- the embedding worker reports many kinds of failure
-            LOGGER.warning(
+            logger.warning(
                 "embedding model '%s' is unavailable (%s); falling back to "
                 "TF-IDF terms",
                 self.model,
                 error,
             )
             self.mode_ = "tfidf"
-            self.fallback_ = transformers.Vectorizer(
+            self.encoder_ = transformers.Vectorizer(
                 max_terms=self.fallback_terms
             ).fit(strings)
+            return self
+        self.mode_ = "embedding"
+        self.width_ = remote.width
+        self.encoder_ = remote
         return self
 
     def transform(self, texts: Any) -> Any:
@@ -123,10 +176,7 @@ class Embedder(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
             A dense embedding matrix with `width_` columns, or the sparse
             TF-IDF matrix in fallback mode; one row per text.
         """
-        strings = self.flatten(texts)
-        if self.mode_ == "tfidf":
-            return self.fallback_.transform(strings)
-        return self.request(strings)
+        return self.encoder_.transform(self.flatten(texts))
 
     def get_feature_names_out(
         self,
@@ -141,6 +191,4 @@ class Embedder(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
             `embedding_<i>` for each embedding dimension, or the TF-IDF terms
             in fallback mode.
         """
-        if self.mode_ == "tfidf":
-            return self.fallback_.get_feature_names_out()
-        return numpy.array([f"embedding_{i}" for i in range(self.width_)])
+        return self.encoder_.get_feature_names_out()

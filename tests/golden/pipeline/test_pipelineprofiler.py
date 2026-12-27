@@ -63,7 +63,7 @@ class TestForecast:
                     ),
                     "point": pricing.Price.point(rows, width, classes, budget),
                 }
-        out["cap"] = [profiler.cap(1), profiler.cap(4)]
+        out["cap"] = [profiler.Profiler.cap(1), profiler.Profiler.cap(4)]
         golden.check(out)
 
 
@@ -75,17 +75,19 @@ class TestProfiler:
         golden.check(
             {
                 "summarize": {
-                    "binary": profiler.summarize(frame["y"], tasks.Task.BINARY),
-                    "multiclass": profiler.summarize(
+                    "binary": profiler.Assay.summarize(
+                        frame["y"], tasks.Task.BINARY
+                    ),
+                    "multiclass": profiler.Assay.summarize(
                         frame["b"], tasks.Task.MULTICLASS
                     ),
-                    "regression": profiler.summarize(
+                    "regression": profiler.Assay.summarize(
                         frame["d"], tasks.Task.REGRESSION
                     ),
                 },
                 "withhold": [
-                    profiler.withhold({"a": 100, "b": 2, "c": 40}),
-                    profiler.withhold({}),
+                    profiler.Assay.withhold({"a": 100, "b": 2, "c": 40}),
+                    profiler.Assay.withhold({}),
                 ],
                 "allot": [
                     pricing.Price.allot(
@@ -115,7 +117,7 @@ class TestInspection:
     def test_disqualify(self, golden):
         frame = Deferral.table()
         out = {}
-        for kind in columns.KINDS:
+        for kind in columns.Family.kinds:
             for name in ("a", "b", "c", "d"):
                 series = frame[name]
                 stats = {
@@ -126,7 +128,7 @@ class TestInspection:
                     kind, series, stats
                 )
         out["missing"] = inspection.disqualify(
-            columns.KINDS[0],
+            columns.Family.kinds[0],
             frame["a"],
             {"missing_rate": 0.99, "n_unique": 5},
         )

@@ -7,7 +7,8 @@ preprocessing therefore iterate over kinds instead of branching on dtype.
 """
 
 import abc
-import importlib
+import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
@@ -19,12 +20,14 @@ from sklearn import pipeline
 from sklearn import preprocessing
 
 from scmle.contracts import data
-from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data import embedding
 from scmle.data import transformers
 from scmle.data.profiling import purity
 from scmle.data.validation import dates
+from scmle.data.validation import steps
+
+logger = logging.getLogger(__name__)
 
 MISSING_TOKEN = "__missing__"  # nosec B105  # noqa: S105 -- a category placeholder, not a secret
 ID_UNIQUE_RATIO = 0.95
@@ -42,142 +45,43 @@ MIN_PRESENT_ROWS = 20
 OUTLIER_IQR = 1.5
 
 
-def entropy(series: pandas.Series) -> float:
-    """Computes the Shannon entropy of a column's value distribution.
-
-    Args:
-        series: Column values; missing entries are ignored.
-
-    Returns:
-        The entropy in bits, 0.0 when the column has no non-missing values.
-    """
-    proportions = series.dropna().value_counts(normalize=True).to_numpy()
-    if proportions.size == 0:
-        return 0.0
-    return float(-(proportions * numpy.log2(proportions)).sum())
-
-
-def rate(series: pandas.Series) -> float:
-    """Computes the share of values outside Tukey's 1.5 x IQR fences.
-
-    Args:
-        series: Numeric column; missing entries are ignored.
-
-    Returns:
-        The fraction of non-missing values below Q1 - 1.5 x IQR or above
-        Q3 + 1.5 x IQR, in [0, 1]. 0.0 when fewer than four values remain
-        or the interquartile range is zero.
-    """
-    values = series.dropna().to_numpy(dtype=float)
-    if len(values) < MIN_IQR_VALUES:
-        return 0.0
-    q1, q3 = numpy.percentile(values, [25, 75])
-    spread = q3 - q1
-    if spread == 0:
-        return 0.0
-    outside = (values < q1 - OUTLIER_IQR * spread) | (
-        values > q3 + OUTLIER_IQR * spread
-    )
-    return float(outside.mean())
-
-
-def scrub(series: pandas.Series) -> pandas.Series:
-    """Coerces a column to float, mapping unparseable and infinite to NaN.
-
-    Args:
-        series: Column values.
-
-    Returns:
-        A float series with the same index in which unparseable and
-        infinite entries are NaN.
-    """
-    numeric = pandas.to_numeric(series, errors="coerce").astype(float)
-    return numeric.replace([numpy.inf, -numpy.inf], numpy.nan)
-
-
-def floating(values: Any) -> numpy.ndarray:
-    """Coerces a 2-D block to float; unparseable and infinite become NaN.
-
-    Args:
-        values: Array-like block convertible to a DataFrame.
-
-    Returns:
-        A writable float array of the same shape as `values`.
-
-    An all-numeric block is converted in one step; otherwise each column is
-    coerced by `scrub`.
-    """
-    frame = pandas.DataFrame(values)
-    if all(types.is_numeric_dtype(dtype) for dtype in frame.dtypes):
-        array = frame.to_numpy(dtype=float, na_value=numpy.nan, copy=True)
-        array[numpy.isinf(array)] = numpy.nan
-        return array
-    return numpy.array(frame.apply(scrub).to_numpy(), dtype=float, copy=True)
-
-
-def stringify(values: Any) -> numpy.ndarray:
-    """Casts a one-column block to a 1-D array of strings ("" if missing).
-
-    Args:
-        values: Array-like block whose first column is used.
-
-    Returns:
-        A 1-D array of strings, one per row, with missing values as "".
-    """
-    frame = pandas.DataFrame(values)
-    return frame.iloc[:, 0].fillna("").astype(str).to_numpy()
-
-
-def objectify(values: Any) -> numpy.ndarray:
-    """Casts a 2-D block to object dtype with NaN for missing entries.
-
-    Args:
-        values: Array-like block convertible to a DataFrame.
-
-    Returns:
-        An object array of the same shape as `values`, missing entries NaN.
-    """
-    frame = pandas.DataFrame(values).astype(object)
-    return frame.where(frame.notna(), numpy.nan).to_numpy()
-
-
-def temporal(frame: pandas.DataFrame) -> pandas.DataFrame:
-    """Parses the columns of ISO 8601 date text into datetimes.
-
-    Checks that read a datetime dtype (the leakage screen's `cutoff`) then
-    see these columns as the dates the profiler takes them for.
-
-    Args:
-        frame: The data; not modified.
-
-    Returns:
-        `frame` itself when no column is date text, else a copy in which
-        each such column is a datetime column.
-    """
-    names = [
-        name
-        for name in frame.columns
-        if not pandas.api.types.is_datetime64_any_dtype(frame[name])
-        and dates.iso(frame[name])
-    ]
-    if not names:
-        return frame
-    parsed = frame.copy()
-    for name in names:
-        parsed[name] = pandas.to_datetime(
-            parsed[name].astype(object), errors="coerce"
-        )
-    return parsed
-
-
 class Family(abc.ABC):
     """Behaviour shared by a family of columns.
 
+    Every subclass registers one instance in `kinds`, in definition order,
+    so the fallback kind (`Categorical`) is defined last.
+
     Attributes:
         name: Kind name; matches `Blueprint` fields for feature kinds.
+        kinds: One instance of each kind, in the order they are tried.
+        masked: Whether the kind's encoder stores levels by name, so the
+            preprocessing layout masks rare levels in front of it.
     """
 
     name: ClassVar[str]
+    kinds: ClassVar[list["Family"]] = []
+    masked: ClassVar[bool] = False
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Registers an instance of the new kind.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Family.kinds.append(cls())
+
+    @classmethod
+    def categorize(cls, series: pandas.Series) -> "Family":
+        """Returns the first kind that matches `series`.
+
+        Args:
+            series: Column values.
+
+        Returns:
+            The first entry of `kinds` whose `matches` accepts the column.
+        """
+        return next(kind for kind in cls.kinds if kind.matches(series))
 
     @abc.abstractmethod
     def matches(self, series: pandas.Series) -> bool:
@@ -229,6 +133,26 @@ class Family(abc.ABC):
             produces no features.
         """
         return None
+
+    def blocks(
+        self,
+        selected: list[str],
+        options: data.Preprocessing,
+        flagged: list[str],  # noqa: ARG002 -- Family hook; every kind shares this signature
+    ) -> list[tuple[str, list[str], data.Preprocessing]]:
+        """Splits the kind's columns into transformer blocks.
+
+        Args:
+            selected: The kind's feature columns, in plan order.
+            options: Preprocessing switches.
+            flagged: The columns among `selected` whose gaps are
+                informative.
+
+        Returns:
+            One `(name, columns, switches)` triple per block: here a single
+            block named after the kind, built with `options`.
+        """
+        return [(self.name, selected, options)]
 
     def association(
         self,
@@ -319,6 +243,28 @@ class Quantitative(Family):
 
     name = "numeric"
 
+    @staticmethod
+    def floating(values: Any) -> numpy.ndarray:
+        """Coerces a 2-D block to float; unparseable and infinite become NaN.
+
+        Args:
+            values: Array-like block convertible to a DataFrame.
+
+        Returns:
+            A writable float array of the same shape as `values`.
+
+        An all-numeric block is converted in one step; otherwise each column is
+        coerced by `Quantitative.scrub`.
+        """
+        frame = pandas.DataFrame(values)
+        if all(types.is_numeric_dtype(dtype) for dtype in frame.dtypes):
+            array = frame.to_numpy(dtype=float, na_value=numpy.nan, copy=True)
+            array[numpy.isinf(array)] = numpy.nan
+            return array
+        return numpy.array(
+            frame.apply(Quantitative.scrub).to_numpy(), dtype=float, copy=True
+        )
+
     def matches(self, series: pandas.Series) -> bool:
         """True for numeric and boolean dtypes.
 
@@ -345,7 +291,7 @@ class Quantitative(Family):
         """
         stats = super().statistics(series)
         if not pandas.api.types.is_bool_dtype(series):
-            finite = scrub(series)
+            finite = self.scrub(series)
             # Each moment called directly, as `agg` calls it, without the
             # list `agg`'s per-call frame (a third of `inspect` when wide).
             names = ("skew", "mean", "std", "min", "max")
@@ -353,45 +299,75 @@ class Quantitative(Family):
                 numpy.array([getattr(finite, k)() for k in names], float)
             )
             stats |= {k: float(v) for k, v in zip(names, moments, strict=True)}
-            stats["outlier_rate"] = rate(finite)
+            stats["outlier_rate"] = self.rate(finite)
         return stats
 
     @staticmethod
-    def imputer(strategy: str) -> Any:
-        """The imputer for a missing-value strategy.
+    def scrub(series: pandas.Series) -> pandas.Series:
+        """Coerces a column to float, mapping unparseable and infinite to NaN.
 
         Args:
-            strategy: One of `median`, `indicator` (median plus missing
-                indicator columns) or `iterative`.
+            series: Column values.
 
         Returns:
-            An unfitted scikit-learn imputer.
-
-        Raises:
-            ConfigError: For an unknown strategy.
+            A float series with the same index in which unparseable and
+            infinite entries are NaN.
         """
-        if strategy == "median":
-            return impute.SimpleImputer(
-                strategy="median", keep_empty_features=True
-            )
-        if strategy == "indicator":
-            return impute.SimpleImputer(
-                strategy="median", keep_empty_features=True, add_indicator=True
-            )
-        if strategy == "iterative":
-            # Imported for its side effect (it enables the experimental
-            # imputer) and kept lazy so it runs only when the imputer is
-            # requested.
-            importlib.import_module(
-                "sklearn.experimental.enable_iterative_imputer"
-            )
-            return impute.IterativeImputer(
-                max_iter=5,
-                keep_empty_features=True,
-                random_state=0,
-                sample_posterior=False,
-            )
-        raise errors.ConfigError(f"unknown missing-value strategy '{strategy}'")
+        numeric = pandas.to_numeric(series, errors="coerce").astype(float)
+        return numeric.replace([numpy.inf, -numpy.inf], numpy.nan)
+
+    @staticmethod
+    def rate(series: pandas.Series) -> float:
+        """Computes the share of values outside Tukey's 1.5 x IQR fences.
+
+        Args:
+            series: Numeric column; missing entries are ignored.
+
+        Returns:
+            The fraction of non-missing values below Q1 - 1.5 x IQR or above
+            Q3 + 1.5 x IQR, in [0, 1]. 0.0 when fewer than four values remain
+            or the interquartile range is zero.
+        """
+        values = series.dropna().to_numpy(dtype=float)
+        if len(values) < MIN_IQR_VALUES:
+            return 0.0
+        q1, q3 = numpy.percentile(values, [25, 75])
+        spread = q3 - q1
+        if spread == 0:
+            return 0.0
+        outside = (values < q1 - OUTLIER_IQR * spread) | (
+            values > q3 + OUTLIER_IQR * spread
+        )
+        return float(outside.mean())
+
+    def blocks(
+        self,
+        selected: list[str],
+        options: data.Preprocessing,
+        flagged: list[str],
+    ) -> list[tuple[str, list[str], data.Preprocessing]]:
+        """Gives informative-gap columns their own block under `indicator`.
+
+        Args:
+            selected: The numeric feature columns, in plan order.
+            options: Preprocessing switches.
+            flagged: The columns among `selected` whose gaps are
+                informative.
+
+        Returns:
+            Under the `indicator` missing strategy, a `numeric_flagged`
+            block of `flagged` built with `options` and a `numeric` block
+            of the other columns imputed by median; otherwise the single
+            `numeric` block.
+        """
+        if options.missing != "indicator":
+            return super().blocks(selected, options, flagged)
+        rest = [c for c in selected if c not in flagged]
+        median = dataclasses.replace(options, missing="median")
+        return [
+            ("numeric_flagged", flagged, options),
+            (self.name, rest, median),
+        ]
 
     def transformer(self, options: data.Preprocessing) -> pipeline.Pipeline:
         """Casts, imputes, then optionally log-transforms, scales, crosses.
@@ -403,25 +379,27 @@ class Quantitative(Family):
         Returns:
             An unfitted pipeline that casts to float and then applies each
             enabled step in that order. An unknown `options.missing`
-            strategy raises `ConfigError` (from `imputer`) when imputation
-            is enabled.
+            strategy raises `ConfigError` (from `Imputation.choose`) when
+            imputation is enabled.
         """
-        steps: list[tuple[str, Any]] = [
+        layers: list[tuple[str, Any]] = [
             (
                 "cast",
                 preprocessing.FunctionTransformer(
-                    floating, feature_names_out="one-to-one"
+                    self.floating, feature_names_out="one-to-one"
                 ),
             ),
         ]
         if options.impute:
-            steps.append(("impute", self.imputer(options.missing)))
+            layers.append(
+                ("impute", steps.Imputation.choose(options.missing).imputer())
+            )
         if options.skewed:
-            steps.append(("log", transformers.Logarithm()))
+            layers.append(("log", transformers.Logarithm()))
         if options.scale:
-            steps.append(("scale", preprocessing.StandardScaler()))
+            layers.append(("scale", preprocessing.StandardScaler()))
         if options.interactions:
-            steps.append(
+            layers.append(
                 (
                     "interactions",
                     preprocessing.PolynomialFeatures(
@@ -429,7 +407,7 @@ class Quantitative(Family):
                     ),
                 )
             )
-        return pipeline.Pipeline(steps)
+        return pipeline.Pipeline(layers)
 
     def association(
         self, series: pandas.Series, target: pandas.Series, task: tasks.Task
@@ -484,7 +462,36 @@ class Datetime(Family):
         """
         if pandas.api.types.is_datetime64_any_dtype(series):
             return True
-        return dates.iso(series)
+        return dates.Column(series).iso()
+
+    @staticmethod
+    def temporal(frame: pandas.DataFrame) -> pandas.DataFrame:
+        """Parses the columns of ISO 8601 date text into datetimes.
+
+        Checks that read a datetime dtype (the leakage screen's `cutoff`) then
+        see these columns as the dates the profiler takes them for.
+
+        Args:
+            frame: The data; not modified.
+
+        Returns:
+            `frame` itself when no column is date text, else a copy in which
+            each such column is a datetime column.
+        """
+        names = [
+            name
+            for name in frame.columns
+            if not pandas.api.types.is_datetime64_any_dtype(frame[name])
+            and dates.Column(frame[name]).iso()
+        ]
+        if not names:
+            return frame
+        parsed = frame.copy()
+        for name in names:
+            parsed[name] = pandas.to_datetime(
+                parsed[name].astype(object), errors="coerce"
+            )
+        return parsed
 
     def rationale(self, series: pandas.Series) -> str | None:  # noqa: ARG002 -- Family hook; every kind shares this signature
         """Datetimes are kept: the profiler expands them into features.
@@ -502,6 +509,19 @@ class Text(Family):
     """Free text: sentences or descriptions, encoded as TF-IDF terms."""
 
     name = "text"
+
+    @staticmethod
+    def stringify(values: Any) -> numpy.ndarray:
+        """Casts a one-column block to a 1-D array of strings ("" if missing).
+
+        Args:
+            values: Array-like block whose first column is used.
+
+        Returns:
+            A 1-D array of strings, one per row, with missing values as "".
+        """
+        frame = pandas.DataFrame(values)
+        return frame.iloc[:, 0].fillna("").astype(str).to_numpy()
 
     def matches(self, series: pandas.Series) -> bool:
         """Strings with several words per value and mostly unique values.
@@ -563,7 +583,7 @@ class Text(Family):
                 (
                     "text",
                     preprocessing.FunctionTransformer(
-                        stringify, feature_names_out="one-to-one"
+                        self.stringify, feature_names_out="one-to-one"
                     ),
                 ),
                 (
@@ -578,6 +598,20 @@ class Categorical(Family):
     """Everything else: strings, categories, objects."""
 
     name = "categorical"
+    masked = True
+
+    @staticmethod
+    def objectify(values: Any) -> numpy.ndarray:
+        """Casts a 2-D block to object dtype with NaN for missing entries.
+
+        Args:
+            values: Array-like block convertible to a DataFrame.
+
+        Returns:
+            An object array of the same shape as `values`, missing entries NaN.
+        """
+        frame = pandas.DataFrame(values).astype(object)
+        return frame.where(frame.notna(), numpy.nan).to_numpy()
 
     def matches(self, series: pandas.Series) -> bool:  # noqa: ARG002 -- Family hook; every kind shares this signature
         """Fallback kind; matches any column.
@@ -603,8 +637,23 @@ class Categorical(Family):
         stats = super().statistics(series)
         top = series.value_counts().head(5)
         stats["top"] = {str(k): int(v) for k, v in top.items()}
-        stats["entropy_bits"] = entropy(series)
+        stats["entropy_bits"] = self.entropy(series)
         return stats
+
+    @staticmethod
+    def entropy(series: pandas.Series) -> float:
+        """Computes the Shannon entropy of a column's value distribution.
+
+        Args:
+            series: Column values; missing entries are ignored.
+
+        Returns:
+            The entropy in bits, 0.0 when the column has no non-missing values.
+        """
+        proportions = series.dropna().value_counts(normalize=True).to_numpy()
+        if proportions.size == 0:
+            return 0.0
+        return float(-(proportions * numpy.log2(proportions)).sum())
 
     def rationale(self, series: pandas.Series) -> str | None:
         """Near-unique text columns are treated as identifiers.
@@ -654,7 +703,7 @@ class Categorical(Family):
                 (
                     "cast",
                     preprocessing.FunctionTransformer(
-                        objectify, feature_names_out="one-to-one"
+                        self.objectify, feature_names_out="one-to-one"
                     ),
                 ),
                 (
@@ -683,21 +732,10 @@ class Categorical(Family):
             An unfitted pipeline for `target` or `ordinal`, or None for any
             other encoding.
         """
-        if encoding == "target":
-            return self.encode(
-                preprocessing.TargetEncoder(
-                    smooth="auto",
-                    cv=5,
-                    random_state=seed,  # pyright: ignore[reportArgumentType]  # scikit-learn infers this parameter as str from its default
-                )
-            )
-        if encoding == "ordinal":
-            return self.encode(
-                preprocessing.OrdinalEncoder(
-                    handle_unknown="use_encoded_value", unknown_value=-1
-                )
-            )
-        return None
+        found = steps.Encoding.members.get(encoding)
+        if found is None:
+            return None
+        return self.encode(found().encoder(seed))
 
     def association(
         self, series: pandas.Series, target: pandas.Series, task: tasks.Task
@@ -721,23 +759,3 @@ class Categorical(Family):
         if values.nunique() > len(values) / 2:
             return 0.0  # Near-unique keys are trivially pure; see id rule.
         return purity.Purity(labels).determinacy(values)
-
-
-KINDS: tuple[Family, ...] = (
-    Quantitative(),
-    Datetime(),
-    Text(),
-    Categorical(),
-)
-
-
-def categorize(series: pandas.Series) -> Family:
-    """Returns the first kind that matches `series`.
-
-    Args:
-        series: Column values.
-
-    Returns:
-        The first entry of `KINDS` whose `matches` accepts the column.
-    """
-    return next(kind for kind in KINDS if kind.matches(series))

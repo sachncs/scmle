@@ -18,7 +18,9 @@ def make_spec(task="auto", **data_overrides):
 
 def profile(frame, task="auto", **data_overrides):
     spec = make_spec(task, **data_overrides)
-    resolved = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
+    resolved = scmle.data.validation.target.Resolver.choose(spec).resolve(
+        frame["y"]
+    )
     manifest = tabular.Snapshot(frame=frame).manifest("y")
     result = profiler.Profiler(spec).profile(frame, manifest, resolved)
     return resolved, result
@@ -40,9 +42,9 @@ def classification_frame():
 
 
 def resolve(frame, task="auto"):
-    return scmle.data.validation.target.Resolver(make_spec(task)).resolve(
-        frame["y"]
-    )
+    return scmle.data.validation.target.Resolver.choose(
+        make_spec(task)
+    ).resolve(frame["y"])
 
 
 def test_task_resolution(classification_frame):

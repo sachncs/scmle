@@ -67,7 +67,7 @@ resolves the task and `Splitter(spec, task).split` makes the holdout and
 the folds. Every pair of sides (development against test, and each fold's
 training against its validation rows) is checked for a shared value of
 the declared `group_column` (entity), a shared duplicate record (the
-product's own `duplicates.group` over the splitter's feature
+product's own `duplicates.Record.group` over the splitter's feature
 columns; reported only), a shared duplicate record of one declared entity
 (the same duplicate group and the same `group_column` value on both sides;
 `copy`) and a shared value of the declared `time_column`. A column that is
@@ -779,7 +779,7 @@ def hygiene(
         "grouped": bool(data.group),
     }
     try:
-        task = scmle.data.validation.target.Resolver(spec).resolve(
+        task = scmle.data.validation.target.Resolver.choose(spec).resolve(
             rows[data.target]
         )
         splitter = splitters.Splitter(spec, task)
@@ -789,7 +789,7 @@ def hygiene(
         record["refused"] = f"{type(error).__name__}: {error}"[:300]
         return record
     record["strategy"] = manifest.strategy
-    groups = duplicates.group(rows, splitter.select(rows))
+    groups = duplicates.Record(columns=splitter.select(rows)).group(rows)
     copies = groups.astype(object)
     copies[groups == duplicates.NOT_DUPLICATED] = None
     columns = {

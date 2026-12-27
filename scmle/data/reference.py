@@ -6,10 +6,8 @@ access to the training data.
 """
 
 import abc
-from collections.abc import Callable
-from collections.abc import Mapping
 import dataclasses
-import functools
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -22,61 +20,16 @@ from scmle.contracts import data
 from scmle.contracts import records
 from scmle.data.validation import columns
 
+logger = logging.getLogger(__name__)
+
 DECILES = tuple(numpy.linspace(0.1, 0.9, 9))
 MAX_CATEGORIES = 50
 OTHER = "__other__"
 EPSILON = 1e-4
 NOISE_TAIL = 1.5
 
-REFERENCE = records.Migration(renames={"missing_rate": "missing"})
-"""Version-1 keys of one stored reference to the written ones."""
 
-
-def respell(
-    layout: records.Layout, move: Callable[[records.Layout], records.Layout]
-) -> records.Layout:
-    """Moves every stored reference of a profile one version.
-
-    Args:
-        layout: The stored profile; changed in place.
-        move: `REFERENCE.upgrade` or `REFERENCE.downgrade`.
-
-    Returns:
-        The profile with each feature reference and the output reference
-        moved.
-    """
-    if isinstance(layout.get("features"), Mapping):
-        layout["features"] = {
-            name: move(dict(item)) for name, item in layout["features"].items()
-        }
-    if isinstance(layout.get("output"), Mapping):
-        layout["output"] = move(dict(layout["output"]))
-    return layout
-
-
-BASELINE = records.Migration(
-    change=functools.partial(respell, move=REFERENCE.upgrade),
-    revert=functools.partial(respell, move=REFERENCE.downgrade),
-)
-"""Version 3 of the profile: each reference writes `missing`."""
-
-
-def divergence(expected: numpy.ndarray, actual: numpy.ndarray) -> float:
-    """Computes PSI between two discrete distributions.
-
-    Args:
-        expected: Reference proportions.
-        actual: Observed proportions (same bins).
-
-    Returns:
-        The PSI; ~0 for identical distributions, >0.25 is a large shift.
-    """
-    e = numpy.clip(numpy.asarray(expected, dtype=float), EPSILON, None)
-    a = numpy.clip(numpy.asarray(actual, dtype=float), EPSILON, None)
-    return float(numpy.sum((a - e) * numpy.log(a / e)))
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Reference(abc.ABC):
     """Reference distribution of one column or score.
 
@@ -85,11 +38,65 @@ class Reference(abc.ABC):
         rows: Number of non-missing reference observations (drives the
             sampling-noise floor of PSI).
         kind: Discriminator used when persisting.
+        members: Each registered kind to its class.
     """
 
     missing: float
     rows: int = 0
     kind: ClassVar[str]
+    members: ClassVar[dict[str, type["Reference"]]] = {}
+
+    def __init_subclass__(cls) -> None:
+        """Registers a subclass under its kind.
+
+        `dataclasses` rebuilds a slotted class, so the rebuilt class
+        registers too and replaces the first one under the same kind.
+        """
+        if "kind" in vars(cls):
+            Reference.members[cls.kind] = cls
+
+    @staticmethod
+    def divergence(expected: numpy.ndarray, actual: numpy.ndarray) -> float:
+        """Computes PSI between two discrete distributions.
+
+        Args:
+            expected: Reference proportions.
+            actual: Observed proportions (same bins).
+
+        Returns:
+            The PSI; ~0 for identical distributions, >0.25 is a large shift.
+        """
+        e = numpy.clip(numpy.asarray(expected, dtype=float), EPSILON, None)
+        a = numpy.clip(numpy.asarray(actual, dtype=float), EPSILON, None)
+        return float(numpy.sum((a - e) * numpy.log(a / e)))
+
+    @classmethod
+    def decode(cls, record: records.Layout) -> "Reference":
+        """Rebuilds a reference from `encode` output.
+
+        Args:
+            record: A dict produced by `encode`.
+
+        Returns:
+            The reference of the class registered for the record's kind; a
+            kind with no class is read as categorical.
+        """
+        member = Reference.members.get(
+            record["kind"], Reference.members["categorical"]
+        )
+        return member.restore(record)
+
+    @classmethod
+    @abc.abstractmethod
+    def restore(cls, record: records.Layout) -> "Reference":
+        """Builds this kind of reference from its current record.
+
+        Args:
+            record: A dict produced by `encode`, at the current spelling.
+
+        Returns:
+            The reference.
+        """
 
     @abc.abstractmethod
     def proportions(self, values: pandas.Series) -> numpy.ndarray:
@@ -116,7 +123,7 @@ class Reference(abc.ABC):
         """Returns a JSON-serializable mapping.
 
         Returns:
-            A dict that `rebuild` can rebuild this reference from.
+            A dict that `decode` can rebuild this reference from.
         """
 
     def psi(self, values: pandas.Series) -> float:
@@ -128,7 +135,7 @@ class Reference(abc.ABC):
         Returns:
             The population stability index, without the noise floor removed.
         """
-        return divergence(self.expected(), self.proportions(values))
+        return self.divergence(self.expected(), self.proportions(values))
 
     def estimate(self, new_rows: int) -> float:
         """Estimates the PSI level that sampling noise alone produces.
@@ -178,7 +185,7 @@ class Reference(abc.ABC):
         return 0.0
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Deciles(Reference):
     """Decile-binned numeric distribution.
 
@@ -202,7 +209,7 @@ class Deciles(Reference):
             The reference, with the unique decile edges and the share of values
             in each bin.
         """
-        numeric = columns.scrub(values)
+        numeric = columns.Quantitative.scrub(values)
         present = numeric.dropna().to_numpy(dtype=float)
         edges = (
             tuple(numpy.unique(numpy.quantile(present, DECILES)))
@@ -210,9 +217,28 @@ class Deciles(Reference):
             else ()
         )
         missing = float(numeric.isna().mean())
-        reference = cls(missing, len(present), edges, ())
+        reference = cls(missing=missing, rows=len(present), edges=edges)
         fractions = tuple(reference.proportions(numeric))
-        return cls(missing, len(present), edges, fractions)
+        return cls(
+            missing=missing, rows=len(present), edges=edges, fractions=fractions
+        )
+
+    @classmethod
+    def restore(cls, record: records.Layout) -> Self:
+        """Builds a decile reference from its record.
+
+        Args:
+            record: A dict produced by `encode`.
+
+        Returns:
+            The reference.
+        """
+        return cls(
+            missing=record["missing"],
+            rows=record["rows"],
+            edges=tuple(record["edges"]),
+            fractions=tuple(record["fractions"]),
+        )
 
     def proportions(self, values: pandas.Series) -> numpy.ndarray:
         """Bins values by the stored edges.
@@ -252,18 +278,16 @@ class Deciles(Reference):
             A dict with the kind, missing rate (as `missing`), row count,
             edges and fractions.
         """
-        return REFERENCE.upgrade(
-            {
-                "kind": self.kind,
-                "missing_rate": self.missing,
-                "rows": self.rows,
-                "edges": list(self.edges),
-                "fractions": list(self.fractions),
-            }
-        )
+        return {
+            "kind": self.kind,
+            "missing": self.missing,
+            "rows": self.rows,
+            "edges": list(self.edges),
+            "fractions": list(self.fractions),
+        }
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Frequencies(Reference):
     """Category frequency distribution.
 
@@ -303,10 +327,27 @@ class Frequencies(Reference):
         frequencies[OTHER] = max(0.0, 1.0 - sum(frequencies.values()))
         hidden = any(k != v for k, v in stored.items())
         return cls(
-            float(values.isna().mean()),
-            len(present),
-            frequencies,
-            cloak.key if hidden else "",
+            missing=float(values.isna().mean()),
+            rows=len(present),
+            frequencies=frequencies,
+            salt=cloak.key if hidden else "",
+        )
+
+    @classmethod
+    def restore(cls, record: records.Layout) -> Self:
+        """Builds a frequency reference from its record.
+
+        Args:
+            record: A dict produced by `encode`.
+
+        Returns:
+            The reference.
+        """
+        return cls(
+            missing=record["missing"],
+            rows=record["rows"],
+            frequencies=record["frequencies"],
+            salt=str(record.get("salt", "")),
         )
 
     def store(self, value: str) -> str:
@@ -383,50 +424,16 @@ class Frequencies(Reference):
         """
         record = {
             "kind": self.kind,
-            "missing_rate": self.missing,
+            "missing": self.missing,
             "rows": self.rows,
             "frequencies": self.frequencies,
         }
         if self.salt:
             record["salt"] = self.salt
-        return REFERENCE.upgrade(record)
+        return record
 
 
-REFERENCE_KINDS: dict[str, type[Reference]] = {
-    cls.kind: cls for cls in (Deciles, Frequencies)
-}
-
-
-def rebuild(record: dict[str, Any]) -> Reference:
-    """Rebuilds a reference from `encode` output.
-
-    Args:
-        record: A dict produced by `encode`; the version-1 spelling
-            `missing_rate` is read too.
-
-    Returns:
-        A numeric reference if its kind is `numeric`, otherwise a categorical
-        one.
-    """
-    if "missing_rate" in record:
-        record = REFERENCE.upgrade(dict(record))
-    kind = record["kind"]
-    if kind == "numeric":
-        return Deciles(
-            record["missing"],
-            record["rows"],
-            tuple(record["edges"]),
-            tuple(record["fractions"]),
-        )
-    return Frequencies(
-        record["missing"],
-        record["rows"],
-        record["frequencies"],
-        str(record.get("salt", "")),
-    )
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Baseline:
     """Reference distributions of every feature and of the model's output.
 
@@ -435,16 +442,10 @@ class Baseline:
         output: Reference of the model's score / predicted class.
         name: What `output` describes.
         metrics: Held-out metrics at training time.
-        migrations: The profile's version steps, oldest first; version 3
-            writes each reference's missing rate as `missing`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"output_name": "name", "reference_metrics": "metrics"}
-        ),
-        BASELINE,
-    )
+    current: ClassVar[int] = 3
 
     features: dict[str, Reference]
     output: Reference
@@ -486,7 +487,12 @@ class Baseline:
         output_reference = (
             Deciles.fit(output) if numeric_output else Frequencies.fit(output)
         )
-        return cls(references, output_reference, name, metrics)
+        return cls(
+            features=references,
+            output=output_reference,
+            name=name,
+            metrics=metrics,
+        )
 
     def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping.
@@ -496,7 +502,7 @@ class Baseline:
             and the reference metrics, at the current `schema_version`.
         """
         return {
-            records.KEY: records.ORIGIN + len(self.migrations),
+            records.KEY: self.current,
             "features": {k: v.encode() for k, v in self.features.items()},
             "output": self.output.encode(),
             "name": self.name,
@@ -510,20 +516,20 @@ class Baseline:
         The bundle checks the stored file's checksum before this reads it.
 
         Args:
-            record: A dict produced by `encode`; one without a
-                `schema_version` is version 1 and is migrated.
+            record: A dict produced by `encode`.
 
         Returns:
             The profile.
 
         Raises:
-            InputError: If the version is not a positive integer or is newer
-                than this build.
+            InputError: If the version is not the current one.
         """
-        values = records.History(cls.migrations, "baseline").load(record)
+        values = records.Version(cls.current, "baseline").load(record)
         return cls(
-            {k: rebuild(v) for k, v in values["features"].items()},
-            rebuild(values["output"]),
-            values["name"],
-            values["metrics"],
+            features={
+                k: Reference.decode(v) for k, v in values["features"].items()
+            },
+            output=Reference.decode(values["output"]),
+            name=values["name"],
+            metrics=values["metrics"],
         )

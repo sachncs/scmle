@@ -116,7 +116,7 @@ class Labelling(interface.Stage):
                 f"{len(unlabeled)} row(s) without a target were set aside "
                 f"(policy '{spec.data.unlabeled}')"
             )
-        task = scmle.data.validation.target.Resolver(spec).resolve(
+        task = scmle.data.validation.target.Resolver.choose(spec).resolve(
             frame[spec.data.target]
         )
         if (
@@ -166,18 +166,18 @@ class Labelling(interface.Stage):
             task: The resolved task.
         """
         if task is tasks.Task.SURVIVAL:
-            scmle.data.validation.target.check(frame, spec.data.event)
+            scmle.data.validation.target.Labels(frame).events(spec.data.event)
         if task is tasks.Task.UPLIFT:
-            scmle.data.validation.target.check_treatment(
-                frame, spec.data.treatment
+            scmle.data.validation.target.Labels(frame).treatment(
+                spec.data.treatment
             )
         if task in (
             tasks.Task.MULTILABEL,
             tasks.Task.MULTIOUTPUT,
             tasks.Task.FORECAST,
         ):
-            scmle.data.validation.target.check_targets(
-                frame, spec.data.targets, task
+            scmle.data.validation.target.Labels(frame).targets(
+                spec.data.targets, task
             )
 
     def vet(self, spec: tasks.Config, frame: pandas.DataFrame) -> None:

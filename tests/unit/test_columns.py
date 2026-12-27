@@ -22,7 +22,7 @@ def test_kind_detection():
             "t": pandas.to_datetime(["2024-01-01", "2024-01-02"]),
         }
     )
-    kinds = {c: columns.categorize(frame[c]).name for c in frame}
+    kinds = {c: columns.Family.categorize(frame[c]).name for c in frame}
     assert kinds == {
         "n": "numeric",
         "b": "numeric",
@@ -183,7 +183,7 @@ def test_regression_missingness_uses_rank_correlation():
 
 def test_to_finite_maps_text_and_infinities_to_nan():
     values = pandas.Series([1.0, numpy.inf, -numpy.inf, "x", None, "3"])
-    result = columns.scrub(values)
+    result = columns.Quantitative.scrub(values)
     assert result.isna().tolist() == [False, True, True, True, True, False]
     assert result.iloc[5] == 3.0
 
@@ -228,13 +228,13 @@ def sentences(count):
 
 
 def test_free_text_is_its_own_kind_and_short_labels_are_not():
-    assert columns.categorize(sentences(60)).name == "text"
+    assert columns.Family.categorize(sentences(60)).name == "text"
     labels = pandas.Series(["red", "green", "blue"] * 30)
-    assert columns.categorize(labels).name == "categorical"
+    assert columns.Family.categorize(labels).name == "categorical"
     cities = pandas.Series(["New York City", "Los Angeles CA"] * 40)
-    assert columns.categorize(cities).name == "categorical"
+    assert columns.Family.categorize(cities).name == "categorical"
     ids = pandas.Series([f"u{i}" for i in range(60)])
-    assert columns.categorize(ids).name == "categorical"
+    assert columns.Family.categorize(ids).name == "categorical"
 
 
 def test_the_text_transformer_learns_its_vocabulary_per_fit():
@@ -263,7 +263,9 @@ def test_text_statistics_report_words_per_value():
 def reference(values):
     """The per-column `scrub` result `floating` must reproduce."""
     frame = pandas.DataFrame(values)
-    return numpy.array(frame.apply(columns.scrub).to_numpy(), dtype=float)
+    return numpy.array(
+        frame.apply(columns.Quantitative.scrub).to_numpy(), dtype=float
+    )
 
 
 BLOCKS = {
@@ -320,7 +322,7 @@ EXPECTED = {
 @pytest.mark.parametrize("name", sorted(BLOCKS))
 def test_floating_equals_the_per_column_scrub(name):
     block = BLOCKS[name]
-    result = columns.floating(block)
+    result = columns.Quantitative.floating(block)
     assert result.dtype == numpy.float64
     assert result.shape == EXPECTED[name].shape
     assert numpy.array_equal(result, EXPECTED[name], equal_nan=True)
@@ -330,7 +332,7 @@ def test_floating_equals_the_per_column_scrub(name):
 @pytest.mark.parametrize("name", sorted(BLOCKS))
 def test_floating_returns_a_writable_copy(name):
     block = BLOCKS[name]
-    result = columns.floating(block)
+    result = columns.Quantitative.floating(block)
     assert result.flags.writeable
     source = block if isinstance(block, numpy.ndarray) else block.to_numpy()
     assert not numpy.shares_memory(result, source)

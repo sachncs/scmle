@@ -20,16 +20,16 @@ def test_mixed_zones_are_not_one_clock(values):
     # The parser cannot place two offsets on one column of moments, so the
     # column stays categorical instead of being read in some zone.
     series = pandas.Series(values, dtype=object)
-    assert not dates.iso(series)
-    assert columns.categorize(series).name == "categorical"
+    assert not dates.Column(series).iso()
+    assert columns.Family.categorize(series).name == "categorical"
 
 
 def test_one_zone_is_a_date():
     series = pandas.Series(
         ["2012-01-01T10:00+01:00", "2013-05-06T11:30+01:00"], dtype=object
     )
-    assert dates.iso(series)
-    assert columns.categorize(series).name == "datetime"
+    assert dates.Column(series).iso()
+    assert columns.Family.categorize(series).name == "datetime"
 
 
 def test_temporal_reads_only_what_the_datetime_kind_takes():
@@ -40,7 +40,7 @@ def test_temporal_reads_only_what_the_datetime_kind_takes():
             "stamp": pandas.to_datetime(["2012-09-04", "2013-03-08"]),
         }
     )
-    parsed = columns.temporal(frame)
+    parsed = columns.Datetime.temporal(frame)
     assert pandas.api.types.is_datetime64_any_dtype(parsed["when"])
     assert parsed["zones"].tolist() == frame["zones"].tolist()
     assert parsed["stamp"].tolist() == frame["stamp"].tolist()
@@ -54,5 +54,5 @@ def test_no_layout_of_the_pattern_raises():
     zones = ["", "Z", "+01:00", "-0530", "+99"]
     values = [s + t + z for s, t, z in itertools.product(stems, times, zones)]
     for left, right in itertools.combinations(values, 2):
-        verdict = dates.iso(pandas.Series([left, right], dtype=object))
+        verdict = dates.Column(pandas.Series([left, right], dtype=object)).iso()
         assert isinstance(verdict, bool)

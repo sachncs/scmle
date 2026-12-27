@@ -42,7 +42,7 @@ def scored(values, labels):
 
 def moments(series):
     # The list `agg` `Quantitative.statistics` replaced.
-    finite = columns.scrub(series)
+    finite = columns.Quantitative.scrub(series)
     found = finite.agg(["skew", "mean", "std", "min", "max"]).to_dict()
     return {str(k): float(numpy.nan_to_num(v)) for k, v in found.items()}
 

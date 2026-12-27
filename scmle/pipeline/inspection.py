@@ -181,7 +181,7 @@ class Inspection:
             kind = (
                 columns.Text()
                 if name in self.texts
-                else columns.categorize(series)
+                else columns.Family.categorize(series)
             )
             stats = kind.statistics(series)
             statistics[name] = stats

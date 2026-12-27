@@ -80,12 +80,14 @@ def test_the_cost_of_a_scan_grows_with_its_rows():
 def demands(frame):
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=7)
     features = [c for c in frame.columns if c != "y"]
-    real = screen.measure(
-        frame, "y", "classification", cfg, features, None, None
-    )
+    real = screen.Workload(
+        frame=frame, target="y", task="classification", cfg=cfg, names=features
+    ).measure()
     copy = plants.table(frame, "y", 7, continuous=False)
     names = [*features, *plants.DEFECTS]
-    probe = screen.measure(copy, "y", "classification", cfg, names, None, None)
+    probe = screen.Workload(
+        frame=copy, target="y", task="classification", cfg=cfg, names=names
+    ).measure()
     return real, probe
 
 
@@ -168,7 +170,9 @@ def profile_of(frame, budget):
         data=tasks.Dataset(uri="m", target="y"),
         resources=tasks.Resources(budget=budget),
     )
-    resolved = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
+    resolved = scmle.data.validation.target.Resolver.choose(spec).resolve(
+        frame["y"]
+    )
     manifest = tabular.Snapshot(frame=frame).manifest("y")
     return profiler.Profiler(spec).profile(frame, manifest, resolved)
 

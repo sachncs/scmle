@@ -14,7 +14,9 @@ def profile_of(frame, **spec_fields):
     spec = tasks.Config(
         data=tasks.Dataset(uri="<in-memory>", target="y"), **spec_fields
     )
-    task = scmle.data.validation.target.Resolver(spec).resolve(frame["y"])
+    task = scmle.data.validation.target.Resolver.choose(spec).resolve(
+        frame["y"]
+    )
     manifest = scmle.contracts.data.Manifest(
         identifier="d",
         digests={"schema": "s", "data": "h"},

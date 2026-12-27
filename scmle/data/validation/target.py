@@ -1,9 +1,14 @@
 """Target validation: resolving the task from the actual target values."""
 
+import logging
+from typing import ClassVar
+
 import pandas
 
 from scmle.contracts import errors
 from scmle.contracts import tasks
+
+logger = logging.getLogger(__name__)
 
 TEXT_TARGET_MIN_CLASSES = 20
 TEXT_TARGET_MAX_RATIO = 0.5
@@ -11,124 +16,37 @@ AMBIGUOUS_MAX_VALUES = 10
 AMBIGUOUS_MAX_RATIO = 0.05
 MIN_CLASSES = 2
 BINARY_CLASSES = 2
-# Requests checked against the classes of the target; every other request
-# without a resolver of its own names its task by value.
-CLASSIFICATION = frozenset(
-    {"classification", "binary_classification", "multiclass_classification"}
-)
-
-
-def quantitative(target: pandas.Series) -> bool:
-    """Reports whether the target is numeric and not boolean.
-
-    Args:
-        target: The target column.
-
-    Returns:
-        True for a numeric, non-boolean dtype.
-    """
-    return pandas.api.types.is_numeric_dtype(
-        target
-    ) and not pandas.api.types.is_bool_dtype(target)
-
-
 MIN_EVENTS = 10
 MIN_ARM_ROWS = 20
-
-
-def check(frame: pandas.DataFrame, column: str | None) -> None:
-    """Requires a complete 0/1 event column with enough observed events.
-
-    Args:
-        frame: Data containing the event column.
-        column: Name of the event column, or None if not configured.
-
-    Raises:
-        BlockedError: If the column is missing, not 0/1, has gaps, or records
-            fewer than `MIN_EVENTS` events (censoring everything leaves
-            nothing to learn from).
-    """
-    if column is None or column not in frame.columns:
-        raise errors.BlockedError(f"event column '{column}' not found")
-    values = pandas.to_numeric(frame[column], errors="coerce")
-    if values.isna().any() or not set(values.unique()) <= {0, 1}:
-        raise errors.BlockedError(
-            f"event column '{column}' must hold 0 (censored) or 1 (event) in "
-            "every row"
-        )
-    if int(values.sum()) < MIN_EVENTS:
-        raise errors.BlockedError(
-            f"only {int(values.sum())} event(s) observed; survival models "
-            f"need at least {MIN_EVENTS}"
-        )
-
-
-def check_treatment(frame: pandas.DataFrame, column: str | None) -> None:
-    """Requires a complete 0/1 treatment column with both arms present.
-
-    Args:
-        frame: Data containing the treatment column.
-        column: Name of the treatment column, or None if not configured.
-
-    Raises:
-        BlockedError: If the column is missing, not 0/1, has gaps, or one
-            arm is empty or smaller than 20 rows.
-    """
-    if column is None or column not in frame.columns:
-        raise errors.BlockedError(f"treatment column '{column}' not found")
-    values = pandas.to_numeric(frame[column], errors="coerce")
-    if values.isna().any() or not values.isin([0, 1]).all():
-        raise errors.BlockedError(
-            f"treatment column '{column}' must hold 0 (control) or 1 "
-            "(treated) in every row"
-        )
-    if min(int(values.sum()), int((1 - values).sum())) < MIN_ARM_ROWS:
-        raise errors.BlockedError(
-            f"each arm needs at least {MIN_ARM_ROWS} rows"
-        )
-
-
-def check_targets(
-    frame: pandas.DataFrame, columns: list[str], task: tasks.Task
-) -> None:
-    """Requires every target column to exist, be complete and fit the task.
-
-    Args:
-        frame: Data containing the target columns.
-        columns: Names of the target columns.
-        task: Resolved task type; multilabel columns must hold 0/1, all
-            others must be numeric and non-boolean.
-
-    Raises:
-        BlockedError: For a missing column, gaps, labels that are not 0/1
-            (multilabel) or values that are not numeric (multioutput).
-    """
-    for column in columns:
-        if column not in frame.columns:
-            raise errors.BlockedError(f"target column '{column}' not found")
-        values = frame[column]
-        if values.isna().any():
-            raise errors.BlockedError(
-                f"target column '{column}' has missing values"
-            )
-        if task is tasks.Task.MULTILABEL:
-            if not values.isin([0, 1]).all():
-                raise errors.BlockedError(
-                    f"label column '{column}' must hold 0 or 1"
-                )
-        elif not quantitative(values):
-            raise errors.BlockedError(
-                f"target column '{column}' must be numeric"
-            )
 
 
 class Resolver:
     """Resolves the requested task against the actual target values.
 
+    The base class resolves a request with no target check of its own
+    (multilabel, multioutput, forecast, a new task) to the task it names;
+    each subclass checks the target for the requests it lists and registers
+    itself for them.
+
     Attributes:
         request: The task requested in the project specification.
         order: Listed ordinal label order (empty when none is given).
+        requests: The task requests a subclass resolves.
+        members: Each registered request to the subclass resolving it.
     """
+
+    requests: ClassVar[frozenset[str]] = frozenset()
+    members: ClassVar[dict[str, type["Resolver"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Registers a subclass for each request it lists.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        for request in cls.requests:
+            Resolver.members[request] = cls
 
     def __init__(self, spec: tasks.Config) -> None:
         """Initializes the resolver.
@@ -138,6 +56,33 @@ class Resolver:
         """
         self.request = spec.task
         self.order = list(spec.data.order)
+
+    @classmethod
+    def choose(cls, spec: tasks.Config) -> "Resolver":
+        """Builds the resolver registered for the requested task.
+
+        Args:
+            spec: Project specification carrying the task request.
+
+        Returns:
+            An instance of the subclass registered for `spec.task`, or of
+            the base class when the request has no check of its own.
+        """
+        return cls.members.get(spec.task, Resolver)(spec)
+
+    @staticmethod
+    def quantitative(target: pandas.Series) -> bool:
+        """Reports whether the target is numeric and not boolean.
+
+        Args:
+            target: The target column.
+
+        Returns:
+            True for a numeric, non-boolean dtype.
+        """
+        return pandas.api.types.is_numeric_dtype(
+            target
+        ) and not pandas.api.types.is_bool_dtype(target)
 
     def resolve(self, target: pandas.Series) -> tasks.Task:
         """Returns the concrete task type.
@@ -155,28 +100,36 @@ class Resolver:
                 is ambiguous.
         """
         if target.isna().all():
+            logger.debug("refused a target with no non-missing values")
             raise errors.BlockedError(
                 f"target '{target.name}' has no non-missing values"
             )
-        handlers = {
-            "survival": self.resolve_survival,
-            "ordinal": self.resolve_ordinal,
-            "ranking": self.resolve_ranking,
-            "uplift": self.resolve_uplift,
-            "regression": self.resolve_regression,
-            "auto": self.infer,
-        }
-        handler = handlers.get(self.request)
-        if handler is not None:
-            return handler(target)
-        if self.request in CLASSIFICATION:
-            return self.resolve_classification(target)
-        # Every other request names its task by value and has no target
-        # check of its own (multilabel, multioutput, forecast, a new task).
+        task = self.decide(target)
+        logger.debug("resolved task request %s to %s", self.request, task)
+        return task
+
+    def decide(
+        self,
+        target: pandas.Series,  # noqa: ARG002 -- subclasses override with this signature
+    ) -> tasks.Task:
+        """Checks the target for this request and names the task.
+
+        Args:
+            target: The target column, with at least one non-missing value.
+
+        Returns:
+            The task the request names by value.
+        """
         return tasks.Task(self.request)
 
-    def resolve_survival(self, target: pandas.Series) -> tasks.Task:
-        """Validates a survival request: durations must be positive numbers.
+
+class Survival(Resolver):
+    """Resolves a survival request: durations must be positive numbers."""
+
+    requests = frozenset({"survival"})
+
+    def decide(self, target: pandas.Series) -> tasks.Task:
+        """Validates a survival request.
 
         Args:
             target: The duration column.
@@ -188,13 +141,20 @@ class Resolver:
             BlockedError: If the target is not numeric or has a value that
                 is not greater than zero.
         """
-        if not quantitative(target) or (target <= 0).any():
+        if not self.quantitative(target) or (target <= 0).any():
+            logger.debug("refused a survival target")
             raise errors.BlockedError(
                 "survival needs a numeric duration target greater than zero"
             )
         return tasks.Task.SURVIVAL
 
-    def resolve_uplift(self, target: pandas.Series) -> tasks.Task:
+
+class Uplift(Resolver):
+    """Resolves an uplift request: the outcome must be numeric."""
+
+    requests = frozenset({"uplift"})
+
+    def decide(self, target: pandas.Series) -> tasks.Task:
         """The outcome must be numeric (0/1 labels or a quantity).
 
         Args:
@@ -206,11 +166,18 @@ class Resolver:
         Raises:
             BlockedError: If the outcome is not numeric.
         """
-        if not quantitative(target):
+        if not self.quantitative(target):
+            logger.debug("refused an uplift outcome")
             raise errors.BlockedError("uplift needs a numeric outcome")
         return tasks.Task.UPLIFT
 
-    def resolve_ranking(self, target: pandas.Series) -> tasks.Task:
+
+class Ranking(Resolver):
+    """Resolves a ranking request: grades are non-negative whole numbers."""
+
+    requests = frozenset({"ranking"})
+
+    def decide(self, target: pandas.Series) -> tasks.Task:
         """Resolves a ranking target, requiring non-negative whole grades.
 
         Args:
@@ -225,13 +192,20 @@ class Resolver:
         """
         values = pandas.to_numeric(target, errors="coerce")
         if values.isna().any() or (values < 0).any() or (values % 1 != 0).any():
+            logger.debug("refused a ranking relevance target")
             raise errors.BlockedError(
                 "ranking needs a relevance target of non-negative whole "
                 "numbers (0 = not relevant)"
             )
         return tasks.Task.RANKING
 
-    def resolve_ordinal(self, target: pandas.Series) -> tasks.Task:
+
+class Ordinal(Resolver):
+    """Resolves an ordinal request against the listed label order."""
+
+    requests = frozenset({"ordinal"})
+
+    def decide(self, target: pandas.Series) -> tasks.Task:
         """Requires the listed order to match the labels in the data.
 
         Args:
@@ -247,18 +221,26 @@ class Resolver:
         present = set(target.dropna().unique())
         listed = set(self.order)
         if present - listed:
+            logger.debug("refused an ordinal order that omits data labels")
             raise errors.BlockedError(
                 "ordinal_order omits label(s) present in the data: "
                 f"{sorted(map(str, present - listed))}"
             )
         if listed - present:
+            logger.debug("refused an ordinal order listing absent labels")
             raise errors.BlockedError(
                 "ordinal_order lists label(s) with no rows: "
                 f"{sorted(map(str, listed - present))}"
             )
         return tasks.Task.ORDINAL
 
-    def resolve_regression(self, target: pandas.Series) -> tasks.Task:
+
+class Regression(Resolver):
+    """Resolves an explicit regression request."""
+
+    requests = frozenset({"regression"})
+
+    def decide(self, target: pandas.Series) -> tasks.Task:
         """Validates an explicit regression request.
 
         Args:
@@ -270,21 +252,29 @@ class Resolver:
         Raises:
             BlockedError: If the target is not numeric.
         """
-        if not quantitative(target):
+        if not self.quantitative(target):
+            logger.debug("refused a regression target that is not numeric")
             raise errors.BlockedError(
                 "regression requested but the target is not numeric"
             )
         return tasks.Task.REGRESSION
 
-    def resolve_classification(self, target: pandas.Series) -> tasks.Task:
-        """Validates an explicit (possibly generic) classification request.
+
+class Classification(Resolver):
+    """Resolves an explicit (possibly generic) classification request."""
+
+    requests = frozenset(
+        {"classification", "binary_classification", "multiclass_classification"}
+    )
+
+    def decide(self, target: pandas.Series) -> tasks.Task:
+        """Validates the class count against the request.
 
         Args:
             target: The target column.
 
         Returns:
-            `Task.BINARY` for two classes, otherwise
-            `Task.MULTICLASS`.
+            `Task.BINARY` for two classes, otherwise `Task.MULTICLASS`.
 
         Raises:
             BlockedError: If the target has fewer than two classes, a
@@ -293,22 +283,31 @@ class Resolver:
         """
         classes = target.nunique(dropna=True)
         if classes < MIN_CLASSES:
+            logger.debug("refused a classification target of %d", classes)
             raise errors.BlockedError(
                 f"classification needs >=2 classes; target has {classes}"
             )
         binary = classes == BINARY_CLASSES
         if self.request == "binary_classification" and not binary:
+            logger.debug("refused a binary request of %d classes", classes)
             raise errors.BlockedError(
                 f"binary_classification requested but target has {classes} "
                 "classes"
             )
         if self.request == "multiclass_classification" and binary:
+            logger.debug("refused a multiclass request of two classes")
             raise errors.BlockedError(
                 "multiclass_classification requested but target has 2 classes"
             )
         return tasks.Task.BINARY if binary else tasks.Task.MULTICLASS
 
-    def infer(self, target: pandas.Series) -> tasks.Task:
+
+class Auto(Resolver):
+    """Infers the task of an `auto` request from the target values."""
+
+    requests = frozenset({"auto"})
+
+    def decide(self, target: pandas.Series) -> tasks.Task:
         """Infers the task; blocks when the choice is genuinely ambiguous.
 
         Args:
@@ -327,21 +326,23 @@ class Resolver:
         """
         classes = target.nunique(dropna=True)
         if classes < MIN_CLASSES:
+            logger.debug("refused a target of %d distinct values", classes)
             raise errors.BlockedError(
                 f"target '{target.name}' has {classes} distinct value(s); "
                 "there is nothing to learn"
             )
         if (
-            not quantitative(target)
+            not self.quantitative(target)
             and classes > TEXT_TARGET_MIN_CLASSES
             and classes / max(len(target), 1) > TEXT_TARGET_MAX_RATIO
         ):
+            logger.debug("refused an identifier-like target")
             raise errors.BlockedError(
                 f"target '{target.name}' is non-numeric with {classes} "
                 "distinct values: it looks like an identifier or free text, "
                 "not a class label; choose another target"
             )
-        if not quantitative(target):
+        if not self.quantitative(target):
             return (
                 tasks.Task.BINARY
                 if classes == BINARY_CLASSES
@@ -356,9 +357,114 @@ class Resolver:
             and classes <= AMBIGUOUS_MAX_VALUES
             and classes / max(len(target), 1) < AMBIGUOUS_MAX_RATIO
         ):
+            logger.debug("refused an ambiguous small-cardinality target")
             raise errors.BlockedError(
                 f"target '{target.name}' looks like a small-cardinality "
                 f"integer ({classes} values): classification vs regression "
                 "is ambiguous; set task= explicitly"
             )
         return tasks.Task.REGRESSION
+
+
+class Labels:
+    """The label columns of one frame, checked against the task.
+
+    Attributes:
+        frame: The data holding the event, treatment or target columns.
+    """
+
+    def __init__(self, frame: pandas.DataFrame) -> None:
+        """Holds the frame.
+
+        Args:
+            frame: The data holding the label columns.
+        """
+        self.frame = frame
+
+    def events(self, column: str | None) -> None:
+        """Requires a complete 0/1 event column with enough observed events.
+
+        Args:
+            column: Name of the event column, or None if not configured.
+
+        Raises:
+            BlockedError: If the column is missing, not 0/1, has gaps, or
+                records fewer than `MIN_EVENTS` events (censoring everything
+                leaves nothing to learn from).
+        """
+        if column is None or column not in self.frame.columns:
+            logger.debug("refused a missing event column")
+            raise errors.BlockedError(f"event column '{column}' not found")
+        values = pandas.to_numeric(self.frame[column], errors="coerce")
+        if values.isna().any() or not set(values.unique()) <= {0, 1}:
+            logger.debug("refused an event column that is not 0/1")
+            raise errors.BlockedError(
+                f"event column '{column}' must hold 0 (censored) or 1 (event) "
+                "in every row"
+            )
+        if int(values.sum()) < MIN_EVENTS:
+            logger.debug("refused an event column with too few events")
+            raise errors.BlockedError(
+                f"only {int(values.sum())} event(s) observed; survival models "
+                f"need at least {MIN_EVENTS}"
+            )
+
+    def treatment(self, column: str | None) -> None:
+        """Requires a complete 0/1 treatment column with both arms present.
+
+        Args:
+            column: Name of the treatment column, or None if not configured.
+
+        Raises:
+            BlockedError: If the column is missing, not 0/1, has gaps, or one
+                arm is empty or smaller than `MIN_ARM_ROWS` rows.
+        """
+        if column is None or column not in self.frame.columns:
+            logger.debug("refused a missing treatment column")
+            raise errors.BlockedError(f"treatment column '{column}' not found")
+        values = pandas.to_numeric(self.frame[column], errors="coerce")
+        if values.isna().any() or not values.isin([0, 1]).all():
+            logger.debug("refused a treatment column that is not 0/1")
+            raise errors.BlockedError(
+                f"treatment column '{column}' must hold 0 (control) or 1 "
+                "(treated) in every row"
+            )
+        if min(int(values.sum()), int((1 - values).sum())) < MIN_ARM_ROWS:
+            logger.debug("refused a treatment arm under %d rows", MIN_ARM_ROWS)
+            raise errors.BlockedError(
+                f"each arm needs at least {MIN_ARM_ROWS} rows"
+            )
+
+    def targets(self, columns: list[str], task: tasks.Task) -> None:
+        """Requires every target column to exist, be complete and fit the task.
+
+        Args:
+            columns: Names of the target columns.
+            task: Resolved task type; multilabel columns must hold 0/1, all
+                others must be numeric and non-boolean.
+
+        Raises:
+            BlockedError: For a missing column, gaps, labels that are not 0/1
+                (multilabel) or values that are not numeric (multioutput).
+        """
+        for column in columns:
+            if column not in self.frame.columns:
+                logger.debug("refused a missing target column")
+                raise errors.BlockedError(f"target column '{column}' not found")
+            values = self.frame[column]
+            if values.isna().any():
+                logger.debug("refused a target column with gaps")
+                raise errors.BlockedError(
+                    f"target column '{column}' has missing values"
+                )
+            if task is tasks.Task.MULTILABEL:
+                if not values.isin([0, 1]).all():
+                    logger.debug("refused a label column that is not 0/1")
+                    raise errors.BlockedError(
+                        f"label column '{column}' must hold 0 or 1"
+                    )
+            elif not Resolver.quantitative(values):
+                logger.debug("refused a target column that is not numeric")
+                raise errors.BlockedError(
+                    f"target column '{column}' must be numeric"
+                )

@@ -1,5 +1,6 @@
 """Fitted feature transformers (scikit-learn compatible)."""
 
+import logging
 from typing import Any
 from typing import Self
 
@@ -8,6 +9,7 @@ import pandas
 from sklearn import base
 from sklearn.feature_extraction import text
 
+logger = logging.getLogger(__name__)
 DEFAULT_SKEW_THRESHOLD = 1.0
 
 
@@ -45,6 +47,11 @@ class Logarithm(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc
         nonnegative = (frame.min() >= 0).to_numpy()
         self.columns_ = numpy.flatnonzero(nonnegative & (skew > self.threshold))
         self.n_features_in_ = frame.shape[1]
+        logger.debug(
+            "log-transforming %d of %d columns",
+            len(self.columns_),
+            self.n_features_in_,
+        )
         return self
 
     def transform(self, features: Any) -> numpy.ndarray:
@@ -120,6 +127,7 @@ class Vectorizer(base.TransformerMixin, base.BaseEstimator):  # type: ignore[mis
         except ValueError:  # Empty vocabulary: no term occurs twice.
             # handled: documented fallback to unigram vocabulary in fit
             # docstring
+            logger.debug("no term occurs twice; using every unigram")
             self.vectorizer_ = text.TfidfVectorizer(
                 max_features=self.max_terms, strip_accents="unicode"
             ).fit(numpy.asarray(texts, dtype=str))

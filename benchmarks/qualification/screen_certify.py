@@ -200,7 +200,7 @@ def old_rule(
     task = TABLES[kind][2]
     flagged = {}
     for name in names:
-        column = columns.categorize(frame[name])
+        column = columns.Family.categorize(frame[name])
         flagged[name] = (
             column.association(frame[name], target, task) >= OLD_ASSOCIATION
             or column.discriminate(frame[name], target, task) >= OLD_MISSINGNESS

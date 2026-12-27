@@ -20,19 +20,23 @@ def profile_of(frame, task=tasks.Task.BINARY, **data_overrides):
 
 
 def test_entropy_of_known_distributions():
-    assert columns.entropy(pandas.Series(["a", "b"] * 50)) == pytest.approx(1.0)
-    assert columns.entropy(pandas.Series(["a"] * 10)) == pytest.approx(0.0)
-    assert columns.entropy(pandas.Series(list("abcd") * 5)) == pytest.approx(
-        2.0
-    )
-    assert columns.entropy(pandas.Series([], dtype=object)) == 0.0
+    assert columns.Categorical.entropy(
+        pandas.Series(["a", "b"] * 50)
+    ) == pytest.approx(1.0)
+    assert columns.Categorical.entropy(
+        pandas.Series(["a"] * 10)
+    ) == pytest.approx(0.0)
+    assert columns.Categorical.entropy(
+        pandas.Series(list("abcd") * 5)
+    ) == pytest.approx(2.0)
+    assert columns.Categorical.entropy(pandas.Series([], dtype=object)) == 0.0
 
 
 def test_outlier_rate_uses_tukey_fences():
     values = pandas.Series([*range(1, 101), 10_000.0, -10_000.0])
-    assert columns.rate(values) == pytest.approx(2 / 102)
-    assert columns.rate(pandas.Series([5.0] * 20)) == 0.0
-    assert columns.rate(pandas.Series([1.0, 2.0])) == 0.0
+    assert columns.Quantitative.rate(values) == pytest.approx(2 / 102)
+    assert columns.Quantitative.rate(pandas.Series([5.0] * 20)) == 0.0
+    assert columns.Quantitative.rate(pandas.Series([1.0, 2.0])) == 0.0
 
 
 def test_redundant_pairs_detects_near_duplicates_only():
