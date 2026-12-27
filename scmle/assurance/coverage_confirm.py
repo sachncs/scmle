@@ -1,7 +1,7 @@
 """The registered coverage claim, tested on the sealed rows `C`.
 
 A charter whose `uncertainty` block asks for it (format 11,
-`coverage_on_confirmation`) turns the coverage claim into a registered claim
+`confirmatory`) turns the coverage claim into a registered claim
 of the ledger, next to the baseline and causal claims. It is about one served
 interval or set, named before any row is read: the `residual` interval for a
 regression bundle, the pooled prediction set for a classification bundle, at
