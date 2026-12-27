@@ -82,11 +82,11 @@
     },
     "declared_slices": {
      "region": {
-      "descriptive": true,
+      "descriptive": false,
       "flag_gate": {
-       "reason": "stale: the code changed since it was measured",
-       "rows": null,
-       "status": "descriptive"
+       "reason": "false-flag rate and detection met their pre-registered floors",
+       "rows": 30,
+       "status": "gating"
       },
       "flag_margin": 0.05,
       "flagged": [
@@ -101,7 +101,7 @@
         "coverage": 0.45,
         "covered": 18,
         "flag": true,
-        "flag_certified": false,
+        "flag_certified": true,
         "flag_p_value": 4.8639158385e-05,
         "lower": 0.29258835004,
         "mean_size": 1.125,
@@ -167,11 +167,11 @@
     },
     "declared_slices": {
      "region": {
-      "descriptive": true,
+      "descriptive": false,
       "flag_gate": {
-       "reason": "stale: the code changed since it was measured",
-       "rows": null,
-       "status": "descriptive"
+       "reason": "false-flag rate and detection met their pre-registered floors",
+       "rows": 30,
+       "status": "gating"
       },
       "flag_margin": 0.05,
       "flagged": [
@@ -186,7 +186,7 @@
         "coverage": 0.7,
         "covered": 28,
         "flag": true,
-        "flag_certified": false,
+        "flag_certified": true,
         "flag_p_value": 0.0119692178725,
         "lower": 0.534683714746,
         "mean_size": 2.0,
@@ -254,11 +254,11 @@
     },
     "declared_slices": {
      "region": {
-      "descriptive": true,
+      "descriptive": false,
       "flag_gate": {
-       "reason": "stale: the code changed since it was measured",
-       "rows": null,
-       "status": "descriptive"
+       "reason": "false-flag rate and detection met their pre-registered floors",
+       "rows": 30,
+       "status": "gating"
       },
       "flag_margin": 0.05,
       "flagged": [
@@ -273,7 +273,7 @@
         "coverage": 0.4,
         "covered": 16,
         "flag": true,
-        "flag_certified": false,
+        "flag_certified": true,
         "flag_p_value": 0.000651485159159,
         "lower": 0.248649986588,
         "mean_size": 1.0,
@@ -339,11 +339,11 @@
     },
     "declared_slices": {
      "region": {
-      "descriptive": true,
+      "descriptive": false,
       "flag_gate": {
-       "reason": "stale: the code changed since it was measured",
-       "rows": null,
-       "status": "descriptive"
+       "reason": "false-flag rate and detection met their pre-registered floors",
+       "rows": 30,
+       "status": "gating"
       },
       "flag_margin": 0.05,
       "flagged": [
@@ -358,7 +358,7 @@
         "coverage": 0.7,
         "covered": 28,
         "flag": true,
-        "flag_certified": false,
+        "flag_certified": true,
         "flag_p_value": 0.0496520328499,
         "lower": 0.534683714746,
         "mean_size": 2.0,
@@ -387,11 +387,11 @@
  },
  "declare": {
   "region": {
-   "descriptive": true,
+   "descriptive": false,
    "flag_gate": {
-    "reason": "stale: the code changed since it was measured",
-    "rows": null,
-    "status": "descriptive"
+    "reason": "false-flag rate and detection met their pre-registered floors",
+    "rows": 30,
+    "status": "gating"
    },
    "flag_margin": 0.05,
    "flagged": [],
@@ -404,7 +404,7 @@
      "coverage": 0.8,
      "covered": 32,
      "flag": false,
-     "flag_certified": false,
+     "flag_certified": true,
      "flag_p_value": 0.24406673703,
      "lower": 0.643521981321,
      "mean_size": 1.0,
@@ -420,11 +420,11 @@
    "0.8": {
     "declared_slices": {
      "region": {
-      "descriptive": true,
+      "descriptive": false,
       "flag_gate": {
-       "reason": "stale: the code changed since it was measured",
-       "rows": null,
-       "status": "descriptive"
+       "reason": "false-flag rate and detection met their pre-registered floors",
+       "rows": 30,
+       "status": "gating"
       },
       "flag_margin": 0.05,
       "flagged": [],
@@ -437,7 +437,7 @@
         "coverage": 0.875,
         "covered": 35,
         "flag": false,
-        "flag_certified": false,
+        "flag_certified": true,
         "flag_p_value": 0.983957760181,
         "lower": 0.731967082638,
         "mean_size": 2.4,
@@ -465,11 +465,11 @@
    "0.9": {
     "declared_slices": {
      "region": {
-      "descriptive": true,
+      "descriptive": false,
       "flag_gate": {
-       "reason": "stale: the code changed since it was measured",
-       "rows": null,
-       "status": "descriptive"
+       "reason": "false-flag rate and detection met their pre-registered floors",
+       "rows": 30,
+       "status": "gating"
       },
       "flag_margin": 0.05,
       "flagged": [],
@@ -482,7 +482,7 @@
         "coverage": 0.9,
         "covered": 36,
         "flag": false,
-        "flag_certified": false,
+        "flag_certified": true,
         "flag_p_value": 0.869831238353,
         "lower": 0.763362600124,
         "mean_size": 2.7,
@@ -512,11 +512,11 @@
    "0.8": {
     "declared_slices": {
      "region": {
-      "descriptive": true,
+      "descriptive": false,
       "flag_gate": {
-       "reason": "stale: the code changed since it was measured",
-       "rows": null,
-       "status": "descriptive"
+       "reason": "false-flag rate and detection met their pre-registered floors",
+       "rows": 30,
+       "status": "gating"
       },
       "flag_margin": 0.05,
       "flagged": [],
@@ -529,7 +529,7 @@
         "coverage": 0.875,
         "covered": 35,
         "flag": false,
-        "flag_certified": false,
+        "flag_certified": true,
         "flag_p_value": 0.983957760181,
         "lower": 0.731967082638,
         "mean_size": 2.4,
@@ -557,11 +557,11 @@
    "0.9": {
     "declared_slices": {
      "region": {
-      "descriptive": true,
+      "descriptive": false,
       "flag_gate": {
-       "reason": "stale: the code changed since it was measured",
-       "rows": null,
-       "status": "descriptive"
+       "reason": "false-flag rate and detection met their pre-registered floors",
+       "rows": 30,
+       "status": "gating"
       },
       "flag_margin": 0.05,
       "flagged": [],
@@ -574,7 +574,7 @@
         "coverage": 0.9,
         "covered": 36,
         "flag": false,
-        "flag_certified": false,
+        "flag_certified": true,
         "flag_p_value": 0.869831238353,
         "lower": 0.763362600124,
         "mean_size": 2.7,
@@ -604,11 +604,11 @@
    "0.8": {
     "declared_slices": {
      "region": {
-      "descriptive": true,
+      "descriptive": false,
       "flag_gate": {
-       "reason": "stale: the code changed since it was measured",
-       "rows": null,
-       "status": "descriptive"
+       "reason": "false-flag rate and detection met their pre-registered floors",
+       "rows": 30,
+       "status": "gating"
       },
       "flag_margin": 0.05,
       "flagged": [],
@@ -621,7 +621,7 @@
         "coverage": 0.675,
         "covered": 27,
         "flag": false,
-        "flag_certified": false,
+        "flag_certified": true,
         "flag_p_value": 0.226530081011,
         "lower": 0.508705124522,
         "mean_size": 1.6,
@@ -649,11 +649,11 @@
    "0.9": {
     "declared_slices": {
      "region": {
-      "descriptive": true,
+      "descriptive": false,
       "flag_gate": {
-       "reason": "stale: the code changed since it was measured",
-       "rows": null,
-       "status": "descriptive"
+       "reason": "false-flag rate and detection met their pre-registered floors",
+       "rows": 30,
+       "status": "gating"
       },
       "flag_margin": 0.05,
       "flagged": [],
@@ -666,7 +666,7 @@
         "coverage": 0.75,
         "covered": 30,
         "flag": false,
-        "flag_certified": false,
+        "flag_certified": true,
         "flag_p_value": 0.125770320113,
         "lower": 0.588038019849,
         "mean_size": 1.8,

@@ -80,52 +80,52 @@
     },
     "battery_pretrend": {
       "alpha_falsify": 0.01,
-      "code_hash": "ac7bf26b3aa058ed1ccfc6213cf10de50c0f395c81c212c97866a19e4b28d68a",
+      "code_hash": "687d10c5624ff519f4ae3d21585ed13f0e0218b104a2b891720885c053c3f9a4",
       "curve": {
         "0.0": {
           "exact": [
-            0.00704647921734404,
-            0.015085260718575591
+            0.006229650152975567,
+            0.013908654151329244
           ],
-          "hits": 21,
+          "hits": 19,
           "n": 2000,
-          "rate": 0.0105
+          "rate": 0.0095
         },
         "0.05": {
           "exact": [
-            0.03499847873037864,
-            0.06913607724453699
+            0.03331531167952608,
+            0.0668432840812102
           ],
-          "hits": 25,
+          "hits": 24,
           "n": 500,
-          "rate": 0.05
+          "rate": 0.048
         },
         "0.1": {
           "exact": [
-            0.1447355221066049,
-            0.2021880700140795
+            0.14101122093802307,
+            0.19794920945285907
           ],
-          "hits": 86,
+          "hits": 84,
           "n": 500,
-          "rate": 0.172
+          "rate": 0.168
         },
         "0.15": {
           "exact": [
-            0.389022214923116,
-            0.46363069923122
+            0.383117225756499,
+            0.45758867159663613
           ],
-          "hits": 213,
+          "hits": 210,
           "n": 500,
-          "rate": 0.426
+          "rate": 0.42
         },
         "0.2": {
           "exact": [
-            0.6953794337847098,
-            0.7625836109538714
+            0.6809308655694335,
+            0.7491572512333649
           ],
-          "hits": 365,
+          "hits": 358,
           "n": 500,
-          "rate": 0.73
+          "rate": 0.716
         },
         "0.3": {
           "exact": [
@@ -140,15 +140,15 @@
       "delta_min": 0.3,
       "false_alarm": {
         "exact": [
-          0.00704647921734404,
-          0.015085260718575591
+          0.006229650152975567,
+          0.013908654151329244
         ],
-        "hits": 21,
+        "hits": 19,
         "n": 2000,
-        "rate": 0.0105
+        "rate": 0.0095
       },
       "false_alarm_ceiling": 0.0169,
-      "method_hash": "c3165326d734b66a6ba12723e6adfe70dc7148892614b18e249ccb981d109ca4",
+      "method_hash": "4904b37c0cb5fdff01f6f25f2b931665b9ad1de796a420e4c4e91262a4061757",
       "passed": true,
       "seeds": [
         0,
@@ -280,8 +280,8 @@
       }
     },
     "coverage_did": {
-      "code_hash": "27f4e2cf7c06e36dd4e4b21121f916afaaf05f378d89781441bc33417b9dd19c",
-      "method_hash": "d89f5bd4bfc8c2cae3f73377279eec775b83139bc8acf416ad99b65632ebb201",
+      "code_hash": "a3bed61bc2ee84b855386fbf1c8b1dae0ef18ceec42aa85b05d95e289bb296b0",
+      "method_hash": "2e6bfcbb38825b9af117ae3eb44d24b304252c497e0f045b6c494ebee731b1b9",
       "passed": true,
       "seeds": [
         0,
@@ -766,7 +766,7 @@
       }
     },
     "sensitivity_did": {
-      "code_hash": "6cb5fd2ef86588cce008632ce67b4354701bf90f6cf0be08b649de278c3ff4fd",
+      "code_hash": "e09854ac650d857a48ff75fd50f5ace17850f500b3adfe210b5155ceb3efc257",
       "drift_per_period": 0.1,
       "m0_coverage": {
         "exact": [
@@ -787,7 +787,7 @@
         "n": 500,
         "rate": 0.96
       },
-      "method_hash": "1340daf22c64cfdd5f4b8d6b02142c4eccddf6cdf1a85ac93633cf500efe990a",
+      "method_hash": "6cfc1e1f01a9fc48fd33e693c8dd6d56ac26791788bec57f9efd6bfe6c3dcebe",
       "passed": true,
       "replicates": 500,
       "seeds": [

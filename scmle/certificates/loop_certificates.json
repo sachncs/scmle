@@ -25,8 +25,8 @@
         "fixed_rule_rate": 1.0,
         "true_risk": 0.15000000000000002
       },
-      "code_hash": "c4257f4b2dd4d74827829e3bd91ea4bf543c04a3743bfe5b1f7c3e32c645035d",
-      "method_hash": "e334b7adffb8fb61a94f66c6b0bf9183679bbb0f861b8da9ba8c2081fe636c16",
+      "code_hash": "b6cbe868d41355ff2be3660641243cf0b0d1adedf0c3e7243a52bfd3770c4d95",
+      "method_hash": "e6e130d5f8e71f8bec4751429f6e78f18f4eac7a5886e64cc2eee8ffb411ab9b",
       "passed": true,
       "replicates": 2000,
       "seeds": [
@@ -60,7 +60,7 @@
           "within_d_max_lower": 0.9985032551048117
         }
       },
-      "code_hash": "f9dcf065002648af653d9a435fd62e30881cbe01f0f1f936a628a69138192960",
+      "code_hash": "36ef87a4a1848a8c9389967a8e8e8c4a7d2df95ebf6b45c4b1f726d70d626663",
       "coverage_after_halt": 0.0,
       "passed": false,
       "replicates": 2000,
@@ -96,9 +96,9 @@
           "within_d_max_lower": 0.9985032551048117
         }
       },
-      "code_hash": "55bc281f3cadb29974b8d2ca49d92f4c706227ce90ba5ef1eb560a3bfcae1f8b",
+      "code_hash": "96b31bd35d402985989ddf6081409db4f6ad891ccacc3d6274b01de2bef01cff",
       "d_max": 50,
-      "method_hash": "e334b7adffb8fb61a94f66c6b0bf9183679bbb0f861b8da9ba8c2081fe636c16",
+      "method_hash": "e6e130d5f8e71f8bec4751429f6e78f18f4eac7a5886e64cc2eee8ffb411ab9b",
       "passed": false,
       "replicates": 2000,
       "seeds": [
@@ -107,7 +107,7 @@
       ]
     },
     "H3": {
-      "code_hash": "dd56ffe1f1a7f377a15c1e22c1b1023fddada7d5977bdca224cf192c1e730fe3",
+      "code_hash": "6a95dafef13261c8d2e01e3b2f8a5a260da26e4667798c7e6660f136937614be",
       "passed": true,
       "psi_rule_flag_rate": 1.0,
       "replicates": 300,
@@ -126,9 +126,9 @@
       "bootstrap_fdr": 0.6136285926448561,
       "bootstrap_power": 1.0,
       "challengers": 200,
-      "code_hash": "5a271546a9446d6e89d14c64286fc6014e4246f4c275739f53437e55c6458af7",
+      "code_hash": "8b17a4856e85779a0fae662b367ca1373e512212813b22b1cd70ffbaddbe92ff",
       "elond_fdr": 0.0,
-      "elond_power": 1.0,
+      "elond_power": 0.9267171948238545,
       "elond_se": 0.0,
       "horizon_batches": 150,
       "passed": true,
@@ -158,7 +158,7 @@
           "worse_by": 0.1
         }
       },
-      "code_hash": "c6913641da206f21177484db2f7974c09baf7cbe6287f1f0bff6a615318705b0",
+      "code_hash": "cc3a0711763220077a17f72900c38cde3b3208580543a556943ec96eacd380f2",
       "passed": true,
       "replicates": 2000,
       "seeds": [
@@ -167,7 +167,7 @@
       ]
     },
     "H6": {
-      "code_hash": "5eeb11757e3427cb689026c164a6f814b0fdd4fc598af39da07d27b9790bc52b",
+      "code_hash": "a15df2948837c270356d947e79e59f14ab47b8d04b2c78bc1bbb0ea3c548281b",
       "cs_coverage_floor": 0.9122508278236462,
       "cs_time_uniform_coverage": 1.0,
       "mnar_without_audit_slice": {

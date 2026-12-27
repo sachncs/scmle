@@ -1,6 +1,6 @@
 {
   "alpha": 0.05,
-  "code": "26e495af3ad8121236bd9d33206c2dec8bcd1cf5989a4797fc273d3bebec19dc",
+  "code": "2e8725a72b3bd4a92fea2069819fc4a1375fcf1bfd8938fa04334d3b87d6f65c",
   "development_seed_base": 10000,
   "feasibility": {
     "agreement": 0.986,
@@ -40,7 +40,7 @@
     "accepted": 0,
     "malformed": 1000
   },
-  "seconds": 8.0,
+  "seconds": 7.5,
   "selective_labels": {
     "alpha": 0.01,
     "clean": 500,

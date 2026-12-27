@@ -187,11 +187,11 @@
   "status": "gating"
  },
  "summary": {
-  "descriptive": true,
+  "descriptive": false,
   "flag_gate": {
-   "reason": "stale: the code changed since it was measured",
-   "rows": null,
-   "status": "descriptive"
+   "reason": "false-flag rate and detection met their pre-registered floors",
+   "rows": 30,
+   "status": "gating"
   },
   "flag_margin": 0.05,
   "flagged": [],
@@ -204,7 +204,7 @@
     "coverage": 0.833333333333,
     "covered": 25,
     "flag": false,
-    "flag_certified": false,
+    "flag_certified": true,
     "flag_p_value": 0.475531253674,
     "lower": 0.652788301166,
     "mean_size": 1.93333333333,
@@ -216,7 +216,7 @@
     "coverage": 0.833333333333,
     "covered": 25,
     "flag": false,
-    "flag_certified": false,
+    "flag_certified": true,
     "flag_p_value": 0.475531253674,
     "lower": 0.652788301166,
     "mean_size": 1.86666666667,
@@ -228,7 +228,7 @@
     "coverage": 0.866666666667,
     "covered": 26,
     "flag": false,
-    "flag_certified": false,
+    "flag_certified": true,
     "flag_p_value": 0.678340107763,
     "lower": 0.692781649724,
     "mean_size": 1.9,

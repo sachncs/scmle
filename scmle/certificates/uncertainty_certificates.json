@@ -24,7 +24,7 @@
       ]
     },
     "G11i": {
-      "code_hash": "b1232db074876c2480708d6e4aee7048c8d498460f8cd5a4227afc5b32e6d461",
+      "code_hash": "89aa48d573e273c079de8507abfb8084a2dc4756ae329704b093bdbe347a4132",
       "covariate_censoring_bias": -0.002747989662342687,
       "marginal_km_bias": -0.017488983865733942,
       "mean_floored_share": 0.005306666666666667,
@@ -162,7 +162,7 @@
           "se": 0.002993726540942771
         }
       ],
-      "code_hash": "17961bbd9a1eb6b9f13698192e6b8dfca5078d0abc0068d4eb696e275840a39e",
+      "code_hash": "d01dbbbcbb08c5516cc91953a819fc3e3823ed73935979d1ff2f8d2b032a0edb",
       "passed": true,
       "pooled_control": [
         {
@@ -203,7 +203,7 @@
       ]
     },
     "G5": {
-      "code_hash": "049d17c1b00a333e25dc74b2c21d21a19c7b1b0795ccbce2d4d3295877e91544",
+      "code_hash": "f74a8e87d81666474b30e2266712c56e1fb5951b39bc5872d5bed6cfa616eab3",
       "false_flag_bound": 0.059746794344808965,
       "familywise_false_flag": 0.0755,
       "min_certified_rows": 30,
@@ -238,7 +238,7 @@
     },
     "G5b": {
       "calibration_rows": 500,
-      "code_hash": "2b10af0109e7365ea6473a9d18f2fecd107a9122955baf814078842b848e2cd2",
+      "code_hash": "a9f3285db494209ba8036b00fc3cc7a8daf340173291b9680b52d18bd26c2699",
       "detection_by_slice_rows": {
         "noise_1.25x": {
           "100": {
@@ -310,7 +310,7 @@
       "false_flag_bound": 0.059746794344808965,
       "familywise_false_flag": 0.0005,
       "margin": 0.05,
-      "method_hash": "bcdbdb6f8561049045a6f1c1f88a4f00be64016332e85241f5493827e3e5c36b",
+      "method_hash": "534d757134f0525c9e8c43f633a12c7eefa674e3dfe8f1e0df65b7ab74096b83",
       "min_certified_rows": 30,
       "passed": true,
       "replicates": 2000,
