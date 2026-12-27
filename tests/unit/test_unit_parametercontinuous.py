@@ -234,3 +234,22 @@ class TestEquations:
         matrix, ignored = world(pull=0.8)
         with pytest.raises(errors.InputError, match="fourth moment"):
             continuous.weigh(matrix, 0)
+
+
+def test_the_overlap_record_keeps_each_field_it_is_given():
+    overlap = continuous.Overlap(
+        treatment=numpy.array([0.0, 1.0, 1.0, 3.0]),
+        scale=1.25,
+        ratio=2.5,
+        residuals=numpy.array([0.5, -1.0, 0.0, 2.0]),
+        conditional=0.5,
+        logdensity=numpy.log(numpy.array([0.1, 0.4, 0.2, 0.3])),
+    ).describe()
+
+    assert overlap["marginal_treatment_sd"] == 1.25
+    assert overlap["variance_ratio"] == 2.5
+    assert overlap["conditional_treatment_residual_sd"] == 0.5
+    assert overlap["unique_treatment_values"] == 3
+    assert overlap["conditional_standardized_residual_quantiles"][-1] == 4.0
+    assert overlap["conditional_density_min"] == pytest.approx(0.1)
+    assert overlap["conditional_density_max"] == pytest.approx(0.4)

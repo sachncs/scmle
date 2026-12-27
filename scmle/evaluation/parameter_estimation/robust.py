@@ -268,38 +268,19 @@ class Robust:
             read.
 
         Raises:
-            InputError: If the treatment has fewer than four distinct values
-                or no variance, the variance ratio reaches `TAIL`, the
+            InputError: If the treatment is not varied enough (`spread`),
+                the variance ratio reaches `TAIL` (`tail`), the
                 outcome design is rank deficient, or the capped weights
                 leave fewer than two effective rows. Errors of
                 `continuous.density` propagate.
         """
         position = int(policy.treatment)  # type: ignore[arg-type]
         treatment = matrix[:, position]
-        if len(numpy.unique(treatment)) < MIN_TREATMENT_LEVELS:
-            raise errors.InputError(
-                "continuous_aipw_ate needs at least four distinct treatment "
-                "values"
-            )
-        spread = float(numpy.var(treatment, ddof=1))
-        if not math.isfinite(spread) or spread <= SCALE_FLOOR**2:
-            raise errors.InputError(
-                "continuous_aipw_ate needs positive treatment variance"
-            )
+        spread = cls.spread(treatment)
         confounders = numpy.delete(matrix, position, axis=1)
         ignored, residuals, scale = density(treatment, confounders)
         del ignored
-        ratio = spread / scale**2
-        if ratio >= TAIL:
-            logger.info(
-                "continuous_aipw_ate refused: variance ratio %.3f reaches %.3f",
-                ratio,
-                TAIL,
-            )
-            raise errors.InputError(
-                "continuous_aipw_ate weights have no finite fourth moment: "
-                f"the treatment variance ratio {ratio:.3f} reaches {TAIL:.3f}"
-            )
+        ratio = cls.tail(spread, scale)
         rows = len(treatment)
         design = numpy.column_stack((numpy.ones(rows), confounders))
         alpha = numpy.linalg.lstsq(design, treatment, rcond=None)[0]
@@ -343,6 +324,60 @@ class Robust:
             "ratio": ratio,
             "pseudo": weights * error + curve,
         }
+
+    @staticmethod
+    def spread(treatment: numpy.ndarray) -> float:
+        """The sample variance of a treatment varied enough to model.
+
+        Args:
+            treatment: The continuous treatment values.
+
+        Returns:
+            The treatment's sample variance.
+
+        Raises:
+            InputError: If the treatment has fewer than four distinct values
+                or no variance.
+        """
+        if len(numpy.unique(treatment)) < MIN_TREATMENT_LEVELS:
+            raise errors.InputError(
+                "continuous_aipw_ate needs at least four distinct treatment "
+                "values"
+            )
+        spread = float(numpy.var(treatment, ddof=1))
+        if not math.isfinite(spread) or spread <= SCALE_FLOOR**2:
+            raise errors.InputError(
+                "continuous_aipw_ate needs positive treatment variance"
+            )
+        return spread
+
+    @staticmethod
+    def tail(spread: float, scale: float) -> float:
+        """The variance ratio of the treatment to its conditional density.
+
+        Args:
+            spread: The treatment's sample variance.
+            scale: The residual scale of the conditional treatment density.
+
+        Returns:
+            `spread / scale**2`.
+
+        Raises:
+            InputError: If the ratio reaches `TAIL`, where the weights have
+                no finite fourth moment.
+        """
+        ratio = spread / scale**2
+        if ratio >= TAIL:
+            logger.info(
+                "continuous_aipw_ate refused: variance ratio %.3f reaches %.3f",
+                ratio,
+                TAIL,
+            )
+            raise errors.InputError(
+                "continuous_aipw_ate weights have no finite fourth moment: "
+                f"the treatment variance ratio {ratio:.3f} reaches {TAIL:.3f}"
+            )
+        return ratio
 
     @classmethod
     def regress(

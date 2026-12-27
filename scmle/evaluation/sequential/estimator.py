@@ -121,22 +121,12 @@ class Estimator:
             cumulative,
             critical_value,
         )
-        target, comparator = regimes
-        contrast = target.estimate - comparator.estimate
-        se = math.sqrt(max(float(DIFFERENCE @ covariance @ DIFFERENCE), 0.0))
         return Estimation(
             estimand=self.estimand,
             policy=self.policy,
             periods=tuple(period_diagnostics),
             regimes=regimes,
-            contrast=Contrast(
-                estimate=contrast,
-                se=se,
-                interval=(
-                    contrast - critical_value * se,
-                    contrast + critical_value * se,
-                ),
-            ),
+            contrast=self.contrast(regimes, covariance, critical_value),
             covariance=tuple(
                 tuple(float(value) for value in row) for row in covariance
             ),
@@ -159,6 +149,32 @@ class Estimator:
             limitations=qualify(self.policy, subjects_dropped, trimmed),
             reference=reference,
             digests={"frame": fingerprint},
+        )
+
+    @staticmethod
+    def contrast(
+        regimes: tuple[Estimate, Estimate],
+        covariance: numpy.ndarray,
+        critical: float,
+    ) -> Contrast:
+        """The target regime mean minus the comparator's, with its interval.
+
+        Args:
+            regimes: The target and comparator regime estimates.
+            covariance: The covariance of the two regime means.
+            critical: The normal quantile of the policy's confidence.
+
+        Returns:
+            The contrast, its standard error `sqrt(DIFFERENCE' covariance
+            DIFFERENCE)`, and the Wald interval.
+        """
+        target, comparator = regimes
+        estimate = target.estimate - comparator.estimate
+        se = math.sqrt(max(float(DIFFERENCE @ covariance @ DIFFERENCE), 0.0))
+        return Contrast(
+            estimate=estimate,
+            se=se,
+            interval=(estimate - critical * se, estimate + critical * se),
         )
 
 

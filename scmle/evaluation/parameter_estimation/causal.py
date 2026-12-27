@@ -367,19 +367,18 @@ def augment(
     variance, uncertainty = dispersion(influence, policy.covariance, clusters)
     position, treated_count, control_count = counts
     propagated = "propagated" if stacked else "not_propagated"
+    fitting = (
+        "influence_function_with_cross_fitted_nuisance"
+        if policy.folds > 1
+        else "influence_function_with_fitted_nuisance"
+    )
     diagnostics = {
         "converged": True,
         "iterations": fitted.diagnostics["propensity_iterations"],
         "estimator_family": "causal_augmented_ipw",
         "method": "augmented_ipw",
         "uncertainty_method": (
-            (
-                "influence_function_with_cross_fitted_nuisance"
-                if policy.folds > 1
-                else "influence_function_with_fitted_nuisance"
-            )
-            if policy.covariance == "iid"
-            else uncertainty["method"]
+            fitting if policy.covariance == "iid" else uncertainty["method"]
         ),
         "cross_fitting": fitted.crossfitting,
         "propensity_estimation_uncertainty": propagated,

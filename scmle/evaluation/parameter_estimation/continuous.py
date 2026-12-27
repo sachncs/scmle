@@ -21,6 +21,7 @@ its sandwich is noisy and coverage is an empirical claim.
 """
 
 from collections.abc import Mapping
+import dataclasses
 import logging
 import math
 from typing import Any
@@ -294,6 +295,57 @@ def dosage(
     return coefficients, covariance, diagnostics
 
 
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
+class Overlap:
+    """The overlap evidence of a conditional Gaussian treatment density.
+
+    Attributes:
+        treatment: The continuous treatment values.
+        scale: The marginal treatment standard deviation.
+        ratio: The marginal over conditional treatment variance.
+        residuals: The treatment density model's residual of every row.
+        conditional: The residual scale of the treatment density model.
+        logdensity: The log conditional treatment density of every row.
+    """
+
+    treatment: numpy.ndarray
+    scale: float
+    ratio: float
+    residuals: numpy.ndarray
+    conditional: float
+    logdensity: numpy.ndarray
+
+    def describe(self) -> dict[str, Any]:
+        """The overlap record of the weights.
+
+        Returns:
+            The treatment range, count of distinct values, marginal mean and
+            standard deviation, variance ratio, conditional residual scale,
+            quantiles of the standardized absolute residuals and the range of
+            the conditional density, marked as diagnosed, not proven.
+        """
+        density = numpy.exp(self.logdensity)
+        return {
+            "status": "diagnosed_not_proven",
+            "treatment_min": float(numpy.min(self.treatment)),
+            "treatment_max": float(numpy.max(self.treatment)),
+            "unique_treatment_values": len(numpy.unique(self.treatment)),
+            "marginal_treatment_mean": float(numpy.mean(self.treatment)),
+            "marginal_treatment_sd": self.scale,
+            "variance_ratio": self.ratio,
+            "conditional_treatment_residual_sd": self.conditional,
+            "conditional_standardized_residual_quantiles": [
+                float(item)
+                for item in numpy.quantile(
+                    numpy.abs(self.residuals) / self.conditional,
+                    (0.5, 0.9, 0.99, 1.0),
+                )
+            ],
+            "conditional_density_min": float(numpy.min(density)),
+            "conditional_density_max": float(numpy.max(density)),
+        }
+
+
 def weigh(
     matrix: numpy.ndarray, treatment_position: int
 ) -> tuple[numpy.ndarray, Mapping[str, Any], int, float]:
@@ -356,29 +408,14 @@ def weigh(
         raise errors.InputError(
             "continuous treatment density weights are invalid"
         )
-    overlap = {
-        "status": "diagnosed_not_proven",
-        "treatment_min": float(numpy.min(treatment)),
-        "treatment_max": float(numpy.max(treatment)),
-        "unique_treatment_values": len(unique_treatment),
-        "marginal_treatment_mean": float(numpy.mean(treatment)),
-        "marginal_treatment_sd": marginal_scale,
-        "variance_ratio": ratio,
-        "conditional_treatment_residual_sd": conditional_scale,
-        "conditional_standardized_residual_quantiles": [
-            float(item)
-            for item in numpy.quantile(
-                numpy.abs(density_residuals) / conditional_scale,
-                (0.5, 0.9, 0.99, 1.0),
-            )
-        ],
-        "conditional_density_min": float(
-            numpy.min(numpy.exp(log_conditional_density))
-        ),
-        "conditional_density_max": float(
-            numpy.max(numpy.exp(log_conditional_density))
-        ),
-    }
+    overlap = Overlap(
+        treatment=treatment,
+        scale=marginal_scale,
+        ratio=ratio,
+        residuals=density_residuals,
+        conditional=conditional_scale,
+        logdensity=log_conditional_density,
+    ).describe()
     return raw_weights, overlap, residual_degrees, conditional_scale
 
 

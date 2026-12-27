@@ -354,3 +354,18 @@ class TestCalibration:
         )[0]
         error = numpy.std(slopes) / math.sqrt(len(slopes))
         assert abs(numpy.mean(slopes) - SLOPE) > SPREAD * error
+
+
+class TestSpread:
+    def test_the_minimum_number_of_treatment_levels_is_accepted(self):
+        levels = numpy.arange(declaration.MIN_TREATMENT_LEVELS, dtype=float)
+
+        assert robust.Robust.spread(levels) == pytest.approx(
+            numpy.var(levels, ddof=1)
+        )
+
+    def test_one_level_fewer_is_refused(self):
+        levels = numpy.arange(declaration.MIN_TREATMENT_LEVELS - 1, dtype=float)
+
+        with pytest.raises(errors.InputError, match="distinct treatment"):
+            robust.Robust.spread(levels)
