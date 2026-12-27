@@ -1,7 +1,4 @@
 {
- "deprecated": [
-  "plugins.REGISTRY takes a plugins.Kind; the string 'readers' is deprecated and will be refused in the next release"
- ],
  "discoverytype": "Discovery",
  "found": 3,
  "groups": {
@@ -24,7 +21,6 @@
  "readers": {
   "csv": "reader"
  },
- "resolve": "stages",
  "taken": {
   "category": "config",
   "error": "ConfigError",

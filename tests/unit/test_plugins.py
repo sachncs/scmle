@@ -45,17 +45,6 @@ def test_every_kind_enrols_and_discovers_through_its_group(kind, monkeypatch):
     assert seen == [plugins.GROUPS[kind]]
 
 
-def test_a_string_kind_still_works_and_warns():
-    registry = plugins.Registry()
-    item = Item("old")
-    with pytest.warns(DeprecationWarning, match="plugins.Kind"):
-        registry.enrol("metrics", "old", item)
-    assert registry.find(plugins.Kind.METRICS, "old") is item
-    with pytest.warns(DeprecationWarning, match="plugins.Kind"):
-        registry.withdraw("metrics", "old")
-    assert registry.entries(plugins.Kind.METRICS) == {}
-
-
 def test_enrol_find_and_withdraw_one_kind_at_a_time():
     registry = plugins.Registry()
     item = Item("x")
@@ -152,19 +141,6 @@ def test_the_shared_registry_holds_user_estimators():
     finally:
         custom.unregister("plugin_nb")
     assert "plugin_nb" not in plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS)
-
-
-def test_the_old_registry_calls_still_work_and_warn():
-    from scmle.models import registry
-
-    adapter = Item("old_call")
-    with pytest.warns(DeprecationWarning, match="plugins.REGISTRY"):
-        registry.adopt(adapter)
-    with pytest.warns(DeprecationWarning, match="registry.extensions"):
-        assert registry.extensions()["old_call"] is adapter
-    with pytest.warns(DeprecationWarning, match="registry.deregister"):
-        registry.deregister("old_call")
-    assert "old_call" not in plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS)
 
 
 def test_a_user_metric_is_enrolled_in_the_shared_registry():

@@ -42,22 +42,6 @@
  "USER_ADAPTERS": {
   "kind": "dict"
  },
- "adopt": {
-  "kind": "function",
-  "signature": "(adapter: scmle.contracts.models.Model, replace: bool = False) -> None"
- },
- "deprecate": {
-  "kind": "function",
-  "signature": "(call: str, successor: str) -> None"
- },
- "deregister": {
-  "kind": "function",
-  "signature": "(name: str) -> None"
- },
- "extensions": {
-  "kind": "function",
-  "signature": "() -> dict[str, scmle.contracts.models.Model]"
- },
  "inventory": {
   "kind": "function",
   "signature": "() -> frozenset[str]"

@@ -53,43 +53,5 @@
  "twice": {
   "error": "ConfigError",
   "message": "model 'golden_adopted' is already registered"
- },
- "warnings": [
-  [
-   "DeprecationWarning",
-   "registry.call is deprecated; use plugins.REGISTRY.successor(plugins.Kind.ESTIMATORS, ...) instead"
-  ],
-  [
-   "DeprecationWarning",
-   "registry.extensions is deprecated; use plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS, ...) instead"
-  ],
-  [
-   "DeprecationWarning",
-   "registry.adopt is deprecated; use plugins.REGISTRY.enrol(plugins.Kind.ESTIMATORS, ...) instead"
-  ],
-  [
-   "DeprecationWarning",
-   "registry.adopt is deprecated; use plugins.REGISTRY.enrol(plugins.Kind.ESTIMATORS, ...) instead"
-  ],
-  [
-   "DeprecationWarning",
-   "registry.adopt is deprecated; use plugins.REGISTRY.enrol(plugins.Kind.ESTIMATORS, ...) instead"
-  ],
-  [
-   "DeprecationWarning",
-   "registry.extensions is deprecated; use plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS, ...) instead"
-  ],
-  [
-   "DeprecationWarning",
-   "registry.deregister is deprecated; use plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, ...) instead"
-  ],
-  [
-   "DeprecationWarning",
-   "registry.deregister is deprecated; use plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, ...) instead"
-  ],
-  [
-   "DeprecationWarning",
-   "registry.extensions is deprecated; use plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS, ...) instead"
-  ]
- ]
+ }
 }
