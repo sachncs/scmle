@@ -154,9 +154,6 @@ class Record:
         )
 
 
-VERSION = Record.current
-
-
 class Index:
     """Deterministic collection of unique release evidence records.
 
@@ -164,7 +161,10 @@ class Index:
         records: The evidence records by criterion.
         signature: The index signature, or None while unsigned.
         version: The layout the signature covers, the current one.
+        current: The one layout version the index writes and reads.
     """
+
+    current: ClassVar[int] = 2
 
     def __init__(
         self,
@@ -183,7 +183,7 @@ class Index:
         """
         self.records: dict[str, Record] = {}
         self.signature = signature
-        self.version = VERSION
+        self.version = self.current
         if signature is not None:
             qualification.Field(name="signature").require(signature)
         for record in records:
@@ -290,11 +290,11 @@ class Index:
                 unsupported algorithm.
         """
         version = record.get("schema_version")
-        if isinstance(version, bool) or version != VERSION:
+        if isinstance(version, bool) or version != cls.current:
             logger.debug("evidence index schema version unsupported")
             raise errors.InputError(
                 f"unsupported evidence index schema version {version!r}; "
-                f"this build reads only version {VERSION}"
+                f"this build reads only version {cls.current}"
             )
         stored = record.get("records")
         if not isinstance(stored, list):

@@ -20,7 +20,9 @@ def test_an_unknown_schema_version_is_refused() -> None:
         errors.InputError,
         match=r"^unsupported fault-injection plan schema version 3; this build reads only version 2$",
     ):
-        reliability.Registry.decode({"schema_version": reliability.VERSION + 1})
+        reliability.Registry.decode(
+            {"schema_version": reliability.Registry.current + 1}
+        )
 
 
 def test_only_a_plan_can_be_registered() -> None:

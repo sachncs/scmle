@@ -53,6 +53,10 @@
    "confidence": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -73,9 +77,6 @@
    },
    "identifier": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "owner": {
     "kind": "member_descriptor"

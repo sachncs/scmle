@@ -29,6 +29,10 @@
     "kind": "method",
     "signature": "(self) -> str"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -154,9 +158,5 @@
    }
   },
   "signature": "(*, criterion: str, claim: str, scope: collections.abc.Mapping[str, str], inputs: collections.abc.Mapping[str, str], command: str, artifact: collections.abc.Mapping[str, str], result: scmle.contracts.evidence.Outcome, reviewer: str, observed: str, limitations: tuple[str, ...], decision: scmle.contracts.evidence.Disposition) -> None"
- },
- "VERSION": {
-  "kind": "constant",
-  "value": 2
  }
 }

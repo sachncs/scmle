@@ -29,7 +29,10 @@ def test_each_scenario_must_be_a_mapping() -> None:
         errors.KindError, match=r"^each scenario must be a mapping$"
     ):
         reliability.Registry.decode(
-            {"schema_version": reliability.VERSION, "scenarios": ["plan"]}
+            {
+                "schema_version": reliability.Registry.current,
+                "scenarios": ["plan"],
+            }
         )
 
 

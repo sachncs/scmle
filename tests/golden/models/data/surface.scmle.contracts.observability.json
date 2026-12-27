@@ -67,6 +67,10 @@
    "category": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, typing.Any]"
@@ -79,9 +83,6 @@
    },
    "latency": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "model_fingerprint": {
     "kind": "member_descriptor"
@@ -117,15 +118,16 @@
     "kind": "method",
     "signature": "(self, metrics: collections.abc.Sequence[scmle.contracts.observability.Sample], events: collections.abc.Sequence[scmle.contracts.observability.Inference]) -> str"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, typing.Any]"
    },
    "fields": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "retention": {
     "kind": "member_descriptor"

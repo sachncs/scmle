@@ -346,9 +346,6 @@ class Plan:
         )
 
 
-VERSION = Plan.current
-
-
 @dataclasses.dataclass
 class Registry:
     """Deterministic registry of the complete production fault-injection plan.
@@ -359,8 +356,10 @@ class Registry:
 
     Attributes:
         plans: Scenario plans keyed by their stable scenario enum.
+        current: The one layout version the registry writes and reads.
     """
 
+    current: ClassVar[int] = 2
     plans: dict[Contingency, Plan] = dataclasses.field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -510,7 +509,7 @@ class Registry:
             self.plans.values(), key=lambda plan: plan.scenario.value
         )
         return {
-            "schema_version": VERSION,
+            "schema_version": self.current,
             "scenarios": [plan.encode() for plan in ordered],
         }
 
@@ -546,10 +545,10 @@ class Registry:
                 invalid, or a required scenario is missing.
         """
         version = record.get("schema_version")
-        if isinstance(version, bool) or version != VERSION:
+        if isinstance(version, bool) or version != cls.current:
             raise errors.InputError(
                 f"unsupported fault-injection plan schema version {version!r}; "
-                f"this build reads only version {VERSION}"
+                f"this build reads only version {cls.current}"
             )
         scenarios = record.get("scenarios")
         if not isinstance(scenarios, list):

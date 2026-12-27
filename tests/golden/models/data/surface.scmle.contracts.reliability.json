@@ -298,6 +298,10 @@
     "kind": "method",
     "signature": "(self) -> str"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
@@ -331,10 +335,6 @@
  },
  "SCENARIOS": {
   "kind": "tuple"
- },
- "VERSION": {
-  "kind": "constant",
-  "value": 2
  },
  "Verification": {
   "bases": [
