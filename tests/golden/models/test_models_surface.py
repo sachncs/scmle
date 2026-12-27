@@ -1,13 +1,13 @@
 """The public surface of every module in the models group.
 
-For each module listed in `plan/census/models.json` the record holds every
+For each module listed in `data/modules.json` the record holds every
 public name the module defines, with its kind, its signature (functions and
 public methods), its fields (dataclasses and pydantic models), its bases
 and, for plain constants, its value. A refactor that moves, renames or
 re-signs a public name shows up here; re-record this file deliberately when
 that is the intent.
 
-`scmle.models.deeplearning.__main__` is left out: importing it starts the
+`scmle.models.deeplearning.__main__` is not listed: importing it starts the
 PyTorch worker.
 """
 
@@ -21,14 +21,10 @@ import pathlib
 import pydantic
 import pytest
 
-ROOT = pathlib.Path(__file__).parents[3]
-CENSUS = json.loads(
-    (ROOT / "plan" / "census" / "models.json").read_text(encoding="utf-8")
-)
-MODULES = sorted(
-    path[:-3].replace("/", ".").removesuffix(".__init__")
-    for path in CENSUS["files"]
-    if not path.endswith("__main__.py")
+MODULES = json.loads(
+    (pathlib.Path(__file__).parent / "data" / "modules.json").read_text(
+        encoding="utf-8"
+    )
 )
 SCALARS = (str, int, float, bool, type(None))
 

@@ -1,0 +1,44 @@
+{
+ "BUILTIN_ADAPTERS": {
+  "kind": "tuple"
+ },
+ "DECISION_TREE": {
+  "kind": "Learner"
+ },
+ "ELASTIC_NET": {
+  "kind": "Learner"
+ },
+ "EXTRA_TREES": {
+  "kind": "Learner"
+ },
+ "HIST_GRADIENT_BOOSTING": {
+  "kind": "Histogram"
+ },
+ "KNN": {
+  "kind": "Learner"
+ },
+ "LOGISTIC_REGRESSION": {
+  "kind": "Learner"
+ },
+ "NEURAL_NETWORK": {
+  "kind": "Learner"
+ },
+ "RANDOM_FOREST": {
+  "kind": "Learner"
+ },
+ "RIDGE": {
+  "kind": "Learner"
+ },
+ "SGD_LOGISTIC": {
+  "kind": "Learner"
+ },
+ "SGD_REGRESSION": {
+  "kind": "Learner"
+ },
+ "SUPPORT_VECTOR": {
+  "kind": "Svm"
+ },
+ "TREE_ENSEMBLE_SPACE": {
+  "kind": "Space"
+ }
+}

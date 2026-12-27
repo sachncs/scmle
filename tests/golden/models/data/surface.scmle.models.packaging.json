@@ -1,0 +1,23 @@
+{
+ "Archive": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "checksum": {
+    "kind": "staticmethod",
+    "signature": "(path: pathlib.Path) -> str"
+   },
+   "load": {
+    "kind": "classmethod",
+    "signature": "(cls, path: str | pathlib.Path, trusted: bool = False, signing_key: str | bytes | None = None) -> Self"
+   },
+   "save": {
+    "kind": "method",
+    "signature": "(self, path: str | pathlib.Path, signing_key: str | bytes | None = None) -> Any"
+   }
+  },
+  "signature": "()"
+ }
+}
