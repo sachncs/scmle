@@ -2,12 +2,15 @@
 
 from collections.abc import Mapping
 import inspect
+import logging
 from typing import Any
 
 from scmle.contracts import errors
 from scmle.contracts import models
 from scmle.contracts import tasks
 from scmle.models.uplift import estimators
+
+logger = logging.getLogger(__name__)
 
 UPLIFT = frozenset({tasks.Task.UPLIFT})
 
@@ -22,7 +25,7 @@ class Uplift(models.Model):
     Attributes:
         learner: The estimator class.
         kind: Outcome-model family the learner fits, a key of
-            `estimators.KINDS`.
+            `estimators.Family.kinds`.
     """
 
     learner: type = estimators.Pair
@@ -45,7 +48,7 @@ class Uplift(models.Model):
             family: Coarse family used for reporting.
             capabilities: Declared capabilities.
             learner: Estimator class the adapter builds.
-            kind: Outcome-model family, a key of `estimators.KINDS`.
+            kind: Outcome-model family, a key of `estimators.Family.kinds`.
         """
         given: dict[str, Any] = {
             "name": name,
@@ -88,6 +91,11 @@ class Uplift(models.Model):
         if "kind" in inspect.signature(self.learner).parameters:
             options["kind"] = self.kind
         elif self.kind != Uplift.kind:
+            logger.debug(
+                "%s: %s takes no outcome kind",
+                self.name,
+                self.learner.__name__,
+            )
             raise errors.ConfigError(
                 f"{self.name}: {self.learner.__name__} takes no outcome kind"
             )

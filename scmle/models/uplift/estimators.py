@@ -9,9 +9,10 @@ outcome (no unmeasured confounding), which a randomized experiment
 guarantees and observational data do not.
 """
 
-from collections.abc import Callable
-from collections.abc import Mapping
+import abc
+import logging
 from typing import Any
+from typing import ClassVar
 from typing import Self
 
 import numpy
@@ -22,144 +23,125 @@ from sklearn import linear_model
 
 from scmle.contracts import errors
 
-MIN_ARM_ROWS = 20
+logger = logging.getLogger(__name__)
 
 
-def booster(
-    classify: bool, seed: int
-) -> (
-    ensemble.HistGradientBoostingClassifier
-    | ensemble.HistGradientBoostingRegressor
-):
-    """A fresh outcome model: boosted trees for a label or a number.
+class Family(abc.ABC):
+    """An outcome-model family a learner can be built on.
 
-    Args:
+    Every subclass that declares a `name` registers itself in `kinds`.
+
+    Attributes:
+        kinds: Family name to family class, in declaration order.
+        name: Registry name of the family.
         classify: True for a 0/1 label outcome, False for a numeric one.
         seed: Random seed of the model.
-
-    Returns:
-        An unfitted histogram gradient-boosting classifier or regressor.
     """
-    if classify:
-        return ensemble.HistGradientBoostingClassifier(random_state=seed)
-    return ensemble.HistGradientBoostingRegressor(random_state=seed)
+
+    kinds: ClassVar[dict[str, type["Family"]]] = {}
+    name: ClassVar[str]
+
+    def __init__(self, *, classify: bool, seed: int) -> None:
+        """Stores the outcome type and the seed.
+
+        Args:
+            classify: True for a 0/1 label outcome, False for a numeric one.
+            seed: Random seed of the model.
+        """
+        self.classify = classify
+        self.seed = seed
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass that declares its own `name`.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        if "name" in cls.__dict__:
+            Family.kinds[cls.name] = cls
+
+    @classmethod
+    def named(cls, kind: str, *, classify: bool, seed: int) -> "Family":
+        """The family registered under a name.
+
+        Args:
+            kind: A key of `kinds`.
+            classify: True for a 0/1 label outcome, False for a numeric one.
+            seed: Random seed of the model.
+
+        Returns:
+            The family, ready to build fresh models.
+
+        Raises:
+            ConfigError: If `kind` names no family.
+        """
+        if kind not in cls.kinds:
+            logger.debug("unknown outcome model kind %r", kind)
+            raise errors.ConfigError(
+                f"unknown outcome model kind {kind!r}; "
+                f"choose from {sorted(cls.kinds)}"
+            )
+        return cls.kinds[kind](classify=classify, seed=seed)
+
+    @abc.abstractmethod
+    def fresh(self) -> Any:
+        """A fresh, unfitted outcome model of this family.
+
+        Returns:
+            The unfitted model.
+        """
 
 
-def linear(
-    classify: bool, seed: int
-) -> linear_model.LogisticRegression | linear_model.Ridge:
-    """A fresh linear outcome model: logistic for a label, ridge otherwise.
+class Boosted(Family):
+    """Boosted trees for a label or a number."""
 
-    Args:
-        classify: True for a 0/1 label outcome, False for a numeric one.
-        seed: Random seed of the logistic solver.
+    name = "boosting"
 
-    Returns:
-        An unfitted logistic or ridge regression; neither accepts missing
-        values, so the features must be imputed and scaled.
-    """
-    if classify:
-        return linear_model.LogisticRegression(max_iter=1000, random_state=seed)
-    return linear_model.Ridge()
+    def fresh(
+        self,
+    ) -> (
+        ensemble.HistGradientBoostingClassifier
+        | ensemble.HistGradientBoostingRegressor
+    ):
+        """A fresh histogram gradient-boosting model.
 
-
-KINDS: Mapping[str, Callable[[bool, int], Any]] = {
-    "boosting": booster,
-    "linear": linear,
-}
-"""Outcome-model families a learner can be built on, by name."""
+        Returns:
+            An unfitted histogram gradient-boosting classifier or regressor.
+        """
+        if self.classify:
+            return ensemble.HistGradientBoostingClassifier(
+                random_state=self.seed
+            )
+        return ensemble.HistGradientBoostingRegressor(random_state=self.seed)
 
 
-def model(kind: str, classify: bool, seed: int) -> Any:
-    """A fresh outcome model of the named family.
+class Linear(Family):
+    """Logistic regression for a label, ridge regression otherwise."""
 
-    Args:
-        kind: A key of `KINDS`.
-        classify: True for a 0/1 label outcome, False for a numeric one.
-        seed: Random seed of the model.
+    name = "linear"
 
-    Returns:
-        The unfitted model.
+    def fresh(self) -> linear_model.LogisticRegression | linear_model.Ridge:
+        """A fresh linear outcome model.
 
-    Raises:
-        ConfigError: If `kind` names no family.
-    """
-    if kind not in KINDS:
-        raise errors.ConfigError(
-            f"unknown outcome model kind {kind!r}; choose from {sorted(KINDS)}"
-        )
-    return KINDS[kind](classify, seed)
+        Returns:
+            An unfitted logistic or ridge regression; neither accepts missing
+            values, so the features must be imputed and scaled.
+        """
+        if self.classify:
+            return linear_model.LogisticRegression(
+                max_iter=1000, random_state=self.seed
+            )
+        return linear_model.Ridge()
 
 
-def train(
-    kind: str, classify: bool, seed: int, features: Any, values: Any
-) -> Any:
-    """Fits an outcome model, or a constant when a label has one class.
-
-    Args:
-        kind: A key of `KINDS`.
-        classify: Whether the outcome is a 0/1 label.
-        seed: Random seed of the model.
-        features: Training matrix.
-        values: Outcome of each row.
-
-    Returns:
-        The fitted model; a prior classifier when the labels hold one class,
-        which a logistic regression cannot fit.
-
-    Raises:
-        ConfigError: If `kind` names no family.
-    """
-    fresh = model(kind, classify, seed)
-    if classify and len(numpy.unique(numpy.asarray(values))) < 2:  # noqa: PLR2004 -- two classes make a label
-        fresh = dummy.DummyClassifier(strategy="prior")
-    return fresh.fit(features, values)
-
-
-def expected(model: Any, features: Any, classify: bool) -> numpy.ndarray:
-    """Expected outcome: probability of the positive label, or the value.
-
-    Args:
-        model: Fitted outcome model.
-        features: Matrix to predict for.
-        classify: Whether the outcome is a 0/1 label.
-
-    Returns:
-        Array of shape `(n_rows,)`: the probability of label 1 for a
-        classifier (a constant 1.0 or 0.0 when the model saw one class only),
-        or the predicted value for a regressor.
-    """
-    if not classify:
-        return numpy.asarray(model.predict(features), dtype=float)
-    probabilities = numpy.asarray(model.predict_proba(features))
-    if probabilities.shape[1] == 1:
-        return numpy.full(probabilities.shape[0], float(model.classes_[0] == 1))
-    return probabilities[:, list(model.classes_).index(1)]
-
-
-def split(
-    treatment: Any,
-) -> tuple[numpy.ndarray, numpy.ndarray]:
-    """Boolean masks of the treated and control rows.
-
-    Args:
-        treatment: Per-row treatment indicator, 1 for treated.
-
-    Returns:
-        The pair `(treated, control)` of boolean arrays, each of shape
-        `(n_rows,)`; control is the complement of treated.
-    """
-    flag = numpy.asarray(treatment).astype(int) == 1
-    return flag, ~flag
-
-
-class Pair(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
-    """T-learner: one outcome model per arm; uplift is their difference.
+class Learner(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
+    """A meta-learner built from outcome models of one family.
 
     Attributes:
         classify: Whether the outcome is a 0/1 label.
         random_state: Seed.
-        kind: Outcome-model family, a key of `KINDS`.
+        kind: Outcome-model family, a key of `Family.kinds`.
     """
 
     def __init__(
@@ -173,11 +155,77 @@ class Pair(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no t
         Args:
             classify: Whether the outcome is a 0/1 label.
             random_state: Seed.
-            kind: Outcome-model family, a key of `KINDS`.
+            kind: Outcome-model family, a key of `Family.kinds`.
         """
         self.classify = classify
         self.random_state = random_state
         self.kind = kind
+
+    def train(self, features: Any, values: Any) -> Any:
+        """Fits an outcome model, or a constant when a label has one class.
+
+        Args:
+            features: Training matrix.
+            values: Outcome of each row.
+
+        Returns:
+            The fitted model; a prior classifier when the labels hold one
+            class, which a logistic regression cannot fit.
+
+        Raises:
+            ConfigError: If `kind` names no family.
+        """
+        fresh = Family.named(
+            self.kind, classify=self.classify, seed=self.random_state
+        ).fresh()
+        if self.classify and len(numpy.unique(numpy.asarray(values))) < 2:  # noqa: PLR2004 -- two classes make a label
+            fresh = dummy.DummyClassifier(strategy="prior")
+        return fresh.fit(features, values)
+
+    def expected(self, model: Any, features: Any) -> numpy.ndarray:
+        """Expected outcome: probability of the positive label, or the value.
+
+        Args:
+            model: Fitted outcome model.
+            features: Matrix to predict for.
+
+        Returns:
+            Array of shape `(n_rows,)`: the probability of label 1 for a
+            classifier (a constant 1.0 or 0.0 when the model saw one class
+            only), or the predicted value for a regressor.
+        """
+        if not self.classify:
+            return numpy.asarray(model.predict(features), dtype=float)
+        probabilities = numpy.asarray(model.predict_proba(features))
+        if probabilities.shape[1] == 1:
+            return numpy.full(
+                probabilities.shape[0], float(model.classes_[0] == 1)
+            )
+        return probabilities[:, list(model.classes_).index(1)]
+
+    @staticmethod
+    def split(treatment: Any) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """Boolean masks of the treated and control rows.
+
+        Args:
+            treatment: Per-row treatment indicator, 1 for treated.
+
+        Returns:
+            The pair `(treated, control)` of boolean arrays, each of shape
+            `(n_rows,)`; control is the complement of treated.
+        """
+        flag = numpy.asarray(treatment).astype(int) == 1
+        return flag, ~flag
+
+
+class Pair(Learner):
+    """T-learner: one outcome model per arm; uplift is their difference.
+
+    Attributes:
+        classify: Whether the outcome is a 0/1 label.
+        random_state: Seed.
+        kind: Outcome-model family, a key of `Family.kinds`.
+    """
 
     def fit(self, features: Any, outcome: Any, treatment: Any = None) -> Self:
         """Fits the treated and control outcome models.
@@ -193,21 +241,15 @@ class Pair(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no t
         Returns:
             This fitted learner.
         """
-        treated, control = split(
+        treated, control = self.split(
             numpy.zeros(len(outcome)) if treatment is None else treatment
         )
         values = numpy.asarray(outcome)
-        self.treated_ = train(
-            self.kind,
-            self.classify,
-            self.random_state,
+        self.treated_ = self.train(
             features[treated] if treated.any() else features,
             values[treated] if treated.any() else values,
         )
-        self.control_ = train(
-            self.kind,
-            self.classify,
-            self.random_state,
+        self.control_ = self.train(
             features[control] if control.any() else features,
             values[control] if control.any() else values,
         )
@@ -223,13 +265,13 @@ class Pair(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no t
             Array of shape `(n_rows,)`: expected outcome under treatment minus
             expected outcome under control.
         """
-        effect: numpy.ndarray = expected(
-            self.treated_, features, self.classify
-        ) - expected(self.control_, features, self.classify)
+        effect: numpy.ndarray = self.expected(
+            self.treated_, features
+        ) - self.expected(self.control_, features)
         return effect
 
 
-class Pool(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
+class Pool(Learner):
     """S-learner: one outcome model with the treatment as a feature.
 
     With `kind="linear"` the treatment enters as one additive coefficient,
@@ -239,25 +281,8 @@ class Pool(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no t
     Attributes:
         classify: Whether the outcome is a 0/1 label.
         random_state: Seed.
-        kind: Outcome-model family, a key of `KINDS`.
+        kind: Outcome-model family, a key of `Family.kinds`.
     """
-
-    def __init__(
-        self,
-        classify: bool = True,
-        random_state: int = 0,
-        kind: str = "boosting",
-    ) -> None:
-        """Stores the settings.
-
-        Args:
-            classify: Whether the outcome is a 0/1 label.
-            random_state: Seed.
-            kind: Outcome-model family, a key of `KINDS`.
-        """
-        self.classify = classify
-        self.random_state = random_state
-        self.kind = kind
 
     @staticmethod
     def stacked(features: Any, flag: float) -> numpy.ndarray:
@@ -286,10 +311,7 @@ class Pool(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no t
             This fitted learner.
         """
         flag = numpy.zeros(len(outcome)) if treatment is None else treatment
-        self.model_ = train(
-            self.kind,
-            self.classify,
-            self.random_state,
+        self.model_ = self.train(
             numpy.column_stack([numpy.asarray(features), numpy.asarray(flag)]),
             numpy.asarray(outcome),
         )
@@ -304,13 +326,13 @@ class Pool(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no t
         Returns:
             Array of shape `(n_rows,)` of estimated effects.
         """
-        effect: numpy.ndarray = expected(
-            self.model_, self.stacked(features, 1.0), self.classify
-        ) - expected(self.model_, self.stacked(features, 0.0), self.classify)
+        effect: numpy.ndarray = self.expected(
+            self.model_, self.stacked(features, 1.0)
+        ) - self.expected(self.model_, self.stacked(features, 0.0))
         return effect
 
 
-class Cross(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
+class Cross(Learner):
     """X-learner: imputes each row's missing outcome, then models the gap.
 
     Outcome models per arm predict what each row would have had under the
@@ -322,25 +344,8 @@ class Cross(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no 
     Attributes:
         classify: Whether the outcome is a 0/1 label.
         random_state: Seed.
-        kind: Outcome-model family, a key of `KINDS`.
+        kind: Outcome-model family, a key of `Family.kinds`.
     """
-
-    def __init__(
-        self,
-        classify: bool = True,
-        random_state: int = 0,
-        kind: str = "boosting",
-    ) -> None:
-        """Stores the settings.
-
-        Args:
-            classify: Whether the outcome is a 0/1 label.
-            random_state: Seed.
-            kind: Outcome-model family, a key of `KINDS`.
-        """
-        self.classify = classify
-        self.random_state = random_state
-        self.kind = kind
 
     def fit(self, features: Any, outcome: Any, treatment: Any = None) -> Self:
         """Fits the per-arm outcome models, then one effect model per arm.
@@ -360,7 +365,7 @@ class Cross(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no 
         """
         matrix = numpy.asarray(features)
         values = numpy.asarray(outcome, dtype=float)
-        treated, control = split(
+        treated, control = self.split(
             numpy.zeros(len(values)) if treatment is None else treatment
         )
         self.degenerate_ = not (treated.any() and control.any())
@@ -369,19 +374,17 @@ class Cross(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no 
         first = Pair(self.classify, self.random_state, self.kind).fit(
             matrix, values, treated.astype(int)
         )
-        treated_gain = values[treated] - expected(
-            first.control_, matrix[treated], self.classify
+        treated_gain = values[treated] - self.expected(
+            first.control_, matrix[treated]
         )
         control_gain = (
-            expected(first.treated_, matrix[control], self.classify)
-            - values[control]
+            self.expected(first.treated_, matrix[control]) - values[control]
         )
-        self.treated_ = model(
+        effects = Family.named(
             self.kind, classify=False, seed=self.random_state
-        ).fit(matrix[treated], treated_gain)
-        self.control_ = model(
-            self.kind, classify=False, seed=self.random_state
-        ).fit(matrix[control], control_gain)
+        )
+        self.treated_ = effects.fresh().fit(matrix[treated], treated_gain)
+        self.control_ = effects.fresh().fit(matrix[control], control_gain)
         self.share_ = float(treated.mean())
         return self
 

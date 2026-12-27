@@ -1,6 +1,7 @@
 """Ranking model adapters."""
 
 from collections.abc import Mapping
+import logging
 from typing import Any
 
 from sklearn import ensemble
@@ -9,6 +10,8 @@ from scmle.contracts import models
 from scmle.contracts import search
 from scmle.contracts import tasks
 from scmle.models.ranking import estimators
+
+logger = logging.getLogger(__name__)
 
 RANKING = frozenset({tasks.Task.RANKING})
 
@@ -56,10 +59,10 @@ class Ranker(models.Model):
     """Base for LightGBM and XGBoost rankers.
 
     Attributes:
-        library: Import name of the boosting library.
+        learner: Library ranker class the adapter builds.
     """
 
-    library = ""
+    learner: type[estimators.Library] = estimators.Library
     family = "boosting"
     capabilities = models.Capabilities(
         RANKING, missing=True, cost=3, factor=3.0
@@ -75,7 +78,7 @@ class Ranker(models.Model):
         self,
         *,
         name: str | None = None,
-        library: str | None = None,
+        learner: type[estimators.Library] | None = None,
         requires: tuple[str, ...] | None = None,
     ) -> None:
         """Sets the declared data on this instance.
@@ -85,12 +88,12 @@ class Ranker(models.Model):
 
         Args:
             name: Unique registry name.
-            library: Import name of the boosting library.
+            learner: Library ranker class the adapter builds.
             requires: Importable modules needed at build time.
         """
         given: dict[str, Any] = {
             "name": name,
-            "library": library,
+            "learner": learner,
             "requires": requires,
         }
         for attribute, value in given.items():
@@ -113,18 +116,20 @@ class Ranker(models.Model):
         Returns:
             A ranker built on the adapter's boosting library.
         """
-        return estimators.Library(
-            self.library, random_state=seed, **dict(params or {})
-        )
+        return self.learner(random_state=seed, **dict(params or {}))
 
 
 LIGHTGBM_RANKER = Ranker(
-    name="lightgbm_ranker", library="lightgbm", requires=("lightgbm",)
+    name="lightgbm_ranker",
+    learner=estimators.Lightgbm,
+    requires=("lightgbm",),
 )
 """LightGBM LambdaRank."""
 
 XGBOOST_RANKER = Ranker(
-    name="xgboost_ranker", library="xgboost", requires=("xgboost",)
+    name="xgboost_ranker",
+    learner=estimators.Xgboost,
+    requires=("xgboost",),
 )
 """XGBoost NDCG ranker."""
 

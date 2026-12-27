@@ -155,7 +155,7 @@ def test_a_linear_learner_with_one_class_in_an_arm_predicts_a_constant():
     model = scmle.models.uplift.estimators.Pair(kind="linear").fit(
         x, outcome, arm
     )
-    treated = scmle.models.uplift.estimators.expected(model.treated_, x, True)
+    treated = model.expected(model.treated_, x)
 
     assert numpy.array_equal(treated, numpy.ones(40))
 

@@ -25,13 +25,12 @@ def test_a_library_ranker_keeps_its_library_and_seed():
     built = adapters.LIGHTGBM_RANKER.build(
         tasks.Task.RANKING, 5, {"learning_rate": 0.05}
     )
-    assert isinstance(built, estimators.Library)
-    assert built.library == "lightgbm"
+    assert isinstance(built, estimators.Lightgbm)
     assert built.random_state == 5
     assert built.learning_rate == 0.05
-    assert (
-        adapters.XGBOOST_RANKER.build(tasks.Task.RANKING, 0).library
-        == "xgboost"
+    assert isinstance(
+        adapters.XGBOOST_RANKER.build(tasks.Task.RANKING, 0),
+        estimators.Xgboost,
     )
 
 
@@ -41,10 +40,10 @@ def test_a_ranker_declares_its_name_library_and_requirements():
     assert adapters.XGBOOST_RANKER.name == "xgboost_ranker"
     assert adapters.XGBOOST_RANKER.requires == ("xgboost",)
     bare = adapters.Ranker()
-    assert bare.library == ""
+    assert bare.learner is estimators.Library
     assert bare.family == "boosting"
-    custom = adapters.Ranker(library="lightgbm")
-    assert custom.library == "lightgbm"
+    custom = adapters.Ranker(learner=estimators.Lightgbm)
+    assert custom.learner is estimators.Lightgbm
     assert custom.requires == adapters.Ranker.requires
     names = list(adapters.Ranker.space.names())
     assert names == ["learning_rate", "max_leaves"]

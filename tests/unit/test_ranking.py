@@ -97,14 +97,17 @@ def test_the_wrapper_hands_the_ranker_contiguous_query_sizes():
     assert len(model.predict(shuffled)) == len(shuffled)
 
 
-@pytest.mark.parametrize("library", ["lightgbm", "xgboost"])
-def test_library_rankers_learn_the_ordering(library):
+@pytest.mark.parametrize(
+    ("library", "learner"),
+    [("lightgbm", estimators.Lightgbm), ("xgboost", estimators.Xgboost)],
+)
+def test_library_rankers_learn_the_ordering(library, learner):
     pytest.importorskip(library)
     frame, grade = corpus()
     features = frame[["signal", "noise"]].to_numpy()
     sizes = [12] * 60
 
-    model = estimators.Library(library).fit(features, grade, group=sizes)
+    model = learner().fit(features, grade, group=sizes)
 
     value = ranking.ndcg(
         grade, model.predict(features), frame["query"], cutoff=3

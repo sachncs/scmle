@@ -6,6 +6,8 @@ query when omitted), and `predict` returns one score per row. Scores are only
 meaningful within a query.
 """
 
+import abc
+import logging
 import math
 from typing import Any
 from typing import cast
@@ -17,6 +19,8 @@ from sklearn import ensemble
 from sklearn import linear_model
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 PAIRS = 50_000
 """Most preference pairs the pairwise ranker trains on. The logistic fit's
@@ -102,11 +106,10 @@ class Scorer(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc]  # 
         return numpy.asarray(self.regressor_.predict(features), dtype=float)
 
 
-class Library(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
-    """A boosted ranker from LightGBM or XGBoost that learns the ordering.
+class Library(base.RegressorMixin, base.BaseEstimator, abc.ABC):  # type: ignore[misc]  # scikit-learn ships no type information
+    """A boosted ranker from a boosting library that learns the ordering.
 
     Attributes:
-        library: `lightgbm` or `xgboost`.
         learning_rate: Boosting step.
         max_leaves: Tree size.
         random_state: Seed.
@@ -114,7 +117,6 @@ class Library(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc]  #
 
     def __init__(
         self,
-        library: str = "lightgbm",
         learning_rate: float = 0.1,
         max_leaves: int = 31,
         random_state: int = 0,
@@ -122,45 +124,21 @@ class Library(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc]  #
         """Stores the settings (scikit-learn convention).
 
         Args:
-            library: `lightgbm` or `xgboost`.
             learning_rate: Boosting step.
             max_leaves: Tree size.
             random_state: Seed.
         """
-        self.library = library
         self.learning_rate = learning_rate
         self.max_leaves = max_leaves
         self.random_state = random_state
 
+    @abc.abstractmethod
     def build(self) -> Any:
         """Creates the underlying library ranker from the settings.
 
         Returns:
-            An unfitted LightGBM LambdaRank model, or an unfitted XGBoost NDCG
-            ranker for any other `library` value.
+            An unfitted library ranker.
         """
-        if self.library == "lightgbm":
-            import lightgbm  # noqa: PLC0415 -- optional dependency  # pyright: ignore[reportMissingImports]  # optional extra, imported lazily and guarded; not installed in the type-check environment
-
-            return lightgbm.LGBMRanker(
-                objective="lambdarank",
-                learning_rate=self.learning_rate,
-                num_leaves=self.max_leaves,
-                random_state=self.random_state,
-                n_jobs=1,
-                verbose=-1,
-            )
-        import xgboost  # noqa: PLC0415 -- optional dependency  # pyright: ignore[reportMissingImports]  # optional extra, imported lazily and guarded; not installed in the type-check environment
-
-        return xgboost.XGBRanker(
-            objective="rank:ndcg",
-            learning_rate=self.learning_rate,
-            max_leaves=self.max_leaves,
-            grow_policy="lossguide",
-            tree_method="hist",
-            random_state=self.random_state,
-            n_jobs=1,
-        )
 
     def fit(self, features: Any, target: Any, group: Any = None) -> Self:
         """Trains on relevance grades with the query groups.
@@ -175,6 +153,12 @@ class Library(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc]  #
             This fitted ranker.
         """
         sizes = [features.shape[0]] if group is None else group
+        logger.debug(
+            "fitting %s on %d rows in %d queries",
+            type(self).__name__,
+            features.shape[0],
+            len(sizes),
+        )
         self.model_ = self.build().fit(
             features, numpy.asarray(target).astype(int), group=list(sizes)
         )
@@ -192,25 +176,47 @@ class Library(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc]  #
         return numpy.asarray(self.model_.predict(features), dtype=float)
 
 
-def sizes(group: Any, rows: int) -> numpy.ndarray:
-    """Query sizes that cover the rows.
+class Lightgbm(Library):
+    """LightGBM LambdaRank."""
 
-    Args:
-        group: Number of consecutive rows in each query; None means one query.
-        rows: Rows in the training matrix.
+    def build(self) -> Any:
+        """Creates the LightGBM ranker from the settings.
 
-    Returns:
-        The sizes as integers.
+        Returns:
+            An unfitted LightGBM LambdaRank model.
+        """
+        import lightgbm  # noqa: PLC0415 -- optional dependency  # pyright: ignore[reportMissingImports]  # optional extra, imported lazily and guarded; not installed in the type-check environment
 
-    Raises:
-        InputError: If the sizes do not add up to the rows.
-    """
-    found = numpy.asarray([rows] if group is None else group, dtype=int)
-    if found.sum() != rows or (found < 0).any():
-        raise errors.InputError(
-            f"group sizes add up to {int(found.sum())}, not the {rows} rows"
+        return lightgbm.LGBMRanker(
+            objective="lambdarank",
+            learning_rate=self.learning_rate,
+            num_leaves=self.max_leaves,
+            random_state=self.random_state,
+            n_jobs=1,
+            verbose=-1,
         )
-    return found
+
+
+class Xgboost(Library):
+    """XGBoost NDCG ranker."""
+
+    def build(self) -> Any:
+        """Creates the XGBoost ranker from the settings.
+
+        Returns:
+            An unfitted XGBoost NDCG ranker.
+        """
+        import xgboost  # noqa: PLC0415 -- optional dependency  # pyright: ignore[reportMissingImports]  # optional extra, imported lazily and guarded; not installed in the type-check environment
+
+        return xgboost.XGBRanker(
+            objective="rank:ndcg",
+            learning_rate=self.learning_rate,
+            max_leaves=self.max_leaves,
+            grow_policy="lossguide",
+            tree_method="hist",
+            random_state=self.random_state,
+            n_jobs=1,
+        )
 
 
 class Pairwise(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -242,6 +248,33 @@ class Pairwise(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc]  
         self.penalty = penalty
         self.pairs = pairs
         self.random_state = random_state
+
+    @staticmethod
+    def sizes(group: Any, rows: int) -> numpy.ndarray:
+        """Query sizes that cover the rows.
+
+        Args:
+            group: Number of consecutive rows in each query; None means one
+                query.
+            rows: Rows in the training matrix.
+
+        Returns:
+            The sizes as integers.
+
+        Raises:
+            InputError: If the sizes do not add up to the rows.
+        """
+        found = numpy.asarray([rows] if group is None else group, dtype=int)
+        if found.sum() != rows or (found < 0).any():
+            logger.debug(
+                "group sizes add up to %d, not the %d rows",
+                int(found.sum()),
+                rows,
+            )
+            raise errors.InputError(
+                f"group sizes add up to {int(found.sum())}, not the {rows} rows"
+            )
+        return found
 
     def couple(
         self, grades: numpy.ndarray, group: Any
@@ -292,7 +325,7 @@ class Pairwise(base.RegressorMixin, base.BaseEstimator):  # type: ignore[misc]  
         """
         matrix = numpy.asarray(features, dtype=float)
         grades = numpy.asarray(target, dtype=float)
-        first, second = self.couple(grades, sizes(group, len(matrix)))
+        first, second = self.couple(grades, self.sizes(group, len(matrix)))
         if not len(first):
             self.coefficients_ = numpy.zeros(matrix.shape[1])
             return self
