@@ -51,20 +51,18 @@ def test_production_refuses_a_trusted_checkpoint(tmp_path, restore):
         restore(path, trusted=True)
 
 
-@pytest.mark.parametrize(
-    "load", [documents.Classifier.load, images.Classifier.load]
-)
-def test_production_refuses_a_trusted_package(tmp_path, load):
+@pytest.mark.parametrize("module", [documents, images])
+def test_production_refuses_a_trusted_package(tmp_path, module):
     (tmp_path / "model.joblib").write_bytes(pickled())
     manifest = {
-        "schema_version": 1,
+        "schema_version": module.archive.MANIFEST,
         "model_path": "model.joblib",
         "artifact_digest": hashlib.sha256(pickled()).hexdigest(),
         "signature": None,
     }
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
     with pytest.raises(errors.ArtifactError, match="SCMLE_ENV=production"):
-        load(tmp_path, trusted=True)
+        module.Classifier.load(tmp_path, trusted=True)
 
 
 def test_every_envelope_read_and_check_refuses_trust_in_production(tmp_path):

@@ -1,12 +1,15 @@
 """The configuration and the evidence records of the document model."""
 
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
 from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.data.modalities import document
+
+logger = logging.getLogger(__name__)
 
 NGRAM_BOUND_COUNT = 2
 
@@ -17,7 +20,7 @@ MIN_CLASS_COUNT = 2
 BINARY_CLASS_COUNT = 2
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Config:
     """Bounded configuration for the reproducible document baseline.
 
@@ -49,19 +52,27 @@ class Config:
                 `regularization` is not positive.
         """
         if self.max_features < 1:
-            raise errors.InputError("max_features must be positive")
+            message = "max_features must be positive"
+            logger.debug("refused the configuration: %s", message)
+            raise errors.InputError(message)
         if len(self.ngram_range) != NGRAM_BOUND_COUNT or not (
             1 <= self.ngram_range[0] <= self.ngram_range[1]
         ):
-            raise errors.InputError(
-                "ngram_range must contain positive ordered bounds"
-            )
+            message = "ngram_range must contain positive ordered bounds"
+            logger.debug("refused the configuration: %s", message)
+            raise errors.InputError(message)
         if self.min_df < 1:
-            raise errors.InputError("min_df must be positive")
+            message = "min_df must be positive"
+            logger.debug("refused the configuration: %s", message)
+            raise errors.InputError(message)
         if self.regularization <= 0:
-            raise errors.InputError("regularization must be positive")
+            message = "regularization must be positive"
+            logger.debug("refused the configuration: %s", message)
+            raise errors.InputError(message)
         if self.max_iter < 1:
-            raise errors.InputError("max_iter must be positive")
+            message = "max_iter must be positive"
+            logger.debug("refused the configuration: %s", message)
+            raise errors.InputError(message)
 
     def encode(self) -> dict[str, Any]:
         """Converts the configuration to JSON-compatible values.
@@ -79,7 +90,7 @@ class Config:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Evaluation:
     """Evaluation evidence for a held-out document split.
 
@@ -90,13 +101,10 @@ class Evaluation:
             precision and recall.
         log_loss: Mean negative log probability of the true class.
         labels: Class labels, as text, in the classifier's class order.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `samples` as `samples`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"sample_count": "samples"}),
-    )
+    current: ClassVar[int] = 2
 
     samples: int
     accuracy: float
@@ -110,12 +118,10 @@ class Evaluation:
         Returns:
             Mapping of field name to value.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return dataclasses.asdict(self)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Explanation:
     """Global or local term-weight explanation evidence.
 
@@ -127,18 +133,10 @@ class Explanation:
         terms: Pairs of term and its score, strongest first.
         limitations: Plain statements of what the explanation does not show.
         citations: Source locations of the explained document, if any.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes the two hashes as `digests.{model, payload}`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {},
-            groups={
-                "digests": {"model_digest": "model", "input_hash": "payload"}
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     digest: str
     input_hash: str | None
@@ -163,7 +161,7 @@ class Explanation:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Package:
     """Identity of an atomically written trusted-model package.
 
@@ -186,7 +184,7 @@ class Package:
         return dataclasses.asdict(self)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Drift:
     """Profile drift evidence comparing a reference and observed corpus.
 
@@ -199,25 +197,19 @@ class Drift:
             reference mean.
         duplicates: Share of observed documents in duplicate groups.
         threshold: Level above which a signal counts as shifted.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `digests.{reference, observed}`, `language`,
-            `characters` (the mean character change) and `duplicates`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "language_distance": "language",
-                "mean_character_delta": "characters",
-                "duplicate_rate": "duplicates",
-            },
-            groups={
-                "digests": {
-                    "reference_hash": "reference",
-                    "observed_hash": "observed",
-                }
-            },
-        ),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={
+            "digests": {
+                "reference_hash": "reference",
+                "observed_hash": "observed",
+            }
+        }
     )
 
     reference_hash: str
@@ -242,7 +234,6 @@ class Drift:
         Returns:
             Mapping of field name to value, plus a `shifted` flag.
         """
-        return records.History(self.migrations).upgrade(
-            {**dataclasses.asdict(self), "shifted": self.shifted},
-            records.ORIGIN,
+        return self.spelling.write(
+            {**dataclasses.asdict(self), "shifted": self.shifted}
         )

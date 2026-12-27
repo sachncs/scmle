@@ -20,6 +20,10 @@
    "characters": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "duplicates": {
     "kind": "member_descriptor"
    },
@@ -30,9 +34,6 @@
    "language": {
     "kind": "member_descriptor"
    },
-   "migrations": {
-    "kind": "tuple"
-   },
    "observed_hash": {
     "kind": "member_descriptor"
    },
@@ -42,11 +43,14 @@
    "shifted": {
     "kind": "property"
    },
+   "spelling": {
+    "kind": "Spelling"
+   },
    "threshold": {
     "kind": "member_descriptor"
    }
   },
-  "signature": "(reference_hash: str, observed_hash: str, language: float, characters: float, duplicates: float, threshold: float) -> None"
+  "signature": "(*, reference_hash: str, observed_hash: str, language: float, characters: float, duplicates: float, threshold: float) -> None"
  },
  "Evaluation": {
   "bases": [
@@ -64,6 +68,10 @@
    "accuracy": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, typing.Any]"
@@ -77,14 +85,11 @@
    "macro_f1": {
     "kind": "member_descriptor"
    },
-   "migrations": {
-    "kind": "tuple"
-   },
    "samples": {
     "kind": "member_descriptor"
    }
   },
-  "signature": "(samples: int, accuracy: float, macro_f1: float, log_loss: float, labels: tuple[str, ...]) -> None"
+  "signature": "(*, samples: int, accuracy: float, macro_f1: float, log_loss: float, labels: tuple[str, ...]) -> None"
  },
  "Explanation": {
   "bases": [
@@ -103,6 +108,10 @@
    "citations": {
     "kind": "member_descriptor"
    },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "digest": {
     "kind": "member_descriptor"
    },
@@ -119,14 +128,11 @@
    "method": {
     "kind": "member_descriptor"
    },
-   "migrations": {
-    "kind": "tuple"
-   },
    "terms": {
     "kind": "member_descriptor"
    }
   },
-  "signature": "(digest: str, input_hash: str | None, method: str, terms: tuple[tuple[str, float], ...], limitations: tuple[str, ...], citations: tuple[scmle.data.modalities.document.elements.Citation, ...] = ()) -> None"
+  "signature": "(*, digest: str, input_hash: str | None, method: str, terms: tuple[tuple[str, float], ...], limitations: tuple[str, ...], citations: tuple[scmle.data.modalities.document.elements.Citation, ...] = ()) -> None"
  },
  "MIN_CLASS_COUNT": {
   "kind": "constant",
@@ -161,6 +167,6 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(path: str, digest: str, schema_version: int = 1) -> None"
+  "signature": "(*, path: str, digest: str, schema_version: int = 1) -> None"
  }
 }

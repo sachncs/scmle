@@ -1,5 +1,6 @@
 """The document classifier and its explanations."""
 
+import logging
 import re
 from typing import Any
 
@@ -11,6 +12,8 @@ from scmle.models.documents.archive import Archive
 from scmle.models.documents.records import BINARY_CLASS_COUNT
 from scmle.models.documents.records import Explanation
 
+logger = logging.getLogger(__name__)
+
 
 class Classifier(Archive):
     """TF-IDF document classifier with evidence and safe package boundaries.
@@ -19,28 +22,29 @@ class Classifier(Archive):
         config: Feature and estimator configuration.
         vectorizer: Fitted TF-IDF vectorizer, or None before fitting.
         estimator: Fitted logistic regression, or None before fitting.
-        curation_report: Curation report of the training documents, or None
-            before fitting.
+        report: Curation report of the training documents, or None before
+            fitting.
     """
 
     __module__ = "scmle.models.documents"
 
-    def overview(self, top_k: int = 10) -> Explanation:
+    def overview(self, count: int = 10) -> Explanation:
         """Ranks terms by their mean absolute linear coefficient.
 
         Args:
-            top_k: Number of terms to keep.
+            count: Number of terms to keep.
 
         Returns:
             Global explanation whose terms are (term, mean absolute
             coefficient) pairs, largest first, ties broken alphabetically.
 
         Raises:
-            ValueError: If `top_k` is below 1.
+            ValueError: If `count` is below 1.
             RuntimeError: If the classifier has not been fitted.
         """
-        if top_k < 1:
-            raise errors.InputError("top_k must be positive")
+        if count < 1:
+            logger.debug("refused a term count of %d", count)
+            raise errors.InputError("count must be positive")
         self.preflight()
         vectorizer = self.vectorizer
         estimator = self.estimator
@@ -54,7 +58,7 @@ class Classifier(Archive):
                 for index in range(len(terms))
             ),
             key=lambda item: (-item[1], item[0]),
-        )[:top_k]
+        )[:count]
         return Explanation(
             digest=self.digest,
             input_hash=None,
@@ -69,13 +73,13 @@ class Classifier(Archive):
     def spotlight(
         self,
         sample: document.Sample,
-        top_k: int = 10,
+        count: int = 10,
     ) -> Explanation:
         """Computes signed term contributions for one document.
 
         Args:
             sample: Document to explain.
-            top_k: Number of terms to keep.
+            count: Number of terms to keep.
 
         Returns:
             Local explanation whose terms are (term, TF-IDF value times
@@ -84,27 +88,21 @@ class Classifier(Archive):
             the document's citations.
 
         Raises:
-            ValueError: If `top_k` is below 1.
+            ValueError: If `count` is below 1.
             RuntimeError: If the classifier has not been fitted.
         """
-        if top_k < 1:
-            raise errors.InputError("top_k must be positive")
+        if count < 1:
+            logger.debug("refused a term count of %d", count)
+            raise errors.InputError("count must be positive")
         self.preflight()
         vectorizer = self.vectorizer
         estimator = self.estimator
         if vectorizer is None or estimator is None:
             raise errors.OrderError("classifier is not fitted")
         matrix = self.transform((sample,))
-        predicted_label = estimator.predict(matrix)[0]
-        class_index = int(
-            numpy.flatnonzero(estimator.classes_ == predicted_label)[0]
-        )
-        if len(estimator.classes_) == BINARY_CLASS_COUNT:
-            coefficients = estimator.coef_[0]
-            if class_index == 0:
-                coefficients = -coefficients
-        else:
-            coefficients = estimator.coef_[class_index]
+        predicted = estimator.predict(matrix)[0]
+        position = int(numpy.flatnonzero(estimator.classes_ == predicted)[0])
+        coefficients = self.orient(position)
         row = matrix.toarray()[0]
         terms = vectorizer.get_feature_names_out()
         contributions = sorted(
@@ -113,7 +111,7 @@ class Classifier(Archive):
                 for index in numpy.flatnonzero(row)
             ),
             key=lambda item: (-abs(item[1]), item[0]),
-        )[:top_k]
+        )[:count]
         return Explanation(
             digest=self.digest,
             input_hash=sample.content_hash,
@@ -129,37 +127,39 @@ class Classifier(Archive):
     def ablate(
         self,
         sample: document.Sample,
-        top_k: int = 10,
-        max_terms: int = 100,
+        count: int = 10,
+        limit: int = 100,
     ) -> Explanation:
         """Measures predicted-class score changes when terms are removed.
 
         Candidate terms are the terms present in the document, ranked by
-        absolute local linear contribution and cut to `max_terms`. Each is
+        absolute local linear contribution and cut to `limit`. Each is
         removed from the original text on its own (every whole-word,
         case-insensitive match). A term's score change is the predicted
         class's score minus the ablated text's score for that same class,
         even when the removal flips the prediction; positive values mean
         the term supported the predicted class relative to its absence. The
-        `top_k` largest absolute changes are returned, ties alphabetically.
+        `count` largest absolute changes are returned, ties alphabetically.
 
         Args:
             sample: Document to explain.
-            top_k: Maximum number of ablations to return; at least 1.
-            max_terms: Most candidate terms to evaluate; at least 1.
+            count: Maximum number of ablations to return; at least 1.
+            limit: Most candidate terms to evaluate; at least 1.
 
         Returns:
             Deterministic raw-text perturbation evidence whose `terms` hold
             the selected (term, score change) pairs.
 
         Raises:
-            ValueError: If `top_k` or `max_terms` is below 1.
+            ValueError: If `count` or `limit` is below 1.
             RuntimeError: If the classifier has not been fitted.
         """
-        if top_k < 1:
-            raise errors.InputError("top_k must be positive")
-        if max_terms < 1:
-            raise errors.InputError("max_terms must be positive")
+        if count < 1:
+            logger.debug("refused a term count of %d", count)
+            raise errors.InputError("count must be positive")
+        if limit < 1:
+            logger.debug("refused a candidate limit of %d", limit)
+            raise errors.InputError("limit must be positive")
         self.preflight()
         vectorizer = self.vectorizer
         estimator = self.estimator
@@ -169,31 +169,27 @@ class Classifier(Archive):
         terms = vectorizer.get_feature_names_out()
         row = matrix.toarray()[0]
         predicted = estimator.predict(matrix)[0]
-        class_index = int(numpy.flatnonzero(estimator.classes_ == predicted)[0])
-        coefficients = estimator.coef_[0]
-        if len(estimator.classes_) == BINARY_CLASS_COUNT and class_index == 0:
-            coefficients = -coefficients
-        elif len(estimator.classes_) > BINARY_CLASS_COUNT:
-            coefficients = estimator.coef_[class_index]
+        position = int(numpy.flatnonzero(estimator.classes_ == predicted)[0])
+        coefficients = self.orient(position)
         candidates = sorted(
             (
                 (str(terms[index]), float(row[index] * coefficients[index]))
                 for index in numpy.flatnonzero(row)
             ),
             key=lambda item: (-abs(item[1]), item[0]),
-        )[:max_terms]
-        original_score = self.confidence(matrix, class_index)
+        )[:limit]
+        baseline = self.confidence(matrix, position)
         ablations: list[tuple[str, float]] = []
         for term in (candidate[0] for candidate in candidates):
             pattern = rf"(?iu)\b{re.escape(term)}\b"
             text = re.sub(pattern, " ", sample.content)
             ablated = vectorizer.transform([text or " "])
-            delta = original_score - self.confidence(ablated, class_index)
+            delta = baseline - self.confidence(ablated, position)
             ablations.append((term, float(delta)))
         selected = sorted(
             ablations,
             key=lambda item: (-abs(item[1]), item[0]),
-        )[:top_k]
+        )[:count]
         return Explanation(
             digest=self.digest,
             input_hash=sample.content_hash,
@@ -201,11 +197,34 @@ class Classifier(Archive):
             terms=tuple(selected),
             limitations=(
                 "Ablation removes lexical matches from the original text.",
-                "Candidate evaluation is bounded by max_terms.",
+                "Candidate evaluation is bounded by the candidate limit.",
                 "The score change is associational, not causal.",
             ),
             citations=sample.citations(),
         )
+
+    def orient(self, position: int) -> Any:
+        """Returns the coefficients that favor the class at `position`.
+
+        A binary logistic regression stores one coefficient row, for the
+        second class; the first class's row is its negation.
+
+        Args:
+            position: Position in `classes_` of the class.
+
+        Returns:
+            The coefficient row whose positive values favor that class.
+
+        Raises:
+            RuntimeError: If the classifier has not been fitted.
+        """
+        self.preflight()
+        estimator = self.estimator
+        if estimator is None:
+            raise errors.OrderError("classifier is not fitted")
+        if len(estimator.classes_) == BINARY_CLASS_COUNT:
+            return -estimator.coef_[0] if position == 0 else estimator.coef_[0]
+        return estimator.coef_[position]
 
     def confidence(self, matrix: Any, index: int | None = None) -> float:
         """Computes the decision score of the predicted or a given class.
@@ -231,6 +250,6 @@ class Classifier(Archive):
             index = int(numpy.flatnonzero(estimator.classes_ == predicted)[0])
         decision = numpy.asarray(estimator.decision_function(matrix))
         if decision.ndim == 1:
-            raw_score = float(decision[0])
-            return raw_score if index == 1 else -raw_score
+            score = float(decision[0])
+            return score if index == 1 else -score
         return float(decision[0, index])

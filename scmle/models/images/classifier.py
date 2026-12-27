@@ -1,5 +1,7 @@
 """The image classifier and its explanations."""
 
+import logging
+
 import numpy
 
 from scmle.contracts import errors
@@ -9,6 +11,8 @@ from scmle.models.images.records import BINARY_CLASS_COUNT
 from scmle.models.images.records import Explanation
 from scmle.models.images.records import PATCH_DIMENSION_COUNT
 
+logger = logging.getLogger(__name__)
+
 
 class Classifier(Archive):
     """Pixel-baseline classifier with evidence and safe package boundaries.
@@ -16,30 +20,30 @@ class Classifier(Archive):
     Attributes:
         config: Feature and estimator configuration.
         estimator: Fitted logistic regression, or None before fitting.
-        feature_names: Names of the flattened pixel features, empty before
+        names: Names of the flattened pixel features, empty before fitting.
+        report: Curation report of the training images, or None before
             fitting.
-        curation_report: Curation report of the training images, or None
-            before fitting.
     """
 
     __module__ = "scmle.models.images"
 
-    def overview(self, top_k: int = 10) -> Explanation:
+    def overview(self, count: int = 10) -> Explanation:
         """Ranks pixels by their mean absolute linear coefficient.
 
         Args:
-            top_k: Number of pixel features to keep.
+            count: Number of pixel features to keep.
 
         Returns:
             Global explanation whose terms are (feature name, mean absolute
             coefficient) pairs, largest first.
 
         Raises:
-            ValueError: If `top_k` is below 1.
+            ValueError: If `count` is below 1.
             RuntimeError: If the classifier has not been fitted.
         """
-        if top_k < 1:
-            raise errors.InputError("top_k must be positive")
+        if count < 1:
+            logger.debug("refused a term count of %d", count)
+            raise errors.InputError("count must be positive")
         self.preflight()
         estimator = self.estimator
         if estimator is None:
@@ -48,7 +52,7 @@ class Classifier(Archive):
         selected = sorted(
             zip(self.names, strengths, strict=True),
             key=lambda item: (-float(item[1]), item[0]),
-        )[:top_k]
+        )[:count]
         return Explanation(
             digest=self.digest,
             input_hash=None,
@@ -66,13 +70,13 @@ class Classifier(Archive):
     def spotlight(
         self,
         sample: image.Sample,
-        top_k: int = 10,
+        count: int = 10,
     ) -> Explanation:
         """Computes signed pixel contributions for one image.
 
         Args:
             sample: Image to explain.
-            top_k: Number of pixel features to keep.
+            count: Number of pixel features to keep.
 
         Returns:
             Local explanation whose terms are (feature name, coefficient
@@ -80,25 +84,20 @@ class Classifier(Archive):
             absolute value first; positive favors the predicted class.
 
         Raises:
-            ValueError: If `top_k` is below 1.
+            ValueError: If `count` is below 1.
             RuntimeError: If the classifier has not been fitted.
         """
-        if top_k < 1:
-            raise errors.InputError("top_k must be positive")
+        if count < 1:
+            logger.debug("refused a term count of %d", count)
+            raise errors.InputError("count must be positive")
         self.preflight()
         estimator = self.estimator
         if estimator is None:
             raise errors.OrderError("classifier is not fitted")
-        matrix = self.transform(image.Dataset((sample,)))
-        predicted_label = estimator.predict(matrix)[0]
-        class_index = int(
-            numpy.flatnonzero(estimator.classes_ == predicted_label)[0]
-        )
-        coefficients = estimator.coef_[0]
-        if len(estimator.classes_) == BINARY_CLASS_COUNT and class_index == 0:
-            coefficients = -coefficients
-        elif len(estimator.classes_) > BINARY_CLASS_COUNT:
-            coefficients = estimator.coef_[class_index]
+        matrix = self.transform(image.Dataset(samples=(sample,)))
+        predicted = estimator.predict(matrix)[0]
+        position = int(numpy.flatnonzero(estimator.classes_ == predicted)[0])
+        coefficients = self.orient(position)
         contributions = sorted(
             zip(
                 self.names,
@@ -106,7 +105,7 @@ class Classifier(Archive):
                 strict=True,
             ),
             key=lambda item: (-abs(float(item[1])), item[0]),
-        )[:top_k]
+        )[:count]
         return Explanation(
             digest=self.digest,
             input_hash=sample.content_hash,
@@ -121,8 +120,8 @@ class Classifier(Archive):
     def occlude(
         self,
         sample: image.Sample,
-        top_k: int = 10,
-        patch_size: tuple[int, int] = (4, 4),
+        count: int = 10,
+        patch: tuple[int, int] = (4, 4),
     ) -> Explanation:
         """Measures predicted-class score changes under regional occlusion.
 
@@ -134,8 +133,8 @@ class Classifier(Archive):
 
         Args:
             sample: Image to explain.
-            top_k: Maximum number of regions to retain.
-            patch_size: Region width and height in transformed pixels.
+            count: Maximum number of regions to retain.
+            patch: Region width and height in transformed pixels.
 
         Returns:
             Deterministic local regional perturbation evidence.
@@ -144,44 +143,41 @@ class Classifier(Archive):
             ValueError: If the requested output or patch dimensions are
                 invalid.
         """
-        if top_k < 1:
-            raise errors.InputError("top_k must be positive")
-        if len(patch_size) != PATCH_DIMENSION_COUNT or any(
-            size < 1 for size in patch_size
+        if count < 1:
+            logger.debug("refused a term count of %d", count)
+            raise errors.InputError("count must be positive")
+        if len(patch) != PATCH_DIMENSION_COUNT or any(
+            size < 1 for size in patch
         ):
-            raise errors.InputError(
-                "patch_size must contain positive dimensions"
-            )
+            logger.debug("refused a patch of %s", patch)
+            raise errors.InputError("patch must contain positive dimensions")
         self.preflight()
-        features = self.transform(image.Dataset((sample,)))
-        original_score = self.confidence(features)
+        features = self.transform(image.Dataset(samples=(sample,)))
+        baseline = self.confidence(features)
         width, height = self.config.size
-        channels = 1 if self.config.mode == "L" else len(self.config.mode)
-        patch_width, patch_height = patch_size
+        channels = self.config.channels
+        across, down = patch
         terms: list[tuple[str, float]] = []
-        for row in range(0, height, patch_height):
-            for column in range(0, width, patch_width):
-                end_row = min(row + patch_height, height)
-                end_column = min(column + patch_width, width)
+        for row in range(0, height, down):
+            for column in range(0, width, across):
+                bottom = min(row + down, height)
+                right = min(column + across, width)
                 indexes = [
-                    (pixel_row * width + pixel_column) * channels + channel
-                    for pixel_row in range(row, end_row)
-                    for pixel_column in range(column, end_column)
+                    (y * width + x) * channels + channel
+                    for y in range(row, bottom)
+                    for x in range(column, right)
                     for channel in range(channels)
                 ]
                 occluded = features.copy()
                 occluded[0, indexes] = 0.0
-                delta = original_score - self.confidence(occluded)
+                delta = baseline - self.confidence(occluded)
                 terms.append(
-                    (
-                        f"region[{row}:{end_row},{column}:{end_column}]",
-                        float(delta),
-                    )
+                    (f"region[{row}:{bottom},{column}:{right}]", float(delta))
                 )
         selected = sorted(
             terms,
             key=lambda item: (-abs(item[1]), item[0]),
-        )[:top_k]
+        )[:count]
         return Explanation(
             digest=self.digest,
             input_hash=sample.content_hash,
@@ -193,6 +189,29 @@ class Classifier(Archive):
                 "The score change is associational, not causal.",
             ),
         )
+
+    def orient(self, position: int) -> numpy.ndarray:
+        """Returns the coefficients that favor the class at `position`.
+
+        A binary logistic regression stores one coefficient row, for the
+        second class; the first class's row is its negation.
+
+        Args:
+            position: Position in `classes_` of the class.
+
+        Returns:
+            The coefficient row whose positive values favor that class.
+
+        Raises:
+            RuntimeError: If the classifier has not been fitted.
+        """
+        self.preflight()
+        estimator = self.estimator
+        if estimator is None:
+            raise errors.OrderError("classifier is not fitted")
+        if len(estimator.classes_) == BINARY_CLASS_COUNT:
+            return -estimator.coef_[0] if position == 0 else estimator.coef_[0]
+        return estimator.coef_[position]
 
     def confidence(self, features: numpy.ndarray) -> float:
         """Computes the decision score of the predicted class.
@@ -212,9 +231,9 @@ class Classifier(Archive):
         if estimator is None:
             raise errors.OrderError("classifier is not fitted")
         predicted = estimator.predict(features)[0]
-        class_index = int(numpy.flatnonzero(estimator.classes_ == predicted)[0])
+        position = int(numpy.flatnonzero(estimator.classes_ == predicted)[0])
         decision = numpy.asarray(estimator.decision_function(features))
         if decision.ndim == 1:
-            raw_score = float(decision[0])
-            return raw_score if class_index == 1 else -raw_score
-        return float(decision[0, class_index])
+            score = float(decision[0])
+            return score if position == 1 else -score
+        return float(decision[0, position])

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 from typing import Any
 from typing import cast
 from typing import Self
@@ -13,12 +14,13 @@ from sklearn.metrics import f1_score
 from sklearn.metrics import log_loss
 
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.data.modalities import curation
 from scmle.data.modalities import image
 from scmle.models.images.records import Config
 from scmle.models.images.records import Evaluation
 from scmle.models.images.records import MIN_CLASS_COUNT
+
+logger = logging.getLogger(__name__)
 
 
 class Estimator:
@@ -66,8 +68,7 @@ class Estimator:
     def digest(self) -> str:
         """The SHA-256 digest of the configuration, classes and coefficients.
 
-        The configuration is hashed in its version-1 layout, so renaming one
-        of its written keys keeps every model's digest.
+        The configuration is hashed in its stored layout.
 
         Raises:
             RuntimeError: If the classifier has not been fitted.
@@ -77,9 +78,7 @@ class Estimator:
         if estimator is None:
             raise errors.OrderError("classifier is not fitted")
         state = {
-            "config": records.History(self.config.migrations).downgrade(
-                self.config.encode()
-            ),
+            "config": self.config.encode(),
             "feature_names": self.names,
             "classes": estimator.classes_.tolist(),
             "coef": estimator.coef_.tolist(),
@@ -90,11 +89,11 @@ class Estimator:
         ).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()
 
-    def fit(self, training_data: image.Dataset) -> Self:
+    def fit(self, dataset: image.Dataset) -> Self:
         """Fits the baseline on labelled, deduplicated images.
 
         Args:
-            training_data: Curated training images with at least two labels.
+            dataset: Curated training images with at least two labels.
 
         Returns:
             The fitted classifier.
@@ -103,38 +102,43 @@ class Estimator:
             ValueError: If labels are missing, duplicate content is present,
                 curation is blocking, or fewer than two classes are available.
         """
-        report = training_data.curate()
+        report = dataset.curate()
         if report.blockers:
-            blocking_ids = tuple(
-                finding.identifier for finding in report.blockers
-            )
+            blockers = tuple(finding.identifier for finding in report.blockers)
             detail = (
                 "duplicate content has conflicting labels"
-                if "risk.image-conflicting-duplicate-labels" in blocking_ids
+                if "risk.image-conflicting-duplicate-labels" in blockers
                 else "curation policy requires review"
+            )
+            logger.debug(
+                "refused to fit: %d blocking curation findings", len(blockers)
             )
             raise errors.InputError(
                 "image curation has unresolved blocking findings ("
                 + detail
                 + "): "
-                + ", ".join(blocking_ids)
+                + ", ".join(blockers)
             )
         if report.profile["duplicates"]:
+            logger.debug("refused to fit: duplicate training images")
             raise errors.InputError(
                 "training images contain duplicate content; deduplicate "
                 "before fitting"
             )
-        labels = tuple(sample.label for sample in training_data.samples)
+        labels = tuple(sample.label for sample in dataset.samples)
         if any(label is None for label in labels):
+            logger.debug("refused to fit: a training image has no label")
             raise errors.InputError("every training image must have a label")
         if len(set(labels)) < MIN_CLASS_COUNT:
+            logger.debug("refused to fit: fewer than two classes")
             raise errors.InputError("training images must contain two classes")
-        features = training_data.flatten(
+        features = dataset.flatten(
             self.config.size,
             self.config.mode,
             self.config.normalize,
         )
         if features.shape[1] == 0:
+            logger.debug("refused to fit: no usable pixels")
             raise errors.InputError("training images contain no usable pixels")
         estimator = LogisticRegression(
             C=self.config.regularization,
@@ -146,6 +150,11 @@ class Estimator:
         self.estimator = estimator
         self.names = self.label()
         self.report = report
+        logger.info(
+            "fitted the image classifier on %d images, %d features",
+            len(labels),
+            features.shape[1],
+        )
         return self
 
     def predict(self, dataset: image.Dataset) -> tuple[Any, ...]:
@@ -214,9 +223,11 @@ class Estimator:
             RuntimeError: If the classifier has not been fitted.
         """
         if not dataset.samples:
+            logger.debug("refused to evaluate no images")
             raise errors.InputError("evaluation images must not be empty")
         labels = tuple(sample.label for sample in dataset.samples)
         if any(label is None for label in labels):
+            logger.debug("refused to evaluate: an image has no label")
             raise errors.InputError("every evaluation image must have a label")
         actual = list(labels)
         predicted = self.predict(dataset)
@@ -255,13 +266,12 @@ class Estimator:
             then column, then channel.
         """
         width, height = self.config.size
-        channels = 1 if self.config.mode == "L" else len(self.config.mode)
         names: list[str] = []
         for row in range(height):
             for column in range(width):
                 names.extend(
                     f"pixel[{row},{column},{channel}]"
-                    for channel in range(channels)
+                    for channel in range(self.config.channels)
                 )
         return tuple(names)
 
@@ -272,4 +282,5 @@ class Estimator:
             RuntimeError: If it has not been fitted.
         """
         if not self.fitted:
+            logger.debug("refused: the image classifier is not fitted")
             raise errors.OrderError("image classifier has not been fitted")

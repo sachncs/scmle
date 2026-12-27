@@ -17,7 +17,7 @@
    },
    "fit": {
     "kind": "method",
-    "signature": "(self, training_samples: collections.abc.Sequence[scmle.data.modalities.document.sample.Sample]) -> Self"
+    "signature": "(self, samples: collections.abc.Sequence[scmle.data.modalities.document.sample.Sample]) -> Self"
    },
    "fitted": {
     "kind": "property"

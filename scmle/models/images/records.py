@@ -1,12 +1,15 @@
 """The configuration and the evidence records of the image model."""
 
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
 from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.data.modalities import image
+
+logger = logging.getLogger(__name__)
 
 PATCH_DIMENSION_COUNT = 2
 
@@ -17,7 +20,7 @@ MIN_CLASS_COUNT = 2
 BINARY_CLASS_COUNT = 2
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Config:
     """Bounded configuration for the deterministic pixel baseline.
 
@@ -29,14 +32,10 @@ class Config:
             regression; must be positive.
         max_iter: Maximum solver iterations; must be at least 1.
         random_state: Seed for the estimator.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `size` as `size`. The model digest is
-            computed on the version-1 layout, so a fitted model keeps it.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"target_size": "size"}),
-    )
+    current: ClassVar[int] = 2
 
     __module__ = "scmle.models.images"
 
@@ -56,9 +55,18 @@ class Config:
         """
         image.Pixels.configure(self.size, self.mode)
         if self.regularization <= 0:
-            raise errors.InputError("regularization must be positive")
+            message = "regularization must be positive"
+            logger.debug("refused the configuration: %s", message)
+            raise errors.InputError(message)
         if self.max_iter < 1:
-            raise errors.InputError("max_iter must be positive")
+            message = "max_iter must be positive"
+            logger.debug("refused the configuration: %s", message)
+            raise errors.InputError(message)
+
+    @property
+    def channels(self) -> int:
+        """The number of values per pixel in the configured color mode."""
+        return 1 if self.mode == "L" else len(self.mode)
 
     def encode(self) -> dict[str, Any]:
         """Converts the configuration to JSON-compatible values.
@@ -76,7 +84,7 @@ class Config:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Evaluation:
     """Evaluation evidence for a held-out image dataset.
 
@@ -87,13 +95,10 @@ class Evaluation:
             precision and recall.
         log_loss: Mean negative log probability of the true class.
         labels: Class labels, as text, in the classifier's class order.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `samples` as `samples`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"sample_count": "samples"}),
-    )
+    current: ClassVar[int] = 2
 
     samples: int
     accuracy: float
@@ -107,12 +112,10 @@ class Evaluation:
         Returns:
             Mapping of field name to value.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return dataclasses.asdict(self)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Explanation:
     """Global or local signed pixel-contribution evidence.
 
@@ -124,18 +127,10 @@ class Explanation:
         terms: Pairs of feature or region name and its score, strongest
             first.
         limitations: Plain statements of what the explanation does not show.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes the two hashes as `digests.{model, payload}`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {},
-            groups={
-                "digests": {"model_digest": "model", "input_hash": "payload"}
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     digest: str
     input_hash: str | None
@@ -158,7 +153,7 @@ class Explanation:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Package:
     """Identity of an atomically written trusted-model package.
 
@@ -181,7 +176,7 @@ class Package:
         return dataclasses.asdict(self)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Drift:
     """Profile drift evidence comparing reference and observed images.
 
@@ -192,21 +187,19 @@ class Drift:
             mean pixel values, divided by 255.
         duplicates: Share of observed images that are duplicates.
         threshold: Level above which a signal counts as shifted.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `digests.{reference, observed}`, `pixels` (the
-            mean pixel distance) and `duplicates`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {"mean_pixel_distance": "pixels", "duplicate_rate": "duplicates"},
-            groups={
-                "digests": {
-                    "reference_hash": "reference",
-                    "observed_hash": "observed",
-                }
-            },
-        ),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={
+            "digests": {
+                "reference_hash": "reference",
+                "observed_hash": "observed",
+            }
+        }
     )
 
     reference_hash: str
@@ -226,7 +219,6 @@ class Drift:
         Returns:
             Mapping of field name to value, plus a `shifted` flag.
         """
-        return records.History(self.migrations).upgrade(
-            {**dataclasses.asdict(self), "shifted": self.shifted},
-            records.ORIGIN,
+        return self.spelling.write(
+            {**dataclasses.asdict(self), "shifted": self.shifted}
         )

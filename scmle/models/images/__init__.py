@@ -6,7 +6,8 @@ path that makes its curation, feature, evaluation, explanation, packaging,
 and drift boundaries explicit.
 """
 
-from scmle.models.images.archive import digest
+import logging
+
 from scmle.models.images.classifier import Classifier
 from scmle.models.images.monitor import Monitor
 from scmle.models.images.records import Config
@@ -14,6 +15,8 @@ from scmle.models.images.records import Drift
 from scmle.models.images.records import Evaluation
 from scmle.models.images.records import Explanation
 from scmle.models.images.records import Package
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "Classifier",
@@ -23,5 +26,4 @@ __all__ = [
     "Explanation",
     "Monitor",
     "Package",
-    "digest",
 ]

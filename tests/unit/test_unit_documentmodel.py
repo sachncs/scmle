@@ -120,14 +120,22 @@ def test_a_config_serialises_with_a_list_range():
 
 
 def test_the_evidence_records_serialise_to_their_layouts():
-    assert records.Evaluation(3, 0.5, 0.4, 0.7, ("a", "b")).encode() == {
+    assert records.Evaluation(
+        samples=3, accuracy=0.5, macro_f1=0.4, log_loss=0.7, labels=("a", "b")
+    ).encode() == {
         "samples": 3,
         "accuracy": 0.5,
         "macro_f1": 0.4,
         "log_loss": 0.7,
         "labels": ("a", "b"),
     }
-    explanation = records.Explanation("m", None, "x", (("t", 1.0),), ("l",))
+    explanation = records.Explanation(
+        digest="m",
+        input_hash=None,
+        method="x",
+        terms=(("t", 1.0),),
+        limitations=("l",),
+    )
     assert explanation.encode() == {
         "digests": {"model": "m", "payload": None},
         "method": "x",
@@ -135,7 +143,7 @@ def test_the_evidence_records_serialise_to_their_layouts():
         "limitations": ["l"],
         "citations": [],
     }
-    assert records.Package("p", "d").encode() == {
+    assert records.Package(path="p", digest="d").encode() == {
         "path": "p",
         "digest": "d",
         "schema_version": 1,
@@ -155,7 +163,15 @@ def test_the_evidence_records_serialise_to_their_layouts():
 def test_a_drift_is_shifted_when_any_signal_passes_the_threshold(
     values, shifted
 ):
-    drift = records.Drift("r", "o", *values, 0.2)
+    language, characters, duplicates = values
+    drift = records.Drift(
+        reference_hash="r",
+        observed_hash="o",
+        language=language,
+        characters=characters,
+        duplicates=duplicates,
+        threshold=0.2,
+    )
     assert drift.shifted is shifted
     record = drift.encode()
     assert record["shifted"] is shifted
@@ -218,7 +234,7 @@ def test_a_model_digest_hashes_the_fitted_state(fitted):
 def test_a_fit_rejects_empty_unlabelled_single_class_or_tokenless_input():
     model = estimator.Estimator(config())
     with pytest.raises(
-        errors.InputError, match="training_samples must not be empty"
+        errors.InputError, match="training samples must not be empty"
     ):
         model.fit(())
     with pytest.raises(
@@ -263,7 +279,7 @@ def test_an_evaluation_scores_held_out_documents(fitted):
 
 
 def test_an_overview_ranks_mean_absolute_coefficients(fitted):
-    found = fitted.overview(top_k=3)
+    found = fitted.overview(count=3)
     terms = fitted.vectorizer.get_feature_names_out()
     strengths = numpy.abs(fitted.estimator.coef_).mean(axis=0)
     expected = sorted(
@@ -275,13 +291,13 @@ def test_an_overview_ranks_mean_absolute_coefficients(fitted):
     assert found.method == "linear_global_term_weight"
     assert found.digest == fitted.digest
     assert len(found.limitations) == 2
-    with pytest.raises(errors.InputError, match="top_k must be positive"):
-        fitted.overview(top_k=0)
+    with pytest.raises(errors.InputError, match="count must be positive"):
+        fitted.overview(count=0)
 
 
 def test_a_spotlight_signs_contributions_toward_the_predicted_class(fitted):
     sample = HELD[0]
-    found = fitted.spotlight(sample, top_k=10)
+    found = fitted.spotlight(sample, count=10)
     row = fitted.transform((sample,)).toarray()[0]
     coefficients = -fitted.estimator.coef_[0]
     terms = fitted.vectorizer.get_feature_names_out()
@@ -296,11 +312,11 @@ def test_a_spotlight_signs_contributions_toward_the_predicted_class(fitted):
     assert all(value > 0 for ignored, value in found.terms)
     assert found.input_hash == sample.content_hash
     assert found.method == "linear_local_term_contribution"
-    water = fitted.spotlight(HELD[1], top_k=1)
+    water = fitted.spotlight(HELD[1], count=1)
     assert len(water.terms) == 1
     assert water.terms[0][1] > 0
-    with pytest.raises(errors.InputError, match="top_k must be positive"):
-        fitted.spotlight(sample, top_k=0)
+    with pytest.raises(errors.InputError, match="count must be positive"):
+        fitted.spotlight(sample, count=0)
 
 
 def test_a_confidence_is_the_signed_decision_of_the_predicted_class(fitted):
@@ -317,7 +333,7 @@ def test_a_confidence_is_the_signed_decision_of_the_predicted_class(fitted):
 
 def test_an_ablation_reports_score_drops_per_removed_term(fitted):
     sample = HELD[0]
-    found = fitted.ablate(sample, top_k=2, max_terms=5)
+    found = fitted.ablate(sample, count=2, limit=5)
     base = fitted.confidence(fitted.transform((sample,)))
     for term, delta in found.terms:
         content = sample.content.replace(term, " ")
@@ -327,10 +343,10 @@ def test_an_ablation_reports_score_drops_per_removed_term(fitted):
     assert len(found.terms) == 2
     assert found.method == "term_ablation"
     assert len(found.limitations) == 3
-    one = fitted.ablate(sample, top_k=5, max_terms=1)
+    one = fitted.ablate(sample, count=5, limit=1)
     assert len(one.terms) == 1
-    with pytest.raises(errors.InputError, match="max_terms must be positive"):
-        fitted.ablate(sample, max_terms=0)
+    with pytest.raises(errors.InputError, match="limit must be positive"):
+        fitted.ablate(sample, limit=0)
 
 
 def test_an_ablation_that_flips_the_class_is_scored_on_the_original_class(
@@ -345,7 +361,7 @@ def test_an_ablation_that_flips_the_class_is_scored_on_the_original_class(
     index = list(fitted.estimator.classes_).index("fruit")
     base = fitted.confidence(matrix)
 
-    found = dict(fitted.ablate(sample, top_k=2).terms)
+    found = dict(fitted.ablate(sample, count=2).terms)
 
     assert found["orchard"] == pytest.approx(
         base - fitted.confidence(removed, index)
@@ -369,7 +385,7 @@ def test_a_multiclass_model_uses_the_class_row():
     assert model.confidence(matrix) == pytest.approx(
         float(model.estimator.decision_function(matrix)[0, index])
     )
-    ablated = model.ablate(sample, top_k=2)
+    ablated = model.ablate(sample, count=2)
     assert all(math.isfinite(v) for ignored, v in ablated.terms)
 
 
@@ -380,7 +396,7 @@ def test_a_package_round_trips_with_trust(tmp_path, fitted):
     target = tmp_path / "model"
     package = fitted.save(target)
     assert package.path == str(target)
-    assert package.digest == archive.digest(target / "model.joblib")
+    assert package.digest == archive.Archive.checksum(target / "model.joblib")
     manifest = json.loads((target / "manifest.json").read_text())
     assert manifest["schema_version"] == 1
     assert manifest["model_path"] == "model.joblib"
@@ -417,7 +433,7 @@ def test_a_package_load_rejects_missing_and_bad_manifests(tmp_path, fitted):
 def test_a_file_digest_is_the_sha256_of_the_bytes(tmp_path):
     path = tmp_path / "f"
     path.write_bytes(b"abc")
-    assert archive.digest(path) == hashlib.sha256(b"abc").hexdigest()
+    assert archive.Archive.checksum(path) == hashlib.sha256(b"abc").hexdigest()
 
 
 # monitor
@@ -452,10 +468,10 @@ def test_a_monitor_measures_length_and_duplicate_shift():
         for i, s in enumerate(TRAINING)
     )
     drift = watcher.observe(Dataset(samples=long))
-    base = watcher.measure(reference)
+    base = reference.length
     assert base == pytest.approx(sum(len(s.content) for s in TRAINING) / 4)
     assert drift.characters == pytest.approx(
-        (watcher.measure(Dataset(samples=long).curate()) - base) / base
+        (Dataset(samples=long).curate().length - base) / base
     )
     assert drift.shifted is True
     copies = (

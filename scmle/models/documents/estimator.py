@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 import hashlib
 import json
+import logging
 from typing import Any
 from typing import cast
 from typing import Self
@@ -22,6 +23,8 @@ from scmle.models.documents.records import MIN_CLASS_COUNT
 
 if TYPE_CHECKING:
     import numpy
+
+logger = logging.getLogger(__name__)
 
 
 class Estimator:
@@ -79,14 +82,11 @@ class Estimator:
         ).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()
 
-    def fit(
-        self,
-        training_samples: Sequence[document.Sample],
-    ) -> Self:
+    def fit(self, samples: Sequence[document.Sample]) -> Self:
         """Fits the baseline on labelled, curated training documents.
 
         Args:
-            training_samples: Samples from the training partition only.
+            samples: Samples from the training partition only.
 
         Returns:
             The fitted classifier.
@@ -96,20 +96,26 @@ class Estimator:
                 blocking findings, a label is missing, fewer than two
                 classes are present, or no usable tokens remain.
         """
-        values = tuple(training_samples)
+        values = tuple(samples)
         if not values:
-            raise errors.InputError("training_samples must not be empty")
-        dataset = document.Dataset(samples=values)
-        report = dataset.curate()
+            logger.debug("refused to fit on no training documents")
+            raise errors.InputError("training samples must not be empty")
+        report = document.Dataset(samples=values).curate()
         if report.blockers:
+            logger.debug(
+                "refused to fit: %d blocking curation findings",
+                len(report.blockers),
+            )
             raise errors.InputError(
                 "document curation has unresolved blocking findings: "
                 + ", ".join(finding.identifier for finding in report.blockers)
             )
         if any(sample.label is None for sample in values):
+            logger.debug("refused to fit: a training document has no label")
             raise errors.InputError("every training document must have a label")
         labels = [sample.label for sample in values]
         if len(set(labels)) < MIN_CLASS_COUNT:
+            logger.debug("refused to fit: fewer than two classes")
             raise errors.InputError(
                 "training documents must contain two classes"
             )
@@ -125,6 +131,7 @@ class Estimator:
             [sample.content for sample in values]
         )
         if matrix.shape[1] == 0:
+            logger.debug("refused to fit: no usable tokens")
             raise errors.InputError(
                 "training documents contain no usable tokens"
             )
@@ -138,6 +145,11 @@ class Estimator:
         self.vectorizer = vectorizer
         self.estimator = estimator
         self.report = report
+        logger.info(
+            "fitted the document classifier on %d documents, %d terms",
+            len(values),
+            matrix.shape[1],
+        )
         return self
 
     def predict(
@@ -210,8 +222,10 @@ class Estimator:
         """
         values = tuple(samples)
         if not values:
+            logger.debug("refused to evaluate no documents")
             raise errors.InputError("evaluation samples must not be empty")
         if any(sample.label is None for sample in values):
+            logger.debug("refused to evaluate: a document has no label")
             raise errors.InputError(
                 "every evaluation document must have a label"
             )
@@ -267,4 +281,5 @@ class Estimator:
             RuntimeError: If it has not been fitted.
         """
         if not self.fitted:
+            logger.debug("refused: the document classifier is not fitted")
             raise errors.OrderError("document classifier has not been fitted")

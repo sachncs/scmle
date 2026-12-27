@@ -1,8 +1,12 @@
 """Corpus-profile monitoring against a reference snapshot."""
 
+import logging
+
 from scmle.contracts import errors
 from scmle.data.modalities import document
 from scmle.models.documents.records import Drift
+
+logger = logging.getLogger(__name__)
 
 
 class Monitor:
@@ -29,6 +33,7 @@ class Monitor:
             ValueError: If `threshold` is outside (0, 1].
         """
         if not 0 < threshold <= 1:
+            logger.debug("refused a drift threshold of %s", threshold)
             raise errors.InputError("threshold must be in (0, 1]")
         self.reference = reference
         self.threshold = threshold
@@ -53,48 +58,34 @@ class Monitor:
         languages = set(self.reference.language_counts) | set(
             current.language_counts
         )
-        reference_total = max(self.reference.samples, 1)
-        current_total = max(current.samples, 1)
-        language_distance = (
+        before = max(self.reference.samples, 1)
+        after = max(current.samples, 1)
+        distance = (
             sum(
                 abs(
-                    self.reference.language_counts.get(language, 0)
-                    / reference_total
-                    - current.language_counts.get(language, 0) / current_total
+                    self.reference.language_counts.get(language, 0) / before
+                    - current.language_counts.get(language, 0) / after
                 )
                 for language in languages
             )
             / 2
         )
-        reference_mean = self.measure(self.reference)
-        current_mean = self.measure(current)
-        duplicate_rate = (
+        baseline = self.reference.length
+        mean = current.length
+        duplicates = (
             sum(len(group) for group in current.duplicates) / current.samples
         )
-        return Drift(
+        drift = Drift(
             reference_hash=self.reference.dataset_hash,
             observed_hash=current.dataset_hash,
-            language=language_distance,
-            characters=(current_mean - reference_mean)
-            / max(reference_mean, 1.0),
-            duplicates=duplicate_rate,
+            language=distance,
+            characters=(mean - baseline) / max(baseline, 1.0),
+            duplicates=duplicates,
             threshold=self.threshold,
         )
-
-    def measure(
-        self,
-        report: document.Curation,
-    ) -> float:
-        """Computes the mean bounded character count from a curation report.
-
-        Args:
-            report: Curation report whose document profiles are averaged.
-
-        Returns:
-            The mean character count, or 0.0 if the report has no profiles.
-        """
-        if not report.profiles:
-            return 0.0
-        return sum(
-            profile.character_count for profile in report.profiles
-        ) / len(report.profiles)
+        logger.info(
+            "compared %d documents with the reference: shifted=%s",
+            current.samples,
+            drift.shifted,
+        )
+        return drift

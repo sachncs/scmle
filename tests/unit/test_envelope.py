@@ -156,7 +156,7 @@ def test_a_document_package_is_checked_before_its_payload_is_loaded(
         content={
             "schema_version": 1,
             "model_path": "model.joblib",
-            "artifact_digest": documents.digest(model),
+            "artifact_digest": documents.Classifier.checksum(model),
         }
     ).sign(KEY)
     (package / "manifest.json").write_text(json.dumps(manifest))

@@ -11,15 +11,19 @@
    },
    "occlude": {
     "kind": "method",
-    "signature": "(self, sample: scmle.data.modalities.image.sample.Sample, top_k: int = 10, patch_size: tuple[int, int] = (4, 4)) -> scmle.models.images.records.Explanation"
+    "signature": "(self, sample: scmle.data.modalities.image.sample.Sample, count: int = 10, patch: tuple[int, int] = (4, 4)) -> scmle.models.images.records.Explanation"
+   },
+   "orient": {
+    "kind": "method",
+    "signature": "(self, position: int) -> numpy.ndarray"
    },
    "overview": {
     "kind": "method",
-    "signature": "(self, top_k: int = 10) -> scmle.models.images.records.Explanation"
+    "signature": "(self, count: int = 10) -> scmle.models.images.records.Explanation"
    },
    "spotlight": {
     "kind": "method",
-    "signature": "(self, sample: scmle.data.modalities.image.sample.Sample, top_k: int = 10) -> scmle.models.images.records.Explanation"
+    "signature": "(self, sample: scmle.data.modalities.image.sample.Sample, count: int = 10) -> scmle.models.images.records.Explanation"
    }
   },
   "signature": "(config: scmle.models.images.Config | None = None) -> None"
@@ -38,15 +42,19 @@
   ],
   "kind": "class",
   "members": {
+   "channels": {
+    "kind": "property"
+   },
+   "current": {
+    "kind": "constant",
+    "value": 2
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, typing.Any]"
    },
    "max_iter": {
     "kind": "member_descriptor"
-   },
-   "migrations": {
-    "kind": "tuple"
    },
    "mode": {
     "kind": "member_descriptor"
@@ -64,6 +72,6 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(size: tuple[int, int] = (16, 16), mode: str = 'RGB', normalize: bool = True, regularization: float = 1.0, max_iter: int = 500, random_state: int = 0) -> None"
+  "signature": "(*, size: tuple[int, int] = (16, 16), mode: str = 'RGB', normalize: bool = True, regularization: float = 1.0, max_iter: int = 500, random_state: int = 0) -> None"
  }
 }

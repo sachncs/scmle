@@ -17,7 +17,7 @@
    },
    "fit": {
     "kind": "method",
-    "signature": "(self, training_data: scmle.data.modalities.image.dataset.Dataset) -> Self"
+    "signature": "(self, dataset: scmle.data.modalities.image.dataset.Dataset) -> Self"
    },
    "fitted": {
     "kind": "property"

@@ -1,17 +1,21 @@
 {
  "Archive": {
   "bases": [
+   "scmle.models.packaging.Archive",
    "scmle.models.images.estimator.Estimator"
   ],
   "kind": "class",
   "members": {
-   "load": {
-    "kind": "classmethod",
-    "signature": "(cls, path: str | pathlib.Path, trusted: bool = False, signing_key: str | bytes | None = None) -> Self"
+   "layout": {
+    "kind": "constant",
+    "value": 2
    },
-   "save": {
-    "kind": "method",
-    "signature": "(self, path: str | pathlib.Path, signing_key: str | bytes | None = None) -> scmle.models.images.records.Package"
+   "noun": {
+    "kind": "constant",
+    "value": "image"
+   },
+   "record": {
+    "kind": "class"
    }
   },
   "signature": "(config: scmle.models.images.Config | None = None) -> None"
@@ -19,9 +23,5 @@
  "MANIFEST": {
   "kind": "constant",
   "value": 2
- },
- "digest": {
-  "kind": "function",
-  "signature": "(path: pathlib.Path) -> str"
  }
 }

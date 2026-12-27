@@ -8,7 +8,6 @@ import pytest
 from sklearn.linear_model import LogisticRegression
 
 from scmle.contracts import errors
-import scmle.contracts.records
 from scmle.data.modalities import image
 from scmle.models.images import archive
 from scmle.models.images import classifier
@@ -128,18 +127,28 @@ def test_a_config_serialises_its_size_as_a_list():
 
 def test_the_evidence_records_serialise_to_their_layouts():
     assert (
-        records.Evaluation(2, 1.0, 1.0, 0.1, ("b", "r")).encode()["samples"]
+        records.Evaluation(
+            samples=2,
+            accuracy=1.0,
+            macro_f1=1.0,
+            log_loss=0.1,
+            labels=("b", "r"),
+        ).encode()["samples"]
         == 2
     )
     assert records.Explanation(
-        "m", "p", "x", (("t", 2.0),), ("l",)
+        digest="m",
+        input_hash="p",
+        method="x",
+        terms=(("t", 2.0),),
+        limitations=("l",),
     ).encode() == {
         "digests": {"model": "m", "payload": "p"},
         "method": "x",
         "terms": [["t", 2.0]],
         "limitations": ["l"],
     }
-    assert records.Package("p", "d").encode() == {
+    assert records.Package(path="p", digest="d").encode() == {
         "path": "p",
         "digest": "d",
         "schema_version": 1,
@@ -153,7 +162,13 @@ def test_the_evidence_records_serialise_to_their_layouts():
 def test_a_drift_is_shifted_when_a_signal_passes_the_threshold(
     pixels, duplicates, shifted
 ):
-    drift = records.Drift("r", "o", pixels, duplicates, 0.25)
+    drift = records.Drift(
+        reference_hash="r",
+        observed_hash="o",
+        pixels=pixels,
+        duplicates=duplicates,
+        threshold=0.25,
+    )
     assert drift.shifted is shifted
     assert drift.encode() == {
         "digests": {"reference": "r", "observed": "o"},
@@ -208,23 +223,6 @@ def test_a_fit_matches_a_logistic_regression_on_flattened_pixels(fitted):
     )
     assert fitted.predict(Pictures(())) == ()
     assert fitted.predict_proba(Pictures(())) == ()
-
-
-def test_a_model_digest_hashes_the_version_one_config(fitted):
-    state = {
-        "config": scmle.contracts.records.History(
-            records.Config.migrations
-        ).downgrade(config().encode()),
-        "feature_names": list(fitted.names),
-        "classes": fitted.estimator.classes_.tolist(),
-        "coef": fitted.estimator.coef_.tolist(),
-        "intercept": fitted.estimator.intercept_.tolist(),
-    }
-    encoded = json.dumps(
-        state, ensure_ascii=True, sort_keys=True, separators=(",", ":")
-    ).encode()
-    assert fitted.digest == hashlib.sha256(encoded).hexdigest()
-    assert "target_size" in state["config"]
 
 
 def test_a_fit_rejects_unlabelled_or_single_class_images():
@@ -327,7 +325,7 @@ def test_an_evaluation_counts_a_wrong_prediction(fitted):
 
 
 def test_an_overview_ranks_mean_absolute_pixel_weights(fitted):
-    found = fitted.overview(top_k=4)
+    found = fitted.overview(count=4)
     strengths = numpy.abs(fitted.estimator.coef_).mean(axis=0)
     expected = sorted(
         zip(fitted.names, strengths, strict=True),
@@ -336,13 +334,13 @@ def test_an_overview_ranks_mean_absolute_pixel_weights(fitted):
     assert found.terms == tuple((n, float(v)) for n, v in expected)
     assert found.method == "linear_global_pixel_weight"
     assert found.input_hash is None
-    with pytest.raises(errors.InputError, match="top_k must be positive"):
-        fitted.overview(top_k=0)
+    with pytest.raises(errors.InputError, match="count must be positive"):
+        fitted.overview(count=0)
 
 
 def test_a_spotlight_signs_pixels_toward_the_predicted_class(fitted, wrapped):
     target = HELD.samples[1]
-    found = fitted.spotlight(target, top_k=5)
+    found = fitted.spotlight(target, count=5)
     features = fitted.transform(Pictures((target,)))[0]
     coefficients = -fitted.estimator.coef_[0]
     expected = sorted(
@@ -351,10 +349,10 @@ def test_a_spotlight_signs_pixels_toward_the_predicted_class(fitted, wrapped):
     )[:5]
     assert found.terms == tuple((n, float(v)) for n, v in expected)
     assert found.input_hash == target.content_hash
-    red = fitted.spotlight(HELD.samples[0], top_k=1)
+    red = fitted.spotlight(HELD.samples[0], count=1)
     assert red.terms[0][1] > 0
-    with pytest.raises(errors.InputError, match="top_k must be positive"):
-        fitted.spotlight(target, top_k=0)
+    with pytest.raises(errors.InputError, match="count must be positive"):
+        fitted.spotlight(target, count=0)
 
 
 def test_a_confidence_is_the_signed_decision(fitted):
@@ -370,7 +368,7 @@ def test_a_confidence_is_the_signed_decision(fitted):
 
 def test_an_occlusion_zeroes_each_patch_and_reports_the_drop(fitted, wrapped):
     target = HELD.samples[0]
-    found = fitted.occlude(target, top_k=10, patch_size=(1, 2))
+    found = fitted.occlude(target, count=10, patch=(1, 2))
     names = sorted(name for name, ignored in found.terms)
     assert names == ["region[0:2,0:1]", "region[0:2,1:2]"]
     features = fitted.transform(Pictures((target,)))
@@ -391,12 +389,12 @@ def test_an_occlusion_zeroes_each_patch_and_reports_the_drop(fitted, wrapped):
     assert found.method == "occlusion_pixel_region"
     assert found.input_hash == target.content_hash
     assert found.digest == fitted.digest
-    whole = fitted.occlude(target, top_k=10, patch_size=(3, 3))
+    whole = fitted.occlude(target, count=10, patch=(3, 3))
     assert [n for n, ignored in whole.terms] == ["region[0:2,0:2]"]
     assert whole.terms[0][1] == pytest.approx(
         base - fitted.confidence(numpy.zeros_like(features))
     )
-    single = fitted.occlude(target, top_k=10, patch_size=(1, 1))
+    single = fitted.occlude(target, count=10, patch=(1, 1))
     assert sorted(n for n, ignored in single.terms) == [
         "region[0:1,0:1]",
         "region[0:1,1:2]",
@@ -405,17 +403,17 @@ def test_an_occlusion_zeroes_each_patch_and_reports_the_drop(fitted, wrapped):
     ]
     magnitudes = [abs(v) for ignored, v in single.terms]
     assert magnitudes == sorted(magnitudes, reverse=True)
-    assert len(fitted.occlude(target, top_k=1, patch_size=(1, 1)).terms) == 1
-    with pytest.raises(errors.InputError, match="top_k must be positive"):
-        fitted.occlude(target, top_k=0)
+    assert len(fitted.occlude(target, count=1, patch=(1, 1)).terms) == 1
+    with pytest.raises(errors.InputError, match="count must be positive"):
+        fitted.occlude(target, count=0)
 
 
 @pytest.mark.parametrize("patch", [(0, 2), (2,), (2, 2, 2)])
 def test_an_occlusion_rejects_bad_patches(fitted, patch):
     with pytest.raises(
-        errors.InputError, match="patch_size must contain positive dimensions"
+        errors.InputError, match="patch must contain positive dimensions"
     ):
-        fitted.occlude(HELD.samples[0], patch_size=patch)
+        fitted.occlude(HELD.samples[0], patch=patch)
 
 
 # archive
@@ -426,16 +424,13 @@ def test_a_package_round_trips_with_trust_and_writes_version_two(
 ):
     target = tmp_path / "model"
     package = fitted.save(target)
-    assert package.digest == archive.digest(target / "model.joblib")
+    assert package.digest == archive.Archive.checksum(target / "model.joblib")
     manifest = json.loads((target / "manifest.json").read_text())
     assert manifest["schema_version"] == archive.MANIFEST == 2
     loaded = classifier.Classifier.load(target, trusted=True)
     assert loaded.digest == fitted.digest
     path = target / "manifest.json"
-    for version in (1, 2):
-        path.write_text(json.dumps({**manifest, "schema_version": version}))
-        classifier.Classifier.load(target, trusted=True)
-    for version in (0, 3):
+    for version in (0, 1, 3):
         path.write_text(json.dumps({**manifest, "schema_version": version}))
         with pytest.raises(
             errors.InputError, match="unsupported image model package version"

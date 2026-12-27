@@ -7,19 +7,23 @@
   "members": {
    "ablate": {
     "kind": "method",
-    "signature": "(self, sample: scmle.data.modalities.document.sample.Sample, top_k: int = 10, max_terms: int = 100) -> scmle.models.documents.records.Explanation"
+    "signature": "(self, sample: scmle.data.modalities.document.sample.Sample, count: int = 10, limit: int = 100) -> scmle.models.documents.records.Explanation"
    },
    "confidence": {
     "kind": "method",
     "signature": "(self, matrix: Any, index: int | None = None) -> float"
    },
+   "orient": {
+    "kind": "method",
+    "signature": "(self, position: int) -> Any"
+   },
    "overview": {
     "kind": "method",
-    "signature": "(self, top_k: int = 10) -> scmle.models.documents.records.Explanation"
+    "signature": "(self, count: int = 10) -> scmle.models.documents.records.Explanation"
    },
    "spotlight": {
     "kind": "method",
-    "signature": "(self, sample: scmle.data.modalities.document.sample.Sample, top_k: int = 10) -> scmle.models.documents.records.Explanation"
+    "signature": "(self, sample: scmle.data.modalities.document.sample.Sample, count: int = 10) -> scmle.models.documents.records.Explanation"
    }
   },
   "signature": "(config: scmle.models.documents.Config | None = None) -> None"
@@ -61,6 +65,6 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(max_features: int = 10000, ngram_range: tuple[int, int] = (1, 2), min_df: int = 1, regularization: float = 1.0, max_iter: int = 500, random_state: int = 0) -> None"
+  "signature": "(*, max_features: int = 10000, ngram_range: tuple[int, int] = (1, 2), min_df: int = 1, regularization: float = 1.0, max_iter: int = 500, random_state: int = 0) -> None"
  }
 }

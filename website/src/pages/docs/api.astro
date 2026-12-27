@@ -118,7 +118,7 @@ from scmle.contracts import capabilities
 from scmle.pipeline.kinds import prepared
 
 class PointCloudAdapter(prepared.Preparer):
-    modality = modalities.Bespoke("acme/point-cloud")
+    modality = modalities.Bespoke(name="acme/point-cloud")
     # Implement the complete adapter contract for your raw source.
 
 project = Modality(
@@ -220,10 +220,10 @@ train = Dataset(samples=(
 split = train.split(validation=0, test=0.25, seed=7)
 model = Classifier(Config()).fit(split.train)
 evaluation = model.evaluate(split.test)
-ablation = model.ablate(split.test[0], top_k=5)
+ablation = model.ablate(split.test[0], count=5)
 artifact = model.save("artifacts/document-model")
 restored = Classifier.load(artifact.path, trusted=True)</code></pre>
-  <p>Term ablation removes lexical matches from the original text one at a time and measures the predicted-class score change; its candidate work is explicitly bounded by <code>max_terms</code>. This is perturbation evidence, not semantic citation grounding or a causal claim. The path is not part of the supported <code>Project</code> workflow. <code>trusted=True</code> is required because loading a serialized estimator is executable-code deserialization; the package checks its manifest, payload digest, model digest, and fitted type before returning it.</p>
+  <p>Term ablation removes lexical matches from the original text one at a time and measures the predicted-class score change; its candidate work is explicitly bounded by <code>limit</code>. This is perturbation evidence, not semantic citation grounding or a causal claim. The path is not part of the supported <code>Project</code> workflow. <code>trusted=True</code> is required because loading a serialized estimator is executable-code deserialization; the package checks its manifest, payload digest, model digest, and fitted type before returning it.</p>
   <h3>Attach source-backed citations</h3>
   <p><code>Reader</code> hashes the raw bytes before decoding them. A loaded sample carries the source URI, raw-source SHA-256 digest, and deterministic page or section locators. Local explanations and raw-span occlusion include those citations when the sample has a source identity. Manually created in-memory samples remain explicitly citation-free; the curation report exposes their traceability coverage instead of inventing a source.</p>
   <pre><code class="language-python">{`from pathlib import Path
@@ -282,7 +282,7 @@ from scmle.models.images import Classifier, Config
 Image.new("RGB", (32, 32), (220, 30, 30)).save("red.png")
 Image.new("RGB", (32, 32), (30, 30, 220)).save("blue.png")
 
-train = Dataset((
+train = Dataset(samples=(
     Sample.load("red.png", label="red"),
     Sample.load("blue.png", label="blue"),
 ))
@@ -290,7 +290,7 @@ model = Classifier(Config(size=(16, 16))).fit(train)
 prediction = model.predict(train)
 explanation = model.spotlight(train.samples[0])
 occlusion = model.occlude(
-    train.samples[0], patch_size=(4, 4), top_k=5
+    train.samples[0], patch=(4, 4), count=5
 )
 artifact = model.save("artifacts/image-model")
 restored = Classifier.load(artifact.path, trusted=True)`}</code></pre>
@@ -319,7 +319,7 @@ augmented = Sample.parse(
         tool="transformer/1",
     ),
 )
-dataset = Dataset((original, augmented))
+dataset = Dataset(samples=(original, augmented))
 print(dataset.curate().profile["near_duplicate_groups"])
 print(dataset.curate().profile["augmentation"])`}</code></pre>
   <p>Near-duplicate findings should be reviewed before splitting. The framework does not infer augmentation from pixels, repair missing lineage, or claim object identity, localization, or saliency.</p>
@@ -338,7 +338,7 @@ Image.new("RGB", (32, 32), (90, 120, 60)).save("field-photo.jpg", exif=exif)
 sample = Sample.load("field-photo.jpg")
 print(sample.tags)
 print(sample.metadata)
-report = Dataset((sample,)).curate()
+report = Dataset(samples=(sample,)).curate()
 assert report.release is False if sample.metadata else True`}</code></pre>
   <p>The framework does not silently strip metadata because redaction is a data-governance decision. The blocking finding must be resolved by an approved redaction or documented privacy exception before the asset is used in a release workflow.</p>
 
@@ -360,7 +360,7 @@ wav_bytes = recording.getvalue()
 clip = Sample.decode(
     wav_bytes, source="clip.wav", group_id="speaker-17"
 )
-dataset = Dataset((clip,))
+dataset = Dataset(samples=(clip,))
 features = dataset.prepare(max_frames=100_000)
 split = dataset.split(test_fraction=0)
 print(features.names)
@@ -376,7 +376,7 @@ print(features.truncated)</code></pre>
 encoded = bytes(range(64))
 metadata = Metadata(format="mp4", width=32, height=24, frames=120, rate=30.0, codec="h264")
 clip = Sample.decode(encoded, metadata, source="clip.mp4")
-features = Dataset((clip,)).numerize()
+features = Dataset(samples=(clip,)).numerize()
 print(features.names)
 print(features.materialize())</code></pre>
   <pre><code class="language-python">import numpy
@@ -392,7 +392,7 @@ def decode_frame(encoded_bytes, frame_index):
     return numpy.full((24, 32), frame_index % 256, dtype=numpy.uint8)
 
 
-temporal = Dataset((clip,)).summarize(
+temporal = Dataset(samples=(clip,)).summarize(
     decode_frame, max_frames=8, max_frame_pixels=1_000_000
 )
 print(temporal.frames)</code></pre>
@@ -407,7 +407,7 @@ clip = Sample.decode(
     source="clip.mp4",
     observation_time="2026-01-03T00:00:00+00:00",
 )
-dataset = Dataset((clip,))
+dataset = Dataset(samples=(clip,))
 future_boundary = dataset.cutover("2026-01-02T00:00:00Z")
 print(future_boundary.cutoff)
 print(future_boundary.future)`}</code></pre>

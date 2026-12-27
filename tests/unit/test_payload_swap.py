@@ -88,9 +88,9 @@ def test_a_package_payload_swapped_after_hashing_never_loads(
     model.write_bytes(dumped({"not": "a classifier"}))
     manifest = envelope.Manifest(
         content={
-            "schema_version": 1,
+            "schema_version": module.archive.MANIFEST,
             "model_path": "model.joblib",
-            "artifact_digest": module.digest(model),
+            "artifact_digest": module.Classifier.checksum(model),
         }
     ).sign(KEY)
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
@@ -98,4 +98,3 @@ def test_a_package_payload_swapped_after_hashing_never_loads(
     with pytest.raises(errors.KindError):
         module.Classifier.load(tmp_path, signing_key=KEY)
     assert not TRIPPED
-

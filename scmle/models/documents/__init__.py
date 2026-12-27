@@ -6,7 +6,8 @@ refuses to imply that a serialized model is safe to load without an explicit
 trust decision.
 """
 
-from scmle.models.documents.archive import digest
+import logging
+
 from scmle.models.documents.classifier import Classifier
 from scmle.models.documents.monitor import Monitor
 from scmle.models.documents.records import Config
@@ -14,6 +15,8 @@ from scmle.models.documents.records import Drift
 from scmle.models.documents.records import Evaluation
 from scmle.models.documents.records import Explanation
 from scmle.models.documents.records import Package
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "Classifier",
@@ -23,5 +26,4 @@ __all__ = [
     "Explanation",
     "Monitor",
     "Package",
-    "digest",
 ]

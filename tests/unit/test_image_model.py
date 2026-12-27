@@ -41,7 +41,7 @@ def sample(source: str, color, label: str) -> image.Sample:
 def training_data() -> image.Dataset:
     """Return a deterministic binary image-training fixture."""
     return image.Dataset(
-        (
+        samples=(
             sample("red-1.png", (255, 0, 0), "red"),
             sample("red-2.png", (220, 10, 10), "red"),
             sample("blue-1.png", (0, 0, 255), "blue"),
@@ -54,7 +54,7 @@ def training_data() -> image.Dataset:
 def evaluation_data() -> image.Dataset:
     """Return held-out images with both labels represented."""
     return image.Dataset(
-        (
+        samples=(
             sample("red-test.png", (250, 20, 20), "red"),
             sample("blue-test.png", (20, 20, 250), "blue"),
         )
@@ -75,7 +75,7 @@ def test_image_classifier_fits_evaluates_and_explains(
     classifier = make_classifier().fit(training_data)
 
     evaluation = classifier.evaluate(evaluation_data)
-    overview = classifier.overview(top_k=5)
+    overview = classifier.overview(count=5)
     spotlight = classifier.spotlight(evaluation_data.samples[0])
 
     assert classifier.fitted
@@ -90,7 +90,7 @@ def test_image_classifier_fits_evaluates_and_explains(
     assert spotlight.terms
 
     occlusion = classifier.occlude(
-        evaluation_data.samples[0], top_k=3, patch_size=(1, 1)
+        evaluation_data.samples[0], count=3, patch=(1, 1)
     )
     assert occlusion.method == "occlusion_pixel_region"
     assert occlusion.input_hash == evaluation_data.samples[0].content_hash
@@ -105,10 +105,10 @@ def test_image_occlusion_rejects_invalid_configuration(training_data):
     classifier = make_classifier().fit(training_data)
     sample_value = training_data.samples[0]
 
-    with pytest.raises(ValueError, match="top_k"):
-        classifier.occlude(sample_value, top_k=0)
-    with pytest.raises(ValueError, match="patch_size"):
-        classifier.occlude(sample_value, patch_size=(0, 1))
+    with pytest.raises(ValueError, match="count"):
+        classifier.occlude(sample_value, count=0)
+    with pytest.raises(ValueError, match="patch"):
+        classifier.occlude(sample_value, patch=(0, 1))
 
 
 @PILLOW_SKIP
@@ -116,13 +116,15 @@ def test_image_classifier_rejects_unsafe_training_data(training_data):
     """Training refuses missing labels, duplicates, and one-class data."""
     with pytest.raises(ValueError, match="every training image"):
         make_classifier().fit(
-            image.Dataset((image.Sample.parse(png_bytes((1, 2, 3)), "raw"),))
+            image.Dataset(
+                samples=(image.Sample.parse(png_bytes((1, 2, 3)), "raw"),)
+            )
         )
 
     with pytest.raises(ValueError, match="duplicate content"):
         make_classifier().fit(
             image.Dataset(
-                (
+                samples=(
                     sample("one.png", (100, 0, 0), "red"),
                     sample("two.png", (100, 0, 0), "blue"),
                 )
@@ -132,7 +134,7 @@ def test_image_classifier_rejects_unsafe_training_data(training_data):
     with pytest.raises(ValueError, match="two classes"):
         make_classifier().fit(
             image.Dataset(
-                (
+                samples=(
                     sample("one.png", (100, 0, 0), "red"),
                     sample("two.png", (120, 0, 0), "red"),
                 )
@@ -173,7 +175,9 @@ def test_image_classifier_package_round_trip_and_tamper_rejection(
 def test_image_monitor_detects_mean_pixel_shift(training_data):
     """Monitoring compares image profile evidence against a fixed snapshot."""
     reference = training_data.curate(profile_size=(2, 2))
-    observed = image.Dataset((sample("observed.png", (0, 255, 0), "green"),))
+    observed = image.Dataset(
+        samples=(sample("observed.png", (0, 255, 0), "green"),)
+    )
 
     report = Monitor(reference, threshold=0.1).observe(observed)
 

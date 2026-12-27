@@ -55,9 +55,9 @@ def test_document_classifier_fits_evaluates_and_explains(
     classifier = make_classifier().fit(training_samples)
 
     evaluation = classifier.evaluate(evaluation_samples)
-    overview = classifier.overview(top_k=5)
+    overview = classifier.overview(count=5)
     spotlight = classifier.spotlight(evaluation_samples[0])
-    ablation = classifier.ablate(evaluation_samples[0], top_k=3, max_terms=5)
+    ablation = classifier.ablate(evaluation_samples[0], count=3, limit=5)
 
     assert classifier.fitted
     assert set(classifier.predict(evaluation_samples)) == {"fruit", "water"}
@@ -100,10 +100,10 @@ def test_document_term_ablation_rejects_invalid_configuration(
     classifier = make_classifier().fit(training_samples)
     sample_value = training_samples[0]
 
-    with pytest.raises(ValueError, match="top_k"):
-        classifier.ablate(sample_value, top_k=0)
-    with pytest.raises(ValueError, match="max_terms"):
-        classifier.ablate(sample_value, max_terms=0)
+    with pytest.raises(ValueError, match="count"):
+        classifier.ablate(sample_value, count=0)
+    with pytest.raises(ValueError, match="limit"):
+        classifier.ablate(sample_value, limit=0)
 
 
 def test_document_classifier_rejects_unlabelled_or_single_class_training():
