@@ -369,7 +369,7 @@ def legacy_database(path):
     sqlite3.connect(path).close()
 
 
-def test_concurrent_store_open_migrates_once(tmp_path):
+def test_concurrent_store_open_refuses_an_old_layout_in_every_thread(tmp_path):
     path = tmp_path / "legacy.sqlite"
     legacy_database(path)
 
@@ -378,8 +378,11 @@ def test_concurrent_store_open_migrates_once(tmp_path):
 
     opened, failures = run_together(THREADS, work)
 
-    assert not failures
-    assert opened[0].runs() == []
+    assert opened == [None] * THREADS
+    assert len(failures) == THREADS
+    for failure in failures:
+        assert isinstance(failure, errors.ArtifactError)
+        assert "reads only the current layout" in str(failure)
 
 
 def test_concurrent_store_writes_are_all_recorded(tmp_path):

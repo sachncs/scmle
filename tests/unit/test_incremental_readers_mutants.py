@@ -110,15 +110,15 @@ def test_event_dict_round_trip_includes_ingested_only_when_set():
     assert stamped.encode()["ingested"] == "2026-01-02T00:00:00Z"
     assert incremental.Event.decode(stamped.encode()) == stamped
     assert incremental.Event.decode(plain.encode()).ingested == ""
-    rebuilt = incremental.Event.decode(
-        {
-            "event_id": 7,
-            "sequence": "3",
-            "event_time": "2026-01-01T00:00:00Z",
-            "payload": {},
-        }
-    )
-    assert (rebuilt.identifier, rebuilt.sequence) == ("7", 3)
+    with pytest.raises(KeyError, match="identifier"):
+        incremental.Event.decode(
+            {
+                "event_id": 7,
+                "sequence": "3",
+                "event_time": "2026-01-01T00:00:00Z",
+                "payload": {},
+            }
+        )
 
 
 def test_checkpoint_validation_and_round_trip():
@@ -248,7 +248,10 @@ def test_acknowledgement_validation_and_round_trip():
         record = ack.encode()
         record["schema_version"] = version
         with pytest.raises(
-            ValueError, match=r"^(unsupported ack|Event.*newer)"
+            ValueError,
+            match=r"^(unsupported acknowledgement schema version$|"
+            r"EventAcknowledgement record has schema version 3; this build "
+            r"reads only version 2)",
         ):
             incremental.Acknowledgement.decode(record)
     with pytest.raises(ValueError, match=r"^source must not be empty$"):
@@ -464,7 +467,10 @@ def test_committed_state_round_trip_and_validation():
         record = state.encode()
         record["schema_version"] = version
         with pytest.raises(
-            ValueError, match=r"^(unsupported inc|Settl.*newer)"
+            ValueError,
+            match=r"^(unsupported incremental state schema version$|"
+            r"Settlement record has schema version 3; this build reads only "
+            r"version 2)",
         ):
             incremental.Settlement.decode(record)
     with pytest.raises(ValueError, match=r"^seen must be sorted"):

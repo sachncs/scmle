@@ -435,8 +435,8 @@ def test_verified_reader_rejects_malformed_envelopes(tmp_path):
     with pytest.raises(ValueError, match="JSON object"):
         catalog.Catalog.read(path)
     path.write_text("{}", encoding="utf-8")
-    with pytest.raises(ValueError, match="catalog_digest"):
+    with pytest.raises(ValueError, match="missing its digest"):
         catalog.Catalog.read(path)
-    path.write_text(json.dumps({"catalog_digest": "bad"}), encoding="utf-8")
+    path.write_text(json.dumps({"digest": "bad"}), encoding="utf-8")
     with pytest.raises(ValueError, match="schema is invalid"):
         catalog.Catalog.read(path)

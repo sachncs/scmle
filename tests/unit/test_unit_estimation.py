@@ -114,9 +114,13 @@ def test_unwrap_refuses_every_kind_of_damage(tmp_path):
     assert caught.value.details == {"run_dir": str(tmp_path)}
 
 
-def test_unwrap_accepts_a_version_one_declaration(tmp_path):
-    old = {**disabled(), "schema_version": 1}
-    assert estimation.unwrap(store(tmp_path, old), "c") == old
+def test_unwrap_refuses_a_version_one_declaration(tmp_path):
+    store(tmp_path, {**disabled(), "schema_version": 1})
+    with pytest.raises(
+        errors.ArtifactError,
+        match="unsupported parameter estimation declaration schema",
+    ):
+        estimation.unwrap(tmp_path, "c")
 
 
 def test_restore_returns_nothing_for_a_disabled_run(tmp_path):

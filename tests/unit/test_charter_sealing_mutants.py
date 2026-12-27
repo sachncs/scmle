@@ -39,7 +39,7 @@ def test_a_block_is_accepted_in_the_format_that_introduced_it():
     accepted(
         {
             "format": sealing.CONFIRMATION_COVERAGE_FORMAT,
-            "charter": {"uncertainty": {"coverage_on_confirmation": {"x": 1}}},
+            "charter": {"uncertainty": {"confirmatory": True}},
         }
     )
     accepted(
@@ -66,7 +66,7 @@ def test_a_block_is_refused_one_format_before_it_was_introduced():
     assert "needs format 11" in refused(
         {
             "format": 10,
-            "charter": {"uncertainty": {"coverage_on_confirmation": {"x": 1}}},
+            "charter": {"uncertainty": {"confirmatory": True}},
         }
     )
     assert "need format 9" in refused(

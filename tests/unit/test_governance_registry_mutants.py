@@ -101,12 +101,12 @@ def test_the_signed_fields_are_exactly_the_documented_ones():
     assert approval.preimage() == {
         "model": "m",
         "version": 1,
-        "content_id": "c" * 64,
+        "content": "c" * 64,
         "reviewer": "r",
         "decision": "approved",
         "reason": "ok",
         "evidence": ["e1", "e2"],
-        "approved_at": "2026-01-01T00:00:00+00:00",
+        "approved": "2026-01-01T00:00:00+00:00",
         "independent": True,
     }
     assert "signature" not in approval.encode()
@@ -115,8 +115,6 @@ def test_the_signed_fields_are_exactly_the_documented_ones():
         **approval.preimage(),
         "signature": (signed.signature),
     }
-    written["content"] = written.pop("content_id")
-    written["approved"] = written.pop("approved_at")
     assert signed.encode() == written
     assert signed.signature and approval.signature is None
 
