@@ -1610,7 +1610,7 @@ class Custody(Journal):
         Link("recover", ORCHESTRATOR, "record.decide("),
         Link(
             "recover",
-            "scmle.assurance.custody.journal:Journal.read",
+            "scmle.assurance.custody.journal:Lines.read",
             "text = text[:whole]",
         ),
         Link(
@@ -1626,11 +1626,11 @@ class Custody(Journal):
         Link(
             "write",
             "scmle.assurance.custody.journal:Journal.append",
-            "self.trim()",
+            "Lines(self.path).trim()",
         ),
         Link(
             "write",
-            "scmle.assurance.custody.journal:Journal.trim",
+            "scmle.assurance.custody.journal:Lines.trim",
             "handle.truncate(whole)",
         ),
         Link(
