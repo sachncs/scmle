@@ -90,11 +90,11 @@ class Stream:
                 strictly inside `(low, high)`, or `direction` is not
                 `greater` or `less`. A bound or null that is not a finite
                 number is rejected with a `ValueError` by
-                `qualification.finite`.
+                `qualification.Field.finite`.
         """
-        low = qualification.finite(self.low, "low")
-        high = qualification.finite(self.high, "high")
-        null = qualification.finite(self.null, "null")
+        low = qualification.Field("low").finite(self.low)
+        high = qualification.Field("high").finite(self.high)
+        null = qualification.Field("null").finite(self.null)
         if not low < high:
             raise errors.InputError("low must be below high")
         if not low < null < high:
@@ -154,11 +154,11 @@ def bets(null_unit: float, size: int = GRID_SIZE) -> NDArray[numpy.float64]:
     Raises:
         ValueError: If `null_unit` is not strictly between 0 and 1. A
             `size` below 1 is rejected with a `ValueError` by
-            `qualification.count`.
+            `qualification.Field.count`.
     """
     if not 0.0 < null_unit < 1.0:
         raise errors.InputError("null_unit must be strictly between 0 and 1")
-    qualification.count(size, "size", minimum=1)
+    qualification.Field("size").count(size, minimum=1)
     grid: NDArray[numpy.float64] = (GRID_TOP / null_unit) * 0.5 ** numpy.arange(
         size, dtype=float
     )
@@ -337,9 +337,9 @@ def fractional(level: float) -> float:
     Raises:
         ValueError: If `level` is not strictly between 0 and 1. A `level`
             that is not a finite number is rejected with a `ValueError` by
-            `qualification.finite`.
+            `qualification.Field.finite`.
     """
-    value = qualification.finite(level, "level")
+    value = qualification.Field("level").finite(level)
     if not 0.0 < value < 1.0:
         raise errors.InputError("level must be strictly between 0 and 1")
     return value
@@ -374,7 +374,7 @@ def transform(
             `outcome` or lies outside `[0, 1]` (a non-finite `center` is not
             checked).
     """
-    q = qualification.finite(assignment_prob, "assignment_prob")
+    q = qualification.Field("assignment_prob").finite(assignment_prob)
     if not 0.0 < q < 1.0:
         raise errors.InputError(
             "assignment_prob must be strictly between 0 and 1"
@@ -531,9 +531,9 @@ def clamped(
     Raises:
         ValueError: If `bound` is not positive. A `bound` that is not a
             finite number is rejected with a `ValueError` by
-            `qualification.finite`.
+            `qualification.Field.finite`.
     """
-    b = qualification.finite(bound, "bound")
+    b = qualification.Field("bound").finite(bound)
     if b <= 0:
         raise errors.InputError("bound must be positive")
     return Stream(-b, b, null, direction)

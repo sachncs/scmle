@@ -186,7 +186,7 @@ def test_a_package_is_held_by_type():
     made.apply(board)
     assert board.made == {packaging.Package: made}
     assert made.summary() == {
-        "graph": made.graph.to_dict(),
+        "graph": made.graph.encode(),
         "evaluation": {"run_id": "r"},
     }
     with pytest.raises(dataclasses.FrozenInstanceError):

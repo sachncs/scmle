@@ -121,7 +121,7 @@ def test_transcribe_persists_announces_and_tracks_a_trial(tmp_path):
     stored = json.loads(
         (tmp_path / "run" / "trials" / "trial_001.json").read_text("utf-8")
     )
-    assert stored == json.loads(json.dumps(outcome.to_dict()))
+    assert stored == json.loads(json.dumps(outcome.encode()))
     event = kinds(tmp_path / "run")[-1]
     assert event["kind"] == "trial.ok"
     assert event["reason"] == "ridge"

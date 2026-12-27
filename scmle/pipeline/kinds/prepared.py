@@ -246,7 +246,7 @@ class Preparer(dossier.Curator):
         """
         return {
             "status": "not_available",
-            "modality": modalities.serialise(self.modality),
+            "modality": self.modality.value,
             "reason": "the adapter has no modality-specific explanation policy",
             "limitations": [
                 "The explanation remains in feature space.",
@@ -353,7 +353,7 @@ def screen(source: dossier.Curator) -> None:
         raise errors.InputError(
             f"unresolved blocking curation findings: {findings}",
             {
-                "modality": modalities.serialise(source.modality),
+                "modality": source.modality.value,
                 "blockers": findings,
             },
         )

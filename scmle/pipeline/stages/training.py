@@ -91,8 +91,8 @@ class Search(products.Kept):
             a keyless resume restores training without reading a pickle.
         """
         return {
-            "trials": [t.to_dict() for t in self.trials],
-            "outcomes": [d.to_dict() for d in self.outcomes],
+            "trials": [t.encode() for t in self.trials],
+            "outcomes": [d.encode() for d in self.outcomes],
             "counter": self.counter,
             "skipped": self.skipped,
         }
@@ -110,7 +110,7 @@ class Search(products.Kept):
         if not isinstance(record, dict):
             return None
         return cls(
-            [experiments.Trial.load(t) for t in record["trials"]],
+            [experiments.Trial.decode(t) for t in record["trials"]],
             [
                 experiments.Decision(
                     d["technique"], experiments.Edict(d["action"]), d["reason"]

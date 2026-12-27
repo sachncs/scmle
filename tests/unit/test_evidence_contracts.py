@@ -35,7 +35,7 @@ def test_record_round_trips_and_index_is_deterministic():
         "a.first",
         "z.last",
     ]
-    assert evidence.Record.from_dict(make_record().to_dict()) == make_record()
+    assert evidence.Record.decode(make_record().encode()) == make_record()
     assert index.ready()
     assert (
         index.canonize()
@@ -51,11 +51,11 @@ def test_signed_index_round_trips_and_rejects_tampering():
 
     assert signature
     assert index.verify("evidence-key")
-    restored = evidence.Index.from_dict(index.to_dict())
+    restored = evidence.Index.decode(index.encode())
     assert restored.verify("evidence-key")
-    assert restored.to_dict() == index.to_dict()
-    restored.records["quality.contracts"] = evidence.Record.from_dict(
-        {**make_record().to_dict(), "claim": "tampered claim"}
+    assert restored.encode() == index.encode()
+    restored.records["quality.contracts"] = evidence.Record.decode(
+        {**make_record().encode(), "claim": "tampered claim"}
     )
     assert not restored.verify("evidence-key")
 
@@ -93,7 +93,7 @@ def test_record_requires_aware_timestamp(observed):
     with pytest.raises(ValueError):
         evidence.Record(
             **{
-                **make_record().to_dict(),
+                **make_record().encode(),
                 "result": evidence.Outcome.PASS,
                 "decision": evidence.Disposition.ACCEPTED,
                 "observed": observed,

@@ -63,10 +63,10 @@ def test_graph_round_trip_preserves_digest_and_order():
     """Serialized evidence can be validated and restored independently."""
     original = graph()
 
-    restored = lineage.Graph.from_dict(original.to_dict())
+    restored = lineage.Graph.decode(original.encode())
 
     assert restored.digest() == original.digest()
-    assert restored.to_dict() == original.to_dict()
+    assert restored.encode() == original.encode()
 
 
 def test_graph_rejects_conflicts_dangling_edges_and_cycles():

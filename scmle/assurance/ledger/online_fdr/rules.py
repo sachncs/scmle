@@ -41,7 +41,7 @@ class Calibrated(tester.Tester):
             ValueError: If `kappa` is not strictly between 0 and 1.
         """
         super().__init__(alpha, discount)
-        level = qualification.finite(kappa, "kappa")
+        level = qualification.Field("kappa").finite(kappa)
         if not 0.0 < level < 1.0:
             raise errors.InputError("kappa must be strictly between 0 and 1")
         self.kappa = level

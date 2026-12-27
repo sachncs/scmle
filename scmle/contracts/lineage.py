@@ -12,12 +12,16 @@ import dataclasses
 import enum
 import hashlib
 import json
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
+from scmle.contracts import qualification
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 
 class Kind(enum.StrEnum):
@@ -34,25 +38,6 @@ class Kind(enum.StrEnum):
     EXPLANATION = "explanation"
     BUNDLE = "bundle"
     INFERENCE = "inference"
-
-
-def require(value: str, name: str) -> str:
-    """Returns a trimmed non-empty contract string.
-
-    Args:
-        value: The text to check.
-        name: The field name, for the error message.
-
-    Returns:
-        `value` with surrounding whitespace removed.
-
-    Raises:
-        ValueError: If the trimmed text is empty.
-    """
-    result = value.strip()
-    if not result:
-        raise errors.InputError(f"{name} must not be empty")
-    return result
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -85,19 +70,21 @@ class Node:
             ValueError: If the id or digest is blank, the kind is not a valid
                 node kind, or an attribute name is empty.
         """
-        require(self.identifier, "identifier")
-        require(self.digest, "digest")
+        qualification.Field("identifier").require(self.identifier)
+        qualification.Field("digest").require(self.digest)
         kind: Any = self.kind  # may be a raw value at runtime
         if not isinstance(kind, Kind):
             object.__setattr__(self, "kind", Kind(kind))
         normalized = dict(self.attributes)
         if any(not key.strip() for key in normalized):
+            logger.debug("attribute names must not be empty")
             raise errors.InputError("attribute names must not be empty")
         if any(not isinstance(value, str) for value in normalized.values()):
+            logger.debug("attribute values must be strings")
             raise errors.KindError("attribute values must be strings")
         object.__setattr__(self, "attributes", normalized)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a deterministic JSON-compatible node record."""
         return {
             "identifier": self.identifier,
@@ -107,11 +94,11 @@ class Node:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a node from its serialized representation.
 
         Args:
-            record: A mapping as produced by `to_dict`.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The node.
@@ -153,13 +140,14 @@ class Edge:
             ValueError: If an endpoint or the relationship is blank, or the edge
                 connects a node to itself.
         """
-        require(self.source, "source")
-        require(self.target, "target")
-        require(self.relationship, "relationship")
+        qualification.Field("source").require(self.source)
+        qualification.Field("target").require(self.target)
+        qualification.Field("relationship").require(self.relationship)
         if self.source == self.target:
+            logger.debug("evidence edges must not be self-loops")
             raise errors.InputError("evidence edges must not be self-loops")
 
-    def to_dict(self) -> dict[str, str]:
+    def encode(self) -> dict[str, str]:
         """Returns a JSON-compatible edge record."""
         return {
             "source": self.source,
@@ -168,11 +156,11 @@ class Edge:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds an edge from its serialized representation.
 
         Args:
-            record: A mapping as produced by `to_dict`.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The edge.
@@ -216,9 +204,11 @@ class Graph:
             ValueError: If a different node already has the same id.
         """
         if not isinstance(node, Node):
+            logger.debug("node must be Node")
             raise errors.KindError("node must be Node")
         existing = self.nodes.get(node.identifier)
         if existing is not None and existing != node:
+            logger.debug("conflicting evidence node: %s", node.identifier)
             raise errors.InputError(
                 f"conflicting evidence node: {node.identifier}"
             )
@@ -238,34 +228,37 @@ class Graph:
                 would create a cycle.
         """
         if not isinstance(edge, Edge):
+            logger.debug("edge must be Edge")
             raise errors.KindError("edge must be Edge")
         if edge.source not in self.nodes or edge.target not in self.nodes:
+            logger.debug("evidence edge refers to an unknown node")
             raise errors.InputError("evidence edge refers to an unknown node")
         if edge in self.edges:
             return
         if self.reachable(edge.target, edge.source):
+            logger.debug("evidence graph must remain acyclic")
             raise errors.InputError("evidence graph must remain acyclic")
         self.edges.append(edge)
 
-    def reachable(self, source_id: str, target_id: str) -> bool:
+    def reachable(self, source: str, target: str) -> bool:
         """Returns whether a directed path connects two registered nodes.
 
         Args:
-            source_id: Id of the start node.
-            target_id: Id of the end node.
+            source: Id of the start node.
+            target: Id of the end node.
 
         Returns:
             True if both nodes are registered and a path leads from the first to
             the second (a node reaches itself); False otherwise.
         """
-        if source_id not in self.nodes or target_id not in self.nodes:
+        if source not in self.nodes or target not in self.nodes:
             return False
-        pending = [source_id]
+        pending = [source]
         visited: set[str] = set()
         outgoing = self.outgoing()
         while pending:
             current = pending.pop()
-            if current == target_id:
+            if current == target:
                 return True
             if current in visited:
                 continue
@@ -295,25 +288,7 @@ class Graph:
                 contains a cycle.
         """
         self.validate()
-        incoming = dict.fromkeys(self.nodes, 0)
-        outgoing = self.outgoing()
-        for edge in self.edges:
-            incoming[edge.target] += 1
-        ready = sorted(
-            node_id for node_id, count in incoming.items() if count == 0
-        )
-        order: list[str] = []
-        while ready:
-            current = ready.pop(0)
-            order.append(current)
-            for target in outgoing[current]:
-                incoming[target] -= 1
-                if incoming[target] == 0:
-                    ready.append(target)
-                    ready.sort()
-        if len(order) != len(self.nodes):
-            raise errors.InputError("evidence graph contains a cycle")
-        return tuple(order)
+        return self.linearise()
 
     def validate(self) -> None:
         """Validates endpoints, duplicates, and acyclicity.
@@ -325,10 +300,12 @@ class Graph:
         seen: set[Edge] = set()
         for edge in self.edges:
             if edge.source not in self.nodes or edge.target not in self.nodes:
+                logger.debug("evidence graph contains a dangling edge")
                 raise errors.InputError(
                     "evidence graph contains a dangling edge"
                 )
             if edge in seen:
+                logger.debug("evidence graph contains duplicate edges")
                 raise errors.InputError(
                     "evidence graph contains duplicate edges"
                 )
@@ -365,10 +342,11 @@ class Graph:
                     ready.append(target)
                     ready.sort()
         if len(order) != len(self.nodes):
+            logger.debug("evidence graph contains a cycle")
             raise errors.InputError("evidence graph contains a cycle")
         return tuple(order)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns deterministic graph content without an external digest.
 
         The graph is validated first, so a dangling, duplicate or cyclic
@@ -378,10 +356,10 @@ class Graph:
         return {
             "schema_version": self.schema_version,
             "nodes": [
-                self.nodes[node_id].to_dict() for node_id in sorted(self.nodes)
+                self.nodes[node_id].encode() for node_id in sorted(self.nodes)
             ],
             "edges": [
-                edge.to_dict()
+                edge.encode()
                 for edge in sorted(
                     self.edges,
                     key=lambda item: (
@@ -400,16 +378,16 @@ class Graph:
         The graph digest names content across runs, so it is computed on
         this layout: renaming a stored key never changes it.
         """
-        record = self.to_dict()
+        record = self.encode()
         return {
             **record,
             "schema_version": records.ORIGIN,
             "nodes": [
-                records.downgrade(Node.migrations, node)
+                records.History(Node.migrations).downgrade(node)
                 for node in record["nodes"]
             ],
             "edges": [
-                records.downgrade(Edge.migrations, edge)
+                records.History(Edge.migrations).downgrade(edge)
                 for edge in record["edges"]
             ],
         }
@@ -428,7 +406,7 @@ class Graph:
         return hashlib.sha256(self.canonize().encode("utf-8")).hexdigest()
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds and validates a graph from serialized evidence.
 
         Nodes and edges are registered in order, so a conflicting node or an
@@ -455,22 +433,20 @@ class Graph:
             or not isinstance(version, int)
             or not records.ORIGIN <= version <= cls.schema_version
         ):
+            logger.debug("unsupported evidence graph schema version")
             raise errors.InputError("unsupported evidence graph schema version")
+        nodes = records.History(Node.migrations)
+        edges = records.History(Edge.migrations)
         graph = cls(
-            Node.from_dict(
-                records.upgrade(Node.migrations, dict(item), version)
-            )
+            Node.decode(nodes.upgrade(dict(item), version))
             for item in record.get("nodes", ())
         )
         for item in record.get("edges", ()):
-            graph.connect(
-                Edge.from_dict(
-                    records.upgrade(Edge.migrations, dict(item), version)
-                )
-            )
+            graph.connect(Edge.decode(edges.upgrade(dict(item), version)))
         graph.validate()
-        expected_order = tuple(record.get("topological_order", ()))
-        if expected_order and expected_order != graph.order():
+        expected = tuple(record.get("topological_order", ()))
+        if expected and expected != graph.order():
+            logger.debug("evidence graph topological order is invalid")
             raise errors.InputError(
                 "evidence graph topological order is invalid"
             )
@@ -482,5 +458,4 @@ __all__ = [
     "Graph",
     "Kind",
     "Node",
-    "require",
 ]

@@ -123,7 +123,7 @@ class TestArchive:
             score=0.5,
         )
         (trials / "trial_0001.json").write_text(
-            json.dumps(trial.to_dict()), "utf-8"
+            json.dumps(trial.encode()), "utf-8"
         )
         out = {
             "hash": archive.digest({"b": 1, "a": [1, 2]}),

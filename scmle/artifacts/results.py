@@ -25,7 +25,7 @@ LEADERBOARD_DETAILS = (
 )
 HIGHER = "higher"
 LOWER = "lower"
-GROUPS = records.nest(
+GROUPS = records.Nested(
     {},
     groups={
         "selected": {
@@ -138,7 +138,7 @@ def evaluation(raw: Mapping[str, Any]) -> records.Layout:
         InputError: If the stored version is not a positive integer or is
             newer than this build.
     """
-    return records.load("evaluation", MIGRATIONS, raw)
+    return records.History(MIGRATIONS, "evaluation").load(raw)
 
 
 @dataclasses.dataclass(slots=True)
@@ -213,7 +213,7 @@ class Run:
             come first, ordered by mean score; the others follow in execution
             order.
         """
-        board = pandas.DataFrame([t.to_dict() for t in self.trials])
+        board = pandas.DataFrame([t.encode() for t in self.trials])
         board["fit_health"] = [self.diagnose(trial) for trial in self.trials]
         board = board.drop(columns=list(LEADERBOARD_DETAILS))
         board["params"] = board["params"].map(json.dumps)

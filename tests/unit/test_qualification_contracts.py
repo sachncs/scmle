@@ -28,8 +28,8 @@ def make_check(**overrides):
 
 def test_check_round_trips_through_json():
     check = make_check()
-    restored = qualification.Check.from_dict(
-        json.loads(json.dumps(check.to_dict()))
+    restored = qualification.Check.decode(
+        json.loads(json.dumps(check.encode()))
     )
     assert restored == check
     assert restored.seeds == (7, "missingness.age", 0)
@@ -37,7 +37,7 @@ def test_check_round_trips_through_json():
 
 def test_check_accepts_an_interval_instead_of_a_p_value():
     check = make_check(p_value=None, interval=(0.1, 0.4))
-    assert qualification.Check.from_dict(check.to_dict()) == check
+    assert qualification.Check.decode(check.encode()) == check
 
 
 def test_check_needs_a_p_value_or_an_interval():
@@ -95,19 +95,19 @@ def test_confirmed_tier_is_allowed_on_the_confirmation_set():
 
 
 def test_unknown_enum_values_are_rejected_when_loading():
-    record = make_check().to_dict()
+    record = make_check().encode()
     record["decision"] = "maybe"
     with pytest.raises(ValueError):
-        qualification.Check.from_dict(record)
+        qualification.Check.decode(record)
 
 
 def test_loading_rejects_unknown_and_missing_fields():
-    record = make_check().to_dict()
+    record = make_check().encode()
     with pytest.raises(ValueError, match="unexpected"):
-        qualification.Check.from_dict({**record, "extra": 1})
+        qualification.Check.decode({**record, "extra": 1})
     del record["effect"]
     with pytest.raises(ValueError, match="missing"):
-        qualification.Check.from_dict(record)
+        qualification.Check.decode(record)
 
 
 def make_claim(**overrides):
@@ -126,8 +126,8 @@ def make_claim(**overrides):
 
 def test_claim_round_trips_through_json():
     claim = make_claim()
-    restored = qualification.Claim.from_dict(
-        json.loads(json.dumps(claim.to_dict()))
+    restored = qualification.Claim.decode(
+        json.loads(json.dumps(claim.encode()))
     )
     assert restored == claim
 
@@ -167,8 +167,8 @@ def test_certificate_rates_and_round_trip():
     certificate = make_certificate()
     assert certificate.recall == pytest.approx(0.8)
     assert certificate.fallout == pytest.approx(0.02)
-    restored = qualification.Certificate.from_dict(
-        json.loads(json.dumps(certificate.to_dict()))
+    restored = qualification.Certificate.decode(
+        json.loads(json.dumps(certificate.encode()))
     )
     assert restored == certificate
 

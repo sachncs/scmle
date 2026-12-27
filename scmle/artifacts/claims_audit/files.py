@@ -29,7 +29,7 @@ def migrate(kind: Any, row: Any) -> records.Layout:
     Returns:
         The row at the current version.
     """
-    return records.load(kind.__name__, kind.migrations, row)
+    return records.History(kind.migrations, kind.__name__).load(row)
 
 
 def recall(run_dir: str | Path) -> dict[str, Any]:
@@ -55,9 +55,9 @@ def recall(run_dir: str | Path) -> dict[str, Any]:
     if not isinstance(document, dict) or "claims" not in document:
         raise errors.ArtifactError(f"{path} is not a claims document")
     try:
-        return records.load(
-            "Confirmation", confirm.Confirmation.migrations, document
-        )
+        return records.History(
+            confirm.Confirmation.migrations, "Confirmation"
+        ).load(document)
     except errors.InputError as error:
         raise errors.ArtifactError(f"{path}: {error}") from error
 

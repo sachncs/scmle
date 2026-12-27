@@ -4,11 +4,14 @@ from collections.abc import Mapping
 import dataclasses
 import enum
 import json
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_STRATEGY = "default"
 
@@ -44,7 +47,7 @@ class Decision:
     action: Edict
     reason: str
 
-    def to_dict(self) -> dict[str, str]:
+    def encode(self) -> dict[str, str]:
         """Returns a JSON-serializable mapping."""
         return {
             "technique": self.technique,
@@ -106,21 +109,21 @@ class Plan:
         return "\n".join(lines)
 
     @classmethod
-    def from_dict(cls, record: dict[str, Any]) -> Self:
-        """Rebuilds a plan from `to_dict` output.
+    def decode(cls, record: dict[str, Any]) -> Self:
+        """Rebuilds a plan from `encode` output.
 
         A stored plan of an older schema version is migrated first. Every
-        key written by `to_dict` is required; a missing key raises
+        key written by `encode` is required; a missing key raises
         `KeyError`.
 
         Args:
-            record: A mapping as produced by `to_dict`, at any supported
+            record: A mapping as produced by `encode`, at any supported
                 schema version.
 
         Returns:
             The plan.
         """
-        record = records.load(cls.__name__, cls.migrations, record)
+        record = records.History(cls.migrations, cls.__name__).load(record)
         return cls(
             identifier=record["identifier"],
             task=record["task"],
@@ -135,7 +138,7 @@ class Plan:
             warnings=tuple(record["warnings"]),
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping."""
         return {
             "schema_version": records.ORIGIN + len(self.migrations),
@@ -145,7 +148,7 @@ class Plan:
             "validation": self.validation,
             "candidates": list(self.candidates),
             "budget": self.budget,
-            "decisions": [d.to_dict() for d in self.decisions],
+            "decisions": [d.encode() for d in self.decisions],
             "warnings": list(self.warnings),
         }
 
@@ -166,7 +169,7 @@ class Trial:
             in `products.TIMING`, so a kept product's digest leaves it out.
         error: Failure or skip reason, empty on success.
         failure: The failure's type, message, traceback and causes
-            (`errors.Failure.dump`), empty unless the trial raised.
+            (`errors.Failure.encode`), empty unless the trial raised.
         params: Hyperparameter overrides (empty for default configuration).
         strategy: Data strategy the candidate was built with.
         access: What each fold's fit and scoring actually received:
@@ -184,7 +187,7 @@ class Trial:
             single-word keys (`identifier`, `model`, `score`, `deviation`,
             `folds`, `fit` in seconds, `access`, `evaluation`, `training`);
             version 3 renames `fit` to `seconds`, the names of the fields. A
-            trial carries no version key, so `load` reads every layout.
+            trial carries no version key, so `decode` reads every layout.
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
@@ -221,7 +224,7 @@ class Trial:
     runtime: dict[str, Any] = dataclasses.field(default_factory=dict)
     training: list[float] = dataclasses.field(default_factory=list)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping.
 
         `failure` is written as JSON text (empty when there is none), so a
@@ -234,11 +237,11 @@ class Trial:
             if self.failure
             else ""
         )
-        return records.upgrade(self.migrations, record, records.ORIGIN)
+        return records.History(self.migrations).upgrade(record, records.ORIGIN)
 
     @classmethod
-    def load(cls, record: Mapping[str, Any]) -> Self:
-        """Rebuilds a trial from `to_dict` output of any version.
+    def decode(cls, record: Mapping[str, Any]) -> Self:
+        """Rebuilds a trial from `encode` output of any version.
 
         Args:
             record: A stored trial, with the version-1 keys (`trial_id`,
@@ -252,7 +255,7 @@ class Trial:
         Raises:
             InputError: If the record mixes an old key with its new one.
         """
-        layout = records.load(cls.__name__, cls.migrations, record)
+        layout = records.History(cls.migrations, cls.__name__).load(record)
         layout.pop(records.KEY)
         fields = dict(layout)
         failure = fields.get("failure") or {}
@@ -268,15 +271,15 @@ class Precedent:
     """What is remembered about a past run, for meta-learning.
 
     Attributes:
-        run_id: Run identifier.
-        dataset_id: Dataset identity (content derived).
-        data_hash: Hash of the dataset contents.
+        run: Run identifier.
+        dataset: Dataset identity (content derived).
+        digest: Hash of the dataset contents.
         task: Task type value.
         metric: Optimized metric name.
         fingerprint: Numeric dataset fingerprint.
-        selected_model: Winning model name.
-        selected_strategy: Winning data strategy.
-        cv_score: Cross-validation score of the winner.
+        model: Winning model name.
+        strategy: Winning data strategy.
+        score: Cross-validation score of the winner.
     """
 
     run: str

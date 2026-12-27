@@ -9,17 +9,21 @@ tied to the confirmation set may be `confirmed`.
 
 from collections.abc import Mapping
 import dataclasses
+import datetime
 import enum
+import logging
 import math
 from typing import Any
 from typing import ClassVar
+from typing import NoReturn
 from typing import Self
 
 from scipy import stats
 
 from scmle.contracts import errors
-from scmle.contracts import evidence
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 SeedPath = tuple[str | int, ...]
 DEFAULT_CONFIDENCE = 0.95
@@ -52,114 +56,282 @@ class Subset(enum.StrEnum):
     ALL = "all"
 
 
-def finite(value: Any, name: str) -> float:
-    """Returns `value` as a float, requiring a finite real number.
+@dataclasses.dataclass(frozen=True, slots=True)
+class Field:
+    """Checks the value of one named contract field.
 
-    Args:
-        value: The value to check.
-        name: The field name, for the error message.
+    Every check raises an error naming the field, so a record that fails
+    validation says which of its fields is wrong.
 
-    Returns:
-        The value as a float.
-
-    Raises:
-        ValueError: If the value is a bool, not an int or float, or not
-            finite.
+    Attributes:
+        name: The field name, or a path such as `method.parameters[0]`.
     """
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        raise errors.InputError(f"{name} must be a finite number")
-    number = float(value)
-    if not math.isfinite(number):
-        raise errors.InputError(f"{name} must be a finite number")
-    return number
+
+    name: str
+
+    def fail(self, error: errors.ScmleError) -> NoReturn:
+        """Logs a refused field value and raises the error.
+
+        Args:
+            error: The error to raise.
+
+        Raises:
+            ScmleError: Always, the error given.
+        """
+        logger.debug("field %s refused", self.name)
+        raise error
+
+    def require(self, value: str) -> str:
+        """Returns non-empty, trimmed text.
+
+        Args:
+            value: The text to check.
+
+        Returns:
+            `value` with surrounding whitespace removed.
+
+        Raises:
+            InputError: If the trimmed text is empty.
+        """
+        result = value.strip()
+        if not result:
+            self.fail(errors.InputError(f"{self.name} must not be empty"))
+        return result
+
+    def blanks(self, values: tuple[str, ...]) -> None:
+        """Checks that no value of a text collection is blank.
+
+        Args:
+            values: The values to check.
+
+        Raises:
+            InputError: If any value is blank.
+        """
+        if any(not value.strip() for value in values):
+            self.fail(
+                errors.InputError(f"{self.name} must not contain empty values")
+            )
+
+    def native(self, value: Any) -> object:
+        """Validates and normalizes a JSON-native value.
+
+        Only JSON-native values are accepted. In particular, non-finite
+        floats, non-string object keys, NumPy scalars, and arbitrary objects
+        are rejected instead of being silently stringified into evidence.
+
+        Args:
+            value: Candidate JSON value.
+
+        Returns:
+            A JSON-native value containing only dictionaries and lists.
+
+        Raises:
+            KindError: If the value is not JSON-native.
+            InputError: If a float is not finite.
+        """
+        if value is None or type(value) is bool or type(value) is int:
+            return value
+        if type(value) is float:
+            if not math.isfinite(value):
+                self.fail(
+                    errors.InputError(
+                        f"{self.name} contains a non-finite float"
+                    )
+                )
+            return value
+        if type(value) is str:
+            return value
+        if isinstance(value, (list, tuple)):
+            return [
+                Field(f"{self.name}[{index}]").native(item)
+                for index, item in enumerate(value)
+            ]
+        if isinstance(value, Mapping):
+            normalized: dict[str, object] = {}
+            for key, item in value.items():
+                if type(key) is not str:
+                    self.fail(
+                        errors.KindError(
+                            f"{self.name} has a non-string key: {key!r}"
+                        )
+                    )
+                normalized[key] = Field(f"{self.name}.{key}").native(item)
+            return normalized
+        logger.debug("field %s is not JSON-native", self.name)
+        raise errors.KindError(
+            f"{self.name} must contain only JSON-native values, got "
+            f"{type(value).__name__}"
+        )
+
+    def instant(self, value: str) -> str:
+        """Validates an aware ISO-8601 timestamp without changing its text.
+
+        Args:
+            value: The timestamp text.
+
+        Returns:
+            `value`, unchanged.
+
+        Raises:
+            InputError: If the text is empty, not ISO-8601, or has no
+                timezone.
+        """
+        self.require(value)
+        try:
+            parsed = datetime.datetime.fromisoformat(value)
+        except ValueError as error:
+            logger.debug("field %s is not ISO-8601", self.name, exc_info=True)
+            raise errors.InputError(f"{self.name} must be ISO-8601") from error
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            self.fail(
+                errors.InputError(
+                    f"{self.name} must include timezone information"
+                )
+            )
+        return value
+
+    def moment(self, value: str) -> datetime.datetime:
+        """Parses an offset-aware ISO-8601 timestamp.
+
+        Args:
+            value: The timestamp; a trailing ``Z`` means UTC.
+
+        Returns:
+            The timestamp as a timezone-aware datetime.
+
+        Raises:
+            ValueError: If the timestamp is malformed (raised by
+                `datetime.fromisoformat`).
+            InputError: If the timestamp has no timezone.
+        """
+        timestamp = datetime.datetime.fromisoformat(value)
+        if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+            self.fail(
+                errors.InputError(
+                    f"{self.name} must include timezone information"
+                )
+            )
+        return timestamp
+
+    def finite(self, value: Any) -> float:
+        """Returns `value` as a float, requiring a finite real number.
+
+        Args:
+            value: The value to check.
+
+        Returns:
+            The value as a float.
+
+        Raises:
+            InputError: If the value is a bool, not an int or float, or not
+                finite.
+        """
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            self.fail(errors.InputError(f"{self.name} must be a finite number"))
+        number = float(value)
+        if not math.isfinite(number):
+            self.fail(errors.InputError(f"{self.name} must be a finite number"))
+        return number
+
+    def probability(self, value: Any) -> float:
+        """Returns `value` as a float in [0, 1].
+
+        Args:
+            value: The value to check.
+
+        Returns:
+            The value as a float.
+
+        Raises:
+            InputError: If the value is not a finite number within [0, 1].
+        """
+        number = self.finite(value)
+        if not 0.0 <= number <= 1.0:
+            self.fail(errors.InputError(f"{self.name} must be within [0, 1]"))
+        return number
+
+    def count(self, value: Any, minimum: int = 0) -> int:
+        """Returns `value` as an integer of at least `minimum`.
+
+        Args:
+            value: The value to check.
+            minimum: The smallest accepted value.
+
+        Returns:
+            The value, unchanged.
+
+        Raises:
+            InputError: If the value is not an integer (a bool does not
+                count) or is below the minimum.
+        """
+        if isinstance(value, bool) or not isinstance(value, int):
+            self.fail(errors.InputError(f"{self.name} must be an integer"))
+        if value < minimum:
+            label = "non-negative" if minimum == 0 else f"at least {minimum}"
+            self.fail(errors.InputError(f"{self.name} must be {label}"))
+        return value
+
+    def tupled(self, value: Any) -> None:
+        """Requires a tuple so that records compare equal after a round trip.
+
+        Args:
+            value: The value to check.
+
+        Raises:
+            InputError: If the value is not a tuple.
+        """
+        if not isinstance(value, tuple):
+            self.fail(errors.InputError(f"{self.name} must be a tuple"))
 
 
-def probability(value: Any, name: str) -> float:
-    """Returns `value` as a float in [0, 1].
+@dataclasses.dataclass(frozen=True, slots=True)
+class Stored:
+    """The stored layout of one dataclass record kind.
 
-    Args:
-        value: The value to check.
-        name: The field name, for the error message.
-
-    Returns:
-        The value as a float.
-
-    Raises:
-        ValueError: If the value is not a finite number within [0, 1].
+    Attributes:
+        kind: The dataclass whose fields a stored record must hold; its
+            `migrations`, if it has any, lift a record stored at an older
+            schema version.
     """
-    number = finite(value, name)
-    if not 0.0 <= number <= 1.0:
-        raise errors.InputError(f"{name} must be within [0, 1]")
-    return number
 
+    kind: type
 
-def count(value: Any, name: str, minimum: int = 0) -> int:
-    """Returns `value` as an integer of at least `minimum`.
+    def require(self, record: Mapping[str, Any]) -> records.Layout:
+        """Migrates `record` and requires it to hold the kind's fields.
 
-    Args:
-        value: The value to check.
-        name: The field name, for the error message.
-        minimum: The smallest accepted value.
+        Args:
+            record: The mapping to check, at any supported schema version.
 
-    Returns:
-        The value, unchanged.
+        Returns:
+            The record (at the current version, without its version key, when
+            the kind has migrations).
 
-    Raises:
-        ValueError: If the value is not an integer (a bool does not count) or
-            is below the minimum.
-    """
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise errors.InputError(f"{name} must be an integer")
-    if value < minimum:
-        label = "non-negative" if minimum == 0 else f"at least {minimum}"
-        raise errors.InputError(f"{name} must be {label}")
-    return value
-
-
-def require(cls: Any, record: Mapping[str, Any]) -> records.Layout:
-    """Migrates `record` and requires it to hold the dataclass fields of `cls`.
-
-    Args:
-        cls: The dataclass whose fields are expected; its `migrations`, if
-            it has any, lift a record stored at an older schema version.
-        record: The mapping to check, at any supported schema version.
-
-    Returns:
-        The record (at the current version, without its version key, when
-        `cls` has migrations).
-
-    Raises:
-        ValueError: If the record has a field `cls` lacks or lacks one it
-            has, or its schema version is unsupported.
-    """
-    steps = getattr(cls, "migrations", None)
-    if steps is None:
-        record = dict(record)
-    else:
-        record = records.load(cls.__name__, steps, record)
-        del record[records.KEY]
-    names = {field.name for field in dataclasses.fields(cls)}
-    unexpected = sorted(set(record) - names)
-    missing = sorted(names - set(record))
-    if unexpected:
-        raise errors.InputError(f"unexpected field(s): {unexpected}")
-    if missing:
-        raise errors.InputError(f"missing field(s): {missing}")
-    return record
-
-
-def tupled(value: Any, name: str) -> None:
-    """Requires a tuple so that records compare equal after a round trip.
-
-    Args:
-        value: The value to check.
-        name: The field name, for the error message.
-
-    Raises:
-        ValueError: If the value is not a tuple.
-    """
-    if not isinstance(value, tuple):
-        raise errors.InputError(f"{name} must be a tuple")
+        Raises:
+            InputError: If the record has a field the kind lacks or lacks one
+                it has, or its schema version is unsupported.
+        """
+        steps = getattr(self.kind, "migrations", None)
+        if steps is None:
+            layout = dict(record)
+        else:
+            layout = records.History(steps, self.kind.__name__).load(record)
+            del layout[records.KEY]
+        names = {field.name for field in dataclasses.fields(self.kind)}
+        unexpected = sorted(set(layout) - names)
+        missing = sorted(names - set(layout))
+        if unexpected:
+            logger.debug(
+                "%s record has %d unexpected fields",
+                self.kind.__name__,
+                len(unexpected),
+            )
+            raise errors.InputError(f"unexpected field(s): {unexpected}")
+        if missing:
+            logger.debug(
+                "%s record lacks %d fields", self.kind.__name__, len(missing)
+            )
+            raise errors.InputError(f"missing field(s): {missing}")
+        return layout
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -216,38 +388,43 @@ class Check:
                 decision, set or tier has the wrong type, or the confirmed
                 tier is not on the confirmation set.
         """
-        evidence.require(self.identifier, "identifier")
-        evidence.require(self.null, "null")
-        finite(self.statistic, "statistic")
-        finite(self.effect, "effect")
-        count(self.n, "n")
+        Field("identifier").require(self.identifier)
+        Field("null").require(self.null)
+        Field("statistic").finite(self.statistic)
+        Field("effect").finite(self.effect)
+        Field("n").count(self.n)
         if self.p_value is not None:
-            probability(self.p_value, "p_value")
+            Field("p_value").probability(self.p_value)
         if self.interval is not None:
-            tupled(self.interval, "interval")
+            Field("interval").tupled(self.interval)
             if len(self.interval) != INTERVAL_LENGTH:
+                logger.debug("interval must hold (low, high)")
                 raise errors.InputError("interval must hold (low, high)")
-            low = finite(self.interval[0], "interval")
-            high = finite(self.interval[1], "interval")
+            low = Field("interval").finite(self.interval[0])
+            high = Field("interval").finite(self.interval[1])
             if low > high:
+                logger.debug("interval must satisfy low <= high")
                 raise errors.InputError("interval must satisfy low <= high")
         if self.p_value is None and self.interval is None:
+            logger.debug("a check needs a p_value or interval")
             raise errors.InputError("a check needs a p_value or interval")
-        tupled(self.seeds, "seeds")
+        Field("seeds").tupled(self.seeds)
         for decision, kind in (
             (self.decision, Decision),
             (self.subset, Subset),
             (self.tier, Tier),
         ):
             if not isinstance(decision, kind):
+                logger.debug("expected a %s", kind.__name__)
                 raise errors.InputError(f"expected a {kind.__name__}")
         on_confirmation = self.subset is Subset.CONFIRMATION
         if self.tier is Tier.CONFIRMED and not on_confirmation:
+            logger.debug("confirmed tier requires the confirmation set 'C'")
             raise errors.InputError(
                 "confirmed tier requires the confirmation set 'C'"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-ready record.
 
         Returns:
@@ -270,17 +447,17 @@ class Check:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a check, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping as produced by `to_dict`, at any supported
+            record: A mapping as produced by `encode`, at any supported
                 schema version.
 
         Returns:
             The check.
         """
-        record = require(cls, record)
+        record = Stored(cls).require(record)
         interval = record["interval"]
         return cls(
             identifier=record["identifier"],
@@ -336,23 +513,26 @@ class Claim:
                 is not a finite number, the tier has the wrong type, or a
                 confirmed claim has no adjusted p-value.
         """
-        evidence.require(self.identifier, "identifier")
-        evidence.require(self.statement, "statement")
-        tupled(self.checks, "checks")
-        tupled(self.assumptions, "assumptions")
+        Field("identifier").require(self.identifier)
+        Field("statement").require(self.statement)
+        Field("checks").tupled(self.checks)
+        Field("assumptions").tupled(self.assumptions)
         if not self.checks:
+            logger.debug("checks must not be empty")
             raise errors.InputError("checks must not be empty")
         for check in self.checks:
-            evidence.require(check, "checks")
+            Field("checks").require(check)
         if self.adjusted_p_value is not None:
-            probability(self.adjusted_p_value, "adjusted_p_value")
-        finite(self.effect, "effect")
+            Field("adjusted_p_value").probability(self.adjusted_p_value)
+        Field("effect").finite(self.effect)
         if not isinstance(self.tier, Tier):
+            logger.debug("expected a Tier")
             raise errors.InputError("expected a Tier")
         if self.tier is Tier.CONFIRMED and self.adjusted_p_value is None:
+            logger.debug("confirmed claims need an adjusted_p_value")
             raise errors.InputError("confirmed claims need an adjusted_p_value")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-ready record.
 
         Returns:
@@ -371,17 +551,17 @@ class Claim:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a claim, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping as produced by `to_dict`, at any supported
+            record: A mapping as produced by `encode`, at any supported
                 schema version.
 
         Returns:
             The claim.
         """
-        record = require(cls, record)
+        record = Stored(cls).require(record)
         return cls(
             identifier=record["identifier"],
             statement=record["statement"],
@@ -442,17 +622,19 @@ class Certificate:
                 planted count, the alarms exceed the clean rows, or the
                 seed path is not a tuple.
         """
-        evidence.require(self.detector, "detector")
-        evidence.require(self.defect, "defect")
-        count(self.planted, "planted", minimum=1)
-        count(self.detected, "detected")
+        Field("detector").require(self.detector)
+        Field("defect").require(self.defect)
+        Field("planted").count(self.planted, minimum=1)
+        Field("detected").count(self.detected)
         if self.detected > self.planted:
+            logger.debug("detected must be between 0 and planted")
             raise errors.InputError("detected must be between 0 and planted")
-        count(self.clean, "clean", minimum=1)
-        count(self.alarms, "alarms")
+        Field("clean").count(self.clean, minimum=1)
+        Field("alarms").count(self.alarms)
         if self.alarms > self.clean:
+            logger.debug("alarms must be between 0 and clean")
             raise errors.InputError("alarms must be between 0 and clean")
-        tupled(self.seeds, "seeds")
+        Field("seeds").tupled(self.seeds)
 
     @property
     def recall(self) -> float:
@@ -477,6 +659,7 @@ class Certificate:
             ValueError: If `confidence` is outside (0, 1).
         """
         if not 0.0 < confidence < 1.0:
+            logger.debug("confidence must be within (0, 1)")
             raise errors.InputError("confidence must be within (0, 1)")
         z = float(stats.norm.ppf(1.0 - (1.0 - confidence) / 2.0))
         n = self.planted
@@ -486,7 +669,7 @@ class Certificate:
         half = z * math.sqrt(p * (1.0 - p) / n + z * z / (4.0 * n * n)) / scale
         return max(0.0, centre - half)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-ready record.
 
         Returns:
@@ -504,17 +687,17 @@ class Certificate:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a certificate, rejecting unknown or missing fields.
 
         Args:
-            record: A mapping as produced by `to_dict`, at any supported
+            record: A mapping as produced by `encode`, at any supported
                 schema version.
 
         Returns:
             The certificate.
         """
-        record = require(cls, record)
+        record = Stored(cls).require(record)
         return cls(
             detector=record["detector"],
             defect=record["defect"],

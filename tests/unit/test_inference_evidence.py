@@ -31,7 +31,7 @@ def build_graph() -> lineage.Graph:
 def write_graph(path, graph: lineage.Graph) -> None:
     """Write a graph in the same shape produced by the linker."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    record = graph.to_dict()
+    record = graph.encode()
     record["graph_digest"] = graph.digest()
     path.write_text(json.dumps(record), encoding="utf-8")
 

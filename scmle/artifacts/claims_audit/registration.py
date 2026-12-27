@@ -150,7 +150,9 @@ def misnamed(
     stored = files.read(run_dir / files.BASELINE_FILE)
     if stored is None:
         return []
-    report = records.load("Outcome", baseline.Outcome.migrations, stored)
+    report = records.History(baseline.Outcome.migrations, "Outcome").load(
+        stored
+    )
     named = report.get("digests", {}).get("registration")
     return [
         f"{claim_id}: report names another registration"

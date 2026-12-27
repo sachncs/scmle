@@ -153,7 +153,7 @@ class Rollback(rollout.Rollout):
                 "version": target["version"],
                 "revision": target["revision"],
                 "image_digest": target["image_digest"],
-                "confirmed_at": events.stamp(),
+                "confirmed_at": events.Event.stamp(),
                 "known_good": current["known_good"][:-1],
             }
             self.write(state)

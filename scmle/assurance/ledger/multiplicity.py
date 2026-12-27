@@ -103,7 +103,7 @@ def adjust(
         raise errors.InputError("rule must be a Correction")
     if not 0 < alpha < 1:
         raise errors.InputError("alpha must be strictly between 0 and 1")
-    values = [qualification.probability(p, "p-value") for p in pvalues]
+    values = [qualification.Field("p-value").probability(p) for p in pvalues]
     m = len(values)
     if m == 0:
         return Adjustment(rule, alpha, (), ())

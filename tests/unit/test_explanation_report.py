@@ -7,7 +7,7 @@ from scmle.contracts import explanations
 
 
 def evidence(
-    *, decision: explanations.PrivacyStatus = "allowed", output: object
+    *, decision: explanations.Privacy = "allowed", output: object
 ) -> explanations.Evidence:
     """Builds a compact explanation record for renderer tests."""
     return explanations.Evidence(

@@ -7,13 +7,17 @@ import datetime
 import enum
 import hmac
 import json
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
+from scmle.contracts import qualification
 from scmle.contracts import records
 from scmle.contracts import signing
+
+logger = logging.getLogger(__name__)
 
 
 class Outcome(enum.StrEnum):
@@ -30,25 +34,6 @@ class Disposition(enum.StrEnum):
     REQUIRED = "required"
     ACCEPTED = "accepted"
     BLOCKED = "blocked"
-
-
-def require(value: str, field_name: str) -> str:
-    """Returns a non-empty, trimmed string for a contract field.
-
-    Args:
-        value: The text to check.
-        field_name: The field name, for the error message.
-
-    Returns:
-        `value` with surrounding whitespace removed.
-
-    Raises:
-        ValueError: If the trimmed text is empty.
-    """
-    result = value.strip()
-    if not result:
-        raise errors.InputError(f"{field_name} must not be empty")
-    return result
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -103,23 +88,28 @@ class Record:
                 result or decision is not a valid value, the observation time
                 is not an ISO-8601 timestamp, or it has no timezone.
         """
-        for field_name, value in (
+        for name, value in (
             ("criterion", self.criterion),
             ("claim", self.claim),
             ("command", self.command),
             ("reviewer", self.reviewer),
             ("observed", self.observed),
         ):
-            require(value, field_name)
+            qualification.Field(name).require(value)
         if not self.scope:
+            logger.debug("scope must not be empty")
             raise errors.InputError("scope must not be empty")
         if not self.inputs:
+            logger.debug("inputs must not be empty")
             raise errors.InputError("inputs must not be empty")
         if not self.artifact:
+            logger.debug("artifact must not be empty")
             raise errors.InputError("artifact must not be empty")
         if not self.limitations:
+            logger.debug("limitations must state known uncertainty")
             raise errors.InputError("limitations must state known uncertainty")
         if not all(item.strip() for item in self.limitations):
+            logger.debug("limitations must not contain empty values")
             raise errors.InputError("limitations must not contain empty values")
         result: Any = self.result  # may be a raw value at runtime
         if not isinstance(result, Outcome):
@@ -129,11 +119,12 @@ class Record:
             object.__setattr__(self, "decision", Disposition(decision))
         timestamp = datetime.datetime.fromisoformat(self.observed)
         if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+            logger.debug("observed must include timezone information")
             raise errors.InputError(
                 "observed must include timezone information"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a JSON-compatible release evidence record."""
         return {
             "criterion": self.criterion,
@@ -150,11 +141,11 @@ class Record:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a release evidence record from serialized data.
 
         Args:
-            record: A mapping as produced by `to_dict`.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The evidence record.
@@ -207,7 +198,7 @@ class Index:
         self.signature = signature
         self.version = VERSION
         if signature is not None:
-            require(signature, "signature")
+            qualification.Field("signature").require(signature)
         for record in records:
             self.register(record)
 
@@ -222,8 +213,10 @@ class Index:
                 registered.
         """
         if self.signature is not None:
+            logger.debug("a signed evidence index cannot be changed")
             raise errors.InputError("a signed evidence index cannot be changed")
         if record.criterion in self.records:
+            logger.debug("duplicate evidence criterion: %s", record.criterion)
             raise errors.InputError(
                 f"duplicate evidence criterion: {record.criterion}"
             )
@@ -259,8 +252,8 @@ class Index:
         return {
             "schema_version": self.version,
             "records": [
-                records.downgrade(
-                    Record.migrations, record.to_dict(), self.version
+                records.History(Record.migrations).downgrade(
+                    record.encode(), self.version
                 )
                 for record in self.ordered()
             ],
@@ -275,7 +268,7 @@ class Index:
         Returns:
             The signature, which is also stored on the index.
         """
-        self.signature = signing.mac(self.preimage(), signing_key)
+        self.signature = signing.Signer(key=signing_key).mac(self.preimage())
         return self.signature
 
     def verify(self, signing_key: str | bytes) -> bool:
@@ -289,10 +282,10 @@ class Index:
         """
         if self.signature is None:
             return False
-        expected = signing.mac(self.preimage(), signing_key)
+        expected = signing.Signer(key=signing_key).mac(self.preimage())
         return hmac.compare_digest(self.signature, expected)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a deterministic, JSON-compatible evidence index."""
         record = self.preimage()
         if self.signature is not None:
@@ -303,7 +296,7 @@ class Index:
         return record
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds and validates a versioned evidence index.
 
         An index stored at an older schema version keeps that version, so
@@ -328,30 +321,32 @@ class Index:
             or not isinstance(version, int)
             or not records.ORIGIN <= version <= VERSION
         ):
+            logger.debug("evidence index schema version unsupported")
             raise errors.InputError("unsupported evidence index schema version")
-        raw_records = record.get("records")
-        if not isinstance(raw_records, list):
+        stored = record.get("records")
+        if not isinstance(stored, list):
+            logger.debug("evidence index records are not a list")
             raise errors.InputError("evidence index records must be a list")
-        signature_record = record.get("signature")
+        sealed = record.get("signature")
         signature: str | None = None
-        if signature_record is not None:
-            if not isinstance(signature_record, Mapping):
+        if sealed is not None:
+            if not isinstance(sealed, Mapping):
+                logger.debug("evidence index signature is not an object")
                 raise errors.InputError(
                     "evidence index signature must be an object"
                 )
-            if signature_record.get("algorithm") != signing.SIGNATURE_ALGORITHM:
+            if sealed.get("algorithm") != signing.SIGNATURE_ALGORITHM:
+                logger.debug("evidence index signature algorithm unsupported")
                 raise errors.InputError(
                     "unsupported evidence index signature algorithm"
                 )
-            signature = require(
-                str(signature_record.get("value", "")),
-                "signature",
+            signature = qualification.Field("signature").require(
+                str(sealed.get("value", ""))
             )
+        history = records.History(Record.migrations)
         index = cls(
-            Record.from_dict(
-                records.upgrade(Record.migrations, dict(item), version)
-            )
-            for item in raw_records
+            Record.decode(history.upgrade(dict(item), version))
+            for item in stored
         )
         index.signature = signature
         index.version = version

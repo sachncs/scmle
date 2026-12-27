@@ -2,8 +2,8 @@
 
 from collections.abc import Mapping
 import dataclasses
-import datetime
 import enum
+import logging
 import math
 import statistics
 from typing import Any
@@ -11,7 +11,10 @@ from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
+from scmle.contracts import qualification
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 MIN_REFERENCE_RUNS = 2
 
@@ -24,27 +27,6 @@ class Operation(enum.StrEnum):
     PACKAGE = "package"
     LOAD = "load"
     INFERENCE = "inference"
-
-
-def parse(value: str, field_name: str) -> datetime.datetime:
-    """Parses an offset-aware ISO-8601 timestamp.
-
-    Args:
-        value: The timestamp; a trailing ``Z`` means UTC.
-        field_name: The field name, for the error message.
-
-    Returns:
-        The timestamp as a timezone-aware datetime.
-
-    Raises:
-        ValueError: If the timestamp is malformed or has no timezone.
-    """
-    timestamp = datetime.datetime.fromisoformat(value)
-    if timestamp.tzinfo is None or timestamp.utcoffset() is None:
-        raise errors.InputError(
-            f"{field_name} must include timezone information"
-        )
-    return timestamp
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -97,24 +79,29 @@ class Observation:
         if not isinstance(operation, Operation):
             object.__setattr__(self, "operation", Operation(operation))
         if not math.isfinite(self.elapsed) or self.elapsed < 0:
+            logger.debug("elapsed must be finite and non-negative")
             raise errors.InputError("elapsed must be finite and non-negative")
         if self.memory is not None and (
             not math.isfinite(self.memory) or self.memory < 0
         ):
+            logger.debug("memory must be finite and non-negative when present")
             raise errors.InputError(
                 "memory must be finite and non-negative when present"
             )
         if isinstance(self.samples, bool) or self.samples < 0:
+            logger.debug("samples must be non-negative")
             raise errors.InputError("samples must be non-negative")
         machine: object = self.machine  # may be a non-string at runtime
         if not isinstance(machine, str) or not machine.strip():
+            logger.debug("machine must not be empty")
             raise errors.InputError("machine must not be empty")
         software: object = self.software  # may be a non-string at runtime
         if not isinstance(software, str) or not software.strip():
+            logger.debug("software must not be empty")
             raise errors.InputError("software must not be empty")
-        parse(self.observed, "observed")
+        qualification.Field("observed").moment(self.observed)
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native performance evidence."""
         return {
             "operation": self.operation.value,
@@ -127,11 +114,11 @@ class Observation:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds an observation from JSON-native evidence.
 
         Args:
-            record: A mapping as produced by `to_dict`.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The observation.
@@ -162,7 +149,7 @@ class Run:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={"run_id": "identifier"},
             parts={"observations": Observation.migrations[0]},
         ),
@@ -181,12 +168,17 @@ class Run:
         """
         identifier: object = self.identifier  # may be a non-string at runtime
         if not isinstance(identifier, str) or not identifier.strip():
+            logger.debug("identifier must not be empty")
             raise errors.InputError("identifier must not be empty")
         normalized = tuple(self.observations)
         operations = [observation.operation for observation in normalized]
         if not normalized:
+            logger.debug("performance run must contain observations")
             raise errors.InputError("performance run must contain observations")
         if len(set(operations)) != len(operations):
+            logger.debug(
+                "performance run observations must be unique per operation"
+            )
             raise errors.InputError(
                 "performance run observations must be unique per operation"
             )
@@ -195,6 +187,9 @@ class Run:
             for observation in normalized
         }
         if len(environments) != 1:
+            logger.debug(
+                "performance run observations must share one environment"
+            )
             raise errors.InputError(
                 "performance run observations must share one environment"
             )
@@ -218,34 +213,34 @@ class Run:
             None,
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native run evidence."""
         return {
             "schema_version": records.ORIGIN + len(self.migrations),
             "identifier": self.identifier,
             "observations": [
-                observation.to_dict() for observation in self.observations
+                observation.encode() for observation in self.observations
             ],
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a measured run from JSON-native evidence.
 
         A run stored at an older schema version is migrated first.
 
         Args:
-            record: A mapping as produced by `to_dict`, at any supported
+            record: A mapping as produced by `encode`, at any supported
                 schema version.
 
         Returns:
             The run.
         """
-        record = records.load(cls.__name__, cls.migrations, record)
+        record = records.History(cls.migrations, cls.__name__).load(record)
         return cls(
             identifier=str(record["identifier"]),
             observations=tuple(
-                Observation.from_dict(observation)
+                Observation.decode(observation)
                 for observation in record["observations"]
             ),
         )
@@ -278,7 +273,7 @@ class Comparison:
     regressions: dict[str, dict[str, float | None]]
     violations: tuple[str, ...]
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native comparison evidence."""
         return {
             "passed": self.passed,
@@ -287,6 +282,142 @@ class Comparison:
             "regressions": self.regressions,
             "violations": list(self.violations),
         }
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Drift:
+    """Relative regressions of a run from the median of reference runs.
+
+    Attributes:
+        runs: The validated reference runs (`Baseline.runs`).
+        regression: Allowed relative regression in time and peak memory.
+    """
+
+    runs: tuple[Run, ...]
+    regression: float
+
+    def regress(
+        self, operation: Operation, current: Run
+    ) -> tuple[dict[str, float | None], list[str]]:
+        """Compares one operation of a run with the baseline median.
+
+        Args:
+            operation: The operation to compare.
+            current: The run to judge.
+
+        Returns:
+            The relative regressions, with ``elapsed_seconds`` and
+            ``peak_memory_gb`` entries, and the violations of the operation.
+
+        Raises:
+            errors.ScmleError: If an observation that construction guarantees
+                is missing (an internal defect; not reachable for validated
+                runs).
+        """
+        current_observation = current.observation(operation)
+        if current_observation is None:
+            logger.error(
+                "validated performance observation disappeared: %s",
+                operation.value,
+            )
+            raise errors.ScmleError(
+                "validated performance observation disappeared: "
+                f"{operation.value}"
+            )
+        reference_observations = [
+            run.observation(operation) for run in self.runs
+        ]
+        if any(observation is None for observation in reference_observations):
+            logger.error(
+                "validated baseline observation disappeared: %s",
+                operation.value,
+            )
+            raise errors.ScmleError(
+                f"validated baseline observation disappeared: {operation.value}"
+            )
+        reference_times = [
+            observation.elapsed
+            for observation in reference_observations
+            if observation is not None
+        ]
+        time_regression = self.rise(
+            statistics.median(reference_times),
+            current_observation.elapsed,
+        )
+        reference_memory = [
+            observation.memory
+            for observation in reference_observations
+            if observation is not None
+        ]
+        memory_regression, violations = self.weigh(
+            operation, reference_memory, current_observation.memory
+        )
+        regression = {
+            "elapsed_seconds": time_regression,
+            "peak_memory_gb": memory_regression,
+        }
+        if time_regression > self.regression:
+            violations.append(
+                f"{operation.value} time regression "
+                f"{time_regression:.2%} exceeds "
+                f"{self.regression:.2%}"
+            )
+        if (
+            memory_regression is not None
+            and memory_regression > self.regression
+        ):
+            violations.append(
+                f"{operation.value} memory regression "
+                f"{memory_regression:.2%} exceeds "
+                f"{self.regression:.2%}"
+            )
+        return regression, violations
+
+    @staticmethod
+    def rise(reference: float, current: float) -> float:
+        """Returns the non-negative relative increase from reference to current.
+
+        Args:
+            reference: The reference value.
+            current: The value compared with it.
+
+        Returns:
+            The increase as a share of the reference, or 0 if the value fell.
+            A zero reference gives 0 unless `current` is positive, which gives
+            infinity.
+        """
+        if reference == 0:
+            return 0.0 if current <= 0 else math.inf
+        return max((current - reference) / reference, 0.0)
+
+    @classmethod
+    def weigh(
+        cls,
+        operation: Operation,
+        reference: list[float | None],
+        current: float | None,
+    ) -> tuple[float | None, list[str]]:
+        """Returns the peak-memory regression of one operation.
+
+        Memory is compared only when every reference run recorded it.
+
+        Args:
+            operation: The operation compared.
+            reference: Peak memory of each reference run, None where
+                unrecorded.
+            current: Peak memory of the judged run, or None.
+
+        Returns:
+            The relative regression from the reference median, or None when
+            it is not compared, and the violations: a missing current
+            observation where every reference run recorded one.
+        """
+        if not all(value is not None for value in reference):
+            return None, []
+        if current is None:
+            return None, [f"missing peak memory observation: {operation.value}"]
+        recorded = [value for value in reference if value is not None]
+        return cls.rise(statistics.median(recorded), current), []
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -301,7 +432,7 @@ class Baseline:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "reference_runs": "runs",
                 "max_relative_regression": "regression",
@@ -324,10 +455,16 @@ class Baseline:
         """
         runs = tuple(self.runs)
         if len(runs) < MIN_REFERENCE_RUNS:
+            logger.debug(
+                "performance baseline requires at least two reference runs"
+            )
             raise errors.InputError(
                 "performance baseline requires at least two reference runs"
             )
         if not math.isfinite(self.regression) or self.regression < 0:
+            logger.debug(
+                "max_relative_regression must be finite and non-negative"
+            )
             raise errors.InputError(
                 "max_relative_regression must be finite and non-negative"
             )
@@ -339,6 +476,7 @@ class Baseline:
             for observation in runs[0].observations
         }
         if not expected:
+            logger.debug("performance baseline operations must not be empty")
             raise errors.InputError(
                 "performance baseline operations must not be empty"
             )
@@ -347,6 +485,9 @@ class Baseline:
             != expected
             for run in runs[1:]
         ):
+            logger.debug(
+                "performance baseline runs must share the same operations"
+            )
             raise errors.InputError(
                 "performance baseline runs must share the same operations"
             )
@@ -354,11 +495,18 @@ class Baseline:
             for operation in expected:
                 observation = run.observation(operation)
                 if observation is None:
+                    logger.debug(
+                        "performance baseline runs must share the same "
+                        "operations"
+                    )
                     raise errors.InputError(
                         "performance baseline runs must share the same "
                         "operations"
                     )
                 if observation.samples != expected_sample_counts[operation]:
+                    logger.debug(
+                        "performance baseline runs must share sample counts"
+                    )
                     raise errors.InputError(
                         "performance baseline runs must share sample counts"
                     )
@@ -368,6 +516,7 @@ class Baseline:
             for observation in run.observations
         }
         if len(environments) != 1:
+            logger.debug("performance baseline runs must share one environment")
             raise errors.InputError(
                 "performance baseline runs must share one environment"
             )
@@ -427,10 +576,11 @@ class Baseline:
                 violations=tally,
             )
 
+        drift = Drift(self.runs, self.regression)
         regressions: dict[str, dict[str, float | None]] = {}
         violations: list[str] = []
         for operation in sorted(expected, key=lambda item: item.value):
-            regressions[operation.value], found = self.regress(
+            regressions[operation.value], found = drift.regress(
                 operation, current
             )
             violations.extend(found)
@@ -473,6 +623,10 @@ class Baseline:
                 details.append(f"missing={missing}")
             if extra:
                 details.append(f"extra={extra}")
+            logger.debug(
+                "performance comparison operations differ: %s",
+                ", ".join(details),
+            )
             raise errors.InputError(
                 "performance comparison operations differ: "
                 + ", ".join(details)
@@ -500,6 +654,10 @@ class Baseline:
             baseline_observation = self.runs[0].observation(operation)
             current_observation = current.observation(operation)
             if baseline_observation is None or current_observation is None:
+                logger.error(
+                    "validated sample-count observation disappeared: %s",
+                    operation.value,
+                )
                 raise errors.ScmleError(
                     "validated sample-count observation disappeared: "
                     f"{operation.value}"
@@ -512,279 +670,19 @@ class Baseline:
                 )
         return tuple(violations)
 
-    def regress(
-        self, operation: Operation, current: Run
-    ) -> tuple[dict[str, float | None], list[str]]:
-        """Compares one operation of a run with the baseline median.
-
-        Args:
-            operation: The operation to compare.
-            current: The run to judge.
-
-        Returns:
-            The relative regressions, with ``elapsed_seconds`` and
-            ``peak_memory_gb`` entries, and the violations of the operation.
-
-        Raises:
-            errors.ScmleError: If an observation that construction guarantees
-                is missing (an internal defect; not reachable for validated
-                runs).
-        """
-        current_observation = current.observation(operation)
-        if current_observation is None:
-            raise errors.ScmleError(
-                "validated performance observation disappeared: "
-                f"{operation.value}"
-            )
-        reference_observations = [
-            run.observation(operation) for run in self.runs
-        ]
-        if any(observation is None for observation in reference_observations):
-            raise errors.ScmleError(
-                f"validated baseline observation disappeared: {operation.value}"
-            )
-        reference_times = [
-            observation.elapsed
-            for observation in reference_observations
-            if observation is not None
-        ]
-        time_regression = rise(
-            statistics.median(reference_times),
-            current_observation.elapsed,
-        )
-        reference_memory = [
-            observation.memory
-            for observation in reference_observations
-            if observation is not None
-        ]
-        memory_regression, violations = weigh(
-            operation, reference_memory, current_observation.memory
-        )
-        regression = {
-            "elapsed_seconds": time_regression,
-            "peak_memory_gb": memory_regression,
-        }
-        if time_regression > self.regression:
-            violations.append(
-                f"{operation.value} time regression "
-                f"{time_regression:.2%} exceeds "
-                f"{self.regression:.2%}"
-            )
-        if (
-            memory_regression is not None
-            and memory_regression > self.regression
-        ):
-            violations.append(
-                f"{operation.value} memory regression "
-                f"{memory_regression:.2%} exceeds "
-                f"{self.regression:.2%}"
-            )
-        return regression, violations
-
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native baseline policy and reference evidence."""
         return {
             "regression": self.regression,
-            "runs": [run.to_dict() for run in self.runs],
-        }
-
-
-def rise(reference: float, current: float) -> float:
-    """Returns the non-negative relative increase from reference to current.
-
-    Args:
-        reference: The reference value.
-        current: The value compared with it.
-
-    Returns:
-        The increase as a share of the reference, or 0 if the value fell. A
-        zero reference gives 0 unless `current` is positive, which gives
-        infinity.
-    """
-    if reference == 0:
-        return 0.0 if current <= 0 else math.inf
-    return max((current - reference) / reference, 0.0)
-
-
-def weigh(
-    operation: Operation,
-    reference: list[float | None],
-    current: float | None,
-) -> tuple[float | None, list[str]]:
-    """Returns the peak-memory regression of one operation.
-
-    Memory is compared only when every reference run recorded it.
-
-    Args:
-        operation: The operation compared.
-        reference: Peak memory of each reference run, None where unrecorded.
-        current: Peak memory of the judged run, or None.
-
-    Returns:
-        The relative regression from the reference median, or None when it
-        is not compared, and the violations: a missing current observation
-        where every reference run recorded one.
-    """
-    if not all(value is not None for value in reference):
-        return None, []
-    if current is None:
-        return None, [f"missing peak memory observation: {operation.value}"]
-    recorded = [value for value in reference if value is not None]
-    return rise(statistics.median(recorded), current), []
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Budget:
-    """Explicit time and optional memory ceilings for lifecycle operations.
-
-    Version 2 of the stored budget writes `seconds` and `memory` (in
-    gigabytes); the fields keep their names.
-
-    Attributes:
-        migrations: Version steps of the stored budget.
-    """
-
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "max_seconds": "seconds",
-                "max_peak_memory_gb": "memory",
-            }
-        ),
-    )
-
-    seconds: Mapping[Operation, float]
-    memory: float | None = None
-
-    def __post_init__(self) -> None:
-        """Validates positive ceilings and normalizes operation names.
-
-        Raises:
-            ValueError: If an operation name is unknown, a time limit or the
-                memory limit is not positive and finite, or there are no time
-                limits.
-        """
-        normalized: dict[Operation, float] = {}
-        for operation, limit in self.seconds.items():
-            named: Any = operation  # keys may be raw values at runtime
-            resolved = (
-                named if isinstance(named, Operation) else Operation(named)
-            )
-            if not math.isfinite(limit) or limit <= 0:
-                raise errors.InputError(
-                    f"performance limit must be positive: {resolved.value}"
-                )
-            normalized[resolved] = float(limit)
-        if not normalized:
-            raise errors.InputError("max_seconds must not be empty")
-        if self.memory is not None and (
-            not math.isfinite(self.memory) or self.memory <= 0
-        ):
-            raise errors.InputError(
-                "max_peak_memory_gb must be positive when present"
-            )
-        object.__setattr__(self, "seconds", normalized)
-
-    def evaluate(self, observations: tuple[Observation, ...]) -> "Verdict":
-        """Evaluates observations without treating missing data as pass.
-
-        Args:
-            observations: The observations, at most one for each operation.
-
-        Returns:
-            The result: whether no violation was found, the observations as
-            given, and the violations. Only operations with a time limit are
-            checked (extra observations are ignored). Each is checked for a
-            missing observation, an exceeded time limit and, when
-            `memory` is set, an exceeded or missing peak memory.
-
-        Raises:
-            ValueError: If an operation is observed more than once.
-        """
-        by_operation: dict[Operation, Observation] = {}
-        violations: list[str] = []
-        for observation in observations:
-            if observation.operation in by_operation:
-                raise errors.InputError(
-                    "performance observations must be unique per operation"
-                )
-            by_operation[observation.operation] = observation
-        for operation, limit in sorted(
-            self.seconds.items(), key=lambda item: item[0].value
-        ):
-            measurement = by_operation.get(operation)
-            if measurement is None:
-                violations.append(
-                    f"missing performance observation: {operation.value}"
-                )
-                continue
-            if measurement.elapsed > limit:
-                violations.append(
-                    f"{operation.value} took "
-                    f"{measurement.elapsed:.6g}s "
-                    f"> {limit:.6g}s budget"
-                )
-            memory = measurement.memory
-            if self.memory is not None and memory is None:
-                violations.append(
-                    f"missing peak memory observation: {operation.value}"
-                )
-            elif (
-                self.memory is not None
-                and memory is not None
-                and memory > self.memory
-            ):
-                violations.append(
-                    f"{operation.value} used "
-                    f"{memory:.6g} GB "
-                    f"> {self.memory:.6g} GB budget"
-                )
-        return Verdict(
-            passed=not violations,
-            observations=observations,
-            violations=tuple(violations),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        """Returns JSON-native budget policy."""
-        return {
-            "seconds": {
-                operation.value: limit
-                for operation, limit in sorted(
-                    self.seconds.items(), key=lambda item: item[0].value
-                )
-            },
-            "memory": self.memory,
-        }
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Verdict:
-    """Budget decision with the observations that justify it."""
-
-    passed: bool
-    observations: tuple[Observation, ...]
-    violations: tuple[str, ...]
-
-    def to_dict(self) -> dict[str, Any]:
-        """Returns JSON-native performance decision evidence."""
-        return {
-            "passed": self.passed,
-            "observations": [
-                observation.to_dict() for observation in self.observations
-            ],
-            "violations": list(self.violations),
+            "runs": [run.encode() for run in self.runs],
         }
 
 
 __all__ = [
     "Baseline",
-    "Budget",
     "Comparison",
+    "Drift",
     "Observation",
     "Operation",
     "Run",
-    "Verdict",
-    "parse",
-    "rise",
 ]

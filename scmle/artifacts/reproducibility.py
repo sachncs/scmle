@@ -114,7 +114,7 @@ def migrate(trial: records.Layout) -> records.Layout:
         The record with the current keys (`identifier`, `model`, `score`,
         `deviation`, `folds`, ...); a trial carries no version key.
     """
-    layout = records.load("Trial", experiments.Trial.migrations, trial)
+    layout = records.History(experiments.Trial.migrations, "Trial").load(trial)
     layout.pop(records.KEY)
     return layout
 
@@ -157,11 +157,9 @@ def compare(
     if first["config"] != second["config"]:
         reasons.append("configurations differ")
     datasets = [
-        records.load(
-            provenance.Manifest.__name__,
-            provenance.Manifest.migrations,
-            record["dataset"],
-        )["digests"]["data"]
+        records.History(
+            provenance.Manifest.migrations, provenance.Manifest.__name__
+        ).load(record["dataset"])["digests"]["data"]
         for record in (first, second)
     ]
     if datasets[0] != datasets[1]:

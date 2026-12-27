@@ -81,7 +81,7 @@ class Choice(products.Kept):
             "selected": products.describe(self.selected),
             "front": products.describe(self.front),
             "ledger": products.describe(self.ledger),
-            "outcomes": [d.to_dict() for d in self.outcomes],
+            "outcomes": [d.encode() for d in self.outcomes],
             "skipped": products.describe(self.skipped),
         }
 
@@ -99,10 +99,10 @@ class Choice(products.Kept):
             return None
         return {
             "selected": (
-                None if self.selected is None else self.selected.to_dict()
+                None if self.selected is None else self.selected.encode()
             ),
             "front": products.describe(self.front),
-            "outcomes": [d.to_dict() for d in self.outcomes],
+            "outcomes": [d.encode() for d in self.outcomes],
             "skipped": self.skipped,
         }
 
@@ -124,7 +124,7 @@ class Choice(products.Kept):
         selected = record["selected"]
         front = record["front"]
         return cls(
-            None if selected is None else experiments.Trial.load(selected),
+            None if selected is None else experiments.Trial.decode(selected),
             {},
             None if front is None else [dict(row) for row in front],
             None,

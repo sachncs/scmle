@@ -3,16 +3,19 @@
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
-import datetime
 import enum
 import json
+import logging
 import math
 from typing import Any
 from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
+from scmle.contracts import qualification
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 
 class Indicator(enum.StrEnum):
@@ -28,50 +31,6 @@ class Indicator(enum.StrEnum):
     CALIBRATION = "calibration"
     FAIRNESS = "fairness"
     COVERAGE = "coverage"
-
-
-def require(value: str, field_name: str) -> str:
-    """Returns trimmed non-empty text for a contract field.
-
-    Args:
-        value: The text to check.
-        field_name: The field name, for the error message.
-
-    Returns:
-        `value` with surrounding whitespace removed.
-
-    Raises:
-        ValueError: If the trimmed text is empty.
-    """
-    result = value.strip()
-    if not result:
-        raise errors.InputError(f"{field_name} must not be empty")
-    return result
-
-
-def validate(value: str, field_name: str) -> str:
-    """Validates an aware ISO-8601 timestamp without changing its text.
-
-    Args:
-        value: The timestamp text.
-        field_name: The field name, for the error message.
-
-    Returns:
-        `value`, unchanged.
-
-    Raises:
-        ValueError: If the text is empty, not ISO-8601, or has no timezone.
-    """
-    require(value, field_name)
-    try:
-        parsed = datetime.datetime.fromisoformat(value)
-    except ValueError as error:
-        raise errors.InputError(f"{field_name} must be ISO-8601") from error
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise errors.InputError(
-            f"{field_name} must include timezone information"
-        )
-    return value
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -93,21 +52,23 @@ class Sample:
                 not a `Indicator` value, the value is not finite, or a label
                 key or value is blank.
         """
-        require(self.name, "metric.name")
-        require(self.unit, "metric.unit")
-        validate(self.timestamp, "metric.timestamp")
+        qualification.Field("metric.name").require(self.name)
+        qualification.Field("metric.unit").require(self.unit)
+        qualification.Field("metric.timestamp").instant(self.timestamp)
         kind: Any = self.kind  # may be a raw value at runtime
         if not isinstance(kind, Indicator):
             object.__setattr__(self, "kind", Indicator(kind))
         if not math.isfinite(self.value):
+            logger.debug("metric.value must be finite")
             raise errors.InputError("metric.value must be finite")
         if any(
             not key.strip() or not value.strip()
             for key, value in self.labels.items()
         ):
+            logger.debug("metric labels must not contain empty text")
             raise errors.InputError("metric labels must not contain empty text")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a deterministic JSON-compatible metric."""
         return {
             "name": self.name,
@@ -119,11 +80,11 @@ class Sample:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a metric from serialized evidence.
 
         Args:
-            record: A mapping as produced by `to_dict`; `labels` may be
+            record: A mapping as produced by `encode`; `labels` may be
                 absent.
 
         Returns:
@@ -154,7 +115,7 @@ class Inference:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "request_id": "request",
                 "run_id": "run",
@@ -192,30 +153,34 @@ class Inference:
                 no error category, a successful event has one, or a redacted
                 field name is empty.
         """
-        for field_name, value in (
+        for name, value in (
             ("request_id", self.request),
             ("run_id", self.run),
             ("model_fingerprint", self.model_fingerprint),
             ("outcome", self.outcome),
         ):
-            require(value, f"event.{field_name}")
-        validate(self.timestamp, "event.timestamp")
+            qualification.Field(f"event.{name}").require(value)
+        qualification.Field("event.timestamp").instant(self.timestamp)
         if not math.isfinite(self.latency) or self.latency < 0:
+            logger.debug("event.latency_ms must be finite and non-negative")
             raise errors.InputError(
                 "event.latency_ms must be finite and non-negative"
             )
         if self.outcome == "error" and not self.category:
+            logger.debug("error events require error_category")
             raise errors.InputError("error events require error_category")
         if self.outcome != "error" and self.category is not None:
+            logger.debug("successful events must not carry error_category")
             raise errors.InputError(
                 "successful events must not carry error_category"
             )
         if any(not field.strip() for field in self.fields):
+            logger.debug("redacted_fields must not contain empty values")
             raise errors.InputError(
                 "redacted_fields must not contain empty values"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns redacted, JSON-compatible event metadata."""
         return {
             "request": self.request,
@@ -269,16 +234,21 @@ class Requirements:
                 threshold is unnamed, not finite or negative.
         """
         if self.retention < 1:
+            logger.debug("retention_days must be at least 1")
             raise errors.InputError("retention_days must be at least 1")
         if not self.signals:
+            logger.debug("required_signals must not be empty")
             raise errors.InputError("required_signals must not be empty")
         if any(not isinstance(signal, Indicator) for signal in self.signals):
+            logger.debug("required_signals must contain Indicator values")
             raise errors.KindError(
                 "required_signals must contain Indicator values"
             )
         if len(self.signals) != len(set(self.signals)):
+            logger.debug("required_signals must be unique")
             raise errors.InputError("required_signals must be unique")
         if any(not field.strip() for field in self.fields):
+            logger.debug("redacted_fields must not contain empty values")
             raise errors.InputError(
                 "redacted_fields must not contain empty values"
             )
@@ -286,11 +256,14 @@ class Requirements:
             not name.strip() or not math.isfinite(value) or value < 0
             for name, value in self.thresholds.items()
         ):
+            logger.debug(
+                "alert thresholds must be named, finite, and non-negative"
+            )
             raise errors.InputError(
                 "alert thresholds must be named, finite, and non-negative"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns a deterministic policy record."""
         return {
             "retention": self.retention,
@@ -299,30 +272,27 @@ class Requirements:
             "thresholds": dict(sorted(self.thresholds.items())),
         }
 
+    def canonize(
+        self, metrics: Sequence[Sample], events: Sequence[Inference]
+    ) -> str:
+        """Returns deterministic redacted observability evidence.
 
-def canonize(
-    metrics: Sequence[Sample],
-    events: Sequence[Inference],
-    policy: Requirements,
-) -> str:
-    """Returns deterministic redacted observability evidence.
+        Args:
+            metrics: The metric samples.
+            events: The inference events.
 
-    Args:
-        metrics: The metric samples.
-        events: The inference events.
-        policy: The observability policy.
-
-    Returns:
-        The compact, key-sorted ASCII JSON of the policy, metrics and events.
-    """
-    payload = {
-        "policy": policy.to_dict(),
-        "metrics": [metric.to_dict() for metric in metrics],
-        "events": [event.to_dict() for event in events],
-    }
-    return json.dumps(
-        payload,
-        ensure_ascii=True,
-        separators=(",", ":"),
-        sort_keys=True,
-    )
+        Returns:
+            The compact, key-sorted ASCII JSON of the policy, metrics and
+            events.
+        """
+        payload = {
+            "policy": self.encode(),
+            "metrics": [metric.encode() for metric in metrics],
+            "events": [event.encode() for event in events],
+        }
+        return json.dumps(
+            payload,
+            ensure_ascii=True,
+            separators=(",", ":"),
+            sort_keys=True,
+        )

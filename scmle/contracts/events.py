@@ -9,12 +9,7 @@ import logging
 import pathlib
 from typing import Any
 
-LOGGER = logging.getLogger(__name__)
-
-
-def stamp() -> str:
-    """Returns the current UTC time as an ISO-8601 string."""
-    return datetime.datetime.now(datetime.UTC).isoformat()
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -31,6 +26,11 @@ class Event:
         timestamp: UTC creation time.
     """
 
+    @staticmethod
+    def stamp() -> str:
+        """Returns the current UTC time as an ISO-8601 string."""
+        return datetime.datetime.now(datetime.UTC).isoformat()
+
     run_id: str
     kind: str
     reason: str = ""
@@ -39,7 +39,7 @@ class Event:
     data: dict[str, Any] = dataclasses.field(default_factory=dict)
     timestamp: str = dataclasses.field(default_factory=stamp)
 
-    def to_json(self) -> str:
+    def encode(self) -> str:
         """Serializes the event as one canonical JSON line.
 
         Returns:
@@ -75,10 +75,10 @@ class Log:
             event: The event to record.
         """
         self.events.append(event)
-        LOGGER.info("[%s] %s: %s", event.run_id, event.kind, event.reason)
+        logger.info("[%s] %s: %s", event.run_id, event.kind, event.reason)
         if self.path is not None:
             with self.path.open("a", encoding="utf-8", newline="\n") as handle:
-                handle.write(event.to_json() + "\n")
+                handle.write(event.encode() + "\n")
         for listener in self.listeners:
             listener(event)
 

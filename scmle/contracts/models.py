@@ -9,12 +9,15 @@ import abc
 from collections.abc import Mapping
 import dataclasses
 import importlib.util
+import logging
 from typing import Any
 from typing import Protocol
 
 from scmle.contracts import data
 from scmle.contracts import search
 from scmle.contracts import tasks
+
+logger = logging.getLogger(__name__)
 
 
 class Estimator(Protocol):

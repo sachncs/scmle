@@ -1,9 +1,8 @@
 """Portable, reviewable evidence contracts for model explanations."""
 
-from collections.abc import Mapping
 import datetime
 import json
-import math
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Literal
@@ -12,74 +11,12 @@ from urllib.parse import urlparse
 import pydantic
 
 from scmle.contracts import errors
+from scmle.contracts import qualification
 from scmle.contracts import records
 
-PrivacyStatus = Literal["allowed", "redacted", "denied"]
+logger = logging.getLogger(__name__)
 
-
-def require(value: str, field_name: str) -> str:
-    """Returns non-empty text for a required contract field.
-
-    Args:
-        value: Candidate field value.
-        field_name: Name used in the validation error.
-
-    Returns:
-        The stripped text.
-
-    Raises:
-        ValueError: If the value is empty after stripping whitespace.
-    """
-    stripped = value.strip()
-    if not stripped:
-        raise errors.InputError(f"{field_name} must not be empty")
-    return stripped
-
-
-def sanitise(value: Any, field_name: str = "value") -> object:
-    """Validates and normalizes a value accepted by the evidence contract.
-
-    Only JSON-native values are accepted. In particular, non-finite floats,
-    non-string object keys, NumPy scalars, and arbitrary objects are rejected
-    instead of being silently stringified into evidence.
-
-    Args:
-        value: Candidate JSON value.
-        field_name: Path used in validation errors.
-
-    Returns:
-        A JSON-native value containing only dictionaries and lists.
-
-    Raises:
-        TypeError: If the value is not JSON-native.
-        ValueError: If a float is not finite.
-    """
-    if value is None or type(value) is bool or type(value) is int:
-        return value
-    if type(value) is float:
-        if not math.isfinite(value):
-            raise errors.InputError(f"{field_name} contains a non-finite float")
-        return value
-    if type(value) is str:
-        return value
-    if isinstance(value, (list, tuple)):
-        return [
-            sanitise(item, f"{field_name}[{index}]")
-            for index, item in enumerate(value)
-        ]
-    if isinstance(value, Mapping):
-        normalized: dict[str, object] = {}
-        for key, item in value.items():
-            if type(key) is not str:
-                raise errors.KindError(
-                    f"{field_name} has a non-string key: {key!r}"
-                )
-            normalized[key] = sanitise(item, f"{field_name}.{key}")
-        return normalized
-    raise errors.KindError(
-        f"{field_name} must contain only JSON-native values, got "
-        f"{type(value).__name__}"
-    )
+Privacy = Literal["allowed", "redacted", "denied"]
 
 
 class Contract(records.Schema):
@@ -111,7 +48,9 @@ class Snapshot(Contract):
             The text with surrounding whitespace removed; blank text is
             rejected.
         """
-        return require(value, f"dataset_snapshot.{info.field_name}")
+        return qualification.Field(
+            f"dataset_snapshot.{info.field_name}"
+        ).require(value)
 
 
 class Lineage(Contract):
@@ -131,7 +70,7 @@ class Lineage(Contract):
         Returns:
             The fingerprint with surrounding whitespace removed.
         """
-        return require(value, "feature_graph.fingerprint")
+        return qualification.Field("feature_graph.fingerprint").require(value)
 
 
 class Method(Contract):
@@ -151,7 +90,7 @@ class Method(Contract):
         Returns:
             The name with surrounding whitespace removed.
         """
-        return require(value, "method.name")
+        return qualification.Field("method.name").require(value)
 
     @pydantic.field_validator("parameters", mode="before")
     @classmethod
@@ -168,10 +107,12 @@ class Method(Contract):
             ValueError: If the parameters are not JSON-native or not an object.
         """
         try:
-            normalized = sanitise(value, "method.parameters")
+            normalized = qualification.Field("method.parameters").native(value)
         except (TypeError, ValueError) as error:
+            logger.debug("method.parameters are not JSON-native", exc_info=True)
             raise errors.InputError(str(error)) from error
         if not isinstance(normalized, dict):
+            logger.debug("method.parameters must be a JSON object")
             raise errors.InputError("method.parameters must be a JSON object")
         return normalized
 
@@ -191,7 +132,7 @@ class Clearance(Contract, records.Spelled):
         renames={"redacted_fields": "redacted"}
     )
 
-    decision: PrivacyStatus
+    decision: Privacy
     reason: str
     redacted: tuple[str, ...] = ()
 
@@ -206,7 +147,7 @@ class Clearance(Contract, records.Spelled):
         Returns:
             The reason with surrounding whitespace removed.
         """
-        return require(value, "privacy_decision.reason")
+        return qualification.Field("privacy_decision.reason").require(value)
 
     @pydantic.field_validator("redacted")
     @classmethod
@@ -220,7 +161,9 @@ class Clearance(Contract, records.Spelled):
             The names with surrounding whitespace removed.
         """
         return tuple(
-            require(field, "privacy_decision.redacted_fields")
+            qualification.Field("privacy_decision.redacted_fields").require(
+                field
+            )
             for field in value
         )
 
@@ -246,7 +189,9 @@ class Link(Contract):
         Returns:
             The text with surrounding whitespace removed.
         """
-        return require(value, f"evidence_link.{info.field_name}")
+        return qualification.Field(f"evidence_link.{info.field_name}").require(
+            value
+        )
 
     @pydantic.field_validator("uri")
     @classmethod
@@ -264,6 +209,7 @@ class Link(Contract):
         """
         scheme = urlparse(value).scheme.casefold()
         if scheme in {"data", "javascript", "vbscript"}:
+            logger.debug("unsupported evidence link scheme: %s", scheme)
             raise errors.InputError(
                 f"unsupported evidence link scheme: {scheme}"
             )
@@ -280,7 +226,11 @@ class Link(Contract):
         Returns:
             The digest with surrounding whitespace removed, or None.
         """
-        return None if value is None else require(value, "link.digest")
+        return (
+            None
+            if value is None
+            else qualification.Field("link.digest").require(value)
+        )
 
 
 RENAMES = {
@@ -335,9 +285,9 @@ class Evidence(Contract, records.Spelled, records.Record):
         migrations: Version steps of the stored evidence.
     """
 
-    spelling: ClassVar[records.Migration] = records.nest({}, groups=DIGESTS)
+    spelling: ClassVar[records.Migration] = records.Nested({}, groups=DIGESTS)
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames=RENAMES,
             parts={"clearance": Clearance.former},
             groups=DIGESTS,
@@ -377,7 +327,7 @@ class Evidence(Contract, records.Spelled, records.Record):
         Returns:
             The text with surrounding whitespace removed.
         """
-        return require(value, info.field_name)
+        return qualification.Field(info.field_name).require(value)
 
     @pydantic.field_validator(
         "output", "uncertainty", "stability", mode="before"
@@ -398,8 +348,11 @@ class Evidence(Contract, records.Spelled, records.Record):
                 `TypeError` or `ValueError` of the JSON validation.
         """
         try:
-            return sanitise(value, info.field_name)
+            return qualification.Field(info.field_name).native(value)
         except (TypeError, ValueError) as error:
+            logger.debug(
+                "%s is not JSON-native", info.field_name, exc_info=True
+            )
             raise errors.InputError(str(error)) from error
 
     @pydantic.field_validator("uncertainty", "stability")
@@ -418,6 +371,7 @@ class Evidence(Contract, records.Spelled, records.Record):
             ValueError: If the mapping is empty.
         """
         if not value:
+            logger.debug("%s must not be empty", info.field_name)
             raise errors.InputError(f"{info.field_name} must not be empty")
         return value
 
@@ -436,10 +390,13 @@ class Evidence(Contract, records.Spelled, records.Record):
             ValueError: If there is none, or an item is blank.
         """
         if not value:
+            logger.debug("limitations must contain at least one item")
             raise errors.InputError(
                 "limitations must contain at least one item"
             )
-        return tuple(require(item, "limitations") for item in value)
+        return tuple(
+            qualification.Field("limitations").require(item) for item in value
+        )
 
     @pydantic.field_validator("caveat")
     @classmethod
@@ -452,7 +409,7 @@ class Evidence(Contract, records.Spelled, records.Record):
         Returns:
             The warning with surrounding whitespace removed.
         """
-        return require(value, "causal_warning")
+        return qualification.Field("causal_warning").require(value)
 
     @pydantic.field_validator("links")
     @classmethod
@@ -469,6 +426,7 @@ class Evidence(Contract, records.Spelled, records.Record):
             ValueError: If there is no link.
         """
         if not value:
+            logger.debug("evidence_links must contain at least one item")
             raise errors.InputError(
                 "evidence_links must contain at least one item"
             )
@@ -476,7 +434,7 @@ class Evidence(Contract, records.Spelled, records.Record):
 
     @pydantic.field_validator("timestamp")
     @classmethod
-    def anchor(cls, value: datetime.datetime) -> datetime.datetime:
+    def instant(cls, value: datetime.datetime) -> datetime.datetime:
         """Requires an aware timestamp and stores it in UTC.
 
         Args:
@@ -489,6 +447,7 @@ class Evidence(Contract, records.Spelled, records.Record):
             ValueError: If the timestamp has no timezone.
         """
         if value.tzinfo is None or value.utcoffset() is None:
+            logger.debug("timestamp must include timezone information")
             raise errors.InputError(
                 "timestamp must include timezone information"
             )
@@ -497,11 +456,11 @@ class Evidence(Contract, records.Spelled, records.Record):
     def canonize(self) -> str:
         """Returns deterministic JSON safe to embed in an HTML document.
 
-        The JSON is the evidence at version 1 (`records.anchor`), so a digest
-        of it does not change when a stored key is renamed.
+        The JSON is the evidence at version 1 (`records.Record.anchor`), so a
+        digest of it does not change when a stored key is renamed.
         """
         payload = json.dumps(
-            records.anchor(self),
+            self.anchor(),
             allow_nan=False,
             ensure_ascii=True,
             separators=(",", ":"),

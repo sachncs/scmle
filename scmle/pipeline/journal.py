@@ -173,7 +173,7 @@ class Journal:
                 )
             self.trials.append(outcome)
             path = f"trials/{outcome.identifier}.json"
-            self.write(path, outcome.to_dict())
+            self.write(path, outcome.encode())
             self.emit(f"trial.{outcome.status}", outcome.model, (path,))
             if self.store is not None:
                 self.tracker.transcribe(self.store.run, outcome)

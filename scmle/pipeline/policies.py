@@ -125,7 +125,7 @@ def describe(gate: state.Progress, board: engine.Board) -> Review:
     """
     if gate is state.Progress.PLANNING:
         plan = products.require(board.get(planning.Blueprint).plan, "plan")
-        return Review(gate, plan.summary(), plan.to_dict())
+        return Review(gate, plan.summary(), plan.encode())
     selected = products.require(
         board.get(selecting.Choice).selected, "selected"
     )
@@ -133,5 +133,5 @@ def describe(gate: state.Progress, board: engine.Board) -> Review:
         gate,
         f"selected {selected.model}/{selected.strategy} "
         f"(cv {selected.score:.4f}); the test set is still locked",
-        selected.to_dict(),
+        selected.encode(),
     )

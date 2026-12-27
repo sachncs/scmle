@@ -3,6 +3,7 @@
 from collections.abc import Callable
 import dataclasses
 import inspect
+import logging
 from typing import Any
 from typing import cast
 
@@ -11,6 +12,8 @@ from sklearn import metrics
 
 from scmle.contracts import models
 from scmle.contracts import tasks
+
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -29,17 +32,17 @@ class Metric:
     maximize: bool
     tasks: frozenset[tasks.Task]
 
-    def naturalise(self, scorer_value: float) -> float:
+    def naturalise(self, value: float) -> float:
         """Converts a sign-adjusted scorer value to natural units.
 
         Args:
-            scorer_value: The value the scorer returned, negated for metrics
-                where lower is better.
+            value: The value the scorer returned, negated for metrics where
+                lower is better.
 
         Returns:
             The value in the metric's own units and direction.
         """
-        return scorer_value if self.maximize else -scorer_value
+        return value if self.maximize else -value
 
     def weightable(self) -> bool:
         """Returns whether the metric can be scored with `sample_weight`.

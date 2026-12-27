@@ -11,13 +11,17 @@ from collections.abc import Mapping
 import dataclasses
 import enum
 import json
+import logging
 import re
 from typing import ClassVar
 from typing import NoReturn
 
 from scmle.contracts import capabilities
 from scmle.contracts import errors
+from scmle.contracts import qualification
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 
 class Modality(enum.StrEnum):
@@ -57,13 +61,16 @@ class Bespoke:
                 ``acme/point-cloud``), or equals a built-in modality value.
         """
         if not isinstance(self.name, str):
+            logger.debug("extension modality name must be a string")
             raise errors.KindError("extension modality name must be a string")
         if not re.fullmatch(r"[a-z0-9][a-z0-9./-]*[a-z0-9]", self.name):
+            logger.debug("extension modality name is not lowercase namespaced")
             raise errors.InputError(
                 "extension modality name must use lowercase namespaced "
                 "characters such as 'acme/point-cloud'"
             )
         if self.name in {item.value for item in Modality}:
+            logger.debug("extension modality name conflicts with a built-in")
             raise errors.InputError(
                 "extension modality name conflicts with a built-in"
             )
@@ -73,51 +80,54 @@ class Bespoke:
         """The serialized identity used in evidence artifacts."""
         return f"extension:{self.name}"
 
+    @staticmethod
+    def serialise(modality: "Modality | Bespoke") -> str:
+        """Returns the stable serialized value for a modality identity.
+
+        Args:
+            modality: A built-in or extension modality.
+
+        Returns:
+            The built-in modality's value, or ``extension:`` followed by the
+            extension name.
+
+        Raises:
+            KindError: If `modality` is not a `Modality` or `Bespoke`.
+        """
+        if not isinstance(modality, (Modality, Bespoke)):
+            logger.debug("modality is not a Modality or Bespoke")
+            raise errors.KindError("modality must be Modality or Bespoke")
+        return modality.value
+
+    @classmethod
+    def restore(cls, value: str) -> "Modality | Bespoke":
+        """Restores a built-in or extension modality from evidence text.
+
+        Args:
+            value: The serialized value, as returned by `serialise`.
+
+        Returns:
+            The matching built-in or extension modality.
+
+        Raises:
+            InputError: If the value is not a non-empty string, is neither a
+                built-in value nor prefixed with ``extension:``, or the text
+                after the prefix is not a valid `Bespoke` name.
+        """
+        candidate: object = value  # callers may pass a non-string
+        if not isinstance(candidate, str) or not candidate.strip():
+            logger.debug("modality value is not a non-empty string")
+            raise errors.InputError("modality value must be a non-empty string")
+        if value in {member.value for member in Modality}:
+            return Modality(value)
+        prefix = "extension:"
+        if not value.startswith(prefix):
+            logger.debug("unknown modality value")
+            raise errors.InputError(f"unknown modality value: {value}")
+        return cls(value.removeprefix(prefix))
+
 
 ModalityIdentity = Modality | Bespoke
-
-
-def serialise(modality: ModalityIdentity) -> str:
-    """Returns the stable serialized value for a modality identity.
-
-    Args:
-        modality: A built-in or extension modality.
-
-    Returns:
-        The built-in modality's value, or ``extension:`` followed by the
-        extension name.
-
-    Raises:
-        TypeError: If `modality` is not a `Modality` or `Bespoke`.
-    """
-    if not isinstance(modality, (Modality, Bespoke)):
-        raise errors.KindError("modality must be Modality or Bespoke")
-    return modality.value
-
-
-def restore(value: str) -> ModalityIdentity:
-    """Restores a built-in or extension modality from evidence text.
-
-    Args:
-        value: The serialized value, as returned by `serialise`.
-
-    Returns:
-        The matching built-in or extension modality.
-
-    Raises:
-        ValueError: If the value is not a non-empty string, is neither a
-            built-in value nor prefixed with ``extension:``, or the text
-            after the prefix is not a valid `Bespoke` name.
-    """
-    candidate: object = value  # callers may pass a non-string
-    if not isinstance(candidate, str) or not candidate.strip():
-        raise errors.InputError("modality value must be a non-empty string")
-    if value in {member.value for member in Modality}:
-        return Modality(value)
-    prefix = "extension:"
-    if not value.startswith(prefix):
-        raise errors.InputError(f"unknown modality value: {value}")
-    return Bespoke(value.removeprefix(prefix))
 
 
 class Phase(enum.StrEnum):
@@ -188,9 +198,11 @@ class Proof:
                 is blank.
         """
         if not isinstance(self.stage, Phase):
+            logger.debug("stage must be Phase")
             raise errors.KindError("stage must be Phase")
         object.__setattr__(self, "links", tuple(self.links))
         if not isinstance(self.evidence, Mapping):
+            logger.debug("evidence must be a mapping")
             raise errors.KindError("evidence must be a mapping")
         try:
             normalized = json.loads(
@@ -201,26 +213,22 @@ class Proof:
                 )
             )
         except (TypeError, ValueError) as error:
+            logger.debug("evidence must be JSON-native", exc_info=True)
             raise errors.InputError("evidence must be JSON-native") from error
         if not isinstance(normalized, dict):
+            logger.debug("evidence must serialize to an object")
             raise errors.InputError("evidence must serialize to an object")
         object.__setattr__(self, "evidence", normalized)
         object.__setattr__(self, "notes", tuple(self.notes))
-        for field_name, values in (
-            ("evidence_links", self.links),
-            ("notes", self.notes),
-        ):
-            if any(not value.strip() for value in values):
-                raise errors.InputError(
-                    f"{field_name} must not contain empty values"
-                )
+        qualification.Field("evidence_links").blanks(self.links)
+        qualification.Field("notes").blanks(self.notes)
 
     @property
     def evidenced(self) -> bool:
         """Whether at least one supporting reference is present."""
         return bool(self.links)
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns a stable JSON-compatible stage record."""
         return {
             "stage": self.stage.value,
@@ -228,24 +236,6 @@ class Proof:
             "evidence": dict(self.evidence),
             "notes": list(self.notes),
         }
-
-
-def blanks(
-    fields: tuple[tuple[str, tuple[str, ...]], ...],
-) -> None:
-    """Checks that none of the named text collections holds a blank value.
-
-    Args:
-        fields: Pairs of a field name and its values.
-
-    Raises:
-        ValueError: If any value is blank.
-    """
-    for field_name, values in fields:
-        if any(not value.strip() for value in values):
-            raise errors.InputError(
-                f"{field_name} must not contain empty values"
-            )
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -267,7 +257,7 @@ class Declaration:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "stage_evidence": "evidence",
                 "required_extras": "extras",
@@ -304,30 +294,32 @@ class Declaration:
                 stage.
         """
         if not isinstance(self.modality, (Modality, Bespoke)):
+            logger.debug("modality must be Modality or Bespoke")
             raise errors.KindError("modality must be Modality or Bespoke")
         if not isinstance(self.status, Status):
+            logger.debug("status must be Status")
             raise errors.KindError("status must be Status")
         if not isinstance(self.resources, capabilities.Resources):
+            logger.debug("resources must be capabilities.Resources")
             raise errors.KindError("resources must be capabilities.Resources")
         object.__setattr__(self, "evidence", tuple(self.evidence))
         object.__setattr__(self, "extras", tuple(self.extras))
         object.__setattr__(self, "modes", tuple(self.modes))
         object.__setattr__(self, "limitations", tuple(self.limitations))
         if any(not isinstance(record, Proof) for record in self.evidence):
+            logger.debug("stage_evidence must contain Proof records")
             raise errors.KindError("stage_evidence must contain Proof records")
         stages = [record.stage for record in self.evidence]
         if len(stages) != len(set(stages)):
+            logger.debug("stage_evidence must not contain duplicate stages")
             raise errors.InputError(
                 "stage_evidence must not contain duplicate stages"
             )
-        blanks(
-            (
-                ("required_extras", self.extras),
-                ("failure_modes", self.modes),
-                ("limitations", self.limitations),
-            )
-        )
+        qualification.Field("required_extras").blanks(self.extras)
+        qualification.Field("failure_modes").blanks(self.modes)
+        qualification.Field("limitations").blanks(self.limitations)
         if not self.modes:
+            logger.debug("failure_modes must declare at least one value")
             raise errors.InputError(
                 "failure_modes must declare at least one value"
             )
@@ -335,11 +327,16 @@ class Declaration:
             isinstance(self.modality, Bespoke)
             and self.status is not Status.EXTENSION_ONLY
         ):
+            logger.debug("extension modalities must use extension-only status")
             raise errors.InputError(
                 "extension modalities must use extension-only status"
             )
         if self.status is Status.SUPPORTED and self.stages:
             missing = ", ".join(stage.value for stage in self.stages)
+            logger.debug(
+                "supported modalities require evidenced lifecycle stages: %s",
+                missing,
+            )
             raise errors.InputError(
                 "supported modalities require evidenced lifecycle stages: "
                 f"{missing}"
@@ -360,19 +357,19 @@ class Declaration:
         """Whether every required lifecycle stage has evidence."""
         return not self.stages
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns a stable JSON-compatible declaration."""
-        stage_records = {record.stage: record for record in self.evidence}
+        staged = {record.stage: record for record in self.evidence}
         return {
-            "modality": serialise(self.modality),
+            "modality": self.modality.value,
             "status": self.status.value,
             "evidence": [
-                stage_records[stage].to_dict()
+                staged[stage].encode()
                 for stage in REQUIRED_LIFECYCLE_STAGES
-                if stage in stage_records
+                if stage in staged
             ],
             "extras": list(self.extras),
-            "resources": self.resources.to_dict(),
+            "resources": self.resources.encode(),
             "failures": list(self.modes),
             "limitations": list(self.limitations),
             "complete": self.complete,
@@ -419,11 +416,14 @@ class Registry:
             errors.ConfigError: If the modality is already registered.
         """
         if not isinstance(declaration, Declaration):
+            logger.debug("declaration must be Declaration")
             raise errors.KindError("declaration must be Declaration")
         if declaration.modality in self.records:
+            logger.debug(
+                "modality already registered: %s", declaration.modality.value
+            )
             raise errors.ConfigError(
-                "modality already registered: "
-                f"{serialise(declaration.modality)}"
+                f"modality already registered: {declaration.modality.value}"
             )
         self.records[declaration.modality] = declaration
 
@@ -440,13 +440,14 @@ class Registry:
             TypeError: If `modality` is not a `Modality` or `Bespoke`.
         """
         if not isinstance(modality, (Modality, Bespoke)):
+            logger.debug("modality must be Modality or Bespoke")
             raise errors.KindError("modality must be Modality or Bespoke")
         return self.records.get(modality)
 
     def require(
         self,
         modality: ModalityIdentity,
-        allowed_statuses: Collection[Status] | None = None,
+        statuses: Collection[Status] | None = None,
     ) -> Declaration:
         """Requires complete, status-eligible modality support.
 
@@ -458,17 +459,17 @@ class Registry:
 
         Args:
             modality: Modality to resolve.
-            allowed_statuses: Explicit statuses accepted by the caller. By
-                default only ``supported`` is accepted.
+            statuses: Explicit statuses accepted by the caller. By default
+                only ``supported`` is accepted.
 
         Returns:
             The registered complete declaration.
         """
         declaration = self.find(modality)
-        statuses = (
+        accepted = (
             frozenset({Status.SUPPORTED})
-            if allowed_statuses is None
-            else frozenset(allowed_statuses)
+            if statuses is None
+            else frozenset(statuses)
         )
         if declaration is None:
             self.refuse(modality, "no declaration exists")
@@ -479,11 +480,11 @@ class Registry:
                 "declaration is incomplete",
                 {"missing_stages": missing},
             )
-        if declaration.status not in statuses:
+        if declaration.status not in accepted:
             self.refuse(
                 modality,
                 f"registered as {declaration.status.value}; accepted statuses "
-                f"are {sorted(status.value for status in statuses)}",
+                f"are {sorted(status.value for status in accepted)}",
             )
         return declaration
 
@@ -494,18 +495,18 @@ class Registry:
             for modality in sorted(self.records, key=lambda item: item.value)
         )
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns a deterministic registry representation."""
         return {
             "declarations": [
-                declaration.to_dict() for declaration in self.catalog()
+                declaration.encode() for declaration in self.catalog()
             ]
         }
 
-    def to_json(self) -> str:
+    def canonize(self) -> str:
         """Returns deterministic JSON suitable for evidence artifacts."""
         return json.dumps(
-            self.to_dict(),
+            self.encode(),
             ensure_ascii=False,
             separators=(",", ":"),
             sort_keys=True,
@@ -532,15 +533,20 @@ class Registry:
         diagnostic: dict[str, object] = {
             "status": "unsupported",
             "reason": reason,
-            "modality": serialise(modality),
+            "modality": Bespoke.serialise(modality),
             "registered_modalities": [
-                serialise(item.modality) for item in self.catalog()
+                item.modality.value for item in self.catalog()
             ],
         }
         if details:
             diagnostic.update(details)
+        logger.debug(
+            "unsupported modality before execution: %s; modality=%s",
+            reason,
+            modality.value,
+        )
         raise UnsupportedError(
             f"unsupported modality before execution: {reason}; "
-            f"modality={serialise(modality)}",
+            f"modality={modality.value}",
             diagnostic,
         )
