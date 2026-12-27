@@ -4,13 +4,15 @@ from collections.abc import Iterable
 from collections.abc import Mapping
 import dataclasses
 import enum
+import logging
 import math
 from numbers import Real
 from typing import Any
 from typing import ClassVar
 
 from scmle.contracts import errors
-from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 
 class Kind(enum.StrEnum):
@@ -33,50 +35,7 @@ class Readiness(enum.StrEnum):
     BLOCKED = "blocked"
 
 
-def parse(value: Any) -> float | None:
-    """Reads a finite real number.
-
-    Args:
-        value: Any value.
-
-    Returns:
-        `value` as a float when it is a real number that is neither a bool
-        nor infinite nor NaN, otherwise None.
-    """
-    if isinstance(value, bool) or not isinstance(value, Real):
-        return None
-    numeric = float(value)
-    return numeric if math.isfinite(numeric) else None
-
-
-def quantify(field_name: str, value: Any) -> float | str | None:
-    """Validates an observed or expected value of a finding.
-
-    Args:
-        field_name: Name of the field, used in error messages.
-        value: The candidate value.
-
-    Returns:
-        A real number as a float, text or None unchanged.
-
-    Raises:
-        TypeError: If `value` is a bool, or is neither a number, text nor
-            None.
-        ValueError: If `value` is a number that is not finite.
-    """
-    if isinstance(value, bool):
-        raise errors.KindError(f"{field_name} must not be bool")
-    if isinstance(value, Real):
-        numeric = float(value)
-        if not math.isfinite(numeric):
-            raise errors.InputError(f"{field_name} must be finite")
-        return numeric
-    if value is not None and not isinstance(value, str):
-        raise errors.KindError(f"{field_name} must be numeric, text, or None")
-    return value
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Finding:
     """One immutable pass or fail finding from release evaluation.
 
@@ -137,12 +96,75 @@ class Finding:
             raise errors.InputError("evidence must contain non-empty strings")
         if len(self.evidence) != len(set(self.evidence)):
             raise errors.InputError("evidence must not contain duplicates")
-        for field_name in ("observed", "expected"):
+        for field in ("observed", "expected"):
             object.__setattr__(
-                self,
-                field_name,
-                quantify(field_name, getattr(self, field_name)),
+                self, field, self.quantify(field, getattr(self, field))
             )
+
+    @classmethod
+    def unreadable(cls, name: str, reason: str) -> "Finding":
+        """Builds the blocking finding for an input the evaluator cannot read.
+
+        Args:
+            name: The input's name.
+            reason: Why the input is unsupported.
+
+        Returns:
+            A failed, blocking input finding.
+        """
+        return cls(
+            kind=Kind.INPUT,
+            name=name,
+            passed=False,
+            blocking=True,
+            reason=reason,
+        )
+
+    @staticmethod
+    def parse(value: Any) -> float | None:
+        """Reads a finite real number.
+
+        Args:
+            value: Any value.
+
+        Returns:
+            `value` as a float when it is a real number that is neither a
+            bool nor infinite nor NaN, otherwise None.
+        """
+        if isinstance(value, bool) or not isinstance(value, Real):
+            return None
+        numeric = float(value)
+        return numeric if math.isfinite(numeric) else None
+
+    @staticmethod
+    def quantify(field: str, value: Any) -> float | str | None:
+        """Validates an observed or expected value of a finding.
+
+        Args:
+            field: Name of the field, used in error messages.
+            value: The candidate value.
+
+        Returns:
+            A real number as a float, text or None unchanged.
+
+        Raises:
+            TypeError: If `value` is a bool, or is neither a number, text
+                nor None.
+            ValueError: If `value` is a number that is not finite.
+        """
+        if isinstance(value, bool):
+            logger.debug("refused finding %s: a bool", field)
+            raise errors.KindError(f"{field} must not be bool")
+        if isinstance(value, Real):
+            numeric = float(value)
+            if not math.isfinite(numeric):
+                logger.debug("refused finding %s: not finite", field)
+                raise errors.InputError(f"{field} must be finite")
+            return numeric
+        if value is not None and not isinstance(value, str):
+            logger.debug("refused finding %s: unsupported type", field)
+            raise errors.KindError(f"{field} must be numeric, text, or None")
+        return value
 
     def encode(self) -> dict[str, Any]:
         """Returns a deterministic JSON-compatible finding.
@@ -166,7 +188,7 @@ class Finding:
         return record
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Tally:
     """Validated aggregate counts for a set of release findings.
 
@@ -176,13 +198,10 @@ class Tally:
         failed: Number of failed findings.
         blocking: Number of findings that are blocking gates.
         failures: Number of failed blocking findings.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `failures` as `blockers`.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"blocking_failures": "blockers"}),
-    )
+    current: ClassVar[int] = 2
 
     total: int
     passed: int
@@ -206,13 +225,7 @@ class Tally:
             "blocking": self.blocking,
             "blocking_failures": self.failures,
         }
-        for name, value in values.items():
-            if isinstance(value, bool) or not isinstance(value, int):
-                raise errors.KindError(f"{name} must be a non-negative integer")
-            if value < 0:
-                raise errors.InputError(
-                    f"{name} must be a non-negative integer"
-                )
+        self.check(values)
         if self.total != self.passed + self.failed:
             raise errors.InputError("total must equal passed plus failed")
         if self.blocking > self.total:
@@ -231,54 +244,31 @@ class Tally:
             A mapping from each count's name to its value, in the current
             layout.
         """
-        return records.History(self.migrations).upgrade(
-            {
-                "total": self.total,
-                "passed": self.passed,
-                "failed": self.failed,
-                "blocking": self.blocking,
-                "blocking_failures": self.failures,
-            },
-            records.ORIGIN,
-        )
+        return {
+            "total": self.total,
+            "passed": self.passed,
+            "failed": self.failed,
+            "blocking": self.blocking,
+            "blockers": self.failures,
+        }
 
+    @staticmethod
+    def check(values: Mapping[str, Any]) -> None:
+        """Checks that every named count is a non-negative integer.
 
-def tallies(values: Mapping[str, Any]) -> None:
-    """Checks that every named count is a non-negative integer.
+        Args:
+            values: The counts, keyed by field name.
 
-    Args:
-        values: The counts, keyed by field name.
-
-    Raises:
-        TypeError: If a count is a bool or not an integer.
-        ValueError: If a count is negative.
-    """
-    for name, value in values.items():
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise errors.KindError(f"{name} must be a non-negative integer")
-        if value < 0:
-            raise errors.InputError(f"{name} must be a non-negative integer")
-
-
-def exhaustive(counts_by_kind: Any) -> None:
-    """Checks that the counts cover every finding kind and only those.
-
-    Args:
-        counts_by_kind: The candidate mapping from kind value to counts.
-
-    Raises:
-        TypeError: If it is not a mapping of strings to `Tally`.
-        ValueError: If its keys are not exactly the finding kinds.
-    """
-    if not isinstance(counts_by_kind, Mapping):
-        raise errors.KindError("counts_by_kind must be a mapping")
-    expected_kinds = {kind.value for kind in Kind}
-    if set(counts_by_kind) != expected_kinds:
-        raise errors.InputError(
-            "counts_by_kind must contain every finding kind"
-        )
-    if not all(
-        isinstance(kind, str) and isinstance(counts, Tally)
-        for kind, counts in counts_by_kind.items()
-    ):
-        raise errors.KindError("counts_by_kind must map strings to Tally")
+        Raises:
+            TypeError: If a count is a bool or not an integer.
+            ValueError: If a count is negative.
+        """
+        for name, value in values.items():
+            if isinstance(value, bool) or not isinstance(value, int):
+                logger.debug("refused count %s: not an integer", name)
+                raise errors.KindError(f"{name} must be a non-negative integer")
+            if value < 0:
+                logger.debug("refused count %s: negative", name)
+                raise errors.InputError(
+                    f"{name} must be a non-negative integer"
+                )

@@ -2,17 +2,20 @@
 
 import dataclasses
 import json
+import types
 
 import numpy
 import pandas
 
 from scmle.contracts import evaluation
 from scmle.contracts import evidence
-from scmle.contracts import records
 from scmle.contracts import tasks
 from scmle.evaluation import envelope
 from scmle.evaluation import forecasting
 from scmle.evaluation import release
+from scmle.evaluation.release import assessment
+from scmle.evaluation.release import finding
+from scmle.evaluation.release import guard
 from scmle.evaluation.release import verdict
 from scmle.models.forecast import families
 from scmle.models.forecast import panel
@@ -105,7 +108,10 @@ class Fixtures:
     @classmethod
     def index(cls, policy, decision=evidence.Disposition.ACCEPTED):
         return evidence.Index(
-            [cls.record(r, decision) for r in release.citations(policy)]
+            [
+                cls.record(r, decision)
+                for r in assessment.Assessment(policy=policy).citations()
+            ]
         )
 
 
@@ -131,11 +137,13 @@ class TestAssess:
             }
         }
         cases = {
-            "pass": release.assess(policy, {"roc_auc": 0.81}, GOOD, {}, index),
-            "metric": release.assess(
+            "pass": verdict.Verdict.assess(
+                policy, {"roc_auc": 0.81}, GOOD, {}, index
+            ),
+            "metric": verdict.Verdict.assess(
                 policy, {"roc_auc": 0.7}, GOOD, {}, evidence.Index()
             ),
-            "warn": release.assess(
+            "warn": verdict.Verdict.assess(
                 warn,
                 {"roc_auc": 0.81},
                 {
@@ -145,20 +153,20 @@ class TestAssess:
                 {},
                 Fixtures.index(warn),
             ),
-            "fair": release.assess(
+            "fair": verdict.Verdict.assess(
                 fair, {"roc_auc": 0.81}, GOOD, fairness, Fixtures.index(fair)
             ),
-            "pending": release.assess(
+            "pending": verdict.Verdict.assess(
                 policy,
                 {"roc_auc": 0.81},
                 {"metric_uncertainty": []},
                 {},
                 Fixtures.index(policy, evidence.Disposition.REQUIRED),
             ),
-            "noindex": release.assess(
+            "noindex": verdict.Verdict.assess(
                 policy, {"roc_auc": 0.81}, GOOD, {}, None
             ),
-            "nopolicy": release.assess("x", {}, {}, {}, None),
+            "nopolicy": verdict.Verdict.assess("x", {}, {}, {}, None),
         }
         found = {
             name: {
@@ -178,44 +186,63 @@ class TestAssess:
         golden.check(
             "releaseparts",
             {
-                "citations": release.citations(policy),
+                "citations": assessment.Assessment(policy=policy).citations(),
                 "disparities": [
-                    release.disparities(
+                    assessment.Fairness.disparities(
                         {"columns": {"g": {"m": 0.2}, "h": {"m": 0.1}}}, "m"
                     ),
-                    release.disparities({"m": 0.3}, "m"),
-                    release.disparities([], "m"),
+                    assessment.Fairness.disparities({"m": 0.3}, "m"),
+                    assessment.Fairness.disparities([], "m"),
                 ],
                 "grade": [
-                    release.grade({"x": 0.5}, "x"),
-                    release.grade({"x": "bad"}, "x"),
-                    release.grade(None, "x"),
+                    assessment.Diagnostics.grade({"x": 0.5}, "x"),
+                    assessment.Diagnostics.grade({"x": "bad"}, "x"),
+                    assessment.Diagnostics.grade(None, "x"),
                 ],
-                "unreadable": release.unreadable("thing", "why"),
+                "unreadable": finding.Finding.unreadable("thing", "why"),
                 "judge": [
-                    release.judge(hurdle, {"roc_auc"}, {"roc_auc": 0.8}),
-                    release.judge(hurdle, {"roc_auc"}, {"roc_auc": 0.6}),
-                    release.judge(hurdle, set(), {"roc_auc": 0.8}),
-                    release.judge(hurdle, {"roc_auc"}, {}),
+                    assessment.Assessment(
+                        policy=policy, metrics={"roc_auc": 0.8}
+                    ).judge(hurdle),
+                    assessment.Assessment(
+                        policy=policy, metrics={"roc_auc": 0.6}
+                    ).judge(hurdle),
+                    assessment.Assessment(
+                        policy=types.SimpleNamespace(metrics=()),
+                        metrics={"roc_auc": 0.8},
+                    ).judge(hurdle),
+                    assessment.Assessment(policy=policy, metrics={}).judge(
+                        hurdle
+                    ),
                 ],
                 "ruling": [
-                    release.ruling({"estimate": 1.0}),
-                    release.ruling({"error": "x"}),
-                    release.ruling({"available": False}),
+                    assessment.Diagnostics.ruling({"estimate": 1.0}),
+                    assessment.Diagnostics.ruling({"error": "x"}),
+                    assessment.Diagnostics.ruling({"available": False}),
                 ],
                 "adjudge": [
-                    release.adjudge(gate, GOOD)
+                    assessment.Diagnostics(reports=GOOD).adjudge(gate)
                     for gate in policy.release.diagnostics
                 ],
-                "explain": release.explain(policy, GOOD),
+                "explain": assessment.Diagnostics(reports=GOOD).explain(
+                    policy.explanations
+                ),
                 "audit": [
-                    release.audit(gate, {"fairness": {"m": 0.0}})
+                    assessment.Fairness(reports={"fairness": {"m": 0.0}}).audit(
+                        gate
+                    )
                     for gate in policy.release.fairness
                 ],
                 "referenced": [
-                    release.referenced("release.manifest", index),
-                    release.referenced("absent", index),
-                    release.referenced("release.manifest", None),
+                    assessment.Assessment(
+                        policy=policy, index=index
+                    ).referenced("release.manifest"),
+                    assessment.Assessment(
+                        policy=policy, index=index
+                    ).referenced("absent"),
+                    assessment.Assessment(policy=policy, index=None).referenced(
+                        "release.manifest"
+                    ),
                 ],
                 "attest": release.attest(policy, index)
                 if hasattr(release, "attest")
@@ -226,7 +253,9 @@ class TestAssess:
     def test_guards(self, golden):
         policy = Fixtures.policy()
         index = Fixtures.index(policy)
-        outcome = release.assess(policy, {"roc_auc": 0.81}, GOOD, {}, index)
+        outcome = verdict.Verdict.assess(
+            policy, {"roc_auc": 0.81}, GOOD, {}, index
+        )
         signed = Fixtures.index(policy)
         signed.sign("evidence-key")
         signature = {"signature": {"algorithm": "hmac-sha256", "value": "v"}}
@@ -234,76 +263,79 @@ class TestAssess:
             "releaseguards",
             {
                 "faults": [
-                    release.faults(
-                        outcome,
-                        {
+                    guard.Faults(
+                        plan={
                             "execution_status": "passed",
                             "release_blocked": False,
-                        },
-                    )
+                        }
+                    ).check(outcome)
                     == outcome,
-                    release.faults(outcome, {"execution_status": "running"}),
-                    release.faults(outcome, None),
+                    guard.Faults(plan={"execution_status": "running"}).check(
+                        outcome
+                    ),
+                    guard.Faults(plan=None).check(outcome),
                 ],
                 "certify": [
-                    release.certify(outcome, signature, True) == outcome,
-                    release.certify(outcome, signature, False),
-                    release.certify(outcome, {}, True),
+                    guard.Attestation(record=signature, verified=True).check(
+                        outcome
+                    )
+                    == outcome,
+                    guard.Attestation(record=signature, verified=False).check(
+                        outcome
+                    ),
+                    guard.Attestation(record={}, verified=True).check(outcome),
                 ],
                 "countersign": [
-                    release.countersign(outcome, signed, True) == outcome,
-                    release.countersign(outcome, index, False),
-                    release.countersign(outcome, None, True),
+                    guard.Countersignature(index=signed, verified=True).check(
+                        outcome
+                    )
+                    == outcome,
+                    guard.Countersignature(index=index, verified=False).check(
+                        outcome
+                    ),
+                    guard.Countersignature(index=None, verified=True).check(
+                        outcome
+                    ),
                 ],
-                "wrongtype": golden.attempt(release.faults, "x", None),
+                "wrongtype": golden.attempt(guard.Faults(plan=None).check, "x"),
             },
         )
 
     def test_findings(self, golden):
-        item = release.Finding(
-            release.Kind.METRIC,
-            "roc_auc",
+        item = finding.Finding(
+            kind=finding.Kind.METRIC,
+            name="roc_auc",
             passed=False,
             blocking=True,
             reason="too low",
             observed=0.6,
             expected=">= 0.75",
         )
-        step = verdict.recount(records.Migration(renames={"a": "b"}))
         golden.check(
             "releasefindings",
             {
                 "finding": item,
                 "parse": [
-                    golden.attempt(release.parse, v)
+                    golden.attempt(finding.Finding.parse, v)
                     for v in (1, 0.5, "0.25", "x", None, True, float("nan"))
                 ],
                 "quantify": [
-                    golden.attempt(release.quantify, "f", v)
+                    golden.attempt(finding.Finding.quantify, "f", v)
                     for v in (0.5, "text", None, [1], True, float("inf"))
                 ],
-                "kinds": [k.value for k in release.Kind],
-                "readiness": [r.value for r in release.Readiness],
-                "tallies": golden.attempt(release.tallies, {"x": 1}),
-                "exhaustive": golden.attempt(release.exhaustive, {}),
-                "recount": [
-                    step.upgrade({"x": {"a": 1}, "y": {"a": 2, "c": 3}}),
-                    step.downgrade({"x": {"b": 1}}),
-                ],
+                "kinds": [k.value for k in finding.Kind],
+                "readiness": [r.value for r in finding.Readiness],
+                "tallies": golden.attempt(finding.Tally.check, {"x": 1}),
+                "exhaustive": golden.attempt(verdict.Scorecard.exhaustive, {}),
             },
         )
 
 
 class TestEnvelope:
     def test_functions(self, golden, tmp_path):
-        groups = {"gap": {"gap_before": "before", "gap_after": "after"}}
-        flat = {"gap_before": 1.0, "gap_after": 0.5, "other": 3}
-        folded = envelope.fold(dict(flat), groups)
         golden.check(
             "envelope",
             {
-                "fold": folded,
-                "unfold": envelope.unfold(dict(folded), groups),
                 "canon": "hash:" + envelope.canon({"b": 1, "a": [1, 2]}),
                 "counts": envelope.Counts(received=10, used=8, dropped=2),
                 "badcounts": golden.attempt(
@@ -464,7 +496,9 @@ class TestForecasting:
 class TestScorecard:
     def test_scorecard(self, golden):
         policy = Fixtures.policy()
-        outcome = release.assess(policy, {"roc_auc": 0.7}, GOOD, {}, None)
+        outcome = verdict.Verdict.assess(
+            policy, {"roc_auc": 0.7}, GOOD, {}, None
+        )
         replaced = dataclasses.replace(outcome, reasons=outcome.reasons)
         golden.check(
             "releasescorecard",

@@ -8,7 +8,13 @@ import pytest
 from scmle.contracts import evaluation
 from scmle.contracts import evidence
 from scmle.contracts import tasks
-from scmle.evaluation import release
+from scmle.evaluation.release import assessment
+from scmle.evaluation.release import guard
+from scmle.evaluation.release.finding import Kind
+from scmle.evaluation.release.finding import Readiness
+from scmle.evaluation.release.finding import Tally
+from scmle.evaluation.release.verdict import Scorecard
+from scmle.evaluation.release.verdict import Verdict
 
 
 def make_record(
@@ -113,7 +119,7 @@ def make_index(
     return evidence.Index(
         [
             make_record(reference, result, decision)
-            for reference in release.citations(policy)
+            for reference in assessment.Assessment(policy=policy).citations()
         ]
     )
 
@@ -121,14 +127,14 @@ def make_index(
 def test_release_evaluation_passes_and_serializes_deterministically():
     """A complete set of accepted evidence produces a stable pass."""
     policy = make_policy()
-    first = release.assess(
+    first = Verdict.assess(
         policy,
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
         {},
         make_index(policy),
     )
-    second = release.assess(
+    second = Verdict.assess(
         policy,
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
@@ -150,7 +156,7 @@ def test_release_evidence_gate_requires_a_verified_signature():
     Also enforces website/src/pages/docs/operating-loop.astro:18.
     """
     policy = make_policy()
-    outcome = release.assess(
+    outcome = Verdict.assess(
         policy,
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
@@ -158,7 +164,9 @@ def test_release_evidence_gate_requires_a_verified_signature():
         make_index(policy),
     )
     unsigned = make_index(policy)
-    blocked = release.countersign(outcome, unsigned, False)
+    blocked = guard.Countersignature(index=unsigned, verified=False).check(
+        outcome
+    )
     assert not blocked.passed
     assert any(
         finding.name == "release_evidence" for finding in blocked.findings
@@ -166,7 +174,9 @@ def test_release_evidence_gate_requires_a_verified_signature():
 
     signed = make_index(policy)
     signed.sign("evidence-key")
-    accepted = release.countersign(outcome, signed, True)
+    accepted = guard.Countersignature(index=signed, verified=True).check(
+        outcome
+    )
     assert accepted == outcome
 
 
@@ -176,7 +186,7 @@ def test_metric_failure_and_missing_evidence_block_release():
     Also enforces website/src/pages/docs/evidence.astro:70.
     """
     policy = make_policy()
-    result = release.assess(
+    result = Verdict.assess(
         policy,
         {"roc_auc": 0.70},
         {"metric_uncertainty": {"estimate": 0.70}},
@@ -196,7 +206,7 @@ def test_warning_diagnostic_failure_is_visible_but_not_blocking():
     Also enforces website/src/pages/docs/evidence.astro:78.
     """
     policy = make_policy(diagnostic_action=evaluation.Remedy.WARN)
-    result = release.assess(
+    result = Verdict.assess(
         policy,
         {"roc_auc": 0.81},
         {
@@ -208,7 +218,7 @@ def test_warning_diagnostic_failure_is_visible_but_not_blocking():
     )
 
     diagnostic = next(
-        item for item in result.findings if item.kind is release.Kind.DIAGNOSTIC
+        item for item in result.findings if item.kind is Kind.DIAGNOSTIC
     )
     assert not diagnostic.passed
     assert not diagnostic.blocking
@@ -218,7 +228,7 @@ def test_warning_diagnostic_failure_is_visible_but_not_blocking():
 def test_fairness_gate_uses_worst_value_across_columns():
     """Fairness thresholds fail closed on the worst reported group metric."""
     policy = make_policy(fairness=True)
-    result = release.assess(
+    result = Verdict.assess(
         policy,
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
@@ -235,7 +245,7 @@ def test_fairness_gate_uses_worst_value_across_columns():
     )
 
     fairness = next(
-        item for item in result.findings if item.kind is release.Kind.FAIRNESS
+        item for item in result.findings if item.kind is Kind.FAIRNESS
     )
     assert not fairness.passed
     assert fairness.observed == 0.12
@@ -245,7 +255,7 @@ def test_fairness_gate_uses_worst_value_across_columns():
 def test_unsupported_reports_and_unaccepted_evidence_block():
     """Unsupported report shapes and pending evidence cannot pass silently."""
     policy = make_policy()
-    result = release.assess(
+    result = Verdict.assess(
         policy,
         {"roc_auc": 0.81},
         {"metric_uncertainty": []},
@@ -281,7 +291,7 @@ def test_explanation_quality_threshold_is_a_blocking_release_gate():
         "permutation_importance": {"quality": {"stability_score": 0.75}},
     }
 
-    result = release.assess(
+    result = Verdict.assess(
         policy,
         {"roc_auc": 0.81},
         reports,
@@ -290,9 +300,7 @@ def test_explanation_quality_threshold_is_a_blocking_release_gate():
     )
 
     finding = next(
-        item
-        for item in result.findings
-        if item.kind is release.Kind.EXPLANATION
+        item for item in result.findings if item.kind is Kind.EXPLANATION
     )
     assert finding.name == "permutation_importance.stability"
     assert finding.observed == 0.75
@@ -323,7 +331,7 @@ def test_explanation_quality_release_gate_passes_with_valid_evidence():
         },
     }
 
-    result = release.assess(
+    result = Verdict.assess(
         policy,
         {"roc_auc": 0.81},
         reports,
@@ -340,7 +348,7 @@ def test_release_is_blocked_when_fault_plan_is_unexecuted():
     Also enforces website/src/pages/docs/evidence.astro:82.
     Also enforces website/src/pages/docs/operations.astro:60.
     """
-    outcome = release.assess(
+    outcome = Verdict.assess(
         make_policy(),
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
@@ -348,18 +356,15 @@ def test_release_is_blocked_when_fault_plan_is_unexecuted():
         make_index(make_policy()),
     )
 
-    blocked = release.faults(
-        outcome,
-        {
+    blocked = guard.Faults(
+        plan={
             "execution_status": "planned",
             "release_blocked": True,
         },
-    )
+    ).check(outcome)
 
     finding = next(
-        item
-        for item in blocked.findings
-        if item.kind is release.Kind.RELIABILITY
+        item for item in blocked.findings if item.kind is Kind.RELIABILITY
     )
     assert not blocked.passed
     assert finding.observed == "planned"
@@ -367,7 +372,7 @@ def test_release_is_blocked_when_fault_plan_is_unexecuted():
 
 def test_release_reliability_gate_requires_explicit_completed_plan():
     """Only an explicit completed, unblocked plan can pass this gate."""
-    outcome = release.assess(
+    outcome = Verdict.assess(
         make_policy(),
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
@@ -376,10 +381,9 @@ def test_release_reliability_gate_requires_explicit_completed_plan():
     )
 
     assert (
-        release.faults(
-            outcome,
-            {"execution_status": "passed", "release_blocked": False},
-        )
+        guard.Faults(
+            plan={"execution_status": "passed", "release_blocked": False},
+        ).check(outcome)
         == outcome
     )
 
@@ -387,7 +391,7 @@ def test_release_reliability_gate_requires_explicit_completed_plan():
 def test_results_are_immutable_and_findings_are_sorted():
     """The public result cannot be mutated and serializes in stable order."""
     policy = make_policy()
-    result = release.assess(
+    result = Verdict.assess(
         policy,
         {"roc_auc": 0.81, "unexpected": 1.0},
         {"metric_uncertainty": {"estimate": 0.81}},
@@ -406,7 +410,7 @@ def test_results_are_immutable_and_findings_are_sorted():
 def test_readiness_summary_counts_findings_and_serializes_deterministically():
     """A readiness summary exposes stable aggregate and per-kind counts."""
     policy = make_policy(diagnostic_action=evaluation.Remedy.WARN)
-    result = release.assess(
+    result = Verdict.assess(
         policy,
         {"roc_auc": 0.81},
         {
@@ -419,17 +423,17 @@ def test_readiness_summary_counts_findings_and_serializes_deterministically():
 
     summary = result.tally()
 
-    assert summary.status is release.Readiness.READY
+    assert summary.status is Readiness.READY
     assert summary.total_findings == 6
     assert summary.passed_findings == 5
     assert summary.failed_findings == 1
     assert summary.findings == 5
     assert summary.failures == 0
     assert summary.warnings == 1
-    assert summary.kinds["diagnostic"] == release.Tally(
+    assert summary.kinds["diagnostic"] == Tally(
         total=2, passed=1, failed=1, blocking=1, failures=0
     )
-    assert set(summary.kinds) == {kind.value for kind in release.Kind}
+    assert set(summary.kinds) == {kind.value for kind in Kind}
     assert json.loads(summary.canonize()) == summary.encode()
     assert summary.canonize() == result.tally().canonize()
     assert result.encode()["readiness"] == summary.encode()
@@ -441,7 +445,7 @@ def test_blocked_readiness_summary_distinguishes_blocking_failures():
     Also enforces website/src/pages/docs/evidence.astro:78.
     """
     policy = make_policy()
-    result = release.assess(
+    result = Verdict.assess(
         policy,
         {"roc_auc": 0.70},
         {"metric_uncertainty": {"estimate": 0.70}},
@@ -451,12 +455,12 @@ def test_blocked_readiness_summary_distinguishes_blocking_failures():
 
     summary = result.tally()
 
-    assert summary.status is release.Readiness.BLOCKED
+    assert summary.status is Readiness.BLOCKED
     assert summary.failed_findings == 1 + len(
         [
             item
             for item in result.findings
-            if item.kind is release.Kind.EVIDENCE and not item.passed
+            if item.kind is Kind.EVIDENCE and not item.passed
         ]
     )
     assert summary.failures == summary.failed_findings
@@ -466,7 +470,7 @@ def test_blocked_readiness_summary_distinguishes_blocking_failures():
 @pytest.mark.parametrize(
     ("field", "value", "message"),
     [
-        ("status", release.Readiness.READY, "status"),
+        ("status", Readiness.READY, "status"),
         ("total_findings", 2, "total_findings"),
         ("kinds", {}, "counts_by_kind"),
     ],
@@ -478,7 +482,7 @@ def test_readiness_summary_rejects_inconsistent_values(
     values: dict[str, object] = {
         "task": "binary_classification",
         "policy": 1,
-        "status": release.Readiness.BLOCKED,
+        "status": Readiness.BLOCKED,
         "total_findings": 1,
         "passed_findings": 0,
         "failed_findings": 1,
@@ -486,20 +490,20 @@ def test_readiness_summary_rejects_inconsistent_values(
         "failures": 1,
         "warnings": 0,
         "kinds": {
-            kind.value: release.Tally(
-                total=1 if kind is release.Kind.METRIC else 0,
+            kind.value: Tally(
+                total=1 if kind is Kind.METRIC else 0,
                 passed=0,
-                failed=1 if kind is release.Kind.METRIC else 0,
-                blocking=1 if kind is release.Kind.METRIC else 0,
-                failures=(1 if kind is release.Kind.METRIC else 0),
+                failed=1 if kind is Kind.METRIC else 0,
+                blocking=1 if kind is Kind.METRIC else 0,
+                failures=(1 if kind is Kind.METRIC else 0),
             )
-            for kind in release.Kind
+            for kind in Kind
         },
     }
     values[field] = value
 
     with pytest.raises((TypeError, ValueError), match=message):
-        release.Scorecard(**values)  # type: ignore[arg-type]
+        Scorecard(**values)  # type: ignore[arg-type]
 
 
 def test_attestation_gate_requires_a_signed_release_record():
@@ -508,7 +512,7 @@ def test_attestation_gate_requires_a_signed_release_record():
     Also enforces website/src/pages/docs/evidence.astro:77.
     Also enforces website/src/pages/docs/operations.astro:60.
     """
-    outcome = release.Verdict(
+    outcome = Verdict(
         task="classification",
         policy=1,
         passed=True,
@@ -516,26 +520,24 @@ def test_attestation_gate_requires_a_signed_release_record():
         reasons=(),
     )
 
-    blocked = release.certify(outcome, {}, True)
-    unchecked = release.certify(
-        outcome,
-        {"signature": {"algorithm": "hmac-sha256", "value": "digest"}},
+    blocked = guard.Attestation(record={}, verified=True).check(outcome)
+    unchecked = guard.Attestation(
+        record={"signature": {"algorithm": "hmac-sha256", "value": "digest"}},
         verified=False,
-    )
+    ).check(outcome)
     assert not unchecked.passed
-    signed = release.certify(
-        outcome,
-        {
+    signed = guard.Attestation(
+        record={
             "signature": {
                 "algorithm": "hmac-sha256",
                 "value": "digest",
             }
         },
         verified=True,
-    )
+    ).check(outcome)
 
     assert not blocked.passed
-    assert blocked.findings[-1].kind is release.Kind.SECURITY
+    assert blocked.findings[-1].kind is Kind.SECURITY
     assert signed is outcome
 
 
@@ -544,7 +546,7 @@ def test_attestation_gate_rejects_a_tampered_signature():
 
     Also enforces website/src/pages/docs/operations.astro:60.
     """
-    outcome = release.Verdict(
+    outcome = Verdict(
         task="classification",
         policy=1,
         passed=True,
@@ -552,16 +554,15 @@ def test_attestation_gate_rejects_a_tampered_signature():
         reasons=(),
     )
 
-    blocked = release.certify(
-        outcome,
-        {
+    blocked = guard.Attestation(
+        record={
             "signature": {
                 "algorithm": "hmac-sha256",
                 "value": "tampered",
             }
         },
         verified=False,
-    )
+    ).check(outcome)
 
     assert not blocked.passed
     assert blocked.findings[-1].observed == "invalid"

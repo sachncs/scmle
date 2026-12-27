@@ -10,7 +10,9 @@ from scmle.contracts import signing
 import scmle.contracts.evaluation
 import scmle.contracts.evidence
 from scmle.evaluation import policies
-from scmle.evaluation import release
+from scmle.evaluation.release import assessment
+from scmle.evaluation.release import guard
+import scmle.evaluation.release.verdict
 from scmle.governance import attestation
 from scmle.pipeline import engine
 from scmle.pipeline.stages import examination
@@ -86,7 +88,7 @@ class Releasing(interface.Stage):
             "config_hash": board.services.spec.digest(),
         }
         records: list[scmle.contracts.evidence.Record] = []
-        for reference in release.citations(policy):
+        for reference in assessment.Assessment(policy=policy).citations():
             path = store.path(reference)
             if not path.exists():
                 continue
@@ -185,24 +187,27 @@ class Releasing(interface.Stage):
             if name in declared_metrics
         }
         readings = board.get(examination.Readings)
-        outcome = release.assess(
+        outcome = scmle.evaluation.release.verdict.Verdict.assess(
             policy,
             release_metrics,
             readings.diagnostics,
             {"fairness": readings.diagnostics.get("fairness", {})},
             evidence_index,
         )
-        outcome = release.faults(outcome, evaluation.get("reliability_plan"))
-        verification = self.vouch(evaluation)
-        outcome = release.certify(
-            outcome, evaluation.get("release_attestation"), verification
+        outcome = guard.Faults(plan=evaluation.get("reliability_plan")).check(
+            outcome
         )
+        verification = self.vouch(evaluation)
+        outcome = guard.Attestation(
+            record=evaluation.get("release_attestation"),
+            verified=verification,
+        ).check(outcome)
         evidence_verified = signing_key is not None and evidence_index.verify(
             signing_key
         )
-        outcome = release.countersign(
-            outcome, evidence_index, evidence_verified
-        )
+        outcome = guard.Countersignature(
+            index=evidence_index, verified=evidence_verified
+        ).check(outcome)
         verdict = Verdict(
             policy.model_dump(mode="json"),
             outcome.encode(),

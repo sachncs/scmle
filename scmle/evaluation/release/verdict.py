@@ -3,44 +3,24 @@
 from collections.abc import Mapping
 import dataclasses
 import json
+import logging
 import types
 from typing import Any
 from typing import ClassVar
 
 from scmle.contracts import errors
-from scmle.contracts import records
-from scmle.evaluation.release.finding import exhaustive
+from scmle.contracts import evaluation
+from scmle.contracts import evidence
+from scmle.evaluation.release.assessment import Assessment
 from scmle.evaluation.release.finding import Finding
 from scmle.evaluation.release.finding import Kind
 from scmle.evaluation.release.finding import Readiness
-from scmle.evaluation.release.finding import tallies
 from scmle.evaluation.release.finding import Tally
 
-
-def recount(step: records.Migration) -> records.Migration:
-    """Builds the step that moves every kind's counts in a by-kind mapping.
-
-    Args:
-        step: The counts' own step.
-
-    Returns:
-        The step over a mapping of kind to counts.
-    """
-    return records.Migration(
-        change=lambda layout: {
-            kind: step.upgrade(dict(counts)) for kind, counts in layout.items()
-        },
-        revert=lambda layout: {
-            kind: step.downgrade(dict(counts))
-            for kind, counts in layout.items()
-        },
-    )
+logger = logging.getLogger(__name__)
 
 
-KINDS = recount(Tally.migrations[0])
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Scorecard:
     """Machine-readable readiness summary derived from release findings.
 
@@ -60,31 +40,10 @@ class Scorecard:
         warnings: Number of failed non-blocking findings.
         kinds: Counts for every finding kind, keyed by the kind's
             value; stored as a read-only mapping.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `policy`, `findings.{total, passed, failed,
-            blocking}`, `blockers`, `warnings` and `kinds` (each kind's
-            counts at its own version 2).
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "policy_schema_version": "policy",
-                "blocking_failures": "blockers",
-                "non_blocking_failures": "warnings",
-                "counts_by_kind": "kinds",
-            },
-            parts={"kinds": KINDS},
-            groups={
-                "findings": {
-                    "total_findings": "total",
-                    "passed_findings": "passed",
-                    "failed_findings": "failed",
-                    "blocking_findings": "blocking",
-                }
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     task: str
     policy: int
@@ -114,11 +73,11 @@ class Scorecard:
         task: object = self.task  # may be a non-string at runtime
         if not isinstance(task, str) or not task.strip():
             raise errors.InputError("task must not be empty")
-        schema_version: object = self.policy  # may be non-int
+        version: object = self.policy  # may be non-int
         if (
-            isinstance(schema_version, bool)
-            or not isinstance(schema_version, int)
-            or schema_version < 0
+            isinstance(version, bool)
+            or not isinstance(version, int)
+            or version < 0
         ):
             raise errors.InputError(
                 "policy_schema_version must be non-negative"
@@ -133,7 +92,7 @@ class Scorecard:
             "blocking_failures": self.failures,
             "non_blocking_failures": self.warnings,
         }
-        tallies(values)
+        Tally.check(values)
         if self.total_findings != self.passed_findings + self.failed_findings:
             raise errors.InputError(
                 "total_findings must equal passed plus failed"
@@ -146,12 +105,10 @@ class Scorecard:
             raise errors.InputError(
                 "blocking_failures must not exceed blocking_findings"
             )
-        expected_status = (
-            Readiness.BLOCKED if self.failures else Readiness.READY
-        )
-        if self.status is not expected_status:
+        expected = Readiness.BLOCKED if self.failures else Readiness.READY
+        if self.status is not expected:
             raise errors.InputError("status does not match blocking_failures")
-        exhaustive(self.kinds)
+        self.exhaustive(self.kinds)
         object.__setattr__(
             self,
             "kinds",
@@ -164,17 +121,43 @@ class Scorecard:
             blocking=self.findings,
             failures=self.failures,
         )
-        by_kind = list(self.kinds.values())
+        parts = list(self.kinds.values())
         if combined != Tally(
-            total=sum(item.total for item in by_kind),
-            passed=sum(item.passed for item in by_kind),
-            failed=sum(item.failed for item in by_kind),
-            blocking=sum(item.blocking for item in by_kind),
-            failures=sum(item.failures for item in by_kind),
+            total=sum(item.total for item in parts),
+            passed=sum(item.passed for item in parts),
+            failed=sum(item.failed for item in parts),
+            blocking=sum(item.blocking for item in parts),
+            failures=sum(item.failures for item in parts),
         ):
             raise errors.InputError(
                 "aggregate counts do not match counts_by_kind"
             )
+
+    @staticmethod
+    def exhaustive(kinds: Any) -> None:
+        """Checks that the counts cover every finding kind and only those.
+
+        Args:
+            kinds: The candidate mapping from kind value to counts.
+
+        Raises:
+            TypeError: If it is not a mapping of strings to `Tally`.
+            ValueError: If its keys are not exactly the finding kinds.
+        """
+        if not isinstance(kinds, Mapping):
+            logger.debug("refused kind counts: not a mapping")
+            raise errors.KindError("counts_by_kind must be a mapping")
+        if set(kinds) != {kind.value for kind in Kind}:
+            logger.debug("refused kind counts: not every finding kind")
+            raise errors.InputError(
+                "counts_by_kind must contain every finding kind"
+            )
+        if not all(
+            isinstance(kind, str) and isinstance(counts, Tally)
+            for kind, counts in kinds.items()
+        ):
+            logger.debug("refused kind counts: not strings to Tally")
+            raise errors.KindError("counts_by_kind must map strings to Tally")
 
     def encode(self) -> dict[str, Any]:
         """Returns deterministic JSON-compatible readiness data.
@@ -184,24 +167,22 @@ class Scorecard:
             and the per-kind counts as mappings in sorted kind order, in
             the current layout.
         """
-        legacy = {
+        return {
             "task": self.task,
-            "policy_schema_version": self.policy,
+            "policy": self.policy,
             "status": self.status.value,
-            "total_findings": self.total_findings,
-            "passed_findings": self.passed_findings,
-            "failed_findings": self.failed_findings,
-            "blocking_findings": self.findings,
-            "blocking_failures": self.failures,
-            "non_blocking_failures": self.warnings,
-            "counts_by_kind": {
-                kind: records.History(Tally.migrations).downgrade(
-                    self.kinds[kind].encode()
-                )
-                for kind in sorted(self.kinds)
+            "blockers": self.failures,
+            "warnings": self.warnings,
+            "kinds": {
+                kind: self.kinds[kind].encode() for kind in sorted(self.kinds)
+            },
+            "findings": {
+                "total": self.total_findings,
+                "passed": self.passed_findings,
+                "failed": self.failed_findings,
+                "blocking": self.findings,
             },
         }
-        return records.History(self.migrations).upgrade(legacy, records.ORIGIN)
 
     def canonize(self) -> str:
         """Returns stable JSON suitable for release automation.
@@ -219,7 +200,7 @@ class Scorecard:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Verdict:
     """Immutable outcome of evaluating one policy and its supplied evidence.
 
@@ -230,21 +211,10 @@ class Verdict:
         findings: Every finding, in the order produced.
         reasons: The reasons of the failed blocking findings, in
             the order of `findings`.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `policy` as `policy`,
-            `reasons` as `blockers` and the readiness summary at
-            its version 2.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {
-                "policy_schema_version": "policy",
-                "blocking_reasons": "blockers",
-            },
-            parts={"readiness": Scorecard.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     task: str
     policy: int
@@ -278,20 +248,132 @@ class Verdict:
             raise errors.KindError("findings must contain Finding values")
         if not isinstance(self.reasons, tuple):
             raise errors.KindError("blocking_reasons must be a tuple")
-        expected_reasons = tuple(
+        expected = tuple(
             item.reason
             for item in self.findings
             if not item.passed and item.blocking
         )
-        if self.reasons != expected_reasons:
+        if self.reasons != expected:
             raise errors.InputError("blocking_reasons do not match findings")
-        if self.passed != (not expected_reasons):
+        if self.passed != (not expected):
             raise errors.InputError("passed does not match blocking findings")
 
     @property
     def blocked(self) -> bool:
         """Whether at least one failed blocking finding prevents release."""
         return not self.passed
+
+    @classmethod
+    def collect(
+        cls, *, task: str, policy: int, findings: list[Finding]
+    ) -> "Verdict":
+        """Builds the verdict that a set of findings determines.
+
+        Args:
+            task: Task type the policy applies to.
+            policy: Schema version of the evaluated policy.
+            findings: Every finding, in any order.
+
+        Returns:
+            The verdict with the findings sorted by kind, name and reason,
+            failing when any blocking finding failed.
+        """
+        ordered = tuple(
+            sorted(
+                findings,
+                key=lambda item: (item.kind.value, item.name, item.reason),
+            )
+        )
+        reasons = tuple(
+            item.reason for item in ordered if not item.passed and item.blocking
+        )
+        return cls(
+            task=task,
+            policy=policy,
+            passed=not reasons,
+            findings=ordered,
+            reasons=reasons,
+        )
+
+    @classmethod
+    def assess(
+        cls,
+        policy: evaluation.Criteria,
+        metrics: Mapping[str, Any],
+        diagnostics: Mapping[str, Any],
+        fairness: Mapping[str, Any],
+        index: evidence.Index | None,
+    ) -> "Verdict":
+        """Evaluates supplied release outputs against a declared policy.
+
+        Args:
+            policy: Complete task-aware metric, diagnostic, fairness,
+                explanation, and release-gate declaration.
+            metrics: Computed metric values keyed by metric name.
+            diagnostics: Diagnostic reports keyed by diagnostic name.
+            fairness: Fairness reports keyed by report name or a direct
+                JSON-like fairness report.
+            index: Evidence index to look the references declared in
+                ``policy`` up in; None or any other type blocks release when
+                the policy declares any reference.
+
+        Returns:
+            An immutable evaluation. A `policy` that is not an
+            ``Criteria`` yields a blocked evaluation with task
+            ``"unknown"`` and one input finding. Otherwise a warning
+            diagnostic may produce a failed finding without blocking.
+            Unsupported inputs, failed blocking gates, and missing or
+            unaccepted evidence always block. A required explanation quality
+            measure with no threshold in the policy raises `ValueError`.
+        """
+        supplied: object = policy  # callers may pass any object
+        if not isinstance(supplied, evaluation.Criteria):
+            logger.debug("refused release policy: not a Criteria")
+            finding = Finding.unreadable(
+                "policy", "unsupported evaluation policy"
+            )
+            return cls(
+                task="unknown",
+                policy=0,
+                passed=False,
+                findings=(finding,),
+                reasons=(finding.reason,),
+            )
+        assessment = Assessment(
+            policy=policy,
+            metrics=metrics,
+            diagnostics=diagnostics,
+            fairness=fairness,
+            index=index,
+        )
+        outcome = cls.collect(
+            task=policy.task.value,
+            policy=policy.schema_version,
+            findings=[*assessment.screen(), *assessment.attest()],
+        )
+        logger.info(
+            "release verdict for task %s: %d findings, %d blocking failures",
+            outcome.task,
+            len(outcome.findings),
+            len(outcome.reasons),
+        )
+        return outcome
+
+    def block(self, finding: Finding) -> "Verdict":
+        """Returns this verdict with one more failed blocking finding.
+
+        Args:
+            finding: The failed blocking finding to add.
+
+        Returns:
+            A blocked verdict holding every finding of this one and
+            `finding`, sorted by kind, name and reason.
+        """
+        return self.collect(
+            task=self.task,
+            policy=self.policy,
+            findings=[*self.findings, finding],
+        )
 
     def encode(self) -> dict[str, Any]:
         """Returns a deterministic JSON-compatible release outcome.
@@ -302,18 +384,15 @@ class Verdict:
             readiness summary as a mapping.
         """
         readiness = self.tally()
-        legacy = {
+        return {
             "task": self.task,
-            "policy_schema_version": self.policy,
+            "policy": self.policy,
             "passed": self.passed,
             "blocked": self.blocked,
-            "blocking_reasons": list(self.reasons),
+            "blockers": list(self.reasons),
             "findings": [item.encode() for item in self.findings],
-            "readiness": records.History(readiness.migrations).downgrade(
-                readiness.encode()
-            ),
+            "readiness": readiness.encode(),
         }
-        return records.History(self.migrations).upgrade(legacy, records.ORIGIN)
 
     def canonize(self) -> str:
         """Returns stable JSON suitable for release evidence storage.
@@ -354,20 +433,18 @@ class Verdict:
         passed = sum(item.passed for item in self.findings)
         failed = len(self.findings) - passed
         blocking = sum(item.blocking for item in self.findings)
-        blocking_failures = sum(
+        failures = sum(
             not item.passed and item.blocking for item in self.findings
         )
         return Scorecard(
             task=self.task,
             policy=self.policy,
-            status=(
-                Readiness.BLOCKED if blocking_failures else Readiness.READY
-            ),
+            status=(Readiness.BLOCKED if failures else Readiness.READY),
             total_findings=len(self.findings),
             passed_findings=passed,
             failed_findings=failed,
             findings=blocking,
-            failures=blocking_failures,
-            warnings=failed - blocking_failures,
+            failures=failures,
+            warnings=failed - failures,
             kinds=counts,
         )

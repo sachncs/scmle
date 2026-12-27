@@ -188,7 +188,8 @@ def test_a_failed_attestation_check_keeps_its_reason(monkeypatch, caplog):
     # ERR-4: the reason a release attestation could not be checked was
     # discarded; the gate blocked with no word on why.
     from scmle.evaluation import policies
-    from scmle.evaluation import release
+    from scmle.evaluation.release import guard
+    from scmle.evaluation.release import verdict
     from scmle.pipeline import stages
 
     policy = types.SimpleNamespace(metrics=(), model_dump=lambda mode: {})
@@ -197,11 +198,9 @@ def test_a_failed_attestation_check_keeps_its_reason(monkeypatch, caplog):
     )
     monkeypatch.setattr(policies, "derive", lambda *args: policy)
     monkeypatch.setattr(stages.Packaging, "index", lambda *args: index)
-    verdict = types.SimpleNamespace(encode=dict)
-    monkeypatch.setattr(release, "assess", lambda *args: verdict)
-    monkeypatch.setattr(release, "faults", lambda outcome, plan: outcome)
-    monkeypatch.setattr(release, "certify", lambda outcome, *args: outcome)
-    monkeypatch.setattr(release, "countersign", lambda outcome, *args: outcome)
+    outcome = types.SimpleNamespace(encode=dict)
+    monkeypatch.setattr(verdict.Verdict, "assess", lambda *args: outcome)
+    monkeypatch.setattr(guard.Guard, "check", lambda self, outcome: outcome)
     partition = types.SimpleNamespace(
         task=tasks.Task.REGRESSION,
         metric=types.SimpleNamespace(name="rmse", maximize=False),

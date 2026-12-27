@@ -9,7 +9,14 @@ import pytest
 
 from scmle.contracts import evaluation
 from scmle.contracts import evidence
-from scmle.evaluation import release
+from scmle.evaluation.release import assessment
+from scmle.evaluation.release import guard
+from scmle.evaluation.release.finding import Finding
+from scmle.evaluation.release.finding import Kind
+from scmle.evaluation.release.finding import Readiness
+from scmle.evaluation.release.finding import Tally
+from scmle.evaluation.release.verdict import Scorecard
+from scmle.evaluation.release.verdict import Verdict
 from tests.unit.test_release_evaluation import make_index
 from tests.unit.test_release_evaluation import make_policy
 from tests.unit.test_release_evaluation import make_record
@@ -17,14 +24,14 @@ from tests.unit.test_release_evaluation import make_record
 
 def make_finding(**changes):
     fields = {
-        "kind": release.Kind.METRIC,
+        "kind": Kind.METRIC,
         "name": "m",
         "passed": True,
         "blocking": True,
         "reason": "because",
     }
     fields.update(changes)
-    return release.Finding(**fields)
+    return Finding(**fields)
 
 
 def make_counts(**changes):
@@ -36,7 +43,7 @@ def make_counts(**changes):
         "failures": 0,
     }
     fields.update(changes)
-    return release.Tally(**fields)
+    return Tally(**fields)
 
 
 def make_outcome(findings=()):
@@ -46,12 +53,18 @@ def make_outcome(findings=()):
     reasons = tuple(
         item.reason for item in ordered if not item.passed and item.blocking
     )
-    return release.Verdict("binary", 3, not reasons, ordered, reasons)
+    return Verdict(
+        task="binary",
+        policy=3,
+        passed=not reasons,
+        findings=ordered,
+        reasons=reasons,
+    )
 
 
 def passing_outcome():
     policy = make_policy()
-    return release.assess(
+    return Verdict.assess(
         policy,
         {"roc_auc": 0.81},
         {"metric_uncertainty": {"estimate": 0.81}},
@@ -62,15 +75,15 @@ def passing_outcome():
 
 def sample_summary():
     findings = (
-        make_finding(kind=release.Kind.METRIC, name="a"),
+        make_finding(kind=Kind.METRIC, name="a"),
         make_finding(
-            kind=release.Kind.FAIRNESS,
+            kind=Kind.FAIRNESS,
             name="b",
             passed=False,
             reason="bad",
         ),
         make_finding(
-            kind=release.Kind.INPUT,
+            kind=Kind.INPUT,
             name="c",
             passed=False,
             blocking=False,
@@ -81,24 +94,24 @@ def sample_summary():
 
 
 def test_finite_real_accepts_only_finite_real_numbers():
-    assert release.parse(2) == 2.0
-    assert release.parse(Fraction(1, 2)) == 0.5
-    assert release.parse(-1.5) == -1.5
+    assert Finding.parse(2) == 2.0
+    assert Finding.parse(Fraction(1, 2)) == 0.5
+    assert Finding.parse(-1.5) == -1.5
     for value in (True, False, "1", None, [1], float("inf"), float("nan")):
-        assert release.parse(value) is None
-    assert release.parse(float("-inf")) is None
+        assert Finding.parse(value) is None
+    assert Finding.parse(float("-inf")) is None
 
 
 def test_normalize_measure_names_the_field_in_errors():
-    assert release.quantify("f", 3) == 3.0
-    assert release.quantify("f", "text") == "text"
-    assert release.quantify("f", None) is None
+    assert Finding.quantify("f", 3) == 3.0
+    assert Finding.quantify("f", "text") == "text"
+    assert Finding.quantify("f", None) is None
     with pytest.raises(TypeError, match=r"^f must not be bool$"):
-        release.quantify("f", True)
+        Finding.quantify("f", True)
     with pytest.raises(ValueError, match=r"^f must be finite$"):
-        release.quantify("f", float("nan"))
+        Finding.quantify("f", float("nan"))
     with pytest.raises(TypeError, match=r"^f must be numeric, text, or None$"):
-        release.quantify("f", [1])
+        Finding.quantify("f", [1])
 
 
 def test_finding_rejects_blank_or_non_text_fields():
@@ -196,30 +209,30 @@ def test_counts_serialize_and_name_the_bad_field():
 
 
 def test_check_count_values_rejects_bools_non_integers_and_negatives():
-    release.tallies({"a": 0, "b": 3})
+    Tally.check({"a": 0, "b": 3})
     with pytest.raises(TypeError, match=r"^a must be a non-negative integer$"):
-        release.tallies({"a": True})
+        Tally.check({"a": True})
     with pytest.raises(TypeError, match=r"^a must be a non-negative integer$"):
-        release.tallies({"a": 1.5})
+        Tally.check({"a": 1.5})
     with pytest.raises(ValueError, match=r"^b must be a non-negative integer$"):
-        release.tallies({"a": 1, "b": -1})
+        Tally.check({"a": 1, "b": -1})
 
 
 def test_check_kind_coverage_requires_every_kind_with_counts():
-    full = {kind.value: make_counts() for kind in release.Kind}
-    release.exhaustive(full)
+    full = {kind.value: make_counts() for kind in Kind}
+    Scorecard.exhaustive(full)
     with pytest.raises(TypeError, match=r"^counts_by_kind must be a mapping$"):
-        release.exhaustive([])
+        Scorecard.exhaustive([])
     with pytest.raises(
         ValueError, match=r"^counts_by_kind must contain every finding kind$"
     ):
-        release.exhaustive({"metric": make_counts()})
+        Scorecard.exhaustive({"metric": make_counts()})
     wrong = dict(full)
     wrong["metric"] = 5
     with pytest.raises(
         TypeError, match=r"^counts_by_kind must map strings to Tally$"
     ):
-        release.exhaustive(wrong)
+        Scorecard.exhaustive(wrong)
 
 
 def test_summary_validation_messages():
@@ -256,18 +269,18 @@ def test_summary_validation_messages():
     with pytest.raises(
         ValueError, match=r"^status does not match blocking_failures$"
     ):
-        dataclasses.replace(summary, status=release.Readiness.READY)
+        dataclasses.replace(summary, status=Readiness.READY)
     with pytest.raises(
         ValueError, match=r"^aggregate counts do not match counts_by_kind$"
     ):
         dataclasses.replace(summary, findings=3)
-    assert summary.status is release.Readiness.BLOCKED
+    assert summary.status is Readiness.BLOCKED
 
 
 def test_summary_serializes_exactly():
     summary = sample_summary()
     expected_kinds = {
-        kind.value: summary.kinds[kind.value].encode() for kind in release.Kind
+        kind.value: summary.kinds[kind.value].encode() for kind in Kind
     }
     assert summary.encode() == {
         "task": "binary",
@@ -289,7 +302,7 @@ def test_summary_serializes_exactly():
 def test_evaluation_validation_and_exact_serialization():
     first = make_finding(name="naïve", observed=1.5)
     second = make_finding(
-        kind=release.Kind.INPUT, name="z", passed=False, reason="badé"
+        kind=Kind.INPUT, name="z", passed=False, reason="badé"
     )
     outcome = make_outcome((first, second))
     assert outcome.blocked is True
@@ -312,31 +325,34 @@ def test_evaluation_validation_and_exact_serialization():
 
     for bad in ("  ", 5, None):
         with pytest.raises(ValueError, match=r"^task must not be empty$"):
-            release.Verdict(bad, 0, True, (), ())
+            Verdict(task=bad, policy=0, passed=True, findings=(), reasons=())
     with pytest.raises(ValueError, match="must not be negative"):
-        release.Verdict("t", -1, True, (), ())
-    assert release.Verdict("t", 0, True, (), ()).blocked is False
+        Verdict(task="t", policy=-1, passed=True, findings=(), reasons=())
+    assert (
+        Verdict(
+            task="t", policy=0, passed=True, findings=(), reasons=()
+        ).blocked
+        is False
+    )
 
 
 def test_reliability_gate_requires_both_status_and_unblocked_flag():
     outcome = passing_outcome()
     ok = {"execution_status": "passed", "release_blocked": False}
-    assert release.faults(outcome, ok) is outcome
+    assert guard.Faults(plan=ok).check(outcome) is outcome
     for plan in (
         {"execution_status": "passed", "release_blocked": True},
         {"execution_status": "failed", "release_blocked": False},
         {"execution_status": "passed"},
     ):
-        assert not release.faults(outcome, plan).passed
+        assert not guard.Faults(plan=plan).check(outcome).passed
     with pytest.raises(TypeError, match=r"^outcome must be Verdict$"):
-        release.faults("x", ok)
+        guard.Faults(plan=ok).check("x")
 
 
 def test_reliability_gate_finding_is_exact():
-    outcome = make_outcome(
-        (make_finding(kind=release.Kind.SECURITY, name="zzz"),)
-    )
-    blocked = release.faults(outcome, {"execution_status": "running"})
+    outcome = make_outcome((make_finding(kind=Kind.SECURITY, name="zzz"),))
+    blocked = guard.Faults(plan={"execution_status": "running"}).check(outcome)
     assert [item.name for item in blocked.findings] == [
         "fault_injection",
         "zzz",
@@ -357,13 +373,13 @@ def test_reliability_gate_finding_is_exact():
     assert blocked.task == "binary"
     assert blocked.policy == 3
     for plan, observed in ((None, "missing"), ("x", "missing"), ({}, "None")):
-        finding = release.faults(outcome, plan).findings[0]
+        finding = guard.Faults(plan=plan).check(outcome).findings[0]
         assert finding.observed == observed
 
 
 def test_reliability_gate_keeps_passed_blocking_findings_out_of_reasons():
     outcome = passing_outcome()
-    blocked = release.faults(outcome, None)
+    blocked = guard.Faults(plan=None).check(outcome)
     assert len(blocked.reasons) == 1
     assert len(blocked.findings) == len(outcome.findings) + 1
 
@@ -377,7 +393,12 @@ def attestation_record(**signature):
 def test_attestation_gate_accepts_only_a_valid_signature_block():
     outcome = passing_outcome()
     # ERR-4: an unchecked signature used to pass; verification is required.
-    assert release.certify(outcome, attestation_record(), True) is outcome
+    assert (
+        guard.Attestation(record=attestation_record(), verified=True).check(
+            outcome
+        )
+        is outcome
+    )
     for record in (
         attestation_record(algorithm="md5"),
         attestation_record(value="  "),
@@ -387,17 +408,27 @@ def test_attestation_gate_accepts_only_a_valid_signature_block():
         "text",
         None,
     ):
-        assert not release.certify(outcome, record, True).passed
-    assert not release.certify(outcome, attestation_record(), False).passed
+        assert (
+            not guard.Attestation(record=record, verified=True)
+            .check(outcome)
+            .passed
+        )
+    assert (
+        not guard.Attestation(record=attestation_record(), verified=False)
+        .check(outcome)
+        .passed
+    )
     with pytest.raises(TypeError, match=r"^outcome must be Verdict$"):
-        release.certify(None, attestation_record(), True)
+        guard.Attestation(record=attestation_record(), verified=True).check(
+            None
+        )
 
 
 def test_attestation_gate_finding_is_exact():
-    outcome = make_outcome(
-        (make_finding(kind=release.Kind.SECURITY, name="zzz"),)
-    )
-    blocked = release.certify(outcome, attestation_record(), False)
+    outcome = make_outcome((make_finding(kind=Kind.SECURITY, name="zzz"),))
+    blocked = guard.Attestation(
+        record=attestation_record(), verified=False
+    ).check(outcome)
     assert [item.name for item in blocked.findings] == [
         "release_attestation",
         "zzz",
@@ -421,7 +452,11 @@ def test_attestation_gate_finding_is_exact():
         ("unsigned_false", {}, False),
         ("none_record", None, False),
     ):
-        finding = release.certify(outcome, record, verified).findings[0]
+        finding = (
+            guard.Attestation(record=record, verified=verified)
+            .check(outcome)
+            .findings[0]
+        )
         observed[label] = finding.observed
     assert observed == {
         "signed_false": "invalid",
@@ -430,15 +465,13 @@ def test_attestation_gate_finding_is_exact():
         "unsigned_false": "unsigned",
         "none_record": "unsigned",
     }
-    assert release.certify(passing_outcome(), None, True).reasons == (
-        blocked.findings[0].reason,
-    )
+    assert guard.Attestation(record=None, verified=True).check(
+        passing_outcome()
+    ).reasons == (blocked.findings[0].reason,)
 
 
 def test_evidence_index_gate_observed_states_and_exact_finding():
-    outcome = make_outcome(
-        (make_finding(kind=release.Kind.SECURITY, name="zzz"),)
-    )
+    outcome = make_outcome((make_finding(kind=Kind.SECURITY, name="zzz"),))
     signed = evidence.Index(signature="key")
     unsigned = evidence.Index()
     cases = (
@@ -450,10 +483,12 @@ def test_evidence_index_gate_observed_states_and_exact_finding():
         ("text", True, "unsigned"),
     )
     for index, verified, observed in cases:
-        blocked = release.countersign(outcome, index, verified)
+        blocked = guard.Countersignature(index=index, verified=verified).check(
+            outcome
+        )
         assert not blocked.passed
         assert blocked.findings[0].observed == observed
-    blocked = release.countersign(outcome, None, False)
+    blocked = guard.Countersignature(index=None, verified=False).check(outcome)
     assert [item.name for item in blocked.findings] == [
         "release_evidence",
         "zzz",
@@ -473,16 +508,18 @@ def test_evidence_index_gate_observed_states_and_exact_finding():
     }
     assert blocked.reasons == (blocked.findings[0].reason,)
     good = passing_outcome()
-    assert release.countersign(good, signed, True) is good
-    assert len(release.countersign(good, None, True).findings) == (
-        len(good.findings) + 1
+    assert (
+        guard.Countersignature(index=signed, verified=True).check(good) is good
     )
+    assert len(
+        guard.Countersignature(index=None, verified=True).check(good).findings
+    ) == (len(good.findings) + 1)
     with pytest.raises(TypeError, match=r"^outcome must be Verdict$"):
-        release.countersign(1, signed, True)
+        guard.Countersignature(index=signed, verified=True).check(1)
 
 
 def test_blocked_input_finding_is_a_failed_blocking_input():
-    finding = release.unreadable("n", "why")
+    finding = Finding.unreadable("n", "why")
     assert finding.encode() == {
         "kind": "input",
         "name": "n",
@@ -503,15 +540,15 @@ def test_fairness_metric_values_filters_and_counts_shared_nodes_once():
         "d": {"m": {"m": 9.0}},
         "e": ({"m": 1},),
     }
-    assert release.disparities(report, "m") == (
+    assert assessment.Fairness.disparities(report, "m") == (
         0.25,
         0.5,
         0.75,
         1.0,
     )
     listed = [shared, shared]
-    assert release.disparities(listed, "m") == (0.5,)
-    assert release.disparities("text", "m") == ()
+    assert assessment.Fairness.disparities(listed, "m") == (0.5,)
+    assert assessment.Fairness.disparities("text", "m") == ()
 
 
 def test_explanation_quality_value_accepts_only_unit_interval_numbers():
@@ -519,12 +556,14 @@ def test_explanation_quality_value_accepts_only_unit_interval_numbers():
         return {"quality": {"score": value}}
 
     for value, expected in ((0, 0.0), (1, 1.0), (0.4, 0.4)):
-        assert release.grade(report(value), "score") == (expected)
+        assert assessment.Diagnostics.grade(report(value), "score") == (
+            expected
+        )
     for value in (True, "0.5", None, 1.5, -0.5, float("nan"), float("inf")):
-        assert release.grade(report(value), "score") is None
-    assert release.grade([], "score") is None
-    assert release.grade({"quality": 1}, "score") is None
-    assert release.grade({"quality": {}}, "score") is None
+        assert assessment.Diagnostics.grade(report(value), "score") is None
+    assert assessment.Diagnostics.grade([], "score") is None
+    assert assessment.Diagnostics.grade({"quality": 1}, "score") is None
+    assert assessment.Diagnostics.grade({"quality": {}}, "score") is None
 
 
 def test_metric_gate_finding_outcomes():
@@ -537,7 +576,12 @@ def test_metric_gate_finding_outcomes():
     declared = {"auc", "loss"}
 
     def run(gate, value, names=declared):
-        return release.judge(gate, names, {gate.metric: value})
+        return assessment.Assessment(
+            policy=types.SimpleNamespace(
+                metrics=[types.SimpleNamespace(name=n) for n in names]
+            ),
+            metrics={gate.metric: value},
+        ).judge(gate)
 
     at_bound = run(maximize, 0.5).encode()
     assert at_bound == {
@@ -566,14 +610,24 @@ def test_metric_gate_finding_outcomes():
     assert run(maximize, 0.9, names={"other"}).reason == (
         "metric 'auc' is unsupported or undeclared"
     )
-    missing = release.judge(maximize, declared, {})
+    missing = assessment.Assessment(
+        policy=types.SimpleNamespace(
+            metrics=[types.SimpleNamespace(name=n) for n in declared]
+        ),
+        metrics={},
+    ).judge(maximize)
     assert missing.reason == "metric 'auc' is missing"
     assert missing.expected == 0.5
 
 
 def test_metric_gate_with_a_raw_direction_fails_closed():
     gate = types.SimpleNamespace(metric="auc", direction="max", threshold=0.5)
-    finding = release.judge(gate, {"auc"}, {"auc": 0.9})
+    finding = assessment.Assessment(
+        policy=types.SimpleNamespace(
+            metrics=[types.SimpleNamespace(name="auc")]
+        ),
+        metrics={"auc": 0.9},
+    ).judge(gate)
     assert finding.passed is False
     assert finding.reason == "metric 'auc' failed: 0.9 ? 0.5"
     assert finding.observed == 0.9
@@ -581,21 +635,26 @@ def test_metric_gate_with_a_raw_direction_fails_closed():
 
 
 def test_diagnostic_verdict_reads_the_first_verdict_key():
-    assert release.ruling({"passed": True}) is True
-    assert release.ruling({"passed": False}) is False
-    assert release.ruling({"pass": False}) is False
-    assert release.ruling({"ok": True}) is True
-    assert release.ruling({"failed": True}) is False
-    assert release.ruling({"failed": False}) is True
-    assert release.ruling({"pass": 1, "ok": 2}) == 1
-    assert release.ruling({"ok": 2, "failed": True}) == 2
-    assert release.ruling({"x": 1}) is None
+    assert assessment.Diagnostics.ruling({"passed": True}) is True
+    assert assessment.Diagnostics.ruling({"passed": False}) is False
+    assert assessment.Diagnostics.ruling({"pass": False}) is False
+    assert assessment.Diagnostics.ruling({"ok": True}) is True
+    assert assessment.Diagnostics.ruling({"failed": True}) is False
+    assert assessment.Diagnostics.ruling({"failed": False}) is True
+    assert assessment.Diagnostics.ruling({"pass": 1, "ok": 2}) == 1
+    assert assessment.Diagnostics.ruling({"ok": 2, "failed": True}) == 2
+    assert assessment.Diagnostics.ruling({"x": 1}) is None
     for text in ("pass", "PASSED", "Ok", "success"):
-        assert release.ruling({"status": text}) is True
-    assert release.ruling({"status": "fail"}) is False
-    assert release.ruling({"status": 5}) == 5
-    assert release.ruling({"passed": True, "status": "fail"}) is True
-    assert release.ruling({"failed": False, "status": "x"}) is True
+        assert assessment.Diagnostics.ruling({"status": text}) is True
+    assert assessment.Diagnostics.ruling({"status": "fail"}) is False
+    assert assessment.Diagnostics.ruling({"status": 5}) == 5
+    assert (
+        assessment.Diagnostics.ruling({"passed": True, "status": "fail"})
+        is True
+    )
+    assert (
+        assessment.Diagnostics.ruling({"failed": False, "status": "x"}) is True
+    )
 
 
 def make_gate(action=evaluation.Remedy.BLOCK):
@@ -604,7 +663,7 @@ def make_gate(action=evaluation.Remedy.BLOCK):
 
 def diagnose(report, action=evaluation.Remedy.BLOCK):
     reports = {} if report is None else {"diag": report}
-    return release.adjudge(make_gate(action), reports)
+    return assessment.Diagnostics(reports=reports).adjudge(make_gate(action))
 
 
 def test_diagnostic_gate_missing_and_unsupported_reports():
@@ -691,7 +750,7 @@ def make_policy_namespace(**fields):
 def test_explanation_findings_report_each_required_quality():
     policy = make_policy_namespace()
     reports = {"shap": {"quality": {"stability_score": 0.5}}}
-    found = release.explain(policy, reports)
+    found = assessment.Diagnostics(reports=reports).explain(policy.explanations)
     assert [item.name for item in found] == ["shap.stability", "shap.fidelity"]
     assert found[0].encode() == {
         "kind": "explanation",
@@ -717,18 +776,17 @@ def test_explanation_findings_report_each_required_quality():
 def test_explanation_findings_fail_a_score_below_the_threshold():
     policy = make_policy_namespace(require_stability=False)
     reports = {"shap": {"quality": {"fidelity_score": 0.5}}}
-    found = release.explain(policy, reports)
+    found = assessment.Diagnostics(reports=reports).explain(policy.explanations)
     assert [item.name for item in found] == ["shap.fidelity"]
     assert found[0].passed is False
     assert found[0].reason == "explanation 'shap' fidelity failed: 0.5 >= 0.75"
     assert found[0].observed == 0.5
     assert found[0].expected == 0.75
     assert (
-        release.explain(
+        assessment.Diagnostics(reports=reports).explain(
             make_policy_namespace(
                 require_stability=False, require_fidelity=False
-            ),
-            reports,
+            ).explanations
         )
         == []
     )
@@ -738,15 +796,16 @@ def test_explanation_findings_need_a_threshold_for_each_requirement():
     with pytest.raises(
         ValueError, match=r"^explanation 'shap' has no stability threshold$"
     ):
-        release.explain(make_policy_namespace(stability_threshold=None), {})
+        assessment.Diagnostics(reports={}).explain(
+            make_policy_namespace(stability_threshold=None).explanations
+        )
     with pytest.raises(
         ValueError, match=r"^explanation 'shap' has no fidelity threshold$"
     ):
-        release.explain(
+        assessment.Diagnostics(reports={}).explain(
             make_policy_namespace(
                 fidelity_threshold=None, require_stability=False
-            ),
-            {},
+            ).explanations
         )
 
 
@@ -757,7 +816,7 @@ def fairness_gate(**bounds):
 def test_fairness_gate_maximum_uses_the_worst_value():
     gate = fairness_gate(maximum=0.5)
     reports = {"a": {"gap": 0.25}, "b": {"x": {"gap": 0.5}}}
-    finding = release.audit(gate, reports)
+    finding = assessment.Fairness(reports=reports).audit(gate)
     assert finding.encode() == {
         "kind": "fairness",
         "name": "gap",
@@ -768,7 +827,7 @@ def test_fairness_gate_maximum_uses_the_worst_value():
         "observed": 0.5,
         "expected": 0.5,
     }
-    worse = release.audit(gate, {"a": {"gap": 0.75}})
+    worse = assessment.Fairness(reports={"a": {"gap": 0.75}}).audit(gate)
     assert worse.passed is False
     assert worse.reason == (
         "fairness metric 'gap' failed: worst value 0.75 <= 0.5"
@@ -777,14 +836,16 @@ def test_fairness_gate_maximum_uses_the_worst_value():
 
 def test_fairness_gate_minimum_uses_the_lowest_value():
     gate = fairness_gate(minimum=0.5)
-    finding = release.audit(gate, {"a": {"gap": 0.5}, "b": {"gap": 0.75}})
+    finding = assessment.Fairness(
+        reports={"a": {"gap": 0.5}, "b": {"gap": 0.75}}
+    ).audit(gate)
     assert finding.passed is True
     assert finding.reason == (
         "fairness metric 'gap' passed: worst value 0.5 >= 0.5"
     )
     assert finding.observed == 0.5
     assert finding.expected == 0.5
-    low = release.audit(gate, {"a": {"gap": 0.25}})
+    low = assessment.Fairness(reports={"a": {"gap": 0.25}}).audit(gate)
     assert low.passed is False
     assert low.reason == "fairness metric 'gap' failed: worst value 0.25 >= 0.5"
 
@@ -792,16 +853,16 @@ def test_fairness_gate_minimum_uses_the_lowest_value():
 def test_fairness_gate_reads_a_direct_report_and_mixed_report_keys():
     gate = fairness_gate(maximum=0.5)
     direct = {"gap": 0.25, "other": {"x": 1.0}}
-    finding = release.audit(gate, direct)
+    finding = assessment.Fairness(reports=direct).audit(gate)
     assert finding.observed == 0.25
     mixed = {1: {"gap": 0.25}, "z": {"gap": 0.5}}
-    assert release.audit(gate, mixed).observed == 0.5
+    assert assessment.Fairness(reports=mixed).audit(gate).observed == 0.5
     nested = {"report": {"gap": 0.25}}
-    assert release.audit(gate, nested).observed == 0.25
+    assert assessment.Fairness(reports=nested).audit(gate).observed == 0.25
 
 
 def test_fairness_gate_without_values_or_bound_fails_closed():
-    maximum = release.audit(fairness_gate(maximum=0.5), {})
+    maximum = assessment.Fairness(reports={}).audit(fairness_gate(maximum=0.5))
     assert maximum.encode() == {
         "kind": "fairness",
         "name": "gap",
@@ -811,12 +872,12 @@ def test_fairness_gate_without_values_or_bound_fails_closed():
         "evidence": ["fe"],
         "expected": 0.5,
     }
-    minimum = release.audit(fairness_gate(minimum=0.25), {})
+    minimum = assessment.Fairness(reports={}).audit(fairness_gate(minimum=0.25))
     assert minimum.expected == 0.25
     unbounded = types.SimpleNamespace(
         metric="gap", maximum=None, minimum=None, evidence=("fe",)
     )
-    finding = release.audit(unbounded, {"a": {"gap": 1.0}})
+    finding = assessment.Fairness(reports={"a": {"gap": 1.0}}).audit(unbounded)
     assert finding.encode() == {
         "kind": "fairness",
         "name": "gap",
@@ -836,7 +897,9 @@ def test_evidence_reference_finding_states():
             make_record("waived", result=evidence.Outcome.WAIVED),
         ]
     )
-    good = release.referenced("good", index)
+    good = assessment.Assessment(policy=make_policy(), index=index).referenced(
+        "good"
+    )
     assert good.encode() == {
         "kind": "evidence",
         "name": "good",
@@ -847,18 +910,26 @@ def test_evidence_reference_finding_states():
         "observed": "pass:accepted",
         "expected": "pass:accepted",
     }
-    bad = release.referenced("bad", index)
+    bad = assessment.Assessment(policy=make_policy(), index=index).referenced(
+        "bad"
+    )
     assert bad.passed is False
     assert (
         bad.reason == "required evidence 'bad' is not accepted: fail:accepted"
     )
     assert bad.observed == "fail:accepted"
-    held = release.referenced("held", index)
+    held = assessment.Assessment(policy=make_policy(), index=index).referenced(
+        "held"
+    )
     assert held.passed is False
     assert held.observed == "pass:blocked"
-    assert release.referenced("waived", index).observed == ("waived:accepted")
+    assert assessment.Assessment(policy=make_policy(), index=index).referenced(
+        "waived"
+    ).observed == ("waived:accepted")
     for lookup in (index, None, "text"):
-        absent = release.referenced("nope", lookup)
+        absent = assessment.Assessment(
+            policy=make_policy(), index=lookup
+        ).referenced("nope")
         assert absent.encode() == {
             "kind": "evidence",
             "name": "nope",
@@ -872,7 +943,7 @@ def test_evidence_reference_finding_states():
 
 def test_evaluate_release_names_foreign_metric_keys_as_text():
     policy = make_policy()
-    result = release.assess(
+    result = Verdict.assess(
         policy,
         {1: 2.0, "roc_auc": 0.81, "zz": 1},
         {"metric_uncertainty": {"estimate": 0.81}},
@@ -882,9 +953,7 @@ def test_evaluate_release_names_foreign_metric_keys_as_text():
     reasons = set(result.reasons)
     assert "metric '1' is not declared by the evaluation policy" in reasons
     assert "metric 'zz' is not declared by the evaluation policy" in reasons
-    names = [
-        item.name for item in result.findings if item.kind is release.Kind.INPUT
-    ]
+    names = [item.name for item in result.findings if item.kind is Kind.INPUT]
     assert names == ["1", "zz"]
 
 
@@ -904,7 +973,7 @@ def test_finding_validation_messages_are_exact():
     with pytest.raises(
         ValueError, match=r"^policy_schema_version must not be negative$"
     ):
-        release.Verdict("t", -1, True, (), ())
+        Verdict(task="t", policy=-1, passed=True, findings=(), reasons=())
 
 
 def test_summary_canonical_json_escapes_non_ascii_text():
@@ -925,18 +994,35 @@ def test_gate_findings_for_unusable_metrics_are_failed_and_blocking():
         "evidence": [],
         "expected": 0.5,
     }
-    undeclared = release.judge(gate, set(), {"auc": 1.0})
+    undeclared = assessment.Assessment(
+        policy=types.SimpleNamespace(metrics=()), metrics={"auc": 1.0}
+    ).judge(gate)
     assert undeclared.encode() == dict(
         expected, reason="metric 'auc' is unsupported or undeclared"
     )
-    missing = release.judge(gate, {"auc"}, {})
+    missing = assessment.Assessment(
+        policy=types.SimpleNamespace(
+            metrics=[types.SimpleNamespace(name="auc")]
+        ),
+        metrics={},
+    ).judge(gate)
     assert missing.encode() == dict(expected, reason="metric 'auc' is missing")
-    odd = release.judge(gate, {"auc"}, {"auc": "x"})
+    odd = assessment.Assessment(
+        policy=types.SimpleNamespace(
+            metrics=[types.SimpleNamespace(name="auc")]
+        ),
+        metrics={"auc": "x"},
+    ).judge(gate)
     assert odd.encode() == dict(
         expected, reason="metric 'auc' has an unsupported value"
     )
     with pytest.raises(ValueError, match=r"^observed must be finite$"):
-        release.judge(gate, {"auc"}, {"auc": float("nan")})
+        assessment.Assessment(
+            policy=types.SimpleNamespace(
+                metrics=[types.SimpleNamespace(name="auc")]
+            ),
+            metrics={"auc": float("nan")},
+        ).judge(gate)
 
 
 def test_diagnostic_failures_are_not_passed():
@@ -957,18 +1043,22 @@ def test_diagnostic_failures_are_not_passed():
 
 def test_every_missing_explanation_score_is_reported():
     policy = make_policy_namespace()
-    found = release.explain(policy, {"shap": {"quality": {}}})
+    found = assessment.Diagnostics(reports={"shap": {"quality": {}}}).explain(
+        policy.explanations
+    )
     assert [item.name for item in found] == ["shap.stability", "shap.fidelity"]
     assert [item.passed for item in found] == [False, False]
     only_fidelity = {"shap": {"quality": {"fidelity_score": 0.75}}}
-    found = release.explain(policy, only_fidelity)
+    found = assessment.Diagnostics(reports=only_fidelity).explain(
+        policy.explanations
+    )
     assert [item.passed for item in found] == [False, True]
     assert found[1].reason == "explanation 'shap' fidelity passed: 0.75 >= 0.75"
 
 
 def test_fairness_metric_values_reads_mappings_with_mixed_key_types():
     report = {1: {"m": 0.5}, "m": 0.25, "z": [{"m": 0.75}]}
-    assert release.disparities(report, "m") == (0.25, 0.5, 0.75)
+    assert assessment.Fairness.disparities(report, "m") == (0.25, 0.5, 0.75)
 
 
 def test_a_decisive_gate_fails_a_report_without_a_verdict():
@@ -983,11 +1073,15 @@ def test_a_decisive_gate_fails_a_report_without_a_verdict():
         name="diag", action=evaluation.Remedy.BLOCK, evidence=("e1",)
     )
     report = {"diag": {"value": 1.0}}
-    failed = release.adjudge(decisive, report)
+    failed = assessment.Diagnostics(reports=report).adjudge(decisive)
     assert not failed.passed and failed.blocking
     assert failed.reason == "diagnostic 'diag' reported no verdict"
-    assert release.adjudge(presence, report).passed
-    assert release.adjudge(decisive, {"diag": {"passed": True}}).passed
+    assert assessment.Diagnostics(reports=report).adjudge(presence).passed
+    assert (
+        assessment.Diagnostics(reports={"diag": {"passed": True}})
+        .adjudge(decisive)
+        .passed
+    )
     with pytest.raises(pydantic.ValidationError, match="decisive"):
         evaluation.Requirement(
             name="diag",

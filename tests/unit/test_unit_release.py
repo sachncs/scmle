@@ -16,12 +16,19 @@ def make(
     kind=finding.Kind.METRIC, name="auc", passed=True, blocking=True, **extra
 ):
     return finding.Finding(
-        kind, name, passed, blocking, f"{name} reason", **extra
+        kind=kind,
+        name=name,
+        passed=passed,
+        blocking=blocking,
+        reason=f"{name} reason",
+        **extra,
     )
 
 
 def clean():
-    return verdict.Verdict("binary", 1, True, (make(),), ())
+    return verdict.Verdict(
+        task="binary", policy=1, passed=True, findings=(make(),), reasons=()
+    )
 
 
 def test_the_kinds_and_readiness_values_are_stable():
@@ -53,25 +60,25 @@ def test_the_kinds_and_readiness_values_are_stable():
     ],
 )
 def test_a_finite_real_reads_only_finite_non_bool_numbers(value, expected):
-    assert finding.parse(value) == expected
+    assert finding.Finding.parse(value) == expected
 
 
 def test_a_quantify_converts_numbers_and_keeps_text_and_none():
-    assert finding.quantify("x", 2) == 2.0
-    assert isinstance(finding.quantify("x", 2), float)
-    assert finding.quantify("x", "text") == "text"
-    assert finding.quantify("x", None) is None
+    assert finding.Finding.quantify("x", 2) == 2.0
+    assert isinstance(finding.Finding.quantify("x", 2), float)
+    assert finding.Finding.quantify("x", "text") == "text"
+    assert finding.Finding.quantify("x", None) is None
 
 
 def test_a_quantify_rejects_bools_infinities_and_other_types():
     with pytest.raises(errors.KindError, match=r"^field must not be bool$"):
-        finding.quantify("field", False)
+        finding.Finding.quantify("field", False)
     with pytest.raises(errors.InputError, match=r"^field must be finite$"):
-        finding.quantify("field", math.inf)
+        finding.Finding.quantify("field", math.inf)
     with pytest.raises(
         errors.KindError, match=r"^field must be numeric, text, or None$"
     ):
-        finding.quantify("field", [1])
+        finding.Finding.quantify("field", [1])
 
 
 def test_a_finding_serialises_only_present_values():
@@ -133,7 +140,15 @@ def test_a_finding_serialises_only_present_values():
 )
 def test_a_malformed_finding_is_rejected(arguments, error, message):
     with pytest.raises(error, match=rf"^{message}$"):
-        finding.Finding(*arguments)
+        finding.Finding(
+            **dict(
+                zip(
+                    ("kind", "name", "passed", "blocking", "reason"),
+                    arguments,
+                    strict=False,
+                )
+            )
+        )
 
 
 def test_a_finding_rejects_malformed_evidence():
@@ -152,7 +167,9 @@ def test_a_finding_rejects_malformed_evidence():
 
 
 def test_a_tally_serialises_blocking_failures_as_blockers():
-    assert finding.Tally(3, 2, 1, 2, 1).encode() == {
+    assert finding.Tally(
+        total=3, passed=2, failed=1, blocking=2, failures=1
+    ).encode() == {
         "total": 3,
         "passed": 2,
         "failed": 1,
@@ -199,48 +216,69 @@ def test_a_tally_serialises_blocking_failures_as_blockers():
 )
 def test_an_inconsistent_tally_is_rejected(counts, error, message):
     with pytest.raises(error, match=rf"^{message}$"):
-        finding.Tally(*counts)
+        finding.Tally(
+            **dict(
+                zip(
+                    ("total", "passed", "failed", "blocking", "failures"),
+                    counts,
+                    strict=False,
+                )
+            )
+        )
 
 
 def test_a_tally_accepts_the_boundary_counts():
-    assert finding.Tally(2, 0, 2, 2, 2).failures == 2
-    assert finding.Tally(0, 0, 0, 0, 0).total == 0
+    assert (
+        finding.Tally(
+            total=2, passed=0, failed=2, blocking=2, failures=2
+        ).failures
+        == 2
+    )
+    assert (
+        finding.Tally(total=0, passed=0, failed=0, blocking=0, failures=0).total
+        == 0
+    )
 
 
 def test_tallies_reject_bools_non_integers_and_negatives():
-    finding.tallies({"a": 0, "b": 5})
+    finding.Tally.check({"a": 0, "b": 5})
     with pytest.raises(
         errors.KindError, match=r"^a must be a non-negative integer$"
     ):
-        finding.tallies({"a": False})
+        finding.Tally.check({"a": False})
     with pytest.raises(
         errors.KindError, match=r"^a must be a non-negative integer$"
     ):
-        finding.tallies({"a": "1"})
+        finding.Tally.check({"a": "1"})
     with pytest.raises(
         errors.InputError, match=r"^b must be a non-negative integer$"
     ):
-        finding.tallies({"a": 0, "b": -1})
+        finding.Tally.check({"a": 0, "b": -1})
 
 
 def every_kind():
-    return {kind.value: finding.Tally(0, 0, 0, 0, 0) for kind in finding.Kind}
+    return {
+        kind.value: finding.Tally(
+            total=0, passed=0, failed=0, blocking=0, failures=0
+        )
+        for kind in finding.Kind
+    }
 
 
 def test_an_exhaustive_mapping_must_cover_every_kind_with_tallies():
-    finding.exhaustive(every_kind())
+    verdict.Scorecard.exhaustive(every_kind())
     with pytest.raises(errors.KindError, match=r"must be a mapping"):
-        finding.exhaustive([])
+        verdict.Scorecard.exhaustive([])
     partial = every_kind()
     partial.pop("metric")
     with pytest.raises(
         errors.InputError, match=r"must contain every finding kind"
     ):
-        finding.exhaustive(partial)
+        verdict.Scorecard.exhaustive(partial)
     wrong = every_kind()
     wrong["metric"] = {}
     with pytest.raises(errors.KindError, match=r"must map strings to Tally"):
-        finding.exhaustive(wrong)
+        verdict.Scorecard.exhaustive(wrong)
 
 
 def mixed():
@@ -250,7 +288,11 @@ def mixed():
     warning = make(finding.Kind.FAIRNESS, "gap", passed=False, blocking=False)
     fine = make(finding.Kind.INPUT, "rows", passed=True, blocking=False)
     return verdict.Verdict(
-        "binary", 2, False, (blocker, warning, fine), ("auc reason",)
+        task="binary",
+        policy=2,
+        passed=False,
+        findings=(blocker, warning, fine),
+        reasons=("auc reason",),
     )
 
 
@@ -357,7 +399,15 @@ def test_a_tally_of_a_clean_verdict_is_ready():
 )
 def test_an_inconsistent_verdict_is_rejected(arguments, error, message):
     with pytest.raises(error, match=rf"^{message}$"):
-        verdict.Verdict(*arguments)
+        verdict.Verdict(
+            **dict(
+                zip(
+                    ("task", "policy", "passed", "findings", "reasons"),
+                    arguments,
+                    strict=False,
+                )
+            )
+        )
 
 
 def scorecard(**changes):
@@ -434,21 +484,10 @@ def test_a_scorecard_requires_every_kind():
         scorecard(kinds={})
 
 
-def test_the_kinds_step_renames_each_kinds_counts_both_ways():
-    layout = {"metric": {"blocking_failures": 2, "total": 3}}
-    upgraded = verdict.KINDS.upgrade(layout)
-    assert upgraded == {"metric": {"blockers": 2, "total": 3}}
-    assert verdict.KINDS.downgrade(upgraded) == layout
-    step = verdict.recount(finding.Tally.migrations[0])
-    assert step.upgrade({"a": {"blocking_failures": 1}}) == {
-        "a": {"blockers": 1}
-    }
-
-
 def test_a_fault_gate_passes_only_a_completed_unblocked_plan():
     outcome = clean()
     plan = {"execution_status": "passed", "release_blocked": False}
-    assert guard.faults(outcome, plan) is outcome
+    assert guard.Faults(plan=plan).check(outcome) is outcome
 
 
 @pytest.mark.parametrize(
@@ -461,7 +500,7 @@ def test_a_fault_gate_passes_only_a_completed_unblocked_plan():
     ],
 )
 def test_a_fault_gate_blocks_incomplete_evidence(plan, observed):
-    blocked = guard.faults(clean(), plan)
+    blocked = guard.Faults(plan=plan).check(clean())
     assert blocked.passed is False
     added = next(f for f in blocked.findings if f.name == "fault_injection")
     assert added.kind is finding.Kind.RELIABILITY
@@ -480,9 +519,9 @@ def test_a_fault_gate_blocks_incomplete_evidence(plan, observed):
 
 def test_the_gates_reject_a_non_verdict():
     for call in (
-        lambda: guard.faults({}, {}),
-        lambda: guard.certify({}, {}, True),
-        lambda: guard.countersign({}, None, True),
+        lambda: guard.Faults(plan={}).check({}),
+        lambda: guard.Attestation(record={}, verified=True).check({}),
+        lambda: guard.Countersignature(index=None, verified=True).check({}),
     ):
         with pytest.raises(
             errors.KindError, match=r"^outcome must be Verdict$"
@@ -496,7 +535,10 @@ def signed(value="abc", algorithm="hmac-sha256"):
 
 def test_a_certificate_gate_passes_a_verified_signature():
     outcome = clean()
-    assert guard.certify(outcome, signed(), True) is outcome
+    assert (
+        guard.Attestation(record=signed(), verified=True).check(outcome)
+        is outcome
+    )
 
 
 @pytest.mark.parametrize(
@@ -512,7 +554,7 @@ def test_a_certificate_gate_passes_a_verified_signature():
     ],
 )
 def test_a_certificate_gate_blocks_a_bad_signature(record, verified, observed):
-    blocked = guard.certify(clean(), record, verified)
+    blocked = guard.Attestation(record=record, verified=verified).check(clean())
     added = next(f for f in blocked.findings if f.name == "release_attestation")
     assert blocked.blocked
     assert added.kind is finding.Kind.SECURITY
@@ -527,7 +569,10 @@ def test_a_certificate_gate_blocks_a_bad_signature(record, verified, observed):
 def test_a_countersign_gate_passes_a_verified_signed_index():
     outcome = clean()
     index = evidence.Index(signature="sig")
-    assert guard.countersign(outcome, index, True) is outcome
+    assert (
+        guard.Countersignature(index=index, verified=True).check(outcome)
+        is outcome
+    )
 
 
 @pytest.mark.parametrize(
@@ -539,7 +584,9 @@ def test_a_countersign_gate_passes_a_verified_signed_index():
     ],
 )
 def test_a_countersign_gate_blocks_a_bad_index(index, verified, observed):
-    blocked = guard.countersign(clean(), index, verified)
+    blocked = guard.Countersignature(index=index, verified=verified).check(
+        clean()
+    )
     added = next(f for f in blocked.findings if f.name == "release_evidence")
     assert blocked.blocked
     assert added.observed == observed
@@ -551,16 +598,16 @@ def test_a_countersign_gate_blocks_a_bad_index(index, verified, observed):
 
 def test_the_gates_sort_findings_by_kind_name_and_reason():
     outcome = verdict.Verdict(
-        "binary",
-        1,
-        True,
-        (
+        task="binary",
+        policy=1,
+        passed=True,
+        findings=(
             make(finding.Kind.SECURITY, "zz"),
             make(finding.Kind.DIAGNOSTIC, "aa"),
         ),
-        (),
+        reasons=(),
     )
-    blocked = guard.certify(outcome, None, True)
+    blocked = guard.Attestation(record=None, verified=True).check(outcome)
     assert [(f.kind.value, f.name) for f in blocked.findings] == [
         ("diagnostic", "aa"),
         ("security", "release_attestation"),
