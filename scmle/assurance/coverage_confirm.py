@@ -26,6 +26,8 @@ and the status makes no claim about that.
 """
 
 from collections.abc import Mapping
+import dataclasses
+import logging
 from typing import Any
 
 import numpy
@@ -41,6 +43,8 @@ from scmle.evaluation import coverage
 from scmle.evaluation import exchangeability
 from scmle.evaluation import task_gate
 
+logger = logging.getLogger(__name__)
+
 KIND = "coverage"
 CLAIM_ID = "coverage_nominal"
 DOCUMENT = "coverage_confirmation.json"
@@ -51,300 +55,327 @@ NOTE = (
     "the claim is exact for exchangeable rows; the status does not test "
     "exchangeability between the calibration rows and the confirmation rows"
 )
+LEVELS = (0.5, 0.8, 0.9, 0.95)
 
 
-def principal(task: str) -> dict[str, Any] | None:
-    """The one served interval or set the claim is about, or None.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Choice:
+    """The one served interval or set the claim is about.
 
-    Args:
-        task: The task type value.
-
-    Returns:
-        The method (`residual` for interval tasks, `pooled` for set tasks),
-        the level, the tolerance and the test level; None for any other
-        task.
+    Attributes:
+        method: `residual` for interval tasks, `pooled` for set tasks.
+        level: The nominal coverage level.
+        tolerance: Slack below the level that still counts as met.
+        alpha: The test level.
     """
-    if task in coverage_run.INTERVAL_TASKS:
-        method = "residual"
-    elif task in coverage_run.SET_TASKS:
-        method = "pooled"
-    else:
-        return None
-    return {
-        "method": method,
-        "level": conformal.DEFAULT_COVERAGE,
-        "tolerance": coverage.DEFAULT_TOLERANCE,
-        "alpha": ALPHA,
-    }
 
+    method: str
+    level: float
+    tolerance: float
+    alpha: float = ALPHA
 
-def prefreeze(claim_sha256: str, choice: Mapping[str, Any]) -> dict[str, Any]:
-    """What is frozen before `C` opens.
+    @classmethod
+    def principal(cls, task: str) -> "Choice | None":
+        """The choice fixed by the task type, or None.
 
-    Args:
-        claim_sha256: Hash of `coverage_claim.json`.
-        choice: The primary choice from `principal`.
+        Args:
+            task: The task type value.
 
-    Returns:
-        The claim hash, the primary choice and the decision rule in words.
-    """
-    return {
-        "coverage_claim_sha256": claim_sha256,
-        "primary": dict(choice),
-        "rule": "one-sided exact binomial test that coverage is at least "
-        "level - tolerance, at ALPHA, on the one opening of C",
-    }
-
-
-def registration(
-    claim_sha256: str, choice: Mapping[str, Any]
-) -> confirm.Commitment:
-    """The ledger registration of the claim.
-
-    Args:
-        claim_sha256: Hash of `coverage_claim.json`.
-        choice: The primary choice from `principal`.
-
-    Returns:
-        The registered claim, whose statement names the method, level and
-        floor `level - tolerance` and whose digest covers the frozen body.
-    """
-    floor = float(choice["level"]) - float(choice["tolerance"])
-    return confirm.Commitment(
-        identifier=CLAIM_ID,
-        kind=KIND,
-        statement=(
-            f"the {choice['method']} interval or set at level "
-            f"{choice['level']:g} covers at least {floor:g} of the rows of C"
-        ),
-        sha256=signing.Signer.digest(prefreeze(claim_sha256, choice)),
-    )
-
-
-def shortfall(covered: int, rows: int, floor: float) -> float:
-    """One-sided exact p-value of "coverage is at most `floor`".
-
-    Small values say the coverage is above the floor.
-
-    Args:
-        covered: Number of rows inside their interval or set.
-        rows: Number of rows scored.
-        floor: The coverage level the null hypothesis assumes at most.
-
-    Returns:
-        The probability of at least `covered` hits in `rows` trials at rate
-        `floor`; 1.0 when `rows` is zero.
-    """
-    if rows == 0:
-        return 1.0
-    return float(stats.binom.sf(covered - 1, rows, floor))
-
-
-def decide(
-    covered: int, rows: int, choice: Mapping[str, Any]
-) -> dict[str, Any]:
-    """The test and its status for a covered count.
-
-    Args:
-        covered: Number of rows inside their interval or set.
-        rows: Number of rows scored.
-        choice: The primary choice from `principal`.
-
-    Returns:
-        The counts, observed coverage (None without rows), floor, p-value,
-        one-sided lower limit, `ALPHA` and the status: `confirmed` when the
-        p-value is at most `ALPHA`, otherwise `unverified`.
-    """
-    floor = float(choice["level"]) - float(choice["tolerance"])
-    p_value = shortfall(covered, rows, floor)
-    lower = (
-        coverage.Binomial(covered=covered, rows=rows).interval(
-            level=1.0 - 2.0 * ALPHA
-        )[0]
-        if rows
-        else 0.0
-    )
-    return {
-        "rows": rows,
-        "covered": covered,
-        "coverage": covered / rows if rows else None,
-        "floor": floor,
-        "p_value": p_value,
-        "one_sided_lower_limit": lower,
-        "alpha": ALPHA,
-        "status": CONFIRMED if p_value <= ALPHA else UNVERIFIED,
-    }
-
-
-def capped(task: str, status: str) -> str:
-    """The status after the task type's gate (`task_gate.Gate.cap`).
-
-    A task type that has not passed its measured gate cannot carry a
-    `confirmed` status; the cap never raises a status.
-
-    Args:
-        task: The task type value.
-        status: The status from the coverage test.
-
-    Returns:
-        `status` unchanged unless it is `confirmed`; a `confirmed` status
-        stays so if the task type passed its gate and becomes `unverified`
-        otherwise.
-    """
-    if status != CONFIRMED:
-        return status
-    return task_gate.Gate.load().cap(tasks.Task(task), status)
-
-
-def held(
-    bundle: Any,
-    features: pandas.DataFrame,
-    target: Any,
-    choice: Mapping[str, Any],
-) -> numpy.ndarray:
-    """Whether the primary interval or set holds, per released row.
-
-    Args:
-        bundle: The frozen bundle that serves intervals and sets.
-        features: Features of the released rows.
-        target: True values (regression) or labels (classification).
-        choice: The primary choice from `principal`.
-
-    Returns:
-        A boolean array: True where the value lies in the interval, or the
-        label is in the pooled prediction set.
-    """
-    level = float(choice["level"])
-    if choice["method"] == "residual":
-        band = bundle.predict_interval(
-            features, coverage=level, method="residual"
+        Returns:
+            The primary method of the task's family at
+            `conformal.DEFAULT_COVERAGE`, `coverage.DEFAULT_TOLERANCE` and
+            `ALPHA`; None for a task that serves no interval or set.
+        """
+        served = coverage_run.Served.find(task)
+        if served is None:
+            return None
+        return cls(
+            method=served.primary,
+            level=conformal.DEFAULT_COVERAGE,
+            tolerance=coverage.DEFAULT_TOLERANCE,
+            alpha=ALPHA,
         )
-        values = numpy.asarray(target, dtype=float)
-        return numpy.asarray(
-            (values >= band["lower"].to_numpy())
-            & (values <= band["upper"].to_numpy())
+
+    @classmethod
+    def decode(cls, record: Mapping[str, Any]) -> "Choice":
+        """Rebuilds a choice from its stored record.
+
+        Args:
+            record: The stored `primary` mapping.
+
+        Returns:
+            The choice.
+
+        Raises:
+            TypeError: If the record lacks a field or holds an unknown one.
+        """
+        return cls(**record)
+
+    def encode(self) -> dict[str, Any]:
+        """Returns the JSON-ready record.
+
+        Returns:
+            A mapping of `method`, `level`, `tolerance` and `alpha`.
+        """
+        return dataclasses.asdict(self)
+
+    @property
+    def floor(self) -> float:
+        """The coverage the claim must exceed: `level - tolerance`."""
+        return float(self.level) - float(self.tolerance)
+
+    def prefreeze(self, digest: str) -> dict[str, Any]:
+        """What is frozen before `C` opens.
+
+        Args:
+            digest: Hash of `coverage_claim.json`.
+
+        Returns:
+            The claim hash, the primary choice and the decision rule in words.
+        """
+        return {
+            "coverage_claim_sha256": digest,
+            "primary": self.encode(),
+            "rule": "one-sided exact binomial test that coverage is at least "
+            "level - tolerance, at ALPHA, on the one opening of C",
+        }
+
+    def registration(self, digest: str) -> confirm.Commitment:
+        """The ledger registration of the claim.
+
+        Args:
+            digest: Hash of `coverage_claim.json`.
+
+        Returns:
+            The registered claim, whose statement names the method, level and
+            floor `level - tolerance` and whose digest covers the frozen body.
+        """
+        return confirm.Commitment(
+            identifier=CLAIM_ID,
+            kind=KIND,
+            statement=(
+                f"the {self.method} interval or set at level "
+                f"{self.level:g} covers at least {self.floor:g} of the rows "
+                "of C"
+            ),
+            sha256=signing.Signer.digest(self.prefreeze(digest)),
         )
-    sets = bundle.predict_set(features, level, conditional=None)
-    return numpy.array(
-        [
-            label in found
-            for label, found in zip(list(target), sets, strict=True)
-        ]
-    )
+
+    @staticmethod
+    def shortfall(covered: int, rows: int, floor: float) -> float:
+        """One-sided exact p-value of "coverage is at most `floor`".
+
+        Small values say the coverage is above the floor.
+
+        Args:
+            covered: Number of rows inside their interval or set.
+            rows: Number of rows scored.
+            floor: The coverage level the null hypothesis assumes at most.
+
+        Returns:
+            The probability of at least `covered` hits in `rows` trials at
+            rate `floor`; 1.0 when `rows` is zero.
+        """
+        if rows == 0:
+            return 1.0
+        return float(stats.binom.sf(covered - 1, rows, floor))
+
+    def decide(self, covered: int, rows: int) -> dict[str, Any]:
+        """The test and its status for a covered count.
+
+        Args:
+            covered: Number of rows inside their interval or set.
+            rows: Number of rows scored.
+
+        Returns:
+            The counts, observed coverage (None without rows), floor, p-value,
+            one-sided lower limit, `ALPHA` and the status: `confirmed` when
+            the p-value is at most `ALPHA`, otherwise `unverified`.
+        """
+        floor = self.floor
+        tail = self.shortfall(covered, rows, floor)
+        lower = (
+            coverage.Binomial(covered=covered, rows=rows).interval(
+                level=1.0 - 2.0 * ALPHA
+            )[0]
+            if rows
+            else 0.0
+        )
+        return {
+            "rows": rows,
+            "covered": covered,
+            "coverage": covered / rows if rows else None,
+            "floor": floor,
+            "p_value": tail,
+            "one_sided_lower_limit": lower,
+            "alpha": ALPHA,
+            "status": CONFIRMED if tail <= ALPHA else UNVERIFIED,
+        }
+
+    def held(
+        self, bundle: Any, features: pandas.DataFrame, target: Any
+    ) -> numpy.ndarray:
+        """Whether the primary interval or set holds, per released row.
+
+        Args:
+            bundle: The frozen bundle that serves intervals and sets.
+            features: Features of the released rows.
+            target: True values (regression) or labels (classification).
+
+        Returns:
+            A boolean array: True where the value lies in the interval, or the
+            label is in the pooled prediction set.
+        """
+        return coverage_run.Served.serving(self.method).held(
+            bundle, features, target, float(self.level)
+        )
 
 
-def assess(
-    bundle: Any,
-    features: pandas.DataFrame,
-    target: Any,
-    claim_sha256: str,
-    choice: Mapping[str, Any],
-    task: str = "regression",
-) -> dict[str, Any]:
-    """`coverage_confirmation.json` for the released rows of `C`.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Confirmation:
+    """The registered coverage claim of one frozen bundle, ready to test on C.
 
-    The task type's gate (`task_gate_status.json`) caps the status: a type
-    that has not passed its gate is reported `unverified` whatever the test
-    says, and the document records the gate and whether the cap applied.
-
-    Args:
+    Attributes:
         bundle: The frozen bundle, calibration included.
-        features: Features of the released rows of `C`.
-        target: True values or labels of those rows.
-        claim_sha256: Hash of `coverage_claim.json`.
-        choice: The primary choice from `principal`.
+        choice: The primary choice.
+        digest: Hash of `coverage_claim.json`.
         task: The task type value.
-
-    Returns:
-        The document: the claim identity, the tested result with its
-        status after the cap, the task gate, and a description of the other
-        methods and levels and of exchangeability on the same rows.
     """
-    inside = held(bundle, features, target, choice)
-    result = decide(int(inside.sum()), len(inside), choice)
-    tested = result["status"]
-    result["status"] = capped(task, tested)
-    kind = (
-        bundle.conformal.kind if bundle.conformal is not None else "regression"
-    )
-    levels = (0.5, 0.8, 0.9, 0.95)
-    others = (
-        coverage_run.regressions(bundle, features, target, levels)
-        if kind == "regression"
-        else coverage_run.classwise(bundle, features, target, levels)
-    )
-    return {
-        "schema_version": 1,
-        "claim_id": CLAIM_ID,
-        "coverage_claim_sha256": claim_sha256,
-        "primary": dict(choice),
-        **result,
-        "task_gate": {
-            "task": task,
-            "gate": task_gate.Gate.load().status(tasks.Task(task)),
-            "capped": result["status"] != tested,
-        },
-        "rows_read": "once, by the ledger's opening of C",
-        "note": NOTE,
-        "described_on_the_same_rows": {
-            "note": "description only; these carry no status",
-            "methods": others,
-            "exchangeability": exchangeability.Exchangeability(
-                bundle=bundle, features=features, target=target
-            ).describe(),
-        },
-    }
 
+    bundle: Any
+    choice: Choice
+    digest: str
+    task: str = "regression"
 
-def abstain(reason: str) -> dict[str, Any]:
-    """The document of a claim that `C` could not test.
+    @classmethod
+    def rig(cls, bundle: Any, task: str, digest: str) -> confirm.Docket | None:
+        """The runner of the registered claim, or None when there is none.
 
-    Args:
-        reason: Why the claim was not evaluated.
+        There is none when the task type has no served interval or set, or
+        the bundle holds no calibration.
 
-    Returns:
-        A document with the not-evaluated status and the reason.
-    """
-    return {
-        "schema_version": 1,
-        "claim_id": CLAIM_ID,
-        "status": confirm.NOT_EVALUATED,
-        "reasons": [reason],
-    }
+        Args:
+            bundle: The frozen bundle, calibration included.
+            task: The task value.
+            digest: Hash of `coverage_claim.json`.
 
+        Returns:
+            A runner holding the registration and the evaluation of `C`, or
+            None.
+        """
+        choice = Choice.principal(task)
+        if choice is None or bundle.conformal is None:
+            logger.info("no coverage claim on C for task %s", task)
+            return None
+        confirmation = cls(
+            bundle=bundle, choice=choice, digest=digest, task=task
+        )
+        return confirm.Docket(
+            registered=(choice.registration(digest),), run=confirmation.run
+        )
 
-def rig(
-    bundle: Any,
-    task: str,
-    claim_sha256: str,
-) -> confirm.Docket | None:
-    """The runner of the registered claim, or None when there is none.
-
-    There is none when the task type has no served interval or set, or the
-    bundle holds no calibration.
-
-    Args:
-        bundle: The frozen bundle, calibration included.
-        task: The task value.
-        claim_sha256: Hash of `coverage_claim.json`.
-
-    Returns:
-        A runner holding the registration and the evaluation of `C`, or
-        None.
-    """
-    choice = principal(task)
-    if choice is None or bundle.conformal is None:
-        return None
-
-    def evaluate(
-        features: pandas.DataFrame, target: pandas.Series
+    def run(
+        self, features: pandas.DataFrame, target: pandas.Series
     ) -> confirm.Output:
-        document = assess(bundle, features, target, claim_sha256, choice, task)
+        """Evaluates the claim on the one released frame of `C`.
+
+        Args:
+            features: Features of the released rows of `C`.
+            target: True values or labels of those rows.
+
+        Returns:
+            The claim's status and its `coverage_confirmation.json`.
+        """
+        document = self.assess(features, target)
         return confirm.Output(
             statuses={CLAIM_ID: str(document["status"])},
             documents={DOCUMENT: document},
         )
 
-    return confirm.Docket(
-        registered=(registration(claim_sha256, choice),), run=evaluate
-    )
+    def assess(self, features: pandas.DataFrame, target: Any) -> dict[str, Any]:
+        """`coverage_confirmation.json` for the released rows of `C`.
+
+        The task type's gate (`task_gate_status.json`) caps the status: a type
+        that has not passed its gate is reported `unverified` whatever the
+        test says, and the document records the gate and whether the cap
+        applied.
+
+        Args:
+            features: Features of the released rows of `C`.
+            target: True values or labels of those rows.
+
+        Returns:
+            The document: the claim identity, the tested result with its
+            status after the cap, the task gate, and a description of the
+            other methods and levels and of exchangeability on the same rows.
+        """
+        inside = self.choice.held(self.bundle, features, target)
+        result = self.choice.decide(int(inside.sum()), len(inside))
+        tested = result["status"]
+        result["status"] = self.cap(self.task, tested)
+        logger.info(
+            "coverage claim on C: tested %s, reported %s",
+            tested,
+            result["status"],
+        )
+        others = coverage_run.Served.calibrated(self.bundle).measure(
+            self.bundle, features, target, LEVELS
+        )
+        return {
+            "schema_version": 1,
+            "claim_id": CLAIM_ID,
+            "coverage_claim_sha256": self.digest,
+            "primary": self.choice.encode(),
+            **result,
+            "task_gate": {
+                "task": self.task,
+                "gate": task_gate.Gate.load().status(tasks.Task(self.task)),
+                "capped": result["status"] != tested,
+            },
+            "rows_read": "once, by the ledger's opening of C",
+            "note": NOTE,
+            "described_on_the_same_rows": {
+                "note": "description only; these carry no status",
+                "methods": others,
+                "exchangeability": exchangeability.Exchangeability(
+                    bundle=self.bundle, features=features, target=target
+                ).describe(),
+            },
+        }
+
+    @staticmethod
+    def cap(task: str, status: str) -> str:
+        """The status after the task type's gate (`task_gate.Gate.cap`).
+
+        A task type that has not passed its measured gate cannot carry a
+        `confirmed` status; the cap never raises a status.
+
+        Args:
+            task: The task type value.
+            status: The status from the coverage test.
+
+        Returns:
+            `status` unchanged unless it is `confirmed`; a `confirmed` status
+            stays so if the task type passed its gate and becomes
+            `unverified` otherwise.
+        """
+        if status != CONFIRMED:
+            return status
+        return task_gate.Gate.load().cap(tasks.Task(task), status)
+
+    @staticmethod
+    def abstain(reason: str) -> dict[str, Any]:
+        """The document of a claim that `C` could not test.
+
+        Args:
+            reason: Why the claim was not evaluated.
+
+        Returns:
+            A document with the not-evaluated status and the reason.
+        """
+        return {
+            "schema_version": 1,
+            "claim_id": CLAIM_ID,
+            "status": confirm.NOT_EVALUATED,
+            "reasons": [reason],
+        }

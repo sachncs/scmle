@@ -49,7 +49,7 @@ def survey() -> dict[str, object]:
             else str(leakage.state(screen.DETECTOR_ID, screen.fingerprint()))
         ),
         "identification": sorted(certified.certificated()),
-        "slices": str(coverage_slices.flag().status),
+        "slices": str(coverage_slices.Gate.read().status),
         "tasks": task_gate.Gate.load().records,
     }
 

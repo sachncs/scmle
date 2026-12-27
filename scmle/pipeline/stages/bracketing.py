@@ -96,11 +96,13 @@ class Bracketing(diagnosis.Diagnosis):
         claim = board.get(examination.Decision).claim
         runner = None
         if claim is not None:
-            runner = coverage_confirm.rig(bundle, task.value, claim)
+            runner = coverage_confirm.Confirmation.rig(
+                bundle, task.value, claim
+            )
         if runner is None:
             board.journal.write(
                 coverage_confirm.DOCUMENT,
-                coverage_confirm.abstain(
+                coverage_confirm.Confirmation.abstain(
                     "the bundle holds no conformal calibration, so there is "
                     "no interval or set to test on C"
                 ),
@@ -217,19 +219,20 @@ class Bracketing(diagnosis.Diagnosis):
         test_features = rows[0]
         slices = {
             column: (
-                coverage_slices.bucket(
-                    test_features[column], split.features.get(column)
-                )
+                coverage_slices.Column(
+                    values=test_features[column],
+                    reference=split.features.get(column),
+                ).bucket()
                 if column in test_features.columns
                 else None
             )
             for column in scoring.slicers(board)
         }
-        measured = coverage_run.report(
+        measured = coverage_run.Served.report(
             bundle,
             *rows,
             scoring.COVERAGE_LEVELS,
-            claim_sha256=board.get(examination.Decision).claim,
+            digest=board.get(examination.Decision).claim,
             slices=slices,
         )
         if measured is not None:

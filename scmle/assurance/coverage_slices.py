@@ -26,6 +26,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
 import json
+import logging
 from pathlib import Path
 from typing import Any
 from typing import ClassVar
@@ -33,9 +34,11 @@ from typing import ClassVar
 import numpy
 import pandas
 
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 import scmle.certificates
 from scmle.evaluation import coverage
+
+logger = logging.getLogger(__name__)
 
 MAX_LEVELS = 12
 BANDS = 4
@@ -51,7 +54,7 @@ NOTE = (
 )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Gate:
     """Whether the per-slice coverage flag is certified.
 
@@ -122,162 +125,232 @@ class Gate:
             ),
         }
 
+    @staticmethod
+    def fingerprint() -> str:
+        """Hash of the package code the slice-flag certificate measured.
 
-def fingerprint() -> str:
-    """Hash of the package code the slice-flag certificate measured.
+        Returns:
+            The code hash of `coverage.Coverage.undercovered`,
+            `coverage.Holm.rejected` and `coverage.Binomial.deficit`.
+        """
+        return hashing.Code(
+            objects=(
+                coverage.Coverage.undercovered,
+                coverage.Holm.rejected,
+                coverage.Binomial.deficit,
+            )
+        ).digest()
 
-    Returns:
-        The code hash of `coverage.Coverage.undercovered`,
-        `coverage.Holm.rejected` and `coverage.Binomial.deficit`.
-    """
-    return certificates.fingerprint(
-        coverage.Coverage.undercovered,
-        coverage.Holm.rejected,
-        coverage.Binomial.deficit,
-    )
+    @classmethod
+    def read(cls, path: Path | None = None) -> "Gate":
+        """Whether the stored slice-flag certificate is current and passing.
 
+        The certificate file ships with the package; without it the
+        flag is descriptive.
 
-def flag(path: Path | None = None) -> Gate:
-    """Whether the stored slice-flag certificate is current and passing.
+        Args:
+            path: Certificate file to read; the default store when None.
 
-    The certificate file ships with the package; without it the
-    flag is descriptive.
+        Returns:
+            A `gating` gate, with the smallest certified slice size, when the
+            file has an entry for the flag whose method hash matches the
+            current code and which passed. Otherwise a `descriptive` gate
+            whose reason says whether the file, the entry, currency or the
+            pass is missing.
+        """
+        target = STORE_PATH if path is None else path
+        if not target.exists():
+            found = cls(
+                status=DESCRIPTIVE, reason="no coverage certificate file"
+            )
+        else:
+            entry = (
+                json.loads(target.read_text(encoding="utf-8"))
+                .get("gates", {})
+                .get(GATE)
+            )
+            found = cls.judge(entry)
+        logger.debug("slice flag gate is %s: %s", found.status, found.reason)
+        return found
 
-    Args:
-        path: Certificate file to read; the default store when None.
+    @classmethod
+    def judge(cls, entry: Mapping[str, Any] | None) -> "Gate":
+        """The gate a stored slice-flag certificate entry grants.
 
-    Returns:
-        A `gating` gate, with the smallest certified slice size, when the
-        file has an entry for the flag whose method hash matches the current
-        code and which passed. Otherwise a `descriptive` gate whose reason
-        says whether the file, the entry, currency or the pass is missing.
-    """
-    target = STORE_PATH if path is None else path
-    if not target.exists():
-        return Gate(DESCRIPTIVE, "no coverage certificate file")
-    entry = (
-        json.loads(target.read_text(encoding="utf-8"))
-        .get("gates", {})
-        .get(GATE)
-    )
-    if entry is None:
-        return Gate(DESCRIPTIVE, "no certificate for the slice flag")
-    if entry.get("method_hash") != fingerprint():
-        return Gate(
-            DESCRIPTIVE, "stale: the code changed since it was measured"
+        Args:
+            entry: The stored entry of the flag, or None without one.
+
+        Returns:
+            A `gating` gate with the smallest certified slice size when the
+            entry's method hash matches the current code and it passed;
+            otherwise a `descriptive` gate saying what is missing.
+        """
+        if entry is None:
+            return cls(
+                status=DESCRIPTIVE, reason="no certificate for the slice flag"
+            )
+        if entry.get("method_hash") != cls.fingerprint():
+            return cls(
+                status=DESCRIPTIVE,
+                reason="stale: the code changed since it was measured",
+            )
+        if not entry.get("passed"):
+            return cls(
+                status=DESCRIPTIVE,
+                reason="the certificate missed its pre-registered floor",
+            )
+        return cls(
+            status=GATING,
+            reason="false-flag rate and detection met their pre-registered "
+            "floors",
+            rows=entry.get("min_certified_rows"),
         )
-    if not entry.get("passed"):
-        return Gate(
-            DESCRIPTIVE, "the certificate missed its pre-registered floor"
-        )
-    return Gate(
-        GATING,
-        "false-flag rate and detection met their pre-registered floors",
-        entry.get("min_certified_rows"),
-    )
+
+    def summary(
+        self,
+        inside: numpy.ndarray,
+        sizes: numpy.ndarray,
+        labels: Sequence[Any],
+        nominal: float,
+        level: float = 0.95,
+        calibration: int | None = None,
+    ) -> dict[str, Any]:
+        """Coverage, mean size and the margin flag of each slice level.
+
+        With `calibration`, the flag's null is the beta-binomial of a shared
+        conformal quantile of that many scores (`coverage.Binomial.deficit`);
+        without it, the binomial of independent rows. A shared quantile makes
+        every row's coverage move together, so the binomial flags too often.
+
+        Args:
+            inside: Whether the interval or set held, per row.
+            sizes: Interval width or set size, per row.
+            labels: Slice label of each row.
+            nominal: The requested coverage.
+            level: Confidence level of each reported interval.
+            calibration: Number of calibration scores behind a shared
+                conformal quantile, or None for independent rows.
+
+        Returns:
+            For each slice of at least `coverage.MIN_SLICE_ROWS` rows: its
+            counts, coverage with interval, mean size (None if any size is
+            infinite), flag, flag p-value and whether the flag is certified
+            for its size. Also the flagged names, the margin, the gate, the
+            number of skipped slices and a note; `descriptive` is True unless
+            the gate is gating.
+        """
+        verdicts = coverage.Coverage(
+            covered=inside, nominal=nominal
+        ).undercovered(labels=labels, calibration=calibration)
+        flags = numpy.asarray(inside, dtype=bool)
+        widths = numpy.asarray(sizes, dtype=float)
+        names = numpy.asarray([str(v) for v in labels])
+        found: list[dict[str, Any]] = []
+        skipped = 0
+        for name in sorted(set(names)):
+            mask = names == name
+            rows = int(mask.sum())
+            if rows < coverage.MIN_SLICE_ROWS:
+                skipped += 1
+                continue
+            verdict = verdicts["slices"][name]
+            found.append(
+                self.entry(name, flags[mask], widths[mask], level, verdict)
+            )
+        return {
+            "descriptive": self.status != GATING,
+            "nominal": nominal,
+            "level": level,
+            "slices": found,
+            "flagged": [item["slice"] for item in found if item["flag"]],
+            "flag_margin": coverage.SLICE_MARGIN,
+            "flag_gate": self.encode(),
+            "skipped_for_support": skipped,
+            "note": NOTE,
+        }
+
+    def declare(
+        self,
+        inside: numpy.ndarray,
+        sizes: numpy.ndarray,
+        labels: Mapping[str, Any],
+        level: float,
+        calibration: int | None = None,
+    ) -> dict[str, Any]:
+        """The slice descriptions of one method and level, per declared column.
+
+        Args:
+            inside: Whether the interval or set held, per row.
+            sizes: Interval width or set size, per row.
+            labels: Slice label of each row by column; None for a column that
+                cannot be sliced.
+            level: The coverage level.
+            calibration: Number of calibration scores behind the method's
+                shared conformal quantile, or None when it has none; it sets
+                the null of the slice flag (`summary`).
+
+        Returns:
+            By column, a `summary`, or a `not_assessable` record for a column
+            without labels.
+        """
+        found: dict[str, Any] = {}
+        for column, assigned in labels.items():
+            if assigned is None:
+                found[column] = {
+                    "status": "not_assessable",
+                    "reason": "the column is missing or has too many levels",
+                }
+            else:
+                found[column] = self.summary(
+                    inside, sizes, assigned, level, calibration=calibration
+                )
+        return found
 
 
-def bucket(
-    values: pandas.Series, reference: pandas.Series | None = None
-) -> pandas.Series | None:
-    """Slice label of each row, or None when the column cannot be sliced.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Column:
+    """One declared slice column, on the scored rows and the development rows.
 
-    Args:
+    Attributes:
         values: The column on the rows being scored.
         reference: The same column on the development rows, where the band
-            edges of a numeric column are taken.
-
-    Returns:
-        A series of labels aligned with `values`: `band k` (or `missing`)
-        for a numeric (non-boolean) column with more than `MAX_LEVELS`
-        distinct values (counted in `reference` when given), otherwise the
-        values as text; None if a column has more than `MAX_LEVELS` levels
-        and is not numeric-banded.
+            edges of a numeric column are taken; None to take them from
+            `values`.
     """
-    seen = reference if reference is not None else values
-    if pandas.api.types.is_numeric_dtype(
-        seen
-    ) and not pandas.api.types.is_bool_dtype(seen):
-        clean = pandas.to_numeric(seen, errors="coerce").dropna()
-        if clean.nunique() > MAX_LEVELS:
-            edges = numpy.unique(
-                numpy.quantile(clean, numpy.linspace(0, 1, BANDS + 1)[1:-1])
-            )
-            numbers = pandas.to_numeric(values, errors="coerce").to_numpy(float)
-            bands = numpy.searchsorted(edges, numbers, side="right") + 1
-            labels = [
-                f"band {band}" if not numpy.isnan(n) else "missing"
-                for band, n in zip(bands, numbers, strict=True)
-            ]
-            return pandas.Series(labels, index=values.index)
-    if seen.nunique() > MAX_LEVELS or values.nunique() > MAX_LEVELS:
-        return None
-    return values.astype(str)
 
+    values: pandas.Series
+    reference: pandas.Series | None = None
 
-def summary(
-    inside: numpy.ndarray,
-    sizes: numpy.ndarray,
-    labels: Sequence[Any],
-    nominal: float,
-    level: float = 0.95,
-    gate: Gate | None = None,
-    calibration: int | None = None,
-) -> dict[str, Any]:
-    """Coverage, mean size and the margin flag of each slice level.
+    def bucket(self) -> pandas.Series | None:
+        """Slice label of each row, or None when the column cannot be sliced.
 
-    With `calibration`, the flag's null is the beta-binomial of a shared
-    conformal quantile of that many scores (`coverage.Binomial.deficit`);
-    without it, the binomial of independent rows. A shared quantile makes every
-    row's coverage move together, so the binomial flags too often.
-
-    Args:
-        inside: Whether the interval or set held, per row.
-        sizes: Interval width or set size, per row.
-        labels: Slice label of each row.
-        nominal: The requested coverage.
-        level: Confidence level of each reported interval.
-        gate: The flag's certificate state; read from the stored certificate
-            when omitted.
-        calibration: Number of calibration scores behind a shared conformal
-            quantile, or None for independent rows.
-
-    Returns:
-        For each slice of at least `coverage.MIN_SLICE_ROWS` rows: its
-        counts, coverage with interval, mean size (None if any size is
-        infinite), flag, flag p-value and whether the flag is certified for
-        its size. Also the flagged names, the margin, the gate, the number
-        of skipped slices and a note; `descriptive` is True unless the gate
-        is gating.
-    """
-    gate = flag() if gate is None else gate
-    flags_found = coverage.Coverage(
-        covered=inside, nominal=nominal
-    ).undercovered(labels=labels, calibration=calibration)
-    gating = gate.status == GATING
-    flags = numpy.asarray(inside, dtype=bool)
-    widths = numpy.asarray(sizes, dtype=float)
-    names = numpy.asarray([str(v) for v in labels])
-    found: list[dict[str, Any]] = []
-    skipped = 0
-    for name in sorted(set(names)):
-        mask = names == name
-        rows = int(mask.sum())
-        if rows < coverage.MIN_SLICE_ROWS:
-            skipped += 1
-            continue
-        verdict = flags_found["slices"][name]
-        found.append(
-            gate.entry(name, flags[mask], widths[mask], level, verdict)
-        )
-    return {
-        "descriptive": not gating,
-        "nominal": nominal,
-        "level": level,
-        "slices": found,
-        "flagged": [item["slice"] for item in found if item["flag"]],
-        "flag_margin": coverage.SLICE_MARGIN,
-        "flag_gate": gate.encode(),
-        "skipped_for_support": skipped,
-        "note": NOTE,
-    }
+        Returns:
+            A series of labels aligned with `values`: `band k` (or `missing`)
+            for a numeric (non-boolean) column with more than `MAX_LEVELS`
+            distinct values (counted in `reference` when given), otherwise the
+            values as text; None if a column has more than `MAX_LEVELS`
+            levels and is not numeric-banded.
+        """
+        values = self.values
+        seen = self.reference if self.reference is not None else values
+        if pandas.api.types.is_numeric_dtype(
+            seen
+        ) and not pandas.api.types.is_bool_dtype(seen):
+            clean = pandas.to_numeric(seen, errors="coerce").dropna()
+            if clean.nunique() > MAX_LEVELS:
+                edges = numpy.unique(
+                    numpy.quantile(clean, numpy.linspace(0, 1, BANDS + 1)[1:-1])
+                )
+                numbers = pandas.to_numeric(values, errors="coerce").to_numpy(
+                    float
+                )
+                bands = numpy.searchsorted(edges, numbers, side="right") + 1
+                labels = [
+                    f"band {band}" if not numpy.isnan(n) else "missing"
+                    for band, n in zip(bands, numbers, strict=True)
+                ]
+                return pandas.Series(labels, index=values.index)
+        if seen.nunique() > MAX_LEVELS or values.nunique() > MAX_LEVELS:
+            logger.debug("a slice column has more than %d levels", MAX_LEVELS)
+            return None
+        return values.astype(str)

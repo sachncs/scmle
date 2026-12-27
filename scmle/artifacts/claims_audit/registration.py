@@ -68,7 +68,9 @@ def reconcile(
     gate = document.get("task_gate")
     expected = redone["status"]
     if isinstance(gate, dict) and "task" in gate:
-        expected = coverage_confirm.capped(str(gate["task"]), expected)
+        expected = coverage_confirm.Confirmation.cap(
+            str(gate["task"]), expected
+        )
     if expected != document.get("status"):
         problems.append("the status does not follow from the test")
     sealed_row = (ledger.confirmation or {}).get("claims", {})
@@ -108,17 +110,15 @@ def reconfirm(
     claim = files.read(run_dir / coverage_run.CLAIM_FILE)
     try:
         claim_hash = signing.Signer.digest(claim or {})
-        choice = document["primary"]
-        body = coverage_confirm.prefreeze(claim_hash, choice)
+        choice = coverage_confirm.Choice.decode(document["primary"])
+        body = choice.prefreeze(claim_hash)
         if document.get("coverage_claim_sha256") != claim_hash:
             problems.append("the document names another coverage claim")
         # `orphaned` returned None: it is registered.
         registration = cast("dict[str, Any]", registered)
         if signing.Signer.digest(body) != registration["sha256"]:
             problems.append("the registration hash differs from the ledger's")
-        redone = coverage_confirm.decide(
-            int(document["covered"]), int(document["rows"]), choice
-        )
+        redone = choice.decide(int(document["covered"]), int(document["rows"]))
     except (KeyError, TypeError, ValueError):
         # handled: returned as failed finding/problem/refusal with error text
         return verdict.Finding(name, verdict.FAIL, "the document is malformed")
