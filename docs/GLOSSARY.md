@@ -219,8 +219,9 @@ is `warn`); the score is labelled provisional until a person settles it. See "un
 
 **Meaning.** A column the leakage screen flags although it is legitimate: its
 values really are known at prediction time.
-**Example.** Two of the 30 breast-cancer measurements (`worst radius` and
-`worst area`) when the whole table is screened.
+**Example.** A real breast-cancer column flagged beside a planted leak, as in
+67 of 2600 certification worlds; none of the 30 measurements is flagged when
+the table as shipped is screened.
 **Why it matters.** No screen can tell them from leaks every time, because a
 strong honest predictor and a leak look alike in the data. See [Leakage](LEAKAGE.md).
 
