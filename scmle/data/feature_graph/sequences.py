@@ -2,6 +2,7 @@
 
 import abc
 from collections.abc import Mapping
+import logging
 from typing import Any
 
 import pandas
@@ -11,6 +12,8 @@ from scmle.contracts import tasks
 from scmle.data.feature_graph.operations import Inputs
 from scmle.data.feature_graph.operations import Operation
 from scmle.data.feature_graph.operations import Params
+
+logger = logging.getLogger(__name__)
 
 
 class Sequential(Operation):
@@ -36,6 +39,7 @@ class Sequential(Operation):
         Raises:
             ConfigError: Always.
         """
+        logger.debug("refused row-wise use of %s", self.name)
         raise errors.ConfigError(f"{self.name} is an ordered operation")
 
     @abc.abstractmethod
@@ -82,6 +86,7 @@ class Lag(Sequential):
         """
         super().validate(node)
         if int(self.resolved(node)["k"]) < 1:
+            logger.debug("refused a lag below 1")
             raise errors.ConfigError(f"node '{node.name}': lag k must be >= 1")
 
     def compute(self, grouped: Any, params: Params) -> pandas.Series:
@@ -127,6 +132,7 @@ class Diff(Sequential):
         """
         super().validate(node)
         if int(self.resolved(node)["k"]) < 1:
+            logger.debug("refused a diff lag below 1")
             raise errors.ConfigError(f"node '{node.name}': diff k must be >= 1")
 
     def compute(self, grouped: Any, params: Params) -> pandas.Series:

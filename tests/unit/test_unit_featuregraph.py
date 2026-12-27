@@ -22,7 +22,7 @@ def spec(**kwargs):
 
 
 def run(op, values, **params):
-    operation = registry.lookup(op)
+    operation = operations.Operation.lookup(op)
     inputs = [pandas.Series(v, dtype=float) for v in values]
     resolved = {**operation.defaults, **params}
     state = operation.fit(inputs, resolved)
@@ -30,7 +30,7 @@ def run(op, values, **params):
 
 
 def test_the_registry_holds_every_operation_by_name():
-    assert sorted(registry.OPS) == sorted(
+    assert sorted(operations.Operation.registry) == sorted(
         [
             "log1p",
             "sqrt",
@@ -52,9 +52,9 @@ def test_the_registry_holds_every_operation_by_name():
             "expanding_mean",
         ]
     )
-    assert isinstance(registry.lookup("lag"), sequences.Lag)
+    assert isinstance(operations.Operation.lookup("lag"), sequences.Lag)
     with pytest.raises(errors.ConfigError, match="unknown feature operation"):
-        registry.lookup("nope")
+        operations.Operation.lookup("nope")
 
 
 def test_validate_checks_arity_at_both_bounds():
@@ -183,9 +183,9 @@ def test_ordered_operations_refuse_row_wise_use():
 
 @pytest.mark.parametrize("op", ["lag", "diff"])
 def test_lag_and_diff_need_a_positive_distance(op):
-    registry.lookup(op).validate(node("n", op, ["a"], k=1))
+    operations.Operation.lookup(op).validate(node("n", op, ["a"], k=1))
     with pytest.raises(errors.ConfigError, match=f"{op} k must be >= 1"):
-        registry.lookup(op).validate(node("n", op, ["a"], k=0))
+        operations.Operation.lookup(op).validate(node("n", op, ["a"], k=0))
 
 
 def test_sequential_operations_compute_within_groups():
@@ -222,7 +222,7 @@ def test_segregate_splits_ordered_from_row_wise_nodes():
             node("r", "rolling_mean", ["a"]),
         ]
     )
-    ordered, rowwise = registry.segregate(graph)
+    ordered, rowwise = registry.Graph(nodes=tuple(graph.nodes)).segregate()
     assert [n.name for n in ordered] == ["l", "r"]
     assert [n.name for n in rowwise] == ["s"]
 
@@ -231,7 +231,9 @@ def test_validate_graph_accepts_a_sound_graph():
     graph = tasks.Derivation(
         nodes=[node("l", "lag", ["a"]), node("s", "sqrt", ["l"])]
     )
-    registry.validate(graph, {"a", "y"}, spec(time="t"))
+    registry.Graph(nodes=tuple(graph.nodes)).validate(
+        {"a", "y"}, spec(time="t")
+    )
 
 
 @pytest.mark.parametrize(
@@ -252,12 +254,15 @@ def test_validate_graph_accepts_a_sound_graph():
 def test_validate_graph_rejects_unsound_graphs(nodes, data, message):
     graph = tasks.Derivation(nodes=nodes)
     with pytest.raises(errors.ConfigError, match=message):
-        registry.validate(graph, {"a", "y"}, spec(**data))
+        registry.Graph(nodes=tuple(graph.nodes)).validate(
+            {"a", "y"}, spec(**data)
+        )
 
 
 def test_roots_lists_raw_inputs_in_first_use_order():
     nodes = [node("p", "sum", ["b", "a"]), node("q", "sum", ["p", "a", "c"])]
-    assert registry.roots(nodes, {"p", "q"}) == ["b", "a", "c"]
+    graph = registry.Graph(nodes=tuple(nodes))
+    assert graph.roots({"p", "q"}) == ["b", "a", "c"]
 
 
 def test_the_transformer_learns_state_on_fit_and_reuses_it():

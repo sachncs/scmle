@@ -2,6 +2,7 @@
 
 import abc
 from collections.abc import Mapping
+import logging
 from typing import Any
 from typing import cast
 from typing import ClassVar
@@ -12,6 +13,8 @@ import pandas
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data.validation import columns
+
+logger = logging.getLogger(__name__)
 
 MAX_ARITY = 64
 
@@ -28,7 +31,11 @@ EPOCH = pandas.Timestamp("1970-01-01")
 class Operation(abc.ABC):
     """One operation of the graph.
 
+    Every concrete subclass that sets `name` registers itself in `registry`
+    when it is defined, so `lookup` finds it by that name.
+
     Attributes:
+        registry: The operation class registered under each name.
         name: Name used in `Node.op`.
         min_inputs: Minimum number of inputs.
         max_inputs: Maximum number of inputs.
@@ -37,11 +44,43 @@ class Operation(abc.ABC):
             rejected.
     """
 
+    registry: ClassVar[dict[str, type["Operation"]]] = {}
     name: ClassVar[str]
     min_inputs: ClassVar[int] = 1
     max_inputs: ClassVar[int] = 1
     ordered: ClassVar[bool] = False
     defaults: ClassVar[Mapping[str, Any]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass that names itself.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        if "name" in vars(cls):
+            Operation.registry[cls.name] = cls
+
+    @classmethod
+    def lookup(cls, name: str) -> "Operation":
+        """Looks up a registered operation.
+
+        Args:
+            name: The operation name, as used in `Node.op`.
+
+        Returns:
+            An instance of the operation registered under `name`.
+
+        Raises:
+            ConfigError: If the name is unknown.
+        """
+        if name not in cls.registry:
+            logger.debug("refused unknown feature operation %r", name)
+            raise errors.ConfigError(
+                f"unknown feature operation '{name}'; "
+                f"available: {sorted(cls.registry)}"
+            )
+        return cls.registry[name]()
 
     def validate(self, node: tasks.Node) -> None:
         """Checks the node's input count and parameter names.
@@ -55,12 +94,14 @@ class Operation(abc.ABC):
         """
         count = len(node.inputs)
         if not self.min_inputs <= count <= self.max_inputs:
+            logger.debug("refused %s with %d inputs", self.name, count)
             raise errors.ConfigError(
                 f"node '{node.name}': {self.name} takes "
                 f"{self.min_inputs}..{self.max_inputs} inputs, got {count}"
             )
         unknown = set(node.params) - set(self.defaults)
         if unknown:
+            logger.debug("refused unknown parameters for %s", self.name)
             raise errors.ConfigError(
                 f"node '{node.name}': unknown parameters {sorted(unknown)} "
                 f"for {self.name}; allowed: {sorted(self.defaults)}"
@@ -104,6 +145,35 @@ class Operation(abc.ABC):
             The derived column, aligned with the inputs' index.
         """
 
+    def compute(self, grouped: Any, params: Params) -> pandas.Series:  # noqa: ARG002 -- Operation interface
+        """Rejects a time-ordered computation of a row-wise operation.
+
+        Ordered operations override this; `Temporal` calls it.
+
+        Args:
+            grouped: Unused.
+            params: Unused.
+
+        Raises:
+            ConfigError: Always.
+        """
+        logger.debug("refused %s as an ordered operation", self.name)
+        raise errors.ConfigError(f"{self.name} is not an ordered op")
+
+    def lookback(self, params: Params) -> int | None:  # noqa: ARG002 -- Operation interface
+        """Rejects a look-back query on a row-wise operation.
+
+        Ordered operations override this; `Temporal.depth` calls it.
+
+        Args:
+            params: Unused.
+
+        Raises:
+            ConfigError: Always.
+        """
+        logger.debug("refused %s as an ordered operation", self.name)
+        raise errors.ConfigError(f"{self.name} is not an ordered op")
+
 
 class Log1p(Operation):
     """`log(1 + max(x, 0))`."""
@@ -129,7 +199,7 @@ class Log1p(Operation):
         # A ufunc on a Series returns a Series; the numpy stubs say ndarray.
         return cast(
             "pandas.Series",
-            numpy.log1p(columns.scrub(inputs[0]).clip(lower=0)),
+            numpy.log1p(columns.Quantitative.scrub(inputs[0]).clip(lower=0)),
         )
 
 
@@ -156,7 +226,7 @@ class Sqrt(Operation):
         """
         return cast(
             "pandas.Series",
-            numpy.sqrt(columns.scrub(inputs[0]).clip(lower=0)),
+            numpy.sqrt(columns.Quantitative.scrub(inputs[0]).clip(lower=0)),
         )
 
 
@@ -181,7 +251,7 @@ class Square(Operation):
         Returns:
             `x ** 2` per row.
         """
-        return columns.scrub(inputs[0]) ** 2
+        return columns.Quantitative.scrub(inputs[0]) ** 2
 
 
 class Absolute(Operation):
@@ -205,7 +275,7 @@ class Absolute(Operation):
         Returns:
             `abs(x)` per row.
         """
-        return columns.scrub(inputs[0]).abs()
+        return columns.Quantitative.scrub(inputs[0]).abs()
 
 
 class Missingness(Operation):
@@ -255,9 +325,9 @@ class Sum(Operation):
         Returns:
             The row-wise sum; NaN where any input is NaN.
         """
-        return sum(columns.scrub(s) for s in inputs[1:]) + columns.scrub(
-            inputs[0]
-        )
+        return sum(
+            columns.Quantitative.scrub(s) for s in inputs[1:]
+        ) + columns.Quantitative.scrub(inputs[0])
 
 
 class Difference(Operation):
@@ -283,7 +353,9 @@ class Difference(Operation):
         Returns:
             `a - b` per row.
         """
-        return columns.scrub(inputs[0]) - columns.scrub(inputs[1])
+        return columns.Quantitative.scrub(
+            inputs[0]
+        ) - columns.Quantitative.scrub(inputs[1])
 
 
 class Product(Operation):
@@ -309,9 +381,9 @@ class Product(Operation):
         Returns:
             The row-wise product; NaN where any input is NaN.
         """
-        result = columns.scrub(inputs[0])
+        result = columns.Quantitative.scrub(inputs[0])
         for series in inputs[1:]:
-            result = result * columns.scrub(series)
+            result = result * columns.Quantitative.scrub(series)
         return result
 
 
@@ -338,8 +410,10 @@ class Ratio(Operation):
         Returns:
             `a / b` per row, NaN where `b` is zero.
         """
-        denominator = columns.scrub(inputs[1]).replace(0.0, numpy.nan)
-        return columns.scrub(inputs[0]) / denominator
+        denominator = columns.Quantitative.scrub(inputs[1]).replace(
+            0.0, numpy.nan
+        )
+        return columns.Quantitative.scrub(inputs[0]) / denominator
 
 
 class Clip(Operation):
@@ -359,7 +433,7 @@ class Clip(Operation):
             The (low, high) quantile values, or (-inf, inf) when the column
             has no finite values.
         """
-        values = columns.scrub(inputs[0]).dropna()
+        values = columns.Quantitative.scrub(inputs[0]).dropna()
         if values.empty:
             return (-numpy.inf, numpy.inf)
         low, high = numpy.quantile(values, [params["lower"], params["upper"]])
@@ -381,7 +455,9 @@ class Clip(Operation):
         Returns:
             The column limited to the bounds.
         """
-        return columns.scrub(inputs[0]).clip(lower=state[0], upper=state[1])
+        return columns.Quantitative.scrub(inputs[0]).clip(
+            lower=state[0], upper=state[1]
+        )
 
 
 class Standardize(Operation):
@@ -400,7 +476,7 @@ class Standardize(Operation):
             The (mean, std) pair; the std is 1.0 when it is zero or fewer than
             two values exist, and the mean is 0.0 for an empty column.
         """
-        values = columns.scrub(inputs[0]).dropna()
+        values = columns.Quantitative.scrub(inputs[0]).dropna()
         spread = float(values.std()) if len(values) > 1 else 0.0
         return (float(values.mean()) if len(values) else 0.0, spread or 1.0)
 
@@ -420,7 +496,9 @@ class Standardize(Operation):
         Returns:
             The z-score per row.
         """
-        scores: pandas.Series = (columns.scrub(inputs[0]) - state[0]) / state[1]
+        scores: pandas.Series = (
+            columns.Quantitative.scrub(inputs[0]) - state[0]
+        ) / state[1]
         return scores
 
 
@@ -441,7 +519,7 @@ class Bin(Operation):
             The sorted unique interior edges as an array; empty when the
             column has no finite values.
         """
-        values = columns.scrub(inputs[0]).dropna().to_numpy()
+        values = columns.Quantitative.scrub(inputs[0]).dropna().to_numpy()
         if values.size == 0:
             return numpy.array([])
         edges = numpy.quantile(
@@ -465,7 +543,7 @@ class Bin(Operation):
         Returns:
             The ordinal bin code per row as a float; NaN stays NaN.
         """
-        values = columns.scrub(inputs[0])
+        values = columns.Quantitative.scrub(inputs[0])
         codes = numpy.searchsorted(
             state, values.to_numpy(), side="right"
         ).astype(float)
@@ -506,6 +584,7 @@ class Calendar(Operation):
         super().validate(node)
         part = self.resolved(node)["part"]
         if part not in self.parts:
+            logger.debug("refused an unknown datepart part")
             raise errors.ConfigError(
                 f"node '{node.name}': datepart part must be one of "
                 f"{sorted(self.parts)}, got '{part}'"

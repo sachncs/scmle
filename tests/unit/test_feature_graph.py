@@ -240,8 +240,9 @@ def test_validation_rejects_bad_graphs():
     available = {"a", "b", "t", "y"}
 
     def check(nodes, **data):
-        feature_graph.validate(
-            tasks.Derivation(nodes=nodes), available, data_spec(**data)
+        spec = tasks.Derivation(nodes=nodes)
+        feature_graph.Graph(nodes=tuple(spec.nodes)).validate(
+            available, data_spec(**data)
         )
 
     check([node("s", "sum", ["a", "b"])])

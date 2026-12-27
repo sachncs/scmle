@@ -227,7 +227,7 @@ class Surveying(labelling.Labelling):
                 spec.validation.seed,
             ).inspect(
                 allowance=spec.resources.budget * label_noise.SHARE,
-                threads=profiler.cap(spec.resources.cpu),
+                threads=profiler.Profiler.cap(spec.resources.cpu),
             )
             if observation.note:
                 notes.append(observation.note)
@@ -272,10 +272,11 @@ def graft(
     graph = spec.derivation
     if not graph.nodes:
         return profile
-    ordered, rowwise = feature_graph.segregate(graph)
+    derivation = feature_graph.Graph(nodes=tuple(graph.nodes))
+    ordered, rowwise = derivation.segregate()
     plan = profile.plan
     computed = {n.name for n in graph.nodes} | plan.engineered
-    needed = feature_graph.roots(graph.nodes, computed)
+    needed = derivation.roots(computed)
     if ordered:
         needed += [
             c

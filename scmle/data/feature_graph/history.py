@@ -1,14 +1,17 @@
 """Series features computed with stored history."""
 
+import logging
+
 import numpy
 import pandas
 
 from scmle.contracts import errors
 from scmle.contracts import tasks
-from scmle.data.feature_graph.registry import lookup
-from scmle.data.feature_graph.registry import roots
-from scmle.data.feature_graph.sequences import Sequential
+from scmle.data.feature_graph.operations import Operation
+from scmle.data.feature_graph.registry import Graph
 from scmle.data.validation import columns
+
+logger = logging.getLogger(__name__)
 
 
 class Temporal:
@@ -49,7 +52,7 @@ class Temporal:
         the nodes, without duplicates.
         """
         derived = {node.name for node in self.nodes}
-        raw = roots(self.nodes, derived)
+        raw = Graph(nodes=tuple(self.nodes)).roots(derived)
         names = [self.group, self.timestamp, *raw]
         return list(dict.fromkeys(c for c in names if c))
 
@@ -65,9 +68,7 @@ class Temporal:
         """
         total = 0
         for node in self.nodes:
-            op = lookup(node.op)
-            if not isinstance(op, Sequential):
-                raise errors.ConfigError(f"{node.op} is not an ordered op")
+            op = Operation.lookup(node.op)
             needed = op.lookback(op.resolved(node))
             if needed is None:
                 return None
@@ -139,6 +140,33 @@ class Temporal:
             return self.compute(frame)
         return self.backfill(frame)
 
+    def stamps(self, frame: pandas.DataFrame) -> pandas.Series:
+        """Parses the time column of a frame.
+
+        Args:
+            frame: The rows.
+
+        Returns:
+            The parsed time of every row.
+
+        Raises:
+            DataError: If the time column is missing from the frame.
+            ConfigError: If the time column has unparseable values.
+        """
+        if self.timestamp not in frame.columns:
+            logger.debug("refused series features without the time column")
+            raise errors.DataError(
+                f"time column '{self.timestamp}' is required to compute "
+                "series features"
+            )
+        times = pandas.to_datetime(frame[self.timestamp], errors="coerce")
+        if times.isna().any():
+            logger.debug("refused a time column with unparseable values")
+            raise errors.ConfigError(
+                f"time column '{self.timestamp}' has unparseable values"
+            )
+        return times
+
     def backfill(self, frame: pandas.DataFrame) -> pandas.DataFrame:
         """Appends the features, adding stored history before the batch.
 
@@ -156,16 +184,7 @@ class Temporal:
             ConfigError: If the time column has unparseable values, or a node
                 is not an ordered operation.
         """
-        if self.timestamp not in frame.columns:
-            raise errors.DataError(
-                f"time column '{self.timestamp}' is required to compute "
-                "series features"
-            )
-        times = pandas.to_datetime(frame[self.timestamp], errors="coerce")
-        if times.isna().any():
-            raise errors.ConfigError(
-                f"time column '{self.timestamp}' has unparseable values"
-            )
+        times = self.stamps(frame)
         earliest = (
             pandas.Series(times.to_numpy()).groupby(self.identify(frame)).min()
         )
@@ -198,31 +217,18 @@ class Temporal:
             ConfigError: If the time column has unparseable values, or a node
                 is not an ordered operation.
         """
-        if self.timestamp not in frame.columns:
-            raise errors.DataError(
-                f"time column '{self.timestamp}' is required to compute "
-                "series features"
-            )
+        times = self.stamps(frame)
         result = frame.copy()
-        times = pandas.to_datetime(result[self.timestamp], errors="coerce")
-        if times.isna().any():
-            raise errors.ConfigError(
-                f"time column '{self.timestamp}' has unparseable values"
-            )
-        groups = (
-            result[self.group].astype(str).to_numpy()
-            if self.group
-            else numpy.zeros(len(result), dtype=int)
-        )
+        groups = self.identify(result)
         position = numpy.arange(len(result))
         order = numpy.lexsort((position, times.to_numpy(), groups))
         sorted_groups = groups[order]
         for node in self.nodes:
-            values = columns.scrub(result[node.inputs[0]]).to_numpy()[order]
+            values = columns.Quantitative.scrub(
+                result[node.inputs[0]]
+            ).to_numpy()[order]
             grouped = pandas.Series(values).groupby(sorted_groups)
-            op = lookup(node.op)
-            if not isinstance(op, Sequential):
-                raise errors.ConfigError(f"{node.op} is not an ordered op")
+            op = Operation.lookup(node.op)
             computed = op.compute(grouped, op.resolved(node))
             restored = numpy.empty(len(result))
             restored[order] = numpy.asarray(computed, dtype=float)

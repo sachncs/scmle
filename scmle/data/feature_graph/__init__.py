@@ -13,6 +13,8 @@ Two kinds of operation exist:
   rolling features; history rows from the batch itself take precedence.
 """
 
+import logging
+
 from scmle.data.feature_graph.history import Temporal
 from scmle.data.feature_graph.operations import Absolute
 from scmle.data.feature_graph.operations import Bin
@@ -32,11 +34,7 @@ from scmle.data.feature_graph.operations import Sqrt
 from scmle.data.feature_graph.operations import Square
 from scmle.data.feature_graph.operations import Standardize
 from scmle.data.feature_graph.operations import Sum
-from scmle.data.feature_graph.registry import lookup
-from scmle.data.feature_graph.registry import OPS
-from scmle.data.feature_graph.registry import roots
-from scmle.data.feature_graph.registry import segregate
-from scmle.data.feature_graph.registry import validate
+from scmle.data.feature_graph.registry import Graph
 from scmle.data.feature_graph.sequences import Diff
 from scmle.data.feature_graph.sequences import Lag
 from scmle.data.feature_graph.sequences import Mean
@@ -45,16 +43,18 @@ from scmle.data.feature_graph.sequences import Sequential
 from scmle.data.feature_graph.sequences import Volatility
 from scmle.data.feature_graph.transformer import Transformer
 
+logger = logging.getLogger(__name__)
+
 __all__ = [
     "EPOCH",
     "MAX_ARITY",
-    "OPS",
     "Absolute",
     "Bin",
     "Calendar",
     "Clip",
     "Diff",
     "Difference",
+    "Graph",
     "Inputs",
     "Lag",
     "Log1p",
@@ -73,8 +73,4 @@ __all__ = [
     "Temporal",
     "Transformer",
     "Volatility",
-    "lookup",
-    "roots",
-    "segregate",
-    "validate",
 ]
