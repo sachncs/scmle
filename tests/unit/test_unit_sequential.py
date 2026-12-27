@@ -18,6 +18,22 @@ from scmle.evaluation.sequential import weighting
 from tests.unit.test_sequential_estimation import make_estimand
 from tests.unit.test_sequential_estimation import make_frame
 
+# The fields of `report.Estimate`, in declaration order.
+FIELDS = (
+    "regime",
+    "treatment",
+    "estimate",
+    "standard_error",
+    "interval",
+    "rows",
+    "weights",
+    "ess",
+)
+
+
+def estimate(*values):
+    return report.Estimate(**dict(zip(FIELDS, values, strict=True)))
+
 
 @pytest.fixture(scope="module")
 def fitted():
@@ -134,7 +150,9 @@ def test_an_invalid_config_is_rejected(changes, message):
 
 
 def test_a_conformance_names_every_declared_column():
-    assert panel.conform(make_frame(), make_estimand()) == [
+    assert panel.Panel(
+        frame=make_frame(), estimand=make_estimand()
+    ).conform() == [
         "subject_id",
         "time",
         "treatment",
@@ -145,7 +163,9 @@ def test_a_conformance_names_every_declared_column():
     with pytest.raises(
         errors.InputError, match=r"missing columns: \['state'\]"
     ):
-        panel.conform(make_frame().drop(columns="state"), make_estimand())
+        panel.Panel(
+            frame=make_frame().drop(columns="state"), estimand=make_estimand()
+        ).conform()
 
 
 def test_a_situation_rejects_missing_non_finite_and_duplicate_keys():
@@ -153,47 +173,53 @@ def test_a_situation_rejects_missing_non_finite_and_duplicate_keys():
     gap = make_frame().astype({"time": float})
     gap.loc[0, "time"] = numpy.nan
     with pytest.raises(errors.InputError, match="must not be missing"):
-        panel.situate(gap, estimand)
+        panel.Panel(frame=gap, estimand=estimand).situate()
     endless = make_frame().astype({"time": float})
     endless.loc[0, "time"] = numpy.inf
     with pytest.raises(
         errors.InputError, match="column 'time' contains non-finite"
     ):
-        panel.situate(endless, estimand)
+        panel.Panel(frame=endless, estimand=estimand).situate()
     doubled = pandas.concat([make_frame(), make_frame().iloc[[0]]])
     with pytest.raises(errors.InputError, match="duplicate subject-time rows"):
-        panel.situate(doubled, estimand)
+        panel.Panel(frame=doubled, estimand=estimand).situate()
 
 
 def test_a_chronology_rejects_only_equal_neighbours():
     estimand = make_estimand()
     descending = pandas.DataFrame({"subject_id": [1, 1], "time": [2, 1]})
-    assert panel.chronologize(descending, estimand) is None
+    assert (
+        panel.Panel(frame=descending, estimand=estimand).chronologize() is None
+    )
     with pytest.raises(errors.InputError, match="strictly increasing"):
-        panel.nonrepeating([1, 2, 2])
-    assert panel.nonrepeating([3, 1, 3]) is None
+        panel.Panel.nonrepeating([1, 2, 2])
+    assert panel.Panel.nonrepeating([3, 1, 3]) is None
 
 
 def test_an_order_sorts_distinct_periods_or_rejects_mixed_types():
     frame = pandas.DataFrame({"time": [3, 1, 3, 2]})
-    assert panel.order(frame, "time") == [1, 2, 3]
+    estimand = make_estimand()
+    assert panel.Panel(frame=frame, estimand=estimand).order() == [1, 2, 3]
+    mixed = pandas.DataFrame({"time": [1, "a"]})
     with pytest.raises(errors.InputError, match="invalid ordering"):
-        panel.order(pandas.DataFrame({"time": [1, "a"]}), "time")
+        panel.Panel(frame=mixed, estimand=estimand).order()
 
 
 def test_a_preparation_counts_subjects_and_drops_whole_subjects():
     raw = make_frame()
-    prepared, rows, subjects, dropped = panel.prepare(
-        raw, make_estimand(), declaration.Config()
-    )
+    prepared, rows, subjects, dropped = panel.Panel(
+        frame=raw, estimand=make_estimand()
+    ).prepare(declaration.Config())
     assert (rows, subjects, dropped) == (0, 180, 0)
     assert len(prepared) == len(raw)
     raw.loc[0, "state"] = numpy.nan
     with pytest.raises(errors.InputError, match="missing treatment, outcome"):
-        panel.prepare(raw, make_estimand(), declaration.Config())
-    prepared, rows, subjects, dropped = panel.prepare(
-        raw, make_estimand(), declaration.Config(missingness="complete_case")
-    )
+        panel.Panel(frame=raw, estimand=make_estimand()).prepare(
+            declaration.Config()
+        )
+    prepared, rows, subjects, dropped = panel.Panel(
+        frame=raw, estimand=make_estimand()
+    ).prepare(declaration.Config(missingness="complete_case"))
     assert (rows, subjects, dropped) == (3, 180, 1)
     assert raw.loc[0, "subject_id"] not in set(prepared["subject_id"])
 
@@ -201,28 +227,34 @@ def test_a_preparation_counts_subjects_and_drops_whole_subjects():
 def test_a_preparation_rejects_unbalanced_and_small_panels():
     estimand = make_estimand()
     with pytest.raises(errors.KindError, match="must be a pandas DataFrame"):
-        panel.prepare({}, estimand, declaration.Config())
+        panel.Panel(frame={}, estimand=estimand).prepare(declaration.Config())
     with pytest.raises(errors.InputError, match="must not be empty"):
-        panel.prepare(pandas.DataFrame(), estimand, declaration.Config())
+        panel.Panel(frame=pandas.DataFrame(), estimand=estimand).prepare(
+            declaration.Config()
+        )
     one = make_frame()
     one = one[one.time == 0]
     with pytest.raises(errors.InputError, match="at least two periods"):
-        panel.prepare(one, estimand, declaration.Config())
+        panel.Panel(frame=one, estimand=estimand).prepare(declaration.Config())
     holes = make_frame().drop(index=[0])
     with pytest.raises(errors.InputError, match="one row at every period"):
-        panel.prepare(holes, estimand, declaration.Config())
+        panel.Panel(frame=holes, estimand=estimand).prepare(
+            declaration.Config()
+        )
     few = make_frame()
     few = few[few.subject_id < 29]
     with pytest.raises(errors.InputError, match="insufficient subjects"):
-        panel.prepare(few, estimand, declaration.Config())
+        panel.Panel(frame=few, estimand=estimand).prepare(declaration.Config())
     binary = make_frame()
     binary.loc[0, "treatment"] = 3
     with pytest.raises(errors.InputError, match="treatment must be binary"):
-        panel.prepare(binary, estimand, declaration.Config())
+        panel.Panel(frame=binary, estimand=estimand).prepare(
+            declaration.Config()
+        )
     gone = make_frame().assign(outcome=numpy.nan)
     with pytest.raises(errors.InputError, match="left no subjects"):
-        panel.prepare(
-            gone, estimand, declaration.Config(missingness="complete_case")
+        panel.Panel(frame=gone, estimand=estimand).prepare(
+            declaration.Config(missingness="complete_case")
         )
 
 
@@ -232,7 +264,7 @@ def test_a_pretreatment_check_rejects_varying_baselines():
     with pytest.raises(
         errors.InputError, match="baseline covariate 'baseline_score' varies"
     ):
-        panel.pretreat(varying, make_estimand())
+        panel.Panel(frame=varying, estimand=make_estimand()).pretreat()
 
 
 def test_a_tabulation_builds_subject_by_period_arrays():
@@ -246,11 +278,14 @@ def test_a_tabulation_builds_subject_by_period_arrays():
             "state": [1.0, 2.0, 3.0, 4.0],
         }
     )
-    found = panel.tabulate(frame, make_estimand(), [0, 1], [1, 2])
-    assert found["treatment"].tolist() == [[0.0, 1.0], [1.0, 0.0]]
-    assert found["outcome"].tolist() == [[7.0, 8.0], [5.0, 6.0]]
-    assert found["baseline"].tolist() == [[0.25], [0.5]]
-    assert found["time_varying"].tolist() == [[[3.0], [4.0]], [[1.0], [2.0]]]
+    found = panel.Matrices.arrange(frame, make_estimand(), [0, 1], [1, 2])
+    assert found.treatment.tolist() == [[0.0, 1.0], [1.0, 0.0]]
+    assert found.outcome.tolist() == [[7.0, 8.0], [5.0, 6.0]]
+    assert found.baseline.tolist() == [[0.25], [0.5]]
+    assert found.varying.tolist() == [[[3.0], [4.0]], [[1.0], [2.0]]]
+    tabulated = panel.Matrices.tabulate(frame, make_estimand())
+    assert (tabulated.periods, tabulated.subjects) == ([0, 1], [1, 2])
+    assert tabulated.treatment.tolist() == found.treatment.tolist()
 
 
 # weighting
@@ -258,9 +293,11 @@ def test_a_tabulation_builds_subject_by_period_arrays():
 
 def test_a_regression_rejects_bad_shapes():
     with pytest.raises(errors.InputError, match="two-dimensional"):
-        weighting.regress(numpy.zeros(3), numpy.zeros(3), declaration.Config())
+        weighting.Logit.fit(
+            numpy.zeros(3), numpy.zeros(3), declaration.Config()
+        )
     with pytest.raises(errors.InputError, match="matching rows"):
-        weighting.regress(
+        weighting.Logit.fit(
             numpy.zeros((3, 1)), numpy.zeros(2), declaration.Config()
         )
 
@@ -269,7 +306,7 @@ def test_a_regression_of_a_constant_treatment_does_not_converge():
     with pytest.raises(
         errors.InputError, match="did not converge within policy bound"
     ):
-        weighting.regress(
+        weighting.Logit.fit(
             numpy.zeros((10, 0)),
             numpy.ones(10),
             declaration.Config(iterations=3),
@@ -278,10 +315,16 @@ def test_a_regression_of_a_constant_treatment_does_not_converge():
 
 def test_a_regression_of_no_features_is_the_mean():
     t = numpy.array([1.0, 0.0, 0.0, 1.0, 1.0])
-    probabilities, ignored = weighting.regress(
-        numpy.zeros((5, 0)), t, declaration.Config()
+    model = weighting.Logit.fit(numpy.zeros((5, 0)), t, declaration.Config())
+    numpy.testing.assert_allclose(model.probability, 0.6, atol=1e-7)
+
+
+def logit(covariates, propensity):
+    return weighting.Logit(
+        covariates=covariates,
+        coefficients=numpy.zeros(covariates.shape[1] + 1),
+        probability=propensity,
     )
-    numpy.testing.assert_allclose(probabilities, 0.6, atol=1e-7)
 
 
 def test_an_overlap_check_enforces_the_positivity_support():
@@ -290,20 +333,20 @@ def test_an_overlap_check_enforces_the_positivity_support():
     # 0.98) is small against the gap to the support's logit.
     covariates = numpy.repeat([[0.0], [1.0]], 5000, axis=0)
     inside = numpy.where(covariates[:, 0] == 0.0, 0.5, 0.2)
-    assert weighting.overlap(covariates, inside, 0, 0.1, 2) == 0
+    assert logit(covariates, inside).overlap(0, 0.1, 2) == 0
     low = numpy.where(covariates[:, 0] == 0.0, 0.5, 0.02)
     with pytest.raises(
         errors.InputError,
         match=r"period 4 violates declared positivity support \[0.1, 0.9\]",
     ):
-        weighting.overlap(covariates, low, 4, 0.1, 2)
+        logit(covariates, low).overlap(4, 0.1, 2)
     with pytest.raises(errors.InputError, match="positivity"):
-        weighting.overlap(covariates, 1.0 - low, 4, 0.1, 2)
+        logit(covariates, 1.0 - low).overlap(4, 0.1, 2)
 
 
 def test_an_effective_sample_size_is_kish():
-    assert weighting.kish(numpy.array([2.0, 2.0])) == 2.0
-    assert weighting.kish(numpy.array([0.0])) == 0.0
+    assert weighting.Weights(values=numpy.array([2.0, 2.0])).kish() == 2.0
+    assert weighting.Weights(values=numpy.array([0.0])).kish() == 0.0
 
 
 def policy(**changes):
@@ -316,7 +359,7 @@ def test_an_average_is_the_weighted_mean_with_influence_error():
     mask = numpy.array([True, True, False, True])
     weights = numpy.array([1.0, 3.0, 9.0, 2.0])
     outcome = numpy.array([2.0, 4.0, 100.0, 1.0])
-    found = weighting.average(
+    found = report.Estimate.average(
         "always_treated", 1, mask, weights, outcome, policy(), 2.0
     )
     mean = (2 + 12 + 2) / 6
@@ -340,7 +383,7 @@ def test_an_average_rejects_thin_or_weak_support():
     with pytest.raises(
         errors.InputError, match="regime 'r' has insufficient treatment-history"
     ):
-        weighting.average(
+        report.Estimate.average(
             "r",
             1,
             numpy.array([True, False, False]),
@@ -350,7 +393,7 @@ def test_an_average_rejects_thin_or_weak_support():
             2.0,
         )
     with pytest.raises(errors.InputError, match="no weighted support"):
-        weighting.average(
+        report.Estimate.average(
             "r",
             1,
             numpy.array([True, True, False]),
@@ -362,7 +405,7 @@ def test_an_average_rejects_thin_or_weak_support():
     with pytest.raises(
         errors.InputError, match="insufficient effective sample size"
     ):
-        weighting.average(
+        report.Estimate.average(
             "r",
             1,
             numpy.array([True, True, False]),
@@ -374,10 +417,8 @@ def test_an_average_rejects_thin_or_weak_support():
 
 
 def regimes():
-    target = report.Estimate(
-        "always_treated", 1, 2.0, 0.1, (1.8, 2.2), 2, 3.0, 1.8
-    )
-    comparator = report.Estimate(
+    target = estimate("always_treated", 1, 2.0, 0.1, (1.8, 2.2), 2, 3.0, 1.8)
+    comparator = estimate(
         "always_control", 0, 1.0, 0.1, (0.8, 1.2), 2, 2.0, 2.0
     )
     target_mask = numpy.array([True, True, False, False])
@@ -389,7 +430,7 @@ def regimes():
 
 def test_a_covariance_is_built_from_regime_influences():
     tm, cm, w, y, target, comparator = regimes()
-    cov = weighting.covary(tm, cm, w, y, target, comparator)
+    cov = target.covary(comparator, (tm, cm), w, y)
     ti = numpy.array([1.0 * (1 - 2) / 3, 2.0 * (2.5 - 2) / 3])
     ci = numpy.array([(0 - 1) / 2, (2 - 1) / 2])
     assert cov[0, 0] == pytest.approx((ti**2).sum())
@@ -399,17 +440,20 @@ def test_a_covariance_is_built_from_regime_influences():
 
 def test_a_period_label_and_imprint_are_stable():
     assert (
-        weighting.periodize(pandas.Timestamp("2026-03-04"))
+        report.Diagnostics.label(pandas.Timestamp("2026-03-04"))
         == "2026-03-04T00:00:00"
     )
-    assert weighting.periodize(numpy.int32(7)) == "7"
+    assert report.Diagnostics.label(numpy.int32(7)) == "7"
     frame = pandas.DataFrame({"a": [1.0]})
-    assert weighting.imprint(frame) == weighting.imprint(frame.copy())
-    assert weighting.imprint(frame) != weighting.imprint(
-        frame.rename(columns={"a": "b"})
-    )
+    estimand = make_estimand()
+
+    def imprint(value):
+        return panel.Panel(frame=value, estimand=estimand).imprint()
+
+    assert imprint(frame) == imprint(frame.copy())
+    assert imprint(frame) != imprint(frame.rename(columns={"a": "b"}))
     with pytest.raises(errors.InputError, match="hashable"):
-        weighting.imprint(pandas.DataFrame({"a": [{1}]}))
+        imprint(pandas.DataFrame({"a": [{1}]}))
 
 
 # estimator
@@ -485,12 +529,10 @@ def test_a_reversed_regime_names_the_target_always_control():
 
 def test_a_record_truncates_and_checks_the_effective_size():
     cumulative = numpy.array([1.0, 30.0, 2.0, 1.0])
-    found = estimator.record(
+    found = report.Diagnostics.record(
         5,
-        4,
         (2, 2),
-        numpy.array([0.4, 0.6]),
-        numpy.array([0.2, 0.7]),
+        (numpy.array([0.4, 0.6]), numpy.array([0.2, 0.7])),
         cumulative,
         policy(weight=20.0),
     )
@@ -508,31 +550,32 @@ def test_a_record_truncates_and_checks_the_effective_size():
         errors.InputError,
         match="period 5 has insufficient effective sample size",
     ):
-        estimator.record(
+        report.Diagnostics.record(
             5,
-            4,
             (2, 2),
-            numpy.array([0.4]),
-            numpy.array([0.2]),
+            (numpy.array([0.4]), numpy.array([0.2])),
             cumulative,
             policy(minimum_effective_sample_size=2.0),
         )
 
 
 def test_an_accumulation_needs_both_arms_in_every_period():
-    matrices = {
-        "treatment": numpy.array([[1.0], [1.0], [1.0], [0.0]]),
-        "baseline": numpy.zeros((4, 0)),
-        "time_varying": numpy.zeros((4, 1, 0)),
-    }
+    matrices = panel.Matrices(
+        periods=["p"],
+        subjects=[0, 1, 2, 3],
+        treatment=numpy.array([[1.0], [1.0], [1.0], [0.0]]),
+        outcome=numpy.zeros((4, 1)),
+        baseline=numpy.zeros((4, 0)),
+        varying=numpy.zeros((4, 1, 0)),
+    )
     with pytest.raises(
         errors.InputError, match="period 'p' has insufficient treatment support"
     ):
-        estimator.accumulate(matrices, ["p"], 4, policy())
+        estimator.Stabilized.accumulate(matrices, policy())
 
 
 def test_the_limitations_name_the_bounded_contract():
-    limits = estimator.qualify(declaration.Config(), 2)
+    limits = estimator.Estimator(make_estimand()).qualify(2)
     assert (
         limits["regimes"]
         == "static always-treated versus always-control histories only"
@@ -642,16 +685,16 @@ def test_an_invalid_period_diagnostic_is_rejected(changes, message):
 )
 def test_an_invalid_regime_estimate_is_rejected(values, message):
     with pytest.raises(errors.InputError, match=message):
-        report.Estimate(*values)
+        estimate(*values)
 
 
 def test_an_invalid_contrast_is_rejected():
     with pytest.raises(errors.InputError, match="se must not be negative"):
-        report.Contrast(1.0, -0.1, (0.0, 2.0))
+        report.Contrast(estimate=1.0, se=-0.1, interval=(0.0, 2.0))
     with pytest.raises(errors.InputError, match="interval must be ordered"):
-        report.Contrast(1.0, 0.1, (2.0, 0.0))
+        report.Contrast(estimate=1.0, se=0.1, interval=(2.0, 0.0))
     with pytest.raises(errors.InputError, match="must be finite"):
-        report.Contrast(math.inf, 0.1, (0.0, 2.0))
+        report.Contrast(estimate=math.inf, se=0.1, interval=(0.0, 2.0))
 
 
 @pytest.mark.parametrize(

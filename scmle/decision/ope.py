@@ -36,7 +36,7 @@ from scipy import stats
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
-from scmle.evaluation import sequential
+from scmle.evaluation.sequential import weighting
 
 ESTIMATORS = ("ipw", "snips", "dr")
 MATRIX_NDIM = 2
@@ -286,7 +286,7 @@ def screen(
         (empty when both pass).
     """
     raw = weights(log, None)[0]
-    ess = sequential.kish(raw) / log.rows
+    ess = weighting.Weights(values=raw).kish() / log.rows
     reasons = []
     violations = unsupported(log, min_propensity)
     if violations:

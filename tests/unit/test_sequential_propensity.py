@@ -12,6 +12,7 @@ from scmle.evaluation import sequential
 from scmle.evaluation.sequential import estimator
 from scmle.evaluation.sequential import sandwich
 from scmle.evaluation.sequential import weighting
+import scmle.evaluation.sequential.panel
 
 # Trials of `sequential.trimmed` that the first-period-only rule refused
 # because a second-period fitted propensity left the declared support
@@ -60,7 +61,7 @@ def test_trimming_rescues_a_later_period_refusal(trial: int) -> None:
 @pytest.mark.parametrize("trial", REFUSED)
 def test_the_untrimmed_policy_now_estimates_them(trial: int) -> None:
     # Their second-period fitted propensities leave the declared support
-    # only within the fit's sampling error (`weighting.overlap`).
+    # only within the fit's sampling error (`weighting.Logit.overlap`).
     found = sequential.Estimator(estimand()).fit(panel(trial))
     assert "trimming" not in found.diagnostics
     assert found.reference["passed"] is True
@@ -68,20 +69,20 @@ def test_the_untrimmed_policy_now_estimates_them(trial: int) -> None:
 
 def test_the_kept_set_reads_the_regime_histories_not_the_observed_one() -> None:
     frame = panel(REFUSED[0])
-    ignored, ignored, matrices = estimator.arrange(frame, estimand())
+    matrices = scmle.evaluation.sequential.panel.Matrices.tabulate(
+        frame, estimand()
+    )
     policy = sequential.Config(trimming="crump")
-    outside, thresholds = estimator.select(matrices, policy, (1, 0))
-    treatment = matrices["treatment"]
+    outside, thresholds = estimator.Crump().select(matrices, policy, (1, 0))
+    treatment = matrices.treatment
     expected = numpy.zeros(len(treatment), dtype=bool)
     for index, threshold in enumerate(thresholds):
-        covariates = weighting.confound(matrices, index)
-        coefficients, ignored = weighting.solve(
-            covariates, treatment[:, index], policy
-        )
+        covariates = matrices.confound(index)
+        model = weighting.Logit.fit(covariates, treatment[:, index], policy)
         for value in (1.0, 0.0):
             history = covariates.copy()
             history[:, :index] = value
-            chance = weighting.predict(history, coefficients)
+            chance = model.predict(history)
             expected |= (chance < threshold) | (chance > 1 - threshold)
     assert numpy.array_equal(outside, expected)
 
@@ -96,36 +97,39 @@ def system(seed: int) -> tuple[sandwich.Stack, numpy.ndarray]:
     policy = sequential.Config()
 
     def mean(rows: numpy.ndarray) -> float:
-        fitted, ignored = weighting.regress(
+        fitted = weighting.Logit.fit(
             covariates[rows], treatment[rows], policy
-        )
+        ).probability
         weight = numpy.where(treatment[rows] == 1.0, 1 / fitted, 0.0)
         return float(weight @ outcome[rows] / weight.sum())
 
     every = numpy.arange(SUBJECTS)
     center = mean(every)
     exact = numpy.array([center - mean(numpy.delete(every, i)) for i in every])
-    fitted, ignored = weighting.regress(covariates, treatment, policy)
+    fitted = weighting.Logit.fit(covariates, treatment, policy).probability
     mask = treatment == 1.0
     weights = numpy.where(mask, 1 / fitted, 1.0)
-    fit = sandwich.Fit(covariates, treatment, fitted, -1.0)
+    fit = sandwich.Fit(
+        covariates=covariates,
+        treatment=treatment,
+        probability=fitted,
+        sign=-1.0,
+    )
     stacked = sandwich.Stack(
-        [fit], (mask, ~mask), weights, 1e9, outcome, (center, 0.0)
+        fits=[fit],
+        masks=(mask, ~mask),
+        cumulative=weights,
+        cap=1e9,
+        outcome=outcome,
+        means=(center, 0.0),
     )
     return stacked, exact
 
 
 def test_the_correction_tracks_the_exact_jackknife() -> None:
     stacked, exact = system(3)
-    corrected = sandwich.jackknife(stacked)[:, 0]
-    plain = sandwich.propagate(
-        stacked.fits,
-        stacked.masks,
-        stacked.cumulative,
-        stacked.cap,
-        stacked.outcome,
-        stacked.means,
-    )[:, 0]
+    corrected = stacked.jackknife()[:, 0]
+    plain = stacked.propagate()[:, 0]
     truth = float(numpy.sum(exact**2))
     assert float(numpy.sum(corrected**2)) == pytest.approx(truth, rel=AGREEMENT)
     assert float(numpy.sum(plain**2)) < (1 - AGREEMENT) * truth
@@ -137,9 +141,14 @@ def test_a_weighted_mean_alone_is_jackknifed_exactly() -> None:
     mask = numpy.arange(40) < 20
     weights = rng.uniform(1.0, 5.0, 40)
     center = float(weights[mask] @ outcome[mask] / weights[mask].sum())
-    found = sandwich.jackknife(
-        sandwich.Stack([], (mask, ~mask), weights, 1e9, outcome, (center, 0.0))
-    )[:, 0]
+    found = sandwich.Stack(
+        fits=[],
+        masks=(mask, ~mask),
+        cumulative=weights,
+        cap=1e9,
+        outcome=outcome,
+        means=(center, 0.0),
+    ).jackknife()[:, 0]
     expected = numpy.zeros(40)
     for i in numpy.flatnonzero(mask):
         kept = mask.copy()
@@ -154,9 +163,9 @@ def test_blocks_do_not_change_the_correction(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     stacked, ignored = system(5)
-    whole = sandwich.jackknife(stacked)
+    whole = stacked.jackknife()
     monkeypatch.setattr(sandwich, "BLOCK", 7)
-    assert sandwich.jackknife(stacked) == pytest.approx(whole, abs=1e-15)
+    assert stacked.jackknife() == pytest.approx(whole, abs=1e-15)
 
 
 def test_the_limitations_state_the_correction_and_the_estimand() -> None:

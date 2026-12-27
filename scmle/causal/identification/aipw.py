@@ -41,7 +41,7 @@ from sklearn import preprocessing
 
 from scmle.contracts import errors
 from scmle.contracts import records
-from scmle.evaluation import sequential
+from scmle.evaluation.sequential import weighting
 
 LEARNERS = ("linear", "boosted")
 OVERLAP_EPS = 0.05
@@ -279,7 +279,7 @@ def kish(weights: numpy.ndarray) -> float:
         The squared sum of the weights over the sum of their squares, or 0.0
         when the sum of squares is not positive.
     """
-    return sequential.kish(numpy.asarray(weights, dtype=float))
+    return weighting.Weights(values=numpy.asarray(weights, dtype=float)).kish()
 
 
 def imbalance(

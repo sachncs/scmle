@@ -8,6 +8,7 @@ from scmle.artifacts import reproducibility
 from scmle.contracts import errors
 from scmle.data.readers import tabular
 from scmle.evaluation import sequential
+from scmle.evaluation.sequential import panel
 
 SEQUENTIAL_ESTIMATION_ARTIFACT = "sequential_estimation.json"
 
@@ -143,7 +144,9 @@ class Estimation:
         replay_input = self.data if data is None else data
         frame = tabulate(replay_input)
         reasons: list[str] = []
-        observed_fingerprint = sequential.imprint(frame)
+        observed_fingerprint = panel.Panel(
+            frame=frame, estimand=self.estimand
+        ).imprint()
         if observed_fingerprint != persisted.digests["frame"]:
             reasons.append("input fingerprint differs from persisted evidence")
         if persisted.estimand.encode() != self.estimand.encode():

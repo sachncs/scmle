@@ -2,11 +2,13 @@
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 import math
 from typing import Any
 from typing import ClassVar
 
 import numpy
+import pandas
 
 from scmle.contracts import errors
 from scmle.contracts import records
@@ -17,9 +19,16 @@ from scmle.evaluation.sequential.declaration import COVARIANCE_DIMENSION
 from scmle.evaluation.sequential.declaration import Estimand
 from scmle.evaluation.sequential.declaration import MIN_PERIODS
 from scmle.evaluation.sequential.declaration import REGIME_COUNT
+from scmle.evaluation.sequential.weighting import Weights
+
+logger = logging.getLogger(__name__)
+
+# The contrast of the two regime means, target minus comparator: its
+# variance is `DIFFERENCE' covariance DIFFERENCE`.
+DIFFERENCE = numpy.array([1.0, -1.0])
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Diagnostics:
     """Auditable propensity and cumulative-weight evidence for one period.
 
@@ -56,8 +65,6 @@ class Diagnostics:
             },
         }
     )
-
-    __module__ = "scmle.evaluation.sequential"
 
     period: str
     rows: int
@@ -135,8 +142,75 @@ class Diagnostics:
         """
         return self.spelling.write(dataclasses.asdict(self))
 
+    @staticmethod
+    def label(value: Any) -> str:
+        """Converts a period value into a stable report label.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Args:
+            value: A period value from the time column.
+
+        Returns:
+            The ISO 8601 text for a timestamp, otherwise `str` of the value
+            with NumPy scalars unwrapped first.
+        """
+        if isinstance(value, pandas.Timestamp):
+            return value.isoformat()
+        if isinstance(value, numpy.generic):
+            value = value.item()
+        return str(value)
+
+    @classmethod
+    def record(
+        cls,
+        value: Any,
+        arms: tuple[int, int],
+        fits: tuple[numpy.ndarray, numpy.ndarray],
+        cumulative: numpy.ndarray,
+        policy: Config,
+    ) -> "Diagnostics":
+        """Builds one period's diagnostics and checks its effective size.
+
+        Args:
+            value: The period's time value.
+            arms: Treated and control subjects in the period; their sum is
+                the number of subjects.
+            fits: Fitted numerator and denominator propensities of the
+                period.
+            cumulative: Untruncated cumulative weights through the period.
+            policy: Supplies the weight cap and the effective-sample-size
+                floor.
+
+        Returns:
+            The period's diagnostics.
+
+        Raises:
+            ValueError: If the effective sample size of the truncated
+                weights is below the policy minimum.
+        """
+        numerator, denominator = fits
+        truncated = numpy.minimum(cumulative, policy.weight)
+        diagnostics = cls(
+            period=cls.label(value),
+            rows=len(cumulative),
+            treated=arms[0],
+            control=arms[1],
+            denominator_propensity_min=float(numpy.min(denominator)),
+            denominator_propensity_max=float(numpy.max(denominator)),
+            numerator_propensity_min=float(numpy.min(numerator)),
+            numerator_propensity_max=float(numpy.max(numerator)),
+            truncated=float(numpy.mean(cumulative > policy.weight)),
+            untruncated=float(numpy.max(cumulative)),
+            weight=float(numpy.max(truncated)),
+            ess=Weights(values=truncated).kish(),
+        )
+        if diagnostics.ess < policy.minimum_effective_sample_size:
+            raise errors.InputError(
+                f"period {value!r} has insufficient effective sample size"
+            )
+        return diagnostics
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimate:
     """The mean outcome under one sustained treatment regime.
 
@@ -144,7 +218,7 @@ class Estimate:
         regime: Name of the regime, "always_treated" or "always_control".
         treatment: Treatment value (0 or 1) held in every period.
         estimate: Cross-fitted doubly robust mean of the final-period
-            outcome under the regime (`augmentation.augment`).
+            outcome under the regime (`augmentation.Augmentation.augment`).
         standard_error: Influence-function standard error of the estimate.
         interval: Lower and upper confidence limits of the estimate.
         rows: Number of subjects whose full history follows the regime.
@@ -159,8 +233,6 @@ class Estimate:
     spelling: ClassVar[records.Spelling] = records.Spelling(
         renames={"standard_error": "se"}
     )
-
-    __module__ = "scmle.evaluation.sequential"
 
     regime: str
     treatment: int
@@ -211,8 +283,108 @@ class Estimate:
         """
         return self.spelling.write(dataclasses.asdict(self))
 
+    @classmethod
+    def average(
+        cls,
+        regime: str,
+        treatment: int,
+        mask: numpy.ndarray,
+        weights: numpy.ndarray,
+        outcome: numpy.ndarray,
+        policy: Config,
+        critical: float,
+    ) -> "Estimate":
+        """Builds a normalized weighted regime mean and its standard error.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Args:
+            regime: Name of the regime.
+            treatment: Treatment value held in every period.
+            mask: Boolean flag per subject for following the regime.
+            weights: Capped cumulative weight per subject.
+            outcome: Final-period outcome per subject.
+            policy: Supplies the support and effective-sample-size minimums.
+            critical: Normal quantile that scales the standard error into
+                the interval half-width.
+
+        Returns:
+            The weighted mean over the selected subjects with its standard
+            error, interval, row count, weight sum, and effective sample
+            size.
+
+        Raises:
+            ValueError: If fewer than `policy.minimum_arm_rows` subjects
+                follow the regime, their weights sum to zero or less, or
+                their effective sample size is below the policy minimum.
+        """
+        selected = weights[mask]
+        observed = outcome[mask]
+        if len(selected) < policy.minimum_arm_rows:
+            raise errors.InputError(
+                f"regime {regime!r} has insufficient treatment-history support"
+            )
+        total = float(numpy.sum(selected))
+        if total <= 0.0:
+            raise errors.InputError(
+                f"regime {regime!r} has no weighted support"
+            )
+        ess = Weights(values=selected).kish()
+        if ess < policy.minimum_effective_sample_size:
+            raise errors.InputError(
+                f"regime {regime!r} has insufficient effective sample size"
+            )
+        estimate = float(numpy.sum(selected * observed) / total)
+        influence = selected * (observed - estimate) / total
+        error = math.sqrt(max(float(numpy.sum(influence**2)), 0.0))
+        return cls(
+            regime=regime,
+            treatment=treatment,
+            estimate=estimate,
+            standard_error=error,
+            interval=(estimate - critical * error, estimate + critical * error),
+            rows=len(selected),
+            weights=total,
+            ess=ess,
+        )
+
+    def covary(
+        self,
+        comparator: "Estimate",
+        masks: tuple[numpy.ndarray, numpy.ndarray],
+        weights: numpy.ndarray,
+        outcome: numpy.ndarray,
+    ) -> numpy.ndarray:
+        """Estimates the subject-level covariance of two regime means.
+
+        Args:
+            comparator: The comparator regime estimate; this estimate is
+                the target's.
+            masks: Boolean flags per subject for following the target and
+                the comparator regime.
+            weights: Capped cumulative weight per subject.
+            outcome: Final-period outcome per subject.
+
+        Returns:
+            A symmetric 2 by 2 array ordered target then comparator, holding
+            sums over subjects of the products of the influence values.
+        """
+        influences = []
+        for estimate, mask in zip((self, comparator), masks, strict=True):
+            influence = numpy.zeros(len(outcome), dtype=float)
+            influence[mask] = (
+                weights[mask] * (outcome[mask] - estimate.estimate)
+            ) / estimate.weights
+            influences.append(influence)
+        target, other = influences
+        return numpy.asarray(
+            [
+                [numpy.sum(target**2), numpy.sum(target * other)],
+                [numpy.sum(target * other), numpy.sum(other**2)],
+            ],
+            dtype=float,
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Contrast:
     """The target regime mean minus the comparator regime mean.
 
@@ -246,16 +418,43 @@ class Contrast:
         if self.interval[0] > self.interval[1]:
             raise errors.InputError("contrast interval must be ordered")
 
+    @classmethod
+    def difference(
+        cls,
+        regimes: tuple[Estimate, Estimate],
+        covariance: numpy.ndarray,
+        critical: float,
+    ) -> "Contrast":
+        """The target regime mean minus the comparator's, with its interval.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Args:
+            regimes: The target and comparator regime estimates.
+            covariance: The covariance of the two regime means.
+            critical: The normal quantile of the policy's confidence.
+
+        Returns:
+            The contrast, its standard error `sqrt(DIFFERENCE' covariance
+            DIFFERENCE)`, and the Wald interval.
+        """
+        target, comparator = regimes
+        estimate = target.estimate - comparator.estimate
+        se = math.sqrt(max(float(DIFFERENCE @ covariance @ DIFFERENCE), 0.0))
+        return cls(
+            estimate=estimate,
+            se=se,
+            interval=(estimate - critical * se, estimate + critical * se),
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Trimming:
     """The subjects a propensity trimming rule dropped before estimation.
 
     Attributes:
         rule: The `Config.trimming` rule that ran.
-        factor: The rule's variance factor (`weighting.CRUMP`).
+        factor: The rule's variance factor (`estimator.Crump.factor`).
         thresholds: The band edge `a`, the band being `[a, 1 - a]`, of
-            each period in time order (`estimator.select`); 0.0 for a
+            each period in time order (`estimator.Crump.select`); 0.0 for a
             period Crump's rule leaves untrimmed.
         subjects: Subjects dropped.
         rows: Their rows.
@@ -267,8 +466,27 @@ class Trimming:
     subjects: int
     rows: int
 
+    def limitation(self) -> str:
+        """States what the trimming leaves the contrast covering.
 
-@dataclasses.dataclass(frozen=True, slots=True)
+        Returns:
+            The `trimming` statement of the estimation's limitations.
+        """
+        return (
+            f"{self.subjects} subjects were dropped whose fitted chance "
+            "of continuing either regime, in some period, lay outside the "
+            f"{self.rule} overlap band of that period's propensity; the "
+            "contrast is that of the remaining population, defined by the "
+            "covariate history. It is the causal contrast of a population "
+            "fixed before treatment only when earlier treatment does not "
+            "affect the time-varying covariates, and equals the full "
+            "population's only when the effect does not vary with the "
+            "covariates. The trimming selection is treated as fixed in the "
+            "intervals."
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimation(Envelope):
     """Complete auditable evidence for one sequential estimation run.
 
@@ -294,7 +512,6 @@ class Estimation(Envelope):
             `frame`.
     """
 
-    __module__ = "scmle.evaluation.sequential"
     label = "sequential"
 
     estimand: Estimand

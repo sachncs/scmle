@@ -1,12 +1,17 @@
 """The declared estimand and the bounded estimation policy."""
 
 import dataclasses
+import logging
 import math
 from typing import Any
 from typing import ClassVar
 
+import numpy
+
 from scmle.contracts import errors
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 PROPENSITY_CLIP_CEILING = 0.5
 
@@ -26,10 +31,22 @@ SHA256_HEX_LENGTH = 64
 MATRIX_NDIM = 2
 
 
+# The number of cross-fitting folds (`Config.partition`). Each nuisance
+# model is fitted on a share (K - 1) / K of the subjects, so its variance is
+# K / (K - 1) times the full-sample fit's: 1.25 at K = 5, and the
+# estimator's error from it is a product of two such errors, second order.
+# Chernozhukov et al. (2018, section 3) report that 4 or 5 folds already
+# give the full-sample behaviour, while more folds only add fits; 5 is also
+# the largest K that keeps a training set of 4/5 of the smallest panel
+# `Config` admits (30 subjects) above the 20 subjects a two-period history
+# model needs.
+FOLDS = 5
+
+
 # Propensity trimming rules `Config.trimming` accepts: none (the default;
 # the positivity check refuses a period whose fitted propensities leave the
 # declared support) or the Crump et al. (2009) optimal rule
-# (`weighting.trim`).
+# (`estimator.Crump`).
 TRIMMING = ("none", "crump")
 
 
@@ -45,7 +62,7 @@ REQUIRED_ASSUMPTIONS = frozenset(
 )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimand:
     """Declaration of a sustained binary-treatment causal contrast.
 
@@ -83,8 +100,6 @@ class Estimand:
             },
         }
     )
-
-    __module__ = "scmle.evaluation.sequential"
 
     name: str
     subject: str
@@ -154,7 +169,7 @@ class Estimand:
         return self.spelling.write(dataclasses.asdict(self))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Config:
     """Bounded numerical, support, and truncation policy.
 
@@ -185,7 +200,7 @@ class Config:
             subject; "crump" first drops the subjects whose fitted chance
             of continuing either regime, in some period, lies outside that
             period's Crump et al. (2009) band `[a, 1 - a]`
-            (`weighting.trim`, `estimator.select`) and then fits on the
+            (`estimator.Crump.select`) and then fits on the
             rest, so the contrast is that of a population defined by the
             covariate history, as the estimation's limitations state.
         current: The one schema version the kind reads and writes.
@@ -203,8 +218,6 @@ class Config:
             }
         }
     )
-
-    __module__ = "scmle.evaluation.sequential"
 
     confidence: float = 0.95
     clip: float = 0.01
@@ -285,6 +298,19 @@ class Config:
             raise errors.InputError(
                 "minimum_effective_sample_size must be positive"
             )
+
+    def partition(self, subjects: int) -> numpy.ndarray:
+        """Assigns each subject to a cross-fitting fold.
+
+        Args:
+            subjects: Number of subjects, in the estimator's subject order.
+
+        Returns:
+            A fold label in `0..FOLDS - 1` per subject, in sizes differing
+            by at most one; the policy's seed makes the split reproducible.
+        """
+        rng = numpy.random.default_rng(self.seed)
+        return rng.permutation(subjects) % FOLDS
 
     def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible policy metadata.
