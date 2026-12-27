@@ -5898,3 +5898,87 @@ when it moved to another module.
 - `scmle.inference.mapping.Mapper(renames, insensitive, whitespace)` is keyword-only
 - `scmle.inference.onnx_export.INSTALL_HINT`, `MODEL_WRAPPERS`, `CODES_KEY` -> `scmle.inference.export.HINT`, `WRAPPERS`, `MARKER`
 - `scmle.inference.guard.REQUEST_ID_PATTERN` -> `guard.Ticket.pattern`
+- `scmle.models.boosting.early_stopping` -> `scmle.models.boosting.stopping`
+
+## Owner rules (Wave B super-round 3)
+
+Module-level functions moved onto their classes and kind ladders replaced
+by registered subclasses in models, deep learning, strategies and
+evaluation. The new name is on its class (`Class.method`), or the full path
+when it moved to another module. Stored keys are unchanged unless noted.
+
+### `scmle.models` and `scmle.models.boosting`
+
+- `scmle.models.boosting.early_stopping.wrap` -> `scmle.models.boosting.stopping.Holdout.wrap`; `Holdout.arm` -> `stopping.Stopper.of(library).arm` (`Lightgbm`, `Xgboost`)
+- `scmle.models.conformance.toy` -> `conformance.Toy.draw` (`Binary`, `Multiclass`, `Regression`, `Survival`, `Multitarget`, `Uplift`, `Ranking`, `Ordinal`); `smoke(adapter)`, `searchable(adapter)`, `comply(adapter)` -> `Audit(adapter).smoke()`, `.searchable()`, `.comply()` (deserialisation site key `scmle.models.conformance:Audit.smoke`)
+- `scmle.models.custom.register(...)` -> `Registration(...).register(replace=False)`; `rebuild` -> `Registration.adapter`; `unregister` removed (use `plugins.REGISTRY.withdraw`)
+- `scmle.models.registry.inventory` -> `Catalog.inventory`; parameters `include_user`, `row_count`, `experimental_models` -> `user`, `rows`, `experimental`; `USER_ADAPTERS`, `ENTRY_POINT_GROUP` removed; `LOGGER` -> `logger`
+- `scmle.models.thresholds.argmax` -> `Objective.argmax`; `OBJECTIVES` -> `Objective.kinds`; `heldout(pairs)` -> `Folds(pairs=pairs).heldout()`; `rewrap` -> `Wrapper.rewrap` (`Classifier`, `Segmenter`); `MIN_GROUP_ROWS`, `NUMERIC_BANDS`, `NUMERIC_LEVELS` -> `QUORUM`, `BANDS`, `LEVELS`
+- `scmle.models.ensembles.STACK_FOLDS`, `MIN_MEMBERS` -> `FOLDS`, `QUORUM`
+
+### `scmle.models.deeplearning`
+
+- `scmle.models.deeplearning.estimators.NetworkEstimator` -> `estimators.Estimator`; `CHECKPOINT_SCHEMA_VERSION` -> `VERSION`; the worker retry loop and `remember` -> `estimators.Remote` (`Remote.relay`, `Remote.remember`)
+- `scmle.models.deeplearning.estimators.TorchClassifier`, `TorchRegressor` -> `scmle.models.deeplearning.torch.Classifier`, `Regressor`
+- `scmle.models.deeplearning.estimators.TabPfnClassifier`, `TabPfnRegressor`, `Tabpfn` -> `scmle.models.deeplearning.tabpfn.Classifier`, `Regressor`, `Tabpfn`
+- `scmle.models.deeplearning.estimators.KerasClassifier`, `KerasRegressor`, `Keras` -> `scmle.models.deeplearning.keras.Classifier`, `Regressor`, `Keras`
+- `scmle.models.deeplearning.estimators.Settings.dense`, `engines.network.Network.dense`, `foundation.Learner.rows` -> `contracts.Boundary.dense`
+- `scmle.models.deeplearning.networks.Network.accelerated`, `Tabpfn.accelerated` -> `networks.Hosted.accelerated` (the base of both)
+- `scmle.models.deeplearning.embeddings.embed`, `available`, `describe`, `MODELS` -> `Embedder.shared`, `Embedder.available`, `Embedder.describe`, `Embedder.models`
+- `scmle.models.deeplearning.contracts.resolve` -> `Boundary.resolve`; `Checkpoint.schema_version` -> `Checkpoint.version` (stored key `schema_version`); `validate(expected_width=)` -> `validate(width=)`
+- `scmle.models.deeplearning.architectures.ARCHITECTURES` -> `Architecture.registry`; `Affine` takes `source` and `target`
+- `scmle.models.deeplearning.engines.descent.OPTIMIZERS` -> `Optimizer.pick` (`Adam`, `Adamw`, `Sgd`, `Rmsprop`, `Lbfgs`); `CLASSIFIER_LOSSES`, `REGRESSOR_LOSSES` removed
+- `scmle.models.deeplearning.training.batching(setting, rows)` -> `Batching(setting=...).size(rows)`; `anneal(step, kind, ...)` -> `Schedule.pick(kind=..., base=..., warmup=..., total=...).rate(step)` (`Constant`, `Cosine`)
+- `scmle.models.deeplearning.keras_engine.load` -> `Trainer.load`
+- `scmle.models.deeplearning.jepa.Embedder.explanation`, `Embedder.inference` forwarders removed
+
+### `scmle.preparation.strategies`
+
+- `scmle.preparation.strategies.registry` removed: `lookup(name)` -> `interface.Strategy.lookup(name)`; `STRATEGIES`, `DEFAULT_NAMES`, `EXPERIMENTAL`, `OPT_IN` -> `Strategy.defaults()`, `Strategy.experimental()`, `Strategy.optionals()`
+
+### `scmle.evaluation`
+
+- `scmle.evaluation.backtest.origins`, `report`, `score` -> `Origin.table`, `Origin.report`, `Origin.errors`; `repeat` -> `Seasonal.repeat`
+- `scmle.evaluation.balance.randomisation`, `contrast`, `impute` -> `Balance(...).test()`, `Balance.contrast`, `Balance.impute`
+- `scmle.evaluation.bias_variance.decompose`, `collect`, `estimate`, `partition` -> `Refits.decompose`, `.collect`, `.estimate`, `.partition`; `arbitrate` -> `Decomposition.arbitrate`
+- `scmle.evaluation.bootstrap.draw`, `resample` -> `Resampler(...).draw()`, `Sample.resample`; `align`, `studentize`, `divide`, `expose` -> `Sample.align`, `.studentize`, `.divide`, `Influence.expose`/`Influence.responses`; `redraw` removed; `Uncertainty.cost` -> `Cost.of(inputs).seconds()` (`Regression`, `Survival`)
+- `scmle.evaluation.bootstrap.Cache`, `Replay`, `RegressorReplay`, `ROLES`, `columns` -> `scmle.evaluation.caching.Cache`, `Replay`, `Regressor`, `ROLES`, `Cache.columns`; the cache is picked by `Cache.of(task)`
+- `scmle.evaluation.comparison.pair` -> `Comparison.pair`
+- `scmle.evaluation.concordance.harrell` -> `Cindex.harrell`
+- `scmle.evaluation.confidence.bound`, `inflation` -> `Folds(...).bound()`, `Folds.inflation`
+- `scmle.evaluation.conformal.Calibrator` split into `Regression` (`interval`, `reweight`, `calibrate`) and `Classification` (`sets`, `classify`, `margins`), registered by kind; `Margins` folded into `Classification`; `quantile`, `quantiles` -> `Weighted.quantile`, `Weighted.quantiles`; `cvplus` -> `Plus(...).bounds()`; `cutoff`, `representatives` -> `Calibrator.cutoff`, `Calibrator.representatives`; per-kind conformity scores -> `Calibrator.conformity`
+- `scmle.evaluation.coverage.clopper_pearson`, `deficit` -> `Binomial.interval`, `Binomial.deficit`; `stepdown` -> `Holm.rejected`; `classwise`, `grade`, `report`, `stratify`, `summarise`, `undercovered` -> `Coverage.classwise`, `.grade`, `.report`, `.stratify`, `.summarise`, `.undercovered`
+- `scmle.evaluation.criteria.check` -> `Criterion.check`
+- `scmle.evaluation.cv_plus.strategize`, `holdouts`, `measure` -> `Plan.strategize`, `.holdouts`, `.measure`
+- `scmle.evaluation.diagnostics.clock`, `skipped`, `worst` -> `Input.clock`, `Diagnostic.skipped`, `Errors.worst`; the classification and regression error ranking -> `Triage.rank` (`Confidence`, `Absolute`)
+- `scmle.evaluation.envelope.canon`, `lowercase`, `require` -> `Envelope.canon`, `.lowercase`, `.require`
+- `scmle.evaluation.exchangeability.compare`, `conformity`, `describe` -> `Exchangeability.compare`, `.conformity`, `.describe`
+- `scmle.evaluation.fairness.Fairness` split into `Selection` and `Bias` (`rates`); `Fairness.binary`, `numeric`, `summarise` -> `Selection.rates`, `Bias.rates`, `Selection.summarise`
+- `scmle.evaluation.fit_health.assess`, `sanity` -> `Health.assess`, `Health.sanity`; parameters now `training`, `validation`, `baseline`, `maximize`; fields `train_gain`, `validation_gain` -> `training`, `validation` (stored keys `gains.training`, `gains.validation`)
+- `scmle.evaluation.forecast.mae`, `mase`, `smape` -> `Misses.mae`, `.mase`, `.smape`; `actuals`, `persist` -> `Forecast.actuals`, `Forecast.persist`; the metric kinds -> `Scaled`, `Insample`, `Absolute`, `Symmetric`
+- `scmle.evaluation.forecasting.backtest`, `run` -> `Backtest.roll`, `Backtest.run`; `origins`, `gather`, `pad`, `spread`, `stack` -> `Rolling.origins`, `.gather`, `.pad`, `.spread`, `.table`; `contenders`, `spacing` -> `Spec.contenders`, `Spec.spacing`; `averages`, `compare`, `finite`, `mean` -> `Backtest.averages`, `.compare`, `.finite`, `.mean`
+- `scmle.evaluation.ipcw.reweight`, `uno` -> `Censoring.reweight`, `Censoring.uno`
+- `scmle.evaluation.learning_curve.compute`, `judge` -> `Curve.compute`, `Curve.judge`; `adapt`, `reads`, `relabel` -> `Scoring.adapt`, `.reads`, `.relabel`
+- `scmle.evaluation.metrics.register(name, score_function, greater_is_better, task_types, response_method, replace)` -> `metrics.CATALOG.enrol(name, function, maximize, kinds, method, replace)`; `positive` -> `Repertoire.positive`; `LOGGER` -> `logger`
+- `scmle.evaluation.mitigation.judge` -> `Mitigation.judge` (parameters `trigger_gap`, `min_reduction`, `max_accuracy_cost` -> `trigger`, `reduction`, `cost`); `cutoffs`, `gap`, `rates` -> `Rate.cutoffs`, `.gap`, `.rates` (`Parity`, `Opportunity`)
+- `scmle.evaluation.multitarget.FUNCTIONS` -> `Joint` subclasses (`Hamming`, `Subset`, `Micro`, `Macro`, `Relative`, `Rsquared`)
+- `scmle.evaluation.nested.nest`, `average` -> `Scores.nest`, `Scores.average`
+- `scmle.evaluation.ordinal.distance`, `kappa` -> `Distance`, `Kappa` (`Ordinal.measure`)
+- `scmle.evaluation.policies.derive`, `release` -> `Policy.derive`, `Policy.release`
+- `scmle.evaluation.proper_scores.crps`, `pinball`, `winkler`, `mase`, `naivescale`, `weighted_interval_score` -> `Observed.crps`, `.pinball`, `.winkler`, `.mase`, `.scale`, `.interval`
+- `scmle.evaluation.quantile.corridor` -> `Quantiles.corridor`; `Intervals.native` removed
+- `scmle.evaluation.ranking.FUNCTIONS` -> `Metric` subclasses (`Ndcg`, `Precision`, `Recall`, `Reciprocal`, `Topk`); `group`, `sort`, `cumulate`, `ndcgs` -> `Queries.group`, `.sort`, `.cumulate`, `.ndcgs`
+- `scmle.evaluation.reconcile.aggregate`, `mint`, `shrunk_covariance`, `measure` -> `Hierarchy.aggregate`, `.mint`, `.shrink`, `.incoherence`
+- `scmle.evaluation.reliability.topclass` -> `Confidence.topclass`
+- `scmle.evaluation.resampling` closed-form influences (`square`, `rank`, `match`, `balance`, `harmonize`, `average`, `LABELS`, `Precision`, `Queries`) -> `scmle.evaluation.influence.Influence` subclasses (`Square`, `Rank`, `Match`, `Balanced`, `Harmonize`, `Average`, `Precision`, `Queries`); `apportion`, `mean`, `separate` -> `Influence.apportion`, `Influence.mean`, `Queries.separate`
+- `scmle.evaluation.resampling.window`, `cutoff`, `length` -> `Series.window`, `.cutoff`, `.length`; `circle`, `edge`, `expand`, `student`, `widen` -> `Blocks.circle`, `.edge`, `.expand`, `.student`, `.widen`; `attempt`, `choose`, `fixed`, `influence` -> `Block.attempt`, `.choose`, `.fixed`, `.influence`
+- `scmle.evaluation.resources.measure` -> `Usage.measure`
+- `scmle.evaluation.reweighing.weigh`, `bins`, `discretise` -> `Reweighing.weigh`, `.bins`, `.discretise`
+- `scmle.evaluation.selection` uncertainty and tie-break kinds -> `Uncertainty` (`Exact`, `Standard`, `Posterior`) and `Tiebreak` (`Simpler`, `Steadier`); `Averager.equivalent` -> `Uncertainty.equivalent`
+- `scmle.evaluation.sensitivity.analyze` -> `Sensitivity.analyze`; `reseeded`, `resplit`, `variability` -> `Trials.reseeded`, `.resplit`, `.variability`; `jitter`, `noisy` -> `Jitter.curve`, `Jitter.noisy`; `summarise` -> `Spread.summarise`
+- `scmle.evaluation.shift.Adversary.odds` -> `Odds` (`report`, `summary`)
+- `scmle.evaluation.shift_weights.weigh`, `kish` -> `Ratios.weigh`, `Ratios.kish`
+- `scmle.evaluation.survival.brier`, `auc` -> `Brier`, `Auc` (`Survival.measure`; `Survival` loses its `kind` field); `brier_scores`, `censor`, `horizons`, `survivor` -> `Censored.scores`, `.censor`, `.horizons`, `.survivor`
+- `scmle.evaluation.task_gate.cap`, `load`, `status` -> `Gate.cap`, `.load`, `.status`
+- `scmle.evaluation.uplift.qini`, `lift` -> `Qini`, `Lift` (`Incrementality.measure`; `Incrementality` loses its `kind` field); `average`, `gains` -> `Trial.average`, `Trial.gains`; `randomised` -> `Propensity.randomised`
+- the `require` re-exports of `scmle.evaluation.parameter_estimation`, `sequential` and `longitudinal` removed

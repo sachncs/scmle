@@ -13,8 +13,8 @@ The pinned names, by module, are:
 * `scmle.api.clustering` (`Segmentation`, `cluster`, `evaluate`) for
   clustering, and `scmle.api.erasure` (`Forgetting`, `Retirement`,
   `Deletion`, `Subject`, `Receipt`, `RetiredError`) for erasure;
-* `Registration` in `scmle.models.custom` and `register` in
-  `scmle.evaluation.metrics`, for extension.
+* `Registration` in `scmle.models.custom` and `Repertoire` (its
+  `CATALOG.enrol`) in `scmle.evaluation.metrics`, for extension.
 
 `tests/fixtures/public_api.json` (schema version 2) lists every pinned name
 under its module with the digest of its signature, and
@@ -250,7 +250,7 @@ Phase 6 lane `models` renamed these pinned names, with no alias:
 | `longitudinal.PeriodATE` | `longitudinal.Period` |
 | `sequential.PeriodDiagnostics` | `sequential.Diagnostics` |
 | `sequential.RegimeEstimate` | `sequential.Estimate` |
-| `metrics.register_metric` | `metrics.register` |
+| `metrics.register_metric` | `metrics.CATALOG.enrol` |
 | `custom.register_estimator` | `custom.Registration.register` |
 | `custom.unregister_estimator` | `plugins.REGISTRY.withdraw` |
 | `modality.ModalitySampleDecoder` | `modality.Decoder` |
@@ -346,6 +346,16 @@ alias; the written schedule keys are unchanged.
 The phase 6 close of the remaining packages renamed the pinned field
 `base.Budget.max_cost` (and its keyword) to `ceiling`, with no alias; the
 job record still writes `max_cost`.
+Wave B super-round 3 moved these pinned functions onto classes, with no
+alias: `metrics.register(name, score_function, greater_is_better,
+task_types, response_method, replace)` is
+`metrics.CATALOG.enrol(name, function, maximize, kinds, method, replace)`
+(`metrics.Repertoire`), and `forecasting.backtest`, `forecasting.run`,
+`forecasting.origins`, `forecasting.contenders` and `forecasting.spacing` are
+`forecasting.Backtest.roll`, `Backtest.run`, `forecasting.Rolling.origins`,
+`forecasting.Spec.contenders` and `Spec.spacing`.
+`tests/fixtures/public_api.json` was regenerated for these entries;
+[RENAMES](RENAMES.md) lists every member they moved.
 
 Lane 3.5 then moved the configuration's attributes to their stored
 single-word names (`Config.data.time_column` is `Config.data.time`,
