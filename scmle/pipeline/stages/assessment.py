@@ -109,9 +109,9 @@ class Assessment(summary.Summary):
     batch of the stage's end, on record (`remedy.Remedy.relearn`). Two
     cannot be bounded, because the evaluation needs them: the development
     refit (priced when the trial was selected, `cost.affordable`) and
-    scoring the test rows (`measure`). Each runs to completion in this process; one
-    that starts priced past the stage's end is noted before it starts
-    (`pacing.Watch.admit`), and a late stage is noted when it ends
+    scoring the test rows (`measure`). Each runs to completion in this
+    process; one that starts priced past the stage's end is noted before it
+    starts (`pacing.Watch.admit`), and a late stage is noted when it ends
     (`pacing.Watch.close`), so no overrun is silent.
     """
 
@@ -545,11 +545,12 @@ def train(
     the evaluation needs the model, and the fit does not read the clock.
     It is noted before it starts when priced past the stage's end. The
     streamed pass reads the clock before each batch and stops within one
-    batch of the stage's end, on record (`remedy.Remedy.relearn`). Pseudo-labelling reads the clock only
-    before each fold of its judgement, and its final self-training not at
-    all, so the whole step is priced (`cost.labelcost`) and refused, on
-    record, when it would not end by the stage's end; the outcome is then
-    that of a judgement abandoned for time: no pseudo-labels.
+    batch of the stage's end, on record (`remedy.Remedy.relearn`).
+    Pseudo-labelling reads the clock only before each fold of its
+    judgement, and its final self-training not at all, so the whole step is
+    priced (`cost.labelcost`) and refused, on record, when it would not end
+    by the stage's end; the outcome is then that of a judgement abandoned
+    for time: no pseudo-labels.
 
     Args:
         stage: The final evaluation, whose methods run the steps.

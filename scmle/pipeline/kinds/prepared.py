@@ -16,8 +16,8 @@ extension) is refused by name rather than run under another kind. Those
 records are experimental, so the run lists its candidate models in
 `models.experimental`, which the caller's explicit opt-in on
 `project.Modality` stands behind, and every family those records do not
-declare in `models.exclude.families` (`admit`). A preparer whose curation found a
-blocking defect is refused before any row is made (`screen`).
+declare in `models.exclude.families` (`admit`). A preparer whose curation
+found a blocking defect is refused before any row is made (`screen`).
 """
 
 from __future__ import annotations

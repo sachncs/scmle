@@ -2,11 +2,11 @@
 
 The diagnostics and the refit on every row run under hard deadlines
 (`summary.sweep`, `assessment.dispatch`), the streamed pass stops within
-one batch of the stage's end (`remedy.Remedy.relearn`), and the fits of packaging check
-the clock before they start (`cost.halt`). A step that can be skipped is
-refused before it starts when its priced cost does not fit what is left of
-its stage (`Watch.admit`). The other steps of the final evaluation and
-packaging (the development refit, scoring the test rows,
+one batch of the stage's end (`remedy.Remedy.relearn`), and the fits of
+packaging check the clock before they start (`cost.halt`). A step that can
+be skipped is refused before it starts when its priced cost does not fit
+what is left of its stage (`Watch.admit`). The other steps of the final
+evaluation and packaging (the development refit, scoring the test rows,
 the decision, the evaluation record, building, saving and certifying the
 bundle) run to completion in the main process, because the bundle and its
 record need them; one that starts priced past its stage's end is noted

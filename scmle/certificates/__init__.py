@@ -122,7 +122,7 @@ def read(path: pathlib.Path) -> Document:
         raise errors.InputError(f"{path.name} is not JSON: {error}") from error
     if not isinstance(document, dict):
         raise errors.InputError(f"{path.name} is not a JSON object")
-    return typing.cast(Document, document)
+    return typing.cast("Document", document)
 
 
 def inputs(
