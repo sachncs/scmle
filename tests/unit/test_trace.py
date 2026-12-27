@@ -1,7 +1,7 @@
 """A traced hash follows the code a result reaches, and only that (task 0.2).
 
 Each test writes a small module that pretends to live in the package, so
-`trace.digest` follows it, then edits one part and checks whether the hash moved.
+`trace.Trace.digest` follows it, then edits one part and checks whether the hash moved.
 """
 
 import ast
@@ -57,7 +57,7 @@ def traced(tmp_path):
         folder.mkdir()
         module = build(folder, source)
         try:
-            return trace.digest(module.entry)
+            return trace.Trace().digest(module.entry)
         finally:
             sys.modules.pop("scmle.tracedemo", None)
 
@@ -65,7 +65,7 @@ def traced(tmp_path):
 
 
 def reach(*entries):
-    """Qualified names of the package code `trace.digest` follows from `entries`."""
+    """Qualified names of the package code `trace.Trace.digest` follows from `entries`."""
     reached = set()
     queue = list(entries)
     while queue:
@@ -76,10 +76,10 @@ def reach(*entries):
         reached.add(name)
         tree = ast.parse(textwrap.dedent(inspect.getsource(item)))
         scope = vars(inspect.getmodule(item))
-        for dotted in trace.references(tree):
-            for value in trace.resolve(scope, dotted):
+        for dotted in trace.Trace.references(tree):
+            for value in trace.Trace().resolve(scope, dotted):
                 target = inspect.unwrap(value) if callable(value) else value
-                if trace.owned(target):
+                if trace.Trace().owned(target):
                     queue.append(target)
     return reached
 
@@ -123,8 +123,8 @@ def test_a_local_named_like_a_module_function_is_not_followed(traced):
 def test_a_constant_entry_is_part_of_the_hash(tmp_path):
     module = build(tmp_path, BASE)
     try:
-        one = trace.digest(module.entry, {"ceiling": 0.95})
-        two = trace.digest(module.entry, {"ceiling": 0.90})
+        one = trace.Trace().digest(module.entry, {"ceiling": 0.95})
+        two = trace.Trace().digest(module.entry, {"ceiling": 0.90})
     finally:
         sys.modules.pop("scmle.tracedemo", None)
     assert one != two
@@ -132,9 +132,9 @@ def test_a_constant_entry_is_part_of_the_hash(tmp_path):
 
 def test_entries_outside_the_package_are_refused():
     with pytest.raises(ValueError, match="package code or constants"):
-        trace.digest(textwrap.dedent)
+        trace.Trace().digest(textwrap.dedent)
     with pytest.raises(ValueError, match="package code or constants"):
-        trace.digest()
+        trace.Trace().digest()
 
 
 def test_the_screen_digest_reaches_the_procedure_and_not_its_wiring():

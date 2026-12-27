@@ -529,7 +529,7 @@ def dated_digest() -> str:
     Returns:
         The traced hash of `records.dated`.
     """
-    return trace.digest(dated)
+    return trace.Trace().digest(dated)
 
 
 def probe(
@@ -631,14 +631,14 @@ def fingerprint() -> str:
 
     The key of its certificate: `screen` and every function, class and
     constant of the package it reaches, the plants it is measured on and the
-    certified settings (`trace.digest`). Run wiring the certificate
+    certified settings (`trace.Trace.digest`). Run wiring the certificate
     does not measure, such as `vet`, is outside the hash, so it can
     change without staling the certificate.
 
     Returns:
         The traced hash.
     """
-    return trace.digest(screen, plants.plant, leakage.CERTIFIED)
+    return trace.Trace().digest(screen, plants.plant, leakage.CERTIFIED)
 
 
 def scan(
