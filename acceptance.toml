@@ -616,7 +616,7 @@ value = 240
 unit = "labelled rows"
 kind = "policy"
 claim = "C15"
-derivation = "Derived, 60 / holdout_share: the held-out or confirmation quarter keeps at least 60 rows, the largest per-stage row minimum in the product (scmle/models/boosting/early_stopping.py, MIN_ROWS = 60). The smallest simulated table has 300 rows, so only real draws can be excluded by it."
+derivation = "Derived, 60 / holdout_share: the held-out or confirmation quarter keeps at least 60 rows, the largest per-stage row minimum in the product (scmle/models/boosting/stopping.py, MIN_ROWS = 60). The smallest simulated table has 300 rows, so only real draws can be excluded by it."
 
 [positive_effect]
 value = 0.5

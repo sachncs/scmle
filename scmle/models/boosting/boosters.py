@@ -15,7 +15,7 @@ from scmle.contracts import errors
 from scmle.contracts import models
 from scmle.contracts import search
 from scmle.contracts import tasks
-from scmle.models.boosting import early_stopping
+from scmle.models.boosting import stopping
 from scmle.preparation import wrappers
 
 logger = logging.getLogger(__name__)
@@ -51,7 +51,7 @@ class Booster(models.Model):
     regressor: str
     fixed: dict[str, Any] = NO_PARAMS
     fitting: tuple[str, ...] = ()
-    rounds: int | None = early_stopping.DEFAULT_ROUNDS
+    rounds: int | None = stopping.DEFAULT_ROUNDS
 
     def __init__(
         self,
@@ -152,9 +152,7 @@ class Booster(models.Model):
         }
         estimator: Any = getattr(module, symbol)(**kwargs)
         if self.rounds:
-            estimator = early_stopping.Holdout.wrap(
-                estimator, self.rounds, seed
-            )
+            estimator = stopping.Holdout.wrap(estimator, self.rounds, seed)
         if routed:
             wrapper = (
                 wrappers.Forwarder if task.classification else wrappers.Curried

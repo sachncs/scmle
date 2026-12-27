@@ -7,7 +7,7 @@ from scmle.contracts import models
 from scmle.contracts import tasks
 from scmle.models import conformance
 from scmle.models.boosting import boosters
-from scmle.models.boosting import early_stopping
+from scmle.models.boosting import stopping
 import scmle.models.registry
 from scmle.models.sklearn import classical
 
@@ -51,7 +51,7 @@ def test_class_style_subclass_keeps_class_level_data():
     legacy = ClassStyleBooster()
     assert not legacy.available()
     assert legacy.fixed == {} and not legacy.relabel
-    assert legacy.rounds == early_stopping.DEFAULT_ROUNDS
+    assert legacy.rounds == stopping.DEFAULT_ROUNDS
     assert boosters.CATBOOST.predictions
     assert not boosters.XGBOOST.predictions
     assert boosters.XGBOOST.relabel
@@ -72,7 +72,7 @@ def test_params_override_fixed_params_and_seed_is_applied():
     assert params["estimator__num_leaves"] == 9
     assert params["estimator__random_state"] == 5
     assert params["estimator__verbose"] == -1
-    assert params["rounds"] == early_stopping.DEFAULT_ROUNDS
+    assert params["rounds"] == stopping.DEFAULT_ROUNDS
 
 
 def test_end_to_end_with_string_labels(multiclass_frame, tmp_path):

@@ -9,7 +9,7 @@ from sklearn import metrics
 from scmle.contracts import errors
 import scmle.contracts.metrics
 from scmle.evaluation import learning_curve
-from scmle.models.boosting import early_stopping
+from scmle.models.boosting import stopping
 
 # Scorers the multiclass metrics resolve to; each reads class columns.
 PROBABILITY_SCORERS = ("neg_log_loss",)
@@ -120,8 +120,8 @@ def test_a_class_outside_the_full_set_is_an_input_error():
         learning_curve.Padded(model, numpy.arange(3)).predict_proba(features)
 
 
-def classes_lost(target, fraction=early_stopping.DEFAULT_FRACTION, seed=0):
-    holdout = early_stopping.Classifier(
+def classes_lost(target, fraction=stopping.DEFAULT_FRACTION, seed=0):
+    holdout = stopping.Classifier(
         linear_model.LogisticRegression(),
         fraction=fraction,
         random_state=seed,
@@ -152,7 +152,7 @@ def test_the_holdout_keeps_every_class_at_any_fraction(fraction):
 
 def test_the_holdout_still_holds_out_close_to_its_fraction():
     target = numpy.repeat(numpy.arange(4), [400, 300, 200, 100])
-    holdout = early_stopping.Classifier(linear_model.LogisticRegression())
+    holdout = stopping.Classifier(linear_model.LogisticRegression())
 
     held = holdout.carve(target)[1]
 
@@ -167,7 +167,7 @@ def test_one_row_classes_stay_in_training():
     target = numpy.array([0] * 40 + [1] * 40 + [2] * 2 + [3])
 
     for seed in range(20):
-        holdout = early_stopping.Classifier(
+        holdout = stopping.Classifier(
             linear_model.LogisticRegression(), random_state=seed
         )
         train, held = holdout.carve(target)
@@ -178,7 +178,7 @@ def test_one_row_classes_stay_in_training():
 
 @pytest.mark.parametrize("fraction", [0.0, 1.0, -0.2, 1.5])
 def test_a_fraction_outside_the_unit_interval_is_an_input_error(fraction):
-    holdout = early_stopping.Classifier(
+    holdout = stopping.Classifier(
         linear_model.LogisticRegression(), fraction=fraction
     )
 
@@ -189,7 +189,7 @@ def test_a_fraction_outside_the_unit_interval_is_an_input_error(fraction):
 def test_an_early_stopped_booster_charts_a_many_class_table():
     lightgbm = pytest.importorskip("lightgbm")
     features, target = uneven(classes=30, largest=120)
-    booster = early_stopping.Holdout.wrap(
+    booster = stopping.Holdout.wrap(
         lightgbm.LGBMClassifier(n_estimators=40, verbose=-1)
     )
 

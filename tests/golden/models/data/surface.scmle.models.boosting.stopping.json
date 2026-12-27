@@ -2,7 +2,7 @@
  "Classifier": {
   "bases": [
    "sklearn.base.ClassifierMixin",
-   "scmle.models.boosting.early_stopping.Holdout"
+   "scmle.models.boosting.stopping.Holdout"
   ],
   "kind": "class",
   "members": {
@@ -100,7 +100,7 @@
  },
  "Lightgbm": {
   "bases": [
-   "scmle.models.boosting.early_stopping.Stopper"
+   "scmle.models.boosting.stopping.Stopper"
   ],
   "kind": "class",
   "members": {
@@ -122,7 +122,7 @@
  "Regressor": {
   "bases": [
    "sklearn.base.RegressorMixin",
-   "scmle.models.boosting.early_stopping.Holdout"
+   "scmle.models.boosting.stopping.Holdout"
   ],
   "kind": "class",
   "members": {
@@ -164,7 +164,7 @@
  },
  "Xgboost": {
   "bases": [
-   "scmle.models.boosting.early_stopping.Stopper"
+   "scmle.models.boosting.stopping.Stopper"
   ],
   "kind": "class",
   "members": {

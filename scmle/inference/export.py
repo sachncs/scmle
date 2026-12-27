@@ -26,7 +26,7 @@ from scmle import durability
 from scmle.contracts import errors
 from scmle.data.validation import columns
 from scmle.inference import lowering
-from scmle.models.boosting import early_stopping
+from scmle.models.boosting import stopping
 from scmle.models.sklearn import trees
 from scmle.preparation import wrappers
 
@@ -53,7 +53,7 @@ rate of `RATE` or more has probability (1 - RATE)**ROWS <= 1 - CONFIDENCE
 (exact one-sided binomial bound); 299 rows for 1% at 95%."""
 HINT = "install the 'onnx' extra (skl2onnx, onnxruntime)"
 WRAPPERS = (
-    early_stopping.Holdout,
+    stopping.Holdout,
     wrappers.Encoded,
     wrappers.Flattener,
     wrappers.Forwarder,

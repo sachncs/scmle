@@ -60,13 +60,13 @@ class Samples:
 
 
 class TestBoosting:
-    """Early stopping wrapper of `scmle.models.boosting.early_stopping`."""
+    """Early stopping wrapper of `scmle.models.boosting.stopping`."""
 
     def test_wrap(self, golden):
         extras.Extras.need("boosting")
         lightgbm = importlib.import_module("lightgbm")
         wrap = golden.locate(
-            "scmle.models.boosting.early_stopping", "wrap", "Holdout"
+            "scmle.models.boosting.stopping", "wrap", "Holdout"
         )
         features, target = Samples.frame(rows=120)
         classifier = wrap(
