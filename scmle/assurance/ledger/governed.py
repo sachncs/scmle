@@ -3,9 +3,10 @@
 This is the single entry point the pipeline calls. It takes exploration data
 and, separately, the sealed confirmation set as an argument:
 
-1. open the ledger (a new file or the run's existing one), anchored outside
-   the run directory when a registry is given, and record that every
-   candidate of the run has seen `X`;
+1. open the ledger (a new file or the run's existing one), anchored in the
+   ledger home when a registry is given, so a new run directory on the same
+   data continues the wealth it left, and record that every candidate of
+   the run has seen `X`;
 2. explore: one registered hypothesis per usable feature, tested under the
    online rule on `X`;
 3. negative control: re-run the whole exploration `B` times with the target
@@ -201,6 +202,7 @@ def govern(
     reuse: thresholdout.Session | None = None,
     registry: str | Path | None = None,
     horizon: int | None = None,
+    identity: str | None = None,
 ) -> Governance:
     """Explores `X` under the ledger, runs the control and confirms on `C`.
 
@@ -229,12 +231,14 @@ def govern(
             same opening of `C` (see `confirm.confirm`).
         reuse: Reuse session answered on the same opening of `C`; required
             by, and only allowed with, the `thresholdout` policy.
-        registry: Folder outside the run directory that anchors the ledger
-            head (`scout`) and records spent confirmation sets (`finalise`),
-            or None.
+        registry: The ledger home (`home.Home`), outside every run
+            directory, that anchors the ledger head (`scout`), and the folder
+            that mirrors spent confirmation sets (`finalise`), or None.
         horizon: The declared decision horizon of the exploration rule
             (`online_fdr.Settings.horizon`), or None for the open-ended
             ``gamma_j = 1 / (j (j + 1))``.
+        identity: The data identity that keys the anchored head
+            (`ledger.Anchor.identify`); required with `registry`.
 
     Returns:
         The governed run; artifacts are written when `run_dir` is given.
@@ -258,6 +262,7 @@ def govern(
         second_stage=second_stage,
         registry=registry,
         horizon=horizon,
+        identity=identity,
     )
     return finalise(
         explored,
@@ -282,6 +287,7 @@ def survey(
     data: str,
     registry: str | Path | None = None,
     horizon: int | None = None,
+    identity: str | None = None,
 ) -> tuple[scmle.assurance.ledger.ledger.Ledger, controls.Control]:
     """Opens the ledger, then runs the exploration and its negative control.
 
@@ -300,21 +306,25 @@ def survey(
         codes: The target, coded as numbers.
         strata: Permutation labels for the permuted-target control.
         data: Fingerprint of the exploration rows (`usage.fingerprint`).
-        registry: Folder outside the run directory that anchors the ledger
-            head (`ledger.Anchor`), or None to rely on the file alone.
+        registry: The ledger home (`home.Home`), outside the run directory,
+            that anchors the ledger head (`ledger.Anchor`), or None to rely
+            on the file alone.
         horizon: The declared decision horizon of the online rule, stored
             in its `Settings` (None for the open-ended sequence). An
             existing ledger opened with another horizon is refused.
+        identity: The data identity that keys the anchored head
+            (`ledger.Anchor.identify`); required with `registry`.
 
     Returns:
         The ledger, holding the diagnostics, the results and the control,
         and the negative control.
 
     Raises:
-        LedgerError: If the ledger holds no online rule configuration, or
-            does not pass through its anchored head (a truncated ledger or
-            a new run directory for a charter and data that already spent
-            wealth).
+        LedgerError: If the ledger holds no online rule configuration, does
+            not pass through or continue its anchored head (a truncated
+            ledger, or an earlier ledger of the identity reopened), the
+            anchored budget runs under another rule, or a registry comes
+            without an identity.
     """
     if run_dir is None:
         ledger = scmle.assurance.ledger.ledger.Ledger.create(
@@ -331,7 +341,7 @@ def survey(
             None
             if registry is None
             else scmle.assurance.ledger.ledger.Anchor.place(
-                registry, run_dir, charter.digest, data
+                registry, run_dir, identity
             )
         )
         ledger = scmle.assurance.ledger.ledger.Ledger.open(
@@ -409,6 +419,7 @@ def scout(
     | None = None,
     registry: str | Path | None = None,
     horizon: int | None = None,
+    identity: str | None = None,
 ) -> Explored:
     """Runs the part of `govern` that precedes the opening of `C`.
 
@@ -433,12 +444,16 @@ def scout(
             are skipped when the ledger already holds diagnostics).
         second_stage: Pre-registered withdrawal rule that receives the
             survivors and computes its answer from `X` alone, or None.
-        registry: Folder outside the run directory that anchors the ledger
-            head, keyed by the charter and the data, or None. With it, a
-            truncated ledger or a new run directory does not restore the
-            exploration wealth: the run is refused (`ledger.Anchor`).
+        registry: The ledger home (`home.Home`) that anchors the ledger
+            head, keyed by `identity`, or None. With it, a truncated ledger
+            is refused, and a new run directory, output folder, seed or
+            charter on the same data continues the exploration wealth the
+            identity left instead of restoring it (`ledger.Anchor`).
         horizon: The declared decision horizon of the exploration rule, or
             None for the open-ended sequence.
+        identity: The data identity (`ledger.Anchor.identify`: the custody
+            content hash of the registered data, the target and the task);
+            required with `registry`.
 
     Returns:
         The exploration state: the ledger with its results and negative
@@ -448,8 +463,9 @@ def scout(
 
     Raises:
         LedgerError: If the ledger holds no online rule configuration or
-            does not pass through its anchored head. An unavailable
-            `policy` is refused by `confirm.enforce` with a `ConfigError`.
+            does not pass through or continue its anchored head. An
+            unavailable `policy` is refused by `confirm.enforce` with a
+            `ConfigError`.
     """
     confirm.enforce(policy)
     kind = explore.classify(target, classification)
@@ -473,6 +489,7 @@ def scout(
         data,
         registry,
         horizon,
+        identity,
     )
     return Explored(
         ledger=ledger,

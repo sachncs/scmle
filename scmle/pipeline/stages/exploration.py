@@ -13,7 +13,9 @@ import scmle.assurance.custody.sealed
 import scmle.assurance.framing.claim
 from scmle.assurance.ledger import confirm
 from scmle.assurance.ledger import governed
+from scmle.assurance.ledger import home
 import scmle.assurance.ledger.budget
+import scmle.assurance.ledger.ledger
 from scmle.assurance.robustness import prefilter
 from scmle.causal import claim
 from scmle.contracts import errors
@@ -21,6 +23,7 @@ from scmle.contracts import tasks
 from scmle.pipeline import engine
 from scmle.pipeline import products
 from scmle.pipeline.stages import admission
+from scmle.pipeline.stages import modes
 
 
 def confirmatory(charter: contracts.Charter, task: tasks.Task) -> bool:
@@ -241,6 +244,15 @@ class Exploration(admission.Admission):
     ) -> Any:
         """Explores the exploration view under the charter's claim ledger.
 
+        The run's ledger mode (`Config.mode`, see `modes`) picks the
+        exploration rule (unadjusted or per-decision in the modes without a
+        shared budget) and whether the ledger head is anchored in the ledger
+        home (`Config.home`, see `home.Home`; only under the shared lifecycle
+        budget of `full`). The anchor is keyed by the data identity: the
+        custody content hash of the registered data, the target and the task
+        (`ledger.Anchor.identify`), so a new run directory, output folder,
+        seed or charter on the same data continues the wealth it left.
+
         Args:
             board: The run's board, holding the custody outcome.
             task: The resolved task.
@@ -255,21 +267,22 @@ class Exploration(admission.Admission):
         structure, found, stage = setting
         spec = board.services.spec
         data = spec.data
-        view = board.get(Custody).outcome.view
+        outcome = board.get(Custody).outcome
+        view = outcome.view
         rules = charter.rules
+        mode = modes.Mode.choose(spec.mode)
+        store = board.services.store
         return governed.scout(
             charter=charter,
             features=view.features,
             target=view.target,
             classification=task.classification,
-            run_dir=board.services.store.directory
-            if board.services.store is not None
-            else None,
+            run_dir=None if store is None else store.directory,
             exclude=structure + tuple(found.quarantined),
             strata=governed.stratify(view.features, data.group, data.time),
             rule=governing(
                 "ledger_rule",
-                spec.ledger,
+                mode.rule(spec.ledger),
                 None if rules is None else rules.ledger,
                 "e-lond",
             ),
@@ -281,13 +294,16 @@ class Exploration(admission.Admission):
             ),
             diagnostics=found.checks,
             second_stage=stage,
-            # The ledger head is anchored in the same folder as the record
-            # of spent confirmation sets, outside the run directory, so a
-            # truncated ledger or a fresh run directory cannot restore the
-            # exploration wealth (`ledger.Anchor`).
+            # Under `full` the ledger head is anchored in the ledger home,
+            # outside every output folder, so a truncated ledger cannot
+            # restore the exploration wealth and a fresh run directory or
+            # output folder continues it (`ledger.Anchor`).
             registry=None
-            if board.services.store is None
-            else board.services.store.directory.parent,
+            if store is None
+            else mode.registry(home.Home.locate(spec.home)),
+            identity=scmle.assurance.ledger.ledger.Anchor.identify(
+                outcome.manifest.digests.data, data.target, task.value
+            ),
         )
 
     def defer(self, board: engine.Board, pending: "Escrow") -> bool:

@@ -34,6 +34,13 @@ ADDED: dict[str, dict[str, Any]] = {
     "data": {"cutoff": None},
     "validation": {"entities": "known"},
 }
+# Top-level fields added after version 1, with the value the version-1
+# layout meant by their absence (every version-1 run kept the full ledger).
+APPENDED: dict[str, Any] = {"mode": "full"}
+# Top-level fields that say where the machine keeps state, not what the
+# project is; they never enter the hashed layout, so a run is known by the
+# same hash on every machine.
+LOCAL = frozenset({"home"})
 
 TIMED = frozenset({"temporal", "rolling", "grouped_temporal"})
 """Strategies that need `data.time`; mirrors
@@ -104,6 +111,24 @@ class Config(sections.Section):
     ledger: Literal["e-lond", "lord++", "saffron"] = "e-lond"
     confirmation: Literal["bh", "by", "holm", "bonferroni"] = "by"
     failure: Literal["unconfirmed"] = "unconfirmed"
+    # How much of the project shares one error budget (see
+    # `scmle.pipeline.stages.modes`): `off` tests every decision and every
+    # exploration hypothesis by its plain p-value at its level, with no
+    # correction (`online_fdr.Unadjusted`); `decisions` tests each against
+    # 1 / alpha with its own valid e-value and shares no wealth
+    # (`online_fdr.Separate`); `promotion` adds an alpha-spending budget over
+    # promotions only and leaves the rest unadjusted; `full` is the shared
+    # lifecycle budget (an e-LOND discovery stream and an alpha-spending
+    # promotion stream). Only `full` anchors the exploration ledger in the
+    # ledger home, so its wealth carries across runs (`Mode.rule`,
+    # `Mode.registry`).
+    mode: Literal["off", "decisions", "promotion", "full"] = "full"
+    # The ledger home: the folder that keeps each data identity's anchored
+    # exploration ledger and decision streams across runs and output folders
+    # (`scmle.assurance.ledger.home`). None reads `$SCMLE_LEDGER_HOME`, else
+    # the per-user folder beside the confirmation register. It is machine
+    # state, so it never enters the configuration hash (`LOCAL`).
+    home: str | None = None
     # JSON file of per-column attestations that a strong predictor flagged by
     # the leakage screen is legitimate (charter runs only; see
     # `scmle.assurance.admissibility.attestations`).
@@ -300,8 +325,9 @@ class Config(sections.Section):
 
         Returns:
             The JSON dump with every section moved back to its old field
-            names and each field of `ADDED` left out at its implied value,
-            the layout `digest` is taken on.
+            names, each field of `ADDED` and `APPENDED` left out at its
+            implied value and the fields of `LOCAL` left out, the layout
+            `digest` is taken on.
         """
         stored = self.model_dump(mode="json")
         layout = sections.spell(self.vocabulary).downgrade(stored)
@@ -313,6 +339,11 @@ class Config(sections.Section):
             for field, implied in fields.items():
                 if layout[name].get(field) == implied:
                     del layout[name][field]
+        for field, implied in APPENDED.items():
+            if layout.get(field) == implied:
+                del layout[field]
+        for field in LOCAL:
+            layout.pop(field, None)
         return layout
 
     def digest(self) -> str:

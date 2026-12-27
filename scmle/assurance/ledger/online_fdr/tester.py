@@ -24,6 +24,12 @@ EBH = "e-bh"
 SPENDING = "alpha-spending"
 RULE_NAMES = (ELOND, LORD_PLUS_PLUS, SAFFRON, EBH, SPENDING)
 EVALUE_RULES = (ELOND, EBH, SPENDING)
+# The rules that control no error rate across decisions, each decision on its
+# own (the ledger modes `off` and `decisions`, `scmle.pipeline.stages.modes`).
+# They are kept out of `RULE_NAMES`, the online FDR rules a charter may fix.
+UNADJUSTED = "unadjusted"
+SEPARATE = "e-value"
+DECISION_RULES = (UNADJUSTED, SEPARATE)
 
 
 class InvariantError(RuntimeError):
@@ -194,6 +200,47 @@ class State:
     candidates: tuple[int, ...] = ()
     spent: Fraction = Fraction(0)
     evidence: tuple[Fraction, ...] = ()
+
+    def encode(self) -> dict[str, Any]:
+        """Builds the JSON-ready record, fractions as ``"p/q"`` strings.
+
+        Returns:
+            Every field; `decode` rebuilds the same state exactly.
+        """
+        return {
+            "tests": self.tests,
+            "rejections": list(self.rejections),
+            "candidates": list(self.candidates),
+            "spent": str(self.spent),
+            "evidence": [str(value) for value in self.evidence],
+        }
+
+    @classmethod
+    def decode(cls, record: Any) -> "State":
+        """Rebuilds a state from `encode`.
+
+        Args:
+            record: A mapping as written by `encode`.
+
+        Returns:
+            The state.
+
+        Raises:
+            ValueError: If the record has unexpected or missing fields, or a
+                field does not parse.
+        """
+        names = {"tests", "rejections", "candidates", "spent", "evidence"}
+        if not isinstance(record, dict) or set(record) != names:
+            raise errors.InputError("unexpected or missing state fields")
+        return cls(
+            tests=qualification.count(record["tests"], "tests"),
+            rejections=tuple(int(time) for time in record["rejections"]),
+            candidates=tuple(int(time) for time in record["candidates"]),
+            spent=budget.parse(record["spent"], "spent"),
+            evidence=tuple(
+                budget.parse(value, "evidence") for value in record["evidence"]
+            ),
+        )
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

@@ -12,6 +12,20 @@ marked `Breaking:` and listed first in their group.
 
 ### Breaking changes
 
+* **One lifecycle budget per data identity.** The exploration ledger's anchor
+  is keyed by the data identity (custody content hash of the registered data,
+  target and task), not the charter, so a reseed, a new charter, a new run
+  directory or another output folder on the same data spends the wealth that
+  is left instead of restoring it; truncation, deletion and a forged
+  continuation are refused. Anchors live in a ledger home outside every output
+  folder: `Project(home=...)` / `Config.home`, else `$SCMLE_LEDGER_HOME`.
+* **Ledger modes.** `Project(mode=...)` / `Config.mode` takes `off`
+  (unadjusted p-value rule), `decisions` (each decision tested alone against
+  `1/alpha`), `promotion` (an alpha-spending budget for promotions only) or
+  `full` (default: one shared budget for every decision). Each identity's
+  decision streams and its register of opened confirmation folds are kept in a
+  hash-chained account (`modes.Account`) that refuses a second opening or a
+  second decision on any fold.
 * **ONNX export is verified by default.** `Bundle.export_onnx(path)` and
   `scmle export-onnx BUNDLE` score at least 299 rows held out from training
   (`check=` / `--check`) with both the graph and the pipeline, and raise

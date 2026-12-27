@@ -59,6 +59,9 @@ class Chain:
         self.refusals: list[dict[str, Any]] = []
         self.anchor: Keeper | None = None
         self.seed = 0
+        # Tests the identity's earlier ledgers took (`anchor.Anchor.carry`);
+        # this ledger's first hypothesis is test `offset + 1` of the rule.
+        self.offset = 0
 
     @property
     def head(self) -> str:
@@ -115,13 +118,18 @@ class Chain:
     def apply(self, body: Mapping[str, Any]) -> None:
         """Reads the header and builds the rule.
 
+        A ledger that continues its data identity's budget
+        (`anchor.Anchor.carry`) starts the rule at the state its ``open``
+        row carries, so every replayed level and wealth follows on from the
+        earlier ledgers of the identity.
+
         Args:
             body: The `open` row's content.
 
         Raises:
             LedgerError: If the ledger is not at the current version (an
-                older ledger is refused, not migrated) or the stored rule is
-                invalid.
+                older ledger is refused, not migrated), the stored rule is
+                invalid or the carried state does not parse.
         """
         version = body.get("ledger_version")
         if version != records.LEDGER_VERSION:
@@ -138,6 +146,15 @@ class Chain:
             ) from error
         self.rule = self.config.build()
         self.state = self.rule.initial()
+        carried = body.get("carried")
+        if carried is not None:
+            try:
+                self.state = online_fdr.State.decode(carried["state"])
+            except (KeyError, TypeError, ValueError) as error:
+                raise records.LedgerError(
+                    f"invalid carried state in the ledger: {error}"
+                ) from error
+            self.offset = self.state.tests
         self.header = dict(body)
         self.seed = int(body["seed"])
 
@@ -288,16 +305,24 @@ class Chain:
 
         Only online e-BH fills `Step.added`; its entries are the 1-based
         test times of earlier hypotheses, and the results are kept in test
-        order, so time ``t`` is the ``t``-th tested hypothesis.
+        order, so time ``t`` is the ``(t - offset)``-th tested hypothesis of
+        this ledger. A time within the earlier ledgers of the identity
+        (``t <= offset``) names a hypothesis whose confirmation is already
+        settled there, so it is not named here.
 
         Args:
             step: The rule's step for the hypothesis being tested.
 
         Returns:
-            The ids of the hypotheses rejected late, in test order.
+            The ids of the hypotheses of this ledger rejected late, in test
+            order.
         """
         order = list(self.results)
-        return tuple(order[time - 1] for time in step.added)
+        return tuple(
+            order[time - 1 - self.offset]
+            for time in step.added
+            if time > self.offset
+        )
 
     def audit(
         self, rule: online_fdr.Tester, evidence: Mapping[str, Any]

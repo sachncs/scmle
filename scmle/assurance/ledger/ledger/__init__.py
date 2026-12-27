@@ -73,11 +73,14 @@ the middle or reordered since it was written. It cannot show that the *last*
 rows were never deleted: a prefix of a valid chain is valid. Pass the head
 hash recorded elsewhere (the custody log and the claims file store it) to
 `Ledger.load` to detect tail truncation, and open a run's ledger with an
-`Anchor` outside the run directory (`Ledger.open`) so that a truncated
-ledger, or a new run directory for the same charter and data, is refused
-rather than given the full exploration wealth again. Someone able to
-rewrite the whole file and every copy of the head can forge a ledger; this
-is tamper-evidence on one machine, not protection from an adversary.
+`Anchor` in the ledger home (`Ledger.open`), keyed by the data identity
+(`Anchor.identify`), so that a truncated ledger is refused and a new run
+directory, output folder, seed or charter on the same data continues with
+the wealth left (its ``open`` row carries the rule's state and the anchored
+head), rather than being given the full exploration wealth again.
+Someone able to rewrite the whole file and every copy of the head can forge
+a ledger; this is tamper-evidence on one machine, not protection from an
+adversary.
 """
 
 from scmle.assurance.ledger.ledger.anchor import Anchor

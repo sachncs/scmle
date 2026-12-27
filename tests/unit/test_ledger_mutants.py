@@ -71,7 +71,7 @@ def test_validation_messages_are_exact():
     with raises(
         ValueError,
         "rule must be one of ('e-lond', 'lord++', 'saffron', 'e-bh', "
-        "'alpha-spending')",
+        "'alpha-spending', 'unadjusted', 'e-value')",
     ):
         online_fdr.Settings("x", ALPHA)
     with raises(ValueError, "lord++ needs a p-value"):

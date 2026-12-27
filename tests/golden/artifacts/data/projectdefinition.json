@@ -70,9 +70,11 @@
    "reduction": 0.5,
    "trigger": 0.05
   },
+  "home": null,
   "leakage": "warn",
   "ledger": "e-lond",
   "metric": null,
+  "mode": "full",
   "models": {
    "exclude": {
     "families": [],

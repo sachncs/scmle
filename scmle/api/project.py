@@ -183,6 +183,12 @@ class Definition:
             strong predictor flagged by the leakage screen is legitimate.
             Used only with `charter`; each counts only for that charter and
             while valid, and is recorded in the ledger at tier `attested`.
+        mode: The ledger mode of a charter run (`off`, `decisions`,
+            `promotion` or `full`, the default): how much of the project
+            shares one error budget (`scmle.pipeline.stages.modes`).
+        home: The ledger home, which keeps each dataset's budget across
+            runs and output folders (`scmle.assurance.ledger.home`); None
+            reads `$SCMLE_LEDGER_HOME`, else a per-user folder.
         baseline: Used with `charter` on a binary task whose charter
             has a cost model: the 0/1 decisions of the current process. It
             is never a feature. A rule is frozen on the exploration rows and
@@ -271,6 +277,8 @@ class Definition:
     leakage: LeakagePolicy = "warn"
     charter: str | pathlib.Path | None = None
     attestations: str | pathlib.Path | None = None
+    mode: Literal["off", "decisions", "promotion", "full"] = "full"
+    home: str | pathlib.Path | None = None
     baseline: str | None = None
     subject: Literal["frozen_rule", "selected_model"] = "frozen_rule"
     draft: str | pathlib.Path | None = None
@@ -389,6 +397,8 @@ def configure(
             if definition.attestations is None
             else str(definition.attestations)
         ),
+        mode=definition.mode,
+        home=None if definition.home is None else str(definition.home),
     )
 
 

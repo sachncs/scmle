@@ -27,7 +27,7 @@ import logging
 from typing import Any
 from typing import Self
 
-from scmle.assurance.ledger.online_fdr import rules
+from scmle.assurance.ledger.online_fdr import settings
 from scmle.assurance.ledger.online_fdr import tester
 from scmle.contracts import errors
 
@@ -72,7 +72,7 @@ class Allocation:
     """
 
     def __init__(
-        self, discovery: rules.Settings, promotion: rules.Settings
+        self, discovery: settings.Settings, promotion: settings.Settings
     ) -> None:
         """Creates both streams.
 
@@ -127,12 +127,12 @@ class Allocation:
             horizon (``gamma_j = 1 / H``).
         """
         return cls(
-            rules.Settings(
+            settings.Settings(
                 rule=rule,
                 alpha=tester.rational(alpha_discovery, "alpha_discovery"),
                 horizon=decisions,
             ),
-            rules.Settings(
+            settings.Settings(
                 rule=tester.SPENDING,
                 alpha=tester.rational(alpha_promotion, "alpha_promotion"),
                 horizon=promotions,
@@ -251,6 +251,6 @@ class Allocation:
         if set(record) != {DISCOVERY, PROMOTION}:
             raise errors.InputError("unexpected or missing streams")
         return cls(
-            rules.Settings.from_dict(record[DISCOVERY]),
-            rules.Settings.from_dict(record[PROMOTION]),
+            settings.Settings.from_dict(record[DISCOVERY]),
+            settings.Settings.from_dict(record[PROMOTION]),
         )

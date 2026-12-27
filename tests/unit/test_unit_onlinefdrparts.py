@@ -6,6 +6,7 @@ import math
 import pytest
 
 from scmle.assurance.ledger.online_fdr import rules
+from scmle.assurance.ledger.online_fdr import settings
 from scmle.assurance.ledger.online_fdr import tester
 from scmle.contracts import errors
 
@@ -245,25 +246,25 @@ def test_every_rule_states_a_verified_guarantee():
 
 
 def test_settings_build_each_rule_with_its_parameters():
-    lond = rules.Settings("e-lond", ALPHA, horizon=5, kappa=0.3).build()
+    lond = settings.Settings("e-lond", ALPHA, horizon=5, kappa=0.3).build()
     assert isinstance(lond, rules.Lond)
     assert lond.discount == tester.Discount(5)
     assert lond.kappa == 0.3
-    lord = rules.Settings("lord++", ALPHA, w0=Fraction(1, 40)).build()
+    lord = settings.Settings("lord++", ALPHA, w0=Fraction(1, 40)).build()
     assert isinstance(lord, rules.Lord)
     assert lord.w0 == Fraction(1, 40)
-    saffron = rules.Settings("saffron", ALPHA, lam=Fraction(1, 4)).build()
+    saffron = settings.Settings("saffron", ALPHA, lam=Fraction(1, 4)).build()
     assert isinstance(saffron, rules.Saffron)
     assert saffron.lam == Fraction(1, 4)
 
 
 def test_settings_refuse_an_unknown_rule():
     with pytest.raises(errors.InputError, match="rule must be one of"):
-        rules.Settings("bonferroni", ALPHA)
+        settings.Settings("bonferroni", ALPHA)
 
 
 def test_settings_round_trip_through_a_record():
-    config = rules.Settings("saffron", ALPHA, horizon=3, w0=Fraction(1, 30))
+    config = settings.Settings("saffron", ALPHA, horizon=3, w0=Fraction(1, 30))
     record = config.to_dict()
     assert record == {
         "rule": "saffron",
@@ -273,27 +274,97 @@ def test_settings_round_trip_through_a_record():
         "lambda": "1/2",
         "kappa": 0.5,
     }
-    assert rules.Settings.from_dict(record) == config
-    plain = rules.Settings("e-lond", ALPHA)
+    assert settings.Settings.from_dict(record) == config
+    plain = settings.Settings("e-lond", ALPHA)
     assert plain.to_dict()["w0"] is None
-    assert rules.Settings.from_dict(plain.to_dict()) == plain
+    assert settings.Settings.from_dict(plain.to_dict()) == plain
 
 
 def test_settings_refuse_a_record_with_wrong_fields():
-    record = rules.Settings("e-lond", ALPHA).to_dict()
+    record = settings.Settings("e-lond", ALPHA).to_dict()
     with pytest.raises(errors.InputError, match="unexpected or missing"):
-        rules.Settings.from_dict({**record, "extra": 1})
+        settings.Settings.from_dict({**record, "extra": 1})
     del record["kappa"]
     with pytest.raises(errors.InputError, match="unexpected or missing"):
-        rules.Settings.from_dict(record)
+        settings.Settings.from_dict(record)
 
 
 def test_replay_runs_the_rule_from_the_start():
-    config = rules.Settings("lord++", ALPHA)
-    steps = rules.replay(
+    config = settings.Settings("lord++", ALPHA)
+    steps = settings.replay(
         config, [tester.Evidence(p=0.0), tester.Evidence(p=1.0)]
     )
     assert [s.rejected for s in steps] == [True, False]
     assert steps[1].state.tests == 2
     assert steps[1].level == Fraction(1, 30)
-    assert rules.replay(config, []) == []
+    assert settings.replay(config, []) == []
+
+
+class TestDecisionRules:
+    """The rules of one decision at a time: `unadjusted` and `e-value`."""
+
+    def test_they_are_built_by_name_and_kept_out_of_the_fdr_rules(self):
+        assert tester.DECISION_RULES == ("unadjusted", "e-value")
+        assert not set(tester.DECISION_RULES) & set(tester.RULE_NAMES)
+        plain = settings.Settings("unadjusted", ALPHA).build()
+        assert isinstance(plain, rules.Unadjusted)
+        assert isinstance(plain, rules.PValueTester)
+        alone = settings.Settings("e-value", ALPHA, kappa=0.3).build()
+        assert isinstance(alone, rules.Separate)
+        assert isinstance(alone, rules.Calibrated)
+        assert alone.kappa == 0.3
+
+    def test_unadjusted_tests_every_p_value_at_alpha(self):
+        rule = rules.Unadjusted(ALPHA)
+        state = rule.initial()
+        for index in range(50):
+            step = rule.step(state, tester.Evidence(p=index / 1e9))
+            assert step.level == ALPHA
+            assert step.rejected
+            assert step.e_value is None
+            state = step.state
+        step = rule.step(state, tester.Evidence(p=0.11))
+        assert step.level == ALPHA
+        assert not step.rejected
+        assert rule.remaining(step.state) == ALPHA
+        assert rule.step(state, tester.Evidence(p=0.0999)).rejected
+
+    def test_unadjusted_needs_a_p_value(self):
+        with pytest.raises(errors.InputError, match="needs a p-value"):
+            rules.Unadjusted(ALPHA).step(tester.State(), tester.Evidence(e=1e6))
+
+    def test_separate_tests_each_e_value_against_one_over_alpha(self):
+        rule = rules.Separate(ALPHA)
+        state = rule.initial()
+        for index in range(50):
+            step = rule.step(state, tester.Evidence(e=10.0 + index))
+            assert step.level == ALPHA
+            assert step.rejected
+            state = step.state
+        below = rule.step(state, tester.Evidence(e=9.99))
+        assert not below.rejected
+        assert rule.remaining(below.state) == ALPHA
+        calibrated = rule.step(state, tester.Evidence(p=0.0025))
+        assert calibrated.e_value == 10.0
+        assert calibrated.rejected
+
+
+class TestState:
+    """A rule's state is written and read back exactly."""
+
+    def test_the_state_round_trips(self):
+        state = tester.State(
+            tests=4,
+            rejections=(1, 3),
+            candidates=(1, 2, 3),
+            spent=Fraction(7, 300),
+            evidence=(Fraction(2.5), Fraction(1, 3)),
+        )
+        assert tester.State.decode(state.encode()) == state
+
+    def test_a_malformed_state_is_refused(self):
+        record = tester.State().encode()
+        with pytest.raises(errors.InputError, match="state fields"):
+            tester.State.decode({**record, "extra": 1})
+        with pytest.raises(errors.InputError, match="tests"):
+            tester.State.decode({**record, "tests": "3"})

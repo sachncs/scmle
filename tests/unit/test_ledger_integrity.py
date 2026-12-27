@@ -1,12 +1,14 @@
 """Ledger integrity: anchored head, freeze-and-hash, exposure, refusals, reuse.
 
 STAT-3 (plan/production_hardening.md): the exploration budget survives a
-truncated ledger and a new run directory. Related work 4.2, 4.3 and 4.7: each
-candidate and its test are frozen before the evidence opens, the data each
-candidate has seen is recorded and never gives its promotion evidence, a
-second opening of the confirmation set is refused, logged and recorded. C1
-``confirm.reuse_exhausted``: a charter field sets the reuse limits, so a
-charter run reaches the gate.
+truncated ledger and a new run directory. F1 (plan/thesis_plan.md section
+12): the head is keyed by the data identity, so a new seed or a new charter
+on the same data does not restore the budget either. Related work 4.2, 4.3
+and 4.7: each candidate and its test are frozen before the evidence opens,
+the data each candidate has seen is recorded and never gives its promotion
+evidence, a second opening of the confirmation set is refused, logged and
+recorded. C1 ``confirm.reuse_exhausted``: a charter field sets the reuse
+limits, so a charter run reaches the gate.
 """
 
 from fractions import Fraction
@@ -30,7 +32,15 @@ class Runs:
     """Builds governed runs that share a registry folder."""
 
     @classmethod
-    def scout(cls, folder, registry, charter=None, seed=0):
+    def identity(cls, data=0):
+        """The identity of registered dataset `data`, target and task."""
+        return scmle.assurance.ledger.ledger.Anchor.identify(
+            f"dataset-{data}", "y", "regression"
+        )
+
+    @classmethod
+    def scout(cls, folder, registry, charter=None, seed=0, data=None):
+        """Scouts the rows drawn with `seed` from dataset `data` (default `seed`)."""
         features, target = build(seed=seed)
         return governed.scout(
             charter=charter or make_charter(),
@@ -39,18 +49,33 @@ class Runs:
             classification=False,
             run_dir=folder,
             registry=registry,
+            identity=cls.identity(seed if data is None else data),
         )
 
     @classmethod
-    def reopen(cls, folder, registry, explored):
+    def reopen(cls, folder, registry, explored, data=0):
         charter = explored.charter
         return scmle.assurance.ledger.ledger.Ledger.open(
             folder,
             charter,
             anchor=scmle.assurance.ledger.ledger.Anchor.place(
-                registry, folder, charter.digest, explored.data
+                registry, folder, cls.identity(data)
             ),
         )
+
+    @classmethod
+    def continues(cls, first, second):
+        """Requires `second` to start with the wealth `first` left."""
+        anchor = second.ledger.anchor
+        carried = second.ledger.header["carried"]
+        assert carried["previous"] == first.ledger.head
+        opening = next(iter(second.ledger.results.values()))
+        assert opening.wealth_before == first.ledger.wealth
+        assert second.ledger.wealth < first.ledger.wealth
+        stored = anchor.read()
+        assert stored["ledger"] == str(anchor.ledger)
+        assert stored["segments"][-1]["head"] == first.ledger.head
+        assert stored["state"]["tests"] == second.ledger.state.tests
 
     @classmethod
     def rows(cls, path):
@@ -87,7 +112,25 @@ class TestAnchor:
             Runs.scout(run, tmp_path)
         assert "shorter than the head anchored" in caplog.text
 
-    def test_a_new_run_directory_does_not_restore_the_budget(
+    def test_a_new_run_directory_continues_the_budget(self, tmp_path):
+        first = Runs.scout(tmp_path / "one", tmp_path)
+        second = Runs.scout(tmp_path / "two", tmp_path)
+        Runs.continues(first, second)
+
+    def test_an_earlier_ledger_cannot_add_to_the_budget(self, tmp_path, caplog):
+        Runs.scout(tmp_path / "one", tmp_path)
+        Runs.scout(tmp_path / "two", tmp_path)
+        with (
+            caplog.at_level(logging.ERROR),
+            pytest.raises(
+                scmle.assurance.ledger.ledger.LedgerError,
+                match="does not carry its head",
+            ),
+        ):
+            Runs.scout(tmp_path / "one", tmp_path)
+        assert "budget continues in" in caplog.text
+
+    def test_another_rule_level_cannot_continue_the_budget(
         self, tmp_path, caplog
     ):
         Runs.scout(tmp_path / "one", tmp_path)
@@ -95,24 +138,73 @@ class TestAnchor:
             caplog.at_level(logging.ERROR),
             pytest.raises(
                 scmle.assurance.ledger.ledger.LedgerError,
-                match="new run directory",
+                match="cannot continue it",
             ),
         ):
-            Runs.scout(tmp_path / "two", tmp_path)
+            Runs.scout(
+                tmp_path / "two",
+                tmp_path,
+                charter=make_charter(budget=budget.Alpha.create(0.05, 0.2)),
+            )
+        assert "runs under the rule" in caplog.text
         assert not (
             tmp_path / "two" / scmle.assurance.ledger.ledger.FILE_NAME
         ).exists()
-        assert "refusing the ledger" in caplog.text
+
+    def test_a_continued_ledger_replays_from_its_carried_state(self, tmp_path):
+        Runs.scout(tmp_path / "one", tmp_path)
+        second = Runs.scout(tmp_path / "two", tmp_path)
+        path = tmp_path / "two" / scmle.assurance.ledger.ledger.FILE_NAME
+        loaded = scmle.assurance.ledger.ledger.Ledger.load(path)
+        assert loaded.rows == second.ledger.rows
+        assert loaded.wealth == second.ledger.wealth
+        rows = Runs.rows(path)
+        rows[0]["body"]["carried"]["state"]["tests"] = 0
+        Runs.write(path, rows)
+        with pytest.raises(scmle.assurance.ledger.ledger.LedgerError):
+            scmle.assurance.ledger.ledger.Ledger.load(path)
+
+    def test_a_forged_continuation_with_a_fresh_state_is_refused(
+        self, tmp_path, caplog
+    ):
+        first = Runs.scout(tmp_path / "one", tmp_path)
+        rule = first.ledger.config
+        # A ledger written by hand in a new run directory: it names the
+        # anchored head but carries the rule's initial state, not the state
+        # the anchor records, so it would restore the full wealth.
+        scmle.assurance.ledger.ledger.Ledger.create(
+            tmp_path / "two" / scmle.assurance.ledger.ledger.FILE_NAME,
+            charter_hash=first.charter.digest,
+            config=rule,
+            alpha_confirm=first.charter.budget.confirmation.alpha,
+            seed=first.charter.seed,
+            carried={
+                "previous": first.ledger.head,
+                "state": rule.build().initial().encode(),
+            },
+        )
+        with (
+            caplog.at_level(logging.ERROR),
+            pytest.raises(
+                scmle.assurance.ledger.ledger.LedgerError,
+                match="does not carry its head",
+            ),
+        ):
+            Runs.scout(tmp_path / "two", tmp_path)
+        assert "budget continues in" in caplog.text
 
     def test_a_deleted_ledger_is_refused(self, tmp_path):
         run = tmp_path / "one"
         Runs.scout(run, tmp_path)
-        (run / scmle.assurance.ledger.ledger.FILE_NAME).unlink()
+        path = run / scmle.assurance.ledger.ledger.FILE_NAME
+        path.unlink()
         with pytest.raises(
             scmle.assurance.ledger.ledger.LedgerError,
             match="shorter than the head",
         ):
             Runs.scout(run, tmp_path)
+        # Refused before a fresh ledger is written in its place.
+        assert not path.exists()
 
     def test_a_replaced_ledger_is_refused(self, tmp_path):
         run = tmp_path / "one"
@@ -156,7 +248,7 @@ class TestAnchor:
             match="outside the run directory",
         ):
             scmle.assurance.ledger.ledger.Anchor.place(
-                tmp_path / "one" / "inner", tmp_path / "one", "c", "d"
+                tmp_path / "one" / "inner", tmp_path / "one", "d"
             )
 
     def test_an_unreadable_anchor_is_refused(self, tmp_path):
@@ -166,6 +258,114 @@ class TestAnchor:
             scmle.assurance.ledger.ledger.LedgerError, match="unreadable"
         ):
             Runs.scout(tmp_path / "one", tmp_path)
+
+
+class TestIdentity:
+    """F1: one budget per data identity, whatever the seed, charter or run."""
+
+    def refused(self, caplog, run, registry, **arguments):
+        """Requires the scout to be refused and the refusal logged."""
+        with (
+            caplog.at_level(logging.ERROR),
+            pytest.raises(scmle.assurance.ledger.ledger.LedgerError),
+        ):
+            Runs.scout(run, registry, **arguments)
+        assert "refusing" in caplog.text
+
+    def test_a_reseed_on_the_same_data_continues_the_budget(self, tmp_path):
+        first = Runs.scout(tmp_path / "one", tmp_path)
+        # A new charter seed moves the carve, so the exploration rows
+        # differ too; the registered dataset does not.
+        second = Runs.scout(
+            tmp_path / "two",
+            tmp_path,
+            charter=make_charter(seed=8),
+            seed=3,
+            data=0,
+        )
+        Runs.continues(first, second)
+
+    def test_a_new_charter_on_the_same_data_continues_the_budget(
+        self, tmp_path
+    ):
+        first = Runs.scout(tmp_path / "one", tmp_path)
+        second = Runs.scout(
+            tmp_path / "two",
+            tmp_path,
+            charter=make_charter(question="Which customers upgrade?"),
+        )
+        Runs.continues(first, second)
+        assert second.ledger.header["charter_hash"] != first.charter.digest
+
+    def test_a_new_charter_in_the_same_run_directory_is_refused(
+        self, tmp_path, caplog
+    ):
+        Runs.scout(tmp_path / "one", tmp_path)
+        self.refused(
+            caplog,
+            tmp_path / "one",
+            tmp_path,
+            charter=make_charter(seed=8),
+        )
+        assert "belongs to charter" in caplog.text
+
+    def test_a_third_run_continues_the_second(self, tmp_path):
+        Runs.scout(tmp_path / "one", tmp_path)
+        second = Runs.scout(tmp_path / "two", tmp_path)
+        third = Runs.scout(tmp_path / "three", tmp_path)
+        Runs.continues(second, third)
+        assert len(third.ledger.anchor.read()["segments"]) == 2
+
+    def test_a_truncated_ledger_is_refused(self, tmp_path, caplog):
+        run = tmp_path / "one"
+        Runs.scout(run, tmp_path)
+        path = run / scmle.assurance.ledger.ledger.FILE_NAME
+        Runs.write(path, Runs.rows(path)[:2])
+        self.refused(caplog, run, tmp_path)
+
+    def test_the_same_run_continues_the_same_budget(self, tmp_path):
+        first = Runs.scout(tmp_path / "one", tmp_path)
+        again = Runs.reopen(tmp_path / "one", tmp_path, first)
+        assert again.rows == first.ledger.rows
+        assert again.wealth == first.ledger.wealth
+        stored = again.anchor.read()
+        assert stored["rows"] == len(again.rows)
+        assert stored["charter"] == first.charter.digest
+
+    def test_the_key_ignores_the_charter_and_follows_the_data(self):
+        identify = scmle.assurance.ledger.ledger.Anchor.identify
+        key = identify("dataset", "y", "regression")
+        assert key == identify("dataset", "y", "regression")
+        assert (
+            len(
+                {
+                    key,
+                    identify("other", "y", "regression"),
+                    identify("dataset", "z", "regression"),
+                    identify("dataset", "y", "binary"),
+                }
+            )
+            == 4
+        )
+
+    def test_a_registry_without_an_identity_is_refused(self, tmp_path, caplog):
+        features, target = build()
+        with (
+            caplog.at_level(logging.ERROR),
+            pytest.raises(
+                scmle.assurance.ledger.ledger.LedgerError,
+                match="data identity",
+            ),
+        ):
+            governed.scout(
+                charter=make_charter(),
+                features=features,
+                target=target,
+                classification=False,
+                run_dir=tmp_path / "one",
+                registry=tmp_path,
+            )
+        assert "without a data identity" in caplog.text
 
 
 class TestFreeze:
@@ -399,6 +599,7 @@ class TestReuse:
             run_dir=tmp_path / "one",
             policy=confirm.THRESHOLDOUT,
             registry=tmp_path,
+            identity=Runs.identity(),
         )
         session = governed.replication(explored, features, target)
         assert (session.queries, session.budget) == (1, 1)

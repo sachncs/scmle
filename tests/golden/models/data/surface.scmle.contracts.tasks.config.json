@@ -2,6 +2,9 @@
  "ADDED": {
   "kind": "dict"
  },
+ "APPENDED": {
+  "kind": "dict"
+ },
  "CONFIG_VERSION": {
   "kind": "constant",
   "value": 1
@@ -20,9 +23,11 @@
    "ensemble",
    "failure",
    "fairness",
+   "home",
    "leakage",
    "ledger",
    "metric",
+   "mode",
    "models",
    "problem",
    "resources",
@@ -86,7 +91,7 @@
     "kind": "dict"
    }
   },
-  "signature": "(*, version: int = 1, data: scmle.contracts.tasks.sections.Dataset, task: Literal['auto', 'classification', 'regression', 'survival', 'ordinal', 'ranking', 'multilabel', 'multioutput', 'forecast', 'uplift', 'binary_classification', 'multiclass_classification'] = 'auto', metric: str | None = None, validation: scmle.contracts.tasks.sections.Validation = <factory>, resources: scmle.contracts.tasks.sections.Resources = <factory>, search: scmle.contracts.tasks.sections.Search = <factory>, strategies: scmle.contracts.tasks.sections.Strategies = <factory>, models: scmle.contracts.tasks.sections.Candidates = <factory>, derivation: scmle.contracts.tasks.graph.Derivation = <factory>, ensemble: scmle.contracts.tasks.sections.Stacking = <factory>, selection: scmle.contracts.tasks.sections.Selection = <factory>, decision: scmle.contracts.tasks.sections.Threshold = <factory>, fairness: scmle.contracts.tasks.sections.Parity = <factory>, problem: scmle.contracts.tasks.sections.Problem = <factory>, leakage: Literal['warn', 'block'] = 'warn', charter: str | None = None, ledger: Literal['e-lond', 'lord++', 'saffron'] = 'e-lond', confirmation: Literal['bh', 'by', 'holm', 'bonferroni'] = 'by', failure: Literal['unconfirmed'] = 'unconfirmed', attestations: str | None = None) -> None"
+  "signature": "(*, version: int = 1, data: scmle.contracts.tasks.sections.Dataset, task: Literal['auto', 'classification', 'regression', 'survival', 'ordinal', 'ranking', 'multilabel', 'multioutput', 'forecast', 'uplift', 'binary_classification', 'multiclass_classification'] = 'auto', metric: str | None = None, validation: scmle.contracts.tasks.sections.Validation = <factory>, resources: scmle.contracts.tasks.sections.Resources = <factory>, search: scmle.contracts.tasks.sections.Search = <factory>, strategies: scmle.contracts.tasks.sections.Strategies = <factory>, models: scmle.contracts.tasks.sections.Candidates = <factory>, derivation: scmle.contracts.tasks.graph.Derivation = <factory>, ensemble: scmle.contracts.tasks.sections.Stacking = <factory>, selection: scmle.contracts.tasks.sections.Selection = <factory>, decision: scmle.contracts.tasks.sections.Threshold = <factory>, fairness: scmle.contracts.tasks.sections.Parity = <factory>, problem: scmle.contracts.tasks.sections.Problem = <factory>, leakage: Literal['warn', 'block'] = 'warn', charter: str | None = None, ledger: Literal['e-lond', 'lord++', 'saffron'] = 'e-lond', confirmation: Literal['bh', 'by', 'holm', 'bonferroni'] = 'by', failure: Literal['unconfirmed'] = 'unconfirmed', mode: Literal['off', 'decisions', 'promotion', 'full'] = 'full', home: str | None = None, attestations: str | None = None) -> None"
  },
  "FAIRNESS_WEIGHT": {
   "kind": "constant",
@@ -103,6 +108,12 @@
  "FAST_SEARCH_MODELS": {
   "kind": "constant",
   "value": 1
+ },
+ "LOCAL": {
+  "kind": "frozenset",
+  "value": [
+   "home"
+  ]
  },
  "MIN_ORDINAL_LEVELS": {
   "kind": "constant",

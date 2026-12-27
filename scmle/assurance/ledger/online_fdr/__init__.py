@@ -97,6 +97,16 @@ arXiv:1802.09098, Section 2.3 and Theorem 1)
     independence statement and the defaults ``lambda = 1/2``,
     ``w0 = alpha / 2``.
 
+The rules of one decision at a time (the ledger modes `off` and
+`decisions`, `scmle.pipeline.stages.modes`) control no error rate across
+decisions and are kept out of `RULE_NAMES`, the rules a charter may fix:
+    `Unadjusted` rejects when ``p <= alpha``; a true null with a
+    super-uniform p-value is rejected with probability at most alpha (the
+    definition of super-uniformity at ``s = alpha``). `Separate` rejects when
+    ``e >= 1 / alpha``; by Markov's inequality a true null is rejected with
+    probability at most ``alpha E[e] <= alpha``, under any dependence.
+    Neither spends or shares any level.
+
 Not verified, so not claimed. R ``onlineFDR`` 2.20.0 has no e-LOND function,
 and no R output could be generated here (R is not installed), so these rules
 are checked against hand calculations from the formulas above and against
@@ -116,19 +126,22 @@ did. For e-LOND there is no spending: the wealth reported is
 assigned to any hypothesis.
 """
 
-from scmle.assurance.ledger.online_fdr.rules import Ebh
 from scmle.assurance.ledger.online_fdr.rules import Calibrated
+from scmle.assurance.ledger.online_fdr.rules import Ebh
 from scmle.assurance.ledger.online_fdr.rules import Lond
 from scmle.assurance.ledger.online_fdr.rules import Lord
 from scmle.assurance.ledger.online_fdr.rules import PValueTester
-from scmle.assurance.ledger.online_fdr.rules import replay
 from scmle.assurance.ledger.online_fdr.rules import Saffron
-from scmle.assurance.ledger.online_fdr.rules import Settings
+from scmle.assurance.ledger.online_fdr.rules import Separate
 from scmle.assurance.ledger.online_fdr.rules import Spending
+from scmle.assurance.ledger.online_fdr.rules import Unadjusted
+from scmle.assurance.ledger.online_fdr.settings import replay
+from scmle.assurance.ledger.online_fdr.settings import Settings
 from scmle.assurance.ledger.online_fdr.streams import Allocation
 from scmle.assurance.ledger.online_fdr.streams import PROMOTION
 from scmle.assurance.ledger.online_fdr.streams import Verdict
 from scmle.assurance.ledger.online_fdr.tester import calibrate
+from scmle.assurance.ledger.online_fdr.tester import DECISION_RULES
 from scmle.assurance.ledger.online_fdr.tester import DEFAULT_KAPPA
 from scmle.assurance.ledger.online_fdr.tester import DEFAULT_LAMBDA
 from scmle.assurance.ledger.online_fdr.tester import Discount
@@ -143,12 +156,15 @@ from scmle.assurance.ledger.online_fdr.tester import P_FLOOR
 from scmle.assurance.ledger.online_fdr.tester import rational
 from scmle.assurance.ledger.online_fdr.tester import RULE_NAMES
 from scmle.assurance.ledger.online_fdr.tester import SAFFRON
+from scmle.assurance.ledger.online_fdr.tester import SEPARATE
 from scmle.assurance.ledger.online_fdr.tester import SPENDING
 from scmle.assurance.ledger.online_fdr.tester import State
 from scmle.assurance.ledger.online_fdr.tester import Step
 from scmle.assurance.ledger.online_fdr.tester import Tester
+from scmle.assurance.ledger.online_fdr.tester import UNADJUSTED
 
 __all__ = [
+    "DECISION_RULES",
     "DEFAULT_KAPPA",
     "DEFAULT_LAMBDA",
     "EBH",
@@ -159,10 +175,12 @@ __all__ = [
     "P_FLOOR",
     "RULE_NAMES",
     "SAFFRON",
+    "SEPARATE",
     "SPENDING",
+    "UNADJUSTED",
     "Allocation",
-    "Discount",
     "Calibrated",
+    "Discount",
     "Ebh",
     "Evidence",
     "Guarantee",
@@ -171,11 +189,13 @@ __all__ = [
     "Lord",
     "PValueTester",
     "Saffron",
+    "Separate",
     "Settings",
     "Spending",
     "State",
     "Step",
     "Tester",
+    "Unadjusted",
     "Verdict",
     "calibrate",
     "rational",

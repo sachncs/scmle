@@ -317,6 +317,7 @@ class Ledger(Journal):
         config: online_fdr.Settings,
         alpha_confirm: Fraction,
         seed: int,
+        carried: Mapping[str, Any] | None = None,
     ) -> "Ledger":
         """Starts a new ledger and writes its `open` row.
 
@@ -326,6 +327,9 @@ class Ledger(Journal):
             config: The online rule and its parameters.
             alpha_confirm: Level of the later confirmation.
             seed: The run seed.
+            carried: The anchored head and rule state this ledger continues
+                (`anchor.Anchor.carry`), written in the `open` row, or None
+                to start with the full budget.
 
         Returns:
             The new ledger, holding only its `open` row.
@@ -340,9 +344,11 @@ class Ledger(Journal):
             )
         ledger = cls(target)
         rule = config.build()
+        extra = {} if carried is None else {"carried": dict(carried)}
         ledger.commit(
             records.OPEN,
             {
+                **extra,
                 "ledger_version": records.LEDGER_VERSION,
                 "charter_hash": charter_hash,
                 "rule": config.to_dict(),
@@ -417,11 +423,13 @@ class Ledger(Journal):
     ) -> "Ledger":
         """Opens the run's ledger, creating it on first use.
 
-        With an `anchor` (the head kept outside the run directory, see
-        `anchor`), the chain read from the run directory must pass through
-        the anchored head: a truncated or deleted ledger, or a new run
-        directory for a charter and data that already spent wealth, is
-        refused and logged instead of starting again with the full
+        With an `anchor` (the head kept in the ledger home, see `anchor`),
+        the budget belongs to the data identity (`Anchor.identify`): a run
+        directory without a ledger, or with a new seed or charter, on data
+        whose identity already spent wealth continues from the anchored head
+        with the wealth left (`Anchor.carry`), and the chain of the current
+        ledger must pass through the anchored head, so a truncated or deleted
+        ledger is refused and logged instead of starting again with the full
         exploration wealth. Every later row re-anchors the head.
 
         Args:
@@ -445,8 +453,10 @@ class Ledger(Journal):
         Raises:
             LedgerError: If an existing ledger belongs to another charter or
                 was created with a different rule configuration (rule, level,
-                horizon or other parameters), fails to load (see `load`), or
-                does not pass through the anchored head (`Anchor.verify`).
+                horizon or other parameters), fails to load (see `load`),
+                does not pass through or continue the anchored head
+                (`Anchor.verify`), or the anchored budget cannot be continued
+                (`Anchor.carry`).
                 An unknown `rule` or invalid `horizon` is refused with a
                 `ValueError` by `online_fdr.Settings`.
         """
@@ -460,6 +470,12 @@ class Ledger(Journal):
         if path.exists():
             ledger = cls.load(path)
             if ledger.header["charter_hash"] != charter.digest:
+                logger.error(
+                    "refusing the ledger %s: it belongs to charter %s, not %s",
+                    path,
+                    ledger.header["charter_hash"],
+                    charter.digest,
+                )
                 raise records.LedgerError(
                     "ledger belongs to a different charter"
                 )
@@ -468,8 +484,7 @@ class Ledger(Journal):
                     "ledger was created with a different rule"
                 )
         else:
-            if anchor is not None:
-                anchor.verify(cls(None))
+            carried = None if anchor is None else anchor.carry(config)
             directory.mkdir(parents=True, exist_ok=True)
             ledger = cls.create(
                 path,
@@ -477,6 +492,7 @@ class Ledger(Journal):
                 config=config,
                 alpha_confirm=charter.budget.confirmation.alpha,
                 seed=charter.seed,
+                carried=carried,
             )
         if anchor is not None:
             anchor.verify(ledger)

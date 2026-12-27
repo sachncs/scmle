@@ -1,7 +1,5 @@
-"""e-LOND, online e-BH, alpha-spending, LORD++ and SAFFRON, and a replay."""
+"""e-LOND, online e-BH, alpha-spending, LORD++, SAFFRON, one-decision rules."""
 
-from collections.abc import Mapping
-import dataclasses
 from fractions import Fraction
 import math
 from typing import Any
@@ -47,6 +45,19 @@ class Calibrated(tester.Tester):
         if not 0.0 < level < 1.0:
             raise errors.InputError("kappa must be strictly between 0 and 1")
         self.kappa = level
+
+    @classmethod
+    def configure(cls, settings: Any, discount: tester.Discount) -> Self:
+        """Builds the rule from its settings (`settings.Settings`).
+
+        Args:
+            settings: The rule's settings; their ``alpha`` and ``kappa``.
+            discount: The discount sequence derived from their horizon.
+
+        Returns:
+            The rule.
+        """
+        return cls(settings.alpha, discount, settings.kappa)
 
     def wealth(self, state: tester.State) -> Fraction:
         """Computes ``alpha * (1 - sum_{i <= t} gamma_i)``.
@@ -361,6 +372,19 @@ class PValueTester(tester.Tester):
             raise errors.InputError("w0 must be within [0, alpha]")
         self.w0 = start
 
+    @classmethod
+    def configure(cls, settings: Any, discount: tester.Discount) -> Self:
+        """Builds the rule from its settings (`settings.Settings`).
+
+        Args:
+            settings: The rule's settings; their ``alpha`` and ``w0``.
+            discount: The discount sequence derived from their horizon.
+
+        Returns:
+            The rule.
+        """
+        return cls(settings.alpha, discount, settings.w0)
+
     def credit(self, state: tester.State) -> Fraction:
         """Computes ``w0 + (alpha - w0) 1[R >= 1] + alpha * max(R - 1, 0)``.
 
@@ -507,6 +531,20 @@ class Saffron(PValueTester):
             raise errors.InputError("lambda must be strictly between 0 and 1")
         self.lam = threshold
 
+    @classmethod
+    def configure(cls, settings: Any, discount: tester.Discount) -> Self:
+        """Builds the rule from its settings (`settings.Settings`).
+
+        Args:
+            settings: The rule's settings; their ``alpha``, ``w0`` and
+                ``lam``.
+            discount: The discount sequence derived from their horizon.
+
+        Returns:
+            The rule.
+        """
+        return cls(settings.alpha, discount, settings.w0, settings.lam)
+
     def level(self, state: tester.State) -> Fraction:
         """Computes ``min(lambda, (1 - lambda) * (...))`` from Section 2.3.
 
@@ -574,124 +612,119 @@ class Saffron(PValueTester):
         return state.spent if candidate else state.spent + level
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
-class Settings:
-    """Serializable choice of rule and parameters.
+class Unadjusted(PValueTester):
+    """No correction: every decision is a plain p-value test at alpha.
 
-    Attributes:
-        rule: `e-lond`, `e-bh`, `alpha-spending`, `lord++` or `saffron`.
-        alpha: Target FDR level (the exploration wealth of the budget).
-        horizon: The declared decision horizon ``H`` from which ``gamma`` is
-            derived (``gamma_j = 1 / H``, see `tester.Discount`), or None
-            for ``1 / (j (j + 1))``. `to_dict` writes it, so the ledger's
-            `open` row records it.
-        w0: Initial wealth of LORD++/SAFFRON (None means ``alpha / 2``).
-        lam: SAFFRON candidate threshold.
-        kappa: Calibrator parameter of the e-value rules.
+    The level never depends on earlier decisions and nothing is spent, so
+    the rule never refuses a decision. It is the rule of the `off` ledger
+    mode, the baseline of a project that adjusts for nothing.
     """
 
-    rule: str
-    alpha: Fraction
-    horizon: int | None = None
-    w0: Fraction | None = None
-    lam: Fraction = tester.DEFAULT_LAMBDA
-    kappa: float = tester.DEFAULT_KAPPA
+    name = tester.UNADJUSTED
+    guarantee = tester.Guarantee(
+        statement=(
+            "P(false rejection) <= alpha for each decision alone; nothing "
+            "bounds the errors across decisions"
+        ),
+        assumptions=(
+            "every true null has a super-uniform p-value: P(p <= s) <= s",
+        ),
+        citation=(
+            "the definition of a super-uniform p-value, applied at s = alpha"
+        ),
+        verified=True,
+        dependence="arbitrary",
+    )
 
-    def __post_init__(self) -> None:
-        """Validates by building the rule.
-
-        A rule name or parameter that `build` refuses raises the same
-        `ValueError` here.
-        """
-        self.build()
-
-    def build(self) -> tester.Tester:
-        """Builds the rule this configuration describes.
-
-        Returns:
-            The rule object, with the discount sequence and parameters of
-            this configuration.
-
-        Raises:
-            ValueError: On an unknown rule or invalid parameters.
-        """
-        discount = tester.Discount(self.horizon)
-        if self.rule == tester.ELOND:
-            return Lond(self.alpha, discount, self.kappa)
-        if self.rule == tester.EBH:
-            return Ebh(self.alpha, discount, self.kappa)
-        if self.rule == tester.SPENDING:
-            return Spending(self.alpha, discount, self.kappa)
-        if self.rule == tester.LORD_PLUS_PLUS:
-            return Lord(self.alpha, discount, self.w0)
-        if self.rule == tester.SAFFRON:
-            return Saffron(self.alpha, discount, self.w0, self.lam)
-        raise errors.InputError(f"rule must be one of {tester.RULE_NAMES}")
-
-    def to_dict(self) -> dict[str, Any]:
-        """Builds the JSON-ready record.
-
-        Returns:
-            A mapping of every parameter, with fractions written as
-            ``"p/q"`` strings (``alpha``, ``w0``, ``lambda``), the SAFFRON
-            threshold stored under ``lambda`` and ``horizon`` and ``kappa``
-            unchanged.
-        """
-        return {
-            "rule": self.rule,
-            "alpha": str(self.alpha),
-            "horizon": self.horizon,
-            "w0": None if self.w0 is None else str(self.w0),
-            "lambda": str(self.lam),
-            "kappa": self.kappa,
-        }
-
-    @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
-        """Rebuilds the configuration, rejecting unknown or missing fields.
+    def level(self, state: tester.State) -> Fraction:  # noqa: ARG002 -- the level is fixed; the signature is the base class's
+        """Gives the fixed level of every decision.
 
         Args:
-            record: A mapping as written by `to_dict`.
+            state: The state after the previous decision (unused).
 
         Returns:
-            The configuration described by the record.
-
-        Raises:
-            ValueError: If the record has unexpected or missing fields. A
-                fraction that does not parse, an unknown rule or an invalid
-                parameter is also refused with a `ValueError`.
+            ``alpha``.
         """
-        names = {"rule", "alpha", "horizon", "w0", "lambda", "kappa"}
-        if set(record) != names:
-            raise errors.InputError("unexpected or missing rule fields")
-        w0 = record["w0"]
-        return cls(
-            rule=record["rule"],
-            alpha=budget.parse(record["alpha"], "alpha"),
-            horizon=record["horizon"],
-            w0=None if w0 is None else budget.parse(w0, "w0"),
-            lam=budget.parse(record["lambda"], "lambda"),
-            kappa=record["kappa"],
-        )
+        return self.alpha
+
+    def wealth(self, state: tester.State) -> Fraction:  # noqa: ARG002 -- nothing is spent; the signature is the base class's
+        """Gives the level still available, which is never used up.
+
+        Args:
+            state: The state to measure (unused).
+
+        Returns:
+            ``alpha``.
+        """
+        return self.alpha
+
+    def decide(
+        self, level: Fraction, evidence: tester.Evidence
+    ) -> tuple[bool, bool, float | None]:
+        """Rejects when the exact p-value is at most the level.
+
+        Args:
+            level: The level of the decision.
+            evidence: Its evidence, which must hold a p-value (a missing one
+                is refused with a `ValueError` by `read`).
+
+        Returns:
+            Whether it is rejected, False (no candidates) and None (no
+            e-value is used).
+        """
+        return self.read(evidence) <= level, False, None
 
 
-def replay(
-    config: Settings, evidence: list[tester.Evidence]
-) -> list[tester.Step]:
-    """Runs a rule over a fixed evidence sequence from the start.
+class Separate(Calibrated):
+    """A valid e-value per decision, each tested alone against 1 / alpha.
 
-    Args:
-        config: The rule and its parameters.
-        evidence: One item per hypothesis, in order.
-
-    Returns:
-        One step per hypothesis.
+    Every decision gets the whole level ``alpha`` and is rejected when
+    ``e >= 1 / alpha``. By Markov's inequality a true null is rejected with
+    probability at most ``alpha E[e] <= alpha``. No wealth is shared: a
+    decision neither spends nor earns level for any other, so nothing bounds
+    the errors across decisions. It is the rule of the `decisions` ledger
+    mode.
     """
-    rule = config.build()
-    state = rule.initial()
-    steps: list[tester.Step] = []
-    for item in evidence:
-        step = rule.step(state, item)
-        steps.append(step)
-        state = step.state
-    return steps
+
+    name = tester.SEPARATE
+    guarantee = tester.Guarantee(
+        statement=(
+            "P(false rejection) <= alpha for each decision alone, under "
+            "arbitrary dependence; nothing bounds the errors across decisions"
+        ),
+        assumptions=(
+            "every true null has an e-value with E[e] <= 1",
+            (
+                "p-values are converted with a calibrator and must be "
+                "super-uniform: P(p <= s) <= s"
+            ),
+        ),
+        citation=(
+            "Markov's inequality, P(e >= 1 / alpha) <= alpha E[e]; "
+            "calibrator: Vovk and Wang, Ann. Statist. 49(3), 2021"
+        ),
+        verified=True,
+        dependence="arbitrary",
+    )
+
+    def level(self, state: tester.State) -> Fraction:  # noqa: ARG002 -- the level is fixed; the signature is the base class's
+        """Gives the whole level to every decision.
+
+        Args:
+            state: The state after the previous decision (unused).
+
+        Returns:
+            ``alpha``.
+        """
+        return self.alpha
+
+    def wealth(self, state: tester.State) -> Fraction:  # noqa: ARG002 -- no wealth is shared; the signature is the base class's
+        """Gives the level the next decision gets, which is never used up.
+
+        Args:
+            state: The state to measure (unused).
+
+        Returns:
+            ``alpha``.
+        """
+        return self.alpha
