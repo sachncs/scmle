@@ -21,7 +21,53 @@ CSV_EXPANSION = 4
 BYTES_PER_CELL = 8
 
 
-class Feed(abc.ABC):
+class Origin:
+    """The identity and raw snapshot digest of the file a feed reads.
+
+    A base without state of its own; the file is `Feed.path`.
+    """
+
+    __slots__ = ()
+
+    path: pathlib.Path
+
+    def identify(self) -> str:
+        """Returns the stable identity of this source URI.
+
+        Returns:
+            The string "src_" followed by the SHA-256 hex digest of the
+            canonical URI of the file.
+        """
+        return connectors.Locator.canonicalize(self.path).identify()
+
+    def digest(self) -> str:
+        """Returns the digest of the raw source snapshot.
+
+        The digest is intentionally over the source bytes, not the decoded
+        frame. A resumed stream must therefore observe the same exact file,
+        including formatting and metadata that a decoder might otherwise
+        discard.
+
+        Returns:
+            The SHA-256 hex digest of the file's bytes.
+
+        Raises:
+            StreamingError: With code "source_unreadable" if the file cannot be
+                read.
+        """
+        try:
+            return connectors.Filesystem(self.path).digest()
+        except OSError as error:
+            logger.debug("cannot fingerprint the stream source", exc_info=True)
+            raise failure.StreamingError(
+                "source_unreadable",
+                f"cannot fingerprint streaming source: {self.path}",
+                self.identify(),
+                {"path": str(self.path)},
+            ) from error
+
+
+class Feed(Origin, abc.ABC):
     """A table that can be read batch by batch.
 
     A subclass that declares its own `suffixes` registers itself in
@@ -116,41 +162,6 @@ class Feed(abc.ABC):
         if rows is None:
             return self.path.stat().st_size * CSV_EXPANSION
         return rows * columns * BYTES_PER_CELL
-
-    def identify(self) -> str:
-        """Returns the stable identity of this source URI.
-
-        Returns:
-            The string "src_" followed by the SHA-256 hex digest of the
-            canonical URI of the file.
-        """
-        return connectors.Locator.canonicalize(self.path).identify()
-
-    def digest(self) -> str:
-        """Returns the digest of the raw source snapshot.
-
-        The digest is intentionally over the source bytes, not the decoded
-        frame. A resumed stream must therefore observe the same exact file,
-        including formatting and metadata that a decoder might otherwise
-        discard.
-
-        Returns:
-            The SHA-256 hex digest of the file's bytes.
-
-        Raises:
-            StreamingError: With code "source_unreadable" if the file cannot be
-                read.
-        """
-        try:
-            return connectors.Filesystem(self.path).digest()
-        except OSError as error:
-            logger.debug("cannot fingerprint the stream source", exc_info=True)
-            raise failure.StreamingError(
-                "source_unreadable",
-                f"cannot fingerprint streaming source: {self.path}",
-                self.identify(),
-                {"path": str(self.path)},
-            ) from error
 
     def read(
         self,

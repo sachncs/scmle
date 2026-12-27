@@ -19,14 +19,13 @@ from scmle.data.readers.incremental import timeline
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Ledger(sidecar.Sidecar):
-    """Atomic durable commit boundary for incremental event processing.
+class Intake(sidecar.Sidecar):
+    """The checks and the durable replace a ledger commits through.
 
-    Attributes:
-        path: JSON file holding the committed state.
-        identity: Identity of the one source the ledger serves.
+    A base without fields, so the slotted `Ledger` keeps its slots.
     """
+
+    __slots__ = ()
 
     identity: str
 
@@ -45,6 +44,55 @@ class Ledger(sidecar.Sidecar):
         """
         content = json.dumps(record, sort_keys=True) + "\n"
         durability.disk.write(target, content.encode("utf-8"))
+
+    def admit(
+        self,
+        records: tuple[object, ...],
+        writer: object,
+        acknowledgement: evidence.Acknowledgement | None,
+    ) -> None:
+        """Checks what `finalize` is given before it takes the lock.
+
+        Args:
+            records: The events to commit.
+            writer: The sink writer.
+            acknowledgement: The acknowledgement to stage, or None.
+
+        Raises:
+            TypeError: If `records` holds something other than Event
+                values or `writer` is not callable.
+            IncrementalError: If the acknowledgement belongs to another
+                source (code "acknowledgement_source_mismatch").
+        """
+        if not all(isinstance(event, timeline.Event) for event in records):
+            logger.debug("a value to finalize is not an Event")
+            raise errors.KindError("events must contain Event values")
+        if not callable(writer):
+            logger.debug("the sink writer is not callable")
+            raise errors.KindError("writer must be callable")
+        if (
+            acknowledgement is not None
+            and acknowledgement.source != self.identity
+        ):
+            logger.debug("the acknowledgement does not match the ledger")
+            raise timeline.IncrementalError(
+                "acknowledgement_source_mismatch",
+                "acknowledgement does not match ingestion ledger",
+                self.identity,
+                {"ack_source_identity": acknowledgement.source},
+            )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Ledger(Intake):
+    """Atomic durable commit boundary for incremental event processing.
+
+    Attributes:
+        path: JSON file holding the committed state.
+        identity: Identity of the one source the ledger serves.
+    """
+
+    identity: str
 
     def load(self) -> evidence.Settlement:
         """Loads committed state or initialize an empty source state.
@@ -297,23 +345,7 @@ class Ledger(sidecar.Sidecar):
                 belongs to another source.
         """
         records = tuple(events)
-        if not all(isinstance(event, timeline.Event) for event in records):
-            logger.debug("a value to finalize is not an Event")
-            raise errors.KindError("events must contain Event values")
-        if not callable(writer):
-            logger.debug("the sink writer is not callable")
-            raise errors.KindError("writer must be callable")
-        if (
-            acknowledgement is not None
-            and acknowledgement.source != self.identity
-        ):
-            logger.debug("the acknowledgement does not match the ledger")
-            raise timeline.IncrementalError(
-                "acknowledgement_source_mismatch",
-                "acknowledgement does not match ingestion ledger",
-                self.identity,
-                {"ack_source_identity": acknowledgement.source},
-            )
+        self.admit(records, writer, acknowledgement)
         with self.lock():
             current = self.load()
             accepted, duplicates = current.partition(records)

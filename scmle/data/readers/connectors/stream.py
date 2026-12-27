@@ -32,76 +32,13 @@ RangeReader = Callable[[str, int, int], bytes]
 SizeReader = Callable[[str], int]
 
 
-class Stream(adapter.Adapter):
-    """Range-backed connector for bounded JSONL and NDJSON objects.
+class Records(adapter.Adapter):
+    """How a stream's JSON lines are decoded into a schema and rows.
 
-    The injected range reader uses half-open byte ranges ``[start, end)``.
-    Checkpoint offsets are byte positions at record boundaries, so a resumed
-    read never needs to download or decode the preceding object content.
-    The connector intentionally supports line-oriented formats only; quoted
-    CSV records and binary containers need a format-specific streaming adapter.
-
-    Attributes:
-        transport: Caller-owned byte-range transport.
-        size: Caller-owned object-size lookup.
-        chunk: Maximum bytes requested per range call.
-        limit: Maximum buffered line size.
+    A base without state of its own; `Stream` holds the transport.
     """
 
-    schemes = bucket.Bucket.schemes
-
-    def __init__(
-        self,
-        source_uri: str,
-        read_range: RangeReader,
-        size_bytes: SizeReader,
-        retry_budget: failure.Retries | None = None,
-        chunk: int = 1024 * 1024,
-        limit: int = 64 * 1024 * 1024,
-    ) -> None:
-        """Initializes a range-backed object connector.
-
-        Args:
-            source_uri: Object URI ending in ``.jsonl`` or ``.ndjson``.
-            read_range: Caller-owned byte-range transport.
-            size_bytes: Caller-owned object-size lookup.
-            retry_budget: Per-operation retry policy.
-            chunk: Maximum bytes requested per range call.
-            limit: Maximum buffered line size.
-
-        Raises:
-            SchemeError: If the scheme is not one of the
-                object-store schemes.
-            ConnectorError: ``unsupported_stream_format`` if the name does
-                not end in ``.jsonl`` or ``.ndjson``.
-            TypeError: If `transport` or `size` is not callable.
-            ValueError: If `chunk` or `limit` is below 1.
-        """
-        value = source_uri.strip()
-        scheme = urlsplit(value).scheme.lower()
-        suffix = pathlib.PurePosixPath(urlsplit(value).path).name.lower()
-        if scheme not in self.schemes:
-            raise failure.SchemeError(value, scheme, self.schemes)
-        if not suffix.endswith((".jsonl", ".ndjson")):
-            raise failure.ConnectorError(
-                "unsupported_stream_format",
-                "streaming object connector requires JSONL or NDJSON",
-                value,
-                {"supported_formats": ["jsonl", "ndjson"]},
-            )
-        range_candidate: object = read_range
-        size_candidate: object = size_bytes
-        if not callable(range_candidate) or not callable(size_candidate):
-            raise errors.KindError("read_range and size_bytes must be callable")
-        if chunk < 1:
-            raise errors.InputError("chunk must be positive")
-        if limit < 1:
-            raise errors.InputError("limit must be positive")
-        self.transport = read_range
-        self.size = size_bytes
-        self.chunk = chunk
-        self.limit = limit
-        super().__init__(value, retry_budget)
+    __slots__ = ()
 
     @classmethod
     def interpret(
@@ -180,6 +117,78 @@ class Stream(adapter.Adapter):
             if isinstance(value, kind):
                 return name
         return type(value).__name__
+
+
+class Stream(Records):
+    """Range-backed connector for bounded JSONL and NDJSON objects.
+
+    The injected range reader uses half-open byte ranges ``[start, end)``.
+    Checkpoint offsets are byte positions at record boundaries, so a resumed
+    read never needs to download or decode the preceding object content.
+    The connector intentionally supports line-oriented formats only; quoted
+    CSV records and binary containers need a format-specific streaming adapter.
+
+    Attributes:
+        transport: Caller-owned byte-range transport.
+        size: Caller-owned object-size lookup.
+        chunk: Maximum bytes requested per range call.
+        limit: Maximum buffered line size.
+    """
+
+    schemes = bucket.Bucket.schemes
+
+    def __init__(
+        self,
+        source_uri: str,
+        read_range: RangeReader,
+        size_bytes: SizeReader,
+        retry_budget: failure.Retries | None = None,
+        chunk: int = 1024 * 1024,
+        limit: int = 64 * 1024 * 1024,
+    ) -> None:
+        """Initializes a range-backed object connector.
+
+        Args:
+            source_uri: Object URI ending in ``.jsonl`` or ``.ndjson``.
+            read_range: Caller-owned byte-range transport.
+            size_bytes: Caller-owned object-size lookup.
+            retry_budget: Per-operation retry policy.
+            chunk: Maximum bytes requested per range call.
+            limit: Maximum buffered line size.
+
+        Raises:
+            SchemeError: If the scheme is not one of the
+                object-store schemes.
+            ConnectorError: ``unsupported_stream_format`` if the name does
+                not end in ``.jsonl`` or ``.ndjson``.
+            TypeError: If `transport` or `size` is not callable.
+            ValueError: If `chunk` or `limit` is below 1.
+        """
+        value = source_uri.strip()
+        scheme = urlsplit(value).scheme.lower()
+        suffix = pathlib.PurePosixPath(urlsplit(value).path).name.lower()
+        if scheme not in self.schemes:
+            raise failure.SchemeError(value, scheme, self.schemes)
+        if not suffix.endswith((".jsonl", ".ndjson")):
+            raise failure.ConnectorError(
+                "unsupported_stream_format",
+                "streaming object connector requires JSONL or NDJSON",
+                value,
+                {"supported_formats": ["jsonl", "ndjson"]},
+            )
+        range_candidate: object = read_range
+        size_candidate: object = size_bytes
+        if not callable(range_candidate) or not callable(size_candidate):
+            raise errors.KindError("read_range and size_bytes must be callable")
+        if chunk < 1:
+            raise errors.InputError("chunk must be positive")
+        if limit < 1:
+            raise errors.InputError("limit must be positive")
+        self.transport = read_range
+        self.size = size_bytes
+        self.chunk = chunk
+        self.limit = limit
+        super().__init__(value, retry_budget)
 
     def measure(self) -> int:
         """Looks up the object size through the retry policy.

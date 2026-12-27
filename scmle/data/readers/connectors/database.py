@@ -51,7 +51,145 @@ LITERALS_AND_COMMENTS = re.compile(
 WORD = re.compile(r"[A-Za-z]+")
 
 
-class Database(adapter.Adapter):
+class Statement(adapter.Adapter):
+    """How a read-only query is checked and its cursor read and hashed.
+
+    A base without state of its own; `Database` holds the query and the
+    connection factory.
+    """
+
+    __slots__ = ()
+
+    @staticmethod
+    def readonly(query: str, source_uri: str) -> None:
+        """Rejects a statement that is not a single read-only query.
+
+        The allow-list is textual and deliberately strict: after comments and
+        quoted text are removed the statement must be one ``SELECT``, ``WITH``
+        or ``VALUES`` statement that contains no data-definition, data-change,
+        ``INTO`` or session-control keyword. It refuses some harmless text (a
+        column named ``update`` must be quoted) and is a guard against mistakes,
+        not a sandbox: a database role without write privilege is the real
+        control and cannot be verified from here.
+
+        Args:
+            query: SQL text to check.
+            source_uri: Source URI recorded in the failure.
+
+        Raises:
+            ConnectorError: ``write_statement_refused`` with the reason.
+        """
+        cleaned = (
+            LITERALS_AND_COMMENTS.sub(" ", query).strip().rstrip(";").strip()
+        )
+        words = [word.lower() for word in WORD.findall(cleaned)]
+        reason = ""
+        if ";" in cleaned:
+            reason = "more than one statement"
+        elif not words or words[0] not in READ_STARTS:
+            reason = "statement does not start with SELECT, WITH or VALUES"
+        else:
+            found = sorted(WRITE_KEYWORDS.intersection(words))
+            if found:
+                reason = f"contains write keyword(s) {found}"
+        if reason:
+            logger.debug("refused a query: %s", reason)
+            raise failure.ConnectorError(
+                "write_statement_refused",
+                f"query refused by the read-only allow-list: {reason}",
+                source_uri,
+                {"reason": reason},
+            )
+
+    def translate(
+        self, description: Sequence[Sequence[Any]] | None
+    ) -> layout.Columns:
+        """Converts DB-API cursor metadata into a validated schema.
+
+        Args:
+            description: The cursor's ``description``: one sequence per
+                column whose first item is the name and second the type code.
+
+        Returns:
+            The schema; a missing or empty type code is reported as
+            ``unknown``.
+
+        Raises:
+            ValueError: If the description is None or empty.
+        """
+        if not description:
+            raise errors.InputError("query did not provide a result schema")
+        return layout.Columns(
+            columns=tuple(
+                layout.Field(
+                    name=str(column[0]),
+                    kind=str(column[1])
+                    if len(column) > 1 and column[1]
+                    else "unknown",
+                )
+                for column in description
+            )
+        )
+
+    @staticmethod
+    def feed(hasher: Any, rows: Sequence[Sequence[Any]]) -> None:
+        """Feeds rows into a hash in a canonical text form.
+
+        Args:
+            hasher: A hash object with an ``update(bytes)`` method, updated in
+                place.
+            rows: Rows to digest; each is hashed as the UTF-8 ``repr`` of its
+                tuple followed by a newline.
+        """
+        for row in rows:
+            hasher.update(repr(tuple(row)).encode("utf-8"))
+            hasher.update(b"\n")
+
+    @staticmethod
+    def release(cursor: Any, connection: Any) -> None:
+        """Closes resources without masking the primary operation error.
+
+        Args:
+            cursor: Cursor to close, or None if none was opened.
+            connection: Connection to close.
+        """
+        if cursor is not None:
+            with contextlib.suppress(Exception):
+                cursor.close()
+        with contextlib.suppress(Exception):
+            connection.close()
+
+    def skip(
+        self, cursor: Any, offset: int, batch_size: int, hasher: Any
+    ) -> None:
+        """Consumes and hashes rows before a checkpoint.
+
+        Args:
+            cursor: Cursor positioned at the first row.
+            offset: Number of rows to skip.
+            batch_size: Maximum rows fetched per call.
+            hasher: Hash object updated with the skipped rows.
+
+        Raises:
+            CheckpointError: ``source_changed`` when fewer than ``offset``
+                rows remain, which means rows were deleted.
+        """
+        remaining = offset
+        while remaining:
+            skipped = cursor.fetchmany(min(remaining, batch_size))
+            if not skipped:
+                logger.debug("source has fewer rows than the checkpoint")
+                raise failure.CheckpointError(
+                    "source_changed",
+                    "source has fewer rows than the checkpoint offset",
+                    self.uri,
+                    {"offset": offset, "missing": remaining},
+                )
+            self.feed(hasher, skipped)
+            remaining -= len(skipped)
+
+
+class Database(Statement):
     """Connector for a query executed through an injected DB-API factory.
 
     The factory is called for each operation and must return a DB-API 2.0
@@ -137,75 +275,6 @@ class Database(adapter.Adapter):
         self.identity = locator.Locator.canonicalize(
             f"{self.uri}|query={self.query}"
         ).identify()
-
-    @staticmethod
-    def readonly(query: str, source_uri: str) -> None:
-        """Rejects a statement that is not a single read-only query.
-
-        The allow-list is textual and deliberately strict: after comments and
-        quoted text are removed the statement must be one ``SELECT``, ``WITH``
-        or ``VALUES`` statement that contains no data-definition, data-change,
-        ``INTO`` or session-control keyword. It refuses some harmless text (a
-        column named ``update`` must be quoted) and is a guard against mistakes,
-        not a sandbox: a database role without write privilege is the real
-        control and cannot be verified from here.
-
-        Args:
-            query: SQL text to check.
-            source_uri: Source URI recorded in the failure.
-
-        Raises:
-            ConnectorError: ``write_statement_refused`` with the reason.
-        """
-        cleaned = (
-            LITERALS_AND_COMMENTS.sub(" ", query).strip().rstrip(";").strip()
-        )
-        words = [word.lower() for word in WORD.findall(cleaned)]
-        reason = ""
-        if ";" in cleaned:
-            reason = "more than one statement"
-        elif not words or words[0] not in READ_STARTS:
-            reason = "statement does not start with SELECT, WITH or VALUES"
-        else:
-            found = sorted(WRITE_KEYWORDS.intersection(words))
-            if found:
-                reason = f"contains write keyword(s) {found}"
-        if reason:
-            logger.debug("refused a query: %s", reason)
-            raise failure.ConnectorError(
-                "write_statement_refused",
-                f"query refused by the read-only allow-list: {reason}",
-                source_uri,
-                {"reason": reason},
-            )
-
-    @staticmethod
-    def feed(hasher: Any, rows: Sequence[Sequence[Any]]) -> None:
-        """Feeds rows into a hash in a canonical text form.
-
-        Args:
-            hasher: A hash object with an ``update(bytes)`` method, updated in
-                place.
-            rows: Rows to digest; each is hashed as the UTF-8 ``repr`` of its
-                tuple followed by a newline.
-        """
-        for row in rows:
-            hasher.update(repr(tuple(row)).encode("utf-8"))
-            hasher.update(b"\n")
-
-    @staticmethod
-    def release(cursor: Any, connection: Any) -> None:
-        """Closes resources without masking the primary operation error.
-
-        Args:
-            cursor: Cursor to close, or None if none was opened.
-            connection: Connection to close.
-        """
-        if cursor is not None:
-            with contextlib.suppress(Exception):
-                cursor.close()
-        with contextlib.suppress(Exception):
-            connection.close()
 
     @contextlib.contextmanager
     def session(self, sql: str) -> Generator[Any, None, None]:
@@ -343,62 +412,3 @@ class Database(adapter.Adapter):
                 checkpoint=next_checkpoint,
                 more=len(fetched) > limit,
             )
-
-    def translate(
-        self, description: Sequence[Sequence[Any]] | None
-    ) -> layout.Columns:
-        """Converts DB-API cursor metadata into a validated schema.
-
-        Args:
-            description: The cursor's ``description``: one sequence per
-                column whose first item is the name and second the type code.
-
-        Returns:
-            The schema; a missing or empty type code is reported as
-            ``unknown``.
-
-        Raises:
-            ValueError: If the description is None or empty.
-        """
-        if not description:
-            raise errors.InputError("query did not provide a result schema")
-        return layout.Columns(
-            columns=tuple(
-                layout.Field(
-                    name=str(column[0]),
-                    kind=str(column[1])
-                    if len(column) > 1 and column[1]
-                    else "unknown",
-                )
-                for column in description
-            )
-        )
-
-    def skip(
-        self, cursor: Any, offset: int, batch_size: int, hasher: Any
-    ) -> None:
-        """Consumes and hashes rows before a checkpoint.
-
-        Args:
-            cursor: Cursor positioned at the first row.
-            offset: Number of rows to skip.
-            batch_size: Maximum rows fetched per call.
-            hasher: Hash object updated with the skipped rows.
-
-        Raises:
-            CheckpointError: ``source_changed`` when fewer than ``offset``
-                rows remain, which means rows were deleted.
-        """
-        remaining = offset
-        while remaining:
-            skipped = cursor.fetchmany(min(remaining, batch_size))
-            if not skipped:
-                logger.debug("source has fewer rows than the checkpoint")
-                raise failure.CheckpointError(
-                    "source_changed",
-                    "source has fewer rows than the checkpoint offset",
-                    self.uri,
-                    {"offset": offset, "missing": remaining},
-                )
-            self.feed(hasher, skipped)
-            remaining -= len(skipped)

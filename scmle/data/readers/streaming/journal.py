@@ -140,6 +140,40 @@ class Journal(archive.Archive):
             acknowledgement=acknowledgement,
         )
 
+    def admit(
+        self,
+        batch: progress.Batch,
+        writer: object,
+        acknowledgement: transaction.Acknowledgement | None,
+    ) -> None:
+        """Checks what `finalize` is given before it takes the lock.
+
+        Args:
+            batch: The batch to commit.
+            writer: The sink writer.
+            acknowledgement: The acknowledgement to stage, or None.
+
+        Raises:
+            KindError: If `writer` is not callable.
+            StreamingError: If the batch or acknowledgement does not match
+                the source, snapshot or batch.
+        """
+        if not callable(writer):
+            logger.debug("refused a writer that is not callable")
+            raise errors.KindError("writer must be callable")
+        self.validate(batch)
+        if acknowledgement is not None and (
+            acknowledgement.source != batch.identity
+            or acknowledgement.batch != batch.key
+        ):
+            logger.debug("refused an acknowledgement of another batch")
+            raise failure.StreamingError(
+                "acknowledgement_batch_mismatch",
+                "acknowledgement does not match the batch",
+                self.source.identify(),
+                {},
+            )
+
     def finalize(
         self,
         batch: progress.Batch,
@@ -175,21 +209,7 @@ class Journal(archive.Archive):
                 source, snapshot or batch, or a new batch does not start at
                 the durable checkpoint.
         """
-        if not callable(writer):
-            logger.debug("refused a writer that is not callable")
-            raise errors.KindError("writer must be callable")
-        self.validate(batch)
-        if acknowledgement is not None and (
-            acknowledgement.source != batch.identity
-            or acknowledgement.batch != batch.key
-        ):
-            logger.debug("refused an acknowledgement of another batch")
-            raise failure.StreamingError(
-                "acknowledgement_batch_mismatch",
-                "acknowledgement does not match the batch",
-                self.source.identify(),
-                {},
-            )
+        self.admit(batch, writer, acknowledgement)
         with self.lock():
             current = self.load()
             if batch.key in current.committed:

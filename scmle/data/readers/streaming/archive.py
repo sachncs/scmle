@@ -14,18 +14,14 @@ from scmle.data.readers.streaming import transaction
 logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Archive(sidecar.Sidecar):
-    """Durable streaming state bound to one source and its raw snapshot.
+class Provenance(sidecar.Sidecar):
+    """The checks that evidence belongs to the archive's source and snapshot.
 
-    The archive reads and replaces the state and the staged acknowledgement,
-    and checks that every batch, acknowledgement and receipt belongs to the
-    source and snapshot it serves. `journal.Journal` adds the commits.
-
-    Attributes:
-        path: JSON file holding the durable state.
-        source: The chunked source being consumed.
+    A base without fields, so the slotted `Archive` keeps its slots; the
+    source it checks against is `Archive.source`.
     """
+
+    __slots__ = ()
 
     source: feed.Feed
 
@@ -61,6 +57,42 @@ class Archive(sidecar.Sidecar):
             raise failure.StreamingError(
                 "source_snapshot_changed", messages[1], expected, {}
             )
+
+    def validate(self, batch: progress.Batch) -> None:
+        """Validates a batch against this ledger's source snapshot.
+
+        Args:
+            batch: The batch to check.
+
+        Raises:
+            StreamingError: If the batch belongs to another source or another
+                snapshot of the file.
+        """
+        self.confine(
+            batch.identity,
+            batch.snapshot,
+            "batch_source_mismatch",
+            (
+                "batch belongs to another source",
+                "batch belongs to another source snapshot",
+            ),
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Archive(Provenance):
+    """Durable streaming state bound to one source and its raw snapshot.
+
+    The archive reads and replaces the state and the staged acknowledgement,
+    and checks that every batch, acknowledgement and receipt belongs to the
+    source and snapshot it serves. `journal.Journal` adds the commits.
+
+    Attributes:
+        path: JSON file holding the durable state.
+        source: The chunked source being consumed.
+    """
+
+    source: feed.Feed
 
     def load(self) -> transaction.Settlement:
         """Loads state, failing closed if the source snapshot changed.
@@ -255,26 +287,6 @@ class Archive(sidecar.Sidecar):
         except FileNotFoundError:
             # handled: documented no-op when no acknowledgement staged
             return
-
-    def validate(self, batch: progress.Batch) -> None:
-        """Validates a batch against this ledger's source snapshot.
-
-        Args:
-            batch: The batch to check.
-
-        Raises:
-            StreamingError: If the batch belongs to another source or another
-                snapshot of the file.
-        """
-        self.confine(
-            batch.identity,
-            batch.snapshot,
-            "batch_source_mismatch",
-            (
-                "batch belongs to another source",
-                "batch belongs to another source snapshot",
-            ),
-        )
 
     def vouch(
         self,
