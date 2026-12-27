@@ -68,7 +68,7 @@ def test_measurements_agree_with_the_certificate():
         assert c.detected == document["detected"][c.defect]
         assert c.clean == document["null_replicates"]
         assert c.planted == document["plant_replicates_per_type"]
-    assert document["settings"]["skill_ceiling"] == leakage.CERTIFIED.skill
+    assert document["settings"]["skill"] == leakage.CERTIFIED.skill
     assert document["alpha"] == leakage.CERTIFIED.alpha
 
 
