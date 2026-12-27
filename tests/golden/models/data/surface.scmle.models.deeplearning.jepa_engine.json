@@ -1,4 +1,8 @@
 {
+ "CLIP_NORM": {
+  "kind": "constant",
+  "value": 5.0
+ },
  "FEATURE_MATRIX_RANK": {
   "kind": "constant",
   "value": 2
@@ -13,17 +17,9 @@
   ],
   "kind": "class",
   "members": {
-   "load_state_dict": {
-    "kind": "method",
-    "signature": "(self, state: dict[str, typing.Any]) -> None"
-   },
    "parameters": {
     "kind": "method",
-    "signature": "(self) -> Any"
-   },
-   "state_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
+    "signature": "(self) -> list[typing.Any]"
    }
   },
   "signature": "(torch: Any, inputs: int, hidden_size: int, embedding_size: int) -> None"

@@ -108,11 +108,11 @@ def test_the_engine_thresholds_are_fixed():
 def test_load_selects_the_torch_backend_unless_one_is_set(keras, monkeypatch):
     monkeypatch.delenv("KERAS_BACKEND")
 
-    assert keras_engine.load() is keras
+    assert keras_engine.Trainer.load() is keras
     assert os.environ["KERAS_BACKEND"] == "torch"
 
     monkeypatch.setenv("KERAS_BACKEND", "jax")
-    keras_engine.load()
+    keras_engine.Trainer.load()
     assert os.environ["KERAS_BACKEND"] == "jax"
 
 

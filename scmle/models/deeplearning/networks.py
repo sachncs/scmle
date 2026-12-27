@@ -9,6 +9,7 @@ and `Tabpfn` builds different estimators.
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 
 from sklearn import pipeline
@@ -19,11 +20,15 @@ from scmle.contracts import models
 from scmle.contracts import search
 from scmle.contracts import tasks
 from scmle.models.deeplearning import contracts
-from scmle.models.deeplearning import estimators
 from scmle.models.deeplearning import foundation
 from scmle.models.deeplearning import jepa
+from scmle.models.deeplearning import keras
+from scmle.models.deeplearning import tabpfn
+from scmle.models.deeplearning import torch
 from scmle.preparation import preprocessing
 from scmle.runtime import worker
+
+logger = logging.getLogger(__name__)
 
 MIN_JEPA_ROWS = 16
 COMMON_SPACE = (
@@ -43,7 +48,7 @@ class Network(models.Model):
     value, so both styles work.
 
     Attributes:
-        architecture: Name in `architectures.ARCHITECTURES`.
+        architecture: Name in `architectures.Architecture.registry`.
         contract: Modalities the family accepts.
     """
 
@@ -69,30 +74,29 @@ class Network(models.Model):
         architecture: str | None = None,
         space: search.Space | None = None,
         capabilities: models.Capabilities | None = None,
-        capability_family: str | None = None,
+        boundary: str | None = None,
         contract: contracts.Boundary | None = None,
-        auto_candidate: bool | None = None,
+        candidate: bool | None = None,
     ) -> None:
         """Sets the declared data on this instance.
 
         Args:
             name: Unique registry name.
-            architecture: Name in `architectures.ARCHITECTURES`.
+            architecture: Name in `architectures.Architecture.registry`.
             space: Tunable hyperparameters.
             capabilities: Declared capabilities.
-            capability_family: Release-boundary identity, if stricter than
-                the family.
+            boundary: Release-boundary identity, if stricter than the family.
             contract: Modalities the family accepts.
-            auto_candidate: Whether the adapter enters automatic search.
+            candidate: Whether the adapter enters automatic search.
         """
         given: dict[str, Any] = {
             "name": name,
             "architecture": architecture,
             "space": space,
             "capabilities": capabilities,
-            "boundary": capability_family,
+            "boundary": boundary,
             "contract": contract,
-            "candidate": auto_candidate,
+            "candidate": candidate,
         }
         for attribute, value in given.items():
             if value is not None:
@@ -138,8 +142,8 @@ class Network(models.Model):
             **(params or {}),
         }
         if task.classification:
-            return estimators.TorchClassifier(**settings)
-        return estimators.TorchRegressor(**settings)
+            return torch.Classifier(**settings)
+        return torch.Regressor(**settings)
 
 
 # Fully connected network.
@@ -192,15 +196,15 @@ TABM = Network(
 # Experimental tabular FT-Transformer over numeric feature tokens.
 #
 # `family` stays `deep_learning` for existing reporting and strategy
-# behavior. `capability_family` is the stricter release-boundary identity: it
+# behavior. `boundary` is the stricter release-boundary identity: it
 # resolves to the experimental, tabular-only transformer declaration and must
 # not inherit the supported generic deep-learning capability.
 FT_TRANSFORMER = Network(
     name="torch_ft_transformer",
     architecture="ft_transformer",
-    capability_family="transformer",
+    boundary="transformer",
     contract=contracts.TABULAR_TRANSFORMER_CONTRACT,
-    auto_candidate=False,
+    candidate=False,
     capabilities=dataclasses.replace(
         Network.capabilities, scale=100_000, cost=5, factor=8.0
     ),
@@ -314,7 +318,7 @@ class Jepa(Network):
                 f"{self.name}: install the 'deeplearning' extra (torch)"
             )
         values = dict(params or {})
-        representation_names = {
+        shared = {
             "hidden_size",
             "embedding_size",
             "mask_probability",
@@ -325,33 +329,28 @@ class Jepa(Network):
             "ema_decay",
             "variance_weight",
         }
-        head_names = {
+        tuned = {
             "learning_rate",
             "weight_decay",
             "epochs",
             "batch_size",
         }
-        representation_params = {
-            name: value
-            for name, value in values.items()
-            if name in representation_names
+        representation = {
+            name: value for name, value in values.items() if name in shared
         }
-        representation_params["random_state"] = seed
-        head_params = {
-            name: value for name, value in values.items() if name in head_names
+        representation["random_state"] = seed
+        settings = {
+            name: value for name, value in values.items() if name in tuned
         }
-        head_params.update({"hidden_sizes": (32,), "random_state": seed})
+        settings.update({"hidden_sizes": (32,), "random_state": seed})
         head = (
-            estimators.TorchClassifier(**head_params)
+            torch.Classifier(**settings)
             if task.classification
-            else estimators.TorchRegressor(**head_params)
+            else torch.Regressor(**settings)
         )
         return pipeline.Pipeline(
             [
-                (
-                    "representation",
-                    jepa.Embedder(**representation_params),
-                ),
+                ("representation", jepa.Embedder(**representation)),
                 ("model", head),
             ]
         )
@@ -381,12 +380,10 @@ class Jepa(Network):
             An unfitted pipeline: the feature front end followed by the JEPA
             representation and prediction head.
         """
-        options = preprocessing.Candidate(plan=plan).default(self)
-        front_end = preprocessing.Candidate(plan=plan).frontend(options)
-        representation_pipeline = self.build(task, seed, params)
-        return pipeline.Pipeline(
-            [("prep", front_end), *representation_pipeline.steps]
-        )
+        candidate = preprocessing.Candidate(plan=plan)
+        front = candidate.frontend(candidate.default(self))
+        composed = self.build(task, seed, params)
+        return pipeline.Pipeline([("prep", front), *composed.steps])
 
 
 class Keras(Network):
@@ -432,8 +429,8 @@ class Keras(Network):
             )
         settings: dict[str, Any] = {"random_state": seed, **(params or {})}
         if task.classification:
-            return estimators.KerasClassifier(**settings)
-        return estimators.KerasRegressor(**settings)
+            return keras.Classifier(**settings)
+        return keras.Regressor(**settings)
 
 
 class Tabpfn(models.Model):
@@ -519,8 +516,8 @@ class Tabpfn(models.Model):
             )
         settings: dict[str, Any] = {"random_state": seed, **(params or {})}
         if task.classification:
-            return estimators.TabPfnClassifier(**settings)
-        return estimators.TabPfnRegressor(**settings)
+            return tabpfn.Classifier(**settings)
+        return tabpfn.Regressor(**settings)
 
 
 DEEP_LEARNING_ADAPTERS: tuple[models.Model, ...] = (

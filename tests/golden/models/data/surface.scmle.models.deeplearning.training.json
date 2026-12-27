@@ -3,6 +3,69 @@
   "kind": "constant",
   "value": "auto"
  },
+ "Batching": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "setting"
+  ],
+  "kind": "class",
+  "members": {
+   "setting": {
+    "kind": "member_descriptor"
+   },
+   "size": {
+    "kind": "method",
+    "signature": "(self, rows: int) -> int"
+   }
+  },
+  "signature": "(*, setting: int | str) -> None"
+ },
+ "Constant": {
+  "bases": [
+   "scmle.models.deeplearning.training.Schedule"
+  ],
+  "fields": [
+   "base",
+   "warmup",
+   "total"
+  ],
+  "kind": "class",
+  "members": {
+   "decay": {
+    "kind": "method",
+    "signature": "(self, step: int) -> float"
+   },
+   "kind": {
+    "kind": "constant",
+    "value": "constant"
+   }
+  },
+  "signature": "(*, base: float, warmup: int, total: int) -> None"
+ },
+ "Cosine": {
+  "bases": [
+   "scmle.models.deeplearning.training.Schedule"
+  ],
+  "fields": [
+   "base",
+   "warmup",
+   "total"
+  ],
+  "kind": "class",
+  "members": {
+   "decay": {
+    "kind": "method",
+    "signature": "(self, step: int) -> float"
+   },
+   "kind": {
+    "kind": "constant",
+    "value": "cosine"
+   }
+  },
+  "signature": "(*, base: float, warmup: int, total: int) -> None"
+ },
  "EXPLODE_FACTOR": {
   "kind": "constant",
   "value": 100.0
@@ -36,12 +99,16 @@
   "kind": "class",
   "members": {
    "clipped": {
-    "kind": "constant",
-    "value": 0
+    "kind": "member_descriptor"
+   },
+   "losses": {
+    "kind": "member_descriptor"
    },
    "nonfinite": {
-    "kind": "constant",
-    "value": false
+    "kind": "member_descriptor"
+   },
+   "norms": {
+    "kind": "member_descriptor"
    },
    "report": {
     "kind": "method",
@@ -52,7 +119,7 @@
     "signature": "(self, loss: float, norm: float, limit: float | None) -> bool"
    }
   },
-  "signature": "(losses: list[float] = <factory>, norms: list[float] = <factory>, clipped: int = 0, nonfinite: bool = False) -> None"
+  "signature": "(*, losses: list[float] = <factory>, norms: list[float] = <factory>, clipped: int = 0, nonfinite: bool = False) -> None"
  },
  "ROWS_PER_BATCH": {
   "kind": "constant",
@@ -62,16 +129,50 @@
   "kind": "constant",
   "value": 0.01
  },
+ "Schedule": {
+  "bases": [
+   "abc.ABC"
+  ],
+  "fields": [
+   "base",
+   "warmup",
+   "total"
+  ],
+  "kind": "class",
+  "members": {
+   "base": {
+    "kind": "member_descriptor"
+   },
+   "decay": {
+    "kind": "method",
+    "signature": "(self, step: int) -> float"
+   },
+   "kind": {
+    "kind": "constant",
+    "value": ""
+   },
+   "kinds": {
+    "kind": "dict"
+   },
+   "pick": {
+    "kind": "classmethod",
+    "signature": "(cls, *, kind: str, base: float, warmup: int, total: int) -> 'Schedule'"
+   },
+   "rate": {
+    "kind": "method",
+    "signature": "(self, step: int) -> float"
+   },
+   "total": {
+    "kind": "member_descriptor"
+   },
+   "warmup": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(*, base: float, warmup: int, total: int) -> None"
+ },
  "VANISH_NORM": {
   "kind": "constant",
   "value": 1e-07
- },
- "anneal": {
-  "kind": "function",
-  "signature": "(step: int, total_steps: int, base: float, warmup_steps: int, kind: str) -> float"
- },
- "batching": {
-  "kind": "function",
-  "signature": "(setting: int | str, rows: int) -> int"
  }
 }

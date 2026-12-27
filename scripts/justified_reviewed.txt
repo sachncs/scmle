@@ -29,7 +29,6 @@ scmle/evaluation/selection.py Selector lone-interface documented extension point
 scmle/assurance/custody/vault.py mint getter member of the Source protocol, satisfied by splitters and the vault
 scmle/serving/modality.py ModalitySampleDecoder lone-interface test double, in __all__ and pinned in the public API
 scmle/serving/server/web.py Observer lone-interface test doubles in test_service_signals
-scmle/models/deeplearning/jepa_engine.py load_state_dict passthrough mirrors the torch module interface the engines call
 scmle/models/ensembles.py predict_proba passthrough public API or scikit-learn estimator interface
 scmle/rehearsal/faults/catalogue.py run_all passthrough shown in docs/OPERATIONS.md and the website observability page
 scmle/runners/base/runner.py Runner lone-interface local.Runner implements it; pinned in the public API

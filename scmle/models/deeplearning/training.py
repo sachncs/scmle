@@ -4,13 +4,18 @@ Keeping them free of torch lets them be tested, and reasoned about, without
 the worker process.
 """
 
+import abc
 import dataclasses
+import logging
 import math
 from typing import Any
+from typing import ClassVar
 
 import numpy
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 AUTO = "auto"
 MIN_BATCH = 32
@@ -23,64 +28,165 @@ STALL_IMPROVEMENT = 0.01
 MIN_EPOCHS_FOR_TREND = 3
 
 
-def batching(setting: int | str, rows: int) -> int:
-    """Turns a batch-size setting into a number of rows per step.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Batching:
+    """A batch-size setting: a positive integer or `auto`.
 
-    `auto` aims for roughly `rows / 32` steps per epoch rounded to a power of
-    two, between 32 and 512: small data gets small batches (more updates),
-    large data gets large ones (better hardware use).
-
-    Args:
+    Attributes:
         setting: A positive integer or `auto`.
-        rows: Number of training rows.
-
-    Returns:
-        Rows per optimisation step, never more than `rows`.
-
-    Raises:
-        ValueError: For any other setting.
     """
-    if setting == AUTO:
-        target = max(rows / ROWS_PER_BATCH, 1.0)
-        size = 2 ** round(math.log2(target))
-        return int(min(max(size, MIN_BATCH), MAX_BATCH, max(rows, 1)))
-    if isinstance(setting, int) and setting > 0:
-        return min(setting, max(rows, 1))
-    raise errors.InputError(
-        f"batch size must be a positive integer or 'auto': {setting!r}"
-    )
+
+    setting: int | str
+
+    def size(self, rows: int) -> int:
+        """Turns the setting into a number of rows per step.
+
+        `auto` aims for roughly `rows / 32` steps per epoch rounded to a power
+        of two, between 32 and 512: small data gets small batches (more
+        updates), large data gets large ones (better hardware use).
+
+        Args:
+            rows: Number of training rows.
+
+        Returns:
+            Rows per optimisation step, never more than `rows`.
+
+        Raises:
+            InputError: For any setting other than a positive integer or
+                `auto`.
+        """
+        if self.setting == AUTO:
+            target = max(rows / ROWS_PER_BATCH, 1.0)
+            size = 2 ** round(math.log2(target))
+            return int(min(max(size, MIN_BATCH), MAX_BATCH, max(rows, 1)))
+        if isinstance(self.setting, int) and self.setting > 0:
+            return min(self.setting, max(rows, 1))
+        logger.debug(
+            "refused batch size setting of type %s", type(self.setting).__name__
+        )
+        raise errors.InputError(
+            f"batch size must be a positive integer or 'auto': {self.setting!r}"
+        )
 
 
-def anneal(
-    step: int, total_steps: int, base: float, warmup_steps: int, kind: str
-) -> float:
-    """Learning rate for an optimisation step.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Schedule(abc.ABC):
+    """A learning-rate schedule: a linear warm-up, then a kind of decay.
 
-    Args:
-        step: Zero-based step index.
-        total_steps: Steps in the whole run.
+    Each subclass names its `kind` and registers itself, so `pick` finds it
+    by that name.
+
+    Attributes:
         base: Peak learning rate.
-        warmup_steps: Steps over which the rate rises linearly from zero.
-        kind: `constant` or `cosine` (decay to zero after the warm-up).
-
-    Returns:
-        The learning rate.
-
-    Raises:
-        ValueError: For an unknown schedule.
+        warmup: Steps over which the rate rises linearly from zero.
+        total: Steps in the whole run.
     """
-    if kind not in {"constant", "cosine"}:
-        raise errors.InputError(f"unknown learning-rate schedule '{kind}'")
-    if warmup_steps and step < warmup_steps:
-        return base * (step + 1) / warmup_steps
-    if kind == "constant":
-        return base
-    span = max(total_steps - warmup_steps, 1)
-    progress = min((step - warmup_steps) / span, 1.0)
-    return base * 0.5 * (1.0 + math.cos(math.pi * progress))
+
+    kinds: ClassVar[dict[str, type["Schedule"]]] = {}
+    kind: ClassVar[str] = ""
+
+    base: float
+    warmup: int
+    total: int
+
+    def __init_subclass__(cls, **options: Any) -> None:
+        """Registers a concrete schedule under its `kind`.
+
+        Args:
+            **options: Class keyword arguments; none are accepted.
+        """
+        if cls.kind:
+            Schedule.kinds[cls.kind] = cls
+
+    @classmethod
+    def pick(
+        cls, *, kind: str, base: float, warmup: int, total: int
+    ) -> "Schedule":
+        """Builds the schedule registered under `kind`.
+
+        Args:
+            kind: `constant` or `cosine` (decay to zero after the warm-up).
+            base: Peak learning rate.
+            warmup: Steps over which the rate rises linearly from zero.
+            total: Steps in the whole run.
+
+        Returns:
+            The schedule.
+
+        Raises:
+            InputError: For an unknown schedule.
+        """
+        found = cls.kinds.get(kind)
+        if found is None:
+            logger.debug("refused an unknown learning-rate schedule")
+            raise errors.InputError(f"unknown learning-rate schedule '{kind}'")
+        return found(base=base, warmup=warmup, total=total)
+
+    def rate(self, step: int) -> float:
+        """Learning rate for an optimisation step.
+
+        Args:
+            step: Zero-based step index.
+
+        Returns:
+            The learning rate.
+        """
+        if self.warmup and step < self.warmup:
+            return self.base * (step + 1) / self.warmup
+        return self.decay(step)
+
+    @abc.abstractmethod
+    def decay(self, step: int) -> float:
+        """Learning rate for a step after the warm-up.
+
+        Args:
+            step: Zero-based step index, at or past the warm-up.
+
+        Returns:
+            The learning rate.
+        """
 
 
-@dataclasses.dataclass
+class Constant(Schedule):
+    """Holds the peak rate after the warm-up."""
+
+    __slots__ = ()
+    kind = "constant"
+
+    def decay(self, step: int) -> float:
+        """The peak rate, whatever the step.
+
+        Args:
+            step: Zero-based step index, at or past the warm-up.
+
+        Returns:
+            The peak learning rate.
+        """
+        del step
+        return self.base
+
+
+class Cosine(Schedule):
+    """Decays the rate to zero along a half cosine after the warm-up."""
+
+    __slots__ = ()
+    kind = "cosine"
+
+    def decay(self, step: int) -> float:
+        """The cosine-decayed rate.
+
+        Args:
+            step: Zero-based step index, at or past the warm-up.
+
+        Returns:
+            The learning rate, falling from the peak to zero at `total`.
+        """
+        span = max(self.total - self.warmup, 1)
+        progress = min((step - self.warmup) / span, 1.0)
+        return self.base * 0.5 * (1.0 + math.cos(math.pi * progress))
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
 class Monitor:
     """Watches losses and gradient norms for signs of a broken run.
 

@@ -3,6 +3,7 @@
 import copy
 import importlib
 import itertools
+import logging
 import operator
 from typing import Any
 
@@ -10,8 +11,11 @@ import numpy
 
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 FEATURE_MATRIX_RANK = 2
 MIN_FIT_ROWS = 8
+CLIP_NORM = 5.0
 
 
 class Network:
@@ -48,25 +52,16 @@ class Network:
         for parameter in self.module.target_encoder.parameters():
             parameter.requires_grad_(requires_grad=False)
 
-    def parameters(self) -> Any:
-        """Returns trainable context and predictor parameters."""
+    def parameters(self) -> list[Any]:
+        """Lists the trainable parameters.
+
+        Returns:
+            The context encoder and predictor parameters; the target encoder
+            follows them by moving average, not by gradient.
+        """
         return list(self.module.context_encoder.parameters()) + list(
             self.module.predictor.parameters()
         )
-
-    def state_dict(self) -> dict[str, Any]:
-        """Returns the complete network state."""
-        state: dict[str, Any] = self.module.state_dict()
-        return state
-
-    def load_state_dict(self, state: dict[str, Any]) -> None:
-        """Restore the complete network state.
-
-        Args:
-            state: Mapping of parameter names to tensors, as returned by
-                `state_dict`.
-        """
-        self.module.load_state_dict(state)
 
 
 class Settings:
@@ -292,7 +287,7 @@ class Trainer(Settings):
         loss = alignment + self.weight * variance
         optimizer.zero_grad()
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(network.parameters(), 5.0)
+        torch.nn.utils.clip_grad_norm_(network.parameters(), CLIP_NORM)
         optimizer.step()
         with torch.no_grad():
             for target, source in zip(
@@ -372,6 +367,7 @@ class Trainer(Settings):
             str(self.device).startswith("cuda")
             and not torch.cuda.is_available()
         ):
+            logger.debug("refused a CUDA device that is not available")
             raise errors.InputError("requested CUDA device is not available")
         torch.manual_seed(self.random_state)
         device = self.place(torch)
@@ -413,6 +409,7 @@ class Trainer(Settings):
         self.network_ = network
         self.n_iter_ = self.epochs
         self.training_report_ = self.report(losses, device)
+        logger.info("tabular JEPA trained %d epochs on %s", self.epochs, device)
         return self
 
     def conform(self, features: Any) -> numpy.ndarray:
@@ -503,7 +500,7 @@ class Trainer(Settings):
         if network is not None:
             state["weights_"] = {
                 name: tensor.numpy()
-                for name, tensor in network.state_dict().items()
+                for name, tensor in network.module.state_dict().items()
             }
         return state
 
@@ -524,7 +521,7 @@ class Trainer(Settings):
                 self.hidden,
                 self.embedding,
             )
-            network.load_state_dict(
+            network.module.load_state_dict(
                 {
                     name: torch.from_numpy(value)
                     for name, value in weights.items()

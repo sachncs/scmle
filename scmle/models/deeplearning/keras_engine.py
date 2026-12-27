@@ -6,6 +6,7 @@ estimators users see are the proxies in `estimators`.
 """
 
 import importlib
+import logging
 import os
 from typing import Any
 from typing import cast
@@ -13,19 +14,11 @@ from typing import cast
 import numpy
 from sklearn import base
 
+logger = logging.getLogger(__name__)
+
 STALL_IMPROVEMENT = 0.01
 MIN_ROWS_FOR_VALIDATION = 30
 MIN_EPOCHS_FOR_TREND = 3
-
-
-def load() -> Any:
-    """Imports Keras on the PyTorch backend (it reads the variable once).
-
-    Returns:
-        The imported `keras` module.
-    """
-    os.environ.setdefault("KERAS_BACKEND", "torch")
-    return importlib.import_module("keras")
 
 
 class Trainer(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -77,6 +70,16 @@ class Trainer(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
         self.patience = patience
         self.validation_fraction = validation_fraction
         self.random_state = random_state
+
+    @staticmethod
+    def load() -> Any:
+        """Imports Keras on the PyTorch backend (it reads the variable once).
+
+        Returns:
+            The imported `keras` module.
+        """
+        os.environ.setdefault("KERAS_BACKEND", "torch")
+        return importlib.import_module("keras")
 
     def dimensionality(self) -> int:
         """Network outputs (overridden by the classifier).
@@ -144,7 +147,7 @@ class Trainer(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
         Returns:
             This fitted engine.
         """
-        keras = load()
+        keras = self.load()
         keras.utils.set_random_seed(self.random_state)
         matrix = numpy.asarray(features, dtype=numpy.float32)
         encoded = self.vectorize(target)
@@ -179,6 +182,11 @@ class Trainer(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
         self.n_iter_ = len(losses)
         self.network_ = network
         self.training_report_ = self.verdict(losses)
+        logger.info(
+            "keras training ended after %d epochs: %s",
+            self.n_iter_,
+            self.training_report_["verdict"],
+        )
         return self
 
     @staticmethod
@@ -233,7 +241,7 @@ class Trainer(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
         weights = state.pop("weights_", None)
         super().__setstate__(state)
         if weights is not None:
-            keras = load()
+            keras = self.load()
             network = self.build(keras, self.input_width_)
             network.set_weights(weights)
             self.network_ = network
@@ -271,7 +279,7 @@ class Classifier(base.ClassifierMixin, Trainer):  # type: ignore[misc]  # scikit
         Returns:
             A Keras sparse categorical cross-entropy loss with `from_logits`.
         """
-        keras = load()
+        keras = self.load()
         return keras.losses.SparseCategoricalCrossentropy(from_logits=True)
 
     def vectorize(self, target: Any) -> numpy.ndarray:

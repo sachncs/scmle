@@ -2,6 +2,7 @@
 
 import io
 import json
+import logging
 import pathlib
 from typing import Any
 from typing import cast
@@ -16,8 +17,10 @@ from scmle.contracts import errors
 from scmle.models.deeplearning import contracts
 from scmle.models.deeplearning import estimators
 
+logger = logging.getLogger(__name__)
 
-class Embedder(base.TransformerMixin, estimators.NetworkEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
+
+class Embedder(base.TransformerMixin, estimators.Estimator):  # type: ignore[misc]  # scikit-learn ships no type information
     """Worker-backed tabular JEPA representation estimator.
 
     This is a self-supervised numeric-tabular representation path. It is not a
@@ -27,7 +30,7 @@ class Embedder(base.TransformerMixin, estimators.NetworkEstimator):  # type: ign
 
     engine = "scmle.models.deeplearning.jepa_engine.Trainer"
     CHECKPOINT_FORMAT = "scmle.tabular-jepa.v2"
-    CHECKPOINT_SCHEMA_VERSION = 1
+    VERSION = 1
 
     def __init__(
         self,
@@ -116,23 +119,13 @@ class Embedder(base.TransformerMixin, estimators.NetworkEstimator):  # type: ign
         return self.call("encode", features)
 
     def contract(self) -> contracts.Boundary:
-        """Returns the explicit tabular JEPA family boundary."""
-        return contracts.TABULAR_JEPA_CONTRACT
+        """The tabular JEPA family boundary.
 
-    def inference(self) -> contracts.Contract:
-        """Returns the embedding inference contract."""
-        return self.contract().inference
-
-    def explanation(self) -> contracts.Explainability:
-        """Returns the embedding-sensitivity explanation contract.
-
-        Raises:
-            ValueError: If the JEPA family declares no explanation contract.
+        Returns:
+            The JEPA contract; `inference` and `explanation` read theirs
+            from it.
         """
-        explanation = self.contract().explanation
-        if explanation is None:
-            raise errors.InputError("tabular JEPA has no explanation contract")
-        return explanation
+        return contracts.TABULAR_JEPA_CONTRACT
 
     def explain(self, features: Any) -> contracts.Contribution:
         """Explains local sensitivity of the learned embedding.
@@ -153,12 +146,18 @@ class Embedder(base.TransformerMixin, estimators.NetworkEstimator):  # type: ign
         )
 
     def inventory(self) -> dict[str, object]:
-        """Returns the explicit fitted-checkpoint contract metadata."""
+        """The fitted-checkpoint contract metadata.
+
+        Returns:
+            The checkpoint format and schema version, the family, scope,
+            input width, embedding size and the inference and explanation
+            contracts, as plain data.
+        """
         validation.check_is_fitted(self, attributes=["state_"])
         family = self.contract()
         return {
             "format": self.CHECKPOINT_FORMAT,
-            "schema_version": self.CHECKPOINT_SCHEMA_VERSION,
+            "schema_version": self.VERSION,
             "model_family": family.family,
             "scope": "tabular_numeric_representation",
             "input_width": self.state_["input_width_"],
@@ -232,7 +231,7 @@ class Embedder(base.TransformerMixin, estimators.NetworkEstimator):  # type: ign
             ) from error
         if (
             meta.get("format") != cls.CHECKPOINT_FORMAT
-            or meta.get("schema_version") != cls.CHECKPOINT_SCHEMA_VERSION
+            or meta.get("schema_version") != cls.VERSION
         ):
             raise errors.InputError(
                 "unsupported tabular JEPA checkpoint format"
