@@ -38,7 +38,7 @@ def http(code):
     ],
 )
 def test_failures_are_classified(error, expected):
-    assert retry.transient(error) is expected
+    assert retry.Transience.judge(error) is expected
 
 
 def test_the_store_wrapper_retries_a_busy_file(tmp_path):

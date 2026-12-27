@@ -4,7 +4,8 @@ A `Machine` holds one state and a table, given as data, of the states each
 state may move to; a state with no entry or an empty one is terminal. The
 tabular run (`TABLE`, through `Tracker`, which emits an event per
 transition) and the workflow executor (`workflow.executor.status.TABLE`)
-are two tables on this one machine; `chain` builds the forward tables.
+are two tables on this one machine; `Machine.chain` builds the forward
+tables.
 """
 
 from collections.abc import Hashable
@@ -12,12 +13,14 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 import enum
 import itertools
+import logging
 from typing import Generic
 from typing import TypeVar
 
 from scmle.contracts import errors
 from scmle.contracts import events
 
+logger = logging.getLogger(__name__)
 StateT = TypeVar("StateT", bound=Hashable)
 
 
@@ -38,7 +41,13 @@ class Progress(enum.StrEnum):
     BLOCKED = "BLOCKED"
 
 
-FORWARD_ORDER = (
+class TransitionError(errors.ScmleError):
+    """A state change violated the lifecycle order."""
+
+    category = "state"
+
+
+ORDER = (
     Progress.CREATED,
     Progress.VALIDATING,
     Progress.PROFILING,
@@ -49,41 +58,8 @@ FORWARD_ORDER = (
     Progress.PACKAGING,
     Progress.COMPLETED,
 )
-ABORT_STATES = frozenset(
-    {Progress.FAILED, Progress.CANCELLED, Progress.BLOCKED}
-)
-TERMINAL_STATES = ABORT_STATES | {Progress.COMPLETED}
-
-
-def chain(
-    order: Sequence[StateT], aborts: frozenset[StateT]
-) -> dict[StateT, frozenset[StateT]]:
-    """Builds the table of a forward lifecycle.
-
-    Args:
-        order: The states in order, the last one terminal.
-        aborts: States any non-terminal state may move to; each is terminal.
-
-    Returns:
-        Each state of `order` moving to its successor or to an abort state,
-        and the last state and every abort state moving nowhere.
-    """
-    table = {
-        current: frozenset({following, *aborts})
-        for current, following in itertools.pairwise(order)
-    }
-    return table | dict.fromkeys((order[-1], *aborts), frozenset())
-
-
-TABLE = chain(FORWARD_ORDER, ABORT_STATES)
-"""The tabular run's table: one state forward, or an abort from any state
-that is not terminal."""
-
-
-class TransitionError(errors.ScmleError):
-    """A state change violated the lifecycle order."""
-
-    category = "state"
+ABORTS = frozenset({Progress.FAILED, Progress.CANCELLED, Progress.BLOCKED})
+TERMINAL = ABORTS | {Progress.COMPLETED}
 
 
 class Machine(Generic[StateT]):
@@ -107,6 +83,27 @@ class Machine(Generic[StateT]):
         self.table = table
         self.state = state
 
+    @staticmethod
+    def chain(
+        order: Sequence[StateT], aborts: frozenset[StateT]
+    ) -> dict[StateT, frozenset[StateT]]:
+        """Builds the table of a forward lifecycle.
+
+        Args:
+            order: The states in order, the last one terminal.
+            aborts: States any non-terminal state may move to; each is
+                terminal.
+
+        Returns:
+            Each state of `order` moving to its successor or to an abort
+            state, and the last state and every abort state moving nowhere.
+        """
+        table = {
+            current: frozenset({following, *aborts})
+            for current, following in itertools.pairwise(order)
+        }
+        return table | dict.fromkeys((order[-1], *aborts), frozenset())
+
     def transition(
         self,
         target: StateT,
@@ -126,13 +123,16 @@ class Machine(Generic[StateT]):
         """
         allowed = self.table.get(self.state, frozenset())
         if not allowed:
+            logger.error("%s is terminal; cannot go to %s", self.state, target)
             raise TransitionError(
                 f"{self.state} is terminal; cannot go to {target}"
             )
         if target not in allowed:
+            logger.error("%s -> %s is not a valid step", self.state, target)
             raise TransitionError(
                 f"{self.state} -> {target} is not a valid step"
             )
+        logger.debug("%s -> %s", self.state, target)
         self.state = target
         self.enter(target, reason, artifacts)
 
@@ -146,6 +146,11 @@ class Machine(Generic[StateT]):
             reason: Why it was entered.
             artifacts: Paths of the artifacts relevant to the change.
         """
+
+
+TABLE = Machine.chain(ORDER, ABORTS)
+"""The tabular run's table: one state forward, or an abort from any state
+that is not terminal."""
 
 
 class Tracker(Machine[Progress]):

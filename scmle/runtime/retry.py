@@ -6,6 +6,7 @@ reproducible and testable. Sleeping and the decision of what counts as
 transient are injected.
 """
 
+import abc
 from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
@@ -21,7 +22,7 @@ import urllib.error
 from scmle.contracts import errors
 from scmle.contracts import records
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 T = TypeVar("T")
 # Error numbers of failures that pass: the resource is busy, the call was
 # interrupted, or the network dropped or timed out. Missing files, denied
@@ -50,7 +51,7 @@ PASSING = frozenset(
 # Windows sharing and lock violations: another process holds the file.
 SHARING = frozenset({32, 33})
 # HTTP statuses a client may retry: throttling and server-side failures.
-RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
+RETRYABLE = frozenset({408, 429, 500, 502, 503, 504})
 
 
 class TransientError(errors.ScmleError):
@@ -79,6 +80,145 @@ class RetryError(errors.ScmleError):
         self.attempts = attempts
 
 
+class Transience(abc.ABC):
+    """How one family of failures is judged: may the same call succeed later.
+
+    Each subclass names the exception types it judges in `kinds` and is
+    registered for them as it is defined; `judge` asks the subclass
+    registered for the nearest type in the failure's method resolution
+    order. Foreign exceptions (`OSError`, `urllib.error.HTTPError`) cannot
+    take an overridden method, so they are judged through this registry.
+
+    Attributes:
+        kinds: The exception types this subclass judges.
+        registry: The judge registered for each exception type.
+    """
+
+    kinds: ClassVar[tuple[type[BaseException], ...]] = ()
+    registry: ClassVar[dict[type[BaseException], "Transience"]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers the subclass for each of its exception types.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        for kind in cls.kinds:
+            Transience.registry[kind] = cls()
+
+    @abc.abstractmethod
+    def passes(self, error: BaseException) -> bool:
+        """Whether this failure may succeed if the same call is made again.
+
+        Args:
+            error: A failure of one of `kinds`.
+
+        Returns:
+            True when retrying may help.
+        """
+
+    @classmethod
+    def judge(cls, error: BaseException) -> bool:
+        """Whether a failure may succeed if the same call is made again.
+
+        The default classification for `Retries.call` (ERR-6: before it,
+        only `TransientError`, which nothing raised, was retried).
+
+        Args:
+            error: The failure.
+
+        Returns:
+            True for `TransientError`, timeouts, dropped connections, an
+            `OSError` whose errno passes (`PASSING`) or that is a Windows
+            sharing violation, and an HTTP error with a retryable status;
+            False for anything else, including missing files and denied
+            permissions.
+        """
+        for kind in type(error).__mro__:
+            found = cls.registry.get(kind)
+            if found is not None:
+                logger.debug(
+                    "judging %s as %s", kind.__name__, type(found).__name__
+                )
+                return found.passes(error)
+        return False
+
+
+class Declared(Transience):
+    """Failures transient by their type: timeouts and dropped connections."""
+
+    kinds = (TransientError, TimeoutError, ConnectionError)
+
+    def passes(self, error: BaseException) -> bool:  # noqa: ARG002 -- Transience.passes interface
+        """Passes every failure of these types.
+
+        Args:
+            error: The failure; its type alone decides.
+
+        Returns:
+            True.
+        """
+        return True
+
+
+class Status(Transience):
+    """HTTP errors, transient when the status is throttling or a 5xx."""
+
+    kinds = (urllib.error.HTTPError,)
+
+    def passes(self, error: BaseException) -> bool:
+        """Passes a retryable status (`RETRYABLE`).
+
+        Args:
+            error: An `urllib.error.HTTPError`.
+
+        Returns:
+            True when its status is in `RETRYABLE`.
+        """
+        return getattr(error, "code", None) in RETRYABLE
+
+
+class Address(Transience):
+    """URL errors, transient when the cause was a timeout or a drop."""
+
+    kinds = (urllib.error.URLError,)
+
+    def passes(self, error: BaseException) -> bool:
+        """Passes a URL error caused by a timeout or a dropped connection.
+
+        Args:
+            error: An `urllib.error.URLError`.
+
+        Returns:
+            True when its reason is a timeout or a connection error.
+        """
+        return isinstance(
+            getattr(error, "reason", None), (TimeoutError, ConnectionError)
+        )
+
+
+class System(Transience):
+    """Operating-system errors, transient by their error number."""
+
+    kinds = (OSError,)
+
+    def passes(self, error: BaseException) -> bool:
+        """Passes a busy, interrupted or dropped call, or a sharing violation.
+
+        Args:
+            error: An `OSError`.
+
+        Returns:
+            True when its errno is in `PASSING` or its Windows error is a
+            sharing or lock violation (`SHARING`).
+        """
+        return (
+            getattr(error, "errno", None) in PASSING
+            or getattr(error, "winerror", None) in SHARING
+        )
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class Retries:
     """How often and how patiently an operation is retried.
@@ -93,7 +233,7 @@ class Retries:
             version 1.
     """
 
-    KEYS: ClassVar[records.Migration] = records.nest(
+    KEYS: ClassVar[records.Migration] = records.Nested(
         {"max_attempts": "attempts"},
         groups={
             "delays": {
@@ -145,7 +285,7 @@ class Retries:
         """
         return [self.delay(n) for n in range(1, self.attempts)]
 
-    def to_dict(self) -> dict[str, float | int]:
+    def encode(self) -> dict[str, float | int]:
         """Returns the JSON-ready form.
 
         Returns:
@@ -155,11 +295,11 @@ class Retries:
         return self.KEYS.upgrade(dataclasses.asdict(self))
 
     @classmethod
-    def read(cls, stored: Mapping[str, Any]) -> "Retries":
+    def decode(cls, stored: Mapping[str, Any]) -> "Retries":
         """Reads a stored policy in either layout.
 
         Args:
-            stored: A policy from `to_dict`, or one with the version-1 field
+            stored: A policy from `encode`, or one with the version-1 field
                 names.
 
         Returns:
@@ -188,77 +328,47 @@ class Retries:
         layout["max_attempts"] = layout.pop("attempts")
         return layout
 
+    def call(
+        self,
+        operation: Callable[[], T],
+        *,
+        judge: Callable[[Exception], bool] | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> T:
+        """Runs `operation`, retrying transient failures under this policy.
 
-def transient(error: BaseException) -> bool:
-    """Whether a failure may succeed if the same call is made again.
+        Args:
+            operation: Zero-argument callable.
+            judge: Whether an exception may be retried; anything else
+                propagates at once. By default `Transience.judge`.
+            sleep: Called with each wait in seconds between attempts, not
+                after the last one.
 
-    The default classification for `call` (ERR-6: before it,
-    only `TransientError`, which nothing raised, was retried).
+        Returns:
+            The operation's result.
 
-    Args:
-        error: The failure.
-
-    Returns:
-        True for `TransientError`, timeouts, dropped connections, an
-        `OSError` whose errno passes (`PASSING`) or that is a Windows sharing
-        violation, and an HTTP error with a retryable status; False for
-        anything else, including missing files and denied permissions.
-    """
-    if isinstance(error, (TransientError, TimeoutError, ConnectionError)):
-        return True
-    if isinstance(error, urllib.error.HTTPError):
-        return error.code in RETRYABLE_STATUS
-    if isinstance(error, urllib.error.URLError):
-        return isinstance(error.reason, (TimeoutError, ConnectionError))
-    if isinstance(error, OSError):
-        return (
-            error.errno in PASSING
-            or getattr(error, "winerror", None) in SHARING
-        )
-    return False
-
-
-def call(
-    operation: Callable[[], T],
-    policy: Retries,
-    *,
-    is_transient: Callable[[Exception], bool] | None = None,
-    sleep: Callable[[float], None] = time.sleep,
-) -> T:
-    """Runs `operation`, retrying transient failures under `policy`.
-
-    Args:
-        operation: Zero-argument callable.
-        policy: Attempts and backoff.
-        is_transient: Whether an exception may be retried; anything else
-            propagates at once. By default `transient`.
-        sleep: Called with each wait in seconds between attempts, not after
-            the last one.
-
-    Returns:
-        The operation's result.
-
-    Raises:
-        RetryError: If every attempt failed with a transient error.
-    """
-    last: Exception | None = None
-    judge = is_transient or transient
-    for attempt in range(1, policy.attempts + 1):
-        try:
-            return operation()
-        except Exception as error:
-            if not judge(error):
-                raise
-            last = error
-            LOGGER.warning(
-                "attempt %d of %d failed transiently: %r",
-                attempt,
-                policy.attempts,
-                error,
-            )
-            if attempt < policy.attempts:
-                sleep(policy.delay(attempt))
-    raise RetryError(
-        policy.attempts,
-        f"{policy.attempts} attempts failed; last: {last!r}",
-    ) from last
+        Raises:
+            RetryError: If every attempt failed with a transient error.
+        """
+        last: Exception | None = None
+        verdict = judge or Transience.judge
+        for attempt in range(1, self.attempts + 1):
+            try:
+                return operation()
+            except Exception as error:
+                if not verdict(error):
+                    raise
+                last = error
+                logger.warning(
+                    "attempt %d of %d failed transiently: %r",
+                    attempt,
+                    self.attempts,
+                    error,
+                )
+                if attempt < self.attempts:
+                    sleep(self.delay(attempt))
+        logger.error("all %d attempts failed", self.attempts)
+        raise RetryError(
+            self.attempts,
+            f"{self.attempts} attempts failed; last: {last!r}",
+        ) from last

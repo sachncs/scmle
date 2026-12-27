@@ -271,8 +271,8 @@ def test_a_killed_worker_is_restarted_on_the_next_request():
     model = estimators.TorchClassifier(**FAST).fit(features, labels)
     before = model.predict_proba(features)
 
-    worker.client().process.kill()
-    worker.client().process.wait()
+    worker.Client.shared().process.kill()
+    worker.Client.shared().process.wait()
 
     numpy.testing.assert_allclose(model.predict_proba(features), before)
 
@@ -354,7 +354,7 @@ def test_the_ensemble_architecture_averages_several_members():
         features, labels
     )
 
-    raw = worker.client().request(
+    raw = worker.Client.shared().request(
         "call",
         (
             model.engine,

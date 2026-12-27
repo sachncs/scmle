@@ -75,7 +75,9 @@ class Embedder(base.TransformerMixin, base.BaseEstimator):  # type: ignore[misc]
             A matrix with one embedding row per input string, in input order.
         """
         unique = list(dict.fromkeys(strings))
-        matrix, encoded = worker.client().request("embed", (self.model, unique))
+        matrix, encoded = worker.Client.shared().request(
+            "embed", (self.model, unique)
+        )
         self.encoded_ = int(encoded)
         position = {text: index for index, text in enumerate(unique)}
         return numpy.asarray(matrix)[[position[t] for t in strings]]

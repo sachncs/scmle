@@ -2,4 +2,4 @@
 
 from scmle.runtime import worker
 
-worker.main()
+worker.Worker.main()

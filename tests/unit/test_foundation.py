@@ -173,7 +173,7 @@ def test_the_proxy_trains_and_predicts_through_the_worker(monkeypatch):
     if importlib.util.find_spec("torch") is None:
         pytest.skip("torch is not installed")
     existing = os.environ.get("PYTHONPATH", "")
-    worker.client().shutdown()
+    worker.Client.shared().shutdown()
     monkeypatch.setenv(
         "PYTHONPATH", HERE + (os.pathsep + existing if existing else "")
     )
@@ -185,7 +185,7 @@ def test_the_proxy_trains_and_predicts_through_the_worker(monkeypatch):
         assert (model.predict(features) == labels).mean() > 0.9
         assert model.predict_proba(features).shape == (300, 2)
     finally:
-        worker.client().shutdown()
+        worker.Client.shared().shutdown()
 
 
 def real_tabpfn_ready():

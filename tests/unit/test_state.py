@@ -9,10 +9,10 @@ from scmle.runtime import state
 def test_happy_path_emits_event_per_transition():
     log = events.Log()
     machine = state.Tracker("r1", log, "abc")
-    for step in state.FORWARD_ORDER[1:]:
+    for step in state.ORDER[1:]:
         machine.transition(step, "ok")
     assert machine.state is state.Progress.COMPLETED
-    assert len(log.events) == len(state.FORWARD_ORDER)
+    assert len(log.events) == len(state.ORDER)
     assert all(e.run_id == "r1" and e.config_hash == "abc" for e in log.events)
 
 
@@ -34,11 +34,11 @@ def test_a_tracker_is_the_machine_over_the_lifecycle_table():
     machine = state.Tracker("r1", events.Log())
     assert isinstance(machine, state.Machine)
     assert machine.table is state.TABLE
-    assert state.chain(state.FORWARD_ORDER, state.ABORT_STATES) == state.TABLE
+    assert state.Machine.chain(state.ORDER, state.ABORTS) == state.TABLE
     assert state.TABLE[state.Progress.CREATED] == frozenset(
-        {state.Progress.VALIDATING, *state.ABORT_STATES}
+        {state.Progress.VALIDATING, *state.ABORTS}
     )
-    assert all(not state.TABLE[end] for end in state.TERMINAL_STATES)
+    assert all(not state.TABLE[end] for end in state.TERMINAL)
 
 
 def test_a_machine_moves_only_along_its_table():

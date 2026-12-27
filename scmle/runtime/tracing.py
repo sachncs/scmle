@@ -22,7 +22,7 @@ from typing import Any
 
 from scmle.runtime import logs
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 # Set (to any non-empty value) to trace, as `scmle --trace`.
 SWITCH = "SCMLE_TRACING"
 SERVICE = "scmle"
@@ -68,9 +68,9 @@ class Tracing:
             from opentelemetry.sdk import trace  # noqa: PLC0415 -- optional extra
             from opentelemetry.sdk.trace import export  # noqa: PLC0415 -- optional extra
         except ImportError:
-            # handled: reported by `degrade`; spans stay no-ops
-            logs.degrade(
-                LOGGER,
+            # handled: reported by `Degraded.warn`; spans stay no-ops
+            logs.Degraded.warn(
+                logger,
                 "tracing needs the optional 'tracing' extra (install "
                 "scmle[tracing]); spans are not exported",
             )
@@ -88,7 +88,7 @@ class Tracing:
         provider.add_span_processor(export.BatchSpanProcessor(exporter))
         self.provider = provider
         self.tracer = provider.get_tracer(SERVICE)
-        LOGGER.info("tracing enabled for service %s", name)
+        logger.info("tracing enabled for service %s", name)
         return True
 
     def disable(self) -> None:

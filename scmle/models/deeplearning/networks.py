@@ -105,7 +105,9 @@ class Network(models.Model):
             True if the adapter's dependencies are installed and the worker
             reports that CUDA is available, else False.
         """
-        return self.available() and bool(worker.client().request("probe", ()))
+        return self.available() and bool(
+            worker.Client.shared().request("probe", ())
+        )
 
     def build(
         self,
@@ -479,7 +481,9 @@ class Tabpfn(models.Model):
             True if the adapter's dependencies are installed and the worker
             reports that CUDA is available, else False.
         """
-        return self.available() and bool(worker.client().request("probe", ()))
+        return self.available() and bool(
+            worker.Client.shared().request("probe", ())
+        )
 
     def build(
         self,
