@@ -9,7 +9,9 @@ from scmle.runtime import budget
 
 def test_the_boosted_cost_scales_with_the_fits_per_model():
     single = budget.Shape(rows=1000, columns=10, classes=2).boosted()
-    assert budget.Shape(rows=1000, columns=10, classes=2).boosted(3) == pytest.approx(3 * single)
+    assert budget.Shape(rows=1000, columns=10, classes=2).boosted(
+        3
+    ) == pytest.approx(3 * single)
 
 
 def test_a_small_classification_table_fits_a_committee():

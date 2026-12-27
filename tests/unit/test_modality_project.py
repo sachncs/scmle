@@ -15,18 +15,18 @@ import pandas
 import pytest
 
 import scmle.api.project
-import scmle.models.registry
 from scmle.contracts import capabilities
 from scmle.contracts import errors
 from scmle.contracts import modalities
 from scmle.data.modalities import curation
 from scmle.data.modalities import document
+import scmle.models.registry
 from scmle.pipeline import kinds
 from scmle.pipeline.kinds import dossier
 from scmle.pipeline.kinds import package
 from scmle.pipeline.kinds import prepared
-import scmle.pipeline.kinds.preparers.document
 from scmle.pipeline.kinds import rows
+import scmle.pipeline.kinds.preparers.document
 from tests.golden import extras
 
 KEY = "test-signing-key"

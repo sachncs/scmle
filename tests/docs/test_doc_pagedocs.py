@@ -130,7 +130,8 @@ def keywords(found: dict[str, object], call: ast.Call) -> list[str]:
             return []
         target = getattr(target, part)
     if not callable(target) or not (
-        inspect.isclass(target) or inspect.isfunction(target)
+        inspect.isclass(target)
+        or inspect.isfunction(target)
         or inspect.ismethod(target)
     ):
         return []
@@ -193,9 +194,7 @@ def trainings(tree: ast.Module) -> list[int]:
 
 @pytest.mark.parametrize("page", PAGES)
 def test_names_resolve(page: str) -> None:
-    found = {
-        f"{page}:{s.line}": problems(s) for s in snippets(page)
-    }
+    found = {f"{page}:{s.line}": problems(s) for s in snippets(page)}
     assert {k: v for k, v in found.items() if v} == {}
 
 

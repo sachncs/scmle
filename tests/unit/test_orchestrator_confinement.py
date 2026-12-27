@@ -136,7 +136,8 @@ def test_the_stock_stages_are_left_unconfined(binary_frame):
     engine = build(binary_frame)
     stock = [type(s) for s in defaults.sequence()]
     assert [type(s) for s in engine.stages] == [
-        type(s) for s in orchestrator.Orchestrator(
+        type(s)
+        for s in orchestrator.Orchestrator(
             support.make_project(binary_frame, "y").spec, binary_frame
         ).stages
     ]

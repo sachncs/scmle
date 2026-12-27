@@ -40,9 +40,14 @@ def test_the_resamples_cost_the_diagnostic_model(tested, classes):
         + bootstrap.RESAMPLE_CLASS_ROW_SECONDS * tested * max(classes - 2, 0)
     )
     for columns in (10, 10000):
-        least = budget.Shape(rows=tested, columns=columns, classes=classes).bootstrap(200)
+        least = budget.Shape(
+            rows=tested, columns=columns, classes=classes
+        ).bootstrap(200)
         assert least == pytest.approx(
-            200 * resample + budget.Shape(rows=tested, columns=columns, classes=classes).predict(),
+            200 * resample
+            + budget.Shape(
+                rows=tested, columns=columns, classes=classes
+            ).predict(),
             rel=1e-12,
         )
 
@@ -52,8 +57,12 @@ def test_the_regression_resamples_cost_the_diagnostic_model():
         bootstrap.REGRESSION_RESAMPLE_SECONDS
         + bootstrap.REGRESSION_RESAMPLE_ROW_SECONDS * 500
     )
-    assert budget.Shape(rows=500, columns=40, classes=0).bootstrap(200) == pytest.approx(
-        200 * resample + budget.Shape(rows=500, columns=40, classes=0).predict(), rel=1e-12
+    assert budget.Shape(rows=500, columns=40, classes=0).bootstrap(
+        200
+    ) == pytest.approx(
+        200 * resample
+        + budget.Shape(rows=500, columns=40, classes=0).predict(),
+        rel=1e-12,
     )
 
 
@@ -62,7 +71,10 @@ def test_columns_reach_the_bootstrap_only_through_the_predictions():
     # extra columns of arcene's least bootstrap.
     narrow = budget.Shape(rows=20, columns=10, classes=2).bootstrap(200)
     wide = budget.Shape(rows=20, columns=10000, classes=2).bootstrap(200)
-    extra = budget.Shape(rows=20, columns=10000, classes=2).predict() - budget.Shape(rows=20, columns=10, classes=2).predict()
+    extra = (
+        budget.Shape(rows=20, columns=10000, classes=2).predict()
+        - budget.Shape(rows=20, columns=10, classes=2).predict()
+    )
     assert wide - narrow == pytest.approx(extra, rel=1e-12)
 
 
@@ -85,7 +97,11 @@ def test_the_predictions_cover_the_measured_ones(
     tested, columns, classes, seconds
 ):
     margin = budget.RESAMPLE_MARGIN
-    assert budget.Shape(rows=tested, columns=columns, classes=classes).predict() / margin >= seconds
+    assert (
+        budget.Shape(rows=tested, columns=columns, classes=classes).predict()
+        / margin
+        >= seconds
+    )
 
 
 @pytest.mark.parametrize(
@@ -102,7 +118,10 @@ def test_the_full_bootstrap_estimate_covers_the_measured_runs(
     name, rows, columns, classes, seconds
 ):
     tested = round(budget.TEST_SHARE * rows)
-    assert budget.Shape(rows=tested, columns=columns, classes=classes).bootstrap() >= seconds, name
+    assert (
+        budget.Shape(rows=tested, columns=columns, classes=classes).bootstrap()
+        >= seconds
+    ), name
 
 
 @pytest.mark.parametrize(
@@ -115,6 +134,8 @@ def test_the_floor_holds_the_least_bootstrap_and_other_diagnostics(
     tested = round(budget.TEST_SHARE * rows)
     least = budget.Shape(rows=rows, columns=columns, classes=classes).floor(30)
     assert least["diagnostics"] == pytest.approx(
-        budget.Shape(rows=tested, columns=columns, classes=classes).bootstrap(budget.RESAMPLES_MIN)
+        budget.Shape(rows=tested, columns=columns, classes=classes).bootstrap(
+            budget.RESAMPLES_MIN
+        )
         + budget.OTHER_DIAGNOSTIC_SECONDS
     )

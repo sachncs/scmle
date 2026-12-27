@@ -53,9 +53,7 @@ def test_a_raise_of_an_error_built_by_a_helper_is_a_gate(
         "        raise self.refuse('shut')\n",
         encoding="utf-8",
     )
-    assert registry.scan(package) == {
-        "scmle.planted:Door.open": "BlockedError"
-    }
+    assert registry.scan(package) == {"scmle.planted:Door.open": "BlockedError"}
 
 
 def test_a_helper_of_another_module_is_not_taken_for_a_gate(
@@ -106,9 +104,9 @@ def test_the_package_modules_fit_the_module_limit() -> None:
 
 
 def test_the_measurement_is_still_stored_beside_the_package() -> None:
-    assert pathlib.Path(faults.__file__).parent.with_suffix(
-        ".json"
-    ) == faults.PATH
+    assert (
+        pathlib.Path(faults.__file__).parent.with_suffix(".json") == faults.PATH
+    )
     assert faults.PATH.name == "faults.json"
 
 

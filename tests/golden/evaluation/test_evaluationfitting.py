@@ -59,7 +59,9 @@ class Rows:
 
     @staticmethod
     def accuracy(estimator, features, target):
-        return sklearn.metrics.accuracy_score(target, estimator.predict(features))
+        return sklearn.metrics.accuracy_score(
+            target, estimator.predict(features)
+        )
 
     @staticmethod
     def negerror(estimator, features, target):
@@ -198,7 +200,9 @@ class TestLearningCurve:
                 "reads": [
                     learning_curve.reads(scorer),
                     learning_curve.reads(Rows.accuracy),
-                    learning_curve.reads(sklearn.metrics.get_scorer("roc_auc_ovr")),
+                    learning_curve.reads(
+                        sklearn.metrics.get_scorer("roc_auc_ovr")
+                    ),
                 ],
             },
         )
@@ -242,7 +246,9 @@ class TestNested:
             (numpy.arange(0, 80), numpy.arange(80, 120)),
             (numpy.arange(40, 120), numpy.arange(0, 40)),
         ]
-        space = search.Space(parameters=(search.Real(name="C", low=0.01, high=10.0, log=True),))
+        space = search.Space(
+            parameters=(search.Real(name="C", low=0.01, high=10.0, log=True),)
+        )
 
         def build(overrides):
             return linear_model.LogisticRegression(**overrides)

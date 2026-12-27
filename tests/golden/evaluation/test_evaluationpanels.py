@@ -174,7 +174,9 @@ class TestLongitudinal:
         frame = Panels.longitudinal(subjects=12)
         estimand = Panels.wide()
         policy = longitudinal.Config()
-        prepared, dropped = scmle.evaluation.longitudinal.panel.prepare(frame, estimand, policy)
+        prepared, dropped = scmle.evaluation.longitudinal.panel.prepare(
+            frame, estimand, policy
+        )
         weights = numpy.array([1.0, 2.0, 0.5, 4.0])
         golden.check(
             "longitudinalhelpers",
@@ -182,15 +184,22 @@ class TestLongitudinal:
                 "prepared": prepared,
                 "dropped": dropped,
                 "monotone": [
-                    golden.attempt(scmle.evaluation.longitudinal.panel.monotone, pandas.Series([1, 2, 3])),
-                    golden.attempt(scmle.evaluation.longitudinal.panel.monotone, pandas.Series([1, 3, 2])),
+                    golden.attempt(
+                        scmle.evaluation.longitudinal.panel.monotone,
+                        pandas.Series([1, 2, 3]),
+                    ),
+                    golden.attempt(
+                        scmle.evaluation.longitudinal.panel.monotone,
+                        pandas.Series([1, 3, 2]),
+                    ),
                 ],
                 "kish": scmle.evaluation.longitudinal.weighting.kish(weights),
                 "periodize": [
                     scmle.evaluation.longitudinal.weighting.periodize(v)
                     for v in (1, 2.5, "a", numpy.int64(4))
                 ],
-                "imprint": "hash:" + scmle.evaluation.longitudinal.weighting.imprint(frame),
+                "imprint": "hash:"
+                + scmle.evaluation.longitudinal.weighting.imprint(frame),
             },
         )
 
@@ -241,7 +250,9 @@ class TestSequential:
         golden.check(
             "sequentialhelpers",
             {
-                "order": scmle.evaluation.sequential.panel.order(frame.iloc[::-1], "time"),
+                "order": scmle.evaluation.sequential.panel.order(
+                    frame.iloc[::-1], "time"
+                ),
                 "nonrepeating": [
                     scmle.evaluation.sequential.panel.nonrepeating([1, 2, 3]),
                     scmle.evaluation.sequential.panel.nonrepeating([1, 2, 1]),
@@ -252,8 +263,14 @@ class TestSequential:
                     numpy.array([[0.5], [-1.0]]),
                     numpy.array([0.2, 1.5]),
                 ),
-                "periodize": [scmle.evaluation.sequential.weighting.periodize(v) for v in (1, "b")],
-                "imprint": "hash:" + scmle.evaluation.sequential.weighting.imprint(frame),
-                "situate": golden.attempt(scmle.evaluation.sequential.panel.situate, frame, estimand),
+                "periodize": [
+                    scmle.evaluation.sequential.weighting.periodize(v)
+                    for v in (1, "b")
+                ],
+                "imprint": "hash:"
+                + scmle.evaluation.sequential.weighting.imprint(frame),
+                "situate": golden.attempt(
+                    scmle.evaluation.sequential.panel.situate, frame, estimand
+                ),
             },
         )

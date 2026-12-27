@@ -60,7 +60,9 @@ project = scmle.api.project.Project(
     data,
     "churn",
     decision=tasks.Threshold(  # tune the cutoff to your costs
-        objective="cost", alarm=1, miss=8  # a false alarm costs 1, a miss 8
+        objective="cost",
+        alarm=1,
+        miss=8,  # a false alarm costs 1, a miss 8
     ),
     selection=tasks.Selection(size=50, latency=20),  # MB, p95 ms
     leakage="block",  # opt-in stop; the default "warn" labels the score
@@ -265,9 +267,7 @@ from scmle.operations import lifecycle
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     data = pandas.read_parquet("customers.parquet")
-    result = scmle.api.project.Project(
-        data[:400], "churn", budget=60
-    ).run()
+    result = scmle.api.project.Project(data[:400], "churn", budget=60).run()
     fresh_labeled_rows = data[400:]  # outcomes that arrived later
 
     store = registry.Registry("registry")
@@ -432,9 +432,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     data = pandas.read_parquet("customers.parquet")
     features = data.drop(columns="churn")
-    result = scmle.api.project.Project(
-        data[:300], "churn", budget=120
-    ).run()
+    result = scmle.api.project.Project(data[:300], "churn", budget=120).run()
     result.save("artifacts/early", signing_key="tutorial-signing-key")
 
     # Deployment. Any model: a hardened service folder (Dockerfile pinned by
@@ -479,9 +477,7 @@ import scmle.api.project
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     data = pandas.read_parquet("customers.parquet").drop(columns="churn")
-    result = scmle.api.project.Project(
-        data, "monthly_spend", budget=120
-    ).run()
+    result = scmle.api.project.Project(data, "monthly_spend", budget=120).run()
     rows = data.drop(columns="monthly_spend").head(5)
     logging.info(result.bundle.predict_interval(rows, coverage=0.9))
     # Adaptive width:

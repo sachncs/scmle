@@ -305,19 +305,26 @@ class TestErasure:
 
 class TestEstimation:
     def test_declarations(self, golden, tmp_path):
-        enabled = estimation.declare(tests.unit.test_unit_estimation.estimand(), tests.unit.test_unit_estimation.policy())
+        enabled = estimation.declare(
+            tests.unit.test_unit_estimation.estimand(),
+            tests.unit.test_unit_estimation.policy(),
+        )
         path = tmp_path / "declaration.json"
         path.write_text(json.dumps(enabled))
         (tmp_path / "s").mkdir()
         (tmp_path / "d").mkdir()
         stored = tests.unit.test_unit_estimation.store(tmp_path / "s", enabled)
-        disabled = tests.unit.test_unit_estimation.store(tmp_path / "d", tests.unit.test_unit_estimation.disabled())
+        disabled = tests.unit.test_unit_estimation.store(
+            tmp_path / "d", tests.unit.test_unit_estimation.disabled()
+        )
         golden.check(
             "apiestimation",
             {
                 "none": estimation.declare(None, None),
                 "half": golden.outcome(
-                    estimation.declare, tests.unit.test_unit_estimation.estimand(), None
+                    estimation.declare,
+                    tests.unit.test_unit_estimation.estimand(),
+                    None,
                 ),
                 "enabled": enabled,
                 "fingerprint": estimation.fingerprint(enabled),
@@ -334,7 +341,8 @@ class TestEstimation:
                     json.loads(
                         json.dumps(
                             estimation.declare(
-                                tests.unit.test_unit_estimation.estimand(), tests.unit.test_unit_estimation.ate("aipw_ate")
+                                tests.unit.test_unit_estimation.estimand(),
+                                tests.unit.test_unit_estimation.ate("aipw_ate"),
                             )
                         )
                     )
@@ -512,7 +520,9 @@ class TestClustering:
 class TestCuration:
     def test_curator(self, golden, tmp_path):
         source = tests.unit.test_unit_curator.adapter()
-        made = curator.Curator(source, tests.unit.test_unit_curator.KEY, directory=tmp_path)
+        made = curator.Curator(
+            source, tests.unit.test_unit_curator.KEY, directory=tmp_path
+        )
         result = made.run()
         path = tmp_path / "once.json"
         curator.emplace(path, b"first")
@@ -525,11 +535,18 @@ class TestCuration:
                 "run": result,
                 "again": golden.outcome(made.run),
                 "verify": curator.verify(
-                    tmp_path / "modality_curation.json", tests.unit.test_unit_curator.KEY, result
+                    tmp_path / "modality_curation.json",
+                    tests.unit.test_unit_curator.KEY,
+                    result,
                 ),
                 "emplace": golden.outcome(curator.emplace, path, b"second"),
                 "conform": [
-                    curator.conform(tests.unit.test_unit_curator.passport(), "document", "h", 3),
+                    curator.conform(
+                        tests.unit.test_unit_curator.passport(),
+                        "document",
+                        "h",
+                        3,
+                    ),
                     golden.outcome(
                         curator.conform,
                         tests.unit.test_unit_curator.passport(modality="image"),
@@ -546,7 +563,11 @@ class TestCuration:
                     ),
                 ],
                 "refusals": [
-                    golden.outcome(curator.Curator, object(), tests.unit.test_unit_curator.KEY),
+                    golden.outcome(
+                        curator.Curator,
+                        object(),
+                        tests.unit.test_unit_curator.KEY,
+                    ),
                     golden.outcome(curator.Curator, source, ""),
                 ],
             },
@@ -583,7 +604,9 @@ class TestCuration:
                     scmle.api.non_tabular.conform,
                     tests.unit.test_non_tabular_project.text_adapter(),
                     tests.unit.test_non_tabular_project.metadata_video_adapter(),
-                    scmle.api.non_tabular.entitle(tests.unit.test_non_tabular_project.text_adapter()),
+                    scmle.api.non_tabular.entitle(
+                        tests.unit.test_non_tabular_project.text_adapter()
+                    ),
                 ),
                 "object": golden.outcome(
                     scmle.api.non_tabular.entitle, object()

@@ -30,7 +30,6 @@ import scmle.pipeline.kinds.preparers.image
 import scmle.pipeline.kinds.preparers.raster
 import scmle.pipeline.kinds.preparers.video
 
-
 BUDGET = 300
 """Engine seconds of a test run: preparation alone took 64 to 90 s on a
 shared, loaded machine, and the engine refuses a budget that leaves no trial

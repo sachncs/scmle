@@ -335,10 +335,14 @@ def test_a_journal_chain_recomputed_without_a_key_is_refused(tmp_path):
     record.start("cafe")
     record.witness()
     bypass.chain(run, lambda e: e["kind"] != "opened")
-    with pytest.raises(errors.BlockedError, match="rolled back below its counter"):
+    with pytest.raises(
+        errors.BlockedError, match="rolled back below its counter"
+    ):
         record.read()
     bypass.chain(run, extra=bypass.restart(run))
-    with pytest.raises(errors.BlockedError, match="rolled back below its counter"):
+    with pytest.raises(
+        errors.BlockedError, match="rolled back below its counter"
+    ):
         record.read()
 
 

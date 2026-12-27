@@ -177,7 +177,11 @@ def test_the_system_clock_reads_monotonic_and_utc_time():
 
 def test_the_random_streams_are_the_keyed_streams():
     drawn = services.Random().generator(7, "conformal.entity", 2).random(4)
-    expected = randomness.Stream(seed=7, component="conformal.entity", index=2).spawn().random(4)
+    expected = (
+        randomness.Stream(seed=7, component="conformal.entity", index=2)
+        .spawn()
+        .random(4)
+    )
     assert drawn.tolist() == expected.tolist()
 
 

@@ -235,7 +235,12 @@ def test_certify_missingness_counts_one_replicate_per_seed(demo):
         assert (record.planted, record.clean) == (4, 4)
         assert record.detected == 4
         assert record.alarms == 0
-        assert record.seeds == randomness.Stream(seed=4, component="certify.f5-missingness", index=0).path()
+        assert (
+            record.seeds
+            == randomness.Stream(
+                seed=4, component="certify.f5-missingness", index=0
+            ).path()
+        )
     assert (
         certificate.digests["code"] == registry.SPECS["f5-missingness"].digest()
     )

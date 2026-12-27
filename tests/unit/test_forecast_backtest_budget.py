@@ -5,7 +5,6 @@ import math
 
 import numpy
 import pandas
-import pytest
 
 from scmle.contracts import tasks
 from scmle.evaluation import forecasting

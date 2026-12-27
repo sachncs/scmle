@@ -12,9 +12,9 @@ import shutil
 
 import pytest
 
+import scmle.certificates
 from scmle.governance import deployment_ledger
 from scmle.governance.loop import warrant
-import scmle.certificates
 import tests.simulation.world
 
 

@@ -12,8 +12,8 @@ from scmle.assurance.admissibility.screen import fitting
 from scmle.assurance.admissibility.screen import hypotheses
 from scmle.assurance.admissibility.screen import ordering
 from scmle.assurance.admissibility.screen import pairing
-from scmle.assurance.admissibility.screen import spelling
 from scmle.assurance.admissibility.screen import records
+from scmle.assurance.admissibility.screen import spelling
 
 
 def sorted_runs(values, orders):
@@ -144,10 +144,16 @@ def columns(rng, rows):
         pandas.Series(rng.integers(0, 3, size=rows)),
         pandas.Series(rng.integers(0, 3, size=rows)).astype("Int64"),
         pandas.Series(rng.choice(["a", "b", "1", None], size=rows)),
-        pandas.Series(rng.choice([1, 1.0, True, "1", 2], size=rows), dtype=object),
+        pandas.Series(
+            rng.choice([1, 1.0, True, "1", 2], size=rows), dtype=object
+        ),
         pandas.Series(rng.random(rows) < 0.5),
-        pandas.Series(rng.choice(["x", "y", "2"], size=rows)).astype("category"),
-        pandas.Series(pandas.to_datetime(rng.integers(0, 3, size=rows), unit="D")),
+        pandas.Series(rng.choice(["x", "y", "2"], size=rows)).astype(
+            "category"
+        ),
+        pandas.Series(
+            pandas.to_datetime(rng.integers(0, 3, size=rows), unit="D")
+        ),
         pandas.Series(numpy.where(rng.random(rows) < 0.5, -0.0, 1.0)),
     ]
 
@@ -174,7 +180,9 @@ def test_numeric_indicators_equal_those_built_through_text(seed):
     rng = numpy.random.default_rng(seed)
     values = rng.choice([0.0, 1.0, 2.5, 10.0, 100.0, 3.0], size=80)
     values[rng.random(80) < 0.3 * (seed % 2)] = numpy.nan
-    assert numpy.array_equal(fitting.basis(pandas.Series(values)), written(values))
+    assert numpy.array_equal(
+        fitting.basis(pandas.Series(values)), written(values)
+    )
 
 
 def test_a_negative_zero_keeps_its_own_indicator():
@@ -234,7 +242,12 @@ def problem(labels, rows, folds=5, seed=0):
 
 def pairings(rng, column, labels, count):
     """Random and adversarial pairings: a class put on a column's rarest rows."""
-    order = numpy.argsort(pandas.Series(column).map(pandas.Series(column).value_counts()).to_numpy(), kind="stable")
+    order = numpy.argsort(
+        pandas.Series(column)
+        .map(pandas.Series(column).value_counts())
+        .to_numpy(),
+        kind="stable",
+    )
     found = [rng.permutation(labels) for ignored in range(count)]
     for target in numpy.unique(labels):
         moved = numpy.empty_like(labels)
@@ -253,7 +266,11 @@ def test_the_peak_bounds_the_tie_bound_under_every_pairing(seed):
     classes = int(rng.integers(2, 8))
     labels = rng.integers(0, classes, size=rows)
     labels[:classes] = numpy.arange(classes)
-    sparse = numpy.where(rng.random(rows) < rng.uniform(0.01, 0.4), rng.integers(1, 5, size=rows), 0)
+    sparse = numpy.where(
+        rng.random(rows) < rng.uniform(0.01, 0.4),
+        rng.integers(1, 5, size=rows),
+        0,
+    )
     for column in (sparse, rng.integers(0, 3, size=rows)):
         series = pandas.Series(column)
         for paired in pairings(rng, column, labels, 30):
@@ -269,7 +286,9 @@ def test_the_peak_is_the_same_for_every_pairing():
     column = pandas.Series(numpy.where(rng.random(300) < 0.05, 1, 0))
     tops = {
         pairing.peak(column, encoded, pairing.survey(encoded))
-        for encoded in (problem(rng.permutation(labels), 300) for ignored in range(20))
+        for encoded in (
+            problem(rng.permutation(labels), 300) for ignored in range(20)
+        )
     }
     assert len(tops) == 1
 
@@ -287,13 +306,17 @@ def test_sparse_flags_leave_the_family_and_a_planted_copy_stays():
             for k in range(120)
         }
     )
-    frame["copy"] = numpy.where(rng.random(rows) < 0.97, target, ~target).astype("int64")
+    frame["copy"] = numpy.where(
+        rng.random(rows) < 0.97, target, ~target
+    ).astype("int64")
     frame["y"] = target.astype("int64")
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=3)
     report = screen.screen(frame, "y", "classification", cfg)
     assert report.family < 30
     assert any(f.suspect and f.feature == "copy" for f in report.findings)
-    assert not any(f.feature.startswith("flag") and f.suspect for f in report.findings)
+    assert not any(
+        f.feature.startswith("flag") and f.suspect for f in report.findings
+    )
     left = [n for n in report.notes if "under any pairing" in n]
     assert len(left) == 1 and int(left[0].split()[0]) > 90
 
@@ -333,7 +356,9 @@ def openml(identifier, target):
 def test_a_wide_table_is_predicted_inside_its_share(identifier, target, budget):
     frame, names = openml(identifier, target)
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=0)
-    before = screen.foresee(frame, target, "classification", cfg, names, None, None)
+    before = screen.foresee(
+        frame, target, "classification", cfg, names, None, None
+    )
     assert before <= screen.share(budget)
 
 
@@ -367,7 +392,9 @@ def test_the_shape_floor_holds_on_a_table_whose_columns_leave_the_family():
     # WAY_SECONDS (3.61 s) is above the 2.72 s predicted.
     frame, names = openml(40978, "class")
     cfg = dataclasses.replace(leakage.CERTIFIED, seed=0)
-    found = screen.foresee(frame, "class", "classification", cfg, names, None, None)
+    found = screen.foresee(
+        frame, "class", "classification", cfg, names, None, None
+    )
     assert screen.undercut(len(names)) <= found
     assert found < screen.SCAN_SECONDS + len(names) * (
         screen.COLUMN_SECONDS + screen.WAY_SECONDS

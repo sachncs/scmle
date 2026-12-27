@@ -69,7 +69,10 @@ class Stub:
 
 @pytest.mark.parametrize(
     "estimator",
-    [RandomForestClassifier(50, random_state=0), HistGradientBoostingClassifier()],
+    [
+        RandomForestClassifier(50, random_state=0),
+        HistGradientBoostingClassifier(),
+    ],
 )
 def test_a_piecewise_constant_model_does_not_pass_vacuously(estimator):
     """Samples whose attributions are all zero are reported and fail."""
@@ -106,4 +109,6 @@ def test_independent_references_need_informative_attributions():
     assert found["stability"]["uninformative"] == 4
 
     with pytest.raises(errors.InputError, match="informative"):
-        explanation.explain(Stub(Constant(), Witness()), table[:4], independent=True)
+        explanation.explain(
+            Stub(Constant(), Witness()), table[:4], independent=True
+        )

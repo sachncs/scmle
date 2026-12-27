@@ -147,9 +147,7 @@ class Pairwise(diagnostics.Diagnostic):
         left, right = pair
         left_only = sample.assign(**{right: medians[right]})
         right_only = sample.assign(**{left: medians[left]})
-        neither = sample.assign(
-            **{left: medians[left], right: medians[right]}
-        )
+        neither = sample.assign(**{left: medians[left], right: medians[right]})
         return numpy.asarray(
             self.score(inputs, sample)
             - self.score(inputs, left_only)

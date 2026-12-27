@@ -132,9 +132,7 @@ def test_an_altered_signed_entry_is_refused(tmp_path, monkeypatch):
     assert reason is not None and "altered" in reason
 
 
-def test_an_unsigned_entry_is_refused_when_a_key_is_set(
-    tmp_path, monkeypatch
-):
+def test_an_unsigned_entry_is_refused_when_a_key_is_set(tmp_path, monkeypatch):
     assert usage.Register(tmp_path / "a", DIGEST, "one").record() is None
     monkeypatch.setenv(signing.SIGNING_KEY_ENV, "secret")
     reason = usage.Register(tmp_path / "a", DIGEST, "one").record()
