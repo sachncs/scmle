@@ -15,7 +15,7 @@ from sklearn import ensemble
 from scmle.contracts import models
 from scmle.contracts import search
 from scmle.contracts import tasks
-from scmle.models.sklearn import classical
+from scmle.models.sklearn import adapters
 
 BAG_PARAMS = ("n_estimators", "max_samples", "max_features", "bootstrap")
 DEFAULT_MEMBERS = 25
@@ -93,21 +93,21 @@ class Bagger(Bagging):
     """Bagged deep decision trees."""
 
     name = "bagged_decision_tree"
-    base = classical.DECISION_TREE
+    base = adapters.DECISION_TREE
 
 
 class Neighbours(Bagging):
     """Bagged nearest neighbours."""
 
     name = "bagged_knn"
-    base = classical.KNN
+    base = adapters.KNN
 
 
 class Logit(Bagging):
     """Bagged logistic regression."""
 
     name = "bagged_logistic_regression"
-    base = classical.LOGISTIC_REGRESSION
+    base = adapters.LOGISTIC_REGRESSION
 
 
 BAGGING_ADAPTERS: tuple[type[models.Model], ...] = (

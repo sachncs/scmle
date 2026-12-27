@@ -12,6 +12,7 @@ import pytest
 from sklearn import metrics
 
 from scmle.contracts import tasks
+from scmle.models.sklearn import adapters
 from scmle.models.sklearn import classical
 
 
@@ -28,7 +29,7 @@ def noisy(rows: int, seed: int = 0) -> tuple[pandas.DataFrame, numpy.ndarray]:
 
 def test_a_small_table_fits_a_committee_with_distinct_stopping_seeds():
     frame, labels = noisy(600)
-    model = classical.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 7)
+    model = adapters.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 7)
 
     model.fit(frame, labels)
 
@@ -40,7 +41,7 @@ def test_a_small_table_fits_a_committee_with_distinct_stopping_seeds():
 
 def test_the_committee_predicts_the_mean_of_its_members():
     frame, labels = noisy(600)
-    model = classical.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 7)
+    model = adapters.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 7)
     model.fit(frame, labels)
 
     singles = [m.predict_proba(frame) for m in model.members_]
@@ -57,7 +58,7 @@ def test_averaging_never_raises_the_log_loss_of_its_members():
     # Log loss is convex in the probabilities (Jensen's inequality).
     frame, labels = noisy(800, seed=1)
     test, truth = noisy(800, seed=2)
-    model = classical.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 3)
+    model = adapters.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 3)
     model.fit(frame, labels)
 
     members = [
@@ -74,7 +75,7 @@ def test_averaging_never_raises_the_log_loss_of_its_members():
 
 def test_a_large_table_fits_one_model():
     frame, labels = noisy(classical.COMMITTEE_ROWS + 1)
-    model = classical.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 0)
+    model = adapters.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 0)
 
     model.fit(frame, labels)
 
@@ -84,7 +85,7 @@ def test_a_large_table_fits_one_model():
 def test_a_fit_without_a_stopping_split_fits_one_model():
     # Without held-out stopping rows the seed changes nothing.
     frame, labels = noisy(600)
-    model = classical.HIST_GRADIENT_BOOSTING.build(
+    model = adapters.HIST_GRADIENT_BOOSTING.build(
         tasks.Task.BINARY, 0, {"early_stopping": False}
     )
 
@@ -95,7 +96,7 @@ def test_a_fit_without_a_stopping_split_fits_one_model():
 
 def test_a_bundle_pickled_before_committees_still_predicts():
     frame, labels = noisy(300)
-    model = classical.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 0)
+    model = adapters.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 0)
     model.fit(frame, labels)
     del model.members_
 
@@ -105,7 +106,7 @@ def test_a_bundle_pickled_before_committees_still_predicts():
 @pytest.mark.parametrize("seed", [None, 2**32 - 1])
 def test_member_seeds_stay_valid(seed):
     frame, labels = noisy(300)
-    model = classical.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 0)
+    model = adapters.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 0)
     model.set_params(random_state=seed)
 
     model.fit(frame, labels)
@@ -118,7 +119,7 @@ def test_the_stock_roc_auc_scorer_scores_the_committee():
     # decision_function, so it must rank rows as the committee does.
     frame, labels = noisy(600)
     test, truth = noisy(600, seed=5)
-    model = classical.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 7)
+    model = adapters.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 7)
     model.fit(frame, labels)
 
     shipped = metrics.roc_auc_score(truth, model.predict_proba(test)[:, 1])
@@ -135,7 +136,7 @@ def test_the_stock_roc_auc_scorer_scores_the_committee():
 
 def test_the_raw_score_is_the_log_odds_of_the_committee():
     frame, labels = noisy(600)
-    model = classical.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 7)
+    model = adapters.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 7)
     model.fit(frame, labels)
 
     probabilities = model.predict_proba(frame)
@@ -146,11 +147,13 @@ def test_the_raw_score_is_the_log_odds_of_the_committee():
 
 def test_the_multiclass_raw_score_softmaxes_to_the_committee():
     generator = numpy.random.default_rng(4)
-    frame = pandas.DataFrame(generator.normal(size=(600, 4)), columns=list("abcd"))
+    frame = pandas.DataFrame(
+        generator.normal(size=(600, 4)), columns=list("abcd")
+    )
     labels = numpy.digitize(
         frame["a"] + generator.normal(scale=1.5, size=600), [-0.5, 0.5]
     )
-    model = classical.HIST_GRADIENT_BOOSTING.build(tasks.Task.MULTICLASS, 2)
+    model = adapters.HIST_GRADIENT_BOOSTING.build(tasks.Task.MULTICLASS, 2)
     model.fit(frame, labels)
     assert model.members_
 
@@ -164,7 +167,7 @@ def test_the_multiclass_raw_score_softmaxes_to_the_committee():
 
 def test_a_single_fit_keeps_the_stock_raw_score():
     frame, labels = noisy(12_000)
-    model = classical.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 7)
+    model = adapters.HIST_GRADIENT_BOOSTING.build(tasks.Task.BINARY, 7)
     model.fit(frame, labels)
 
     assert not model.members_

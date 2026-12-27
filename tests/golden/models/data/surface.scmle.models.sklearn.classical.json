@@ -11,9 +11,6 @@
   "kind": "constant",
   "value": 2
  },
- "BUILTIN_ADAPTERS": {
-  "kind": "tuple"
- },
  "Boosted": {
   "bases": [
    "sklearn.ensemble._hist_gradient_boosting.gradient_boosting.HistGradientBoostingClassifier"
@@ -93,9 +90,6 @@
   "kind": "constant",
   "value": 6.0
  },
- "DECISION_TREE": {
-  "kind": "Learner"
- },
  "Dummy": {
   "bases": [
    "scmle.contracts.models.Model"
@@ -120,18 +114,9 @@
   },
   "signature": "()"
  },
- "ELASTIC_NET": {
-  "kind": "Learner"
- },
- "EXTRA_TREES": {
-  "kind": "Learner"
- },
  "FLOOR": {
   "kind": "constant",
   "value": 2.22507385851e-308
- },
- "HIST_GRADIENT_BOOSTING": {
-  "kind": "Histogram"
  },
  "HOLDOUT": {
   "kind": "constant",
@@ -149,12 +134,6 @@
    }
   },
   "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, fixed: collections.abc.Mapping[str, Any] | None = None, search_space: scmle.contracts.search.Space | None = None, monotonic_param: str | None = None) -> None"
- },
- "KNN": {
-  "kind": "Learner"
- },
- "LOGISTIC_REGRESSION": {
-  "kind": "Learner"
  },
  "Learner": {
   "bases": [
@@ -184,9 +163,6 @@
   "kind": "constant",
   "value": 4
  },
- "NEURAL_NETWORK": {
-  "kind": "Learner"
- },
  "NO_PARAMS": {
   "kind": "mappingproxy"
  },
@@ -194,17 +170,11 @@
   "kind": "constant",
   "value": 20
  },
- "RANDOM_FOREST": {
-  "kind": "Learner"
- },
  "REGRESSION_ONLY": {
   "kind": "frozenset",
   "value": [
    "regression"
   ]
- },
- "RIDGE": {
-  "kind": "Learner"
  },
  "ROUNDS": {
   "kind": "constant",
@@ -213,12 +183,6 @@
  "SEEDS": {
   "kind": "constant",
   "value": 4294967296
- },
- "SGD_LOGISTIC": {
-  "kind": "Learner"
- },
- "SGD_REGRESSION": {
-  "kind": "Learner"
  },
  "SHRINKAGE": {
   "kind": "constant",
@@ -230,9 +194,6 @@
  "STRATIFIED": {
   "kind": "constant",
   "value": 2
- },
- "SUPPORT_VECTOR": {
-  "kind": "Svm"
  },
  "Svm": {
   "bases": [
@@ -246,9 +207,6 @@
    }
   },
   "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, fixed: collections.abc.Mapping[str, Any] | None = None, search_space: scmle.contracts.search.Space | None = None, monotonic_param: str | None = None) -> None"
- },
- "TREE_ENSEMBLE_SPACE": {
-  "kind": "Space"
  },
  "convene": {
   "kind": "function",
