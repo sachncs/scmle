@@ -65,8 +65,10 @@ def survey(problem: Problem) -> Orbit:
     """
     sizes = numpy.array([len(split[1]) for split in problem.splits], "int64")
     if problem.task == "regression":
-        return Orbit(numpy.zeros(0), 0.0, sizes, False)
-    totals = numpy.bincount(problem.y.astype("int64"), minlength=problem.classes)
+        return Orbit(numpy.zeros(0), 0.0, sizes, joint=False)
+    totals = numpy.bincount(
+        problem.y.astype("int64"), minlength=problem.classes
+    )
     joint = problem.classes > BINARY_CLASSES
     scored = totals if joint else totals[1:2]
     folds = len(sizes)

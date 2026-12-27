@@ -8,7 +8,6 @@ from collections.abc import Hashable
 from collections.abc import Sequence
 import dataclasses
 import math
-from typing import Any
 
 import numpy
 import pandas

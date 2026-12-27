@@ -18,9 +18,9 @@ from scmle.assurance.admissibility.screen.fitting import margin
 from scmle.assurance.admissibility.screen.fitting import Problem
 from scmle.assurance.admissibility.screen.hypotheses import caps
 from scmle.assurance.admissibility.screen.hypotheses import floor
+from scmle.assurance.admissibility.screen.hypotheses import members
 from scmle.assurance.admissibility.screen.hypotheses import Pending
 from scmle.assurance.admissibility.screen.hypotheses import reading
-from scmle.assurance.admissibility.screen.hypotheses import members
 from scmle.assurance.admissibility.screen.hypotheses import rival
 from scmle.assurance.admissibility.screen.settings import allowance
 from scmle.assurance.admissibility.screen.settings import BINARY_CLASSES

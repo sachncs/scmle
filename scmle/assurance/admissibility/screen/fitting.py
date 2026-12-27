@@ -148,12 +148,14 @@ def spelled(series: pandas.Series) -> numpy.ndarray | None:
         if absent.any():
             words.append("<missing>")
         return indicators(words, where)
-    if series.dtype != object and not isinstance(series.dtype, pandas.StringDtype):
+    if series.dtype != object and not isinstance(
+        series.dtype, pandas.StringDtype
+    ):
         return None
     codes, uniques = pandas.factorize(series, use_na_sentinel=False)
-    if len(uniques) > leakage.MAX_LEVELS:
-        return None
-    if not all(isinstance(value, str) for value in uniques):
+    if len(uniques) > leakage.MAX_LEVELS or not all(
+        isinstance(value, str) for value in uniques
+    ):
         return None
     return indicators(list(uniques), codes)
 
