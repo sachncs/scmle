@@ -4,7 +4,11 @@ A strategy decides *whether it applies* (with a reason when it does not) and
 *how to build* the complete candidate pipeline. The search evaluates each
 applicable strategy as its own independent, comparable candidate on the
 original validation distribution, so a technique is adopted only on evidence.
+Every concrete strategy registers itself on `Strategy`; `Strategy.lookup`
+finds one by the name a trial records.
 """
+
+import logging
 
 from scmle.preparation.strategies.features import Construction
 from scmle.preparation.strategies.features import Encoding
@@ -40,25 +44,18 @@ from scmle.preparation.strategies.rebalancing import Resampling
 from scmle.preparation.strategies.rebalancing import Smote
 from scmle.preparation.strategies.rebalancing import Undersampling
 from scmle.preparation.strategies.rebalancing import Weighting
-from scmle.preparation.strategies.registry import DEFAULT_NAMES
-from scmle.preparation.strategies.registry import EXPERIMENTAL
-from scmle.preparation.strategies.registry import lookup
-from scmle.preparation.strategies.registry import OPT_IN
-from scmle.preparation.strategies.registry import STRATEGIES
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "CALIBRATION_FOLDS",
-    "DEFAULT_NAMES",
-    "EXPERIMENTAL",
     "MAX_INTERACTION_FEATURES",
     "MAX_ITERATIVE_FEATURES",
     "MIN_IMBALANCE_RATIO",
     "MIN_INTERACTION_FEATURES",
     "MIN_MISSING_RATE",
     "MIN_SELECTION_FEATURES",
-    "OPT_IN",
     "SKEW_THRESHOLD",
-    "STRATEGIES",
     "TARGET_SKEW_THRESHOLD",
     "Adasyn",
     "Borderline",
@@ -85,5 +82,4 @@ __all__ = [
     "Transformation",
     "Undersampling",
     "Weighting",
-    "lookup",
 ]

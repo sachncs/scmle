@@ -69,7 +69,7 @@ def plan(**kwargs):
 
 def test_calibration_strategy_uses_the_structured_splitter():
     registry = scmle.models.registry.Catalog.stock()
-    strategy = strategies.lookup("calibrated")
+    strategy = strategies.Strategy.lookup("calibrated")
     candidate = strategy.build(
         plan(group="unit"),
         registry.get("random_forest"),

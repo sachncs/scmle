@@ -18,7 +18,6 @@ from scmle.preparation import resampling
 from scmle.preparation.strategies import features
 from scmle.preparation.strategies import interface
 from scmle.preparation.strategies import rebalancing
-from scmle.preparation.strategies import registry
 
 CATALOG = scmle.models.registry.Catalog.stock()
 
@@ -46,7 +45,7 @@ def why(strategy, profile, model, task=tasks.Task.BINARY):
 
 
 def test_the_registry_lists_every_strategy():
-    assert sorted(registry.STRATEGIES) == sorted(
+    assert sorted(interface.Strategy.registry) == sorted(
         [
             experiments.DEFAULT_STRATEGY,
             "class_weight",
@@ -69,14 +68,17 @@ def test_the_registry_lists_every_strategy():
             "rare_target_weighting",
         ]
     )
-    assert experiments.DEFAULT_STRATEGY not in registry.EXPERIMENTAL
-    assert len(registry.EXPERIMENTAL) == 18
-    assert frozenset({"jitter_augment", "copula_augment"}) == registry.OPT_IN
-    assert "jitter_augment" not in registry.DEFAULT_NAMES
-    assert len(registry.DEFAULT_NAMES) == 16
-    assert isinstance(registry.lookup("smote"), rebalancing.Classic)
+    strategy = interface.Strategy
+    assert experiments.DEFAULT_STRATEGY not in strategy.experimental()
+    assert len(strategy.experimental()) == 18
+    assert frozenset({"jitter_augment", "copula_augment"}) == (
+        strategy.optionals()
+    )
+    assert "jitter_augment" not in strategy.defaults()
+    assert len(strategy.defaults()) == 16
+    assert isinstance(strategy.lookup("smote"), rebalancing.Classic)
     with pytest.raises(errors.ConfigError, match="unknown strategy 'nope'"):
-        registry.lookup("nope")
+        strategy.lookup("nope")
 
 
 def test_the_thresholds_have_their_documented_values():
@@ -98,8 +100,8 @@ def test_the_default_strategy_always_applies():
 
 
 def test_every_other_strategy_refuses_the_baseline():
-    for name in registry.EXPERIMENTAL:
-        assert why(registry.lookup(name), portrait(), "dummy") == (
+    for name in interface.Strategy.experimental():
+        assert why(interface.Strategy.lookup(name), portrait(), "dummy") == (
             "the baseline model is never transformed"
         )
 
@@ -326,7 +328,7 @@ def real_plan():
 
 def test_builds_wrap_the_pipeline_as_each_strategy_requires(real_plan):
     def build(name, model="logistic_regression", task=tasks.Task.BINARY):
-        return registry.lookup(name).build(
+        return interface.Strategy.lookup(name).build(
             real_plan, CATALOG.get(model), task, 0
         )
 

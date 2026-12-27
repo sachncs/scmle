@@ -25,7 +25,7 @@ from scmle.preparation import synthesis
 from scmle.preparation import uplift
 from scmle.preparation import weighting
 from scmle.preparation import wrappers
-from scmle.preparation.strategies import registry
+from scmle.preparation.strategies import interface
 from tests.golden import extras
 
 CATALOG = scmle.models.registry.Catalog.stock()
@@ -589,8 +589,8 @@ class TestStrategies:
         """The strategies of the module that reads the 'sampling' extra."""
         return [
             name
-            for name in sorted(registry.STRATEGIES)
-            if type(registry.lookup(name)).__module__
+            for name in sorted(interface.Strategy.registry)
+            if type(interface.Strategy.lookup(name)).__module__
             == "scmle.preparation.strategies.rebalancing"
         ]
 
@@ -614,7 +614,7 @@ class TestStrategies:
         }
         found = {}
         for strategy in names:
-            item = registry.lookup(strategy)
+            item = interface.Strategy.lookup(strategy)
             found[strategy] = {
                 "class": type(item),
                 "why": {
@@ -642,7 +642,7 @@ class TestStrategies:
         frame, target = Table.mixed()
         found = {}
         for strategy in names:
-            item = registry.lookup(strategy)
+            item = interface.Strategy.lookup(strategy)
             task, model, values = tasks.Task.BINARY, "knn", target
             if strategy in ("target_transform", "rare_target_weighting"):
                 task, model, values = tasks.Task.REGRESSION, "ridge", frame.b
@@ -661,12 +661,12 @@ class TestStrategies:
     def test_applicability(self, golden, monkeypatch):
         extras.Extras.hide(monkeypatch)
         found = {
-            "names": sorted(registry.STRATEGIES),
-            "experimental": sorted(registry.EXPERIMENTAL),
-            "optin": sorted(registry.OPT_IN),
-            "defaults": sorted(registry.DEFAULT_NAMES),
-            "unknown": golden.outcome(registry.lookup, "nope"),
-            **self.applicable(golden, sorted(registry.STRATEGIES)),
+            "names": sorted(interface.Strategy.registry),
+            "experimental": sorted(interface.Strategy.experimental()),
+            "optin": sorted(interface.Strategy.optionals()),
+            "defaults": sorted(interface.Strategy.defaults()),
+            "unknown": golden.outcome(interface.Strategy.lookup, "nope"),
+            **self.applicable(golden, sorted(interface.Strategy.registry)),
         }
         golden.check("preparationapplicability", found)
 
@@ -674,7 +674,7 @@ class TestStrategies:
         extras.Extras.hide(monkeypatch)
         golden.check(
             "preparationbuilds",
-            self.built(golden, sorted(registry.STRATEGIES)),
+            self.built(golden, sorted(interface.Strategy.registry)),
         )
 
     def test_sampling(self, golden, monkeypatch):

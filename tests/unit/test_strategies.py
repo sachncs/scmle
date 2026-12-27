@@ -49,7 +49,7 @@ def balanced():
 
 
 def reason(name, profile, model, task=tasks.Task.BINARY):
-    return strategies.lookup(name).applicability(
+    return strategies.Strategy.lookup(name).applicability(
         profile, task, REGISTRY.get(model)
     )
 
@@ -85,14 +85,14 @@ def test_class_weight_requires_estimator_support(skewed_imbalanced):
 
     profile = profile_of(skewed_imbalanced)
     assert reason("class_weight", profile, "random_forest") is None
-    strategy = strategies.lookup("class_weight")
+    strategy = strategies.Strategy.lookup("class_weight")
     found = strategy.applicability(profile, tasks.Task.BINARY, NoWeights())
     assert found == "no_weights has no class_weight parameter"
 
 
 def test_baseline_is_never_transformed(skewed_imbalanced):
     profile = profile_of(skewed_imbalanced)
-    for name in strategies.EXPERIMENTAL:
+    for name in strategies.Strategy.experimental():
         assert "baseline" in reason(name, profile, "dummy")
     assert reason("default", profile, "dummy") is None
 
@@ -132,13 +132,13 @@ def test_builds_produce_fittable_candidates(skewed_imbalanced):
     features = skewed_imbalanced.drop(columns="y")
     target = skewed_imbalanced["y"]
     has_sampling = importlib.util.find_spec("imblearn") is not None
-    for name in strategies.STRATEGIES:
+    for name in strategies.Strategy.registry:
         if name in {"smote", "borderline_smote", "adasyn"} and not has_sampling:
             continue
         if name in {"rare_target_weighting", "target_transform"}:
             continue  # regression only; covered by their own tests
         adapter = REGISTRY.get("logistic_regression")
-        candidate = strategies.lookup(name).build(
+        candidate = strategies.Strategy.lookup(name).build(
             plan, adapter, tasks.Task.BINARY, 0
         )
         candidate.fit(features, target)
@@ -147,7 +147,7 @@ def test_builds_produce_fittable_candidates(skewed_imbalanced):
 
 def test_resampling_strategy_wraps_the_pipeline(skewed_imbalanced):
     plan = profile_of(skewed_imbalanced).plan
-    candidate = strategies.lookup("random_undersample").build(
+    candidate = strategies.Strategy.lookup("random_undersample").build(
         plan, REGISTRY.get("random_forest"), tasks.Task.BINARY, 3
     )
     assert isinstance(candidate, resampling.Resampled)
@@ -156,7 +156,7 @@ def test_resampling_strategy_wraps_the_pipeline(skewed_imbalanced):
 
 def test_class_weight_is_injected_over_other_params(skewed_imbalanced):
     plan = profile_of(skewed_imbalanced).plan
-    candidate = strategies.lookup("class_weight").build(
+    candidate = strategies.Strategy.lookup("class_weight").build(
         plan,
         REGISTRY.get("logistic_regression"),
         tasks.Task.BINARY,
@@ -168,29 +168,29 @@ def test_class_weight_is_injected_over_other_params(skewed_imbalanced):
 
 
 def test_registry_and_unknown_strategy():
-    assert strategies.EXPERIMENTAL == (
-        "class_weight",
-        "random_oversample",
-        "random_undersample",
-        "smote",
-        "borderline_smote",
-        "adasyn",
-        "jitter_augment",
-        "copula_augment",
-        "calibrated",
+    assert strategies.Strategy.experimental() == (
         "log_skewed",
+        "rare_target_weighting",
+        "target_encoding",
         "interactions",
         "construct_features",
         "select_features",
         "missing_indicators",
         "iterative_imputation",
         "target_transform",
-        "target_encoding",
-        "rare_target_weighting",
+        "class_weight",
+        "random_oversample",
+        "random_undersample",
+        "calibrated",
+        "jitter_augment",
+        "copula_augment",
+        "borderline_smote",
+        "smote",
+        "adasyn",
     )
-    assert "jitter_augment" not in strategies.DEFAULT_NAMES
+    assert "jitter_augment" not in strategies.Strategy.defaults()
     with pytest.raises(errors.ConfigError, match="unknown strategy"):
-        strategies.lookup("nope")
+        strategies.Strategy.lookup("nope")
 
 
 def smote_profile():
@@ -231,7 +231,7 @@ def test_smote_candidates_fit_and_resample_only_the_training_fold(name):
     pytest.importorskip("imblearn")
     frame, profile = smote_profile()
     adapter = REGISTRY.get("logistic_regression")
-    candidate = strategies.lookup(name).build(
+    candidate = strategies.Strategy.lookup(name).build(
         profile.plan, adapter, tasks.Task.BINARY, 0
     )
     assert isinstance(candidate, resampling.Preprocessed)
@@ -243,8 +243,8 @@ def test_smote_candidates_fit_and_resample_only_the_training_fold(name):
 
 
 def test_jitter_is_opt_in_and_only_perturbs_synthetic_numeric_rows():
-    assert "jitter_augment" in strategies.OPT_IN
-    assert "jitter_augment" not in strategies.DEFAULT_NAMES
+    assert "jitter_augment" in strategies.Strategy.optionals()
+    assert "jitter_augment" not in strategies.Strategy.defaults()
     rng = numpy.random.default_rng(6)
     features = pandas.DataFrame(
         {"a": rng.normal(size=200), "c": rng.choice(["x", "y"], 200)}
@@ -290,7 +290,7 @@ def cross_validated(frame, strategy_name, model):
     from sklearn import model_selection
 
     profile = profile_of(frame)
-    strategy = strategies.lookup(strategy_name)
+    strategy = strategies.Strategy.lookup(strategy_name)
     estimator = strategy.build(
         profile.plan, REGISTRY.get(model), tasks.Task.BINARY, 0
     )
@@ -323,7 +323,7 @@ def test_constructed_ratios_let_a_linear_model_learn_a_ratio_target():
     )
 
     def r2(name):
-        estimator = strategies.lookup(name).build(
+        estimator = strategies.Strategy.lookup(name).build(
             profile.plan,
             REGISTRY.get("ridge"),
             tasks.Task.REGRESSION,
@@ -339,7 +339,7 @@ def test_constructed_ratios_let_a_linear_model_learn_a_ratio_target():
 def test_feature_selection_keeps_the_signal_and_drops_noise_columns():
     frame = wide_problem()
     profile = profile_of(frame)
-    pipeline = strategies.lookup("select_features").build(
+    pipeline = strategies.Strategy.lookup("select_features").build(
         profile.plan,
         REGISTRY.get("logistic_regression"),
         tasks.Task.BINARY,
@@ -414,7 +414,7 @@ def informative_gap_problem(rows=900, seed=7):
 def test_missing_indicators_append_a_flag_for_features_with_informative_gaps():
     frame = informative_gap_problem()
     profile = profile_of(frame)
-    pipeline = strategies.lookup("missing_indicators").build(
+    pipeline = strategies.Strategy.lookup("missing_indicators").build(
         profile.plan,
         REGISTRY.get("logistic_regression"),
         tasks.Task.BINARY,
@@ -438,7 +438,7 @@ def test_iterative_imputation_recovers_values_better_than_the_median():
     profile = profile_of(frame)
 
     def error(strategy):
-        pipeline = strategies.lookup(strategy).build(
+        pipeline = strategies.Strategy.lookup(strategy).build(
             profile.plan,
             REGISTRY.get("logistic_regression"),
             tasks.Task.BINARY,
@@ -488,7 +488,7 @@ def test_target_transform_helps_a_linear_model_on_a_long_tailed_target():
     )
 
     def mae(name):
-        estimator = strategies.lookup(name).build(
+        estimator = strategies.Strategy.lookup(name).build(
             profile.plan,
             REGISTRY.get("ridge"),
             tasks.Task.REGRESSION,

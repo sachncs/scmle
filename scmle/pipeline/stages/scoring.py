@@ -227,7 +227,7 @@ def choose(
         if reason is not None:
             board.journal.forgo("decision threshold", reason)
             return fitted, None
-    strategy = strategies.lookup(selected.strategy)
+    strategy = strategies.Strategy.lookup(selected.strategy)
     adapter = board.services.registry.get(selected.model)
     plan = partition.profile.plan
     seed = board.services.spec.validation.seed

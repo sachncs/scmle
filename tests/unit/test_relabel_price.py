@@ -81,7 +81,7 @@ def judged(monkeypatch):
     monkeypatch.setattr(cost, "foldcost", lambda trial: FOLD)
     monkeypatch.setattr(cost, "hold", lambda board: 0.0)
     monkeypatch.setattr(
-        strategies,
+        strategies.Strategy,
         "lookup",
         lambda name: types.SimpleNamespace(build=lambda *a, **k: None),
     )

@@ -126,7 +126,7 @@ def lookup(monkeypatch) -> list:
     """Strategy `x` is not applicable; every other one is."""
     seen: list = []
     monkeypatch.setattr(
-        strategies,
+        strategies.Strategy,
         "lookup",
         lambda name: Strategy(name, {"x": "no minority class"}, seen),
     )

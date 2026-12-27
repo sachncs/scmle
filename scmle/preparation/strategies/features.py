@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
@@ -22,6 +23,8 @@ from scmle.preparation.strategies.interface import MIN_SELECTION_FEATURES
 from scmle.preparation.strategies.interface import SKEW_THRESHOLD
 from scmle.preparation.strategies.interface import Strategy
 from scmle.preparation.strategies.interface import TARGET_SKEW_THRESHOLD
+
+logger = logging.getLogger(__name__)
 
 
 class Features(Strategy):

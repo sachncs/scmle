@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 import importlib
 import importlib.util
+import logging
 from typing import Any
 from typing import cast
 from typing import ClassVar
@@ -21,6 +22,8 @@ from scmle.preparation.strategies.interface import Strategy
 
 if TYPE_CHECKING:
     from sklearn import base
+
+logger = logging.getLogger(__name__)
 
 
 class Rebalancing(Strategy):
@@ -119,7 +122,7 @@ class Resampling(Rebalancing):
     """Base for strategies that resample each training fold.
 
     Attributes:
-        resampler_class: Resampler applied inside `fit`.
+        resampler: Resampler class applied inside `fit`.
     """
 
     resampler: ClassVar[type[resampling.Resampler]]
@@ -247,6 +250,7 @@ class Jitter(Resampling):
 
     name = "jitter_augment"
     description = "EXPERIMENTAL jittered minority augmentation inside the fold"
+    optional = True
     resampler = resampling.Jittered
 
 
@@ -259,6 +263,7 @@ class Copula(Resampling):
 
     name = "copula_augment"
     description = "EXPERIMENTAL Gaussian-copula synthetic minority rows"
+    optional = True
     resampler = synthesis.Generator
 
 
@@ -266,7 +271,8 @@ class Smote(Rebalancing):
     """SMOTE-family oversampling on the encoded training fold.
 
     Attributes:
-        sampler_name: Class name in `imblearn.over_sampling`.
+        sampler: Class name in `imblearn.over_sampling`.
+        minimum: Fewest numeric features to interpolate between.
     """
 
     sampler: ClassVar[str] = "SMOTE"

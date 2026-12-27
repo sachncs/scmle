@@ -276,7 +276,7 @@ class Strategy(Refiner):
         """
         spec = context.spec.effective()
         for name in spec.names:
-            strategy = strategies.lookup(name)
+            strategy = strategies.Strategy.lookup(name)
             reasons = {
                 a.name: strategy.applicability(context.profile, context.task, a)
                 for a in candidates
