@@ -151,7 +151,7 @@ def train(kind: str, directory: pathlib.Path) -> dict[str, Any]:
     result = reliability.fast_project(
         data, target, directory / "run", seed=SEED, budget=BUDGET
     ).run()
-    result.save(directory / "bundle", signing_key=SIGNING_KEY)
+    result.bundle.save(directory / "bundle", signing_key=SIGNING_KEY)
     return {
         "selected": result.model,
         "metrics": {

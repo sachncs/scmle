@@ -194,7 +194,8 @@ def one_run(
         fresh = draw_frame(FRESH_ROWS, FRESH_SEED + seed + index, signal)
         truth = float(
             metrics.roc_auc_score(
-                fresh["y"], run.predict_proba(fresh.drop(columns="y"))[:, 1]
+                fresh["y"],
+                run.bundle.predict_proba(fresh.drop(columns="y"))[:, 1],
             )
         )
     record = {

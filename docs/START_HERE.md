@@ -772,7 +772,7 @@ def main():
     )
     result = project.run()
     print(result.summary())
-    result.save("artifacts/titanic_v2", signing_key="demo-key-change-me")
+    result.bundle.save("artifacts/titanic_v2", signing_key="demo-key-change-me")
 
 
 if __name__ == "__main__":

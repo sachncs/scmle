@@ -105,20 +105,20 @@ def test_derived_features_are_used_and_inference_needs_only_raw_columns(
     without = plain.evaluation["metrics"]["roc_auc"]
     assert without < 0.6 and with_graph > 0.95  # XOR is linear in the product
     raw = frame.drop(columns=["y"])
-    assert len(result.predict(raw)) == len(frame)
+    assert len(result.bundle.predict(raw)) == len(frame)
     with pytest.raises(errors.SchemaError, match="missing"):
-        result.predict(raw.drop(columns=["when"]))
+        result.bundle.predict(raw.drop(columns=["when"]))
 
 
 def test_bundle_with_a_graph_roundtrips_and_records_its_fingerprint(tmp_path):
     frame = graph_frame()
     result = run(frame, tmp_path)
     loaded = scmle.artifacts.bundle.Bundle.load(
-        result.save(tmp_path / "export"), trusted=True
+        result.bundle.save(tmp_path / "export"), trusted=True
     )
     raw = frame.drop(columns=["y"])
     numpy.testing.assert_allclose(
-        loaded.predict_proba(raw), result.predict_proba(raw)
+        loaded.predict_proba(raw), result.bundle.predict_proba(raw)
     )
     assert loaded.schema.digests["graph"] == GRAPH.fingerprint()
     events = (result.directory / "events.jsonl").read_text().splitlines()
@@ -258,10 +258,10 @@ def test_time_series_features_are_generated_within_groups_and_scored_with_histor
     ]
     assert {"unit", "day"} <= set(result.bundle.schema.extras)
     raw = frame.drop(columns=["y"])
-    predictions = result.predict(raw)  # batch carries its own history
+    predictions = result.bundle.predict(raw)  # batch carries its own history
     assert len(predictions) == len(raw)
     batch = raw[raw.unit.isin(["u0", "u1"])]
-    assert len(result.predict(batch)) == len(batch)
+    assert len(result.bundle.predict(batch)) == len(batch)
     # Features of a row never depend on later rows of the same entity.
     truncated = batch[
         batch.day <= batch.day.sort_values().iloc[len(batch) // 2]

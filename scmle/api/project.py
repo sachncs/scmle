@@ -1,4 +1,4 @@
-"""Public API: `Project(...).plan()`, `.run()`, `result.predict()`."""
+"""Public API: `Project(...).plan()`, `.run()`, `result.bundle.predict()`."""
 
 import dataclasses
 import logging
@@ -620,9 +620,9 @@ class Project(Definition):
         )
         if estimation is not None:
             persist(rerun, estimation)
-        return reproducibility.judge(
-            reproducibility.reread(original),
-            reproducibility.reread(rerun.directory),
+        return reproducibility.Comparison.judge(
+            reproducibility.Facts.read(original),
+            reproducibility.Facts.read(rerun.directory),
         )
 
     def cancel(self) -> None:

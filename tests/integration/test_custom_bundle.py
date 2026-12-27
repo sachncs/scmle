@@ -71,7 +71,7 @@ def test_custom_components_round_trip_through_a_saved_bundle(
         budget=300,
         directory=tmp_path / "runs",
     ).run()
-    saved = result.save(tmp_path / "bundle")
+    saved = result.bundle.save(tmp_path / "bundle")
     rows = binary_frame.drop(columns="y")
     rows.to_csv(tmp_path / "rows.csv", index=False)
 
@@ -98,6 +98,8 @@ def test_custom_components_round_trip_through_a_saved_bundle(
     assert report["metric"] == "business_cost"
     assert not report["registered"]
     numpy.testing.assert_allclose(
-        numpy.load(tmp_path / "proba.npy"), result.predict_proba(rows)
+        numpy.load(tmp_path / "proba.npy"), result.bundle.predict_proba(rows)
     )
-    assert report["labels"] == [str(label) for label in result.predict(rows)]
+    assert report["labels"] == [
+        str(label) for label in result.bundle.predict(rows)
+    ]

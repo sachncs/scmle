@@ -162,12 +162,12 @@ def score(result: Any, test: pandas.DataFrame, target: str, kind: str) -> float:
     truth = test[target]
     rows = test.drop(columns=[target])
     if kind == "regression":
-        predicted = numpy.asarray(result.predict(rows), dtype=float)
+        predicted = numpy.asarray(result.bundle.predict(rows), dtype=float)
         return float(
             metrics.root_mean_squared_error(truth.astype(float), predicted)
         )
     classes = list(result.bundle.schema.classes)
-    proba = numpy.asarray(result.predict_proba(rows), dtype=float)
+    proba = numpy.asarray(result.bundle.predict_proba(rows), dtype=float)
     if kind == "binary":
         return float(metrics.roc_auc_score(truth == classes[1], proba[:, 1]))
     return float(metrics.log_loss(truth, proba, labels=classes))

@@ -118,7 +118,7 @@ with no key to verify it is refused even when trusted):
 and per-class calibration scores),
 `novelty.joblib` and `model_manifest.json` (checksums and signature).
 Bundles are pickle-based; read the loading rules in [`SECURITY.md`](SECURITY.md).
-Use `result.save(directory, signing_key=...)` to export one for deployment.
+Use `result.bundle.save(directory, signing_key=...)` to export one for deployment.
 
 ## Provenance and governance
 

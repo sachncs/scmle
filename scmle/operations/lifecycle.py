@@ -513,7 +513,7 @@ class Staging:
         Raises:
             ArtifactError: If the run has no `config.json`.
         """
-        bundle_dir = result.save(result.directory / "export")
+        bundle_dir = result.bundle.save(result.directory / "export")
         config_path = result.directory / "config.json"
         if not config_path.exists():
             raise errors.ArtifactError("run has no config.json")

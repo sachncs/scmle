@@ -203,7 +203,7 @@ def test_an_image_directory_runs_the_shared_stages_end_to_end(
         )
     )
     frame = image.IMAGE.read(spec)[0]
-    predicted = run.predict(frame.drop(columns=["animal"]).head(6))
+    predicted = run.bundle.predict(frame.drop(columns=["animal"]).head(6))
     assert set(numpy.asarray(predicted).tolist()) <= {"cat", "dog"}
     check("image", capture(run))
     loaded = archive.Archive.load(run_dir / "model", trusted=True)

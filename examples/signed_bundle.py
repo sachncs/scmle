@@ -44,7 +44,7 @@ def main() -> None:
     ).run()
     with tempfile.TemporaryDirectory() as directory:
         bundle_directory = pathlib.Path(directory) / "approval"
-        result.save(bundle_directory, signing_key=SIGNING_KEY)
+        result.bundle.save(bundle_directory, signing_key=SIGNING_KEY)
 
         features = data.drop(columns="approved").head(5)
         LOGGER.info(

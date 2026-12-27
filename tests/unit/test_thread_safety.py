@@ -256,7 +256,7 @@ def sequential_results(tmp_path_factory):
             (
                 result.model,
                 result.evaluation["metrics"],
-                result.predict(frame(60, seed=99)),
+                result.bundle.predict(frame(60, seed=99)),
             )
         )
     return out
@@ -270,7 +270,7 @@ def test_parallel_projects_match_sequential_runs(tmp_path, sequential_results):
         return (
             result.model,
             result.evaluation["metrics"],
-            result.predict(frame(60, seed=99)),
+            result.bundle.predict(frame(60, seed=99)),
             result.directory,
         )
 
@@ -334,9 +334,9 @@ def test_concurrent_predict_on_one_bundle_matches_sequential(trained):
 
 
 def test_concurrent_load_model_and_predict(trained, tmp_path):
-    directory = trained.save(tmp_path / "export")
+    directory = trained.bundle.save(tmp_path / "export")
     data = frame(50, seed=3)
-    want = trained.predict(data)
+    want = trained.bundle.predict(data)
 
     def work(index):
         model = scmle.api.predict.load(directory, trusted=True)

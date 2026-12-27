@@ -245,10 +245,10 @@ def test_the_selected_trial_is_evaluated_on_the_test_rows(run):
 def test_the_package_serves_the_selected_model(run):
     result, frame = run
     rows = frame.drop(columns="y").head(4)
-    predictions = result.predict(rows)
+    predictions = result.bundle.predict(rows)
     assert len(predictions) == 4
     assert set(numpy.asarray(predictions).tolist()) <= {0, 1}
-    probabilities = numpy.asarray(result.predict_proba(rows))
+    probabilities = numpy.asarray(result.bundle.predict_proba(rows))
     numpy.testing.assert_allclose(probabilities.sum(axis=1), 1.0)
     assert (result.directory / "model" / "model_manifest.json").exists()
     assert (

@@ -90,10 +90,10 @@ def test_adopted_strategy_is_used_for_the_final_model(
     )
     features = imbalanced_frame.drop(columns="y")
     loaded = scmle.artifacts.bundle.Bundle.load(
-        result.save(tmp_path / "exported"), trusted=True
+        result.bundle.save(tmp_path / "exported"), trusted=True
     )
     numpy.testing.assert_allclose(
-        result.predict_proba(features), loaded.predict_proba(features)
+        result.bundle.predict_proba(features), loaded.predict_proba(features)
     )
     assert loaded.info.strategy == result.evaluation["selected"]["strategy"]
 
@@ -246,7 +246,7 @@ def test_smote_variants_are_evaluated_on_the_original_folds_when_installed(
     assert tried == {"smote", "borderline_smote", "adasyn"}
     assert {len(t.folds) for t in result.trials if t.status == "ok"} == {5}
     features = numeric_imbalanced().drop(columns="y")
-    assert len(result.predict(features)) == len(features)
+    assert len(result.bundle.predict(features)) == len(features)
 
 
 def test_missing_sampling_extra_is_explained_in_the_plan(monkeypatch):
@@ -290,4 +290,4 @@ def test_copula_augmentation_is_opt_in_and_judged_on_original_folds(tmp_path):
     )["outcomes"]
     assert any(o["technique"].startswith("copula_augment@") for o in verdicts)
     features = frame.drop(columns="y")
-    assert len(result.predict(features)) == len(features)
+    assert len(result.bundle.predict(features)) == len(features)

@@ -41,7 +41,7 @@ def main():
     )
     data["approved"] = (0.04 * data.age - 0.05 * data.income > 0).astype(int)
     result = Project(data, "approved", budget=30).run()
-    result.save("runs/run-42/model", signing_key=release_key)
+    result.bundle.save("runs/run-42/model", signing_key=release_key)
 
     bundle = Bundle.load(
         "runs/run-42/model",

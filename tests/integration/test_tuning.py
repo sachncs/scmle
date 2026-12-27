@@ -62,12 +62,12 @@ def test_params_survive_in_leaderboard_and_bundle(binary_frame, tmp_path):
         .all()
     )
     loaded = scmle.artifacts.bundle.Bundle.load(
-        result.save(tmp_path / "exported"), trusted=True
+        result.bundle.save(tmp_path / "exported"), trusted=True
     )
     assert loaded.info.params == result.bundle.info.params
     features = binary_frame.drop(columns="y")
     numpy.testing.assert_allclose(
-        result.predict_proba(features), loaded.predict_proba(features)
+        result.bundle.predict_proba(features), loaded.predict_proba(features)
     )
 
 

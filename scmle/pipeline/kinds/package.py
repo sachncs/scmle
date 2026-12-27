@@ -295,7 +295,7 @@ def seal(
             "the run's bundle does not read the preparer's features",
             {"bundle": list(run.bundle.features), "features": list(names)},
         )
-    written = run.save(root / BUNDLE, key)
+    written = run.bundle.save(root / BUNDLE, key)
     digests = {"dataset": origin.digest, "bundle": fingerprint(written)}
     unsigned = Package(
         modality=origin.modality.value,

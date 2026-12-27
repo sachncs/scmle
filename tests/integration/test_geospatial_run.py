@@ -106,7 +106,7 @@ def test_a_geojson_file_runs_through_the_shared_engine(
         .tabulate()
         .drop(columns=["y"])
     )
-    predicted = result.predict(fresh)
+    predicted = result.bundle.predict(fresh)
     assert len(predicted) == ROWS
 
 

@@ -45,7 +45,9 @@ def test_wine_multiclass(tmp_path):
 def test_digits_many_classes(tmp_path):
     frame, result = run_dataset(by_name("digits"), tmp_path)
     assert result.evaluation["metrics"]["accuracy"] > 0.95
-    assert result.predict_proba(frame.drop(columns="target")).shape[1] == 10
+    assert (
+        result.bundle.predict_proba(frame.drop(columns="target")).shape[1] == 10
+    )
 
 
 def test_diabetes_regression_beats_mean_baseline(tmp_path):
@@ -65,7 +67,10 @@ def test_openml_credit_german_with_mixed_types(tmp_path):
     frame, result = run_dataset(dataset, tmp_path)
     assert result.evaluation["metrics"]["roc_auc"] > 0.7
     assert result.profile.plan.categorical
-    assert set(result.predict(frame.drop(columns="class"))) <= {"good", "bad"}
+    assert set(result.bundle.predict(frame.drop(columns="class"))) <= {
+        "good",
+        "bad",
+    }
 
 
 def test_openml_titanic_leakage_is_flagged(tmp_path):

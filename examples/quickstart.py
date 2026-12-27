@@ -41,7 +41,7 @@ def main() -> None:
     result = project.run()
     LOGGER.info(result.summary())
     LOGGER.info("\n%s", result.leaderboard()[["model", "status", "score"]])
-    LOGGER.info("%s", result.predict(data.drop(columns="churn").head(5)))
+    LOGGER.info("%s", result.bundle.predict(data.drop(columns="churn").head(5)))
 
 
 if __name__ == "__main__":

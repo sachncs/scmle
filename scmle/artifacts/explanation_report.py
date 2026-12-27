@@ -2,10 +2,13 @@
 
 import html
 import json
+import logging
 from typing import Any
 from typing import cast
 
 from scmle.contracts import explanations
+
+logger = logging.getLogger(__name__)
 
 STYLE = """\
     :root { color-scheme: light; font-family: system-ui, sans-serif; }
@@ -35,22 +38,22 @@ STYLE = """\
 """
 
 
-def pretty(value: Any) -> str:
-    """Formats a value as escaped, indented JSON.
-
-    Args:
-        value: A JSON-native value without NaN or infinity.
-
-    Returns:
-        The HTML-escaped JSON text with sorted keys.
-    """
-    return html.escape(
-        json.dumps(value, allow_nan=False, indent=2, sort_keys=True)
-    )
-
-
 class Renderer:
     """Renders one explanation record as a self-contained HTML artifact."""
+
+    @staticmethod
+    def pretty(value: Any) -> str:
+        """Formats a value as escaped, indented JSON.
+
+        Args:
+            value: A JSON-native value without NaN or infinity.
+
+        Returns:
+            The HTML-escaped JSON text with sorted keys.
+        """
+        return html.escape(
+            json.dumps(value, allow_nan=False, indent=2, sort_keys=True)
+        )
 
     def render(
         self,
@@ -83,59 +86,59 @@ class Renderer:
                 "status": "withheld",
                 "reason": privacy["reason"],
             }
-        rendered_record = {**record, "output": output}
-        document_title = title or evidence.method.name
+            logger.debug("explanation output withheld by the privacy decision")
         return self.document(
-            document_title,
-            evidence.method.name,
-            evidence.method.parameters,
-            output,
-            cast("list[str]", record["limitations"]),
-            privacy,
-            cast("list[dict[str, Any]]", record["links"]),
-            rendered_record,
+            title=title or evidence.method.name,
+            method=evidence.method.name,
+            parameters=evidence.method.parameters,
+            output=output,
+            limitations=cast("list[str]", record["limitations"]),
+            privacy=privacy,
+            links=cast("list[dict[str, Any]]", record["links"]),
+            record={**record, "output": output},
         )
 
-    @staticmethod
     def document(
+        self,
+        *,
         title: str,
-        method_name: str,
+        method: str,
         parameters: dict[str, Any],
         output: Any,
         limitations: list[str],
         privacy: dict[str, Any],
-        evidence_links: list[dict[str, Any]],
+        links: list[dict[str, Any]],
         record: dict[str, Any],
     ) -> str:
         """Builds the deterministic HTML document from JSON-native fields.
 
         Args:
             title: Document title.
-            method_name: Name of the explanation method.
+            method: Name of the explanation method.
             parameters: The method's parameters.
             output: The explanation output (or the withheld notice).
             limitations: Statements of what the explanation does not show.
             privacy: The privacy decision with its `decision` and `reason`.
-            evidence_links: Links with a `relation` and a `uri`, shown as text.
+            links: Links with a `relation` and a `uri`, shown as text.
             record: The canonical evidence record shown in full.
 
         Returns:
             The HTML document.
         """
         escape = html.escape
-        links = "".join(
+        anchors = "".join(
             "<li><b>"
             + escape(str(link["relation"]))
             + "</b> <code>"
             + escape(str(link["uri"]))
             + "</code></li>"
-            for link in evidence_links
+            for link in links
         )
-        limitations_html = "".join(
+        caveats = "".join(
             f"<li>{escape(str(limitation))}</li>" for limitation in limitations
         )
-        privacy_status = escape(str(privacy["decision"]))
-        privacy_reason = escape(str(privacy["reason"]))
+        decision = escape(str(privacy["decision"]))
+        reason = escape(str(privacy["reason"]))
         return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -149,22 +152,22 @@ class Renderer:
   <main>
     <p class="meta">PORTABLE EXPLANATION EVIDENCE</p>
     <h1>{escape(title)}</h1>
-    <p class="meta">method: {escape(method_name)}</p>
+    <p class="meta">method: {escape(method)}</p>
     <div class="status">
-      <strong>Privacy decision: {privacy_status}</strong><br>
-      {privacy_reason}
+      <strong>Privacy decision: {decision}</strong><br>
+      {reason}
     </div>
     <h2>Method parameters</h2>
-    <pre><code>{pretty(parameters)}</code></pre>
+    <pre><code>{self.pretty(parameters)}</code></pre>
     <h2>Explanation output</h2>
-    <pre><code>{pretty(output)}</code></pre>
+    <pre><code>{self.pretty(output)}</code></pre>
     <h2>Limitations</h2>
-    <ul>{limitations_html}</ul>
+    <ul>{caveats}</ul>
     <h2>Evidence links</h2>
-    <ul>{links}</ul>
+    <ul>{anchors}</ul>
     <details>
       <summary>Canonical evidence record</summary>
-      <pre><code>{pretty(record)}</code></pre>
+      <pre><code>{self.pretty(record)}</code></pre>
     </details>
   </main>
 </body>

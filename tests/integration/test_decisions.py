@@ -32,9 +32,9 @@ def test_threshold_is_optimized_on_validation_and_frozen_into_the_bundle(
     assert chosen["objective"] == "f1" and 0.01 <= chosen["threshold"] <= 0.99
     assert result.bundle.info.threshold == chosen["threshold"]
     features = imbalanced_frame.drop(columns="y")
-    probability = result.predict_proba(features)[:, 1]
+    probability = result.bundle.predict_proba(features)[:, 1]
     expected = (probability >= chosen["threshold"]).astype(int)
-    numpy.testing.assert_array_equal(result.predict(features), expected)
+    numpy.testing.assert_array_equal(result.bundle.predict(features), expected)
     assert result.evaluation["opened"] is True
 
 
@@ -44,7 +44,7 @@ def test_threshold_choice_never_uses_the_test_rows(imbalanced_frame, tmp_path):
     chosen = result.evaluation["decision"]
     assert chosen["validation_rows"] <= result.evaluation["rows"]["development"]
     reloaded = scmle.artifacts.bundle.Bundle.load(
-        result.save(tmp_path / "bundle"), trusted=True
+        result.bundle.save(tmp_path / "bundle"), trusted=True
     )
     assert reloaded.info.threshold == chosen["threshold"]
 
@@ -87,7 +87,10 @@ def test_string_labels_with_thresholds(binary_frame, tmp_path):
     )
     decision = tasks.Threshold(objective="f1")
     result = run(labelled, tmp_path, decision, metric="pr_auc")
-    assert set(result.predict(labelled.drop(columns="y"))) <= {"stay", "churn"}
+    assert set(result.bundle.predict(labelled.drop(columns="y"))) <= {
+        "stay",
+        "churn",
+    }
     assert result.evaluation["decision"]["threshold"] > 0
 
 

@@ -323,7 +323,7 @@ def test_a_classification_run_takes_the_shared_stages(registered, tmp_path):
 
     fresh = tmp_path / "fresh.npy"
     numpy.save(fresh, tile(numpy.random.default_rng(11), 1))
-    predicted = run.predict(registered.describe([fresh]))
+    predicted = run.bundle.predict(registered.describe([fresh]))
     assert len(predicted) == 1
 
 

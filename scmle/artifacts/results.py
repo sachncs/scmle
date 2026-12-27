@@ -3,11 +3,11 @@
 from collections.abc import Mapping
 import dataclasses
 import json
+import logging
 import pathlib
 from typing import Any
 from typing import ClassVar
 
-import numpy
 import pandas
 
 import scmle.artifacts.bundle
@@ -16,6 +16,8 @@ from scmle.contracts import records
 import scmle.contracts.data
 from scmle.evaluation import fit_health
 from scmle.evaluation import parameter_estimation
+
+logger = logging.getLogger(__name__)
 
 LEADERBOARD_DETAILS = (
     "folds",
@@ -127,7 +129,7 @@ class Evaluation:
         return records.Version(cls.current, "evaluation").load(raw)
 
 
-@dataclasses.dataclass(slots=True)
+@dataclasses.dataclass(slots=True, kw_only=True)
 class Run:
     """Everything a completed run produced.
 
@@ -140,7 +142,8 @@ class Run:
         trials: All trials in execution order.
         model: Winning model name.
         evaluation: Final evaluation record (also saved as JSON).
-        bundle: The packaged inference pipeline.
+        bundle: The packaged inference pipeline; predict, explain and
+            export through it.
         diagnostics: Post-selection diagnostic reports by name.
         estimation: Separate parameter-estimation evidence, when explicitly
             declared on the project; never used for model selection.
@@ -212,68 +215,6 @@ class Run:
             ascending=self.evaluation["direction"] == LOWER,
         )
         return pandas.concat([ranked, board[~succeeded]]).reset_index(drop=True)
-
-    def save(
-        self,
-        directory: str | pathlib.Path,
-        signing_key: str | bytes | None = None,
-    ) -> pathlib.Path:
-        """Exports the model bundle to `directory`.
-
-        Args:
-            directory: Destination directory.
-            signing_key: HMAC key; defaults to `$SCMLE_SIGNING_KEY`. Signed
-                bundles load without `trusted=True`.
-
-        Returns:
-            The directory the bundle was written to.
-        """
-        return self.bundle.save(directory, signing_key)
-
-    def predict(
-        self, data: str | pathlib.Path | pandas.DataFrame
-    ) -> numpy.ndarray:
-        """Predicts with the best model.
-
-        Args:
-            data: DataFrame or path to a supported tabular dataset.
-
-        Returns:
-            Predictions, one per row.
-        """
-        return self.bundle.predict(data)
-
-    def predict_proba(
-        self, data: str | pathlib.Path | pandas.DataFrame
-    ) -> numpy.ndarray:
-        """Predicts class probabilities with the best model.
-
-        Args:
-            data: DataFrame or path to a supported tabular dataset.
-
-        Returns:
-            Class probabilities, one row per input row.
-        """
-        return self.bundle.predict_proba(data)
-
-    def explain(
-        self,
-        data: str | pathlib.Path | pandas.DataFrame,
-        background: str | pathlib.Path | pandas.DataFrame,
-        class_label: Any = None,
-    ) -> pandas.DataFrame:
-        """Explains predictions of the best model against a background.
-
-        Args:
-            data: DataFrame or path to the rows to explain.
-            background: DataFrame or path to the reference rows.
-            class_label: Class to explain for a classifier; if None, the
-                positive class of a binary model (a multiclass model needs it).
-
-        Returns:
-            The explanation as a frame.
-        """
-        return self.bundle.explain(data, background, class_label=class_label)
 
     @property
     def accomplished(self) -> bool:

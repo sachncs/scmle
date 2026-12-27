@@ -60,7 +60,7 @@ def test_a_project_trained_on_the_weights_selects_more_evenly():
             weight=weight_column,
             sensitive=["group"],
         ).run()
-        scored = result.predict(frame.drop(columns="y"))
+        scored = result.bundle.predict(frame.drop(columns="y"))
         rates = pandas.Series(scored).groupby(frame.group.to_numpy()).mean()
         return float(rates.max() - rates.min())
 
@@ -79,7 +79,7 @@ def test_the_fairness_option_reweights_development_rows_automatically():
             sensitive=["group"],
             fairness=tasks.Parity(mitigation=mitigation),
         ).run()
-        scored = result.predict(frame.drop(columns="y"))
+        scored = result.bundle.predict(frame.drop(columns="y"))
         rates = pandas.Series(scored).groupby(frame.group.to_numpy()).mean()
         return result, float(rates.max() - rates.min())
 
@@ -127,7 +127,7 @@ def test_a_regression_project_reweights_by_outcome_bins():
             sensitive=["group"],
             fairness=tasks.Parity(mitigation=mitigation),
         ).run()
-        scored = pandas.Series(result.predict(frame.drop(columns="y")))
+        scored = pandas.Series(result.bundle.predict(frame.drop(columns="y")))
         means = scored.groupby(frame.group.to_numpy()).mean()
         return result, float(means.max() - means.min())
 

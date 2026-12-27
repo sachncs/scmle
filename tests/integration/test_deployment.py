@@ -82,7 +82,7 @@ def register_champion(manager, store, result):
 
 def test_registry_versions_aliases_and_audit(trained, tmp_path):
     store = registry.Registry(tmp_path / "registry")
-    bundle_dir = trained.save(tmp_path / "export")
+    bundle_dir = trained.bundle.save(tmp_path / "export")
     first = store.register(
         "churn", bundle_dir, {"roc_auc": 0.9}, run_id="r1", trusted=True
     )
@@ -120,7 +120,7 @@ def test_registry_versions_aliases_and_audit(trained, tmp_path):
     assert audit[-1]["approval_record"] == sanction(second).encode()
     features = make_frame(20, 1).drop(columns="y")
     numpy.testing.assert_array_equal(
-        store.load("churn").predict(features), trained.predict(features)
+        store.load("churn").predict(features), trained.bundle.predict(features)
     )
     reopened = registry.Registry(tmp_path / "registry")
     assert [v.version for v in reopened.versions("churn")] == [1, 2]
@@ -130,7 +130,7 @@ def test_registry_rejects_bad_requests(trained, tmp_path):
     store = registry.Registry(tmp_path / "registry")
     with pytest.raises(errors.ArtifactError, match="unknown model"):
         store.versions("ghost")
-    store.register("m", trained.save(tmp_path / "export"), trusted=True)
+    store.register("m", trained.bundle.save(tmp_path / "export"), trusted=True)
     with pytest.raises(errors.ArtifactError, match="not registered"):
         store.promote("m", 9)
     with pytest.raises(errors.ArtifactError, match="no alias"):
@@ -146,7 +146,7 @@ def test_champion_promotion_requires_matching_independent_approval(
 ):
     store = registry.Registry(tmp_path / "registry")
     record = store.register(
-        "m", trained.save(tmp_path / "export"), trusted=True
+        "m", trained.bundle.save(tmp_path / "export"), trusted=True
     )
     with pytest.raises(errors.ArtifactError, match="independent approval"):
         store.promote("m", record.version)
@@ -189,7 +189,7 @@ def test_champion_promotion_requires_matching_independent_approval(
 
 
 def test_registry_refuses_tampered_bundles(trained, tmp_path):
-    bundle_dir = trained.save(tmp_path / "export")
+    bundle_dir = trained.bundle.save(tmp_path / "export")
     with (bundle_dir / "pipeline.joblib").open("ab") as handle:
         handle.write(b"x")
     store = registry.Registry(tmp_path / "registry")
@@ -219,7 +219,7 @@ def test_http_serving_predict_health_schema_and_errors(trained):
         )
         assert (
             body["predictions"]
-            == trained.predict(pandas.DataFrame(records)).tolist()
+            == trained.bundle.predict(pandas.DataFrame(records)).tolist()
         )
         status, body = post(f"{base}/predict", {"records": [{"a": 1.0}]})
         assert (
@@ -337,10 +337,10 @@ def test_review_can_be_report_only(trained, tmp_path):
 
 def test_registering_identical_content_is_idempotent(trained, tmp_path):
     store = registry.Registry(tmp_path / "registry")
-    bundle_dir = trained.save(tmp_path / "export")
+    bundle_dir = trained.bundle.save(tmp_path / "export")
     first = store.register("churn", bundle_dir, run_id="r1", trusted=True)
     again = store.register("churn", bundle_dir, run_id="r2", trusted=True)
-    copy = trained.save(tmp_path / "export_copy")
+    copy = trained.bundle.save(tmp_path / "export_copy")
     third = store.register("churn", copy, run_id="r3", trusted=True)
     assert again.version == third.version == first.version == 1
     assert len(store.versions("churn")) == 1
@@ -353,7 +353,7 @@ def test_registry_refuses_unsigned_bundles_unless_vouched_for(
     trained, tmp_path
 ):
     store = registry.Registry(tmp_path / "registry")
-    bundle_dir = trained.save(tmp_path / "export")
+    bundle_dir = trained.bundle.save(tmp_path / "export")
     with pytest.raises(errors.ArtifactError, match="unauthenticated"):
         store.register("m", bundle_dir)
     assert not (tmp_path / "registry" / "m").exists()

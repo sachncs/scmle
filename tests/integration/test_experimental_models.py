@@ -201,12 +201,12 @@ def test_explicit_deep_model_project_packages_and_predicts(
 
     result = project.run(plan)
     features = binary_frame.drop(columns="y").head(12)
-    saved = result.save(tmp_path / f"{model_name}-bundle")
+    saved = result.bundle.save(tmp_path / f"{model_name}-bundle")
     loaded = scmle.api.predict.load(saved, trusted=True)
 
     assert result.model == model_name
-    assert len(result.predict(features)) == 12
+    assert len(result.bundle.predict(features)) == 12
     numpy.testing.assert_array_equal(
         loaded.predict(features),
-        result.predict(features),
+        result.bundle.predict(features),
     )

@@ -79,10 +79,10 @@ def test_a_winning_stack_is_selected_refit_and_packaged(
         assert result.bundle.info.params["members"]
         features = regression_frame.drop(columns="y")
         loaded = scmle.artifacts.bundle.Bundle.load(
-            result.save(tmp_path / "bundle"), trusted=True
+            result.bundle.save(tmp_path / "bundle"), trusted=True
         )
         numpy.testing.assert_allclose(
-            result.predict(features), loaded.predict(features)
+            result.bundle.predict(features), loaded.predict(features)
         )
 
 

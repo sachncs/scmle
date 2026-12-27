@@ -24,7 +24,7 @@ def test_arrow_table_is_a_first_class_input(binary_frame, tmp_path):
     features = binary_frame.drop(columns="y")
     arrow_features = pyarrow.Table.from_pandas(features, preserve_index=False)
     numpy.testing.assert_array_equal(
-        result.predict(arrow_features), result.predict(features)
+        result.bundle.predict(arrow_features), result.bundle.predict(features)
     )
 
 
@@ -38,7 +38,7 @@ def test_polars_frames_and_lazyframes_are_accepted(binary_frame, tmp_path):
         == lazy.evaluation["digests"]["split"]
     )
     features = polars.from_pandas(binary_frame.drop(columns="y"))
-    assert len(result.predict(features)) == len(binary_frame)
+    assert len(result.bundle.predict(features)) == len(binary_frame)
 
 
 def test_feather_files_are_read_and_scored(binary_frame, tmp_path):
@@ -48,7 +48,7 @@ def test_feather_files_are_read_and_scored(binary_frame, tmp_path):
     result = run(binary_frame, tmp_path / "r")
     new = tmp_path / "new.arrow"
     binary_frame.drop(columns="y").to_feather(new)
-    assert len(result.predict(new)) == len(binary_frame)
+    assert len(result.bundle.predict(new)) == len(binary_frame)
 
 
 def test_to_pandas_copies_and_rejects_non_tables():

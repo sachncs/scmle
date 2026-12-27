@@ -149,9 +149,9 @@ def test_a_sealed_package_predicts_what_the_run_predicts(trained):
     rows_of = prepared.tabulate(adapter).iloc[:7][list(model.names)]
 
     assert model.modality == "document"
-    assert list(model.predict(samples)) == list(run.predict(rows_of))
+    assert list(model.predict(samples)) == list(run.bundle.predict(rows_of))
     numpy.testing.assert_allclose(
-        model.predict_proba(samples), run.predict_proba(rows_of)
+        model.predict_proba(samples), run.bundle.predict_proba(rows_of)
     )
     health = model.health()
     assert health["package_verified"] is True

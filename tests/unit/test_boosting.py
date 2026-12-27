@@ -90,7 +90,7 @@ def test_end_to_end_with_string_labels(multiclass_frame, tmp_path):
     result = project.run()
     names = {t.model for t in result.trials if t.status == "ok"}
     assert {"lightgbm", "xgboost"} <= names
-    assert set(result.predict(multiclass_frame.drop(columns="y"))) <= {
+    assert set(result.bundle.predict(multiclass_frame.drop(columns="y"))) <= {
         "lo",
         "mid",
         "hi",
@@ -154,7 +154,7 @@ def test_catboost_handles_string_labels_natively(multiclass_frame, tmp_path):
     assert "catboost" in plan.candidates
     result = project.run()
     assert {"catboost"} <= {t.model for t in result.trials if t.status == "ok"}
-    assert set(result.predict(multiclass_frame.drop(columns="y"))) <= {
+    assert set(result.bundle.predict(multiclass_frame.drop(columns="y"))) <= {
         "lo",
         "mid",
         "hi",

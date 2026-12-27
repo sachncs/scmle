@@ -474,7 +474,7 @@ def test_a_classification_run_takes_the_shared_stages(registered, tmp_path):
         write(tmp_path / f"new{index}.wav", clip(rng, index))
         for index in range(3)
     ]
-    predicted = run.predict(registered.describe(fresh))
+    predicted = run.bundle.predict(registered.describe(fresh))
     assert len(predicted) == 3
     assert set(predicted) <= {"low", "mid", "high"}
 

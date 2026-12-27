@@ -25,11 +25,13 @@ def test_a_deterministic_rerun_is_an_exact_replay(binary_frame, tmp_path):
 
 
 def test_a_different_seed_is_a_different_run(binary_frame, tmp_path):
-    first = reproducibility.reread(run(binary_frame, tmp_path / "a").directory)
-    second = reproducibility.reread(
+    first = reproducibility.Facts.read(
+        run(binary_frame, tmp_path / "a").directory
+    )
+    second = reproducibility.Facts.read(
         run(binary_frame, tmp_path / "b", seed=7).directory
     )
-    verdict = reproducibility.judge(first, second)
+    verdict = reproducibility.Comparison.judge(first, second)
     assert verdict.level == reproducibility.DIFFERENT
     assert any(
         "splits differ" in r or "configurations differ" in r
@@ -38,11 +40,16 @@ def test_a_different_seed_is_a_different_run(binary_frame, tmp_path):
 
 
 def test_changed_data_is_detected(binary_frame, tmp_path):
-    first = reproducibility.reread(run(binary_frame, tmp_path / "a").directory)
+    first = reproducibility.Facts.read(
+        run(binary_frame, tmp_path / "a").directory
+    )
     altered = binary_frame.copy()
     altered.loc[1, "a"] += 1.0
-    second = reproducibility.reread(run(altered, tmp_path / "b").directory)
-    assert "datasets differ" in reproducibility.judge(first, second).reasons
+    second = reproducibility.Facts.read(run(altered, tmp_path / "b").directory)
+    assert (
+        "datasets differ"
+        in reproducibility.Comparison.judge(first, second).reasons
+    )
 
 
 def make_facts(scores, std=0.02, selected="logistic_regression"):
@@ -69,11 +76,17 @@ def make_facts(scores, std=0.02, selected="logistic_regression"):
 def test_tiny_nondeterminism_is_comparable_not_exact():
     base = make_facts([0.80, 0.82, 0.81])
     jittered = make_facts([0.8002, 0.8199, 0.8101])
-    verdict = reproducibility.judge(base, jittered)
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(base),
+        reproducibility.Facts.decode(jittered),
+    )
     assert verdict.level == reproducibility.COMPARABLE
     assert 0 < verdict.discrepancy < 0.001
     assert (
-        reproducibility.judge(base, copy.deepcopy(base)).level
+        reproducibility.Comparison.judge(
+            reproducibility.Facts.decode(base),
+            reproducibility.Facts.decode(copy.deepcopy(base)),
+        ).level
         == reproducibility.EXACT
     )
 
@@ -81,9 +94,17 @@ def test_tiny_nondeterminism_is_comparable_not_exact():
 def test_large_drift_or_a_different_winner_is_different():
     base = make_facts([0.80, 0.82, 0.81])
     moved = make_facts([0.60, 0.62, 0.61])
-    assert reproducibility.judge(base, moved).level == reproducibility.DIFFERENT
+    assert (
+        reproducibility.Comparison.judge(
+            reproducibility.Facts.decode(base),
+            reproducibility.Facts.decode(moved),
+        ).level
+        == reproducibility.DIFFERENT
+    )
     other = make_facts([0.80, 0.82, 0.81], selected="random_forest")
-    verdict = reproducibility.judge(base, other)
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(base), reproducibility.Facts.decode(other)
+    )
     assert verdict.level == reproducibility.DIFFERENT
     assert "a different candidate was selected" in verdict.reasons
 
@@ -92,6 +113,8 @@ def test_environment_differences_are_noted_not_fatal():
     base = make_facts([0.8, 0.8, 0.8])
     other = copy.deepcopy(base)
     other["environment"] = "different pins"
-    verdict = reproducibility.judge(base, other)
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(base), reproducibility.Facts.decode(other)
+    )
     assert verdict.level == reproducibility.EXACT
     assert any("environments differ" in note for note in verdict.notes)

@@ -64,8 +64,8 @@ def main():
     logging.info(project.plan().summary())  # inspect before any training
     result = project.run()  # profile, split, search, test, package
     logging.info("\n%s", result.leaderboard())
-    result.save("artifacts/cancer", signing_key="your-own-secret")
-    logging.info(result.predict(table.drop(columns="target").head()))
+    result.bundle.save("artifacts/cancer", signing_key="your-own-secret")
+    logging.info(result.bundle.predict(table.drop(columns="target").head()))
 
 
 if __name__ == "__main__":

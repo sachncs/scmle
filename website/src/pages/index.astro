@@ -35,8 +35,8 @@ const quickstart = `<span class="tok-k">import</span> logging
     logging.info(project.plan().summary())  <span class="tok-c"># inspect before any training</span>
     result = project.run()  <span class="tok-c"># profile, split, search, test, package</span>
     logging.info(<span class="tok-s">"\\n%s"</span>, result.leaderboard())
-    result.save(<span class="tok-s">"artifacts/cancer"</span>, signing_key=<span class="tok-s">"your-own-secret"</span>)
-    logging.info(result.predict(table.drop(columns=<span class="tok-s">"target"</span>).head()))
+    result.bundle.save(<span class="tok-s">"artifacts/cancer"</span>, signing_key=<span class="tok-s">"your-own-secret"</span>)
+    logging.info(result.bundle.predict(table.drop(columns=<span class="tok-s">"target"</span>).head()))
 
 
 <span class="tok-k">if</span> __name__ == <span class="tok-s">"__main__"</span>:
@@ -240,7 +240,7 @@ const bw = 360;
           </div>
           <div class="reveal" data-delay="1">
             <div class="code-block">
-              <div class="code-label">result.save("artifacts/churn", signing_key=...)</div>
+              <div class="code-label">result.bundle.save("artifacts/churn", signing_key=...)</div>
               <pre tabindex="0"><code class="language-text" set:html={bundle}></code></pre>
             </div>
             <div class="panel" style="margin-top:16px">

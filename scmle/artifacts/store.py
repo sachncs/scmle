@@ -2,6 +2,7 @@
 
 import datetime
 import json
+import logging
 import os
 import pathlib
 import tempfile
@@ -9,6 +10,8 @@ from typing import Any
 from typing import Self
 
 from scmle import durability
+
+logger = logging.getLogger(__name__)
 
 # The folder beside the run directories that holds their custody journals
 # (`scmle.assurance.custody.journal.FOLDER`, not imported: artifacts sits
@@ -56,16 +59,17 @@ class Workspace:
         stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%d")
         number = 1
         while True:
-            run_id = f"run_{stamp}_{number:03d}"
+            name = f"run_{stamp}_{number:03d}"
             custody = parent / CUSTODY
-            if (custody / f"{run_id}.jsonl").exists() or (
-                custody / f"{run_id}.head"
+            if (custody / f"{name}.jsonl").exists() or (
+                custody / f"{name}.head"
             ).exists():
                 number += 1
                 continue
             try:
-                (parent / run_id).mkdir()
-                return cls(run_id, parent / run_id)
+                (parent / name).mkdir()
+                logger.info("allocated run directory %s", name)
+                return cls(name, parent / name)
             except FileExistsError:
                 # handled: expected collision; next run id tried
                 number += 1
@@ -85,6 +89,7 @@ class Workspace:
         """
         path = pathlib.Path(directory)
         if not path.is_dir():
+            logger.debug("refused to open a missing run directory")
             raise FileNotFoundError(f"run directory not found: {path}")
         return cls(path.name, path)
 
@@ -128,10 +133,10 @@ class Workspace:
         """
         target = self.path(relative)
         target.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, temporary_name = tempfile.mkstemp(
+        descriptor, location = tempfile.mkstemp(
             prefix=f".{target.name}.", dir=target.parent
         )
-        temporary = pathlib.Path(temporary_name)
+        temporary = pathlib.Path(location)
         try:
             with os.fdopen(
                 descriptor, "w", encoding="utf-8", newline="\n"

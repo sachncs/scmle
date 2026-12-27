@@ -1,10 +1,13 @@
 """Human-readable HTML run report."""
 
 import html
+import logging
 
 import pandas
 
 from scmle.artifacts import results
+
+logger = logging.getLogger(__name__)
 
 
 class Renderer:
@@ -25,7 +28,7 @@ class Renderer:
             summary.
         """
         escape = html.escape
-        metric_rows = "".join(
+        rows = "".join(
             f"<tr><td>{escape(name)}</td><td>{value:.4f}</td></tr>"
             for name, value in result.evaluation["metrics"].items()
         )
@@ -44,7 +47,7 @@ class Renderer:
             )
         summary = escape(result.plan.summary()).replace("\n", "<br>")
         importance = result.salience().head(10)
-        importance_html = (
+        ranking = (
             importance.to_html(
                 index=False, border=0, float_format=lambda v: f"{v:.4f}"
             )
@@ -52,7 +55,7 @@ class Renderer:
             else "<p>unavailable</p>"
         )
         calibration = result.diagnostics.get("calibration", {})
-        calibration_html = (
+        calibrated = (
             f"<p>Brier score {calibration['brier_score']:.4f}, expected "
             f"calibration error {calibration['expected_calibration_error']:.4f}"
             "</p>"
@@ -60,15 +63,16 @@ class Renderer:
             else ""
         )
         reliability = self.reliability(result)
-        explanation_records = result.evaluation.get("explanations", {})
-        explanation_links = (
+        explained = result.evaluation.get("explanations", {})
+        pages = (
             "".join(
                 f'<li><a href="explanations/{escape(name)}.html">'
                 f"{escape(name)}</a></li>"
-                for name in sorted(explanation_records)
+                for name in sorted(explained)
             )
             or "<li>unavailable</li>"
         )
+        logger.debug("rendered the report of run %s", result.identifier)
         return (
             f"<!doctype html><meta charset=utf-8>"
             f"<title>{escape(result.identifier)}</title>"
@@ -77,11 +81,11 @@ class Renderer:
             f"<h2>Findings</h2><ul>{items}</ul>"
             f"<h2>Leaderboard</h2>{leaderboard.to_html(index=False, border=0)}"
             f"<h2>Final test metrics ({escape(result.model)})</h2>"
-            f"<table>{metric_rows}</table>"
-            f"<h2>Feature importance (permutation)</h2>{importance_html}"
-            f"{calibration_html}"
+            f"<table>{rows}</table>"
+            f"<h2>Feature importance (permutation)</h2>{ranking}"
+            f"{calibrated}"
             f"<h2>Reliability checks</h2>{reliability}"
-            f"<h2>Explanation evidence</h2><ul>{explanation_links}</ul>"
+            f"<h2>Explanation evidence</h2><ul>{pages}</ul>"
             f"<details><summary>The plan: every technique considered</summary>"
             f"<p>{summary}</p></details>"
         )

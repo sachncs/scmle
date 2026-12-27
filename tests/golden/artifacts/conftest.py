@@ -345,7 +345,7 @@ class Golden:
             project = Trainer.project(base / "people.csv", base / "project")
             plan = project.plan()
             run = project.run()
-            saved = run.save(base / "saved")
+            saved = run.bundle.save(base / "saved")
         return types.SimpleNamespace(
             base=base,
             frame=frame,

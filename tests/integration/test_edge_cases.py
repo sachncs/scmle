@@ -25,7 +25,7 @@ def run(frame, tmp_path, target="y", **kwargs):
 
 def infer(result, frame, target="y"):
     features = frame.drop(columns=[target])
-    predictions = result.predict(features)
+    predictions = result.bundle.predict(features)
     assert len(predictions) == len(features)
     return predictions
 
@@ -63,7 +63,7 @@ def test_boolean_target_and_features(tmp_path):
     frame["flag"] = frame.a > 0.2
     frame["y"] = frame["y"].astype(bool)
     result = run(frame, tmp_path)
-    assert set(result.predict(frame.drop(columns="y"))) <= {False, True}
+    assert set(result.bundle.predict(frame.drop(columns="y"))) <= {False, True}
 
 
 def test_pandas_nullable_and_string_dtypes(tmp_path):
@@ -100,7 +100,9 @@ def test_infinite_values_are_treated_as_missing(tmp_path):
     infer(result, frame)
     notes = [q for q in result.profile.quality if "infinite" in q]
     assert len(notes) == 2 and "treated as missing" in notes[0]
-    assert numpy.isfinite(result.predict_proba(frame.drop(columns="y"))).all()
+    assert numpy.isfinite(
+        result.bundle.predict_proba(frame.drop(columns="y"))
+    ).all()
 
 
 def test_duplicate_rows_and_conflicting_labels(tmp_path):
@@ -179,7 +181,8 @@ def test_shuffled_columns_at_inference(tmp_path):
     result = run(frame, tmp_path)
     features = frame.drop(columns="y")[["b", "a"]]
     numpy.testing.assert_array_equal(
-        result.predict(features), result.predict(frame.drop(columns="y"))
+        result.bundle.predict(features),
+        result.bundle.predict(frame.drop(columns="y")),
     )
 
 

@@ -3,7 +3,7 @@
 The session fixture `trained` (conftest.py) runs one project whose only
 candidates are logistic regression and the dummy baseline. These goldens
 pin `scmle.api.project`, `scmle.api.predict`, `scmle.artifacts.results.Run`,
-`scmle.artifacts.report` and `scmle.artifacts.reproducibility.reread`.
+`scmle.artifacts.report` and `scmle.artifacts.reproducibility.Facts.read`.
 """
 
 import pandas
@@ -107,9 +107,9 @@ class TestProject:
                 "trials": [trial.identifier for trial in run.trials],
                 "diagnose": run.diagnose(run.trials[0]),
                 "salience": run.salience(),
-                "predict": run.predict(rows),
-                "proba": run.predict_proba(rows),
-                "explain": run.explain(
+                "predict": run.bundle.predict(rows),
+                "proba": run.bundle.predict_proba(rows),
+                "explain": run.bundle.explain(
                     rows.head(2), trained.frame.drop(columns="y").head(30)
                 ),
                 "evaluation": run.evaluation,
@@ -136,12 +136,12 @@ class TestProject:
         )
 
     def test_reread(self, golden, trained):
-        facts = reproducibility.reread(trained.run.directory)
+        facts = reproducibility.Facts.read(trained.run.directory)
         golden.check(
             "projectreread",
             {
-                "facts": facts,
-                "judge": reproducibility.judge(facts, facts),
+                "facts": facts.encode(),
+                "judge": reproducibility.Comparison.judge(facts, facts),
             },
             masked=CLOCK,
         )
