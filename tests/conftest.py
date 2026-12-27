@@ -1,5 +1,6 @@
 """Shared fixtures."""
 
+import logging
 import pathlib
 
 import numpy
@@ -22,6 +23,22 @@ def register(tmp_path, monkeypatch):
     """
     monkeypatch.setenv("SCMLE_CONFIRMATIONS", str(tmp_path / "confirmations"))
     monkeypatch.setenv("SCMLE_CUSTODY", str(tmp_path / "custody"))
+
+
+@pytest.fixture(autouse=True)
+def logs():
+    """Every test starts and ends with the package logger as it found it.
+
+    A CLI test installs the convention handler on the `scmle` logger with
+    the standard error of that test; without the reset a later test's
+    records reach that closed stream, or its configured level, and change
+    the captured output of an unrelated command.
+    """
+    package = logging.getLogger("scmle")
+    handlers, level = list(package.handlers), package.level
+    yield
+    package.handlers[:] = handlers
+    package.setLevel(level)
 
 
 @pytest.fixture
