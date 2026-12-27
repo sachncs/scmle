@@ -238,7 +238,7 @@ def resolve(
     """
     decompose(image)
     digest = (fetch or query)(image)
-    contract.require(digest, "resolved digest")
+    contract.Field(value=digest, name="resolved digest").digest()
     if digest == PLACEHOLDER:
         raise errors.ConfigError("the registry returned the placeholder")
     return {
@@ -274,7 +274,7 @@ def peruse(path: str | pathlib.Path) -> dict[str, str]:
         raise errors.ArtifactError(
             f"cannot read base image lock {path}"
         ) from error
-    contract.require(digest, "base image lock digest")
+    contract.Field(value=digest, name="base image lock digest").digest()
     if digest == PLACEHOLDER:
         raise errors.ArtifactError(
             "the base image digest is still the placeholder: run "

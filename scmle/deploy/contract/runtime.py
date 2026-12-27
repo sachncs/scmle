@@ -2,13 +2,16 @@
 
 import abc
 import dataclasses
+import logging
 
 from scmle.contracts import errors
 from scmle.deploy.contract import deployment
 from scmle.deploy.contract import references
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Runtime:
     """What a platform says is running, in the spec's own terms.
 
@@ -39,102 +42,105 @@ class Runtime:
     limit: float | None = None
 
     def __post_init__(self) -> None:
-        """Validates the digests the report carries."""
-        references.require(self.spec, "report.spec_digest")
-        references.require(self.image, "report.image_digest")
-        references.require(self.digest, "report.bundle_digest")
+        """Validates the digests the report carries.
 
+        Raises:
+            ConfigError: If the spec, image or bundle digest is not a
+                `sha256:<64 hex>` digest.
+        """
+        references.Field(value=self.spec, name="report.spec_digest").digest()
+        references.Field(value=self.image, name="report.image_digest").digest()
+        references.Field(
+            value=self.digest, name="report.bundle_digest"
+        ).digest()
 
-def divergences(spec: deployment.Deployment, report: Runtime) -> list[str]:
-    """Lists the differences in what runs: spec, image, bundle and readiness.
+    def divergences(self, spec: deployment.Deployment) -> list[str]:
+        """Lists the differences in what runs: spec, image, bundle, readiness.
 
-    Args:
-        spec: What was meant to run.
-        report: What the platform says is running.
+        Args:
+            spec: What was meant to run.
 
-    Returns:
-        One message per difference; empty if the identity matches.
-    """
-    problems = []
-    if report.spec != spec.digest():
-        problems.append("runtime was started from a different spec")
-    if report.image != spec.image.digest:
-        problems.append(f"image digest {report.image} != {spec.image.digest}")
-    if report.digest != spec.bundle.digest:
-        problems.append(
-            f"bundle digest {report.digest} != {spec.bundle.digest}"
-        )
-    if report.version != spec.bundle.version:
-        problems.append("model version differs from the spec")
-    if not report.ready:
-        problems.append("service is not ready")
-    return problems
+        Returns:
+            One message per difference; empty if the identity matches.
+        """
+        problems = []
+        if self.spec != spec.digest():
+            problems.append("runtime was started from a different spec")
+        if self.image != spec.image.digest:
+            problems.append(f"image digest {self.image} != {spec.image.digest}")
+        if self.digest != spec.bundle.digest:
+            problems.append(
+                f"bundle digest {self.digest} != {spec.bundle.digest}"
+            )
+        if self.version != spec.bundle.version:
+            problems.append("model version differs from the spec")
+        if not self.ready:
+            problems.append("service is not ready")
+        return problems
 
+    def mounts(self, spec: deployment.Deployment) -> list[str]:
+        """Lists the differences in which secrets are mounted.
 
-def mounts(spec: deployment.Deployment, report: Runtime) -> list[str]:
-    """Lists the differences in which secrets are mounted.
+        Args:
+            spec: What was meant to run.
 
-    Args:
-        spec: What was meant to run.
-        report: What the platform says is running.
+        Returns:
+            One message per difference; empty if the mounted secrets match.
+        """
+        problems = []
+        expected = {secret.name for secret in spec.secrets if secret.required}
+        missing = sorted(expected - set(self.secrets))
+        if missing:
+            problems.append(
+                f"required secrets not mounted: {', '.join(missing)}"
+            )
+        extra = sorted(set(self.secrets) - {s.name for s in spec.secrets})
+        if extra:
+            problems.append(f"undeclared secrets mounted: {', '.join(extra)}")
+        return problems
 
-    Returns:
-        One message per difference; empty if the mounted secrets match.
-    """
-    problems = []
-    expected = {secret.name for secret in spec.secrets if secret.required}
-    missing = sorted(expected - set(report.secrets))
-    if missing:
-        problems.append(f"required secrets not mounted: {', '.join(missing)}")
-    extra = sorted(set(report.secrets) - {s.name for s in spec.secrets})
-    if extra:
-        problems.append(f"undeclared secrets mounted: {', '.join(extra)}")
-    return problems
+    def diff(self, spec: deployment.Deployment) -> list[str]:
+        """Lists the differences in filesystem, user and resource limits.
 
+        Args:
+            spec: What was meant to run.
 
-def diff(spec: deployment.Deployment, report: Runtime) -> list[str]:
-    """Lists the differences in filesystem, user and resource limits.
+        Returns:
+            One message per difference; empty if isolation and limits conform.
+        """
+        problems = []
+        if not self.immutable:
+            problems.append("root filesystem is writable")
+        if not self.unprivileged:
+            problems.append("container runs as root")
+        if (
+            self.memory is not None
+            and self.memory > spec.resources.limits.memory
+        ):
+            problems.append("memory limit exceeds the spec")
+        if self.limit is not None and self.limit > spec.resources.limits.cpu:
+            problems.append("cpu limit exceeds the spec")
+        return problems
 
-    Args:
-        spec: What was meant to run.
-        report: What the platform says is running.
+    def audit(self, spec: deployment.Deployment) -> list[str]:
+        """Lists every way the running service differs from the spec.
 
-    Returns:
-        One message per difference; empty if isolation and limits conform.
-    """
-    problems = []
-    if not report.immutable:
-        problems.append("root filesystem is writable")
-    if not report.unprivileged:
-        problems.append("container runs as root")
-    if (
-        report.memory is not None
-        and report.memory > spec.resources.limits.memory
-    ):
-        problems.append("memory limit exceeds the spec")
-    if report.limit is not None and report.limit > spec.resources.limits.cpu:
-        problems.append("cpu limit exceeds the spec")
-    return problems
+        An empty list means the platform runs exactly what the spec says. The
+        comparison is on digests and limits, never on tags or names.
 
+        Args:
+            spec: What was meant to run.
 
-def audit(spec: deployment.Deployment, report: Runtime) -> list[str]:
-    """Lists every way the running service differs from the spec.
-
-    An empty list means the platform runs exactly what the spec says. The
-    comparison is on digests and limits, never on tags or names.
-
-    Args:
-        spec: What was meant to run.
-        report: What the platform says is running.
-
-    Returns:
-        One message per difference; empty if the runtime conforms.
-    """
-    return [
-        *divergences(spec, report),
-        *mounts(spec, report),
-        *diff(spec, report),
-    ]
+        Returns:
+            One message per difference; empty if the runtime conforms.
+        """
+        problems = [
+            *self.divergences(spec),
+            *self.mounts(spec),
+            *self.diff(spec),
+        ]
+        logger.debug("runtime audit found %d differences", len(problems))
+        return problems
 
 
 class Provider(abc.ABC):
@@ -188,15 +194,24 @@ class Provider(abc.ABC):
         """
         missing = set(spec.image.architectures) - set(self.support())
         if missing:
+            logger.debug(
+                "%s cannot run %d image architectures",
+                self.provider or "adapter",
+                len(missing),
+            )
             raise errors.ConfigError(
                 f"{self.provider or 'adapter'} cannot run "
                 + ", ".join(sorted(item.value for item in missing))
             )
         report = self.apply(spec)
-        problems = audit(spec, report)
+        problems = report.audit(spec)
         if problems:
+            logger.error(
+                "deployment differs from its spec in %d ways", len(problems)
+            )
             raise errors.ArtifactError(
                 "deployment does not match its spec: " + "; ".join(problems),
                 {"problems": problems},
             )
+        logger.info("%s runs the spec it was given", self.provider or "adapter")
         return report

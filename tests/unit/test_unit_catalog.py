@@ -18,8 +18,8 @@ def test_a_field_strips_whitespace_and_round_trips():
     field = evidence.Field("  age ", " int64 ")
     assert field.name == "age"
     assert field.kind == "int64"
-    assert field.to_dict() == {"name": "age", "kind": "int64"}
-    assert evidence.Field.from_dict({"name": "age", "kind": "int64"}) == field
+    assert field.encode() == {"name": "age", "kind": "int64"}
+    assert evidence.Field.decode({"name": "age", "kind": "int64"}) == field
 
 
 @pytest.mark.parametrize(
@@ -45,7 +45,7 @@ def test_missingness_sorts_fields_and_reports_its_fraction():
     record = evidence.Missingness("observed", 8, 2, 1, {"b": 1, "a": 1})
     assert list(record.fields) == ["a", "b"]
     assert record.fraction == 0.25
-    assert record.to_dict() == {
+    assert record.encode() == {
         "status": "observed",
         "total": 8,
         "missing": 2,
@@ -88,11 +88,11 @@ def test_missingness_rejects_inconsistent_counts(arguments, kind, message):
 
 def test_missingness_round_trips_and_checks_its_recorded_fraction():
     record = evidence.Missingness("observed", 4, 1, 1, {"a": 1})
-    assert evidence.Missingness.from_dict(record.to_dict()) == record
+    assert evidence.Missingness.decode(record.encode()) == record
     loose = {"status": "s", "total": 4, "missing": 1, "incomplete": 1}
-    assert evidence.Missingness.from_dict(loose).fields == {}
+    assert evidence.Missingness.decode(loose).fields == {}
     with pytest.raises(errors.InputError, match="missing_fraction"):
-        evidence.Missingness.from_dict(loose | {"missing_fraction": 0.5})
+        evidence.Missingness.decode(loose | {"missing_fraction": 0.5})
 
 
 def test_missingness_records_its_legacy_renames():
@@ -106,13 +106,13 @@ def test_missingness_records_its_legacy_renames():
 
 def test_duplication_round_trips():
     record = evidence.Duplication("observed", 2, 0.5, "m")
-    assert record.to_dict() == {
+    assert record.encode() == {
         "status": "observed",
         "rows": 2,
         "fraction": 0.5,
         "method": "m",
     }
-    assert evidence.Duplication.from_dict(record.to_dict()) == record
+    assert evidence.Duplication.decode(record.encode()) == record
     assert evidence.Duplication("s", 0, 0.0, "m").fraction == 0.0
     assert evidence.Duplication("s", 1, 1.0, "m").fraction == 1.0
     assert evidence.Duplication.migrations[0].renames == {
@@ -142,7 +142,7 @@ def test_duplication_rejects_bad_accounting(arguments, kind, message):
 def test_labeling_sorts_its_distribution_and_round_trips():
     record = evidence.Labeling("observed", "y", 3, 1, 2, {"b": 1, "a": 2})
     assert list(record.distribution) == ["a", "b"]
-    assert record.to_dict() == {
+    assert record.encode() == {
         "status": "observed",
         "field": "y",
         "observed": 3,
@@ -150,10 +150,10 @@ def test_labeling_sorts_its_distribution_and_round_trips():
         "distinct": 2,
         "distribution": {"a": 2, "b": 1},
     }
-    assert evidence.Labeling.from_dict(record.to_dict()) == record
+    assert evidence.Labeling.decode(record.encode()) == record
     bare = {"status": "s", "observed": 0, "missing": 0, "distinct": 0}
-    assert evidence.Labeling.from_dict(bare).field is None
-    assert evidence.Labeling.from_dict(bare).distribution == {}
+    assert evidence.Labeling.decode(bare).field is None
+    assert evidence.Labeling.decode(bare).distribution == {}
     assert evidence.Labeling.migrations[0].renames == {
         "observed_count": "observed",
         "missing_count": "missing",
@@ -188,30 +188,32 @@ def test_labeling_rejects_inconsistent_counts(arguments, kind, message):
 
 
 def test_sequential_accepts_ordered_containers_but_not_text_or_mappings():
-    assert inspection.sequential([1])
-    assert inspection.sequential((1,))
-    assert inspection.sequential(numpy.array([1]))
-    assert not inspection.sequential("ab")
-    assert not inspection.sequential(b"ab")
-    assert not inspection.sequential(bytearray(b"ab"))
-    assert not inspection.sequential({"a": 1})
-    assert not inspection.sequential(3)
+    assert inspection.Intake(data=[1]).sequential()
+    assert inspection.Intake(data=(1,)).sequential()
+    assert inspection.Intake(data=numpy.array([1])).sequential()
+    assert not inspection.Intake(data="ab").sequential()
+    assert not inspection.Intake(data=b"ab").sequential()
+    assert not inspection.Intake(data=bytearray(b"ab")).sequential()
+    assert not inspection.Intake(data={"a": 1}).sequential()
+    assert not inspection.Intake(data=3).sequential()
 
 
 def test_measure_returns_plain_integers():
-    shape = inspection.measure(pandas.DataFrame({"a": [1, 2]}))
+    shape = inspection.Frame(frame=pandas.DataFrame({"a": [1, 2]})).measure()
     assert shape == (2, 1)
     assert all(type(value) is int for value in shape)
 
 
 def test_a_named_series_becomes_a_one_column_frame():
-    frame, kind, shape = inspection.adopt(pandas.Series([1, 2], name="x"))
+    frame, kind, shape = inspection.Intake(
+        data=pandas.Series([1, 2], name="x")
+    ).adopt()
     assert list(frame.columns) == ["x"]
     assert (kind, shape) == ("pandas_series", (2, 1))
-    frame = inspection.adopt(pandas.Series([1]))[0]
+    frame = inspection.Intake(data=pandas.Series([1])).adopt()[0]
     assert list(frame.columns) == ["value"]
     data = pandas.DataFrame({"a": [1]})
-    assert inspection.adopt(data) == (
+    assert inspection.Intake(data=data).adopt() == (
         data,
         "pandas_dataframe",
         (1, 1),
@@ -219,16 +221,18 @@ def test_a_named_series_becomes_a_one_column_frame():
 
 
 def test_tabulate_reads_each_array_rank():
-    frame, kind, shape = inspection.tabulate(numpy.array(5))
+    frame, kind, shape = inspection.Intake(data=numpy.array(5)).tabulate()
     assert frame["value"].tolist() == [5]
     assert (kind, shape) == ("numpy_scalar", ())
-    frame, kind, shape = inspection.tabulate(numpy.array([1, 2, 3]))
+    frame, kind, shape = inspection.Intake(
+        data=numpy.array([1, 2, 3])
+    ).tabulate()
     assert frame["value"].tolist() == [1, 2, 3]
     assert (kind, shape) == ("numpy_array", (3,))
-    frame, kind, shape = inspection.tabulate(numpy.zeros((2, 3)))
+    frame, kind, shape = inspection.Intake(data=numpy.zeros((2, 3))).tabulate()
     assert list(frame.columns) == ["0", "1", "2"]
     assert shape == (2, 3)
-    assert inspection.tabulate(numpy.zeros((1, 2, 3))) == (
+    assert inspection.Intake(data=numpy.zeros((1, 2, 3))).tabulate() == (
         None,
         "numpy_array",
         (1, 2, 3),
@@ -237,45 +241,58 @@ def test_tabulate_reads_each_array_rank():
 
 
 def test_a_mapping_is_columns_when_every_value_is_a_sequence():
-    frame, kind, shape = inspection.assemble({"a": [1, 2], "b": (3, 4)})
+    frame, kind, shape = inspection.Intake(
+        data={"a": [1, 2], "b": (3, 4)}
+    ).assemble()
     assert (kind, shape) == ("column_mapping", (2, 2))
     assert frame["b"].tolist() == [3, 4]
-    frame, kind, shape = inspection.assemble({"a": [1], "b": 2})
+    frame, kind, shape = inspection.Intake(data={"a": [1], "b": 2}).assemble()
     assert (kind, shape) == ("record_mapping", (1, 2))
-    kind, shape = inspection.assemble({})[1:]
+    kind, shape = inspection.Intake(data={}).assemble()[1:]
     assert (kind, shape) == ("record_mapping", (1, 0))
     with pytest.raises(errors.InputError, match="equal lengths"):
-        inspection.assemble({"a": [1], "b": [1, 2]})
+        inspection.Intake(data={"a": [1], "b": [1, 2]}).assemble()
 
 
 def test_coerce_routes_each_supported_form():
-    assert inspection.coerce(pandas.Series([1]))[1] == "pandas_series"
-    assert inspection.coerce(numpy.array([1]))[1] == "numpy_array"
-    assert inspection.coerce({"a": 1})[1] == "record_mapping"
-    frame, kind, shape = inspection.coerce([{"a": 1}, {"a": 2}])
+    assert (
+        inspection.Intake(data=pandas.Series([1])).coerce()[1]
+        == "pandas_series"
+    )
+    assert inspection.Intake(data=numpy.array([1])).coerce()[1] == "numpy_array"
+    assert inspection.Intake(data={"a": 1}).coerce()[1] == "record_mapping"
+    frame, kind, shape = inspection.Intake(data=[{"a": 1}, {"a": 2}]).coerce()
     assert (kind, shape) == ("record_sequence", (2, 1))
-    frame, kind, shape = inspection.coerce((1, 2, 3))
+    frame, kind, shape = inspection.Intake(data=(1, 2, 3)).coerce()
     assert (kind, shape) == ("sequence", (3, 1))
     assert frame["value"].tolist() == [1, 2, 3]
-    frame, kind, shape = inspection.coerce([])
+    frame, kind, shape = inspection.Intake(data=[]).coerce()
     assert (kind, shape) == ("sequence", (0, 1))
-    assert inspection.coerce([{"a": 1}, 2])[1] == "sequence"
-    assert inspection.coerce(b"abc") == (None, "bytes", (3,))
+    assert inspection.Intake(data=[{"a": 1}, 2]).coerce()[1] == "sequence"
+    assert inspection.Intake(data=b"abc").coerce() == (None, "bytes", (3,))
 
 
 def test_fallback_describes_bytes_scalars_and_opaque_objects():
-    assert inspection.fallback(memoryview(b"ab")) == (None, "bytes", (2,))
-    assert inspection.fallback(bytearray(b"a")) == (None, "bytes", (1,))
+    assert inspection.Intake(data=memoryview(b"ab")).fallback() == (
+        None,
+        "bytes",
+        (2,),
+    )
+    assert inspection.Intake(data=bytearray(b"a")).fallback() == (
+        None,
+        "bytes",
+        (1,),
+    )
     for value in ("s", 1, 1.5, True, datetime.date(2020, 1, 1), None):
-        frame, kind, shape = inspection.fallback(value)
+        frame, kind, shape = inspection.Intake(data=value).fallback()
         assert (kind, shape) == ("scalar", ())
         assert frame["value"].tolist() == [value]
-    assert inspection.fallback(object()) == (None, "object", ())
+    assert inspection.Intake(data=object()).fallback() == (None, "object", ())
 
 
 def test_describe_keeps_duplicate_columns_in_order():
     frame = pandas.DataFrame([[1, 2.5]], columns=["x", "x"])
-    assert inspection.describe(frame) == (
+    assert inspection.Frame(frame=frame).describe() == (
         evidence.Field("x", "int64"),
         evidence.Field("x", "float64"),
     )
@@ -285,7 +302,7 @@ def test_tally_counts_missing_values_and_names_duplicate_columns():
     frame = pandas.DataFrame(
         [[1, None, 3], [None, None, 4], [5, 6, 7]], columns=["a", "a", "b"]
     )
-    record = inspection.tally(frame)
+    record = inspection.Frame(frame=frame).tally()
     assert record.status == "observed"
     assert record.total == 9
     assert record.missing == 3
@@ -295,11 +312,11 @@ def test_tally_counts_missing_values_and_names_duplicate_columns():
 
 def test_dedupe_counts_every_copy_of_a_duplicate_row():
     frame = pandas.DataFrame({"a": [1, 1, 2, 3]})
-    record = inspection.dedupe(frame)
+    record = inspection.Frame(frame=frame).dedupe()
     assert record == evidence.Duplication(
         "observed", 2, 0.5, "pandas.DataFrame.duplicated(keep=False)"
     )
-    empty = inspection.dedupe(pandas.DataFrame({"a": []}))
+    empty = inspection.Frame(frame=pandas.DataFrame({"a": []})).dedupe()
     assert (empty.rows, empty.fraction) == (0, 0.0)
 
 
@@ -308,7 +325,7 @@ def test_dedupe_reports_unhashable_rows_as_not_observed():
         def duplicated(self, keep="first"):
             raise TypeError("unhashable")
 
-    record = inspection.dedupe(Unhashable({"a": [1, 1]}))
+    record = inspection.Frame(frame=Unhashable({"a": [1, 1]})).dedupe()
     assert record.status == "not_observed"
     assert record.rows == 0
     assert record.fraction == 0.0
@@ -317,29 +334,35 @@ def test_dedupe_reports_unhashable_rows_as_not_observed():
 
 def test_summarize_without_a_declared_label_blocks_supervised_use():
     # Enforces website/src/pages/docs/data.astro:72.
-    label, limitations, blockers = inspection.summarize(None, None)
+    label, limitations, blockers = inspection.Frame(
+        frame=pandas.DataFrame()
+    ).summarize(None)
     assert label == evidence.Labeling("not_declared", None, 0, 0, 0, {})
     assert limitations == ("label_was_not_declared",)
     assert blockers == ("label_contract_not_declared_for_supervised_use",)
 
 
 def test_summarize_reports_an_absent_or_ambiguous_label():
-    label, limitations, blockers = inspection.summarize(None, "y")
+    label, limitations, blockers = inspection.Frame(
+        frame=pandas.DataFrame()
+    ).summarize("y")
     assert label.status == "not_observed"
     assert label.field == "y"
     assert limitations == ("declared_label_could_not_be_observed",)
     assert blockers == ("declared_label_field_is_not_available",)
     frame = pandas.DataFrame({"x": [1]})
-    assert inspection.summarize(frame, "y")[0].status == "not_observed"
+    assert (
+        inspection.Frame(frame=frame).summarize("y")[0].status == "not_observed"
+    )
     twin = pandas.DataFrame([[1, 2]], columns=["y", "y"])
-    label, limitations, blockers = inspection.summarize(twin, "y")
+    label, limitations, blockers = inspection.Frame(frame=twin).summarize("y")
     assert label.status == "not_observed"
     assert limitations == blockers == ("declared_label_field_is_ambiguous",)
 
 
 def test_summarize_counts_labels_by_canonical_value():
     frame = pandas.DataFrame({"y": ["a", "b", "a", None]})
-    label, limitations, blockers = inspection.summarize(frame, "y")
+    label, limitations, blockers = inspection.Frame(frame=frame).summarize("y")
     assert label == evidence.Labeling(
         "observed", "y", 3, 1, 2, {'"a"': 2, '"b"': 1}
     )
@@ -348,11 +371,11 @@ def test_summarize_counts_labels_by_canonical_value():
 
 def test_summarize_flags_a_constant_label_and_an_all_missing_label():
     constant = pandas.DataFrame({"y": [1, 1]})
-    label, blockers = inspection.summarize(constant, "y")[::2]
+    label, blockers = inspection.Frame(frame=constant).summarize("y")[::2]
     assert (label.status, label.distribution) == ("constant", {"1": 2})
     assert blockers == ("label_is_constant",)
     empty = pandas.DataFrame({"y": [None, None]})
-    label, blockers = inspection.summarize(empty, "y")[::2]
+    label, blockers = inspection.Frame(frame=empty).summarize("y")[::2]
     assert (label.status, label.missing, label.observed) == (
         "missing_all",
         2,
@@ -363,7 +386,7 @@ def test_summarize_flags_a_constant_label_and_an_all_missing_label():
 
 def test_frame_content_lists_kind_shape_schema_and_rows():
     frame = pandas.DataFrame({"a": [1, 2], "b": [0.5, 1.5]})
-    assert inspection.extract(frame, "k", (2, 2)) == {
+    assert inspection.Frame(frame=frame).extract("k", (2, 2)) == {
         "data_kind": "k",
         "shape": [2, 2],
         "schema": [
@@ -377,7 +400,7 @@ def test_frame_content_lists_kind_shape_schema_and_rows():
 def test_examine_reports_missing_and_duplicate_rows_as_blockers():
     # Enforces website/src/pages/docs/data.astro:72.
     frame = pandas.DataFrame({"a": [1, 1, None], "y": [0, 0, 1]})
-    observed = inspection.examine(frame, "y", None)
+    observed = inspection.Observation.examine(frame, "y", None)
     assert observed.kind == "pandas_dataframe"
     assert observed.shape == (3, 2)
     assert observed.samples == 3
@@ -391,30 +414,32 @@ def test_examine_reports_missing_and_duplicate_rows_as_blockers():
     )
     assert observed.identity.startswith("sha256:")
     assert len(observed.identity) == 71
-    again = inspection.examine(frame.copy(), "y", None)
+    again = inspection.Observation.examine(frame.copy(), "y", None)
     assert again.identity == observed.identity
 
 
 def test_examine_of_clean_data_has_no_quality_blockers():
-    observed = inspection.examine({"a": [1, 2], "y": [0, 1]}, "y", None)
+    observed = inspection.Observation.examine(
+        {"a": [1, 2], "y": [0, 1]}, "y", None
+    )
     assert observed.limitations == ()
     assert observed.blockers == ()
     assert observed.label.status == "observed"
 
 
 def test_examine_uses_a_supplied_identity_in_normal_form():
-    observed = inspection.examine([1, 2], None, DIGEST.upper())
+    observed = inspection.Observation.examine([1, 2], None, DIGEST.upper())
     assert observed.identity == f"sha256:{DIGEST}"
     assert observed.limitations == (
         "label_was_not_declared",
         "content_identity_was_supplied_by_caller",
     )
     with pytest.raises(errors.InputError, match="content_identity"):
-        inspection.examine([1], None, "abc")
+        inspection.Observation.examine([1], None, "abc")
 
 
 def test_examine_digests_bytes_without_decoding_them():
-    observed = inspection.examine(b"abc", None, None)
+    observed = inspection.Observation.examine(b"abc", None, None)
     assert observed.identity == (f"sha256:{hashlib.sha256(b'abc').hexdigest()}")
     assert observed.schema == (evidence.Field("payload", "bytes"),)
     assert observed.samples == 1
@@ -429,7 +454,7 @@ def test_examine_digests_bytes_without_decoding_them():
         "label_contract_not_declared_for_supervised_use",
         "modality_specific_decoder_not_declared",
     )
-    supplied = inspection.examine(b"abc", "y", DIGEST)
+    supplied = inspection.Observation.examine(b"abc", "y", DIGEST)
     assert supplied.identity == f"sha256:{DIGEST}"
     assert supplied.limitations[0] == "content_identity_was_supplied_by_caller"
     assert supplied.label.status == "not_observed"
@@ -437,8 +462,10 @@ def test_examine_digests_bytes_without_decoding_them():
 
 def test_examine_needs_an_identity_for_opaque_data():
     with pytest.raises(errors.KindError, match="opaque data"):
-        inspection.examine(object(), None, None)
-    observed = inspection.examine(numpy.zeros((1, 1, 1)), None, DIGEST)
+        inspection.Observation.examine(object(), None, None)
+    observed = inspection.Observation.examine(
+        numpy.zeros((1, 1, 1)), None, DIGEST
+    )
     assert observed.schema == (evidence.Field("value", "ndarray"),)
     assert observed.shape == (1, 1, 1)
     assert observed.limitations == (

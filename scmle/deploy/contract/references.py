@@ -6,12 +6,15 @@ The value checks every part of the deployment contract shares live here too.
 from collections.abc import Mapping
 import dataclasses
 import enum
+import logging
 import math
 import re
 from typing import Any
 from typing import Self
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 DIGEST_PATTERN = re.compile(r"sha256:[0-9a-f]{64}")
 NAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}")
@@ -45,68 +48,79 @@ class Environment(enum.StrEnum):
     PRODUCTION = "production"
 
 
-def require(value: object, field_name: str) -> str:
-    """Returns `value` if it is a `sha256:<64 hex>` digest.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Field:
+    """A value read from a spec or record, with the name it is reported by.
 
-    Args:
-        value: The candidate digest.
-        field_name: Name used in the error message.
-
-    Returns:
-        `value`, unchanged.
-
-    Raises:
-        ConfigError: If `value` is not `sha256:` followed by 64 lowercase hex
-            characters (a tag is not a digest).
+    Attributes:
+        value: The candidate value, of any type a record may hold.
+        name: Name used in the error message.
     """
-    if not isinstance(value, str) or DIGEST_PATTERN.fullmatch(value) is None:
-        raise errors.ConfigError(
-            f"{field_name} must be 'sha256:' followed by 64 lowercase hex "
-            "characters (a tag is not a digest)"
-        )
-    return value
 
+    value: object
+    name: str
 
-def simple(value: object, field_name: str) -> str:
-    """Returns `value` if it is a plain identifier.
+    def digest(self) -> str:
+        """Returns the value if it is a `sha256:<64 hex>` digest.
 
-    Args:
-        value: The candidate name.
-        field_name: Name used in the error message.
+        Returns:
+            The value, unchanged.
 
-    Returns:
-        `value`, unchanged.
+        Raises:
+            ConfigError: If the value is not `sha256:` followed by 64
+                lowercase hex characters (a tag is not a digest).
+        """
+        value = self.value
+        if (
+            not isinstance(value, str)
+            or DIGEST_PATTERN.fullmatch(value) is None
+        ):
+            logger.debug("%s is not a sha256 digest", self.name)
+            raise errors.ConfigError(
+                f"{self.name} must be 'sha256:' followed by 64 lowercase hex "
+                "characters (a tag is not a digest)"
+            )
+        return value
 
-    Raises:
-        ConfigError: If `value` does not match `NAME_PATTERN`.
-    """
-    if not isinstance(value, str) or NAME_PATTERN.fullmatch(value) is None:
-        raise errors.ConfigError(f"{field_name} is not a valid name: {value!r}")
-    return value
+    def identifier(self) -> str:
+        """Returns the value if it is a plain identifier.
 
+        Returns:
+            The value, unchanged.
 
-def enforce(value: object, field_name: str) -> float:
-    """Returns `value` if it is a positive finite number.
+        Raises:
+            ConfigError: If the value does not match `NAME_PATTERN`.
+        """
+        value = self.value
+        if not isinstance(value, str) or NAME_PATTERN.fullmatch(value) is None:
+            logger.debug("%s is not a valid name", self.name)
+            raise errors.ConfigError(
+                f"{self.name} is not a valid name: {value!r}"
+            )
+        return value
 
-    Args:
-        value: The candidate number (a bool is refused).
-        field_name: Name used in the error message.
+    def positive(self) -> float:
+        """Returns the value if it is a positive finite number.
 
-    Returns:
-        `value`, unchanged.
+        A bool is refused.
 
-    Raises:
-        ConfigError: If `value` is not an int or float, is not finite, or is not
-            greater than zero.
-    """
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, int | float)
-        or not math.isfinite(value)
-        or value <= 0
-    ):
-        raise errors.ConfigError(f"{field_name} must be positive and finite")
-    return value
+        Returns:
+            The value, unchanged.
+
+        Raises:
+            ConfigError: If the value is not an int or float, is not finite,
+                or is not greater than zero.
+        """
+        value = self.value
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int | float)
+            or not math.isfinite(value)
+            or value <= 0
+        ):
+            logger.debug("%s is not positive and finite", self.name)
+            raise errors.ConfigError(f"{self.name} must be positive and finite")
+        return value
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -138,11 +152,12 @@ class Image:
                 not a valid `Architecture` value is rejected with a
                 `ValueError`.
         """
-        simple(self.repository, "image.repository")
-        require(self.digest, "image.digest")
+        Field(value=self.repository, name="image.repository").identifier()
+        Field(value=self.digest, name="image.digest").digest()
         converted = tuple(Architecture(item) for item in self.architectures)
         object.__setattr__(self, "architectures", converted)
         if not converted or len(set(converted)) != len(converted):
+            logger.debug("image architectures are empty or repeated")
             raise errors.ConfigError(
                 "image.architectures must be non-empty and unique"
             )
@@ -152,7 +167,7 @@ class Image:
         """The pull reference `repository@digest`."""
         return f"{self.repository}@{self.digest}"
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-compatible record.
 
         Returns:
@@ -166,11 +181,11 @@ class Image:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the reference from a record.
 
         Args:
-            record: A record produced by `to_dict`.
+            record: A record produced by `encode`.
 
         Returns:
             The reference.
@@ -210,14 +225,16 @@ class Bundle:
                 boolean; an invalid model name or digest is refused with the
                 same error.
         """
-        simple(self.model, "bundle.model")
+        Field(value=self.model, name="bundle.model").identifier()
         if VERSION_PATTERN.fullmatch(str(self.version)) is None:
+            logger.debug("bundle version is not valid")
             raise errors.ConfigError("bundle.version is not valid")
-        require(self.digest, "bundle.digest")
+        Field(value=self.digest, name="bundle.digest").digest()
         if not isinstance(self.signed, bool):
+            logger.debug("bundle signed flag is not a boolean")
             raise errors.ConfigError("bundle.signed must be a boolean")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-compatible record.
 
         Returns:
@@ -226,11 +243,11 @@ class Bundle:
         return dataclasses.asdict(self)
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the reference from a record.
 
         Args:
-            record: A record produced by `to_dict`.
+            record: A record produced by `encode`.
 
         Returns:
             The reference.
@@ -275,6 +292,7 @@ class Secret:
                 `env`, an absolute path for `file`).
         """
         if VARIABLE_PATTERN.fullmatch(self.name) is None:
+            logger.debug("a secret name is not an upper-case variable")
             raise errors.ConfigError(
                 f"secret name must be an upper-case variable: {self.name!r}"
             )
@@ -288,6 +306,9 @@ class Secret:
             or "=" in text
             or PRIVATE_KEY_MARKER in text
         ):
+            logger.debug(
+                "secret %s locator is not a plain reference", self.name
+            )
             raise errors.ConfigError(
                 f"secret {self.name} locator must be a plain reference"
             )
@@ -295,17 +316,23 @@ class Secret:
             self.source is Source.ENVIRONMENT
             and VARIABLE_PATTERN.fullmatch(text) is None
         ):
+            logger.debug(
+                "secret %s env locator is not a variable name", self.name
+            )
             raise errors.ConfigError(
                 f"secret {self.name} env locator must be a variable name"
             )
         if self.source is Source.FILE and not text.startswith("/"):
+            logger.debug(
+                "secret %s file locator is not an absolute path", self.name
+            )
             raise errors.ConfigError(
                 f"secret {self.name} file locator must be an absolute path"
             )
         if self.source is Source.STORE:
-            simple(text, f"secret {self.name} locator")
+            Field(value=text, name=f"secret {self.name} locator").identifier()
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-compatible record.
 
         Returns:
@@ -319,11 +346,11 @@ class Secret:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the reference from a record.
 
         Args:
-            record: A record produced by `to_dict`; `required` defaults to True.
+            record: A record produced by `encode`; `required` defaults to True.
                 A missing `name`, `source` or `locator` raises `KeyError`, and
                 an unknown `source` raises `ValueError`.
 

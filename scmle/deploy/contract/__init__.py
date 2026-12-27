@@ -4,7 +4,7 @@ One typed specification says what runs (an image by digest, a model bundle by
 digest), how it is configured, which secrets it may read (by reference, never
 by value), how much it may use and how it proves it is alive and ready. An
 adapter for a platform (local, AWS, GCP) turns that spec into infrastructure
-calls and reports what is actually running; `audit` compares
+calls and reports what is actually running; `Runtime.audit` compares
 the two. Adapters differ only in those calls. Nothing here talks to a cloud.
 
 `references` holds the pinned image, bundle and secret references and the
@@ -12,11 +12,10 @@ value checks, `deployment` the validated spec, and `runtime` the platform's
 report, the conformance comparison and the adapter interface.
 """
 
-from scmle.deploy.contract.deployment import canonize
+import logging
+
 from scmle.deploy.contract.deployment import Deployment
 from scmle.deploy.contract.deployment import ENVIRONMENT_VARIABLE
-from scmle.deploy.contract.deployment import harden
-from scmle.deploy.contract.deployment import nonsecret
 from scmle.deploy.contract.deployment import PORT_LIMIT
 from scmle.deploy.contract.deployment import Probes
 from scmle.deploy.contract.deployment import PRODUCTION
@@ -28,23 +27,19 @@ from scmle.deploy.contract.deployment import TRUSTED_VARIABLE
 from scmle.deploy.contract.references import Architecture
 from scmle.deploy.contract.references import Bundle
 from scmle.deploy.contract.references import DIGEST_PATTERN
-from scmle.deploy.contract.references import enforce
 from scmle.deploy.contract.references import Environment
+from scmle.deploy.contract.references import Field
 from scmle.deploy.contract.references import Image
 from scmle.deploy.contract.references import NAME_PATTERN
 from scmle.deploy.contract.references import PRIVATE_KEY_MARKER
-from scmle.deploy.contract.references import require
 from scmle.deploy.contract.references import Secret
-from scmle.deploy.contract.references import simple
 from scmle.deploy.contract.references import Source
 from scmle.deploy.contract.references import VARIABLE_PATTERN
 from scmle.deploy.contract.references import VERSION_PATTERN
-from scmle.deploy.contract.runtime import audit
-from scmle.deploy.contract.runtime import diff
-from scmle.deploy.contract.runtime import divergences
-from scmle.deploy.contract.runtime import mounts
 from scmle.deploy.contract.runtime import Provider
 from scmle.deploy.contract.runtime import Runtime
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "DIGEST_PATTERN",
@@ -62,6 +57,7 @@ __all__ = [
     "Bundle",
     "Deployment",
     "Environment",
+    "Field",
     "Image",
     "Probes",
     "Provider",
@@ -70,14 +66,4 @@ __all__ = [
     "Runtime",
     "Secret",
     "Source",
-    "audit",
-    "canonize",
-    "diff",
-    "divergences",
-    "enforce",
-    "harden",
-    "mounts",
-    "nonsecret",
-    "require",
-    "simple",
 ]

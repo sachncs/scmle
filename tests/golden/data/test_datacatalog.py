@@ -3,6 +3,7 @@
 import datetime
 import decimal
 import json
+import types
 
 import numpy
 import pandas
@@ -75,13 +76,13 @@ class TestCanon:
         observed = {}
         for name, value in values.items():
             observed[name] = {
-                "canonicalize": golden.capture(canon.canonicalize, value),
-                "normalise": golden.capture(canon.normalise, value),
-                "canonize": golden.capture(canon.canonize, value),
-                "fingerprint": golden.capture(canon.fingerprint, value),
+                "canonicalize": golden.capture(canon.Canon(value=value).canonicalize),
+                "normalise": golden.capture(canon.Canon(value=value).normalise),
+                "canonize": golden.capture(canon.Canon(value=value).canonize),
+                "fingerprint": golden.capture(canon.Canon(value=value).fingerprint),
             }
         observed["convert"] = [
-            golden.capture(canon.convert, value)
+            golden.capture(canon.Canon(value=value).convert)
             for value in ({"b": 1, "a": 2}, [3, 1], (1,), {2, 1}, frozenset({"x"}), {1: "int-key"})
         ]
         golden.check("canon", observed)
@@ -93,24 +94,24 @@ class TestIdentity:
     def testidentity(self, golden):
         uris = ["S3://Bucket/Key.csv", "  https://host/a?b=1#c  ", "memory://", "C:\\data\\x.csv"]
         observed = {
-            "normalize": {uri: golden.capture(identity.normalize, uri) for uri in uris[:3]},
+            "normalize": {uri: golden.capture(identity.Source(uri).normalize) for uri in uris[:3]},
             "assay": [
-                golden.capture(identity.assay, value, "digest")
+                golden.capture(identity.Digest(value=value, name="digest").assay)
                 for value in (DIGEST, "AB" * 32, "ab" * 31, "zz" * 32, "sha256:" + "CD" * 32)
             ],
         }
         source = identity.Source("s3://bucket/data.csv", " v1 ", "team", "export", "internal")
         observed["source"] = {
-            "dict": source.to_dict(),
+            "dict": source.encode(),
             "identity": source.identity,
-            "roundtrip": identity.Source.from_dict(source.to_dict()) == source,
+            "roundtrip": identity.Source.decode(source.encode()) == source,
             "legacy": golden.capture(
-                identity.Source.from_dict,
+                identity.Source.decode,
                 {"uri": "s3://b/k", "acquisition_method": "m", "privacy_classification": "p"},
             ),
             "empty": golden.capture(identity.Source, "  "),
             "badversion": golden.capture(identity.Source, "memory://", 3),
-            "default": identity.Source().to_dict(),
+            "default": identity.Source().encode(),
         }
         golden.check("identity", observed)
 
@@ -120,20 +121,21 @@ class TestEvidence:
 
     def testevidence(self, golden):
         frame = Samples.frame()
-        missing = inspection.tally(frame)
-        duplicated = inspection.dedupe(frame)
-        labeling, limits, blocks = inspection.summarize(frame, "y")
+        held = inspection.Frame(frame=frame)
+        missing = held.tally()
+        duplicated = held.dedupe()
+        labeling, limits, blocks = held.summarize("y")
         observed = {
-            "field": evidence.Field(" x ", " float64 ").to_dict(),
-            "fieldlegacy": evidence.Field.from_dict({"name": "a", "kind": "int"}).to_dict(),
+            "field": evidence.Field(" x ", " float64 ").encode(),
+            "fieldlegacy": evidence.Field.decode({"name": "a", "kind": "int"}).encode(),
             "fieldempty": golden.capture(evidence.Field, "", "int"),
-            "missingness": missing.to_dict(),
+            "missingness": missing.encode(),
             "fraction": missing.fraction,
-            "missingroundtrip": evidence.Missingness.from_dict(missing.to_dict()) == missing,
-            "duplication": duplicated.to_dict(),
-            "duplicationroundtrip": evidence.Duplication.from_dict(duplicated.to_dict()) == duplicated,
-            "labeling": labeling.to_dict(),
-            "labelroundtrip": evidence.Labeling.from_dict(labeling.to_dict()) == labeling,
+            "missingroundtrip": evidence.Missingness.decode(missing.encode()) == missing,
+            "duplication": duplicated.encode(),
+            "duplicationroundtrip": evidence.Duplication.decode(duplicated.encode()) == duplicated,
+            "labeling": labeling.encode(),
+            "labelroundtrip": evidence.Labeling.decode(labeling.encode()) == labeling,
             "limits": limits,
             "blocks": blocks,
         }
@@ -146,25 +148,25 @@ class TestInspection:
     def testcoerce(self, golden):
         observed = {}
         for name, value in Samples.inputs().items():
-            observed[name] = golden.capture(inspection.coerce, value)
+            observed[name] = golden.capture(inspection.Intake(data=value).coerce)
         observed["sequential"] = {
-            name: inspection.sequential(value) for name, value in Samples.inputs().items()
+            name: inspection.Intake(data=value).sequential() for name, value in Samples.inputs().items()
         }
-        observed["measure"] = inspection.measure(Samples.frame())
+        observed["measure"] = inspection.Frame(frame=Samples.frame()).measure()
         observed["adopt"] = [
-            inspection.adopt(Samples.frame()),
-            inspection.adopt(pandas.Series([1, 2], name="n")),
+            inspection.Intake(data=Samples.frame()).adopt(),
+            inspection.Intake(data=pandas.Series([1, 2], name="n")).adopt(),
         ]
         observed["tabulate"] = [
-            golden.capture(inspection.tabulate, value)
+            golden.capture(inspection.Intake(data=value).tabulate)
             for value in (numpy.arange(4), numpy.ones((2, 2)), numpy.zeros((1, 1, 1)), numpy.array(5))
         ]
         observed["assemble"] = [
-            golden.capture(inspection.assemble, value)
+            golden.capture(inspection.Intake(data=value).assemble)
             for value in ({"a": [1, 2]}, {"a": 1, "b": 2}, {"a": [1], "b": [1, 2]})
         ]
         observed["fallback"] = [
-            golden.capture(inspection.fallback, value) for value in (b"abc", 3.5, None, object())
+            golden.capture(inspection.Intake(data=value).fallback) for value in (b"abc", 3.5, None, object())
         ]
         golden.check("coerce", observed)
 
@@ -173,32 +175,32 @@ class TestInspection:
         twin = pandas.DataFrame([[1, 2], [1, 2]], columns=["a", "a"])
         unhashable = pandas.DataFrame({"a": [[1], [1]]})
         observed = {
-            "describe": inspection.describe(frame),
-            "describetwin": inspection.describe(twin),
-            "tally": inspection.tally(frame).to_dict(),
-            "dedupe": inspection.dedupe(frame).to_dict(),
-            "dedupetwin": inspection.dedupe(twin).to_dict(),
-            "dedupeunhashable": inspection.dedupe(unhashable).to_dict(),
+            "describe": inspection.Frame(frame=frame).describe(),
+            "describetwin": inspection.Frame(frame=twin).describe(),
+            "tally": inspection.Frame(frame=frame).tally().encode(),
+            "dedupe": inspection.Frame(frame=frame).dedupe().encode(),
+            "dedupetwin": inspection.Frame(frame=twin).dedupe().encode(),
+            "dedupeunhashable": inspection.Frame(frame=unhashable).dedupe().encode(),
             "summarize": [
-                golden.capture(inspection.summarize, frame, column)
+                golden.capture(inspection.Frame(frame=frame).summarize, column)
                 for column in ("y", "kind", None, "absent")
             ],
-            "summarizenone": golden.capture(inspection.summarize, None, "y"),
-            "extract": inspection.extract(frame, "dataframe", (5, 3)),
+            "summarizenone": golden.capture(inspection.Frame(frame=pandas.DataFrame()).summarize, "y"),
+            "extract": inspection.Frame(frame=frame).extract("dataframe", (5, 3)),
         }
         golden.check("frame", observed)
 
     def testexamine(self, golden):
         observed = {}
         for name, value in Samples.inputs().items():
-            observed[name] = golden.capture(inspection.examine, value, None, None)
-        observed["labelled"] = inspection.examine(Samples.frame(), "y", None)
-        observed["supplied"] = inspection.examine(Samples.frame(), None, DIGEST)
-        observed["opaque"] = golden.capture(inspection.examine, object(), None, None)
-        observed["opaquesupplied"] = golden.capture(inspection.examine, object(), None, DIGEST)
-        observed["scrutinize"] = inspection.scrutinize(Samples.frame(), "dataframe", (5, 3), "y", None)
-        observed["weigh"] = inspection.weigh(b"raw", "bytes", (3,), None, None)
-        observed["weighlabel"] = golden.capture(inspection.weigh, b"raw", "bytes", (3,), "y", DIGEST)
+            observed[name] = golden.capture(inspection.Observation.examine, value, None, None)
+        observed["labelled"] = inspection.Observation.examine(Samples.frame(), "y", None)
+        observed["supplied"] = inspection.Observation.examine(Samples.frame(), None, DIGEST)
+        observed["opaque"] = golden.capture(inspection.Observation.examine, object(), None, None)
+        observed["opaquesupplied"] = golden.capture(inspection.Observation.examine, object(), None, DIGEST)
+        observed["scrutinize"] = inspection.Observation.scrutinize(Samples.frame(), "dataframe", (5, 3), "y", None)
+        observed["weigh"] = inspection.Observation.weigh(b"raw", "bytes", (3,), None, None)
+        observed["weighlabel"] = golden.capture(inspection.Observation.weigh, b"raw", "bytes", (3,), "y", DIGEST)
         golden.check("examine", observed)
 
 
@@ -210,9 +212,12 @@ class TestManifest:
             "source": {"uri": "s3://b/k", "acquisition_method": "m"},
             "columns": [{"name": "a", "data_type": "int"}],
         }
+        step = manifest.Catalog.migrations[0]
         observed = {
             "census": [
-                golden.capture(manifest.census, samples, version)
+                golden.capture(
+                    manifest.Catalog.census, types.SimpleNamespace(samples=samples, schema_version=version)
+                )
                 for samples, version in (
                     (1, manifest.CATALOG_SCHEMA_VERSION),
                     (True, manifest.CATALOG_SCHEMA_VERSION),
@@ -222,17 +227,17 @@ class TestManifest:
                 )
             ],
             "version": manifest.CATALOG_SCHEMA_VERSION,
-            "adopt": manifest.adopt("s3://bucket/a").to_dict(),
+            "adopt": identity.Source.adopt("s3://bucket/a").encode(),
             "withhold": [
-                manifest.withhold(identity.Source("memory://")),
-                manifest.withhold(identity.Source("memory://", owner="o", acquisition="a", privacy="p")),
+                identity.Source("memory://").withhold(),
+                identity.Source("memory://", owner="o", acquisition="a", privacy="p").withhold(),
             ],
             "fingerprint": [
-                golden.capture(manifest.fingerprint, value)
+                golden.capture(manifest.Catalog.fingerprint, types.SimpleNamespace(digests=value))
                 for value in ({"content": DIGEST}, {"content": "AB" * 32}, {}, {"content": DIGEST, "x": DIGEST})
             ],
-            "lift": golden.capture(manifest.lift, json.loads(json.dumps(legacy))),
-            "lower": golden.capture(manifest.lower, manifest.lift(json.loads(json.dumps(legacy)))),
+            "lift": golden.capture(step.lift, json.loads(json.dumps(legacy))),
+            "lower": golden.capture(step.lower, step.lift(json.loads(json.dumps(legacy)))),
         }
         golden.check("helpers", observed)
 
@@ -265,20 +270,20 @@ class TestManifest:
             ("b", "b"),
         )
         observed = {
-            "dict": catalog.to_dict(),
+            "dict": catalog.encode(),
             "digest": catalog.digest,
             "canonize": catalog.canonize(),
             "contents": catalog.contents(),
             "reread": reread == catalog,
-            "load": manifest.load(path),
-            "vet": manifest.vet(catalog),
+            "load": manifest.Catalog.load(path),
+            "vet": catalog.vet(),
             "tampered": golden.capture(manifest.Catalog.read, tmp_path / "bad.json"),
             "junk": golden.capture(manifest.Catalog.read, tmp_path / "junk.json"),
             "missing": golden.capture(manifest.Catalog.read, tmp_path / "absent.json"),
-            "gleaned": gleaned.to_dict(),
-            "fromdict": manifest.Catalog.from_dict(catalog.to_dict()) == catalog,
+            "gleaned": gleaned.encode(),
+            "fromdict": manifest.Catalog.decode(catalog.encode()) == catalog,
             "inputs": {
-                name: golden.capture(lambda value: manifest.Catalog.observe(value).to_dict(), value)
+                name: golden.capture(lambda value: manifest.Catalog.observe(value).encode(), value)
                 for name, value in Samples.inputs().items()
             },
             "badkind": golden.capture(

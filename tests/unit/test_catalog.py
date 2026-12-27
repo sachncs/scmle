@@ -10,6 +10,7 @@ import pytest
 
 from scmle.data import catalog
 import scmle.data.catalog
+from scmle.data.catalog import canon
 from scripts import check_api_compatibility
 
 
@@ -130,7 +131,7 @@ def test_source_metadata_removes_governance_blockers_for_clean_data():
 
     assert result.blockers == ()
     assert result.label.status == "observed"
-    assert result.source.to_dict()["uri"] == "memory://customer-sample"
+    assert result.source.encode()["uri"] == "memory://customer-sample"
 
 
 @pytest.mark.parametrize(
@@ -211,10 +212,10 @@ def test_invalid_mapping_lengths_and_tampered_source_fail_closed():
         catalog.Catalog.observe({"a": [1], "b": [1, 2]})
 
     source = catalog.Source(uri="memory://source")
-    record = source.to_dict()
+    record = source.encode()
     record["uri"] = "memory://other"
     with pytest.raises(ValueError, match="source_identity"):
-        catalog.Source.from_dict(record)
+        catalog.Source.decode(record)
 
 
 def test_contract_components_reject_invalid_accounting():
@@ -236,7 +237,7 @@ def test_contract_components_reject_invalid_accounting():
     with pytest.raises(ValueError, match="fields"):
         catalog.Missingness("observed", 1, 0, 0, {"x": -1})
     with pytest.raises(ValueError, match="missing_fraction"):
-        catalog.Missingness.from_dict(
+        catalog.Missingness.decode(
             {
                 "status": "observed",
                 "total": 2,
@@ -274,18 +275,27 @@ def test_scalar_series_and_nested_value_observers_cover_type_boundaries():
     assert series_result.kind == "pandas_series"
     assert scalar.shape == () and scalar.samples == 1
     assert dated.kind == "scalar"
-    assert catalog.canonicalize(b"x")["bytes_length"] == 1
-    assert catalog.canonicalize(numpy.int64(4)) == 4
-    assert catalog.canonicalize(datetime.date(2026, 10, 23)) == ("2026-10-23")
-    assert catalog.canonicalize({"b": 2, "a": 1}) == {"a": 1, "b": 2}
-    assert catalog.canonicalize((1, 2)) == [1, 2]
-    assert catalog.canonicalize({1, 2}) == [1, 2]
-    assert catalog.canonicalize(float("nan")) == {"non_finite": "nan"}
-    assert catalog.canonicalize(float("-inf")) == {"non_finite": "-inf"}
-    assert catalog.canonicalize(numpy.asarray([1, 2])) == [1, 2]
-    assert catalog.canonicalize(pandas.NA) is None
+    assert canon.Canon(value=b"x").canonicalize()["bytes_length"] == 1
+    assert canon.Canon(value=numpy.int64(4)).canonicalize() == 4
+    assert canon.Canon(value=datetime.date(2026, 10, 23)).canonicalize() == (
+        "2026-10-23"
+    )
+    assert canon.Canon(value={"b": 2, "a": 1}).canonicalize() == {
+        "a": 1,
+        "b": 2,
+    }
+    assert canon.Canon(value=(1, 2)).canonicalize() == [1, 2]
+    assert canon.Canon(value={1, 2}).canonicalize() == [1, 2]
+    assert canon.Canon(value=float("nan")).canonicalize() == {
+        "non_finite": "nan"
+    }
+    assert canon.Canon(value=float("-inf")).canonicalize() == {
+        "non_finite": "-inf"
+    }
+    assert canon.Canon(value=numpy.asarray([1, 2])).canonicalize() == [1, 2]
+    assert canon.Canon(value=pandas.NA).canonicalize() is None
     with pytest.raises(TypeError, match="deterministically catalog"):
-        catalog.canonicalize(object())
+        canon.Canon(value=object()).canonicalize()
 
 
 def test_label_and_source_boundaries_are_explicit():

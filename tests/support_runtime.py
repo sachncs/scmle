@@ -82,7 +82,7 @@ class MemoryPlane(control.Platform):
         )
 
     def deploy(self, image_digest):
-        contract.require(image_digest, "image_digest")
+        contract.Field(value=image_digest, name="image_digest").digest()
         self.calls.append("deploy")
         name = f"serve-{len(self.digests) + 1}"
         self.digests[name] = self.runs or image_digest

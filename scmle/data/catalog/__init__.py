@@ -4,47 +4,23 @@ This package observes caller-owned data before modelling.  It deliberately
 stops at data understanding: it does not infer a task, select a model, or
 claim that an arbitrary modality is supported for training.
 
-The package keeps every name the single module catalog.py had, so callers
-are unchanged, and the classes in `__all__` keep ``scmle.data.catalog`` as
-their module, which the public API snapshot records in `Catalog`'s
-signature. It splits by concern: `canon` (canonical JSON and digests),
-`identity` (sources), `evidence` (schema, missingness, duplicate and label
-summaries), `inspection` (the data observers) and `manifest` (`Catalog`).
+The classes in `__all__` keep ``scmle.data.catalog`` as their module, which
+the public API snapshot records in `Catalog`'s signature. The package splits
+by concern: `canon` (canonical JSON and digests), `identity` (sources and
+digests), `evidence` (schema, missingness, duplicate and label summaries),
+`inspection` (the data observers) and `manifest` (`Catalog`).
 """
 
-# ruff: noqa: F401 - the names below are re-exported for existing callers.
+import logging
 
-from scmle.data.catalog.canon import canonicalize
-from scmle.data.catalog.canon import canonize
-from scmle.data.catalog.canon import convert
-from scmle.data.catalog.canon import fingerprint
-from scmle.data.catalog.canon import normalise
 from scmle.data.catalog.evidence import Duplication
 from scmle.data.catalog.evidence import Field
 from scmle.data.catalog.evidence import Labeling
 from scmle.data.catalog.evidence import Missingness
-from scmle.data.catalog.identity import assay
-from scmle.data.catalog.identity import DIGEST_LENGTH
-from scmle.data.catalog.identity import normalize
 from scmle.data.catalog.identity import Source
-from scmle.data.catalog.inspection import adopt
-from scmle.data.catalog.inspection import assemble
-from scmle.data.catalog.inspection import coerce
-from scmle.data.catalog.inspection import dedupe
-from scmle.data.catalog.inspection import describe
-from scmle.data.catalog.inspection import examine
-from scmle.data.catalog.inspection import extract
-from scmle.data.catalog.inspection import fallback
-from scmle.data.catalog.inspection import MATRIX_DIMENSIONS
-from scmle.data.catalog.inspection import measure
-from scmle.data.catalog.inspection import Observation
-from scmle.data.catalog.inspection import sequential
-from scmle.data.catalog.inspection import summarize
-from scmle.data.catalog.inspection import tabulate
-from scmle.data.catalog.inspection import tally
 from scmle.data.catalog.manifest import Catalog
-from scmle.data.catalog.manifest import CATALOG_SCHEMA_VERSION
-from scmle.data.catalog.manifest import census
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "Catalog",

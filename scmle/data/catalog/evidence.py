@@ -8,6 +8,7 @@ versioned, and each part lists the renames of its stored keys in
 from collections.abc import Iterable
 from collections.abc import Mapping
 import dataclasses
+import logging
 import math
 from typing import Any
 from typing import ClassVar
@@ -15,6 +16,8 @@ from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -45,13 +48,15 @@ class Field:
         name: object = self.name
         kind: object = self.kind
         if not isinstance(name, str) or not name.strip():
+            logger.debug("a schema field name is empty")
             raise errors.InputError("field name must not be empty")
         if not isinstance(kind, str) or not kind.strip():
+            logger.debug("a schema field kind is empty")
             raise errors.InputError("field kind must not be empty")
         object.__setattr__(self, "name", self.name.strip())
         object.__setattr__(self, "kind", self.kind.strip())
 
-    def to_dict(self) -> dict[str, str]:
+    def encode(self) -> dict[str, str]:
         """Returns JSON-native field evidence.
 
         Returns:
@@ -60,7 +65,7 @@ class Field:
         return {"name": self.name, "kind": self.kind}
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a schema field from JSON evidence.
 
         Args:
@@ -113,29 +118,32 @@ class Missingness:
                 or a negative or non-integer count.
         """
         if not self.status.strip():
+            logger.debug("missingness status is empty")
             raise errors.InputError("missingness status must not be empty")
-        for field_name, field_value in (
+        for name, value in (
             ("total", self.total),
             ("missing", self.missing),
             ("incomplete", self.incomplete),
         ):
-            if isinstance(field_value, bool) or not isinstance(
-                field_value, int
-            ):
-                raise errors.KindError(f"{field_name} must be an integer")
-            if field_value < 0:
-                raise errors.InputError(f"{field_name} must not be negative")
+            if isinstance(value, bool) or not isinstance(value, int):
+                logger.debug("missingness %s is not an integer", name)
+                raise errors.KindError(f"{name} must be an integer")
+            if value < 0:
+                logger.debug("missingness %s is negative", name)
+                raise errors.InputError(f"{name} must not be negative")
         if self.missing > self.total:
+            logger.debug("missing values exceed the total")
             raise errors.InputError("missing cannot exceed total")
-        field_items: Iterable[tuple[object, object]] = self.fields.items()
+        counts: Iterable[tuple[object, object]] = self.fields.items()
         if any(
             not isinstance(name, str)
             or not name.strip()
             or isinstance(count, bool)
             or not isinstance(count, int)
             or count < 0
-            for name, count in field_items
+            for name, count in counts
         ):
+            logger.debug("missingness fields hold a blank name or a bad count")
             raise errors.InputError(
                 "fields must contain non-negative named counts"
             )
@@ -151,7 +159,7 @@ class Missingness:
             return 0.0
         return self.missing / self.total
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native missingness evidence.
 
         Returns:
@@ -168,11 +176,11 @@ class Missingness:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds missingness evidence and recomputes its fraction.
 
         Args:
-            record: A mapping as produced by ``to_dict``.  A recorded
+            record: A mapping as produced by ``encode``.  A recorded
                 ``missing_fraction`` is optional and is checked when present.
 
         Returns:
@@ -192,10 +200,11 @@ class Missingness:
                 for name, count in dict(record.get("fields", {})).items()
             },
         )
-        observed_fraction = record.get("missing_fraction")
-        if observed_fraction is not None and not math.isclose(
-            float(observed_fraction), result.fraction
+        stored = record.get("missing_fraction")
+        if stored is not None and not math.isclose(
+            float(stored), result.fraction
         ):
+            logger.debug("a stored missing fraction does not match the counts")
             raise errors.InputError(
                 "missing_fraction does not match missing values"
             )
@@ -235,17 +244,21 @@ class Duplication:
             TypeError: If ``rows`` is not an integer (booleans are rejected).
         """
         if not self.status.strip() or not self.method.strip():
+            logger.debug("duplicate status or method is empty")
             raise errors.InputError(
                 "duplicate status and method must not be empty"
             )
         if isinstance(self.rows, bool) or not isinstance(self.rows, int):
+            logger.debug("duplicate rows is not an integer")
             raise errors.KindError("rows must be an integer")
         if self.rows < 0:
+            logger.debug("duplicate rows is negative")
             raise errors.InputError("rows must not be negative")
         if not math.isfinite(self.fraction) or not 0 <= self.fraction <= 1:
+            logger.debug("duplicate fraction is outside zero to one")
             raise errors.InputError("fraction must be between zero and one")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native duplicate evidence.
 
         Returns:
@@ -260,11 +273,11 @@ class Duplication:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds duplicate evidence.
 
         Args:
-            record: A mapping as produced by ``to_dict``.
+            record: A mapping as produced by ``encode``.
 
         Returns:
             The reconstructed summary.
@@ -320,43 +333,46 @@ class Labeling:
             TypeError: If a count is not an integer (booleans are rejected).
         """
         if not self.status.strip():
+            logger.debug("label status is empty")
             raise errors.InputError("label status must not be empty")
         if self.field is not None and not self.field.strip():
+            logger.debug("label field is blank")
             raise errors.InputError("label field must not be empty")
-        for field_name, field_value in (
+        for name, value in (
             ("observed", self.observed),
             ("missing", self.missing),
             ("distinct", self.distinct),
         ):
-            if isinstance(field_value, bool) or not isinstance(
-                field_value, int
-            ):
-                raise errors.KindError(f"{field_name} must be an integer")
-            if field_value < 0:
-                raise errors.InputError(f"{field_name} must not be negative")
+            if isinstance(value, bool) or not isinstance(value, int):
+                logger.debug("label %s is not an integer", name)
+                raise errors.KindError(f"{name} must be an integer")
+            if value < 0:
+                logger.debug("label %s is negative", name)
+                raise errors.InputError(f"{name} must not be negative")
         if self.distinct > self.observed:
+            logger.debug("distinct labels exceed observed labels")
             raise errors.InputError("distinct cannot exceed observed")
-        distribution_items: Iterable[tuple[object, object]] = (
-            self.distribution.items()
-        )
+        pairs: Iterable[tuple[object, object]] = self.distribution.items()
         if any(
             not isinstance(key, str)
             or not key
             or isinstance(value, bool)
             or not isinstance(value, int)
             or value < 0
-            for key, value in distribution_items
+            for key, value in pairs
         ):
+            logger.debug("label distribution holds an empty key or a bad count")
             raise errors.InputError(
                 "distribution must contain non-negative counts"
             )
         if sum(self.distribution.values()) != self.observed:
+            logger.debug("label distribution does not sum to observed")
             raise errors.InputError("distribution does not match observed")
         object.__setattr__(
             self, "distribution", dict(sorted(self.distribution.items()))
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native label evidence.
 
         Returns:
@@ -372,11 +388,11 @@ class Labeling:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds label evidence.
 
         Args:
-            record: A mapping as produced by ``to_dict``.  ``distribution`` is
+            record: A mapping as produced by ``encode``.  ``distribution`` is
                 optional and defaults to empty.
 
         Returns:

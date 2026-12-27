@@ -68,7 +68,7 @@ class FakeAdapter(contract.Provider):
 
 def test_a_spec_round_trips_and_has_a_stable_digest():
     spec = make_spec()
-    rebuilt = contract.Deployment.from_dict(spec.to_dict())
+    rebuilt = contract.Deployment.decode(spec.encode())
     assert rebuilt == spec
     assert rebuilt.digest() == spec.digest()
     assert spec.digest().startswith("sha256:")
@@ -170,17 +170,17 @@ def test_health_needs_distinct_endpoints_and_sane_timing():
 def test_other_spec_formats_are_refused():
     # Enforces docs/API_STABILITY.md:204.
     # Enforces website/src/pages/docs/api-stability.astro:36.
-    record = make_spec().to_dict()
+    record = make_spec().encode()
     record["format"] = 99
     with pytest.raises(errors.ConfigError, match="format"):
-        contract.Deployment.from_dict(record)
+        contract.Deployment.decode(record)
 
 
 def test_a_conforming_adapter_deploys():
     spec = make_spec()
     adapter = FakeAdapter()
     report = adapter.deploy(spec)
-    assert contract.audit(spec, report) == []
+    assert report.audit(spec) == []
     assert adapter.observe() is report
 
 

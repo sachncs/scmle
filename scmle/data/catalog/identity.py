@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 import pathlib
 from typing import Any
 from typing import ClassVar
@@ -13,63 +14,46 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.data.catalog import canon
 
+logger = logging.getLogger(__name__)
+
 DIGEST_LENGTH = 64
 
 
-def normalize(uri: str) -> str:
-    """Normalizes a source URI without resolving caller-owned remote data.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Digest:
+    """A claimed SHA-256 identity and the field it was read from.
 
-    Args:
-        uri: A URI or a local filesystem path. Surrounding whitespace is
-            stripped.
-
-    Returns:
-        For a URI with a scheme, the same URI with the scheme lower-cased.
-        A single-letter scheme followed by a colon (a Windows drive) is
-        treated as a path, as is any value without a scheme: it is expanded
-        and resolved to an absolute ``file://`` URI.  Nothing is fetched.
-    """
-    value = uri.strip()
-    parsed = urlsplit(value)
-    if parsed.scheme and not (len(parsed.scheme) == 1 and value[1:2] == ":"):
-        return urlunsplit(
-            (
-                parsed.scheme.lower(),
-                parsed.netloc,
-                parsed.path,
-                parsed.query,
-                parsed.fragment,
-            )
-        )
-    return pathlib.Path(value).expanduser().resolve(strict=False).as_uri()
-
-
-def assay(value: str, field_name: str) -> str:
-    """Validates and normalizes a SHA-256 identity.
-
-    Args:
+    Attributes:
         value: A 64-character hexadecimal digest, optionally prefixed with
             ``"sha256:"``.
-        field_name: Name of the field being validated, used in the error
-            message.
-
-    Returns:
-        The digest as ``"sha256:"`` followed by 64 lowercase hex digits.
-
-    Raises:
-        ValueError: If the value (after removing the prefix) is not exactly
-            64 characters or is not hexadecimal.
+        name: Name of the field being validated, used in the error message.
     """
-    normalized = value.removeprefix("sha256:")
-    if len(normalized) != DIGEST_LENGTH:
-        raise errors.InputError(f"{field_name} must be a SHA-256 digest")
-    try:
-        int(normalized, 16)
-    except ValueError as error:
-        raise errors.InputError(
-            f"{field_name} must be a SHA-256 digest"
-        ) from error
-    return f"sha256:{normalized.lower()}"
+
+    value: str
+    name: str
+
+    def assay(self) -> str:
+        """Validates and normalizes the identity.
+
+        Returns:
+            The digest as ``"sha256:"`` followed by 64 lowercase hex digits.
+
+        Raises:
+            InputError: If the value (after removing the prefix) is not
+                exactly 64 characters or is not hexadecimal.
+        """
+        normalized = self.value.removeprefix("sha256:")
+        if len(normalized) != DIGEST_LENGTH:
+            logger.debug("%s is not a SHA-256 digest", self.name)
+            raise errors.InputError(f"{self.name} must be a SHA-256 digest")
+        try:
+            int(normalized, 16)
+        except ValueError as error:
+            logger.debug("%s is not hexadecimal", self.name, exc_info=True)
+            raise errors.InputError(
+                f"{self.name} must be a SHA-256 digest"
+            ) from error
+        return f"sha256:{normalized.lower()}"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -110,15 +94,72 @@ class Source:
             TypeError: If ``version``, ``owner``, ``acquisition``, or
                 ``privacy`` is not a string.
         """
-        uri_value = str(self.uri)
-        if not uri_value.strip():
+        if not str(self.uri).strip():
+            logger.debug("a source uri is empty")
             raise errors.InputError("uri must not be empty")
-        object.__setattr__(self, "uri", normalize(uri_value))
-        for field_name in ("version", "owner", "acquisition", "privacy"):
-            field_value = getattr(self, field_name)
-            if not isinstance(field_value, str):
-                raise errors.KindError(f"{field_name} must be a string")
-            object.__setattr__(self, field_name, field_value.strip())
+        object.__setattr__(self, "uri", self.normalize())
+        for name in ("version", "owner", "acquisition", "privacy"):
+            value = getattr(self, name)
+            if not isinstance(value, str):
+                logger.debug("source %s is not a string", name)
+                raise errors.KindError(f"{name} must be a string")
+            object.__setattr__(self, name, value.strip())
+
+    @classmethod
+    def adopt(cls, source: "Source | str | pathlib.Path") -> Self:
+        """Returns a source, wrapping a URI or path with default governance.
+
+        Args:
+            source: A source, or a URI or path.
+
+        Returns:
+            `source` itself, or a `Source` for the URI or path.
+        """
+        return source if isinstance(source, cls) else cls(source)
+
+    def normalize(self) -> str:
+        """Normalizes the URI without resolving caller-owned remote data.
+
+        Surrounding whitespace is stripped.
+
+        Returns:
+            For a URI with a scheme, the same URI with the scheme lower-cased.
+            A single-letter scheme followed by a colon (a Windows drive) is
+            treated as a path, as is any value without a scheme: it is
+            expanded and resolved to an absolute ``file://`` URI. Nothing is
+            fetched.
+        """
+        value = str(self.uri).strip()
+        parsed = urlsplit(value)
+        if parsed.scheme and not (
+            len(parsed.scheme) == 1 and value[1:2] == ":"
+        ):
+            return urlunsplit(
+                (
+                    parsed.scheme.lower(),
+                    parsed.netloc,
+                    parsed.path,
+                    parsed.query,
+                    parsed.fragment,
+                )
+            )
+        return pathlib.Path(value).expanduser().resolve(strict=False).as_uri()
+
+    def withhold(self) -> list[str]:
+        """Lists the release blockers that undeclared governance implies.
+
+        Returns:
+            A blocker for each of the owner, acquisition method and privacy
+            classification that the source leaves empty, in that order.
+        """
+        blockers: list[str] = []
+        if not self.owner:
+            blockers.append("source_owner_not_declared")
+        if not self.acquisition:
+            blockers.append("source_acquisition_method_not_declared")
+        if not self.privacy:
+            blockers.append("privacy_and_retention_not_assessed")
+        return blockers
 
     @property
     def identity(self) -> str:
@@ -130,17 +171,17 @@ class Source:
         (``acquisition_method``, ``privacy_classification``): renaming the
         fields never changes the identity of a registered source.
         """
-        return canon.fingerprint(
-            {
+        return canon.Canon(
+            value={
                 "uri": self.uri,
                 "version": self.version,
                 "owner": self.owner,
                 "acquisition_method": self.acquisition,
                 "privacy_classification": self.privacy,
             }
-        )
+        ).fingerprint()
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native source evidence.
 
         Returns:
@@ -157,11 +198,11 @@ class Source:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a source and verifies its declared identity.
 
         Args:
-            record: A mapping as produced by ``to_dict``.  ``uri`` is required;
+            record: A mapping as produced by ``encode``.  ``uri`` is required;
                 the other fields default to empty strings.  A missing ``uri``
                 raises ``KeyError``.
 
@@ -182,6 +223,7 @@ class Source:
         )
         expected = record.get("identity", record.get("source_identity"))
         if expected != source.identity:
+            logger.debug("a stored source identity does not match its fields")
             raise errors.InputError(
                 "source_identity does not match source fields"
             )
