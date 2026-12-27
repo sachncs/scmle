@@ -1671,7 +1671,9 @@ def spawn(
         trace: Where to trace, or None.
 
     Returns:
-        How the child ended.
+        How the child ended, its standard error passed through
+        `errors.REDACTOR` so no stored record names the checkout or the
+        home directory.
     """
     environment = dict(os.environ)
     environment["PYTHONPATH"] = os.pathsep.join(
@@ -1705,7 +1707,7 @@ def spawn(
         error = process.communicate()[1]
     return Exit(
         process.returncode,
-        clip(error or ""),
+        clip(errors.REDACTOR.text(error or "")),
         stalled,
         round(time.monotonic() - started, 3),
     )

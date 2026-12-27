@@ -1,5 +1,5 @@
 {
-  "code": "ac5d9b4783d65cf04308c4bc8e3d53e43aa72fe53665643bed85b4979cb24567",
+  "code": "1152b567aa34a135262639ee85bf0edf9b5c67d219f01b341931d9cb452bd51d",
   "settings": {
     "budget_seconds": 600,
     "child_seconds": 600.0,
@@ -25,21 +25,21 @@
           "attribute": "write",
           "kind": "journal append",
           "label": "journal",
-          "owner": "scmle.durability",
+          "owner": "scmle.durability:Disk",
           "suffix": ".progress.json"
         },
         {
           "attribute": "write",
           "kind": "output write",
           "label": "manifest",
-          "owner": "scmle.durability",
+          "owner": "scmle.durability:Disk",
           "suffix": ".manifest.json"
         },
         {
           "attribute": "swap",
           "kind": "output write",
           "label": "swap",
-          "owner": "scmle.durability",
+          "owner": "scmle.durability:Disk",
           "suffix": ""
         }
       ],
@@ -155,7 +155,7 @@
           "error": "",
           "kind": "journal append",
           "point": "chunk:1:before",
-          "seconds": 3.418,
+          "seconds": 4.608,
           "status": "identical"
         },
         {
@@ -164,7 +164,7 @@
           "error": "",
           "kind": "journal append",
           "point": "chunk:1:after",
-          "seconds": 3.488,
+          "seconds": 4.692,
           "status": "identical"
         },
         {
@@ -173,18 +173,18 @@
           "error": "",
           "kind": "journal append",
           "point": "journal:1:before",
-          "seconds": 3.491,
+          "seconds": 4.742,
           "status": "identical"
         },
         {
           "differing": [
-            "extra scores/.predictions.csv.progress.json.stey9bui.tmp"
+            "extra scores/.predictions.csv.progress.json.9apia_qc.tmp"
           ],
           "duplicates": [],
           "error": "",
           "kind": "output write",
           "point": "swap:1:before",
-          "seconds": 3.491,
+          "seconds": 4.74,
           "status": "differs"
         },
         {
@@ -193,7 +193,7 @@
           "error": "",
           "kind": "output write",
           "point": "swap:1:after",
-          "seconds": 3.436,
+          "seconds": 4.66,
           "status": "identical"
         },
         {
@@ -202,7 +202,7 @@
           "error": "",
           "kind": "journal append",
           "point": "journal:1:after",
-          "seconds": 3.429,
+          "seconds": 4.634,
           "status": "identical"
         },
         {
@@ -211,7 +211,7 @@
           "error": "",
           "kind": "journal append",
           "point": "chunk:2:before",
-          "seconds": 3.459,
+          "seconds": 4.712,
           "status": "identical"
         },
         {
@@ -220,7 +220,7 @@
           "error": "",
           "kind": "journal append",
           "point": "chunk:2:after",
-          "seconds": 3.51,
+          "seconds": 4.756,
           "status": "identical"
         },
         {
@@ -229,18 +229,18 @@
           "error": "",
           "kind": "journal append",
           "point": "journal:2:before",
-          "seconds": 3.502,
+          "seconds": 4.757,
           "status": "identical"
         },
         {
           "differing": [
-            "extra scores/.predictions.csv.progress.json.nzqcgaj3.tmp"
+            "extra scores/.predictions.csv.progress.json.bg1jhbx5.tmp"
           ],
           "duplicates": [],
           "error": "",
           "kind": "output write",
           "point": "swap:2:before",
-          "seconds": 3.495,
+          "seconds": 4.762,
           "status": "differs"
         },
         {
@@ -249,7 +249,7 @@
           "error": "",
           "kind": "output write",
           "point": "swap:2:after",
-          "seconds": 3.447,
+          "seconds": 4.67,
           "status": "identical"
         },
         {
@@ -258,7 +258,7 @@
           "error": "",
           "kind": "journal append",
           "point": "journal:2:after",
-          "seconds": 3.441,
+          "seconds": 4.644,
           "status": "identical"
         },
         {
@@ -267,7 +267,7 @@
           "error": "",
           "kind": "journal append",
           "point": "chunk:3:before",
-          "seconds": 3.475,
+          "seconds": 4.73,
           "status": "identical"
         },
         {
@@ -276,7 +276,7 @@
           "error": "",
           "kind": "journal append",
           "point": "chunk:3:after",
-          "seconds": 3.505,
+          "seconds": 4.752,
           "status": "identical"
         },
         {
@@ -285,18 +285,18 @@
           "error": "",
           "kind": "journal append",
           "point": "journal:3:before",
-          "seconds": 3.5,
+          "seconds": 4.744,
           "status": "identical"
         },
         {
           "differing": [
-            "extra scores/.predictions.csv.progress.json.s0c_yb7j.tmp"
+            "extra scores/.predictions.csv.progress.json.w36v_i_z.tmp"
           ],
           "duplicates": [],
           "error": "",
           "kind": "output write",
           "point": "swap:3:before",
-          "seconds": 3.492,
+          "seconds": 4.761,
           "status": "differs"
         },
         {
@@ -305,7 +305,7 @@
           "error": "",
           "kind": "output write",
           "point": "swap:3:after",
-          "seconds": 3.445,
+          "seconds": 4.658,
           "status": "identical"
         },
         {
@@ -314,7 +314,7 @@
           "error": "",
           "kind": "journal append",
           "point": "journal:3:after",
-          "seconds": 3.425,
+          "seconds": 4.632,
           "status": "identical"
         },
         {
@@ -323,7 +323,7 @@
           "error": "",
           "kind": "journal append",
           "point": "chunk:4:before",
-          "seconds": 3.464,
+          "seconds": 4.743,
           "status": "identical"
         },
         {
@@ -332,7 +332,7 @@
           "error": "",
           "kind": "journal append",
           "point": "chunk:4:after",
-          "seconds": 3.514,
+          "seconds": 4.736,
           "status": "identical"
         },
         {
@@ -341,18 +341,18 @@
           "error": "",
           "kind": "journal append",
           "point": "journal:4:before",
-          "seconds": 3.514,
+          "seconds": 4.753,
           "status": "identical"
         },
         {
           "differing": [
-            "extra scores/.predictions.csv.progress.json.__1a_3xz.tmp"
+            "extra scores/.predictions.csv.progress.json.9ifj9v5g.tmp"
           ],
           "duplicates": [],
           "error": "",
           "kind": "output write",
           "point": "swap:4:before",
-          "seconds": 3.499,
+          "seconds": 4.763,
           "status": "differs"
         },
         {
@@ -361,7 +361,7 @@
           "error": "",
           "kind": "output write",
           "point": "swap:4:after",
-          "seconds": 3.44,
+          "seconds": 4.656,
           "status": "identical"
         },
         {
@@ -370,7 +370,7 @@
           "error": "",
           "kind": "journal append",
           "point": "journal:4:after",
-          "seconds": 3.43,
+          "seconds": 4.649,
           "status": "identical"
         },
         {
@@ -379,7 +379,7 @@
           "error": "",
           "kind": "journal append",
           "point": "chunk:5:before",
-          "seconds": 3.46,
+          "seconds": 4.756,
           "status": "identical"
         },
         {
@@ -388,7 +388,7 @@
           "error": "",
           "kind": "journal append",
           "point": "chunk:5:after",
-          "seconds": 3.511,
+          "seconds": 4.752,
           "status": "identical"
         },
         {
@@ -397,18 +397,18 @@
           "error": "",
           "kind": "journal append",
           "point": "journal:5:before",
-          "seconds": 3.511,
+          "seconds": 4.743,
           "status": "identical"
         },
         {
           "differing": [
-            "extra scores/.predictions.csv.progress.json.2y_k1rk2.tmp"
+            "extra scores/.predictions.csv.progress.json.sjq5owke.tmp"
           ],
           "duplicates": [],
           "error": "",
           "kind": "output write",
           "point": "swap:5:before",
-          "seconds": 3.516,
+          "seconds": 4.759,
           "status": "differs"
         },
         {
@@ -417,7 +417,7 @@
           "error": "",
           "kind": "output write",
           "point": "swap:5:after",
-          "seconds": 3.438,
+          "seconds": 4.675,
           "status": "identical"
         },
         {
@@ -426,7 +426,7 @@
           "error": "",
           "kind": "journal append",
           "point": "journal:5:after",
-          "seconds": 3.439,
+          "seconds": 4.639,
           "status": "identical"
         },
         {
@@ -435,7 +435,7 @@
           "error": "",
           "kind": "journal append",
           "point": "chunk:6:before",
-          "seconds": 3.462,
+          "seconds": 4.768,
           "status": "identical"
         },
         {
@@ -444,7 +444,7 @@
           "error": "",
           "kind": "journal append",
           "point": "chunk:6:after",
-          "seconds": 3.502,
+          "seconds": 4.758,
           "status": "identical"
         },
         {
@@ -453,18 +453,18 @@
           "error": "",
           "kind": "journal append",
           "point": "journal:6:before",
-          "seconds": 3.503,
+          "seconds": 4.75,
           "status": "identical"
         },
         {
           "differing": [
-            "extra scores/.predictions.csv.progress.json.x5fq0fic.tmp"
+            "extra scores/.predictions.csv.progress.json._pu2in95.tmp"
           ],
           "duplicates": [],
           "error": "",
           "kind": "output write",
           "point": "swap:6:before",
-          "seconds": 3.493,
+          "seconds": 4.777,
           "status": "differs"
         },
         {
@@ -473,7 +473,7 @@
           "error": "",
           "kind": "output write",
           "point": "swap:6:after",
-          "seconds": 3.417,
+          "seconds": 4.661,
           "status": "identical"
         },
         {
@@ -482,7 +482,7 @@
           "error": "",
           "kind": "journal append",
           "point": "journal:6:after",
-          "seconds": 3.417,
+          "seconds": 4.619,
           "status": "identical"
         },
         {
@@ -491,7 +491,7 @@
           "error": "",
           "kind": "output write",
           "point": "swap:7:before",
-          "seconds": 3.435,
+          "seconds": 4.714,
           "status": "identical"
         },
         {
@@ -500,7 +500,7 @@
           "error": "",
           "kind": "output write",
           "point": "swap:7:after",
-          "seconds": 3.775,
+          "seconds": 5.274,
           "status": "identical"
         },
         {
@@ -509,18 +509,18 @@
           "error": "",
           "kind": "output write",
           "point": "manifest:1:before",
-          "seconds": 3.775,
+          "seconds": 5.276,
           "status": "identical"
         },
         {
           "differing": [
-            "extra scores/.predictions.csv.manifest.json.xt9r6a_v.tmp"
+            "extra scores/.predictions.csv.manifest.json.cke8bfon.tmp"
           ],
           "duplicates": [],
           "error": "",
           "kind": "output write",
           "point": "swap:8:before",
-          "seconds": 3.769,
+          "seconds": 5.269,
           "status": "differs"
         },
         {
@@ -529,7 +529,7 @@
           "error": "",
           "kind": "output write",
           "point": "swap:8:after",
-          "seconds": 3.711,
+          "seconds": 5.233,
           "status": "identical"
         },
         {
@@ -538,11 +538,11 @@
           "error": "",
           "kind": "output write",
           "point": "manifest:1:after",
-          "seconds": 3.713,
+          "seconds": 5.144,
           "status": "identical"
         }
       ],
-      "reference_seconds": 2.577,
+      "reference_seconds": 3.66,
       "volatile": []
     },
     "engine": {
@@ -618,7 +618,8 @@
           "/28/timestamp",
           "/29/timestamp",
           "/30/timestamp",
-          "/31/timestamp"
+          "/31/timestamp",
+          "/32/timestamp"
         ],
         "run/evidence/capability_resources.json": [
           "/captured_at",
@@ -653,7 +654,8 @@
           "/7/seconds",
           "/8/seconds",
           "/9/seconds",
-          "/10/seconds"
+          "/10/seconds",
+          "/11/seconds"
         ],
         "run/model_card.json": [
           "/generated",
@@ -732,17 +734,20 @@
         ],
         "run/trials/trial_011.json": [
           "/seconds"
+        ],
+        "run/trials/trial_012.json": [
+          "/seconds"
         ]
       },
-      "outputs": 77,
+      "outputs": 78,
       "points": [
         {
           "differing": [],
           "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 588, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: run run_20261204_001 has no custody record at /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-crashes-e7dq52zz/engine/custody-1-before/runs/custody/run_20261204_001.jsonl; it cannot show its test set is still locked, so start a new run\n",
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 662, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: run run_20261227_001 has no custody record at /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/scmle-crashes-3_i73v_w/engine/custody-1-before/runs/custody/run_20261227_001.jsonl; it cannot show its test set is still locked, so start a new run\n",
           "kind": "journal append",
           "point": "custody:1:before",
-          "seconds": 3.764,
+          "seconds": 4.527,
           "status": "refused"
         },
         {
@@ -753,7 +758,7 @@
           "error": "",
           "kind": "journal append",
           "point": "custody:1:after",
-          "seconds": 8.224,
+          "seconds": 9.65,
           "status": "differs"
         },
         {
@@ -764,7 +769,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:1:before",
-          "seconds": 8.189,
+          "seconds": 9.834,
           "status": "differs"
         },
         {
@@ -775,7 +780,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:1:after",
-          "seconds": 8.184,
+          "seconds": 9.93,
           "status": "differs"
         },
         {
@@ -786,7 +791,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:2:before",
-          "seconds": 8.206,
+          "seconds": 9.692,
           "status": "differs"
         },
         {
@@ -797,7 +802,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:2:after",
-          "seconds": 8.25,
+          "seconds": 9.789,
           "status": "differs"
         },
         {
@@ -809,7 +814,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:3:before",
-          "seconds": 7.594,
+          "seconds": 8.997,
           "status": "differs"
         },
         {
@@ -821,7 +826,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:3:after",
-          "seconds": 7.167,
+          "seconds": 8.646,
           "status": "differs"
         },
         {
@@ -833,7 +838,7 @@
           "error": "",
           "kind": "stage boundary",
           "point": "stage:1:before",
-          "seconds": 7.152,
+          "seconds": 8.6,
           "status": "differs"
         },
         {
@@ -845,7 +850,7 @@
           "error": "",
           "kind": "stage boundary",
           "point": "stage:1:after",
-          "seconds": 7.166,
+          "seconds": 8.569,
           "status": "differs"
         },
         {
@@ -857,7 +862,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:4:before",
-          "seconds": 7.141,
+          "seconds": 8.574,
           "status": "differs"
         },
         {
@@ -869,7 +874,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:4:after",
-          "seconds": 7.155,
+          "seconds": 8.541,
           "status": "differs"
         },
         {
@@ -881,7 +886,7 @@
           "error": "",
           "kind": "stage boundary",
           "point": "stage:2:before",
-          "seconds": 7.03,
+          "seconds": 8.338,
           "status": "differs"
         },
         {
@@ -893,7 +898,7 @@
           "error": "",
           "kind": "stage boundary",
           "point": "stage:2:after",
-          "seconds": 7.116,
+          "seconds": 8.455,
           "status": "differs"
         },
         {
@@ -905,7 +910,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:5:before",
-          "seconds": 7.118,
+          "seconds": 8.452,
           "status": "differs"
         },
         {
@@ -917,7 +922,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:5:after",
-          "seconds": 7.085,
+          "seconds": 8.402,
           "status": "differs"
         },
         {
@@ -929,7 +934,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:6:before",
-          "seconds": 7.083,
+          "seconds": 8.421,
           "status": "differs"
         },
         {
@@ -941,7 +946,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:6:after",
-          "seconds": 7.057,
+          "seconds": 8.402,
           "status": "differs"
         },
         {
@@ -953,7 +958,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:7:before",
-          "seconds": 8.195,
+          "seconds": 9.432,
           "status": "differs"
         },
         {
@@ -965,7 +970,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:7:after",
-          "seconds": 8.345,
+          "seconds": 9.514,
           "status": "differs"
         },
         {
@@ -977,7 +982,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:8:before",
-          "seconds": 8.366,
+          "seconds": 9.51,
           "status": "differs"
         },
         {
@@ -989,7 +994,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:8:after",
-          "seconds": 8.348,
+          "seconds": 9.508,
           "status": "differs"
         },
         {
@@ -1001,7 +1006,7 @@
           "error": "",
           "kind": "stage boundary",
           "point": "stage:3:before",
-          "seconds": 8.342,
+          "seconds": 9.484,
           "status": "differs"
         },
         {
@@ -1013,7 +1018,7 @@
           "error": "",
           "kind": "stage boundary",
           "point": "stage:3:after",
-          "seconds": 8.338,
+          "seconds": 9.445,
           "status": "differs"
         },
         {
@@ -1025,7 +1030,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:9:before",
-          "seconds": 8.231,
+          "seconds": 9.39,
           "status": "differs"
         },
         {
@@ -1037,7 +1042,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:9:after",
-          "seconds": 8.377,
+          "seconds": 9.557,
           "status": "differs"
         },
         {
@@ -1049,7 +1054,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:10:before",
-          "seconds": 8.377,
+          "seconds": 9.552,
           "status": "differs"
         },
         {
@@ -1061,7 +1066,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:10:after",
-          "seconds": 8.375,
+          "seconds": 9.55,
           "status": "differs"
         },
         {
@@ -1073,7 +1078,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:11:before",
-          "seconds": 8.371,
+          "seconds": 9.546,
           "status": "differs"
         },
         {
@@ -1085,7 +1090,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:11:after",
-          "seconds": 8.339,
+          "seconds": 9.545,
           "status": "differs"
         },
         {
@@ -1097,7 +1102,7 @@
           "error": "",
           "kind": "stage boundary",
           "point": "stage:4:before",
-          "seconds": 8.271,
+          "seconds": 9.43,
           "status": "differs"
         },
         {
@@ -1109,7 +1114,7 @@
           "error": "",
           "kind": "stage boundary",
           "point": "stage:4:after",
-          "seconds": 8.475,
+          "seconds": 9.617,
           "status": "differs"
         },
         {
@@ -1121,7 +1126,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:12:before",
-          "seconds": 8.469,
+          "seconds": 9.615,
           "status": "differs"
         },
         {
@@ -1133,7 +1138,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:12:after",
-          "seconds": 8.466,
+          "seconds": 9.611,
           "status": "differs"
         },
         {
@@ -1145,7 +1150,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:1:before",
-          "seconds": 8.49,
+          "seconds": 9.641,
           "status": "differs"
         },
         {
@@ -1157,7 +1162,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:13:before",
-          "seconds": 8.466,
+          "seconds": 9.603,
           "status": "differs"
         },
         {
@@ -1171,7 +1176,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:13:after",
-          "seconds": 8.282,
+          "seconds": 9.462,
           "status": "differs"
         },
         {
@@ -1185,7 +1190,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:1:after",
-          "seconds": 8.438,
+          "seconds": 9.662,
           "status": "differs"
         },
         {
@@ -1199,7 +1204,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:2:before",
-          "seconds": 8.468,
+          "seconds": 9.663,
           "status": "differs"
         },
         {
@@ -1213,7 +1218,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:14:before",
-          "seconds": 8.418,
+          "seconds": 9.645,
           "status": "differs"
         },
         {
@@ -1228,7 +1233,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:14:after",
-          "seconds": 8.433,
+          "seconds": 9.636,
           "status": "differs"
         },
         {
@@ -1243,7 +1248,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:2:after",
-          "seconds": 8.403,
+          "seconds": 9.628,
           "status": "differs"
         },
         {
@@ -1258,7 +1263,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:3:before",
-          "seconds": 8.375,
+          "seconds": 9.548,
           "status": "differs"
         },
         {
@@ -1273,7 +1278,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:15:before",
-          "seconds": 8.449,
+          "seconds": 9.648,
           "status": "differs"
         },
         {
@@ -1289,7 +1294,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:15:after",
-          "seconds": 8.432,
+          "seconds": 9.65,
           "status": "differs"
         },
         {
@@ -1305,7 +1310,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:3:after",
-          "seconds": 8.424,
+          "seconds": 9.64,
           "status": "differs"
         },
         {
@@ -1321,7 +1326,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:4:before",
-          "seconds": 8.46,
+          "seconds": 9.667,
           "status": "differs"
         },
         {
@@ -1337,7 +1342,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:16:before",
-          "seconds": 8.408,
+          "seconds": 9.602,
           "status": "differs"
         },
         {
@@ -1354,7 +1359,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:16:after",
-          "seconds": 8.327,
+          "seconds": 9.495,
           "status": "differs"
         },
         {
@@ -1371,7 +1376,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:4:after",
-          "seconds": 8.416,
+          "seconds": 9.597,
           "status": "differs"
         },
         {
@@ -1388,7 +1393,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:5:before",
-          "seconds": 8.848,
+          "seconds": 9.869,
           "status": "differs"
         },
         {
@@ -1405,7 +1410,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:17:before",
-          "seconds": 8.458,
+          "seconds": 9.568,
           "status": "differs"
         },
         {
@@ -1423,7 +1428,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:17:after",
-          "seconds": 8.449,
+          "seconds": 9.571,
           "status": "differs"
         },
         {
@@ -1441,7 +1446,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:5:after",
-          "seconds": 8.404,
+          "seconds": 9.552,
           "status": "differs"
         },
         {
@@ -1459,7 +1464,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:6:before",
-          "seconds": 9.074,
+          "seconds": 10.089,
           "status": "differs"
         },
         {
@@ -1477,7 +1482,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:18:before",
-          "seconds": 8.423,
+          "seconds": 9.576,
           "status": "differs"
         },
         {
@@ -1496,7 +1501,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:18:after",
-          "seconds": 8.438,
+          "seconds": 9.563,
           "status": "differs"
         },
         {
@@ -1515,7 +1520,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:6:after",
-          "seconds": 8.411,
+          "seconds": 9.554,
           "status": "differs"
         },
         {
@@ -1534,7 +1539,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:7:before",
-          "seconds": 8.501,
+          "seconds": 9.619,
           "status": "differs"
         },
         {
@@ -1553,7 +1558,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:19:before",
-          "seconds": 8.417,
+          "seconds": 9.579,
           "status": "differs"
         },
         {
@@ -1573,7 +1578,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:19:after",
-          "seconds": 8.426,
+          "seconds": 9.479,
           "status": "differs"
         },
         {
@@ -1593,7 +1598,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:7:after",
-          "seconds": 8.368,
+          "seconds": 9.543,
           "status": "differs"
         },
         {
@@ -1613,7 +1618,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:8:before",
-          "seconds": 8.767,
+          "seconds": 9.968,
           "status": "differs"
         },
         {
@@ -1633,7 +1638,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:20:before",
-          "seconds": 8.319,
+          "seconds": 9.565,
           "status": "differs"
         },
         {
@@ -1654,7 +1659,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:20:after",
-          "seconds": 8.348,
+          "seconds": 9.547,
           "status": "differs"
         },
         {
@@ -1675,7 +1680,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:8:after",
-          "seconds": 8.352,
+          "seconds": 9.557,
           "status": "differs"
         },
         {
@@ -1696,7 +1701,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:9:before",
-          "seconds": 8.431,
+          "seconds": 9.59,
           "status": "differs"
         },
         {
@@ -1717,7 +1722,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:21:before",
-          "seconds": 8.472,
+          "seconds": 9.451,
           "status": "differs"
         },
         {
@@ -1739,7 +1744,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:21:after",
-          "seconds": 8.459,
+          "seconds": 9.454,
           "status": "differs"
         },
         {
@@ -1761,7 +1766,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:9:after",
-          "seconds": 8.458,
+          "seconds": 9.453,
           "status": "differs"
         },
         {
@@ -1783,7 +1788,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:10:before",
-          "seconds": 8.641,
+          "seconds": 9.915,
           "status": "differs"
         },
         {
@@ -1805,7 +1810,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:22:before",
-          "seconds": 8.453,
+          "seconds": 9.523,
           "status": "differs"
         },
         {
@@ -1828,7 +1833,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:22:after",
-          "seconds": 8.372,
+          "seconds": 9.461,
           "status": "differs"
         },
         {
@@ -1851,7 +1856,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:10:after",
-          "seconds": 8.398,
+          "seconds": 9.518,
           "status": "differs"
         },
         {
@@ -1874,7 +1879,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:11:before",
-          "seconds": 8.507,
+          "seconds": 9.691,
           "status": "differs"
         },
         {
@@ -1897,7 +1902,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:23:before",
-          "seconds": 8.364,
+          "seconds": 9.535,
           "status": "differs"
         },
         {
@@ -1921,7 +1926,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:23:after",
-          "seconds": 8.397,
+          "seconds": 9.534,
           "status": "differs"
         },
         {
@@ -1945,7 +1950,7 @@
           "error": "",
           "kind": "journal append",
           "point": "trial:11:after",
-          "seconds": 8.407,
+          "seconds": 9.483,
           "status": "differs"
         },
         {
@@ -1967,9 +1972,108 @@
             "trials/trial_011.json"
           ],
           "error": "",
+          "kind": "journal append",
+          "point": "trial:12:before",
+          "seconds": 9.59,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json",
+            "trials/trial_010.json",
+            "trials/trial_011.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:24:before",
+          "seconds": 9.477,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json",
+            "trials/trial_010.json",
+            "trials/trial_011.json",
+            "trials/trial_012.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:24:after",
+          "seconds": 9.514,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json",
+            "trials/trial_010.json",
+            "trials/trial_011.json",
+            "trials/trial_012.json"
+          ],
+          "error": "",
+          "kind": "journal append",
+          "point": "trial:12:after",
+          "seconds": 9.53,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [
+            "trials/trial_001.json",
+            "trials/trial_002.json",
+            "trials/trial_003.json",
+            "trials/trial_004.json",
+            "trials/trial_005.json",
+            "trials/trial_006.json",
+            "trials/trial_007.json",
+            "trials/trial_008.json",
+            "trials/trial_009.json",
+            "trials/trial_010.json",
+            "trials/trial_011.json",
+            "trials/trial_012.json"
+          ],
+          "error": "",
           "kind": "stage boundary",
           "point": "stage:5:before",
-          "seconds": 8.36,
+          "seconds": 9.537,
           "status": "differs"
         },
         {
@@ -1981,31 +2085,7 @@
           "error": "",
           "kind": "stage boundary",
           "point": "stage:5:after",
-          "seconds": 8.333,
-          "status": "differs"
-        },
-        {
-          "differing": [
-            "changed run/events.jsonl",
-            "changed run/source_registry.json"
-          ],
-          "duplicates": [],
-          "error": "",
-          "kind": "journal append",
-          "point": "event:24:before",
-          "seconds": 8.306,
-          "status": "differs"
-        },
-        {
-          "differing": [
-            "changed run/events.jsonl",
-            "changed run/source_registry.json"
-          ],
-          "duplicates": [],
-          "error": "",
-          "kind": "journal append",
-          "point": "event:24:after",
-          "seconds": 8.294,
+          "seconds": 9.519,
           "status": "differs"
         },
         {
@@ -2017,7 +2097,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:25:before",
-          "seconds": 8.339,
+          "seconds": 9.476,
           "status": "differs"
         },
         {
@@ -2029,31 +2109,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:25:after",
-          "seconds": 8.313,
-          "status": "differs"
-        },
-        {
-          "differing": [
-            "changed run/events.jsonl",
-            "changed run/source_registry.json"
-          ],
-          "duplicates": [],
-          "error": "",
-          "kind": "stage boundary",
-          "point": "stage:6:before",
-          "seconds": 8.292,
-          "status": "differs"
-        },
-        {
-          "differing": [
-            "changed run/events.jsonl",
-            "changed run/source_registry.json"
-          ],
-          "duplicates": [],
-          "error": "",
-          "kind": "stage boundary",
-          "point": "stage:6:after",
-          "seconds": 8.366,
+          "seconds": 9.484,
           "status": "differs"
         },
         {
@@ -2065,7 +2121,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:26:before",
-          "seconds": 8.329,
+          "seconds": 9.471,
           "status": "differs"
         },
         {
@@ -2077,7 +2133,31 @@
           "error": "",
           "kind": "journal append",
           "point": "event:26:after",
-          "seconds": 8.351,
+          "seconds": 9.47,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:6:before",
+          "seconds": 9.496,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "stage boundary",
+          "point": "stage:6:after",
+          "seconds": 9.463,
           "status": "differs"
         },
         {
@@ -2089,7 +2169,7 @@
           "error": "",
           "kind": "journal append",
           "point": "event:27:before",
-          "seconds": 8.411,
+          "seconds": 9.42,
           "status": "differs"
         },
         {
@@ -2101,7 +2181,31 @@
           "error": "",
           "kind": "journal append",
           "point": "event:27:after",
-          "seconds": 8.365,
+          "seconds": 9.421,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:28:before",
+          "seconds": 9.517,
+          "status": "differs"
+        },
+        {
+          "differing": [
+            "changed run/events.jsonl",
+            "changed run/source_registry.json"
+          ],
+          "duplicates": [],
+          "error": "",
+          "kind": "journal append",
+          "point": "event:28:after",
+          "seconds": 9.48,
           "status": "differs"
         },
         {
@@ -2113,151 +2217,151 @@
           "error": "",
           "kind": "journal append",
           "point": "custody:2:before",
-          "seconds": 8.326,
+          "seconds": 9.445,
           "status": "differs"
         },
         {
           "differing": [],
           "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
           "kind": "journal append",
           "point": "custody:2:after",
-          "seconds": 6.392,
+          "seconds": 7.099,
           "status": "refused"
         },
         {
           "differing": [],
           "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
-          "kind": "journal append",
-          "point": "event:28:before",
-          "seconds": 6.337,
-          "status": "refused"
-        },
-        {
-          "differing": [],
-          "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
-          "kind": "journal append",
-          "point": "event:28:after",
-          "seconds": 6.355,
-          "status": "refused"
-        },
-        {
-          "differing": [],
-          "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
           "kind": "journal append",
           "point": "event:29:before",
-          "seconds": 6.444,
+          "seconds": 7.281,
           "status": "refused"
         },
         {
           "differing": [],
           "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
           "kind": "journal append",
           "point": "event:29:after",
-          "seconds": 6.431,
+          "seconds": 7.209,
           "status": "refused"
         },
         {
           "differing": [],
           "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
-          "kind": "stage boundary",
-          "point": "stage:7:before",
-          "seconds": 6.684,
-          "status": "refused"
-        },
-        {
-          "differing": [],
-          "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
-          "kind": "stage boundary",
-          "point": "stage:7:after",
-          "seconds": 6.783,
-          "status": "refused"
-        },
-        {
-          "differing": [],
-          "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
           "kind": "journal append",
           "point": "event:30:before",
-          "seconds": 6.77,
+          "seconds": 7.317,
           "status": "refused"
         },
         {
           "differing": [],
           "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
           "kind": "journal append",
           "point": "event:30:after",
-          "seconds": 6.753,
+          "seconds": 7.351,
           "status": "refused"
         },
         {
           "differing": [],
           "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "stage boundary",
+          "point": "stage:7:before",
+          "seconds": 7.582,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "stage boundary",
+          "point": "stage:7:after",
+          "seconds": 7.553,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
           "kind": "journal append",
           "point": "event:31:before",
-          "seconds": 6.93,
+          "seconds": 7.563,
           "status": "refused"
         },
         {
           "differing": [],
           "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
           "kind": "journal append",
           "point": "event:31:after",
-          "seconds": 6.922,
+          "seconds": 7.521,
           "status": "refused"
         },
         {
           "differing": [],
           "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
-          "kind": "stage boundary",
-          "point": "stage:8:before",
-          "seconds": 7.035,
-          "status": "refused"
-        },
-        {
-          "differing": [],
-          "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
-          "kind": "stage boundary",
-          "point": "stage:8:after",
-          "seconds": 7.045,
-          "status": "refused"
-        },
-        {
-          "differing": [],
-          "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
           "kind": "journal append",
           "point": "event:32:before",
-          "seconds": 7.04,
+          "seconds": 8.055,
           "status": "refused"
         },
         {
           "differing": [],
           "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
           "kind": "journal append",
           "point": "event:32:after",
-          "seconds": 7.019,
+          "seconds": 8.064,
           "status": "refused"
         },
         {
           "differing": [],
           "duplicates": [],
-          "error": "Traceback (most recent call last):\n...\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/api/project.py\", line 574, in resume\n    result = orchestrator.resume(run_path)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/private/tmp/claude-501/-Users-sachin-Documents-Codex-github-repos-scmle/c38b5b13-2d04-4aa2-a58f-a6e48877271e/scratchpad/measure10/scmle/assurance/custody/journal.py\", line 595, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261204_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "stage boundary",
+          "point": "stage:8:before",
+          "seconds": 8.189,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "stage boundary",
+          "point": "stage:8:after",
+          "seconds": 8.173,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "event:33:before",
+          "seconds": 8.151,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
+          "kind": "journal append",
+          "point": "event:33:after",
+          "seconds": 8.22,
+          "status": "refused"
+        },
+        {
+          "differing": [],
+          "duplicates": [],
+          "error": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 203, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"benchmarks/evidence/crashes.py\", line 2290, in <module>\n    raise SystemExit(main())\n                     ~~~~^^\n  File \"benchmarks/evidence/crashes.py\", line 2265, in main\n    return child(name, role, Path(folder), options.kill, options.trace)\n  File \"benchmarks/evidence/crashes.py\", line 1611, in child\n    getattr(subject, role)(folder)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^\n  File \"benchmarks/evidence/crashes.py\", line 1106, in resume\n    project.Project.resume(run, data=self.frame())\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scmle/api/project.py\", line 585, in resume\n    result = orchestrator.resume(run_path)\n  File \"scmle/pipeline/orchestrator.py\", line 235, in resume\n    docket = archive.Directory.open(store.directory, self.spec)\n  File \"scmle/pipeline/archive.py\", line 130, in open\n    journal.Journal.locate(directory).admit()\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"scmle/assurance/custody/journal.py\", line 669, in admit\n    raise errors.BlockedError(\n    ...<4 lines>...\n    )\nscmle.contracts.errors.BlockedError: the test set of run run_20261227_001 was already opened; a resumed or edited run cannot score it again, so start a new run\n",
           "kind": "stage boundary",
           "point": "marker:1:before",
-          "seconds": 7.028,
+          "seconds": 8.22,
           "status": "refused"
         },
         {
@@ -2266,11 +2370,11 @@
           "error": "",
           "kind": "stage boundary",
           "point": "marker:1:after",
-          "seconds": 7.025,
+          "seconds": 8.211,
           "status": "identical"
         }
       ],
-      "reference_seconds": 5.723,
+      "reference_seconds": 7.051,
       "volatile": [
         "run/explanations/pairwise_interaction.html",
         "run/explanations/partial_dependence.html",
@@ -2292,7 +2396,7 @@
           "error": "",
           "kind": "journal append",
           "point": "plan:1:before",
-          "seconds": 3.167,
+          "seconds": 3.426,
           "status": "identical"
         },
         {
@@ -2301,7 +2405,7 @@
           "error": "",
           "kind": "journal append",
           "point": "plan:1:after",
-          "seconds": 2.554,
+          "seconds": 2.916,
           "status": "identical"
         },
         {
@@ -2310,7 +2414,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:1:before",
-          "seconds": 2.532,
+          "seconds": 2.914,
           "status": "identical"
         },
         {
@@ -2319,19 +2423,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:1:after",
-          "seconds": 2.536,
+          "seconds": 2.911,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:2:before",
-          "seconds": 2.53,
+          "seconds": 2.93,
           "status": "differs"
         },
         {
@@ -2340,19 +2444,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:2:after",
-          "seconds": 2.547,
+          "seconds": 2.911,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:3:before",
-          "seconds": 2.545,
+          "seconds": 2.906,
           "status": "differs"
         },
         {
@@ -2361,19 +2465,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:3:after",
-          "seconds": 2.524,
+          "seconds": 2.905,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:4:before",
-          "seconds": 2.532,
+          "seconds": 2.903,
           "status": "differs"
         },
         {
@@ -2382,19 +2486,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:4:after",
-          "seconds": 2.525,
+          "seconds": 2.91,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:5:before",
-          "seconds": 2.537,
+          "seconds": 2.913,
           "status": "differs"
         },
         {
@@ -2403,19 +2507,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:5:after",
-          "seconds": 2.53,
+          "seconds": 2.909,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:6:before",
-          "seconds": 2.538,
+          "seconds": 2.907,
           "status": "differs"
         },
         {
@@ -2424,19 +2528,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:6:after",
-          "seconds": 2.535,
+          "seconds": 2.916,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:7:before",
-          "seconds": 2.529,
+          "seconds": 2.942,
           "status": "differs"
         },
         {
@@ -2445,19 +2549,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:7:after",
-          "seconds": 2.529,
+          "seconds": 2.909,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:8:before",
-          "seconds": 2.532,
+          "seconds": 2.908,
           "status": "differs"
         },
         {
@@ -2466,7 +2570,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:8:after",
-          "seconds": 2.536,
+          "seconds": 2.918,
           "status": "identical"
         },
         {
@@ -2475,7 +2579,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:9:before",
-          "seconds": 2.526,
+          "seconds": 2.911,
           "status": "identical"
         },
         {
@@ -2484,19 +2588,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:9:after",
-          "seconds": 2.534,
+          "seconds": 2.909,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:10:before",
-          "seconds": 2.531,
+          "seconds": 2.901,
           "status": "differs"
         },
         {
@@ -2505,19 +2609,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:10:after",
-          "seconds": 2.526,
+          "seconds": 2.915,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:11:before",
-          "seconds": 2.527,
+          "seconds": 2.922,
           "status": "differs"
         },
         {
@@ -2526,19 +2630,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:11:after",
-          "seconds": 2.536,
+          "seconds": 2.915,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:12:before",
-          "seconds": 2.529,
+          "seconds": 2.932,
           "status": "differs"
         },
         {
@@ -2547,19 +2651,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:12:after",
-          "seconds": 2.523,
+          "seconds": 2.911,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:13:before",
-          "seconds": 2.519,
+          "seconds": 2.906,
           "status": "differs"
         },
         {
@@ -2568,19 +2672,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:13:after",
-          "seconds": 2.525,
+          "seconds": 2.904,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:14:before",
-          "seconds": 2.533,
+          "seconds": 2.902,
           "status": "differs"
         },
         {
@@ -2589,7 +2693,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:14:after",
-          "seconds": 2.524,
+          "seconds": 2.913,
           "status": "identical"
         },
         {
@@ -2598,7 +2702,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:15:before",
-          "seconds": 2.541,
+          "seconds": 2.91,
           "status": "identical"
         },
         {
@@ -2607,19 +2711,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:15:after",
-          "seconds": 2.516,
+          "seconds": 2.913,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:16:before",
-          "seconds": 2.526,
+          "seconds": 2.907,
           "status": "differs"
         },
         {
@@ -2628,19 +2732,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:16:after",
-          "seconds": 2.524,
+          "seconds": 2.906,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:17:before",
-          "seconds": 2.546,
+          "seconds": 2.913,
           "status": "differs"
         },
         {
@@ -2649,19 +2753,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:17:after",
-          "seconds": 2.545,
+          "seconds": 2.92,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:18:before",
-          "seconds": 2.536,
+          "seconds": 2.925,
           "status": "differs"
         },
         {
@@ -2670,19 +2774,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:18:after",
-          "seconds": 2.547,
+          "seconds": 2.931,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:19:before",
-          "seconds": 2.535,
+          "seconds": 2.918,
           "status": "differs"
         },
         {
@@ -2691,7 +2795,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:19:after",
-          "seconds": 2.538,
+          "seconds": 2.924,
           "status": "identical"
         },
         {
@@ -2700,7 +2804,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:20:before",
-          "seconds": 2.536,
+          "seconds": 2.918,
           "status": "identical"
         },
         {
@@ -2709,19 +2813,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:20:after",
-          "seconds": 2.558,
+          "seconds": 2.923,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:21:before",
-          "seconds": 2.532,
+          "seconds": 2.918,
           "status": "differs"
         },
         {
@@ -2730,7 +2834,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:21:after",
-          "seconds": 2.533,
+          "seconds": 2.94,
           "status": "identical"
         },
         {
@@ -2739,7 +2843,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:22:before",
-          "seconds": 2.54,
+          "seconds": 2.933,
           "status": "identical"
         },
         {
@@ -2748,19 +2852,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:22:after",
-          "seconds": 2.55,
+          "seconds": 2.937,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:23:before",
-          "seconds": 2.544,
+          "seconds": 2.925,
           "status": "differs"
         },
         {
@@ -2769,19 +2873,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:23:after",
-          "seconds": 2.539,
+          "seconds": 2.928,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:24:before",
-          "seconds": 2.545,
+          "seconds": 2.925,
           "status": "differs"
         },
         {
@@ -2790,19 +2894,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:24:after",
-          "seconds": 2.532,
+          "seconds": 2.92,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:25:before",
-          "seconds": 2.538,
+          "seconds": 2.918,
           "status": "differs"
         },
         {
@@ -2811,19 +2915,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:25:after",
-          "seconds": 2.54,
+          "seconds": 2.915,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:26:before",
-          "seconds": 2.546,
+          "seconds": 2.923,
           "status": "differs"
         },
         {
@@ -2832,19 +2936,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:26:after",
-          "seconds": 2.545,
+          "seconds": 2.919,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:27:before",
-          "seconds": 2.538,
+          "seconds": 2.921,
           "status": "differs"
         },
         {
@@ -2853,19 +2957,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:27:after",
-          "seconds": 2.544,
+          "seconds": 2.921,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:28:before",
-          "seconds": 2.539,
+          "seconds": 2.917,
           "status": "differs"
         },
         {
@@ -2874,19 +2978,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:28:after",
-          "seconds": 2.54,
+          "seconds": 2.911,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:29:before",
-          "seconds": 2.535,
+          "seconds": 2.916,
           "status": "differs"
         },
         {
@@ -2895,7 +2999,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:29:after",
-          "seconds": 2.548,
+          "seconds": 2.917,
           "status": "identical"
         },
         {
@@ -2904,7 +3008,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:30:before",
-          "seconds": 2.536,
+          "seconds": 2.916,
           "status": "identical"
         },
         {
@@ -2913,7 +3017,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:30:after",
-          "seconds": 2.544,
+          "seconds": 2.916,
           "status": "identical"
         },
         {
@@ -2922,7 +3026,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:31:before",
-          "seconds": 2.541,
+          "seconds": 2.925,
           "status": "identical"
         },
         {
@@ -2931,19 +3035,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:31:after",
-          "seconds": 2.544,
+          "seconds": 2.927,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:32:before",
-          "seconds": 2.551,
+          "seconds": 2.916,
           "status": "differs"
         },
         {
@@ -2952,19 +3056,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:32:after",
-          "seconds": 2.535,
+          "seconds": 2.932,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:33:before",
-          "seconds": 2.556,
+          "seconds": 2.915,
           "status": "differs"
         },
         {
@@ -2973,19 +3077,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:33:after",
-          "seconds": 2.553,
+          "seconds": 2.918,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:34:before",
-          "seconds": 2.539,
+          "seconds": 2.924,
           "status": "differs"
         },
         {
@@ -2994,19 +3098,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:34:after",
-          "seconds": 2.54,
+          "seconds": 2.918,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:35:before",
-          "seconds": 2.547,
+          "seconds": 2.915,
           "status": "differs"
         },
         {
@@ -3015,19 +3119,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:35:after",
-          "seconds": 2.549,
+          "seconds": 2.919,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:36:before",
-          "seconds": 2.531,
+          "seconds": 2.922,
           "status": "differs"
         },
         {
@@ -3036,19 +3140,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:36:after",
-          "seconds": 2.548,
+          "seconds": 2.914,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:37:before",
-          "seconds": 2.54,
+          "seconds": 2.92,
           "status": "differs"
         },
         {
@@ -3057,19 +3161,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:37:after",
-          "seconds": 2.538,
+          "seconds": 2.922,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:38:before",
-          "seconds": 2.541,
+          "seconds": 2.916,
           "status": "differs"
         },
         {
@@ -3078,7 +3182,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:38:after",
-          "seconds": 2.548,
+          "seconds": 2.92,
           "status": "identical"
         },
         {
@@ -3087,7 +3191,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:39:before",
-          "seconds": 2.542,
+          "seconds": 2.922,
           "status": "identical"
         },
         {
@@ -3096,19 +3200,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:39:after",
-          "seconds": 2.541,
+          "seconds": 2.925,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:40:before",
-          "seconds": 2.549,
+          "seconds": 2.927,
           "status": "differs"
         },
         {
@@ -3117,19 +3221,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:40:after",
-          "seconds": 2.54,
+          "seconds": 2.914,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:41:before",
-          "seconds": 2.538,
+          "seconds": 2.925,
           "status": "differs"
         },
         {
@@ -3138,19 +3242,19 @@
           "error": "",
           "kind": "journal append",
           "point": "step:41:after",
-          "seconds": 2.53,
+          "seconds": 2.953,
           "status": "identical"
         },
         {
           "differing": [
-            "changed receipts/forget-a23d9b6a9e0e5f2c.json",
-            "changed receipts/forget-a23d9b6a9e0e5f2c/journal.jsonl"
+            "changed receipts/forget-fe653d75ed9986b4.json",
+            "changed receipts/forget-fe653d75ed9986b4/journal.jsonl"
           ],
           "duplicates": [],
           "error": "",
           "kind": "journal append",
           "point": "step:42:before",
-          "seconds": 2.549,
+          "seconds": 2.931,
           "status": "differs"
         },
         {
@@ -3159,7 +3263,7 @@
           "error": "",
           "kind": "journal append",
           "point": "step:42:after",
-          "seconds": 2.542,
+          "seconds": 2.928,
           "status": "identical"
         },
         {
@@ -3168,7 +3272,7 @@
           "error": "",
           "kind": "output write",
           "point": "receipt:1:before",
-          "seconds": 2.532,
+          "seconds": 2.921,
           "status": "identical"
         },
         {
@@ -3177,11 +3281,11 @@
           "error": "",
           "kind": "output write",
           "point": "receipt:1:after",
-          "seconds": 2.54,
+          "seconds": 3.01,
           "status": "identical"
         }
       ],
-      "reference_seconds": 1.717,
+      "reference_seconds": 2.001,
       "volatile": []
     },
     "executor": {
@@ -3198,7 +3302,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:1:before",
-          "seconds": 3.113,
+          "seconds": 3.394,
           "status": "identical"
         },
         {
@@ -3207,7 +3311,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:1:after",
-          "seconds": 3.079,
+          "seconds": 3.395,
           "status": "identical"
         },
         {
@@ -3216,7 +3320,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:1:before",
-          "seconds": 3.073,
+          "seconds": 3.443,
           "status": "identical"
         },
         {
@@ -3225,7 +3329,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:1:after",
-          "seconds": 3.047,
+          "seconds": 3.456,
           "status": "identical"
         },
         {
@@ -3234,7 +3338,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:2:before",
-          "seconds": 3.054,
+          "seconds": 3.472,
           "status": "identical"
         },
         {
@@ -3243,7 +3347,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:2:after",
-          "seconds": 3.037,
+          "seconds": 3.485,
           "status": "identical"
         },
         {
@@ -3252,7 +3356,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:2:before",
-          "seconds": 3.033,
+          "seconds": 3.466,
           "status": "identical"
         },
         {
@@ -3261,7 +3365,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:2:after",
-          "seconds": 3.072,
+          "seconds": 3.487,
           "status": "identical"
         },
         {
@@ -3270,7 +3374,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:3:before",
-          "seconds": 3.06,
+          "seconds": 3.501,
           "status": "identical"
         },
         {
@@ -3279,7 +3383,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:3:after",
-          "seconds": 3.06,
+          "seconds": 3.49,
           "status": "identical"
         },
         {
@@ -3288,7 +3392,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:3:before",
-          "seconds": 3.079,
+          "seconds": 3.488,
           "status": "identical"
         },
         {
@@ -3297,7 +3401,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:3:after",
-          "seconds": 3.059,
+          "seconds": 3.504,
           "status": "identical"
         },
         {
@@ -3306,7 +3410,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:4:before",
-          "seconds": 3.044,
+          "seconds": 3.483,
           "status": "identical"
         },
         {
@@ -3315,7 +3419,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:4:after",
-          "seconds": 3.096,
+          "seconds": 3.455,
           "status": "identical"
         },
         {
@@ -3324,7 +3428,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:5:before",
-          "seconds": 3.088,
+          "seconds": 3.469,
           "status": "identical"
         },
         {
@@ -3333,7 +3437,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:5:after",
-          "seconds": 3.079,
+          "seconds": 3.484,
           "status": "identical"
         },
         {
@@ -3342,7 +3446,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:4:before",
-          "seconds": 3.088,
+          "seconds": 3.478,
           "status": "identical"
         },
         {
@@ -3351,7 +3455,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:4:after",
-          "seconds": 3.072,
+          "seconds": 3.475,
           "status": "identical"
         },
         {
@@ -3360,7 +3464,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:6:before",
-          "seconds": 3.053,
+          "seconds": 3.476,
           "status": "identical"
         },
         {
@@ -3369,7 +3473,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:6:after",
-          "seconds": 3.115,
+          "seconds": 3.455,
           "status": "identical"
         },
         {
@@ -3378,7 +3482,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:7:before",
-          "seconds": 3.11,
+          "seconds": 3.47,
           "status": "identical"
         },
         {
@@ -3387,7 +3491,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:7:after",
-          "seconds": 3.103,
+          "seconds": 3.474,
           "status": "identical"
         },
         {
@@ -3396,7 +3500,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:5:before",
-          "seconds": 3.093,
+          "seconds": 3.478,
           "status": "identical"
         },
         {
@@ -3405,7 +3509,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:5:after",
-          "seconds": 3.094,
+          "seconds": 3.476,
           "status": "identical"
         },
         {
@@ -3414,7 +3518,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:8:before",
-          "seconds": 3.057,
+          "seconds": 3.476,
           "status": "identical"
         },
         {
@@ -3423,7 +3527,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:8:after",
-          "seconds": 3.105,
+          "seconds": 3.468,
           "status": "identical"
         },
         {
@@ -3432,7 +3536,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:9:before",
-          "seconds": 3.101,
+          "seconds": 3.472,
           "status": "identical"
         },
         {
@@ -3441,7 +3545,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:9:after",
-          "seconds": 3.104,
+          "seconds": 3.477,
           "status": "identical"
         },
         {
@@ -3450,7 +3554,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:6:before",
-          "seconds": 3.09,
+          "seconds": 3.469,
           "status": "identical"
         },
         {
@@ -3459,7 +3563,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:6:after",
-          "seconds": 3.084,
+          "seconds": 3.48,
           "status": "identical"
         },
         {
@@ -3468,7 +3572,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:10:before",
-          "seconds": 3.07,
+          "seconds": 3.475,
           "status": "identical"
         },
         {
@@ -3479,7 +3583,7 @@
           "error": "",
           "kind": "journal append",
           "point": "record:10:after",
-          "seconds": 3.124,
+          "seconds": 3.477,
           "status": "differs"
         },
         {
@@ -3490,7 +3594,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "release:1:before",
-          "seconds": 3.124,
+          "seconds": 3.475,
           "status": "differs"
         },
         {
@@ -3501,7 +3605,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:7:before",
-          "seconds": 3.125,
+          "seconds": 3.471,
           "status": "differs"
         },
         {
@@ -3510,7 +3614,7 @@
           "error": "",
           "kind": "lease operation",
           "point": "lease:7:after",
-          "seconds": 3.087,
+          "seconds": 3.473,
           "status": "identical"
         },
         {
@@ -3519,11 +3623,11 @@
           "error": "",
           "kind": "lease operation",
           "point": "release:1:after",
-          "seconds": 3.081,
+          "seconds": 3.483,
           "status": "identical"
         }
       ],
-      "reference_seconds": 1.9,
+      "reference_seconds": 2.194,
       "volatile": []
     }
   }
