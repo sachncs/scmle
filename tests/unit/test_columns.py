@@ -205,20 +205,20 @@ def test_threshold_association_finds_sharp_boundaries_that_bins_blur():
     rng = numpy.random.default_rng(0)
     values = pandas.Series(rng.normal(size=300))
     separable = (values > 0.123).astype(int)
-    assert purity.stump(values, separable) == pytest.approx(1.0)
+    assert purity.Purity(separable).stump(values) == pytest.approx(1.0)
     assert (
         columns.Quantitative().association(values, separable, tasks.Task.BINARY)
         >= 0.98
     )
     noise = pandas.Series(rng.integers(0, 2, 300))
-    assert purity.stump(values, noise) < 0.5
+    assert purity.Purity(noise).stump(values) < 0.5
 
 
 def test_threshold_association_handles_degenerate_labels():
     values = pandas.Series(numpy.arange(50.0))
-    assert purity.stump(values, pandas.Series([1] * 50)) == 0.0
+    assert purity.Purity(pandas.Series([1] * 50)).stump(values) == 0.0
     multi = pandas.Series(numpy.repeat([0, 1, 2], [20, 15, 15]))
-    assert purity.stump(values, multi) == pytest.approx(1.0)
+    assert purity.Purity(multi).stump(values) == pytest.approx(1.0)
 
 
 def sentences(count):

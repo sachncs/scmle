@@ -282,7 +282,7 @@ class Family(abc.ABC):
                 target.astype(float), method="spearman"
             )
             return 0.0 if numpy.isnan(corr) else float(abs(corr))
-        gain = purity.determinacy(indicator, target)
+        gain = purity.Purity(target).determinacy(indicator)
         one_sided = (
             target[~indicator].nunique() == 1  # noqa: PD101 -- counts distinct non-missing labels; an equality check would treat missing labels as different
             and target[indicator].nunique() > 1  # noqa: PD101 -- counts distinct non-missing labels; an equality check would treat missing labels as different
@@ -458,8 +458,8 @@ class Quantitative(Family):
             )
             return 0.0 if numpy.isnan(corr) else float(abs(corr))
         if values.nunique() <= MAX_DIRECT_VALUES:
-            return purity.determinacy(values, labels)
-        return purity.stump(values.astype(float), labels)
+            return purity.Purity(labels).determinacy(values)
+        return purity.Purity(labels).stump(values.astype(float))
 
 
 class Datetime(Family):
@@ -720,7 +720,7 @@ class Categorical(Family):
         values, labels = rows
         if values.nunique() > len(values) / 2:
             return 0.0  # Near-unique keys are trivially pure; see id rule.
-        return purity.determinacy(values, labels)
+        return purity.Purity(labels).determinacy(values)
 
 
 KINDS: tuple[Family, ...] = (

@@ -36,11 +36,11 @@ def bounds(
 
 
 def test_no_shared_column_is_not_evaluated() -> None:
-    found = representativeness.assess(
+    found = representativeness.Comparison(
         pandas.DataFrame({"a": [1.0, 2.0]}),
         pandas.DataFrame({"b": [1.0]}),
         seed=7,
-    )
+    ).assess()
     assert found.note == (
         "representativeness: the reference shares no feature columns"
     )
@@ -59,11 +59,11 @@ def test_no_shared_column_is_not_evaluated() -> None:
 
 
 def test_too_few_rows_is_not_evaluated_with_the_error() -> None:
-    found = representativeness.assess(
+    found = representativeness.Comparison(
         pandas.DataFrame({"a": [1.0, 2.0], "c": ["x", "y"]}),
         pandas.DataFrame({"a": [1.0, 2.0, 3.0]}),
         seed=3,
-    )
+    ).assess()
     assert found.note is None
     assert found.evidence == {
         "observation": "representativeness",
@@ -86,8 +86,10 @@ def test_too_few_rows_is_not_evaluated_with_the_error() -> None:
 
 
 def test_quality_evidence_of_a_flagged_comparison() -> None:
-    gap = representativeness.Gap("a", 0.5, 0.01)
-    report = representativeness.Representativeness(0.9, False, (gap,))
+    gap = representativeness.Gap(column="a", statistic=0.5, p_value=0.01)
+    report = representativeness.Representativeness(
+        auc=0.9, representative=False, gaps=(gap,)
+    )
     found = report.attest(100, 80, 100, 60, 5, ("a", "b"))
     assert found == {
         "observation": "representativeness",
@@ -107,7 +109,9 @@ def test_quality_evidence_of_a_flagged_comparison() -> None:
 
 
 def test_quality_evidence_of_a_clear_comparison() -> None:
-    report = representativeness.Representativeness(0.5, True, ())
+    report = representativeness.Representativeness(
+        auc=0.5, representative=True, gaps=()
+    )
     found = report.attest(10, 10, 10, 10, 0, ())
     assert found["status"] == "clear"
     assert found["sample_bounds"]["truncated"] is False
@@ -121,7 +125,7 @@ def test_distinguishable_rows_name_the_largest_gap() -> None:
     reference = pandas.DataFrame(
         {"a": rng.normal(size=60) + 5, "b": rng.normal(size=60)}
     )
-    found = representativeness.assess(sample, reference, seed=2)
+    found = representativeness.Comparison(sample, reference, seed=2).assess()
     assert found.note is not None
     assert found.note.endswith("the largest gap is in 'a'")
     evidence = found.evidence
