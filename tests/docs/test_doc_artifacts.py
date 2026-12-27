@@ -45,8 +45,11 @@ def folder(tmp_path_factory):
         The path of the run directory.
     """
     directory = tmp_path_factory.mktemp("artifacts")
+    # The default budget: under a 30 s budget a machine loaded by parallel
+    # test shards skipped the optional conformal calibration, and the folder
+    # this test reads lacked conformal.json.
     project = reliability.fast_project(
-        reliability.binary_data(200), "y", directory, budget=30
+        reliability.binary_data(200), "y", directory
     )
     return pathlib.Path(project.run().directory)
 
@@ -216,10 +219,14 @@ def watched(tmp_path_factory):
         calls.append(("ship", evaluated, served))
         return served, record
 
+    # The refit on every row is skipped when it would not end before the
+    # packaging reserve, so the run takes the default budget: a 30 s budget
+    # left no time for the refit when the machine was loaded by parallel
+    # test shards, and the docs claim is about the refit, not the budget.
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(stage, "measure", measuring)
         patch.setattr(stage, "ship", shipping)
-        project = reliability.fast_project(data, "y", directory, budget=30)
+        project = reliability.fast_project(data, "y", directory)
         run = pathlib.Path(project.run().directory)
     return run, calls
 

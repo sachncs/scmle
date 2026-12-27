@@ -82,7 +82,7 @@ def test_measurements_agree_with_the_certificate(kind):
         assert c.detected == document["recall"][c.defect]["detected"]
         assert c.clean == document["clean_worlds"]
         assert c.planted == document["plant_replicates_per_type"]
-    assert document["settings"]["skill_ceiling"] == (leakage.CERTIFIED.skill)
+    assert document["settings"]["skill"] == (leakage.CERTIFIED.skill)
     assert document["rule"] == "benjamini-yekutieli"
     assert document["alpha"] == leakage.CERTIFIED.alpha
 

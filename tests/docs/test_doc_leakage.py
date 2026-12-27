@@ -114,18 +114,18 @@ def test_an_attestation_that_expires_before_its_date_is_refused(tmp_path):
     """
     record = {
         "column": "worst area",
-        "name_or_id": "A. Pathologist",
+        "attestor": "A. Pathologist",
         "role": "data owner",
         "statement": "available at prediction",
         "evidence": "imaging protocol v2",
         "date": "2026-11-05",
         "expires": "2026-11-04",
         "scope": "charter-hash",
-        "lead_seconds": 0,
+        "seconds": 0,
     }
     path = tmp_path / "att.json"
     path.write_text(
-        json.dumps({"format_version": 1, "attestations": [record]}),
+        json.dumps({"schema_version": 2, "attestations": [record]}),
         encoding="utf-8",
     )
 
@@ -134,7 +134,7 @@ def test_an_attestation_that_expires_before_its_date_is_refused(tmp_path):
     path.write_text(
         json.dumps(
             {
-                "format_version": 1,
+                "schema_version": 2,
                 "attestations": [{**record, "expires": "2026-11-05"}],
             }
         ),
