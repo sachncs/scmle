@@ -19,9 +19,9 @@ def series(**kwargs):
     arguments = {
         "uri": "m",
         "target": "v",
-        "value_column": "v",
+        "value": "v",
         "horizon": 2,
-        "time_column": "t",
+        "time": "t",
     } | kwargs
     return tasks.Dataset(**arguments)
 
@@ -34,7 +34,7 @@ def test_augment_adds_future_targets_within_each_entity():
             "v": [10.0, 3.0, 1.0, 20.0, 2.0, 30.0],
         }
     )
-    table = forecasting.augment(frame, series(group_column="g"))
+    table = forecasting.augment(frame, series(group="g"))
     assert table["g"].tolist() == ["a", "b"]
     assert table["v"].tolist() == [1.0, 10.0]
     assert table["v__h1"].tolist() == [2.0, 20.0]

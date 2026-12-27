@@ -1,11 +1,4 @@
 {
- "alias": {
-  "folds": 5,
-  "rolling_horizon": null,
-  "rolling_window": null,
-  "test": 0.3,
-  "validation": "auto"
- },
  "badparse": {
   "error": "ValueError",
   "message": "invalid literal for int() with base 10: 'x'"
@@ -22,6 +15,13 @@
  "parse": {
   "a": 1,
   "b": 22
+ },
+ "parsed": {
+  "folds": 5,
+  "rolling_horizon": null,
+  "rolling_window": null,
+  "test": 0.3,
+  "validation": "auto"
  },
  "validators": {
   "actions": [
@@ -85,21 +85,6 @@
    {
     "choices": null,
     "const": null,
-    "default": "<suppress>",
-    "dest": "test",
-    "help": "==SUPPRESS==",
-    "kind": "Alias",
-    "metavar": null,
-    "nargs": null,
-    "options": [
-     "--test-fraction"
-    ],
-    "required": false,
-    "type": "float"
-   },
-   {
-    "choices": null,
-    "const": null,
     "default": null,
     "dest": "rolling_horizon",
     "help": "rolling validation: rows in each validation window",
@@ -108,21 +93,6 @@
     "nargs": null,
     "options": [
      "--rolling-horizon"
-    ],
-    "required": false,
-    "type": "int"
-   },
-   {
-    "choices": null,
-    "const": null,
-    "default": "<suppress>",
-    "dest": "rolling_horizon",
-    "help": "==SUPPRESS==",
-    "kind": "Alias",
-    "metavar": null,
-    "nargs": null,
-    "options": [
-     "--horizon-rows"
     ],
     "required": false,
     "type": "int"
@@ -141,26 +111,8 @@
     ],
     "required": false,
     "type": "int"
-   },
-   {
-    "choices": null,
-    "const": null,
-    "default": "<suppress>",
-    "dest": "rolling_window",
-    "help": "==SUPPRESS==",
-    "kind": "Alias",
-    "metavar": null,
-    "nargs": null,
-    "options": [
-     "--window-rows"
-    ],
-    "required": false,
-    "type": "int"
    }
   ],
   "prog": "x"
- },
- "warning": [
-  "--test-fraction is deprecated and will be removed in the next release; use --test"
- ]
+ }
 }

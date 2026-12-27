@@ -6,11 +6,8 @@ pin `scmle.api.project`, `scmle.api.predict`, `scmle.artifacts.results.Run`,
 `scmle.artifacts.report` and `scmle.artifacts.reproducibility.reread`.
 """
 
-import warnings
-
 import pandas
 
-from scmle.api import keywords
 import scmle.api.predict
 import scmle.api.project
 from scmle.artifacts import report
@@ -195,33 +192,6 @@ class TestProject:
                 "verify": golden.outcome(
                     scmle.api.project.Project.verify, tmp_path / "none"
                 ),
-            },
-        )
-
-
-class TestKeywords:
-    def test_keywords(self, golden):
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            modern = keywords.modernize({"time_budget": 5, "seed": 1})
-            unchanged = keywords.modernize({"budget": 5})
-            attribute = keywords.recall(
-                scmle.api.project.Project, "time_budget"
-            )
-        golden.check(
-            "projectkeywords",
-            {
-                "modern": modern,
-                "unchanged": unchanged,
-                "recall": attribute,
-                "warnings": [str(w.message) for w in caught],
-                "both": golden.outcome(
-                    keywords.modernize, {"time_budget": 5, "budget": 6}
-                ),
-                "unknown": golden.outcome(
-                    keywords.recall, scmle.api.project.Project, "nothing"
-                ),
-                "former": keywords.FORMER,
             },
         )
 

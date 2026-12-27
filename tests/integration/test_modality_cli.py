@@ -122,15 +122,15 @@ def test_the_command_line_runs_every_kind(modality, tmp_path):
     source, target = SOURCES[modality](tmp_path)
     task = TASKS.get(modality, tasks.Task.BINARY)
     models = support.optin(
-        task, exclude_families=["bagging", "deep_learning", "foundation"]
+        task, families=["bagging", "deep_learning", "foundation"]
     )
     config = tmp_path / "config.json"
     config.write_text(
         json.dumps(
             {
                 "models": models.model_dump(mode="json"),
-                "search": {"top_models": 0},
-                "strategies": {"top_models": 0},
+                "search": {"leaders": 0},
+                "strategies": {"leaders": 0},
                 "ensemble": {"size": 0},
             }
         ),

@@ -43,7 +43,6 @@ SECTIONS = {
     "strategies": tasks.Strategies,
     "models": tasks.Candidates,
     "ensemble": tasks.Stacking,
-    "feature_graph": tasks.Derivation,
     "derivation": tasks.Derivation,
     "selection": tasks.Selection,
     "decision": tasks.Threshold,
@@ -201,9 +200,8 @@ def configure(options: Mapping[str, Any]) -> dict[str, Any]:
     for name, kind in SECTIONS.items():
         if isinstance(converted.get(name), Mapping):
             converted[name] = kind(**converted[name])
-    for name in ("derivation", "feature_graph"):
-        if name in converted:
-            converted["graph"] = converted.pop(name)
+    if "derivation" in converted:
+        converted["graph"] = converted.pop("derivation")
     return converted
 
 

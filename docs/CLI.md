@@ -51,10 +51,10 @@ The common ones:
 | `--output-dir`, `--seed` | Where runs go; reproducibility. |
 | `--config FILE` | Read a complete project specification (the format of `config.json`). |
 
-The options renamed to single words in this release (for example
-`--time-budget` to `--budget`, `--group-column` to `--group`,
-`--horizon-rows` to `--rolling-horizon`) still accept their old spelling
-for one release; each prints a deprecation warning once.
+The options renamed to single words (for example `--time-budget` to
+`--budget`, `--group-column` to `--group`, `--horizon-rows` to
+`--rolling-horizon`) no longer accept their old spelling: an old option is
+a usage error (exit 64).
 
 ## Following along
 

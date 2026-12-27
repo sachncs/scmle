@@ -218,7 +218,7 @@ def test_the_configuration_reaches_every_family():
 
 def test_the_panel_is_built_from_the_value_column_not_the_target():
     spec = configured(folds=4)
-    assert spec.data.value_column == "sales"
+    assert spec.data.value == "sales"
     assert spec.data.target == "sales__h1"
     frame = stores()
     # The target holds no values: only the value column can be read.
@@ -233,7 +233,7 @@ def test_the_panel_is_built_from_the_value_column_not_the_target():
 
 def test_horizon_rows_space_the_origins_in_time_points_per_series():
     # 30 rows over 6 stores are 5 days.
-    spec = configured(folds=3, horizon_rows=30)
+    spec = configured(folds=3, horizon=30)
     report = forecasting.run(spec, stores())
     assert report.origins == (
         "2024-04-16T00:00:00.000000",

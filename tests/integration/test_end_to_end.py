@@ -486,9 +486,9 @@ def test_a_delayed_column_is_used_only_through_its_lagged_copy(tmp_path):
 
     features = result.profile.plan
     assert "report" not in features.numeric
-    assert "report" in project.spec.data.excluded_columns
+    assert "report" in project.spec.data.excluded
     assert any(
-        n.name == "report__available" for n in project.spec.feature_graph.nodes
+        n.name == "report__available" for n in project.spec.derivation.nodes
     )
     assert "report__available" in result.bundle.features or (
         "report__available" in result.bundle.schema.derived

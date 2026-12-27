@@ -141,7 +141,7 @@ def test_the_carve_is_reproducible_for_the_same_inputs():
 def test_the_group_column_keeps_groups_out_of_both_sets():
     frame = make_frame()
     frame["g"] = numpy.arange(len(frame)) // 5
-    spec = make_spec(group_column="g")
+    spec = make_spec(group="g")
     split = splitters.Splitter(spec, tasks.Task.BINARY).split(frame)
     log = sealed.Journal()
     vault = sealed.Vault(log)

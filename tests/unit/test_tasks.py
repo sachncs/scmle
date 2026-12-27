@@ -12,8 +12,8 @@ def make_spec(data_overrides=None, **kwargs):
 
 
 def test_hash_is_stable_and_sensitive():
-    assert make_spec().config_hash() == make_spec().config_hash()
-    assert make_spec().config_hash() != make_spec(metric="r2").config_hash()
+    assert make_spec().digest() == make_spec().digest()
+    assert make_spec().digest() != make_spec(metric="r2").digest()
 
 
 def test_json_roundtrip():
@@ -42,10 +42,10 @@ def test_stratified_regression_rejected():
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"group_column": "y"},
-        {"time_column": "y"},
-        {"id_columns": ["y"]},
-        {"excluded_columns": ["y"]},
+        {"group": "y"},
+        {"time": "y"},
+        {"identifiers": ["y"]},
+        {"excluded": ["y"]},
     ],
 )
 def test_target_cannot_play_another_role(overrides):

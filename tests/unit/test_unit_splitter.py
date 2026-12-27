@@ -58,11 +58,11 @@ def test_the_registry_names_every_strategy():
     ("data", "task", "expected"),
     [
         (
-            {"time_column": "t", "group_column": "g"},
+            {"time": "t", "group": "g"},
             tasks.Task.BINARY,
             "temporal",
         ),
-        ({"group_column": "g"}, tasks.Task.SURVIVAL, "group"),
+        ({"group": "g"}, tasks.Task.SURVIVAL, "group"),
         ({}, tasks.Task.SURVIVAL, "stratified_events"),
         ({}, tasks.Task.RANKING, "group"),
         ({}, tasks.Task.BINARY, "stratified"),
@@ -75,12 +75,10 @@ def test_scheme_chooses_by_data_structure(data, task, expected):
 
 
 def test_scheme_respects_an_explicit_strategy():
-    assert splitter.scheme(
-        spec("random", time_column="t"), tasks.Task.BINARY
-    ) == ("random")
-    built = splitter.Splitter(
-        spec("group", group_column="g"), tasks.Task.BINARY
+    assert splitter.scheme(spec("random", time="t"), tasks.Task.BINARY) == (
+        "random"
     )
+    built = splitter.Splitter(spec("group", group="g"), tasks.Task.BINARY)
     assert built.strategy == "group"
     assert built.task is tasks.Task.BINARY
 
@@ -91,12 +89,12 @@ def test_feature_columns_drop_every_role():
     )
     built = splitter.Splitter(
         spec(
-            group_column="g",
-            time_column="t",
-            weight_column="w",
-            id_columns=["i"],
-            excluded_columns=["e"],
-            unavailable_at_prediction=["u"],
+            group="g",
+            time="t",
+            weight="w",
+            identifiers=["i"],
+            excluded=["e"],
+            unavailable=["u"],
         ),
         tasks.Task.REGRESSION,
     )
@@ -155,7 +153,7 @@ def test_disclose_counts_test_rows_that_repeat_development():
 
 def test_duplicates_are_ignored_by_identity_columns():
     data = pandas.DataFrame({"i": [1, 2], "x": [1.0, 1.0], "y": [0, 1]})
-    built = splitter.Splitter(spec(id_columns=["i"]), tasks.Task.BINARY)
+    built = splitter.Splitter(spec(identifiers=["i"]), tasks.Task.BINARY)
     part = partitions.Partition(numpy.array([0]), numpy.array([1]), [], [])
     assert built.disclose(data, part) is not part
     keyed = splitter.Splitter(spec(), tasks.Task.BINARY)

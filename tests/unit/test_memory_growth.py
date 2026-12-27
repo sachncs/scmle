@@ -70,16 +70,16 @@ with tempfile.TemporaryDirectory() as directory:
     scmle.api.project.Project(
         frame,
         "y",
-        output_dir=directory,
+        directory=directory,
         folds=3,
         search=tasks.Search(leaders=0),
         strategies=tasks.Strategies(leaders=0, names=[]),
         ensemble=tasks.Stacking(size=0),
         models=tasks.Candidates(
-            exclude_models=sorted(registry.inventory() - kept)
+            models=sorted(registry.inventory() - kept)
         ),
         enforcement="cooperative",
-        time_budget=int(sys.argv[2]),
+        budget=int(sys.argv[2]),
         seed=7,
         metric="roc_auc",
     ).run()

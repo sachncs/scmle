@@ -2,22 +2,20 @@
  "bad": {
   "category": "config",
   "error": "ConfigError",
-  "message": "unknown config sections ['nonsense']; allowed: ['decision', 'derivation', 'ensemble', 'feature_graph', 'models', 'search', 'selection', 'strategies']"
+  "message": "unknown config sections ['nonsense']; allowed: ['decision', 'derivation', 'ensemble', 'models', 'search', 'selection', 'strategies']"
  },
  "keys": [
   "graph",
   "search"
  ],
  "keywords": {
-  "derivation": "graph",
-  "feature_graph": "graph"
+  "derivation": "graph"
  },
  "none": {},
  "sections": [
   "decision",
   "derivation",
   "ensemble",
-  "feature_graph",
   "models",
   "search",
   "selection",

@@ -7,7 +7,6 @@ import pathlib
 import shutil
 
 import pandas
-import pytest
 
 from scmle import cli
 from scmle.cli import command
@@ -157,15 +156,13 @@ class TestRegistry:
     def test_helpers(self, golden, tmp_path):
         parser = command.Parser(prog="x")
         command.validators(parser)
-        with pytest.warns(FutureWarning) as caught:
-            parsed = parser.parse_args(["--test-fraction", "0.3"])
+        parsed = parser.parse_args(["--test", "0.3"])
         keyfile = tmp_path / "key"
         keyfile.write_text("  secret \n")
         golden.check(
             {
                 "validators": Parsers.describe(parser),
-                "alias": vars(parsed),
-                "warning": [str(w.message) for w in caught],
+                "parsed": vars(parsed),
                 "parse": training.parse(["a=1", "b=22"]),
                 "badparse": golden.attempt(training.parse, ["a=x"]),
                 "key": [

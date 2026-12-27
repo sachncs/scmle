@@ -231,7 +231,7 @@ def test_validate_graph_accepts_a_sound_graph():
     graph = tasks.Derivation(
         nodes=[node("l", "lag", ["a"]), node("s", "sqrt", ["l"])]
     )
-    registry.validate(graph, {"a", "y"}, spec(time_column="t"))
+    registry.validate(graph, {"a", "y"}, spec(time="t"))
 
 
 @pytest.mark.parametrize(
@@ -243,7 +243,7 @@ def test_validate_graph_accepts_a_sound_graph():
         ([node("l", "lag", ["a"])], {}, "needs data.time"),
         (
             [node("s", "sqrt", ["a"]), node("l", "lag", ["s"])],
-            {"time_column": "t"},
+            {"time": "t"},
             "cannot consume row-wise",
         ),
         ([node("s", "sqrt", ["a", "a"])], {}, "takes 1..1 inputs"),

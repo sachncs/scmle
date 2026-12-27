@@ -25,9 +25,9 @@ pytestmark = pytest.mark.skipif(
     reason="SCMLE_IMAGE names no built image",
 )
 OPTIONS = {
-    "time_budget": 20,
-    "search": {"top_models": 0},
-    "models": {"exclude_families": ["boosting", "deep_learning"]},
+    "budget": 20,
+    "search": {"leaders": 0},
+    "models": {"families": ["boosting", "deep_learning"]},
 }
 
 
@@ -102,7 +102,7 @@ def test_a_project_runs_inside_the_image(store):
 
 
 def test_a_stopped_container_is_cancelled_and_removed(store):
-    options = {**OPTIONS, "time_budget": 600}
+    options = {**OPTIONS, "budget": 600}
     project = {"data": "data/train.csv", "target": "y", "options": options}
     runner = local.Container(
         store,

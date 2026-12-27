@@ -1,9 +1,9 @@
 {
  "configured": {
+  "budget": "int",
   "graph": "Derivation",
   "models": "Candidates",
-  "search": "Search",
-  "time_budget": "int"
+  "search": "Search"
  },
  "files": [
   "other.json",
@@ -22,7 +22,6 @@
   "derivation",
   "ensemble",
   "fairness",
-  "feature_graph",
   "models",
   "problem",
   "search",
@@ -30,6 +29,7 @@
   "strategies"
  ],
  "values": {
+  "budget": 10,
   "graph": {
    "nodes": [],
    "type": "Derivation",
@@ -51,7 +51,6 @@
    "optimizer": "random",
    "pruning": "halving",
    "type": "Search"
-  },
-  "time_budget": 10
+  }
  }
 }
