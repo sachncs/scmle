@@ -61,9 +61,10 @@ injection per gate and part), tables published as survival, ranking or
 uplift data and sources published as relational (none is cached).
 
 The package: `common` (settings, tables, the runner, `Injection`),
-`sources`, `policies`, `splits` and `sealing` (the functions that plant
-each fault), `simulated` and `public` (the two parts' tables), `criteria`
-(the registration and certificate clauses); this module runs and decides.
+`sources`, `policies`, `splits`, `sealing` and `folds` (the functions that
+plant each fault), `simulated` and `public` (the two parts' tables),
+`criteria` (the registration and certificate clauses); this module runs and
+decides.
 
     python -m benchmarks.evidence.faults --write
     python -m benchmarks.evidence.faults --check

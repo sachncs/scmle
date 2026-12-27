@@ -7,6 +7,7 @@ runs and direct gate calls; `benchmarks.evidence.faults` runs them.
 import numpy
 
 from benchmarks.evidence.faults import common
+from benchmarks.evidence.faults import folds
 from benchmarks.evidence.faults import policies
 from benchmarks.evidence.faults import sealing
 from benchmarks.evidence.faults import sources
@@ -107,6 +108,24 @@ INJECTIONS: dict[str, common.Injection] = {
         "a reusable holdout resumed from a journal of other holdout rows",
         common.bind(sealing.rejournal, foreign=True),
         common.bind(sealing.rejournal, foreign=False),
+    ),
+    "confirm.fold_decided": common.Injection(
+        "site",
+        "a second decision on a confirmation fold, from a reopened account",
+        common.bind(folds.Folds.decided, fault=True),
+        common.bind(folds.Folds.decided, fault=False),
+    ),
+    "confirm.fold_opened": common.Injection(
+        "site",
+        "a second opening of a confirmation fold, from a reopened account",
+        common.bind(folds.Folds.reopened, fault=True),
+        common.bind(folds.Folds.reopened, fault=False),
+    ),
+    "confirm.fold_owner": common.Injection(
+        "site",
+        "a promotion on a confirmation fold opened for another candidate",
+        common.bind(folds.Folds.claimed, fault=True),
+        common.bind(folds.Folds.claimed, fault=False),
     ),
     "profile.monotonic_columns": common.Injection(
         "run",

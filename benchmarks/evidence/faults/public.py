@@ -193,6 +193,27 @@ REAL: dict[str, common.Injection] = {
         common.bind(sealing.replanted, "foreign"),
         common.bind(sealing.replanted, "none"),
     ),
+    "confirm.fold_decided": common.absent(
+        "a second decision on a confirmation fold of a data identity",
+        "no product run decides through the ledger account "
+        "(`modes.Account`): its promotions are made by the caller that "
+        "holds the frozen candidate, here only the lifecycle benchmark; "
+        "the gate is planted only by a direct call",
+    ),
+    "confirm.fold_opened": common.absent(
+        "a second opening of a confirmation fold of a data identity",
+        "no product run decides through the ledger account "
+        "(`modes.Account`): its promotions are made by the caller that "
+        "holds the frozen candidate, here only the lifecycle benchmark; "
+        "the gate is planted only by a direct call",
+    ),
+    "confirm.fold_owner": common.absent(
+        "a promotion on a confirmation fold opened for another candidate",
+        "no product run decides through the ledger account "
+        "(`modes.Account`): its promotions are made by the caller that "
+        "holds the frozen candidate, here only the lifecycle benchmark; "
+        "the gate is planted only by a direct call",
+    ),
     "profile.monotonic_columns": common.Injection(
         "run",
         f"monotonic constraint on categorical A6 ({CREDIT})",
