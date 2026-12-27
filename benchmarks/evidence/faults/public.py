@@ -229,8 +229,8 @@ REAL: dict[str, common.Injection] = {
         "run",
         f"two customers who stayed, half the rows locked for the test "
         f"({CHURNED} survival)",
-        common.bind(splits.stayers, 2, test_fraction=0.5),
-        common.bind(splits.stayers, None, test_fraction=0.5),
+        common.bind(splits.stayers, 2, holdout=0.5),
+        common.bind(splits.stayers, None, holdout=0.5),
     ),
     "split.event.stratify": common.Injection(
         "run",
@@ -351,8 +351,8 @@ REAL: dict[str, common.Injection] = {
         "run",
         f"two treated customers who left, half the rows locked for the "
         f"test ({CHURNED} uplift)",
-        common.bind(splits.churners, 2, test_fraction=0.5),
-        common.bind(splits.churners, None, test_fraction=0.5),
+        common.bind(splits.churners, 2, holdout=0.5),
+        common.bind(splits.churners, None, holdout=0.5),
     ),
     "split.treatment.stratify": common.Injection(
         "run",

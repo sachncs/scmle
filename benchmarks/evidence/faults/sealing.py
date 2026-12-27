@@ -201,14 +201,14 @@ def replanted(fault: str, limits: dict[str, int] | None = None) -> Any:
         rules.Procedure(), failure=confirm.THRESHOLDOUT
     )
     bare = lab.folder / "charter.json"
-    budget = json.loads(json.dumps(bypass.CHARTER["error_budget"]))
+    budget = json.loads(json.dumps(bypass.CHARTER["budget"]))
     if limits is not None:
         budget["reuse"] = limits
     bare.write_text(
         json.dumps(
             {
                 **bypass.CHARTER,
-                "error_budget": budget,
+                "budget": budget,
                 "rules": procedure.encode(),
             }
         ),

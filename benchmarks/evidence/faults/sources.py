@@ -127,7 +127,7 @@ def recipe(path: str, folder: Path, unit: str) -> Path:
         The plan file.
     """
     note = {
-        "name_or_id": "A. Owner",
+        "attestor": "A. Owner",
         "role": "data owner",
         "statement": "a sale is recorded on the day it closes",
         "evidence": "OpenML 42731 sale dates",

@@ -282,7 +282,7 @@ def stayers(kept: int | None, **settings: Any) -> Any:
 
     Args:
         kept: Customers who stayed (censored rows) kept; None keeps all.
-        **settings: Further `Project` arguments (`test_fraction` 0.5 leaves
+        **settings: Further `Project` arguments (`holdout` 0.5 leaves
             one of two censored rows among the development rows).
 
     Returns:
@@ -301,7 +301,7 @@ def churners(kept: int | None, **settings: Any) -> Any:
     Args:
         kept: Customers on the international plan who left (the treated
             successes) kept; None keeps all.
-        **settings: Further `Project` arguments (`test_fraction` 0.5 leaves
+        **settings: Further `Project` arguments (`holdout` 0.5 leaves
             one of two such rows among the development rows).
 
     Returns:

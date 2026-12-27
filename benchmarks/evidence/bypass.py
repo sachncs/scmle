@@ -150,32 +150,32 @@ CHARTER = {
         "kind": "predictive",
         "population": "active subscribers in 2024",
         "target": "churned within 30 days of the prediction moment",
-        "prediction_moment": "first day of each billing month",
-        "intercurrent_events": [
+        "moment": "first day of each billing month",
+        "intercurrent": [
             {"event": "account closed", "strategy": "treat as outcome"}
         ],
-        "summary_measure": "ROC AUC",
+        "summary": "ROC AUC",
     },
     "unit": "customer-month",
-    "deployment_population": "stated marginals: all active subscribers",
-    "gating_checks": ["leakage.skill"],
-    "decision_map": [
+    "population": "stated marginals: all active subscribers",
+    "gates": ["leakage.skill"],
+    "triggers": [
         {
-            "check_id": "leakage.skill",
+            "check": "leakage.skill",
             "trigger": "lower bound above floor at the budgeted level",
             "action": "quarantine_column",
-            "certificate_id": "cert.leakage.skill",
+            "certificate": "cert.leakage.skill",
         }
     ],
-    "sets": {"confirmation_fraction": 0.25, "embargo_rows": 0},
-    "min_effect": 0.5,
-    "k_max": 3,
+    "sets": {"confirmation": 0.25, "embargo": 0},
+    "effect": 0.5,
+    "quota": 3,
     "power": 0.8,
-    "error_budget": {
+    "budget": {
         "confirmation": {"alpha_confirm": "1/20"},
         "exploration": {"initial": "1/10", "wealth": "1/10"},
-        "permutations_b": 20,
-        "detector_tolerances": [],
+        "permutations": 20,
+        "tolerances": [],
     },
     "multiverse": [
         {
