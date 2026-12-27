@@ -1,6 +1,7 @@
 """Adapters for multi-label and multi-output tasks."""
 
 from collections.abc import Mapping
+import logging
 from typing import Any
 
 from sklearn import ensemble
@@ -11,6 +12,8 @@ from scmle.contracts import search
 from scmle.contracts import tasks
 from scmle.models.multitarget import estimators
 
+logger = logging.getLogger(__name__)
+
 MULTI = frozenset(
     {
         tasks.Task.MULTILABEL,
@@ -18,11 +21,14 @@ MULTI = frozenset(
         tasks.Task.FORECAST,
     }
 )
-REGRESSION_LIKE = frozenset({tasks.Task.MULTIOUTPUT, tasks.Task.FORECAST})
+QUANTITIES = frozenset({tasks.Task.MULTIOUTPUT, tasks.Task.FORECAST})
+"""Tasks whose targets are quantities, fitted by regressors."""
 
 
 class Multitarget(models.Model):
-    """Base: one estimator class per kind of target.
+    """Base: one estimator class per kind of target, fitted per column.
+
+    A subclass declares `classifier` and `regressor` as class attributes.
 
     Attributes:
         classifier: Class fitted to each label (multi-label).
@@ -31,41 +37,6 @@ class Multitarget(models.Model):
 
     classifier: type | None = None
     regressor: type | None = None
-
-    def __init__(
-        self,
-        *,
-        name: str | None = None,
-        family: str | None = None,
-        capabilities: models.Capabilities | None = None,
-        classifier: type | None = None,
-        regressor: type | None = None,
-        search_space: search.Space | None = None,
-    ) -> None:
-        """Sets the declared data on this instance.
-
-        An argument left out keeps the class-level value, so a subclass that
-        declares these names as class attributes keeps working.
-
-        Args:
-            name: Unique registry name.
-            family: Coarse family used for reporting.
-            capabilities: Declared capabilities.
-            classifier: Class fitted to each label (multi-label).
-            regressor: Class fitted to each quantity (multi-output).
-            search_space: Tunable hyperparameters.
-        """
-        given: dict[str, Any] = {
-            "name": name,
-            "family": family,
-            "capabilities": capabilities,
-            "classifier": classifier,
-            "regressor": regressor,
-            "space": search_space,
-        }
-        for attribute, value in given.items():
-            if value is not None:
-                setattr(self, attribute, value)
 
     def build(
         self,
@@ -92,6 +63,7 @@ class Multitarget(models.Model):
             inner = kind(random_state=seed, **settings)
         except TypeError:
             # handled: documented: random_state passed only when class takes it
+            logger.debug("%s takes no random_state; built unseeded", kind)
             inner = kind(**settings)
         return estimators.Panel(inner, classify=classify)
 
@@ -135,7 +107,7 @@ class Ridge(Multitarget):
 
     name = "multioutput_ridge"
     family = "linear"
-    capabilities = models.Capabilities(REGRESSION_LIKE, scaling=True, cost=1)
+    capabilities = models.Capabilities(QUANTITIES, scaling=True, cost=1)
     space = search.Space((search.Real("alpha", 1e-3, 100.0, log=True),))
 
     def build(
@@ -159,19 +131,20 @@ class Ridge(Multitarget):
         )
 
 
-MULTI_BOOSTING = Multitarget(
-    name="multi_hist_gradient_boosting",
-    family="boosting",
-    capabilities=models.Capabilities(MULTI, missing=True, cost=3, factor=3.0),
-    classifier=ensemble.HistGradientBoostingClassifier,
-    regressor=ensemble.HistGradientBoostingRegressor,
-    search_space=search.Space(
+class Boosting(Multitarget):
+    """Histogram gradient boosting for every label or quantity."""
+
+    name = "multi_hist_gradient_boosting"
+    family = "boosting"
+    capabilities = models.Capabilities(MULTI, missing=True, cost=3, factor=3.0)
+    classifier = ensemble.HistGradientBoostingClassifier
+    regressor = ensemble.HistGradientBoostingRegressor
+    space = search.Space(
         (
             search.Real("learning_rate", 0.02, 0.3, log=True),
             search.Integer("max_leaf_nodes", 8, 64),
         )
-    ),
-)
+    )
 
 
 class Forest(models.Model):
@@ -198,13 +171,13 @@ class Forest(models.Model):
         Returns:
             An unfitted forest that models all targets jointly.
         """
-        return estimators.forest(task is tasks.Task.MULTILABEL, seed)
+        return estimators.Ensemble.forest(task is tasks.Task.MULTILABEL, seed)
 
 
-MULTITARGET_ADAPTERS: tuple[models.Model, ...] = (
+ADAPTERS: tuple[models.Model, ...] = (
     Logistic(),
     Ridge(),
-    MULTI_BOOSTING,
+    Boosting(),
     Forest(),
 )
 """Multi-target adapter instances, in registration order."""

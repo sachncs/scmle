@@ -1,12 +1,15 @@
 """Survival model adapters."""
 
 from collections.abc import Mapping
+import logging
 from typing import Any
 
 from scmle.contracts import models
 from scmle.contracts import search
 from scmle.contracts import tasks
 from scmle.models.survival import estimators
+
+logger = logging.getLogger(__name__)
 
 SURVIVAL = frozenset({tasks.Task.SURVIVAL})
 
@@ -72,7 +75,8 @@ class Hazard(models.Model):
         return estimators.Boosting(random_state=seed, **dict(params or {}))
 
 
-SURVIVAL_ADAPTERS: tuple[type[models.Model], ...] = (
+ADAPTERS: tuple[type[models.Model], ...] = (
     Cox,
     Hazard,
 )
+"""Survival adapter classes, in registration order."""

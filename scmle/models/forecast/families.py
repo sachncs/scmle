@@ -13,6 +13,7 @@ import abc
 from collections.abc import Hashable
 from collections.abc import Mapping
 from collections.abc import Sequence
+import logging
 import math
 from typing import Any
 from typing import ClassVar
@@ -25,6 +26,8 @@ from sklearn import ensemble
 
 from scmle.contracts import errors
 from scmle.models.forecast.panel import Panel
+
+logger = logging.getLogger(__name__)
 
 LAGS = (1, 2, 3, 7)
 """Default lags, in rows: the defaults of `data.forecast_lags` (the last
@@ -48,13 +51,27 @@ naive forecast."""
 class Forecaster(abc.ABC):
     """A family that forecasts every series of a panel.
 
+    Every subclass that declares a `name` registers itself in `registry`.
+
     Attributes:
+        registry: Registry name to family class, in declaration order.
         name: Registry name of the family.
         steps: Rows ahead the fitted model forecasts (0 before `fit`).
     """
 
+    registry: ClassVar[dict[str, type["Forecaster"]]] = {}
     name: ClassVar[str]
     steps: int = 0
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass that declares its own `name`.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        if "name" in cls.__dict__:
+            Forecaster.registry[cls.name] = cls
 
     @abc.abstractmethod
     def fit(self, panel: Panel, steps: int) -> Self:
@@ -83,6 +100,7 @@ class Forecaster(abc.ABC):
             OrderError: If `fit` has not run.
         """
         if not self.steps:
+            logger.debug("%s: predict called before fit", self.name)
             raise errors.OrderError(f"{self.name}: call fit before predict")
 
 
@@ -134,25 +152,6 @@ class Seasonal(Forecaster):
         return found
 
 
-def loss(alpha: float, values: numpy.ndarray) -> float:
-    """Sum of squared one-step errors of simple exponential smoothing.
-
-    Args:
-        alpha: The smoothing weight.
-        values: The series.
-
-    Returns:
-        The sum over rows `1..n-1` of the squared error of the level before
-        that row, the level starting at the first value.
-    """
-    level, total = values[0], 0.0
-    for value in values[1:]:
-        miss = value - level
-        total += miss * miss
-        level += alpha * miss
-    return float(total)
-
-
 class Smoothing(Forecaster):
     """Simple exponential smoothing with its weight fitted per series.
 
@@ -172,6 +171,25 @@ class Smoothing(Forecaster):
         self.levels: dict[Hashable, float] = {}
         self.weights: dict[Hashable, float] = {}
 
+    @staticmethod
+    def loss(alpha: float, values: numpy.ndarray) -> float:
+        """Sum of squared one-step errors of simple exponential smoothing.
+
+        Args:
+            alpha: The smoothing weight.
+            values: The series.
+
+        Returns:
+            The sum over rows `1..n-1` of the squared error of the level
+            before that row, the level starting at the first value.
+        """
+        level, total = values[0], 0.0
+        for value in values[1:]:
+            miss = value - level
+            total += miss * miss
+            level += alpha * miss
+        return float(total)
+
     def fit(self, panel: Panel, steps: int) -> Self:
         """Fits the weight and level of each series.
 
@@ -187,7 +205,7 @@ class Smoothing(Forecaster):
             weight = 1.0
             if len(values) > 1 and numpy.ptp(values) > 0:
                 found = optimize.minimize_scalar(
-                    loss, bounds=ALPHA, args=(values,), method="bounded"
+                    self.loss, bounds=ALPHA, args=(values,), method="bounded"
                 )
                 weight = float(found.x)
             level = values[0]
@@ -195,6 +213,7 @@ class Smoothing(Forecaster):
                 level += weight * (value - level)
             self.levels[key], self.weights[key] = float(level), weight
         self.steps = steps
+        logger.debug("%s fitted %d series", self.name, len(self.levels))
         return self
 
     def predict(self) -> dict[Hashable, numpy.ndarray]:
@@ -205,23 +224,6 @@ class Smoothing(Forecaster):
         """
         self.check()
         return {k: numpy.full(self.steps, v) for k, v in self.levels.items()}
-
-
-def scale(values: numpy.ndarray) -> float:
-    """A series' typical one-row change, the unit its features are read in.
-
-    Args:
-        values: The series.
-
-    Returns:
-        The mean absolute one-row change; 1 when it is zero or undefined
-        (a constant or one-row series, whose scaled features are all zero
-        whatever the unit).
-    """
-    if len(values) < 2:  # noqa: PLR2004 -- a change needs two rows
-        return 1.0
-    change = float(numpy.abs(numpy.diff(values)).mean())
-    return change if change > 0 else 1.0
 
 
 class Boosted(Forecaster):
@@ -269,12 +271,15 @@ class Boosted(Forecaster):
                 below 2.
         """
         if any(lag < 1 for lag in lags):
+            logger.debug("forecast lags below 1: %s", lags)
             raise errors.InputError(f"forecast lags must be at least 1: {lags}")
         if any(size < 2 for size in windows):  # noqa: PLR2004 -- a spread needs two rows
+            logger.debug("forecast windows below 2: %s", windows)
             raise errors.InputError(
                 f"forecast windows must be at least 2: {windows}"
             )
         if period is not None and period < 2:  # noqa: PLR2004 -- a season spans two rows
+            logger.debug("seasonal period below 2: %s", period)
             raise errors.InputError("a seasonal period must be at least 2")
         self.lags, self.windows = tuple(lags), tuple(windows)
         self.period, self.seed = period, seed
@@ -283,6 +288,23 @@ class Boosted(Forecaster):
         self.origins: dict[
             Hashable, tuple[numpy.ndarray, float, numpy.ndarray]
         ] = {}
+
+    @staticmethod
+    def scale(values: numpy.ndarray) -> float:
+        """A series' typical one-row change, the unit its features are read in.
+
+        Args:
+            values: The series.
+
+        Returns:
+            The mean absolute one-row change; 1 when it is zero or undefined
+            (a constant or one-row series, whose scaled features are all zero
+            whatever the unit).
+        """
+        if len(values) < 2:  # noqa: PLR2004 -- a change needs two rows
+            return 1.0
+        change = float(numpy.abs(numpy.diff(values)).mean())
+        return change if change > 0 else 1.0
 
     def features(self, values: numpy.ndarray, unit: float) -> numpy.ndarray:
         """The step-independent features of every row of a series.
@@ -344,7 +366,7 @@ class Boosted(Forecaster):
         """
         tables = {}
         for key, values in panel.series().items():
-            unit = scale(values)
+            unit = self.scale(values)
             tables[key] = (values, unit, self.features(values, unit))
         self.models = []
         for step in range(1, steps + 1):
@@ -359,6 +381,13 @@ class Boosted(Forecaster):
             least = 2 * int(self.params.get("min_samples_leaf", LEAF))
             count = sum(len(rows) for rows in outputs)
             if count < least:
+                logger.debug(
+                    "%s: step %d has %d row(s), fewer than %d",
+                    self.name,
+                    step,
+                    count,
+                    least,
+                )
                 raise errors.DataError(
                     f"{self.name}: step {step} has {count} row(s) with a "
                     f"value that many rows later; it needs at least {least} "
@@ -372,6 +401,12 @@ class Boosted(Forecaster):
             self.models.append(model)
         self.origins = tables
         self.steps = steps
+        logger.debug(
+            "%s fitted %d step model(s) over %d series",
+            self.name,
+            len(self.models),
+            len(tables),
+        )
         return self
 
     def predict(self) -> dict[Hashable, numpy.ndarray]:

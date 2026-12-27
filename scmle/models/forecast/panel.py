@@ -8,6 +8,7 @@ forecast lags and horizon of the project configuration are.
 
 from collections.abc import Hashable
 import dataclasses
+import logging
 from typing import Any
 from typing import Self
 
@@ -15,6 +16,8 @@ import numpy
 import pandas
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -62,24 +65,28 @@ class Panel:
         named = [c for c in (entity, time, value) if c is not None]
         absent = [c for c in named if c not in frame.columns]
         if absent:
+            logger.debug("panel columns absent from the frame: %s", absent)
             raise errors.InputError(
                 f"panel column(s) {', '.join(repr(c) for c in absent)} are "
                 "not in the frame"
             )
         table = frame[named].copy()
         if entity is not None and table[entity].isna().any():
+            logger.debug("entity column %r has missing values", entity)
             raise errors.DataError(
                 f"entity column '{entity}' has missing values"
             )
         if not pandas.api.types.is_numeric_dtype(table[time]):
             table[time] = pandas.to_datetime(table[time], errors="coerce")
         if table[time].isna().any():
+            logger.debug("time column %r has unparseable values", time)
             raise errors.DataError(
                 f"time column '{time}' has missing or unparseable values"
             )
         table[value] = pandas.to_numeric(table[value], errors="coerce")
         bad = int(table[value].isna().sum())
         if bad:
+            logger.debug("value column %r has %d bad value(s)", value, bad)
             raise errors.DataError(
                 f"value column '{value}' has {bad} missing or non-numeric "
                 "value(s); fill or drop them before forecasting"
@@ -87,13 +94,17 @@ class Panel:
         keys = [c for c in (entity, time) if c is not None]
         repeated = int(table.duplicated(subset=keys).sum())
         if repeated:
+            logger.debug("%d repeated %s row(s)", repeated, keys)
             raise errors.DataError(
                 f"{repeated} repeated {' and '.join(keys)} row(s): each series "
                 "needs one value per time"
             )
         table[value] = table[value].astype(float)
         ordered = table.sort_values(keys, kind="stable").reset_index(drop=True)
-        return cls(ordered, time, value, entity)
+        logger.debug(
+            "panel built: %d row(s), entity column %r", len(ordered), entity
+        )
+        return cls(frame=ordered, time=time, value=value, entity=entity)
 
     def series(self) -> dict[Hashable, numpy.ndarray]:
         """Each entity's values in time order.
@@ -108,7 +119,11 @@ class Panel:
         return {key: part.to_numpy(float) for key, part in grouped}
 
     def moments(self) -> numpy.ndarray:
-        """The distinct times of the panel, ascending."""
+        """The distinct times of the panel.
+
+        Returns:
+            The distinct values of the time column, ascending.
+        """
         return numpy.sort(self.frame[self.time].unique())
 
     def history(self, moment: Any) -> Self:

@@ -4,7 +4,10 @@
 seasonal-naive baseline), `Smoothing` (simple exponential smoothing) and
 `Boosted` (direct multi-step gradient boosting on lag features).
 `scmle.evaluation.forecasting` compares them by rolling-origin backtest.
+Each family registers itself by name in `Forecaster.registry`.
 """
+
+import logging
 
 from scmle.models.forecast import families
 from scmle.models.forecast import panel
@@ -14,12 +17,9 @@ from scmle.models.forecast.families import Seasonal
 from scmle.models.forecast.families import Smoothing
 from scmle.models.forecast.panel import Panel
 
-FAMILIES: dict[str, type[Forecaster]] = {
-    family.name: family for family in (Seasonal, Smoothing, Boosted)
-}
+logger = logging.getLogger(__name__)
 
 __all__ = [
-    "FAMILIES",
     "Boosted",
     "Forecaster",
     "Panel",

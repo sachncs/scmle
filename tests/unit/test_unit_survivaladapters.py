@@ -31,7 +31,7 @@ def test_a_hazard_adapter_builds_seeded_discrete_time_boosting():
     assert adapter.capabilities.missing is False
     assert adapter.capabilities.cost == 4
     assert adapter.capabilities.factor == 4.0
-    assert (adapters.Cox, adapters.Hazard) == adapters.SURVIVAL_ADAPTERS
+    assert (adapters.Cox, adapters.Hazard) == adapters.ADAPTERS
     assert {tasks.Task.SURVIVAL} == adapters.SURVIVAL
 
 

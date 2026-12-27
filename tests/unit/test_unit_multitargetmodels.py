@@ -21,7 +21,7 @@ def labels(rows=120, seed=0):
 
 
 def test_the_distinct_value_floor_is_two():
-    assert estimators.MIN_DISTINCT_VALUES == 2
+    assert estimators.DISTINCT == 2
 
 
 def test_a_per_target_fit_clones_one_model_per_column():
@@ -67,7 +67,7 @@ def test_a_constant_regression_target_keeps_the_estimator():
 
 def test_an_ensemble_models_all_targets_jointly():
     x, y = labels()
-    model = estimators.forest(True, 3)
+    model = estimators.Ensemble.forest(True, 3)
     assert isinstance(model.estimator, ensemble.RandomForestClassifier)
     assert model.estimator.n_estimators == 150
     assert model.estimator.random_state == 3
@@ -78,7 +78,7 @@ def test_an_ensemble_models_all_targets_jointly():
     found = model.estimator_.predict_proba(x)
     numpy.testing.assert_allclose(probabilities[:, 0], found[0][:, 1])
     assert model.predict(x).shape == (120, 2)
-    regressor = estimators.forest(False, 1)
+    regressor = estimators.Ensemble.forest(False, 1)
     assert isinstance(regressor.estimator, ensemble.RandomForestRegressor)
     assert regressor.classify is False
 
@@ -101,7 +101,7 @@ def test_the_task_sets_are_fixed():
     assert {
         tasks.Task.MULTIOUTPUT,
         tasks.Task.FORECAST,
-    } == adapters.REGRESSION_LIKE
+    } == adapters.QUANTITIES
 
 
 def test_a_logistic_adapter_builds_one_seeded_regression_per_label():
@@ -119,7 +119,7 @@ def test_a_ridge_adapter_builds_one_regression_per_quantity():
     built = adapters.Ridge().build(tasks.Task.MULTIOUTPUT, 4, {"alpha": 3.0})
     assert built.classify is False
     assert built.estimator.alpha == 3.0
-    assert adapters.Ridge.capabilities.tasks == adapters.REGRESSION_LIKE
+    assert adapters.Ridge.capabilities.tasks == adapters.QUANTITIES
     assert adapters.Ridge.capabilities.cost == 1
 
 
@@ -132,7 +132,7 @@ def test_a_ridge_adapter_builds_one_regression_per_quantity():
     ],
 )
 def test_the_boosting_adapter_picks_the_class_by_task(task, kind, classify):
-    built = adapters.MULTI_BOOSTING.build(task, 6, {"max_leaf_nodes": 10})
+    built = adapters.Boosting().build(task, 6, {"max_leaf_nodes": 10})
     assert isinstance(built.estimator, kind)
     assert built.estimator.random_state == 6
     assert built.estimator.max_leaf_nodes == 10
@@ -140,9 +140,12 @@ def test_the_boosting_adapter_picks_the_class_by_task(task, kind, classify):
 
 
 def test_a_class_without_a_seed_is_built_without_one():
-    adapter = adapters.Multitarget(
-        name="m", classifier=dummy.DummyClassifier, regressor=linear_model.Ridge
-    )
+    class Plain(adapters.Multitarget):
+        name = "m"
+        classifier = dummy.DummyClassifier
+        regressor = linear_model.Ridge
+
+    adapter = Plain()
     built = adapter.build(tasks.Task.MULTIOUTPUT, 9, {"alpha": 2.0})
     assert isinstance(built.estimator, linear_model.Ridge)
     assert built.estimator.alpha == 2.0
@@ -160,15 +163,14 @@ def test_a_forest_adapter_ignores_params_and_follows_the_task():
 
 
 def test_the_adapters_are_registered_in_order():
-    assert [type(a) for a in adapters.MULTITARGET_ADAPTERS] == [
+    assert [type(a) for a in adapters.ADAPTERS] == [
         adapters.Logistic,
         adapters.Ridge,
-        adapters.Multitarget,
+        adapters.Boosting,
         adapters.Forest,
     ]
-    assert adapters.MULTITARGET_ADAPTERS[2] is adapters.MULTI_BOOSTING
-    assert adapters.MULTI_BOOSTING.capabilities.missing is True
-    assert adapters.MULTI_BOOSTING.space.names() == (
+    assert adapters.Boosting.capabilities.missing is True
+    assert adapters.Boosting.space.names() == (
         "learning_rate",
         "max_leaf_nodes",
     )

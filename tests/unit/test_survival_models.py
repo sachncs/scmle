@@ -39,12 +39,12 @@ def test_pairs_whose_earlier_row_was_censored_are_not_comparable():
 
 
 def test_kaplan_meier_matches_a_hand_computation():
-    moments, curve = estimators.kaplan_meier(
+    curve = estimators.Curve.estimate(
         numpy.array([1.0, 2.0, 3.0, 4.0]), numpy.array([1, 0, 1, 1])
     )
 
-    assert list(moments) == [1.0, 3.0, 4.0]
-    assert curve == pytest.approx([0.75, 0.375, 0.0])
+    assert list(curve.moments) == [1.0, 3.0, 4.0]
+    assert curve.levels == pytest.approx([0.75, 0.375, 0.0])
 
 
 @pytest.mark.parametrize(

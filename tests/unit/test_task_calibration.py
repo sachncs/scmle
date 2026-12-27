@@ -177,11 +177,11 @@ def test_the_kaplan_meier_point_and_greenwood_variance_match_by_hand():
     event = numpy.array([1, 1, 0, 1, 0])
 
     estimate, variance = calibration.meier(duration, event, 3.0)
-    moments, curve = estimators.kaplan_meier(duration, event)
+    curve = estimators.Curve.estimate(duration, event)
 
     # At-risk 5, 4, 2 with one event each: S = 4/5 * 3/4 * 1/2.
     assert estimate == pytest.approx(0.3)
-    assert estimate == pytest.approx(curve[moments == 3.0][0])
+    assert estimate == pytest.approx(curve.levels[curve.moments == 3.0][0])
     greenwood = 0.3**2 * (1 / (5 * 4) + 1 / (4 * 3) + 1 / (2 * 1))
     assert variance == pytest.approx(greenwood)
     assert calibration.meier(duration, event, 0.5) == (1.0, 0.0)

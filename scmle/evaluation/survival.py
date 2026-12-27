@@ -38,7 +38,8 @@ def censor(
         The curve as the distinct censoring times and the estimated
         probability of remaining uncensored just after each.
     """
-    return estimators.kaplan_meier(duration, 1 - numpy.asarray(event))
+    found = estimators.Curve.estimate(duration, 1 - numpy.asarray(event))
+    return found.moments, found.levels
 
 
 def survivor(
@@ -55,7 +56,7 @@ def survivor(
         at least `MIN_CENSORING_PROBABILITY`.
     """
     moments, values = curve
-    found = estimators.stair(moments, values, times, 1.0)
+    found = estimators.Curve(moments=moments, levels=values).at(times, 1.0)
     floored: numpy.ndarray = numpy.maximum(found, MIN_CENSORING_PROBABILITY)
     return floored
 

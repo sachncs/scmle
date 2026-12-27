@@ -20,7 +20,7 @@ def meier(
 ) -> tuple[float, float]:
     """Kaplan-Meier survival at one time, with Greenwood's variance.
 
-    The point estimate is `estimators.kaplan_meier` read at `moment`.
+    The point estimate is `estimators.Curve.estimate` read at `moment`.
 
     Args:
         duration: Follow-up time of each row.
@@ -33,10 +33,9 @@ def meier(
     """
     time = numpy.asarray(duration, dtype=float)
     seen = numpy.asarray(event).astype(bool)
-    moments, curve = estimators.kaplan_meier(time, seen)
-    estimate = float(
-        estimators.stair(moments, curve, numpy.array([moment]), 1.0)[0]
-    )
+    curve = estimators.Curve.estimate(time, seen)
+    moments = curve.moments
+    estimate = float(curve.at(numpy.array([moment]), 1.0)[0])
     if estimate == 0.0:
         return 0.0, 0.0
     early = moments[moments <= moment]

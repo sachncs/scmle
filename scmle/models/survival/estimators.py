@@ -8,6 +8,8 @@ still being event-free at each requested time.
 """
 
 import abc
+import dataclasses
+import logging
 from typing import Any
 from typing import Self
 
@@ -16,54 +18,64 @@ from scipy import optimize
 from sklearn import base
 from sklearn import ensemble
 
-DEFAULT_BINS = 12
-MAX_EXPANDED_ROWS = 300_000
-MIN_BIN_EVENTS = 1
+logger = logging.getLogger(__name__)
+
+BINS = 12
+"""Default number of time intervals of `Boosting`."""
+
+CAP = 300_000
+"""Most person-interval records `Boosting` fits on; above it a random subset
+of rows is drawn, so memory and time stay bounded whatever the row count."""
 
 
-def kaplan_meier(
-    duration: numpy.ndarray, event: numpy.ndarray
-) -> tuple[numpy.ndarray, numpy.ndarray]:
-    """Kaplan-Meier survival curve.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Curve:
+    """A right-continuous step function of time, such as a survival curve.
 
-    Args:
-        duration: Follow-up time of each row.
-        event: 1 where the event was observed, 0 where censored.
-
-    Returns:
-        Distinct event times and the survival probability just after each.
+    Attributes:
+        moments: Sorted jump times.
+        levels: Value just after each jump time.
     """
-    time = numpy.asarray(duration, dtype=float)
-    seen = numpy.asarray(event, dtype=bool)
-    moments, happened = numpy.unique(time[seen], return_counts=True)
-    ordered = numpy.sort(time)
-    at_risk = len(ordered) - numpy.searchsorted(ordered, moments, "left")
-    survival: numpy.ndarray = numpy.cumprod(1.0 - happened / at_risk)
-    return moments, survival
 
+    moments: numpy.ndarray
+    levels: numpy.ndarray
 
-def stair(
-    moments: numpy.ndarray,
-    values: numpy.ndarray,
-    times: numpy.ndarray,
-    before: float,
-) -> numpy.ndarray:
-    """Value of a right-continuous step function at each time.
+    @classmethod
+    def estimate(cls, duration: Any, event: Any) -> Self:
+        """The Kaplan-Meier survival curve.
 
-    Args:
-        moments: Sorted jump times of the function.
-        values: Function value just after each jump time.
-        times: Times at which to evaluate the function.
-        before: Value before the first jump time.
+        Args:
+            duration: Follow-up time of each row.
+            event: 1 where the event was observed, 0 where censored.
 
-    Returns:
-        Array with one value per entry of `times`.
-    """
-    position = numpy.searchsorted(
-        moments, numpy.asarray(times, dtype=float), "right"
-    )
-    padded = numpy.concatenate([[before], values])
-    return padded[position]
+        Returns:
+            The curve over the distinct event times, holding the survival
+            probability just after each.
+        """
+        time = numpy.asarray(duration, dtype=float)
+        seen = numpy.asarray(event, dtype=bool)
+        moments, happened = numpy.unique(time[seen], return_counts=True)
+        ordered = numpy.sort(time)
+        risk = len(ordered) - numpy.searchsorted(ordered, moments, "left")
+        survival: numpy.ndarray = numpy.cumprod(1.0 - happened / risk)
+        return cls(moments=moments, levels=survival)
+
+    def at(self, times: Any, before: float) -> numpy.ndarray:
+        """The value of the step function at each time.
+
+        Args:
+            times: Times at which to evaluate the function.
+            before: Value before the first jump time.
+
+        Returns:
+            Array with one value per entry of `times`.
+        """
+        position = numpy.searchsorted(
+            self.moments, numpy.asarray(times, dtype=float), "right"
+        )
+        padded = numpy.concatenate([[before], self.levels])
+        found: numpy.ndarray = padded[position]
+        return found
 
 
 class Survival(base.RegressorMixin, base.BaseEstimator, abc.ABC):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -106,13 +118,27 @@ class Survival(base.RegressorMixin, base.BaseEstimator, abc.ABC):  # type: ignor
             Array of shape `(n_rows, len(times))` of survival probabilities.
         """
 
+    @staticmethod
+    def observed(duration: numpy.ndarray, event: Any) -> numpy.ndarray:
+        """The event indicator as booleans, every row an event when absent.
+
+        Args:
+            duration: Follow-up time of each row, which sets the row count.
+            event: 1 where the event was observed, 0 where censored, or None.
+
+        Returns:
+            Boolean array, one entry per row of `duration`.
+        """
+        if event is None:
+            return numpy.ones(len(duration), dtype=bool)
+        return numpy.asarray(event, dtype=bool)
+
 
 class Marginal(Survival):
     """Ignores the features and predicts the population curve.
 
     Attributes:
-        moments_: Event times of the Kaplan-Meier curve.
-        curve_: Survival just after each event time.
+        curve_: The Kaplan-Meier curve of the training rows.
     """
 
     def fit(self, features: Any, duration: Any, event: Any = None) -> Self:  # noqa: ARG002 -- fit signature of the survival estimators
@@ -127,10 +153,8 @@ class Marginal(Survival):
         Returns:
             This fitted estimator.
         """
-        seen = (
-            numpy.ones(len(duration)) if event is None else numpy.asarray(event)
-        )
-        self.moments_, self.curve_ = kaplan_meier(numpy.asarray(duration), seen)
+        time = numpy.asarray(duration, dtype=float)
+        self.curve_ = Curve.estimate(time, self.observed(time, event))
         return self
 
     def predict(self, features: Any) -> numpy.ndarray:
@@ -154,7 +178,7 @@ class Marginal(Survival):
         Returns:
             Array of shape `(n_rows, len(times))` of survival probabilities.
         """
-        curve = stair(self.moments_, self.curve_, numpy.asarray(times), 1.0)
+        curve = self.curve_.at(times, 1.0)
         return numpy.tile(curve, (features.shape[0], 1))
 
 
@@ -168,8 +192,9 @@ class Hazards(Survival):
     Attributes:
         penalty: Ridge strength on the coefficients.
         coefficients_: Fitted coefficients.
-        moments_: Distinct event times.
-        baseline_: Cumulative baseline hazard at each event time.
+        baseline_: Cumulative baseline hazard, a step function of time.
+        scale_: The largest training linear predictor, which the stored
+            baseline is multiplied by `exp` of.
     """
 
     def __init__(self, penalty: float = 1.0) -> None:
@@ -194,59 +219,69 @@ class Hazards(Survival):
         """
         matrix = numpy.asarray(features, dtype=float)
         time = numpy.asarray(duration, dtype=float)
-        seen = (
-            numpy.ones(len(time), dtype=bool)
-            if event is None
-            else numpy.asarray(event, dtype=bool)
-        )
+        seen = self.observed(time, event)
         order = numpy.argsort(time, kind="stable")
         matrix, time, seen = matrix[order], time[order], seen[order]
         first = numpy.searchsorted(time, time, side="left")
-
-        def objective(beta: numpy.ndarray) -> tuple[float, numpy.ndarray]:
-            """Penalised negative log partial likelihood and its gradient.
-
-            Args:
-                beta: Coefficient vector.
-
-            Returns:
-                The objective value and its gradient with respect to `beta`.
-            """
-            eta = matrix @ beta
-            shift = eta.max()
-            weight = numpy.exp(eta - shift)
-            tail_weight = numpy.cumsum(weight[::-1])[::-1][first]
-            tail_matrix = numpy.cumsum(
-                (matrix * weight[:, None])[::-1], axis=0
-            )[::-1][first]
-            log_tail = numpy.log(tail_weight) + shift
-            value = -(eta[seen] - log_tail[seen]).sum()
-            mean = tail_matrix[seen] / tail_weight[seen, None]
-            gradient = -(matrix[seen] - mean).sum(axis=0)
-            return (
-                value + 0.5 * self.penalty * float(beta @ beta),
-                gradient + self.penalty * beta,
-            )
-
         fitted = optimize.minimize(
-            objective,
+            self.objective,
             numpy.zeros(matrix.shape[1]),
+            args=(matrix, seen, first),
             jac=True,
             method="L-BFGS-B",
         )
         self.coefficients_ = fitted.x
         eta = matrix @ self.coefficients_
         weight = numpy.exp(eta - eta.max())
-        tail_weight = numpy.cumsum(weight[::-1])[::-1][first]
-        self.moments_ = numpy.unique(time[seen])
+        tail = numpy.cumsum(weight[::-1])[::-1][first]
+        moments = numpy.unique(time[seen])
         increments = []
-        for moment in self.moments_:
+        for moment in moments:
             happened = (seen & (time == moment)).sum()
-            at_risk = tail_weight[numpy.searchsorted(time, moment, "left")]
-            increments.append(happened / at_risk)
+            risk = tail[numpy.searchsorted(time, moment, "left")]
+            increments.append(happened / risk)
         self.scale_ = float(eta.max())
-        self.baseline_ = numpy.cumsum(increments)
+        self.baseline_ = Curve(moments=moments, levels=numpy.cumsum(increments))
+        logger.debug(
+            "Cox model fitted on %d row(s), %d event time(s)",
+            len(time),
+            len(moments),
+        )
         return self
+
+    def objective(
+        self,
+        beta: numpy.ndarray,
+        matrix: numpy.ndarray,
+        seen: numpy.ndarray,
+        first: numpy.ndarray,
+    ) -> tuple[float, numpy.ndarray]:
+        """Penalised negative log partial likelihood and its gradient.
+
+        Args:
+            beta: Coefficient vector.
+            matrix: Covariates sorted by time.
+            seen: Event indicator of each sorted row.
+            first: Index of the first row tied with each row's time.
+
+        Returns:
+            The objective value and its gradient with respect to `beta`.
+        """
+        eta = matrix @ beta
+        shift = eta.max()
+        weight = numpy.exp(eta - shift)
+        tail = numpy.cumsum(weight[::-1])[::-1][first]
+        weighted = numpy.cumsum((matrix * weight[:, None])[::-1], axis=0)[::-1][
+            first
+        ]
+        logged = numpy.log(tail) + shift
+        value = -(eta[seen] - logged[seen]).sum()
+        mean = weighted[seen] / tail[seen, None]
+        gradient = -(matrix[seen] - mean).sum(axis=0)
+        return (
+            value + 0.5 * self.penalty * float(beta @ beta),
+            gradient + self.penalty * beta,
+        )
 
     def predict(self, features: Any) -> numpy.ndarray:
         """Linear predictor (log relative hazard).
@@ -278,9 +313,7 @@ class Hazards(Survival):
         Returns:
             Array of shape `(n_rows, len(times))` of survival probabilities.
         """
-        cumulative = stair(
-            self.moments_, self.baseline_, numpy.asarray(times), 0.0
-        )
+        cumulative = self.baseline_.at(times, 0.0)
         relative = numpy.exp(self.predict(features) - self.scale_)
         return numpy.exp(-numpy.outer(relative, cumulative))
 
@@ -306,7 +339,7 @@ class Boosting(Survival):
 
     def __init__(
         self,
-        bins: int = DEFAULT_BINS,
+        bins: int = BINS,
         learning_rate: float = 0.1,
         max_leaf_nodes: int = 15,
         random_state: int = 0,
@@ -377,11 +410,7 @@ class Boosting(Survival):
         """
         matrix = numpy.asarray(features, dtype=float)
         time = numpy.asarray(duration, dtype=float)
-        seen = (
-            numpy.ones(len(time), dtype=bool)
-            if event is None
-            else numpy.asarray(event, dtype=bool)
-        )
+        seen = self.observed(time, event)
         cuts = numpy.unique(
             numpy.quantile(
                 time[seen] if seen.any() else time,
@@ -391,11 +420,18 @@ class Boosting(Survival):
         self.edges_ = cuts
         last = self.locate(time)
         average = float((last + 1).mean())
-        if len(matrix) * average > MAX_EXPANDED_ROWS:
+        if len(matrix) * average > CAP:
             keep = numpy.random.default_rng(self.random_state).choice(
                 len(matrix),
-                max(int(MAX_EXPANDED_ROWS / average), 1),
+                max(int(CAP / average), 1),
                 replace=False,
+            )
+            logger.info(
+                "discrete-time boosting keeps %d of %d row(s) under the "
+                "%d-record cap",
+                len(keep),
+                len(matrix),
+                CAP,
             )
             matrix, last, seen = matrix[keep], last[keep], seen[keep]
         expanded, labels = self.expand(matrix, last, seen)

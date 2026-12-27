@@ -1,5 +1,6 @@
 """Estimators over a matrix of targets: one column per label or quantity."""
 
+import logging
 from typing import Any
 from typing import cast
 from typing import Self
@@ -9,7 +10,11 @@ from sklearn import base
 from sklearn import dummy
 from sklearn import ensemble
 
-MIN_DISTINCT_VALUES = 2
+logger = logging.getLogger(__name__)
+
+DISTINCT = 2
+"""Fewest distinct values a label column needs to fit a classifier; a column
+with fewer is fitted by a constant prior instead."""
 
 
 class Panel(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -49,8 +54,7 @@ class Panel(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no 
             values = matrix[:, column]
             model = (
                 dummy.DummyClassifier(strategy="prior")
-                if self.classify
-                and len(numpy.unique(values)) < MIN_DISTINCT_VALUES
+                if self.classify and len(numpy.unique(values)) < DISTINCT
                 else cast("Any", base.clone(self.estimator))
             )
             self.estimators_.append(model.fit(features, values))
@@ -114,6 +118,26 @@ class Ensemble(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships 
         self.estimator = estimator
         self.classify = classify
 
+    @classmethod
+    def forest(cls, classify: bool, seed: int) -> Self:
+        """A random forest over all targets together.
+
+        Args:
+            classify: True for a classifier, False for a regressor.
+            seed: Random seed of the forest.
+
+        Returns:
+            An unfitted forest that models every target jointly.
+        """
+        inner = (
+            ensemble.RandomForestClassifier(n_estimators=150, random_state=seed)
+            if classify
+            else ensemble.RandomForestRegressor(
+                n_estimators=150, random_state=seed
+            )
+        )
+        return cls(inner, classify)
+
     def fit(self, features: Any, targets: Any) -> Self:
         """Fits one model on the whole target matrix.
 
@@ -159,21 +183,3 @@ class Ensemble(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships 
                 for p, c in zip(found, self.estimator_.classes_, strict=True)
             ]
         )
-
-
-def forest(classify: bool, seed: int) -> Ensemble:
-    """Random forest over all targets together.
-
-    Args:
-        classify: True for a classifier, False for a regressor.
-        seed: Random seed of the forest.
-
-    Returns:
-        An unfitted forest wrapped to model every target jointly.
-    """
-    inner = (
-        ensemble.RandomForestClassifier(n_estimators=150, random_state=seed)
-        if classify
-        else ensemble.RandomForestRegressor(n_estimators=150, random_state=seed)
-    )
-    return Ensemble(inner, classify)

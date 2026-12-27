@@ -168,4 +168,4 @@ def test_the_package_names_every_family():
         "seasonal_naive": families.Seasonal,
         "exponential_smoothing": families.Smoothing,
         "lag_boosting": families.Boosted,
-    } == forecast.FAMILIES
+    } == forecast.Forecaster.registry

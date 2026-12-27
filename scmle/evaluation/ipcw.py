@@ -87,13 +87,11 @@ def reweight(
         raise errors.InputError("duration and event differ in length")
     censored = 1.0 - seen
     if features is None:
-        curve = estimators.kaplan_meier(time, censored)
-        raw = estimators.stair(curve[0], curve[1], time, 1.0)
+        curve = estimators.Curve.estimate(time, censored)
+        raw = curve.at(time, 1.0)
 
         def survive(moment: float, rows: numpy.ndarray) -> numpy.ndarray:
-            level = estimators.stair(
-                curve[0], curve[1], numpy.array([moment]), 1.0
-            )[0]
+            level = curve.at(numpy.array([moment]), 1.0)[0]
             return numpy.full(len(rows), level)
 
         survival_of = survive
@@ -102,16 +100,12 @@ def reweight(
         if len(matrix) != len(time):
             raise errors.InputError("features and duration differ in length")
         model = estimators.Hazards(penalty).fit(matrix, time, censored)
-        cumulative = estimators.stair(
-            model.moments_, model.baseline_, time, 0.0
-        )
+        cumulative = model.baseline_.at(time, 0.0)
         relative = numpy.exp(model.predict(matrix) - model.scale_)
         raw = numpy.exp(-cumulative * relative)
 
         def survive(moment: float, rows: numpy.ndarray) -> numpy.ndarray:
-            level = estimators.stair(
-                model.moments_, model.baseline_, numpy.array([moment]), 0.0
-            )[0]
+            level = model.baseline_.at(numpy.array([moment]), 0.0)[0]
             survival: numpy.ndarray = numpy.exp(-level * relative[rows])
             return survival
 
