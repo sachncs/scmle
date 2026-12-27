@@ -515,9 +515,10 @@ class Backtest(command.Command):
     """Backtests the forecast families on a series file from rolling origins.
 
     The series is `--target` over `--time`, one per `--group` value; every
-    family of `scmle.evaluation.forecasting.contenders` is refitted at each
+    family of `scmle.evaluation.forecasting.Spec.contenders` is refitted at each
     of `--folds` origins and scored on the `--horizon` rows after it
-    (`scmle.evaluation.forecasting.run`). Nothing is trained for later use.
+    (`scmle.evaluation.forecasting.Backtest.run`). Nothing is trained for later
+    use.
     """
 
     name = "backtest"
@@ -594,7 +595,7 @@ class Backtest(command.Command):
             ),
             task="forecast",
         )
-        found = forecasting.run(spec, tabular.Loader().load(args.data))
+        found = forecasting.Backtest.run(spec, tabular.Loader().load(args.data))
         for score in found.scores:
             LOGGER.info(
                 "%s: MASE %.4g, p = %s against %s",

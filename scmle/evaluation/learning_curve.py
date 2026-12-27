@@ -16,9 +16,11 @@ from collections.abc import Callable
 from collections.abc import Sequence
 import dataclasses
 import inspect
+import logging
 from typing import Any
 from typing import cast
 from typing import ClassVar
+from typing import Self
 from typing import TYPE_CHECKING
 
 import numpy
@@ -32,6 +34,8 @@ from scmle.contracts import records
 if TYPE_CHECKING:
     from scmle.contracts import models
 
+logger = logging.getLogger(__name__)
+
 FRACTIONS = (0.2, 0.4, 0.6, 0.8, 1.0)
 MIN_POINTS = 3
 MAX_CLASSES = 20
@@ -40,7 +44,7 @@ CLIMBING_SHARE = 0.25
 FLAT_TOLERANCE = 0.002
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Curve:
     """Scores at growing training sizes.
 
@@ -49,9 +53,9 @@ class Curve:
         scores: Held-out score at each point, in the metric's own units
             (so lower is better when the metric is).
         verdict: `more data likely helps`, `plateau` or `unclear`.
-        last_gain: Change in score over the last step, in the metric's own
+        last: Change in score over the last step, in the metric's own
             units (negative when a lower-is-better metric improved).
-        total_gain: Change in score from the first point to the last, in the
+        total: Change in score from the first point to the last, in the
             same units.
         current: The one schema version the kind reads and writes.
         spelling: Field names to the stored keys.
@@ -60,14 +64,14 @@ class Curve:
     current: ClassVar[int] = 2
 
     spelling: ClassVar[records.Spelling] = records.Spelling(
-        groups={"gains": {"last_gain": "last", "total_gain": "total"}}
+        groups={"gains": {"last": "last", "total": "total"}}
     )
 
     sizes: tuple[int, ...]
     scores: tuple[float, ...]
     verdict: str
-    last_gain: float
-    total_gain: float
+    last: float
+    total: float
 
     def encode(self) -> dict[str, Any]:
         """Returns a JSON-serializable mapping.
@@ -79,6 +83,117 @@ class Curve:
         record["sizes"] = list(self.sizes)
         record["scores"] = list(self.scores)
         return self.spelling.write(record)
+
+    @staticmethod
+    def judge(scores: Sequence[float]) -> tuple[str, float, float]:
+        """Classifies a curve from its scores (larger is better).
+
+        The curve is climbing when the last step still earns a meaningful
+        share of what the whole curve earned per step (and is positive). The
+        verdict is unclear when the whole curve lost more than
+        `FLAT_TOLERANCE`, and a plateau when it moved by no more than that or
+        when the last step earned too little.
+
+        Args:
+            scores: Held-out scores at increasing training sizes, at least two,
+                larger is better.
+
+        Returns:
+            The verdict (`more data likely helps`, `plateau` or `unclear`), the
+            gain of the last step and the gain of the whole curve.
+        """
+        total = float(scores[-1] - scores[0])
+        last = float(scores[-1] - scores[-2])
+        if total < -FLAT_TOLERANCE:
+            return "unclear", last, total
+        if total <= FLAT_TOLERANCE:
+            return "plateau", last, total
+        step = total / (len(scores) - 1)
+        if last > CLIMBING_SHARE * step and last > 0:
+            return "more data likely helps", last, total
+        return "plateau", last, total
+
+    @classmethod
+    def compute(
+        cls,
+        candidate: Any,
+        features: pandas.DataFrame,
+        target: pandas.Series,
+        fit: Sequence[int],
+        held: Sequence[int],
+        scorer: Callable[..., float],
+        maximize: bool,
+        stop: Callable[[], bool] = lambda: False,
+    ) -> Self | None:
+        """Fits the candidate on growing slices of one fold's training rows.
+
+        Args:
+            candidate: Unfitted candidate pipeline.
+            features: Development features.
+            target: Development labels.
+            fit: Training positions of one fold.
+            held: Held-out positions of that fold.
+            scorer: scikit-learn scorer (sign-adjusted, larger is better).
+            maximize: The metric's orientation, to report natural units.
+            stop: Called before each fit; True abandons the curve.
+
+        Returns:
+            The curve, with scores in the metric's own units; None when fewer
+            than `MIN_TRAIN_ROWS` training rows are given, `stop` returned
+            True, or fewer than `MIN_POINTS` fractions yielded a fit (a prefix
+            that misses classes is skipped, and so is a point whose score is not
+            finite, such as a one-vs-rest AUC over a class the held-out rows
+            lack). A classifier is scored against the
+            class set of the fold's training and held-out rows together; a fit
+            that missed some of those classes has its probabilities padded, and
+            is skipped when the scorer reads decision scores only.
+        """
+        rows = numpy.asarray(fit)
+        if len(rows) < MIN_TRAIN_ROWS:
+            logger.debug("learning curve skipped: %d rows", len(rows))
+            return None
+        kept = numpy.asarray(held)
+        sizes, scores = [], []
+        scoring = None
+        if base.is_classifier(candidate):
+            classes = numpy.unique(
+                target.iloc[numpy.concatenate([rows, kept])].to_numpy()
+            )
+            scorer = Scoring(scorer=scorer, classes=classes).relabel()
+            scoring = Scoring(scorer=scorer, classes=classes)
+        distinct = target.iloc[rows].nunique()
+        needed = distinct if distinct <= MAX_CLASSES else 2
+        for fraction in FRACTIONS:
+            if stop():
+                return None
+            used = rows[: max(int(len(rows) * fraction), 2)]
+            if target.iloc[used].nunique() < needed:
+                continue  # An ordered prefix can miss classes.
+            fitted: Any = cast("models.Estimator", base.clone(candidate)).fit(
+                features.iloc[used], target.iloc[used]
+            )
+            if scoring is not None:
+                fitted = scoring.adapt(fitted)
+            if fitted is None:
+                continue  # Undefined: decision scores of a class never seen.
+            score = float(
+                scorer(fitted, features.iloc[kept], target.iloc[kept])
+            )
+            if not numpy.isfinite(score):
+                continue  # Undefined, e.g. one-vs-rest AUC of an absent class.
+            scores.append(score)
+            sizes.append(len(used))
+        if len(scores) < MIN_POINTS:
+            return None
+        verdict, last, total = cls.judge(scores)
+        sign = 1.0 if maximize else -1.0
+        return cls(
+            sizes=tuple(sizes),
+            scores=tuple(sign * s for s in scores),
+            verdict=verdict,
+            last=sign * last,
+            total=sign * total,
+        )
 
 
 class Padded(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -142,178 +257,75 @@ class Padded(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]  #
         return padded
 
 
-def relabel(scorer: Any, classes: numpy.ndarray) -> Any:
-    """Binds a probability scorer to the full class set.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Scoring:
+    """A scorer read against the full class set of a fold.
 
-    Label scorers (`predict`) are returned unchanged: their metrics need no
-    column alignment, and binding `labels` would change how a macro average
-    counts classes absent from both the truth and the predictions.
-
-    Args:
+    Attributes:
         scorer: scikit-learn scorer, or any callable scorer.
         classes: Sorted full class set.
-
-    Returns:
-        A scorer passing `labels=classes` to its metric when the metric reads
-        probability or decision columns and takes `labels`; otherwise the
-        scorer itself.
     """
-    function = getattr(scorer, "_score_func", None)
-    method = getattr(scorer, "_response_method", "predict")
-    if function is None or method == "predict":
-        return scorer
-    if "labels" not in inspect.signature(function).parameters:
-        return scorer
-    return metrics.make_scorer(
-        function,
-        greater_is_better=getattr(scorer, "_sign", 1) > 0,
-        response_method=method,
-        **{**getattr(scorer, "_kwargs", {}), "labels": list(classes)},
-    )
 
+    scorer: Any
+    classes: numpy.ndarray
 
-def reads(scorer: Any) -> tuple[str, ...]:
-    """Returns the estimator methods a scorer reads, in preference order.
+    def relabel(self) -> Any:
+        """Binds a probability scorer to the full class set.
 
-    Args:
-        scorer: scikit-learn scorer, or any callable scorer.
+        Label scorers (`predict`) are returned unchanged: their metrics need
+        no column alignment, and binding `labels` would change how a macro
+        average counts classes absent from both the truth and the
+        predictions.
 
-    Returns:
-        The scorer's response methods; `("predict_proba", "predict")` for a
-        callable that does not name them, which a padded model answers.
-    """
-    method = getattr(scorer, "_response_method", None)
-    if method is None:
-        return ("predict_proba", "predict")
-    return (method,) if isinstance(method, str) else tuple(method)
-
-
-def adapt(fitted: Any, classes: numpy.ndarray, scorer: Any) -> Any:
-    """Fits a fitted classifier to what a scorer reads over a class set.
-
-    Args:
-        fitted: Fitted classifier.
-        classes: Sorted full class set.
-        scorer: The scorer that will read the classifier.
-
-    Returns:
-        The classifier itself when it knows every class or the scorer reads
-        labels; a `Padded` wrapper when the scorer reads probabilities; None
-        when the scorer reads decision scores only, which have no neutral
-        value for a class the classifier never saw.
-    """
-    known = getattr(fitted, "classes_", classes)
-    if numpy.array_equal(numpy.asarray(known), classes):
-        return fitted
-    methods = reads(scorer)
-    if "predict_proba" in methods and hasattr(fitted, "predict_proba"):
-        return Padded(fitted, classes)
-    if "predict" in methods:
-        return fitted
-    return None
-
-
-def judge(scores: Sequence[float]) -> tuple[str, float, float]:
-    """Classifies a curve from its scores (larger is better).
-
-    The curve is climbing when the last step still earns a meaningful share
-    of what the whole curve earned per step (and is positive). The verdict is
-    unclear when the whole curve lost more than `FLAT_TOLERANCE`, and a
-    plateau when it moved by no more than that or when the last step earned
-    too little.
-
-    Args:
-        scores: Held-out scores at increasing training sizes, at least two,
-            larger is better.
-
-    Returns:
-        The verdict (`more data likely helps`, `plateau` or `unclear`), the
-        gain of the last step and the gain of the whole curve.
-    """
-    total = float(scores[-1] - scores[0])
-    last = float(scores[-1] - scores[-2])
-    if total < -FLAT_TOLERANCE:
-        return "unclear", last, total
-    if total <= FLAT_TOLERANCE:
-        return "plateau", last, total
-    average_step = total / (len(scores) - 1)
-    if last > CLIMBING_SHARE * average_step and last > 0:
-        return "more data likely helps", last, total
-    return "plateau", last, total
-
-
-def compute(
-    candidate: Any,
-    features: pandas.DataFrame,
-    target: pandas.Series,
-    fit_positions: Sequence[int],
-    evaluate_positions: Sequence[int],
-    scorer: Callable[..., float],
-    greater_is_better: bool,
-    should_stop: Callable[[], bool] = lambda: False,
-) -> Curve | None:
-    """Fits the candidate on growing slices of one fold's training rows.
-
-    Args:
-        candidate: Unfitted candidate pipeline.
-        features: Development features.
-        target: Development labels.
-        fit_positions: Training positions of one fold.
-        evaluate_positions: Held-out positions of that fold.
-        scorer: scikit-learn scorer (sign-adjusted, larger is better).
-        greater_is_better: The metric's orientation, to report natural units.
-        should_stop: Called before each fit; True abandons the curve.
-
-    Returns:
-        The curve, with scores in the metric's own units; None when fewer
-        than `MIN_TRAIN_ROWS` training rows are given, `should_stop` returned
-        True, or fewer than `MIN_POINTS` fractions yielded a fit (a prefix
-        that misses classes is skipped, and so is a point whose score is not
-        finite, such as a one-vs-rest AUC over a class the held-out rows
-        lack). A classifier is scored against the
-        class set of the fold's training and held-out rows together; a fit
-        that missed some of those classes has its probabilities padded, and
-        is skipped when the scorer reads decision scores only.
-    """
-    fit = numpy.asarray(fit_positions)
-    if len(fit) < MIN_TRAIN_ROWS:
-        return None
-    held = numpy.asarray(evaluate_positions)
-    sizes, scores = [], []
-    classes = None
-    if base.is_classifier(candidate):
-        classes = numpy.unique(
-            target.iloc[numpy.concatenate([fit, held])].to_numpy()
+        Returns:
+            A scorer passing `labels=classes` to its metric when the metric
+            reads probability or decision columns and takes `labels`;
+            otherwise the scorer itself.
+        """
+        scorer = self.scorer
+        function = getattr(scorer, "_score_func", None)
+        method = getattr(scorer, "_response_method", "predict")
+        if function is None or method == "predict":
+            return scorer
+        if "labels" not in inspect.signature(function).parameters:
+            return scorer
+        return metrics.make_scorer(
+            function,
+            greater_is_better=getattr(scorer, "_sign", 1) > 0,
+            response_method=method,
+            **{**getattr(scorer, "_kwargs", {}), "labels": list(self.classes)},
         )
-        scorer = relabel(scorer, classes)
-    distinct = target.iloc[fit].nunique()
-    needed = distinct if distinct <= MAX_CLASSES else 2
-    for fraction in FRACTIONS:
-        if should_stop():
-            return None
-        used = fit[: max(int(len(fit) * fraction), 2)]
-        if target.iloc[used].nunique() < needed:
-            continue  # An ordered prefix can miss classes.
-        fitted: Any = cast("models.Estimator", base.clone(candidate)).fit(
-            features.iloc[used], target.iloc[used]
-        )
-        if classes is not None:
-            fitted = adapt(fitted, classes, scorer)
-        if fitted is None:
-            continue  # Undefined: decision scores of a class never seen.
-        score = float(scorer(fitted, features.iloc[held], target.iloc[held]))
-        if not numpy.isfinite(score):
-            continue  # Undefined, e.g. one-vs-rest AUC of an absent class.
-        scores.append(score)
-        sizes.append(len(used))
-    if len(scores) < MIN_POINTS:
+
+    def reads(self) -> tuple[str, ...]:
+        """Returns the estimator methods the scorer reads, in preference order.
+
+        Returns:
+            The scorer's response methods; `("predict_proba", "predict")` for
+            a callable that does not name them, which a padded model answers.
+        """
+        method = getattr(self.scorer, "_response_method", None)
+        if method is None:
+            return ("predict_proba", "predict")
+        return (method,) if isinstance(method, str) else tuple(method)
+
+    def adapt(self, fitted: Any) -> Any:
+        """Fits a fitted classifier to what the scorer reads over the classes.
+
+        Args:
+            fitted: Fitted classifier.
+
+        Returns:
+            The classifier itself when it knows every class or the scorer
+            reads labels; a `Padded` wrapper when the scorer reads
+            probabilities; None when the scorer reads decision scores only,
+            which have no neutral value for a class the classifier never saw.
+        """
+        known = getattr(fitted, "classes_", self.classes)
+        if numpy.array_equal(numpy.asarray(known), self.classes):
+            return fitted
+        methods = self.reads()
+        if "predict_proba" in methods and hasattr(fitted, "predict_proba"):
+            return Padded(fitted, self.classes)
+        if "predict" in methods:
+            return fitted
         return None
-    verdict, last, total = judge(scores)
-    sign = 1.0 if greater_is_better else -1.0
-    return Curve(
-        tuple(sizes),
-        tuple(sign * s for s in scores),
-        verdict,
-        sign * last,
-        sign * total,
-    )

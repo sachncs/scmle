@@ -309,13 +309,13 @@ def measure(
         features, target, groups = simulate(world, rng, coverage.TEST_ROWS)
         metric = metrics.CATALOG.resolve(name, shape.task)
         inputs = diagnostics.Input(
-            model,
-            features,
-            target,
-            shape.task,
-            metric,
-            coverage.PLAN,
-            seed,
+            estimator=model,
+            features=features,
+            target=target,
+            task=shape.task,
+            metric=metric,
+            plan=coverage.PLAN,
+            seed=seed,
             groups=groups,
             temporal=shape.temporal,
         )

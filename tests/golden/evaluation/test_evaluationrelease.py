@@ -336,19 +336,20 @@ class TestEnvelope:
         golden.check(
             "envelope",
             {
-                "canon": "hash:" + envelope.canon({"b": 1, "a": [1, 2]}),
+                "canon": "hash:"
+                + envelope.Envelope.canon({"b": 1, "a": [1, 2]}),
                 "counts": envelope.Counts(received=10, used=8, dropped=2),
                 "badcounts": golden.attempt(
                     envelope.Counts, received=1, used=2, dropped=0
                 ),
                 "lowercase": [
-                    golden.attempt(envelope.lowercase, "ab" * 32, "d"),
-                    golden.attempt(envelope.lowercase, "AB" * 32, "d"),
-                    golden.attempt(envelope.lowercase, 5, "d"),
+                    golden.attempt(envelope.Envelope.lowercase, "ab" * 32, "d"),
+                    golden.attempt(envelope.Envelope.lowercase, "AB" * 32, "d"),
+                    golden.attempt(envelope.Envelope.lowercase, 5, "d"),
                 ],
                 "require": [
-                    envelope.require(tmp_path) == tmp_path,
-                    golden.attempt(envelope.require, None),
+                    envelope.Envelope.require(tmp_path) == tmp_path,
+                    golden.attempt(envelope.Envelope.require, None),
                 ],
                 "version": envelope.VERSION,
             },
@@ -404,14 +405,14 @@ class TestForecasting:
             "v",
         )
         built = panel.Panel.build(self.stores(), "day", "sales", "store")
-        report = forecasting.backtest(
+        report = forecasting.Backtest.roll(
             built,
             7,
             [families.Seasonal(7), families.Smoothing()],
             count=5,
             period=7,
         )
-        stopped = forecasting.backtest(
+        stopped = forecasting.Backtest.roll(
             line,
             2,
             [families.Seasonal()],
@@ -421,10 +422,16 @@ class TestForecasting:
         golden.check(
             "forecastingbacktest",
             {
-                "origins": forecasting.origins(line, 3, 4),
-                "stride": forecasting.origins(line, 3, 2, stride=1),
-                "short": golden.attempt(forecasting.origins, line, 3, 20),
-                "trend": forecasting.backtest(
+                "origins": forecasting.Rolling(panel=line, horizon=3).origins(
+                    4
+                ),
+                "stride": forecasting.Rolling(panel=line, horizon=3).origins(
+                    2, stride=1
+                ),
+                "short": golden.attempt(
+                    forecasting.Rolling(panel=line, horizon=3).origins, 20
+                ),
+                "trend": forecasting.Backtest.roll(
                     line, 2, [families.Seasonal()], count=3
                 ),
                 "stores": report,
@@ -433,7 +440,7 @@ class TestForecasting:
                 "serialize": json.loads(report.serialize()),
                 "stopped": stopped,
                 "duplicate": golden.attempt(
-                    forecasting.backtest,
+                    forecasting.Backtest.roll,
                     line,
                     2,
                     [families.Seasonal(), families.Seasonal()],
@@ -445,32 +452,44 @@ class TestForecasting:
         golden.check(
             "forecastinghelpers",
             {
-                "finite": forecasting.finite(
+                "finite": forecasting.Backtest.finite(
                     {"a": [1.0, float("nan")], "b": float("inf"), "c": 2}
                 ),
                 "spread": [
-                    forecasting.spread(numpy.arange(10.0) ** 2, None),
-                    forecasting.spread(numpy.arange(20.0) ** 1.5, 7),
-                    forecasting.spread(numpy.ones(5), None),
+                    forecasting.Rolling(panel=None, horizon=1).spread(
+                        numpy.arange(10.0) ** 2
+                    ),
+                    forecasting.Rolling(panel=None, horizon=1, period=7).spread(
+                        numpy.arange(20.0) ** 1.5
+                    ),
+                    forecasting.Rolling(panel=None, horizon=1).spread(
+                        numpy.ones(5)
+                    ),
                 ],
                 "pad": [
-                    forecasting.pad(numpy.array([1.0, 2.0]), 4),
-                    forecasting.pad(numpy.array([1.0, 2.0, 3.0]), 2),
+                    forecasting.Rolling(panel=None, horizon=4).pad(
+                        numpy.array([1.0, 2.0])
+                    ),
+                    forecasting.Rolling(panel=None, horizon=2).pad(
+                        numpy.array([1.0, 2.0, 3.0])
+                    ),
                 ],
                 "compare": [
-                    forecasting.compare(
+                    forecasting.Backtest.compare(
                         numpy.arange(1.0, 9.0), numpy.arange(2.0, 10.0)
                     ),
-                    forecasting.compare(numpy.ones(3), numpy.ones(3)),
+                    forecasting.Backtest.compare(numpy.ones(3), numpy.ones(3)),
                 ],
                 "mean": [
-                    forecasting.mean(numpy.array([1.0, numpy.nan, 3.0])),
-                    forecasting.mean(numpy.array([numpy.nan])),
+                    forecasting.Backtest.mean(
+                        numpy.array([1.0, numpy.nan, 3.0])
+                    ),
+                    forecasting.Backtest.mean(numpy.array([numpy.nan])),
                 ],
-                "stack": forecasting.stack(
-                    [numpy.array([[1.0, 2.0]]), numpy.array([[3.0, 4.0]])], 2
+                "stack": forecasting.Rolling(panel=None, horizon=2).table(
+                    [numpy.array([[1.0, 2.0]]), numpy.array([[3.0, 4.0]])]
                 ),
-                "averages": forecasting.averages(
+                "averages": forecasting.Backtest.averages(
                     numpy.array([[1.0, numpy.nan], [3.0, 4.0]])
                 ),
             },
@@ -483,11 +502,15 @@ class TestForecasting:
         golden.check(
             "forecastingrun",
             {
-                "run": forecasting.run(spec, frame),
-                "contenders": [m.name for m in forecasting.contenders(spec)],
+                "run": forecasting.Backtest.run(spec, frame),
+                "contenders": [
+                    m.name for m in forecasting.Spec(config=spec).contenders()
+                ],
                 "spacing": [
-                    forecasting.spacing(spec, built),
-                    forecasting.spacing(self.spec(folds=3, horizon=7), built),
+                    forecasting.Spec(config=spec).spacing(built),
+                    forecasting.Spec(
+                        config=self.spec(folds=3, horizon=7)
+                    ).spacing(built),
                 ],
             },
         )

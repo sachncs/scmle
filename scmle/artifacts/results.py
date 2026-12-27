@@ -184,7 +184,7 @@ class Run:
         """
         if trial.status is not experiments.Termination.OK:
             return ""
-        health = fit_health.sanity(
+        health = fit_health.Health.sanity(
             trial, self.trials, self.evaluation["direction"] == HIGHER
         )
         return "" if health is None else health.verdict

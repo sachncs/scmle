@@ -12,7 +12,6 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.evaluation.envelope import Counts
 from scmle.evaluation.envelope import Envelope
-from scmle.evaluation.envelope import lowercase
 from scmle.evaluation.sequential.declaration import Config
 from scmle.evaluation.sequential.declaration import COVARIANCE_DIMENSION
 from scmle.evaluation.sequential.declaration import Estimand
@@ -346,7 +345,7 @@ class Estimation(Envelope):
                 raise errors.KindError(f"{mapping_name} must be a mapping")
         if set(self.digests) != {"frame"}:
             raise errors.InputError("digests must hold exactly the frame")
-        lowercase(self.digests["frame"], "digests.frame")
+        Envelope.lowercase(self.digests["frame"], "digests.frame")
 
     def invertible(self) -> None:
         """Checks that the covariance is a finite symmetric 2 by 2 matrix.

@@ -51,7 +51,9 @@ def configured(folds):
 
 
 def test_a_full_backtest_says_it_is_complete():
-    report = forecasting.backtest(line(), 2, [families.Seasonal()], count=3)
+    report = forecasting.Backtest.roll(
+        line(), 2, [families.Seasonal()], count=3
+    )
     assert report.planned == 3
     assert report.halted is None
     assert report.complete()
@@ -67,7 +69,9 @@ def test_the_check_runs_before_every_origin_with_the_seconds_so_far():
     def check(seconds):
         seen.append(tuple(seconds))
 
-    forecasting.backtest(line(), 2, [families.Seasonal()], count=3, check=check)
+    forecasting.Backtest.roll(
+        line(), 2, [families.Seasonal()], count=3, check=check
+    )
     assert [len(entry) for entry in seen] == [0, 1, 2]
     assert all(value >= 0.0 for value in seen[-1])
 
@@ -76,10 +80,10 @@ def test_a_backtest_stopped_midway_is_recorded_as_partial():
     def check(seconds):
         return "out of time" if len(seconds) == 2 else None
 
-    report = forecasting.backtest(
+    report = forecasting.Backtest.roll(
         line(), 2, [families.Seasonal()], count=4, check=check
     )
-    full = forecasting.backtest(line(), 2, [families.Seasonal()], count=4)
+    full = forecasting.Backtest.roll(line(), 2, [families.Seasonal()], count=4)
     assert report.origins == full.origins[:2]
     assert report.planned == 4
     assert report.halted == "out of time"
@@ -91,7 +95,7 @@ def test_a_backtest_stopped_midway_is_recorded_as_partial():
 
 
 def test_a_backtest_stopped_before_any_origin_claims_nothing():
-    report = forecasting.backtest(
+    report = forecasting.Backtest.roll(
         line(),
         2,
         [families.Seasonal(), families.Smoothing()],
@@ -114,7 +118,7 @@ def test_a_backtest_stopped_before_any_origin_claims_nothing():
 def test_a_spent_budget_stops_the_run_backtest_before_any_refit():
     # A one-second budget started a minute ago has nothing left.
     governor = limits.Governor(tasks.Resources(budget=1), 0.0)
-    report = forecasting.run(
+    report = forecasting.Backtest.run(
         configured(5), stores(), examination.pace(governor, 0.0)
     )
     assert report.origins == ()
@@ -125,7 +129,7 @@ def test_a_spent_budget_stops_the_run_backtest_before_any_refit():
 
 def test_a_generous_budget_runs_every_origin():
     governor = limits.Governor(tasks.Resources(budget=3600))
-    report = forecasting.run(
+    report = forecasting.Backtest.run(
         configured(3), stores(), examination.pace(governor, 0.0)
     )
     assert len(report.origins) == 3

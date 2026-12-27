@@ -90,7 +90,7 @@ def test_a_linear_estimation_reports_t_intervals(fitted):
         (first.estimate - pivot * se, first.estimate + pivot * se)
     )
     assert first.estimate == pytest.approx(2.0, abs=0.1)
-    assert fitted.rows == Counts(120, 120, 0)
+    assert fitted.rows == Counts(received=120, used=120, dropped=0)
     assert (
         fitted.diagnostics["covariance_conditioning"]["status"] == "identified"
     )

@@ -592,7 +592,7 @@ def test_an_estimator_needs_an_estimand_and_defaults_its_policy():
 def test_a_fit_reports_each_period_with_covariance_and_reference():
     result = estimator.Estimator(make_estimand()).fit(make_frame())
     assert [p.period for p in result.periods] == ["0", "1", "2"]
-    assert result.rows == Counts(180, 180, 0)
+    assert result.rows == Counts(received=180, used=180, dropped=0)
     assert result.reference["passed"] is True
     z = stats.norm.ppf(0.975)
     for index, found in enumerate(result.periods):

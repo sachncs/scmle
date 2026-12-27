@@ -8,13 +8,16 @@ error per group. The report describes differences; whether a difference is
 unfair depends on the application, so it flags rather than decides.
 """
 
+import abc
+import logging
 from typing import Any
 
 import numpy
 import pandas
 
-from scmle.contracts import tasks
 from scmle.evaluation import diagnostics
+
+logger = logging.getLogger(__name__)
 
 MIN_GROUP_ROWS = 30
 MIN_COLUMNS = 2
@@ -26,56 +29,71 @@ IMPACT_RATIO_FLOOR = 0.80
 
 
 class Fairness(diagnostics.Diagnostic):
-    """Group-wise outcome and error rates for the sensitive columns."""
+    """Group-wise outcome and error rates for the sensitive columns.
+
+    Subclasses own one task family: `Selection` compares decisions and
+    error rates of a binary classifier, `Bias` the errors of a regressor.
+    """
 
     name = "fairness"
-    tasks = diagnostics.BINARY_ONLY | diagnostics.REGRESSION_ONLY
 
     def compute(self, inputs: diagnostics.Input) -> dict[str, Any]:
         """Compares decisions and errors across groups.
 
         Args:
             inputs: The fitted candidate and evaluation data, with
-                `sensitive_columns` naming the columns to compare across.
+                `sensitive` naming the columns to compare across.
 
         Returns:
             `{"available": False, "reason": ...}` when no sensitive column
             is named. Otherwise `available` True, `columns` (the result of
-            `binary` or `numeric` for each sensitive column, plus
-            `intersectional` when at least two columns are named and the
-            joined groups exist) and `flagged`, the sorted names in
-            `columns` whose `flags` list is not empty.
+            `rates` for each sensitive column, plus `intersectional` when at
+            least two columns are named and the joined groups exist) and
+            `flagged`, the sorted names in `columns` whose `flags` list is
+            not empty.
         """
         if not inputs.sensitive:
+            logger.debug("fairness skipped: no sensitive columns")
             return {"available": False, "reason": "no sensitive columns"}
         predicted = numpy.asarray(inputs.estimator.predict(inputs.features))
         truth = numpy.asarray(inputs.target)
         report = {}
         for column in inputs.sensitive:
             groups = self.groups(inputs.features[column])
-            if inputs.task is tasks.Task.BINARY:
-                report[column] = self.binary(
-                    groups, truth, predicted, inputs.positive
-                )
-            else:
-                report[column] = self.numeric(groups, truth, predicted)
+            report[column] = self.rates(
+                groups, truth, predicted, inputs.positive
+            )
         intersections = self.intersectional(inputs.features, inputs.sensitive)
         if intersections is not None:
-            if inputs.task is tasks.Task.BINARY:
-                report["intersectional"] = self.binary(
-                    intersections, truth, predicted, inputs.positive
-                )
-            else:
-                report["intersectional"] = self.numeric(
-                    intersections, truth, predicted
-                )
+            report["intersectional"] = self.rates(
+                intersections, truth, predicted, inputs.positive
+            )
         flagged = sorted(
             column for column, body in report.items() if body["flags"]
         )
         return {"available": True, "columns": report, "flagged": flagged}
 
-    @staticmethod
-    def groups(values: pandas.Series) -> pandas.Series:
+    @abc.abstractmethod
+    def rates(
+        self,
+        groups: pandas.Series,
+        truth: numpy.ndarray,
+        predicted: numpy.ndarray,
+        positive: Any,
+    ) -> dict[str, Any]:
+        """Summarizes one grouping of the evaluation rows.
+
+        Args:
+            groups: Group label of each row.
+            truth: Observed labels or values.
+            predicted: Predicted labels or values.
+            positive: The positive class of a binary target, else None.
+
+        Returns:
+            The per-group statistics, their disparities and flags.
+        """
+
+    def groups(self, values: pandas.Series) -> pandas.Series:
         """Group labels: levels for categories, quartile bands for numbers.
 
         Args:
@@ -120,7 +138,29 @@ class Fairness(diagnostics.Diagnostic):
         labels = frame.astype(str).agg(" | ".join, axis=1)
         return labels.where(valid)
 
-    def binary(
+    def exclude(self, groups: pandas.Series) -> dict[str, int]:
+        """Returns groups excluded because their cell size is too small.
+
+        Args:
+            groups: Group label of each row.
+
+        Returns:
+            The row count of each group with fewer than `MIN_GROUP_ROWS`
+            rows, by group name.
+        """
+        return {
+            str(level): int((groups == level).sum())
+            for level in groups.dropna().unique()
+            if int((groups == level).sum()) < MIN_GROUP_ROWS
+        }
+
+
+class Selection(Fairness):
+    """Selection and error rates of a binary classifier by group."""
+
+    tasks = diagnostics.BINARY_ONLY
+
+    def rates(
         self,
         groups: pandas.Series,
         truth: numpy.ndarray,
@@ -173,22 +213,6 @@ class Fairness(diagnostics.Diagnostic):
             }
         return self.summarise(stats, excluded)
 
-    def exclude(self, groups: pandas.Series) -> dict[str, int]:
-        """Returns groups excluded because their cell size is too small.
-
-        Args:
-            groups: Group label of each row.
-
-        Returns:
-            The row count of each group with fewer than `MIN_GROUP_ROWS`
-            rows, by group name.
-        """
-        return {
-            str(level): int((groups == level).sum())
-            for level in groups.dropna().unique()
-            if int((groups == level).sum()) < MIN_GROUP_ROWS
-        }
-
     def summarise(
         self,
         stats: dict[str, dict[str, Any]],
@@ -197,7 +221,7 @@ class Fairness(diagnostics.Diagnostic):
         """Disparity measures and flags over the group statistics.
 
         Args:
-            stats: Per-group statistics from `binary`.
+            stats: Per-group statistics from `rates`.
             excluded: Row counts of the groups left out as too small.
 
         Returns:
@@ -259,11 +283,18 @@ class Fairness(diagnostics.Diagnostic):
             **metadata,
         }
 
-    def numeric(
+
+class Bias(Fairness):
+    """Bias and error of a regressor by group."""
+
+    tasks = diagnostics.REGRESSION_ONLY
+
+    def rates(
         self,
         groups: pandas.Series,
         truth: numpy.ndarray,
         predicted: numpy.ndarray,
+        positive: Any,  # noqa: ARG002 -- shared signature with Selection.rates
     ) -> dict[str, Any]:
         """Mean prediction, bias and RMSE per group (regression).
 
@@ -271,6 +302,7 @@ class Fairness(diagnostics.Diagnostic):
             groups: Group label of each row.
             truth: Observed values.
             predicted: Predicted values.
+            positive: Unused: a regression has no positive class.
 
         Returns:
             The statistics of each group with at least `MIN_GROUP_ROWS`

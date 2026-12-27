@@ -58,7 +58,7 @@ def test_gaussian_noise_leaves_a_column_with_undefined_spread_unchanged():
 
 def test_scenarios_that_cannot_fit_are_recorded_not_run(monkeypatch):
     clock = test_diagnostics.Clock()
-    monkeypatch.setattr(diagnostics, "clock", clock)
+    monkeypatch.setattr(diagnostics.Input, "clock", clock)
 
     class Late(robustness.Noise):
         def corrupt(self, features, inputs, rng):
@@ -76,7 +76,9 @@ def test_scenarios_that_cannot_fit_are_recorded_not_run(monkeypatch):
 
 
 def test_robustness_is_skipped_once_its_deadline_has_passed():
-    data = dataclasses.replace(inputs(), deadline=diagnostics.clock() - 1.0)
+    data = dataclasses.replace(
+        inputs(), deadline=diagnostics.Input.clock() - 1.0
+    )
 
     report = robustness.Robustness().compute(data)
 

@@ -140,9 +140,13 @@ class Estimator:
             covariance=tuple(
                 tuple(float(value) for value in row) for row in covariance
             ),
-            rows=Counts(len(frame), len(prepared), rows_dropped),
+            rows=Counts(
+                received=len(frame), used=len(prepared), dropped=rows_dropped
+            ),
             subjects=Counts(
-                subjects_input, len(subject_values), subjects_dropped
+                received=subjects_input,
+                used=len(subject_values),
+                dropped=subjects_dropped,
             ),
             diagnostics=summarize(
                 self.estimand,

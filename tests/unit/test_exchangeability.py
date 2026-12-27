@@ -10,9 +10,9 @@ from scmle.evaluation import exchangeability
 def test_identical_distributions_are_not_flagged_at_the_stated_rate():
     rng = numpy.random.default_rng(0)
     flags = [
-        exchangeability.compare(rng.normal(size=300), rng.normal(size=300))[
-            "flag"
-        ]
+        exchangeability.Exchangeability.compare(
+            rng.normal(size=300), rng.normal(size=300)
+        )["flag"]
         for trial in range(400)
     ]
     # two tests, Bonferroni at 0.05: the rate is at most 0.05 plus noise
@@ -22,10 +22,10 @@ def test_identical_distributions_are_not_flagged_at_the_stated_rate():
 def test_a_shifted_or_wider_released_score_is_flagged():
     rng = numpy.random.default_rng(1)
     calibration = numpy.abs(rng.normal(size=400))
-    shifted = exchangeability.compare(
+    shifted = exchangeability.Exchangeability.compare(
         calibration, numpy.abs(rng.normal(size=300)) + 0.7
     )
-    wider = exchangeability.compare(
+    wider = exchangeability.Exchangeability.compare(
         calibration, numpy.abs(rng.normal(size=300)) * 2.5
     )
     assert shifted["flag"] and wider["flag"]
@@ -34,7 +34,9 @@ def test_a_shifted_or_wider_released_score_is_flagged():
 
 def test_the_result_names_its_tests_and_carries_no_gate():
     rng = numpy.random.default_rng(2)
-    found = exchangeability.compare(rng.normal(size=50), rng.normal(size=60))
+    found = exchangeability.Exchangeability.compare(
+        rng.normal(size=50), rng.normal(size=60)
+    )
     assert set(found) >= {
         "ks_p_value",
         "mann_whitney_p_value",
@@ -50,7 +52,7 @@ def test_the_result_names_its_tests_and_carries_no_gate():
 
 
 def test_too_few_rows_are_not_tested():
-    found = exchangeability.compare([0.1, 0.2], [0.3, 0.4, 0.5])
+    found = exchangeability.Exchangeability.compare([0.1, 0.2], [0.3, 0.4, 0.5])
     assert found["flag"] is None and found["status"] == "not_tested"
 
 

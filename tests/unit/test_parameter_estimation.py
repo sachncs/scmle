@@ -1759,7 +1759,7 @@ def test_parameter_report_rejects_inconsistent_shape_and_row_accounting():
             policy,
             (parameter,),
             ((1.0, 0.0), (0.0, 1.0)),
-            Counts(2, 2, 0),
+            Counts(received=2, used=2, dropped=0),
             {},
             {},
             {},
@@ -1767,4 +1767,4 @@ def test_parameter_report_rejects_inconsistent_shape_and_row_accounting():
         )
 
     with pytest.raises(ValueError, match="reconcile"):
-        Counts(2, 1, 0)
+        Counts(received=2, used=1, dropped=0)

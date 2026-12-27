@@ -46,17 +46,26 @@ def stores(entities=6, length=120, noise=0.5, seed=0, slope=0.0):
 
 
 def test_origins_step_back_by_the_horizon_from_the_end():
-    assert forecasting.origins(line(), 3, 4).tolist() == [17, 20, 23, 26]
-    assert forecasting.origins(line(), 3, 2, stride=1).tolist() == [25, 26]
+    assert forecasting.Rolling(panel=line(), horizon=3).origins(4).tolist() == [
+        17,
+        20,
+        23,
+        26,
+    ]
+    assert forecasting.Rolling(panel=line(), horizon=3).origins(
+        2, stride=1
+    ).tolist() == [25, 26]
 
 
 def test_origins_refuse_a_panel_too_short_for_them():
     with pytest.raises(errors.BlockedError, match="needs 23 time points"):
-        forecasting.origins(line(20), 3, 7)
+        forecasting.Rolling(panel=line(20), horizon=3).origins(7)
 
 
 def test_a_trend_backtest_scores_each_step_exactly():
-    report = forecasting.backtest(line(), 2, [families.Seasonal()], count=3)
+    report = forecasting.Backtest.roll(
+        line(), 2, [families.Seasonal()], count=3
+    )
     (score,) = report.scores
     assert report.origins == ("23", "25", "27")
     assert score.mae == (2.0, 4.0)
@@ -69,7 +78,7 @@ def test_a_trend_backtest_scores_each_step_exactly():
 
 
 def test_too_few_pairs_leave_the_comparison_unassessed():
-    report = forecasting.backtest(
+    report = forecasting.Backtest.roll(
         line(), 2, [families.Seasonal(), families.Smoothing()], count=3
     )
     smoothing = report.scores[1]
@@ -82,7 +91,7 @@ def test_too_few_pairs_leave_the_comparison_unassessed():
 def seasonal(frame):
     """Seasonal naive against boosting, both with the weekly period."""
     built = panel.Panel.build(frame, "day", "sales", "store")
-    return forecasting.backtest(
+    return forecasting.Backtest.roll(
         built,
         7,
         [families.Seasonal(7), families.Boosted(period=7, seed=0)],
@@ -125,9 +134,9 @@ def test_a_series_too_short_for_boosting_is_blocked_not_a_data_error():
         }
     )
     built = panel.Panel.build(frame, "day", "sales")
-    assert len(forecasting.origins(built, 3, 3)) == 3
+    assert len(forecasting.Rolling(panel=built, horizon=3).origins(3)) == 3
     with pytest.raises(errors.BlockedError, match="step 1 has 20 row"):
-        forecasting.backtest(
+        forecasting.Backtest.roll(
             built, 3, [families.Seasonal(), families.Boosted()], count=3
         )
 
@@ -141,7 +150,7 @@ def test_constant_histories_are_counted_not_dropped():
         }
     )
     built = panel.Panel.build(frame, "t", "v", "g")
-    report = forecasting.backtest(built, 1, [families.Seasonal()], count=2)
+    report = forecasting.Backtest.roll(built, 1, [families.Seasonal()], count=2)
     assert report.undefined == 2
     assert report.counts == (4,)
     assert report.scores[0].mae == (0.5,)
@@ -150,20 +159,22 @@ def test_constant_histories_are_counted_not_dropped():
 
 def test_family_names_must_be_distinct():
     with pytest.raises(errors.InputError, match="distinct"):
-        forecasting.backtest(
+        forecasting.Backtest.roll(
             line(), 2, [families.Seasonal(), families.Seasonal(4)], count=2
         )
 
 
 def test_the_baseline_must_be_one_of_the_families():
     with pytest.raises(errors.InputError, match="baseline 'x'"):
-        forecasting.backtest(
+        forecasting.Backtest.roll(
             line(), 2, [families.Seasonal()], count=2, baseline="x"
         )
 
 
 def test_the_report_serialises_to_json():
-    report = forecasting.backtest(line(), 2, [families.Seasonal()], count=2)
+    report = forecasting.Backtest.roll(
+        line(), 2, [families.Seasonal()], count=2
+    )
     record = json.loads(json.dumps(dataclasses.asdict(report)))
     assert record["horizon"] == 2
     assert record["scores"][0]["name"] == "seasonal_naive"
@@ -188,7 +199,7 @@ def configured(**validation):
 
 def test_a_project_configuration_runs_the_backtest():
     spec = configured(folds=4)
-    report = forecasting.run(spec, stores())
+    report = forecasting.Backtest.run(spec, stores())
     assert report.horizon == 3
     assert report.origins == (
         "2024-04-17T00:00:00.000000",
@@ -205,7 +216,9 @@ def test_a_project_configuration_runs_the_backtest():
 
 
 def test_the_configuration_reaches_every_family():
-    naive, smoothing, boosted = forecasting.contenders(configured(folds=4))
+    naive, smoothing, boosted = forecasting.Spec(
+        config=configured(folds=4)
+    ).contenders()
     assert isinstance(naive, families.Seasonal)
     assert naive.period == 7
     assert isinstance(smoothing, families.Smoothing)
@@ -223,10 +236,10 @@ def test_the_panel_is_built_from_the_value_column_not_the_target():
     frame = stores()
     # The target holds no values: only the value column can be read.
     frame["sales__h1"] = None
-    report = forecasting.run(spec, frame)
+    report = forecasting.Backtest.run(spec, frame)
     built = panel.Panel.build(stores(), "day", "sales", "store")
-    direct = forecasting.backtest(
-        built, 3, forecasting.contenders(spec), count=4, period=7
+    direct = forecasting.Backtest.roll(
+        built, 3, forecasting.Spec(config=spec).contenders(), count=4, period=7
     )
     assert report == direct
 
@@ -234,7 +247,7 @@ def test_the_panel_is_built_from_the_value_column_not_the_target():
 def test_horizon_rows_space_the_origins_in_time_points_per_series():
     # 30 rows over 6 stores are 5 days.
     spec = configured(folds=3, horizon=30)
-    report = forecasting.run(spec, stores())
+    report = forecasting.Backtest.run(spec, stores())
     assert report.origins == (
         "2024-04-16T00:00:00.000000",
         "2024-04-21T00:00:00.000000",
@@ -247,4 +260,4 @@ def test_a_project_without_a_horizon_is_refused():
         data=tasks.Dataset(uri="m", target="sales", time="day"),
     )
     with pytest.raises(errors.InputError, match=r"data\.horizon"):
-        forecasting.run(spec, stores())
+        forecasting.Backtest.run(spec, stores())

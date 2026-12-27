@@ -12,11 +12,11 @@ import scmle.evaluation.metrics
 
 @pytest.fixture
 def registered():
-    metric = scmle.evaluation.metrics.register(
+    metric = scmle.evaluation.metrics.CATALOG.enrol(
         "business_cost",
         metric_functions.business_cost,
-        greater_is_better=False,
-        task_types=(tasks.Task.BINARY,),
+        maximize=False,
+        kinds=(tasks.Task.BINARY,),
     )
     yield metric
     metrics.CATALOG.unregister("business_cost")
@@ -45,14 +45,14 @@ def test_registering_twice_needs_replace_and_unknown_tasks_are_rejected(
     registered,
 ):
     with pytest.raises(errors.ConfigError, match="already exists"):
-        scmle.evaluation.metrics.register(
+        scmle.evaluation.metrics.CATALOG.enrol(
             "business_cost", metric_functions.business_cost, False
         )
-    scmle.evaluation.metrics.register(
+    scmle.evaluation.metrics.CATALOG.enrol(
         "business_cost",
         metric_functions.business_cost,
         False,
-        task_types=(tasks.Task.BINARY,),
+        kinds=(tasks.Task.BINARY,),
         replace=True,
     )
     with pytest.raises(errors.ConfigError, match="not defined"):
@@ -66,11 +66,11 @@ def test_a_regression_metric_can_be_user_defined(tmp_path):
     rng = numpy.random.default_rng(2)
     frame = pandas.DataFrame({"x": rng.uniform(1, 5, 400)})
     frame["y"] = 3 * frame.x + rng.normal(0, 0.3, 400)
-    scmle.evaluation.metrics.register(
+    scmle.evaluation.metrics.CATALOG.enrol(
         "mape",
         metric_functions.mean_absolute_percentage,
-        greater_is_better=False,
-        task_types=(tasks.Task.REGRESSION,),
+        maximize=False,
+        kinds=(tasks.Task.REGRESSION,),
     )
     try:
         result = support.make_project(

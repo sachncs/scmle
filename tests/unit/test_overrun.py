@@ -123,7 +123,13 @@ def inputs() -> diagnostics.Input:
     target = pandas.Series([0, 1] * 20)
     model = dummy.DummyClassifier().fit(features, target)
     return diagnostics.Input(
-        model, features, target, tasks.Task.BINARY, None, None, 0
+        estimator=model,
+        features=features,
+        target=target,
+        task=tasks.Task.BINARY,
+        metric=None,
+        plan=None,
+        seed=0,
     )
 
 

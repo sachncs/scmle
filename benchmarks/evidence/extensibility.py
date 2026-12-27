@@ -921,7 +921,7 @@ EXERCISES = (
         reason={
             METRICS: (
                 "the metric catalog never reads the `scmle.metrics` group; "
-                "only `metrics.register` in the same process adds a metric"
+                "only `metrics.CATALOG.enrol` in the same process adds a metric"
             ),
         },
     ),

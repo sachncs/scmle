@@ -441,8 +441,8 @@ def test_a_fit_contrasts_the_regimes_with_their_covariance(fitted):
     assert fitted.contrast.interval[1] == pytest.approx(
         fitted.contrast.estimate + z * se
     )
-    assert fitted.subjects == Counts(180, 180, 0)
-    assert fitted.rows == Counts(540, 540, 0)
+    assert fitted.subjects == Counts(received=180, used=180, dropped=0)
+    assert fitted.rows == Counts(received=540, used=540, dropped=0)
     assert [p.period for p in fitted.periods] == ["0", "1", "2"]
     assert fitted.reference["passed"] is True
     assert fitted.reference["contrast"] == pytest.approx(

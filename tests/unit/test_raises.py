@@ -89,7 +89,7 @@ def test_a_bad_request_raises_an_input_error(payload, kind, message):
 
 def test_a_missing_temporary_report_is_an_internal_error():
     with pytest.raises(errors.ScmleError, match="temporary report") as caught:
-        envelope.require(None)
+        envelope.Envelope.require(None)
     assert caught.value.category == "internal"
     assert not isinstance(caught.value, RuntimeError)
 

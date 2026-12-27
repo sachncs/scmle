@@ -25,38 +25,10 @@ from scmle.evaluation import survival
 from scmle.evaluation import uplift
 from scmle.runtime import plugins
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 CLASSIFICATION = frozenset({tasks.Task.BINARY, tasks.Task.MULTICLASS})
 BINARY_CLASSES = 2
-
-
-def positive(target: pandas.Series, task: tasks.Task) -> Any:
-    """Returns the positive class of a binary target (None otherwise).
-
-    Follows scikit-learn's convention: the second class in sorted order
-    among the non-missing labels, which is `classes_[1]` of every fitted
-    classifier.
-
-    Args:
-        target: Labels.
-        task: Resolved task type.
-
-    Returns:
-        The positive class for a binary task, otherwise None.
-
-    Raises:
-        ValueError: If a binary target has fewer than two distinct labels.
-    """
-    if task is not tasks.Task.BINARY:
-        return None
-    labels = sorted(target.dropna().unique())
-    if len(labels) < BINARY_CLASSES:
-        raise errors.InputError(
-            "a binary target needs at least two distinct labels to name "
-            f"the positive class; found {len(labels)}"
-        )
-    return labels[1]
 
 
 DEFAULT_METRICS = (
@@ -124,21 +96,17 @@ DEFAULT_METRICS = (
         maximize=True,
         tasks=frozenset({tasks.Task.REGRESSION}),
     ),
-    scmle.contracts.metrics.Formula(
+    ordinal.Kappa(
         name="qwk",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.ORDINAL}),
-        function=ordinal.kappa,
-        method="predict",
     ),
-    scmle.contracts.metrics.Formula(
+    ordinal.Distance(
         name="mace",
         scoring="",
         maximize=False,
         tasks=frozenset({tasks.Task.ORDINAL}),
-        function=ordinal.distance,
-        method="predict",
     ),
     scmle.contracts.metrics.Metric(
         name="accuracy_levels",
@@ -146,117 +114,101 @@ DEFAULT_METRICS = (
         maximize=True,
         tasks=frozenset({tasks.Task.ORDINAL}),
     ),
-    multitarget.Joint(
+    multitarget.Macro(
         name="f1_macro_labels",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.MULTILABEL}),
-        kind="f1_macro_labels",
     ),
-    multitarget.Joint(
+    multitarget.Micro(
         name="f1_micro_labels",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.MULTILABEL}),
-        kind="f1_micro_labels",
     ),
-    multitarget.Joint(
+    multitarget.Hamming(
         name="hamming",
         scoring="",
         maximize=False,
         tasks=frozenset({tasks.Task.MULTILABEL}),
-        kind="hamming",
     ),
-    multitarget.Joint(
+    multitarget.Subset(
         name="subset_accuracy",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.MULTILABEL}),
-        kind="subset_accuracy",
     ),
-    multitarget.Joint(
+    multitarget.Rsquared(
         name="r2_mean",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.MULTIOUTPUT}),
-        kind="r2_mean",
     ),
-    multitarget.Joint(
+    multitarget.Relative(
         name="mae_scaled",
         scoring="",
         maximize=False,
         tasks=frozenset({tasks.Task.MULTIOUTPUT}),
-        kind="mae_scaled",
     ),
-    forecast.Metric(
+    forecast.Scaled(
         name="mase",
         scoring="",
         maximize=False,
         tasks=frozenset({tasks.Task.FORECAST}),
-        kind="mase",
     ),
-    forecast.Metric(
+    forecast.Absolute(
         name="forecast_mae",
         scoring="",
         maximize=False,
         tasks=frozenset({tasks.Task.FORECAST}),
-        kind="mae",
     ),
-    forecast.Metric(
+    forecast.Symmetric(
         name="forecast_smape",
         scoring="",
         maximize=False,
         tasks=frozenset({tasks.Task.FORECAST}),
-        kind="smape",
     ),
-    uplift.Incrementality(
+    uplift.Qini(
         name="qini",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.UPLIFT}),
-        kind="qini",
     ),
-    uplift.Incrementality(
+    uplift.Lift(
         name="uplift_at_30",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.UPLIFT}),
-        kind="uplift_at_30",
     ),
-    ranking.Metric(
+    ranking.Ndcg(
         name="ndcg",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.RANKING}),
-        kind="ndcg",
     ),
-    ranking.Metric(
+    ranking.Precision(
         name="map",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.RANKING}),
-        kind="map",
     ),
-    ranking.Metric(
+    ranking.Reciprocal(
         name="mrr",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.RANKING}),
-        kind="mrr",
     ),
-    ranking.Metric(
+    ranking.Topk(
         name="precision_at_10",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.RANKING}),
-        kind="precision_at_10",
     ),
-    ranking.Metric(
+    ranking.Recall(
         name="recall_at_10",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.RANKING}),
-        kind="recall_at_10",
     ),
     concordance.Cindex(
         name="c_index",
@@ -264,19 +216,17 @@ DEFAULT_METRICS = (
         maximize=True,
         tasks=frozenset({tasks.Task.SURVIVAL}),
     ),
-    survival.Survival(
+    survival.Brier(
         name="ibs",
         scoring="",
         maximize=False,
         tasks=frozenset({tasks.Task.SURVIVAL}),
-        kind="ibs",
     ),
-    survival.Survival(
+    survival.Auc(
         name="td_auc",
         scoring="",
         maximize=True,
         tasks=frozenset({tasks.Task.SURVIVAL}),
-        kind="td_auc",
     ),
 )
 
@@ -334,7 +284,7 @@ class Repertoire:
 
     def __init__(
         self,
-        metrics: tuple[scmle.contracts.metrics.Metric, ...] = DEFAULT_METRICS,
+        metrics: tuple[scmle.contracts.metrics.Metric, ...] | None = None,
     ) -> None:
         """Initializes the catalog with a metric table and report names.
 
@@ -343,10 +293,12 @@ class Repertoire:
         is skipped by `evaluate`.
 
         Args:
-            metrics: Available metrics, keyed by their names.
+            metrics: Available metrics, keyed by their names; None takes
+                `DEFAULT_METRICS`.
         """
+        chosen = DEFAULT_METRICS if metrics is None else metrics
         self.lock = threading.RLock()
-        self.metrics = {metric.name: metric for metric in metrics}
+        self.metrics = {metric.name: metric for metric in chosen}
         self.reported = {
             task: tuple(names) for task, names in type(self).reported.items()
         }
@@ -379,6 +331,80 @@ class Repertoire:
                     report_names[task] = (*names, metric.name)
             self.metrics = {**self.metrics, metric.name: metric}
             self.reported = report_names
+
+    def enrol(
+        self,
+        name: str,
+        function: Callable[..., float],
+        maximize: bool,
+        kinds: tuple[tasks.Task, ...] = tuple(tasks.STANDARD_TASKS),
+        method: str = "predict",
+        replace: bool = False,
+    ) -> scmle.contracts.metrics.Formula:
+        """Registers a user-defined metric function with this catalog.
+
+        Args:
+            name: Public metric name, usable as `Project(metric=name)`.
+            function: Module-level function `(y_true, y_pred) -> float`;
+                `y_pred` is what `method` supplies. Add a `sample_weight`
+                parameter for it to be scored with weights.
+            maximize: Orientation of the score.
+            kinds: Tasks the metric is defined for.
+            method: `predict`, `predict_proba` or `decision_function`.
+            replace: Allow overriding an existing metric of the same name.
+
+        Returns:
+            The registered metric, also enrolled in the shared plugin
+            registry (`plugins.REGISTRY`, kind `metrics`). `register` raises
+            `ConfigError` when the name is taken and `replace` is False.
+        """
+        metric = scmle.contracts.metrics.Formula(
+            name=name,
+            scoring="",
+            maximize=maximize,
+            tasks=frozenset(kinds),
+            function=function,
+            method=method,
+        )
+        with self.lock:
+            self.register(metric, replace)
+            plugins.REGISTRY.enrol(
+                plugins.Kind.METRICS, name, metric, replace=True
+            )
+        logger.info("metric %s registered", name)
+        return metric
+
+    @staticmethod
+    def positive(target: pandas.Series, task: tasks.Task) -> Any:
+        """Returns the positive class of a binary target (None otherwise).
+
+        Follows scikit-learn's convention: the second class in sorted order
+        among the non-missing labels, which is `classes_[1]` of every fitted
+        classifier.
+
+        Args:
+            target: Labels.
+            task: Resolved task type.
+
+        Returns:
+            The positive class for a binary task, otherwise None.
+
+        Raises:
+            InputError: If a binary target has fewer than two distinct
+                labels.
+        """
+        if task is not tasks.Task.BINARY:
+            return None
+        labels = sorted(target.dropna().unique())
+        if len(labels) < BINARY_CLASSES:
+            logger.debug(
+                "refused binary target: %d distinct labels", len(labels)
+            )
+            raise errors.InputError(
+                "a binary target needs at least two distinct labels to name "
+                f"the positive class; found {len(labels)}"
+            )
+        return labels[1]
 
     def unregister(self, name: str) -> None:
         """Removes a metric by name (no-op if it is not registered).
@@ -476,48 +502,9 @@ class Repertoire:
                     estimator, features, target, positive, sample_weight
                 )
             except (ValueError, TypeError) as error:
-                LOGGER.warning("metric %s is undefined here: %s", name, error)
+                logger.warning("metric %s is undefined here: %s", name, error)
                 results[name] = float("nan")
         return results
 
 
 CATALOG = Repertoire()
-
-
-def register(
-    name: str,
-    score_function: Callable[..., float],
-    greater_is_better: bool,
-    task_types: tuple[tasks.Task, ...] = tuple(tasks.STANDARD_TASKS),
-    response_method: str = "predict",
-    replace: bool = False,
-) -> scmle.contracts.metrics.Formula:
-    """Registers a user-defined metric with the default catalog.
-
-    Args:
-        name: Public metric name, usable as `Project(metric=name)`.
-        score_function: Module-level function `(y_true, y_pred) -> float`;
-            `y_pred` is what `response_method` supplies. Add a
-            `sample_weight` parameter for it to be scored with weights.
-        greater_is_better: Orientation of the score.
-        task_types: Tasks the metric is defined for.
-        response_method: `predict`, `predict_proba` or `decision_function`.
-        replace: Allow overriding an existing metric of the same name.
-
-    Returns:
-        The registered metric, also enrolled in the shared plugin registry
-        (`plugins.REGISTRY`, kind `metrics`). `Repertoire.register` raises
-        `ConfigError` when the name is taken and `replace` is False.
-    """
-    metric = scmle.contracts.metrics.Formula(
-        name=name,
-        scoring="",
-        maximize=greater_is_better,
-        tasks=frozenset(task_types),
-        function=score_function,
-        method=response_method,
-    )
-    with CATALOG.lock:
-        CATALOG.register(metric, replace)
-        plugins.REGISTRY.enrol(plugins.Kind.METRICS, name, metric, replace=True)
-    return metric

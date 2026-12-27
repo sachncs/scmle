@@ -110,7 +110,7 @@ def no_shift():
 
 def test_adversary_is_skipped_once_its_deadline_has_passed():
     data = dataclasses.replace(
-        shifted_inputs(0.0), deadline=diagnostics.clock() - 1.0
+        shifted_inputs(0.0), deadline=diagnostics.Input.clock() - 1.0
     )
 
     report = shift.Adversary().compute(data)
@@ -120,7 +120,7 @@ def test_adversary_is_skipped_once_its_deadline_has_passed():
 
 def test_adversary_stops_between_folds_when_time_runs_out(monkeypatch):
     clock = test_diagnostics.Clock()
-    monkeypatch.setattr(diagnostics, "clock", clock)
+    monkeypatch.setattr(diagnostics.Input, "clock", clock)
     fits = []
     original = shift.Adversary.fold
 

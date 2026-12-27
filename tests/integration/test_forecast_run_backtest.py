@@ -1,8 +1,8 @@
 """A forecasting run backtests the forecast families from rolling origins.
 
 `scmle backtest` and `Project.run` with task forecast report the same
-rolling-origin comparison (`scmle.evaluation.forecasting.run`), and a run
-on a panel too short for it is blocked by the same gates
+rolling-origin comparison (`scmle.evaluation.forecasting.Backtest.run`), and
+a run on a panel too short for it is blocked by the same gates
 (`forecast.origins`, `forecast.gather`).
 """
 
@@ -89,7 +89,7 @@ def test_the_run_and_the_backtest_command_agree(result):
         validation=tasks.Validation(folds=FOLDS),
         task="forecast",
     )
-    alone = json.loads(forecasting.run(spec, series(400)).serialize())
+    alone = json.loads(forecasting.Backtest.run(spec, series(400)).serialize())
 
     assert result.evaluation["rolling"] == alone
 

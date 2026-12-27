@@ -14,7 +14,7 @@ def scorer(fitted, features, target) -> float:
 
 
 def test_a_loss_of_exactly_the_tolerance_is_a_plateau() -> None:
-    assert learning_curve.judge([0.0, 0.0, -0.002]) == (
+    assert learning_curve.Curve.judge([0.0, 0.0, -0.002]) == (
         "plateau",
         -0.002,
         -0.002,
@@ -22,7 +22,13 @@ def test_a_loss_of_exactly_the_tolerance_is_a_plateau() -> None:
 
 
 def test_a_curve_record_lists_its_points() -> None:
-    curve = learning_curve.Curve((10, 20), (0.5, 0.6), "plateau", 0.1, 0.1)
+    curve = learning_curve.Curve(
+        sizes=(10, 20),
+        scores=(0.5, 0.6),
+        verdict="plateau",
+        last=0.1,
+        total=0.1,
+    )
     assert curve.encode() == {
         "sizes": [10, 20],
         "scores": [0.5, 0.6],
@@ -35,7 +41,7 @@ def test_twenty_classes_must_all_appear_in_a_prefix() -> None:
     positions = numpy.arange(ROWS)
     labels = numpy.where(positions < 20, positions % 2, positions % 20)
     features = pandas.DataFrame({"x": positions.astype(float)})
-    found = learning_curve.compute(
+    found = learning_curve.Curve.compute(
         dummy.DummyClassifier(),
         features,
         pandas.Series(labels),

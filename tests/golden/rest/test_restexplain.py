@@ -68,7 +68,15 @@ class Inputs:
         if single:
             keep = labels == 1
             features, labels = features[keep], labels[keep]
-        return diagnostics.Input(model, features, labels, task, metric, PLAN, 0)
+        return diagnostics.Input(
+            estimator=model,
+            features=features,
+            target=labels,
+            task=task,
+            metric=metric,
+            plan=PLAN,
+            seed=0,
+        )
 
 
 class Model:
@@ -190,13 +198,13 @@ class TestImportance:
     def test_expired(self, golden):
         inputs = Inputs.build(tasks.Task.BINARY)
         expired = diagnostics.Input(
-            inputs.estimator,
-            inputs.features,
-            inputs.target,
-            inputs.task,
-            inputs.metric,
-            inputs.plan,
-            0,
+            estimator=inputs.estimator,
+            features=inputs.features,
+            target=inputs.target,
+            task=inputs.task,
+            metric=inputs.metric,
+            plan=inputs.plan,
+            seed=0,
             deadline=-1.0,
         )
         golden.check(
@@ -244,13 +252,13 @@ class TestDependence:
         golden.check(
             dependence.Dependence().compute(
                 diagnostics.Input(
-                    inputs.estimator,
-                    flat,
-                    inputs.target,
-                    inputs.task,
-                    inputs.metric,
-                    inputs.plan,
-                    0,
+                    estimator=inputs.estimator,
+                    features=flat,
+                    target=inputs.target,
+                    task=inputs.task,
+                    metric=inputs.metric,
+                    plan=inputs.plan,
+                    seed=0,
                 )
             )
         )
@@ -278,13 +286,13 @@ class TestInteraction:
     def test_narrow(self, golden):
         inputs = Inputs.build(tasks.Task.BINARY)
         narrow = diagnostics.Input(
-            inputs.estimator,
-            inputs.features,
-            inputs.target,
-            inputs.task,
-            inputs.metric,
-            data.Blueprint(numeric=("signal",), categorical=("group",)),
-            0,
+            estimator=inputs.estimator,
+            features=inputs.features,
+            target=inputs.target,
+            task=inputs.task,
+            metric=inputs.metric,
+            plan=data.Blueprint(numeric=("signal",), categorical=("group",)),
+            seed=0,
         )
         golden.check(interaction.Pairwise().compute(narrow))
 

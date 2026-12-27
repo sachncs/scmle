@@ -52,7 +52,8 @@ def lineup() -> tuple[diagnostics.Diagnostic, ...]:
     return (
         *panoply(),
         slices.Slices(),
-        fairness.Fairness(),
+        fairness.Selection(),
+        fairness.Bias(),
         robustness.Robustness(),
         shift.Adversary(),
         *suite.panoply(),
@@ -96,7 +97,7 @@ def run(
         suite: Diagnostics to run; defaults to `panoply()`.
         total_seconds: Time allowance for the whole suite (None =
             unlimited).
-        deadline: Monotonic time (on `diagnostics.clock`) by which the
+        deadline: Monotonic time (on `diagnostics.Input.clock`) by which the
             suite must end, the run's finish deadline (None = no deadline).
 
     Returns:
@@ -116,21 +117,21 @@ def run(
         for limit in (
             None
             if total_seconds is None
-            else diagnostics.clock() + total_seconds,
+            else diagnostics.Input.clock() + total_seconds,
             deadline,
         )
         if limit is not None
     ]
     finish = min(limits) if limits else None
-    if finish is not None and chosen and diagnostics.clock() < finish:
+    if finish is not None and chosen and diagnostics.Input.clock() < finish:
         inputs = dataclasses.replace(inputs, pace=gauge(inputs))
     for position, diagnostic in enumerate(chosen):
         limited = inputs
         if finish is not None:
-            left = finish - diagnostics.clock()
+            left = finish - diagnostics.Input.clock()
             need = diagnostic.least(inputs)
             if need > left:
-                reports[diagnostic.name] = diagnostics.skipped(
+                reports[diagnostic.name] = diagnostics.Diagnostic.skipped(
                     f"needs about {need:.2f} s, {max(left, 0.0):.2f} s left "
                     "before the finish deadline"
                 )
@@ -139,7 +140,9 @@ def run(
             share = left * wanted[0] / max(sum(wanted), 1e-9)
             limited = dataclasses.replace(
                 inputs,
-                deadline=min(diagnostics.clock() + max(share, need), finish),
+                deadline=min(
+                    diagnostics.Input.clock() + max(share, need), finish
+                ),
             )
         try:
             reports[diagnostic.name] = diagnostic.compute(limited)
@@ -216,10 +219,12 @@ def gauge(inputs: diagnostics.Input) -> float | None:
     probe = inputs.features.iloc[:PROBE_ROWS]
     if probe.empty:
         return None
-    began = diagnostics.clock()
+    began = diagnostics.Input.clock()
     try:
         inputs.estimator.predict(probe)
     except Exception:  # noqa: BLE001 -- the diagnostics report the failure
         # handled: None means untimed; each diagnostic records its own error
         return None
-    return (diagnostics.clock() - began) * len(inputs.features) / len(probe)
+    return (
+        (diagnostics.Input.clock() - began) * len(inputs.features) / len(probe)
+    )

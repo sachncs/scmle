@@ -8,12 +8,15 @@ specific classes that per-class methods cannot. The L2 penalty on `W` keeps
 the map near identity when calibration rows are few.
 """
 
+import logging
 from typing import Any
 from typing import Self
 
 import numpy
 from sklearn import base
 from sklearn import linear_model
+
+logger = logging.getLogger(__name__)
 
 FLOOR = 1e-6
 

@@ -24,7 +24,7 @@ def problem(rows, noise, seed=0):
 def run(rows, noise, estimator=None):
     features, target = problem(rows, noise)
     split = int(rows * 0.8)
-    return learning_curve.compute(
+    return learning_curve.Curve.compute(
         estimator or linear_model.LinearRegression(),
         features,
         target,
@@ -60,18 +60,23 @@ def test_a_constant_model_is_unclear_not_hopeful():
 
 
 def test_judging_curves_directly():
-    assert learning_curve.judge([0.5, 0.6, 0.7, 0.8, 0.9])[0] == (
+    assert learning_curve.Curve.judge([0.5, 0.6, 0.7, 0.8, 0.9])[0] == (
         "more data likely helps"
     )
-    assert learning_curve.judge([0.5, 0.8, 0.88, 0.89, 0.89])[0] == "plateau"
-    assert learning_curve.judge([0.8, 0.79, 0.78, 0.77, 0.76])[0] == "unclear"
+    assert (
+        learning_curve.Curve.judge([0.5, 0.8, 0.88, 0.89, 0.89])[0] == "plateau"
+    )
+    assert (
+        learning_curve.Curve.judge([0.8, 0.79, 0.78, 0.77, 0.76])[0]
+        == "unclear"
+    )
 
 
 def test_too_few_rows_or_a_stop_request_gives_no_curve():
     features, target = problem(60, 1.0)
 
     assert (
-        learning_curve.compute(
+        learning_curve.Curve.compute(
             linear_model.LinearRegression(),
             features,
             target,
@@ -84,7 +89,7 @@ def test_too_few_rows_or_a_stop_request_gives_no_curve():
     )
     features, target = problem(400, 1.0)
     assert (
-        learning_curve.compute(
+        learning_curve.Curve.compute(
             linear_model.LinearRegression(),
             features,
             target,
@@ -92,7 +97,7 @@ def test_too_few_rows_or_a_stop_request_gives_no_curve():
             range(300, 400),
             SCORER,
             True,
-            should_stop=lambda: True,
+            stop=lambda: True,
         )
         is None
     )
@@ -102,7 +107,7 @@ def test_error_metrics_are_reported_in_natural_orientation():
     features, target = problem(600, 1.0)
     scorer = metrics.get_scorer("neg_root_mean_squared_error")
 
-    curve = learning_curve.compute(
+    curve = learning_curve.Curve.compute(
         linear_model.LinearRegression(),
         features,
         target,
@@ -121,7 +126,7 @@ def test_slices_holding_a_single_class_are_skipped_not_fatal():
         numpy.random.default_rng(0).normal(size=(rows, 3)), columns=list("abc")
     )
     target = pandas.Series([0] * 120 + [1] * 120 + [2] * 60)
-    curve = learning_curve.compute(
+    curve = learning_curve.Curve.compute(
         linear_model.LogisticRegression(),
         features,
         target,

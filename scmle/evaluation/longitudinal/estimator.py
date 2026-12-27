@@ -99,7 +99,9 @@ class Estimator:
             covariance=tuple(
                 tuple(float(value) for value in row) for row in covariance
             ),
-            rows=Counts(len(frame), len(prepared), rows_dropped),
+            rows=Counts(
+                received=len(frame), used=len(prepared), dropped=rows_dropped
+            ),
             diagnostics=summarize(
                 self.estimand, prepared, fitted, len(periods)
             ),

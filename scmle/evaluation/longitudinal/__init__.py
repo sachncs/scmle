@@ -11,7 +11,6 @@ callers and tests are unchanged; its classes keep that module path as
 `__module__`, which the public API snapshot records in their signatures.
 """
 
-from scmle.evaluation.envelope import require
 from scmle.evaluation.longitudinal.declaration import Config
 from scmle.evaluation.longitudinal.declaration import Estimand
 from scmle.evaluation.longitudinal.declaration import MATRIX_NDIM
@@ -58,7 +57,6 @@ __all__ = [
     "pretreat",
     "referee",
     "regress",
-    "require",
     "sandwich",
     "situate",
 ]

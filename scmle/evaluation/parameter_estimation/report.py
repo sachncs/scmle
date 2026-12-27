@@ -9,7 +9,6 @@ import numpy
 from scmle.contracts import errors
 from scmle.evaluation.envelope import Counts
 from scmle.evaluation.envelope import Envelope
-from scmle.evaluation.envelope import lowercase
 from scmle.evaluation.parameter_estimation.config import Config
 from scmle.evaluation.parameter_estimation.declaration import Estimand
 from scmle.evaluation.parameter_estimation.declaration import Estimate
@@ -80,7 +79,7 @@ class Estimation(Envelope):
                 raise errors.KindError(f"{mapping_name} must be a mapping")
         if set(self.digests) != {"frame"}:
             raise errors.InputError("digests must hold exactly the frame")
-        lowercase(self.digests["frame"], "digests.frame")
+        Envelope.lowercase(self.digests["frame"], "digests.frame")
 
     def invertible(self) -> None:
         """Checks that the covariance is square, finite and symmetric.

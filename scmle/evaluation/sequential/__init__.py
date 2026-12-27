@@ -19,7 +19,6 @@ module path as `__module__`, which the public API snapshot records in
 their signatures.
 """
 
-from scmle.evaluation.envelope import require
 from scmle.evaluation.sequential.declaration import Config
 from scmle.evaluation.sequential.declaration import COVARIANCE_DIMENSION
 from scmle.evaluation.sequential.declaration import Estimand
@@ -78,7 +77,6 @@ __all__ = [
     "prepare",
     "pretreat",
     "regress",
-    "require",
     "situate",
     "tabulate",
 ]

@@ -8,6 +8,7 @@ build on the same base class in `scmle.explainability`.
 
 import abc
 import dataclasses
+import logging
 import time
 from typing import Any
 from typing import cast
@@ -23,6 +24,8 @@ import scmle.contracts.metrics
 import scmle.contracts.tasks
 from scmle.evaluation import reliability
 
+logger = logging.getLogger(__name__)
+
 CALIBRATION_BINS = 10
 MAX_SEGMENT_LEVELS = 12
 MAX_SEGMENT_FEATURES = 3
@@ -33,15 +36,6 @@ CLASSIFICATION = frozenset({tasks.Task.BINARY, tasks.Task.MULTICLASS})
 BINARY_ONLY = frozenset({tasks.Task.BINARY})
 REGRESSION_ONLY = frozenset({tasks.Task.REGRESSION})
 EVERYTHING = frozenset(tasks.Task)
-
-
-def clock() -> float:
-    """Reads the clock every deadline is read from (tests replace it).
-
-    Returns:
-        The monotonic time in seconds.
-    """
-    return time.monotonic()
 
 
 # Upper-envelope multiplier on the fitted cost models below. Derivation: the
@@ -64,7 +58,7 @@ MARGIN = 1.5
 DISPATCH_SECONDS = 0.035
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Input:
     """What diagnostics may look at.
 
@@ -83,7 +77,7 @@ class Input:
         reference: Development rows the model was trained on, for
             diagnostics that compare them with the evaluation rows.
         sensitive: Columns whose groups outcomes are compared across.
-        deadline: Monotonic time (on `clock`) by which the diagnostic must
+        deadline: Monotonic time (on `Input.clock`) by which the diagnostic must
             finish; diagnostics check it before each unit of work and
             reduce or skip what cannot fit, saying so (None = no limit).
         pace: Seconds one prediction over the evaluation rows takes, as
@@ -104,13 +98,22 @@ class Input:
     deadline: float | None = None
     pace: float | None = None
 
+    @staticmethod
+    def clock() -> float:
+        """Reads the clock every deadline is read from (tests replace it).
+
+        Returns:
+            The monotonic time in seconds.
+        """
+        return time.monotonic()
+
     def expired(self) -> bool:
         """Whether the diagnostic's time allowance has run out.
 
         Returns:
             True if a deadline is set and the monotonic clock has passed it.
         """
-        return self.deadline is not None and clock() > self.deadline
+        return self.deadline is not None and Input.clock() > self.deadline
 
     def affords(self, seconds: float) -> bool:
         """Whether work of the given length would end by the deadline.
@@ -121,13 +124,13 @@ class Input:
         Returns:
             True if no deadline is set or the work would end by it.
         """
-        return self.deadline is None or clock() + seconds <= self.deadline
+        return self.deadline is None or Input.clock() + seconds <= self.deadline
 
     def left(self) -> float:
         """Seconds until the deadline (infinite without one)."""
         if self.deadline is None:
             return float("inf")
-        return self.deadline - clock()
+        return self.deadline - Input.clock()
 
     @property
     def positive(self) -> Any:
@@ -141,21 +144,6 @@ class Input:
         return None
 
 
-def skipped(reason: str) -> dict[str, str | bool]:
-    """Builds the report of a diagnostic that did not run (or not fully).
-
-    Merge it over anything already measured to keep that in the report.
-
-    Args:
-        reason: Why it was skipped, naming the time needed and left.
-
-    Returns:
-        `available` False, `skipped` True and the reason, the shape release
-        gates read as an unavailable diagnostic.
-    """
-    return {"available": False, "skipped": True, "reason": reason}
-
-
 class Diagnostic(abc.ABC):
     """One diagnostic report.
 
@@ -166,7 +154,7 @@ class Diagnostic(abc.ABC):
 
     Attributes:
         name: File stem and key of the report.
-        applies_to: Task types the diagnostic is defined for.
+        tasks: Task types the diagnostic is defined for.
         fixed: Seconds that do not depend on the rows or the model.
         passes: Predictions over the evaluation rows.
         rowcost: Further seconds per evaluation row.
@@ -180,6 +168,21 @@ class Diagnostic(abc.ABC):
     passes: ClassVar[float] = 1.0
     rowcost: ClassVar[float] = 0.0
     units: ClassVar[int] = 1
+
+    @staticmethod
+    def skipped(reason: str) -> dict[str, str | bool]:
+        """Builds the report of a diagnostic that did not run (or not fully).
+
+        Merge it over anything already measured to keep that in the report.
+
+        Args:
+            reason: Why it was skipped, naming the time needed and left.
+
+        Returns:
+            `available` False, `skipped` True and the reason, the shape
+            release gates read as an unavailable diagnostic.
+        """
+        return {"available": False, "skipped": True, "reason": reason}
 
     def estimate(self, inputs: Input) -> float:
         """Predicts the seconds of the full report.
@@ -307,7 +310,9 @@ class Calibration(Diagnostic):
             deadline leaves no time for the one prediction (`starts`).
         """
         if not self.starts(inputs):
-            return skipped("the deadline leaves no time for one prediction")
+            return self.skipped(
+                "the deadline leaves no time for one prediction"
+            )
         probability = inputs.estimator.predict_proba(inputs.features)[:, 1]
         observed = (inputs.target == inputs.positive).astype(float)
         edges = numpy.linspace(0.0, 1.0, CALIBRATION_BINS + 1)
@@ -357,15 +362,20 @@ class Reliability(Diagnostic):
             deadline leaves no time for the one prediction (`starts`).
         """
         if not self.starts(inputs):
-            return skipped("the deadline leaves no time for one prediction")
+            return self.skipped(
+                "the deadline leaves no time for one prediction"
+            )
         probabilities = numpy.asarray(
             inputs.estimator.predict_proba(inputs.features)
         )
         classes = list(inputs.estimator.classes_)
         labels = numpy.asarray(inputs.target)
-        error, curve = reliability.topclass(
-            probabilities, labels, classes, CALIBRATION_BINS
-        )
+        error, curve = reliability.Confidence(
+            probabilities=probabilities,
+            labels=labels,
+            classes=classes,
+            bins=CALIBRATION_BINS,
+        ).topclass()
         truth = (labels[:, None] == numpy.asarray(classes)[None, :]).astype(
             float
         )
@@ -500,18 +510,6 @@ CAVEATS = {
 }
 
 
-def worst(keys: list[tuple[Any, ...]]) -> list[int]:
-    """Positions of the `MAX_ERROR_ROWS` rows with the smallest sort keys.
-
-    Args:
-        keys: One sort key per row, in row order.
-
-    Returns:
-        The positions, smallest key first.
-    """
-    return sorted(range(len(keys)), key=keys.__getitem__)[:MAX_ERROR_ROWS]
-
-
 class Errors(Diagnostic):
     """Identifies the highest-risk held-out rows without exposing features."""
 
@@ -520,6 +518,18 @@ class Errors(Diagnostic):
     # Fitted: 2.06 predictions plus 0.94 microseconds per row (31 runs).
     passes = 2.1
     rowcost = 9.4e-7
+
+    @staticmethod
+    def worst(keys: list[tuple[Any, ...]]) -> list[int]:
+        """Positions of the `MAX_ERROR_ROWS` rows with the smallest sort keys.
+
+        Args:
+            keys: One sort key per row, in row order.
+
+        Returns:
+            The positions, smallest key first.
+        """
+        return sorted(range(len(keys)), key=keys.__getitem__)[:MAX_ERROR_ROWS]
 
     def compute(self, inputs: Input) -> dict[str, Any]:
         """Returns bounded row-level error evidence and its limitations.
@@ -543,7 +553,7 @@ class Errors(Diagnostic):
             )
             confidence = probabilities.max(axis=1)
             incorrect = predicted != inputs.target.to_numpy()
-            positions = worst(
+            positions = self.worst(
                 [
                     (not bool(incorrect[k]), float(confidence[k]), k)
                     for k in range(len(predicted))
@@ -568,7 +578,7 @@ class Errors(Diagnostic):
             numeric_prediction = predicted.astype(float)
             residual = actual - numeric_prediction
             absolute = numpy.abs(residual)
-            positions = worst(
+            positions = self.worst(
                 [(-float(absolute[k]), k) for k in range(len(predicted))]
             )
             rows = [

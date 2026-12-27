@@ -49,7 +49,7 @@ def probe(name: str, cost: float, seen: list) -> diagnostics.Diagnostic:
 @pytest.fixture
 def clock(monkeypatch) -> Clock:
     found = Clock()
-    monkeypatch.setattr(diagnostics, "clock", found)
+    monkeypatch.setattr(diagnostics.Input, "clock", found)
     return found
 
 

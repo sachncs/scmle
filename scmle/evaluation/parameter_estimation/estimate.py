@@ -143,7 +143,9 @@ def infer(
         covariance=tuple(
             tuple(float(value) for value in row) for row in fit.covariance
         ),
-        rows=Counts(int(input_rows), len(values), int(dropped)),
+        rows=Counts(
+            received=int(input_rows), used=len(values), dropped=int(dropped)
+        ),
         diagnostics=diagnostics,
         sensitivity=sensitivity,
         reference=fit.reference,

@@ -18,7 +18,6 @@ scmle.evaluation.parameter_estimation.optimize.minimize.
 
 from scipy import optimize
 
-from scmle.evaluation.envelope import require
 from scmle.evaluation.parameter_estimation.audit import crosscheck
 from scmle.evaluation.parameter_estimation.audit import mirror
 from scmle.evaluation.parameter_estimation.audit import (

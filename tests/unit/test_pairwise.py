@@ -53,7 +53,13 @@ def integral(task, rows=600):
     )
     metric = metrics.CATALOG.resolve(None, task)
     return diagnostics.Input(
-        model, frame.iloc[split:], target.iloc[split:], task, metric, plan, 0
+        estimator=model,
+        features=frame.iloc[split:],
+        target=target.iloc[split:],
+        task=task,
+        metric=metric,
+        plan=plan,
+        seed=0,
     )
 
 
@@ -90,13 +96,13 @@ def test_pairwise_probe_holds_the_exact_median_not_a_truncation():
             return numpy.zeros(len(frame))
 
     recorded = diagnostics.Input(
-        Recorder(),
-        inputs.features,
-        inputs.target,
-        inputs.task,
-        inputs.metric,
-        inputs.plan,
-        0,
+        estimator=Recorder(),
+        features=inputs.features,
+        target=inputs.target,
+        task=inputs.task,
+        metric=inputs.metric,
+        plan=inputs.plan,
+        seed=0,
     )
     interaction.Pairwise().interact(
         recorded,

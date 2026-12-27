@@ -33,7 +33,11 @@
    "slice_performance"
   ],
   [
-   "scmle.evaluation.fairness.Fairness",
+   "scmle.evaluation.fairness.Selection",
+   "fairness"
+  ],
+  [
+   "scmle.evaluation.fairness.Bias",
    "fairness"
   ],
   [

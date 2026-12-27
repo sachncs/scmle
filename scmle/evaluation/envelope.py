@@ -17,6 +17,7 @@ from collections.abc import Mapping
 import dataclasses
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import tempfile
@@ -26,23 +27,12 @@ from typing import Self
 from scmle import durability
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 VERSION = 3
 
 
-def canon(record: Mapping[str, Any]) -> str:
-    """Returns the SHA-256 digest of a record's sorted compact JSON.
-
-    Args:
-        record: The JSON-compatible record.
-
-    Returns:
-        The hexadecimal digest.
-    """
-    content = json.dumps(record, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(content.encode("utf-8")).hexdigest()
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Counts:
     """Units supplied to an estimation, analysed, and removed.
 
@@ -70,49 +60,15 @@ class Counts:
                 or not isinstance(count, int)
                 or count < 0
             ):
+                logger.debug("refused counts: %s is not a count", name)
                 raise errors.InputError(
                     f"{name} must be a non-negative integer"
                 )
         if self.used + self.dropped != self.received:
+            logger.debug("refused counts: used and dropped do not reconcile")
             raise errors.InputError(
                 "used and dropped units must reconcile to received units"
             )
-
-
-def lowercase(digest: object, name: str) -> None:
-    """Checks that a value is a lowercase SHA-256 hex digest.
-
-    Args:
-        digest: The value to check.
-        name: The value's name, given in the error.
-
-    Raises:
-        InputError: If the value is not 64 lowercase hex characters.
-    """
-    if (
-        not isinstance(digest, str)
-        or len(digest) != hashlib.sha256().digest_size * 2
-        or any(character not in "0123456789abcdef" for character in digest)
-    ):
-        raise errors.InputError(f"{name} must be a lowercase SHA-256 digest")
-
-
-def require(temporary: Path | None) -> Path:
-    """Returns the temporary report file, which must have been created.
-
-    Args:
-        temporary: The path of the temporary file, or None if none was made.
-
-    Returns:
-        `temporary`.
-
-    Raises:
-        errors.ScmleError: If no temporary file was created (an internal
-            defect).
-    """
-    if temporary is None:
-        raise errors.ScmleError("temporary report was not created")
-    return temporary
 
 
 class Envelope(abc.ABC):
@@ -127,6 +83,60 @@ class Envelope(abc.ABC):
 
     __slots__ = ()
     label = ""
+
+    @staticmethod
+    def canon(record: Mapping[str, Any]) -> str:
+        """Returns the SHA-256 digest of a record's sorted compact JSON.
+
+        Args:
+            record: The JSON-compatible record.
+
+        Returns:
+            The hexadecimal digest.
+        """
+        content = json.dumps(record, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def lowercase(digest: object, name: str) -> None:
+        """Checks that a value is a lowercase SHA-256 hex digest.
+
+        Args:
+            digest: The value to check.
+            name: The value's name, given in the error.
+
+        Raises:
+            InputError: If the value is not 64 lowercase hex characters.
+        """
+        if (
+            not isinstance(digest, str)
+            or len(digest) != hashlib.sha256().digest_size * 2
+            or any(character not in "0123456789abcdef" for character in digest)
+        ):
+            logger.debug("refused %s: not a lowercase SHA-256 digest", name)
+            raise errors.InputError(
+                f"{name} must be a lowercase SHA-256 digest"
+            )
+
+    @staticmethod
+    def require(temporary: Path | None) -> Path:
+        """Returns the temporary report file, which must have been created.
+
+        Args:
+            temporary: The path of the temporary file, or None if none was
+                made.
+
+        Returns:
+            `temporary`.
+
+        Raises:
+            errors.ScmleError: If no temporary file was created (an internal
+                defect).
+        """
+        if temporary is None:
+            logger.error("temporary report was not created")
+            raise errors.ScmleError("temporary report was not created")
+        return temporary
 
     @abc.abstractmethod
     def encode(self) -> Mapping[str, Any]:
@@ -159,7 +169,7 @@ class Envelope(abc.ABC):
             The hexadecimal SHA-256 digest of the stored report, serialized
             as sorted-key compact JSON.
         """
-        return canon(self.encode())
+        return self.canon(self.encode())
 
     def write(self, path: str | Path) -> str:
         """Atomically writes a digest-bound report.
@@ -203,7 +213,7 @@ class Envelope(abc.ABC):
                 handle.write("\n")
                 handle.flush()
                 os.fsync(handle.fileno())
-            require(temporary).replace(destination)
+            self.require(temporary).replace(destination)
             durability.disk.flush(destination.parent)
         except BaseException:
             if temporary is not None:
@@ -234,18 +244,21 @@ class Envelope(abc.ABC):
         envelope = json.loads(Path(path).read_text(encoding="utf-8"))
         version = envelope.get("schema_version")
         if isinstance(version, bool) or version != VERSION:
+            logger.debug("refused %s report: schema %r", cls.label, version)
             raise errors.InputError(
                 f"unsupported {cls.label} report schema {version!r}; this "
                 f"build reads only version {VERSION}"
             )
         record = envelope.get("report")
         if not isinstance(record, Mapping):
+            logger.debug("refused %s report: not a mapping", cls.label)
             raise errors.InputError(
                 f"{cls.label} report must contain a mapping"
             )
         stored = dict(record)
-        digest = canon(stored)
+        digest = cls.canon(stored)
         if envelope.get("digest") != digest:
+            logger.debug("refused %s report: digest mismatch", cls.label)
             raise errors.InputError(f"{cls.label} report digest mismatch")
         result = cls.decode(stored)
         if result.digest() != digest:

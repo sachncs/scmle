@@ -53,7 +53,7 @@ def test_calibration_tolerates_the_dispatch_after_admission(
     monkeypatch, task, diagnostic
 ):
     clock = Clock()
-    monkeypatch.setattr(diagnostics, "clock", clock)
+    monkeypatch.setattr(diagnostics.Input, "clock", clock)
     base = dataclasses.replace(test_diagnostics.make_inputs(task), pace=0.1)
     granted = diagnostic.least(base)
     inputs = dataclasses.replace(base, deadline=clock.now + granted)
@@ -69,7 +69,7 @@ def test_calibration_is_skipped_without_time_for_one_prediction(
     monkeypatch, task, diagnostic
 ):
     clock = Clock()
-    monkeypatch.setattr(diagnostics, "clock", clock)
+    monkeypatch.setattr(diagnostics.Input, "clock", clock)
     base = dataclasses.replace(test_diagnostics.make_inputs(task), pace=1.0)
     room = diagnostic.estimate(base) - 2 * diagnostics.DISPATCH_SECONDS
     inputs = dataclasses.replace(base, deadline=clock.now + room)

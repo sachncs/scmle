@@ -16,9 +16,9 @@ def labels(sizes: dict[str, int]) -> pandas.Series:
 def test_a_group_of_exactly_the_minimum_is_reported() -> None:
     least = fairness.MIN_GROUP_ROWS
     groups = labels({"a": least, "b": least - 1})
-    assert fairness.Fairness().exclude(groups) == {"b": least - 1}
+    assert fairness.Selection().exclude(groups) == {"b": least - 1}
     truth = numpy.zeros(len(groups))
-    found = fairness.Fairness().numeric(groups, truth, truth)
+    found = fairness.Bias().rates(groups, truth, truth, None)
     assert list(found["groups"]) == ["a"]
     assert found["excluded_groups"] == {"b": least - 1}
     assert found["power_warning"] is True
@@ -28,7 +28,7 @@ def test_a_binary_group_reports_its_base_rate() -> None:
     least = fairness.MIN_GROUP_ROWS
     groups = labels({"a": least})
     truth = numpy.array([1] * 6 + [0] * (least - 6))
-    found = fairness.Fairness().binary(groups, truth, truth, 1)
+    found = fairness.Selection().rates(groups, truth, truth, 1)
     assert found["groups"]["a"]["base_rate"] == 6 / least
 
 
@@ -38,7 +38,7 @@ def test_binary_intersections_report_classification_rates() -> None:
     frame = inputs.features.assign(
         region=rng.choice(["n", "s"], len(inputs.features))
     )
-    found = fairness.Fairness().compute(
+    found = fairness.Selection().compute(
         dataclasses.replace(
             inputs, features=frame, sensitive=("group", "region")
         )

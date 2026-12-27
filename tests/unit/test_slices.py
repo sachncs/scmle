@@ -40,13 +40,13 @@ def make_inputs(rows=1200):
     )
     metric = metrics.CATALOG.resolve(None, tasks.Task.BINARY)
     return diagnostics.Input(
-        model,
-        frame.iloc[half:].reset_index(drop=True),
-        target.iloc[half:].reset_index(drop=True),
-        tasks.Task.BINARY,
-        metric,
-        PLAN,
-        0,
+        estimator=model,
+        features=frame.iloc[half:].reset_index(drop=True),
+        target=target.iloc[half:].reset_index(drop=True),
+        task=tasks.Task.BINARY,
+        metric=metric,
+        plan=PLAN,
+        seed=0,
     )
 
 
@@ -93,7 +93,7 @@ class Clock:
 
 def test_slices_that_cannot_fit_are_counted_not_scored(monkeypatch):
     clock = Clock()
-    monkeypatch.setattr(diagnostics, "clock", clock)
+    monkeypatch.setattr(diagnostics.Input, "clock", clock)
     data = make_inputs()
     score = data.metric.score
 
@@ -116,7 +116,7 @@ def test_slices_that_cannot_fit_are_counted_not_scored(monkeypatch):
 
 def test_slices_are_skipped_once_the_deadline_has_passed():
     data = dataclasses.replace(
-        make_inputs(), deadline=diagnostics.clock() - 1.0
+        make_inputs(), deadline=diagnostics.Input.clock() - 1.0
     )
 
     report = slices.Slices().compute(data)
