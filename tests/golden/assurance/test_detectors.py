@@ -76,13 +76,13 @@ class World:
             )
             for d in defects
         ]
-        return certificates.certify(
+        return certificates.Certification.certify(
             "det",
             CODE,
             CORPUS,
             [0, 1],
             results,
-            certificates.Standard(0.9, 0.05, 0.95),
+            certificates.Standard(recall=0.9, alarms=0.05, confidence=0.95),
             created=CREATED,
         )
 
@@ -105,12 +105,15 @@ class TestCertificates:
                 "roundtrip": certificates.Certification.decode(layout) == good,
                 "outcome_measure": [
                     certificates.Outcome.measure(
-                        o.certificate, certificates.Standard(0.95, 0.01, 0.9)
+                        o.certificate,
+                        certificates.Standard(
+                            recall=0.95, alarms=0.01, confidence=0.9
+                        ),
                     )
                     for o in good.outcomes
                 ],
                 "demote": {
-                    f"{d.value}_{a.value}": certificates.demote(d, a)
+                    f"{d.value}_{a.value}": a.demote(d)
                     for d in qualification.Decision
                     for a in certificates.Authority
                 },
@@ -134,29 +137,24 @@ class TestCertificates:
                 ],
                 "load": certificates.Store.load(path).encode(),
                 "from_dict": certificates.Store.decode(store.encode()).encode(),
-                "audit": certificates.audit(
-                    store,
+                "audit": store.audit(
                     {
                         "det": (CODE, "d1"),
                         "other": (CODE, "d1"),
-                    },
+                    }
                 ),
                 "only_good": [
                     certificates.Store([good]).status("det", CODE, "d1"),
                     certificates.Store([good]).authorise("det", CODE, "d2"),
-                    certificates.audit(
-                        certificates.Store([good]), {"det": (CODE, "d1")}
-                    ),
-                    certificates.audit(
-                        certificates.Store([good]), {"det": ("c" * 64, "d1")}
-                    ),
+                    certificates.Store([good]).audit({"det": (CODE, "d1")}),
+                    certificates.Store([good]).audit({"det": ("c" * 64, "d1")}),
                 ],
                 "bad_standard": golden.outcome(
-                    certificates.Standard, 1.5, 0.05
+                    certificates.Standard, recall=1.5, alarms=0.05
                 ),
                 "constants": [
                     certificates.SCHEMA_VERSION,
-                    certificates.METHODS,
+                    intervals.METHODS,
                     certificates.INTERVAL_TOLERANCE,
                 ],
             },
@@ -165,10 +163,7 @@ class TestCertificates:
 
 class TestHashing:
     def test_digests(self, golden):
-        tree = ast.parse(
-            '"""Doc."""\n\ndef f():\n    """Doc."""\n    return 1\n'
-        )
-        refs = trace.references(
+        refs = trace.Trace.references(
             ast.parse(
                 "def f(x):\n    return numpy.mean(x) + LIMIT + g.h.i(x)\n"
             )
@@ -177,24 +172,32 @@ class TestHashing:
         golden.check(
             "detectors_hashing",
             {
-                "documentation": hashing.documentation(tree),
+                "documentation": hashing.Source(
+                    text='"""Doc."""\n\ndef f():\n    """Doc."""\n    return 1\n'
+                ).documentation(),
                 "digest": [
-                    hashing.digest("x = 1\n"),
-                    hashing.digest("x = 1  # comment\n"),
-                    hashing.digest('def f():\n    """Doc."""\n    return 1\n'),
+                    hashing.Source(text="x = 1\n").digest(),
+                    hashing.Source(text="x = 1  # comment\n").digest(),
+                    hashing.Source(
+                        text='def f():\n    """Doc."""\n    return 1\n'
+                    ).digest(),
                 ],
-                "fingerprint": hashing.fingerprint(Sample.helper, Sample.entry),
-                "fingerprint_empty": golden.outcome(hashing.fingerprint),
+                "fingerprint": hashing.Code(
+                    objects=(Sample.helper, Sample.entry)
+                ).digest(),
+                "fingerprint_empty": golden.outcome(
+                    hashing.Code(objects=()).digest
+                ),
                 "checksum": [
-                    hashing.checksum(["a" * 64, "b" * 64]),
-                    golden.outcome(hashing.checksum, ["a"]),
+                    hashing.Corpus(parts=("a" * 64, "b" * 64)).digest(),
+                    golden.outcome(hashing.Corpus(parts=("a",)).digest),
                 ],
                 "require": [
-                    hashing.require("a" * 64, "x"),
-                    golden.outcome(hashing.require, "xyz", "x"),
+                    hashing.Sha(name="x").require("a" * 64),
+                    golden.outcome(hashing.Sha(name="x").require, "xyz"),
                 ],
                 "steady": [
-                    trace.steady(v)
+                    trace.Trace().steady(v)
                     for v in (
                         1,
                         "s",
@@ -204,13 +207,13 @@ class TestHashing:
                         {"a": 1},
                         Sample,
                         len,
-                        certificates.Standard(0.9, 0.05),
+                        certificates.Standard(recall=0.9, alarms=0.05),
                     )
                 ],
                 "owned": [
-                    trace.owned(v)
+                    trace.Trace().owned(v)
                     for v in (
-                        certificates.audit,
+                        certificates.Store.audit,
                         numpy.mean,
                         len,
                         certificates,
@@ -218,21 +221,23 @@ class TestHashing:
                 ],
                 "references": refs,
                 "resolve": [
-                    trace.resolve(scope, ("Sample", "LIMIT")),
-                    trace.resolve(scope, ("missing",)),
+                    trace.Trace().resolve(scope, ("Sample", "LIMIT")),
+                    trace.Trace().resolve(scope, ("missing",)),
                 ],
                 "trace_digest": [
-                    golden.outcome(trace.digest, Sample.entry),
-                    len(trace.digest(certificates.demote)),
+                    golden.outcome(trace.Trace().digest, Sample.entry),
+                    len(trace.Trace().digest(certificates.Authority.demote)),
                 ],
                 "intervals": {
-                    method: intervals.interval(3, 40, 0.95, method)
-                    for method in certificates.METHODS
+                    method: intervals.Proportion(
+                        successes=3, trials=40
+                    ).interval(0.95, method)
+                    for method in intervals.METHODS
                 },
                 "bound": [
-                    intervals.bound(0, 30),
-                    intervals.bound(30, 30),
-                    intervals.bound(7, 50, 0.9),
+                    intervals.Proportion(successes=0, trials=30).wilson(),
+                    intervals.Proportion(successes=30, trials=30).wilson(),
+                    intervals.Proportion(successes=7, trials=50).wilson(0.9),
                 ],
                 "registry": {
                     key: {
@@ -257,21 +262,23 @@ class TestDuplicates:
         golden.check(
             "detectors_duplicates",
             {
-                "verbatim": duplicates.verbatim(frame, columns),
-                "approximate": duplicates.approximate(frame, columns),
-                "resemble": duplicates.resemble(frame, columns),
-                "standardize": duplicates.standardize(
+                "verbatim": duplicates.Detector().verbatim(frame, columns),
+                "approximate": duplicates.Detector().approximate(
+                    frame, columns
+                ),
+                "resemble": duplicates.Detector().resemble(frame, columns),
+                "standardize": duplicates.Detector.standardize(
                     frame.iloc[:6], ["a", "b"]
                 ),
-                "flag": duplicates.flag(frame[columns]),
+                "flag": duplicates.Detector().flag(frame[columns]),
                 "clopper_pearson": [
-                    duplicates.clopper_pearson(0, 10),
-                    duplicates.clopper_pearson(3, 10, 0.9),
+                    duplicates.Detector.bracket(0, 10),
+                    duplicates.Detector.bracket(3, 10, 0.9),
                 ],
-                "assess": duplicates.assess(frame, target="y"),
-                "assess_columns": duplicates.assess(
-                    frame, columns=["c"]
-                ).encode(),
+                "assess": duplicates.Detector().assess(frame, target="y"),
+                "assess_columns": duplicates.Detector()
+                .assess(frame, columns=["c"])
+                .encode(),
             },
         )
 
@@ -286,8 +293,8 @@ class TestLabels:
         truth = (features["a"] > 0).astype(int)
         flipped = truth.copy()
         flipped.iloc[rng.choice(rows, 12, replace=False)] ^= 1
-        classes, codes = labels.encode(flipped)
-        probabilities = labels.heldout(features, codes, 0)
+        classes, codes = labels.Detector.factorize(flipped)
+        probabilities = labels.Detector(seed=0).heldout(features, codes)
         audit = pandas.Series(
             numpy.where(
                 numpy.arange(rows) < 40,
@@ -299,34 +306,40 @@ class TestLabels:
             "detectors_labels",
             {
                 "encode": [classes, codes],
-                "encode_text": labels.encode(["b", "a", "b"]),
-                "model": labels.model(0),
+                "encode_text": labels.Detector.factorize(["b", "a", "b"]),
+                "model": labels.Detector(seed=0).model(),
                 "heldout": probabilities,
-                "cutoffs": labels.cutoffs(probabilities, codes),
-                "assign": labels.assign(
-                    probabilities, labels.cutoffs(probabilities, codes)
+                "cutoffs": labels.Confident(
+                    probabilities=probabilities
+                ).cutoffs(codes),
+                "assign": labels.Confident(probabilities=probabilities).assign(
+                    labels.Confident(probabilities=probabilities).cutoffs(codes)
                 ),
-                "mislabeled": labels.mislabeled(probabilities, codes),
-                "integrate": labels.integrate(features, codes, 0),
-                "margins": labels.margins(features, codes, 0),
-                "ppi": labels.ppi(
+                "mislabeled": labels.Confident(
+                    probabilities=probabilities
+                ).mislabeled(codes),
+                "integrate": labels.Detector(seed=0).integrate(features, codes),
+                "margins": labels.Detector(seed=0).margins(features, codes),
+                "ppi": labels.Rate.ppi(
                     numpy.full(100, 0.1),
                     numpy.full(20, 0.12),
                     (numpy.arange(20) < 3).astype(float),
                 ),
                 "noisiness": [
-                    labels.noisiness(numpy.arange(rows) % 9 == 0),
-                    labels.noisiness(numpy.arange(rows) % 9 == 0, audit),
+                    labels.Rate.measure(numpy.arange(rows) % 9 == 0),
+                    labels.Rate.measure(numpy.arange(rows) % 9 == 0, audit),
                 ],
                 "hoeffding": [
-                    labels.hoeffding(100),
-                    labels.hoeffding(1000, 0.9),
+                    labels.Detector.hoeffding(100),
+                    labels.Detector.hoeffding(1000, 0.9),
                 ],
-                "sample": labels.sample(features, flipped, 0, audit),
-                "detect": labels.detect(features, flipped, 0),
-                "detect_audited": labels.detect(
-                    features, flipped, 0, audit
-                ).encode(),
+                "sample": labels.Detector(seed=0).sample(
+                    features, flipped, audit
+                ),
+                "detect": labels.Detector(seed=0).detect(features, flipped),
+                "detect_audited": labels.Detector(seed=0)
+                .detect(features, flipped, audit)
+                .encode(),
             },
         )
 
@@ -341,19 +354,19 @@ class TestMinhash:
             "unrelated text",
         ]
         frame = pandas.DataFrame({"t": texts, "n": [1, 1, 2, 2, 3]})
-        sets = minhash.tokens(frame)
-        bands = minhash.Bands(0.5)
-        table = minhash.signatures(sets, 64, seed=1)
+        sets = minhash.Shingling.tokens(frame)
+        bands = minhash.Bands(threshold=0.5)
+        table = minhash.Hasher(seed=1).signatures(sets, 64)
         golden.check(
             "detectors_minhash",
             {
                 "similarity": [
-                    minhash.similarity(),
-                    minhash.similarity(0.1, 3),
+                    minhash.Shingling().similarity(),
+                    minhash.Shingling(width=3).similarity(0.1),
                 ],
-                "shingles": minhash.shingles("abcdefg", 3),
+                "shingles": minhash.Shingling(width=3).shingles("abcdefg"),
                 "tokens": sets,
-                "jaccard": minhash.jaccard(sets[0], sets[1]),
+                "jaccard": minhash.Bands.jaccard(sets[0], sets[1]),
                 "bands": [
                     bands.shape,
                     bands.rows,
@@ -362,14 +375,14 @@ class TestMinhash:
                     bands.chance(0.5),
                     bands.chance(0.9),
                 ],
-                "hashes": minhash.hashes(["a", "b"], {}),
+                "hashes": minhash.Hasher.hashes(["a", "b"], {}),
                 "signatures": table,
-                "candidates": minhash.candidates(table, bands),
-                "links": minhash.links(sets, bands, seed=1),
-                "group": minhash.group(sets),
-                "pairs": minhash.pairs(sets, 0.5),
-                "pairs_default": minhash.pairs(sets),
-                "flags": minhash.flags(sets, 0.5),
+                "candidates": bands.candidates(table),
+                "links": minhash.Bands(threshold=0.5, seed=1).links(sets),
+                "group": minhash.Bands.group(sets),
+                "pairs": minhash.Bands(threshold=0.5).pairs(sets),
+                "pairs_default": minhash.Bands().pairs(sets),
+                "flags": minhash.Bands(threshold=0.5).flags(sets),
             },
         )
 
@@ -388,28 +401,28 @@ class TestMissingness:
         frame.loc[frame["a"] > 0.8, "b"] = numpy.nan
         frame.loc[rng.choice(rows, 15, replace=False), "c"] = numpy.nan
         values = frame[["a", "b", "c"]].to_numpy()
-        fit = missingness.em(values)
+        fit = missingness.Moments.estimate(values)
         seen = ~numpy.isnan(values)
         golden.check(
             "detectors_missingness",
             {
-                "numerics": missingness.numerics(frame.assign(t="x")),
-                "em": fit,
-                "group": missingness.group(seen[:10]),
-                "expect": missingness.expect(
-                    values[:5], seen[0], fit.mean, fit.covariance, 3
+                "numerics": missingness.Missingness.numerics(
+                    frame.assign(t="x")
                 ),
-                "measure": missingness.measure(values, fit),
-                "normalize": missingness.normalize(values[:8]),
-                "little": missingness.little_mcar_test(frame),
-                "little_raw": missingness.little_mcar_test(
+                "em": fit,
+                "group": missingness.Moments.group(seen[:10]),
+                "expect": fit.expect(values[:5], seen[0]),
+                "measure": fit.measure(values),
+                "normalize": missingness.Mcar.normalize(values[:8]),
+                "little": missingness.Mcar.test(frame),
+                "little_raw": missingness.Mcar.test(
                     frame, ["a", "c"], transform="none"
                 ),
-                "ranksum": missingness.ranksum(
+                "ranksum": missingness.Predictability.ranksum(
                     numpy.arange(10.0), numpy.arange(10) % 2 == 0
                 ),
                 "crossfit": golden.outcome(
-                    missingness.crossfit,
+                    missingness.Predictability.crossfit,
                     values[:, :1],
                     seen[:, 1].astype(float),
                     [
@@ -417,9 +430,13 @@ class TestMissingness:
                         for k in range(3)
                     ],
                 ),
-                "predict": missingness.predict(frame, "b", permutations=19),
-                "investigate": missingness.investigate(frame, permutations=19),
-                "tipover": missingness.tipover(
+                "predict": missingness.Predictability.predict(
+                    frame, "b", permutations=19
+                ),
+                "investigate": missingness.Missingness.investigate(
+                    frame, permutations=19
+                ),
+                "tipover": missingness.Sensitivity.tipover(
                     frame["c"].dropna().to_numpy(),
                     15,
                     lambda v: float(numpy.mean(v)) > 0.0,
@@ -428,13 +445,14 @@ class TestMissingness:
                     61,
                 ),
                 "provision": [
-                    imputation.Imputer(s).build() for s in ("mean", "median")
+                    imputation.Imputer.named(s).build()
+                    for s in ("mean", "median")
                 ],
                 "imputers": golden.outcome(
-                    imputation.Imputer("mean").folds, values, 0, 3
+                    imputation.Imputer.named("mean").folds, values, 0, 3
                 ),
                 "fit": golden.outcome(
-                    imputation.Imputer("median").fit,
+                    imputation.Imputer.named("median").fit,
                     values,
                     numpy.arange(100),
                 ),
@@ -453,21 +471,27 @@ class TestOutliers:
             "b": outliers.Pedigree(possible=True),
         }
         contracts = {"a": lambda f: f["a"] > -500}
-        result = outliers.triage(frame[["a", "b"]], provenance, contracts)
+        result = outliers.Provenance(
+            fields=provenance, contracts=contracts
+        ).triage(frame[["a", "b"]])
         golden.check(
             "detectors_outliers",
             {
-                "standardize": outliers.standardize(frame["a"].iloc[:10]),
-                "outside": outliers.outside(frame["a"].iloc[:10], (-1.0, 1.0)),
+                "standardize": outliers.Provenance.standardize(
+                    frame["a"].iloc[:10]
+                ),
+                "outside": outliers.Provenance.outside(
+                    frame["a"].iloc[:10], (-1.0, 1.0)
+                ),
                 "triage": result,
-                "triage_plain": outliers.triage(frame[["a", "b"]]),
+                "triage_plain": outliers.Provenance().triage(frame[["a", "b"]]),
                 "counts": result.counts()
                 if callable(result.counts)
                 else result.counts,
-                "misrecorded": outliers.misrecorded(
-                    frame[["a", "b"]], provenance, contracts
-                ),
-                "summary": outliers.summary(result),
+                "misrecorded": outliers.Provenance(
+                    fields=provenance, contracts=contracts
+                ).misrecorded(frame[["a", "b"]]),
+                "summary": result.summary(),
             },
         )
 
@@ -475,19 +499,23 @@ class TestOutliers:
 class TestSentinels:
     def test_hunt(self, golden):
         frame = World.table()
-        report = sentinels.hunt(frame, numeric_codes=(-999.0,))
+        report = sentinels.Sentinels.hunt(frame, numbers=(-999.0,))
         golden.check(
             "detectors_sentinels",
             {
-                "pitch": sentinels.pitch(numpy.array([1.0, 2.0, 4.0, 8.0])),
-                "expect": sentinels.expect(numpy.arange(50.0), 25.0, 1.0),
-                "spot": sentinels.spot("a", frame["a"]),
-                "scour": sentinels.scour("c", frame["c"], ("n/a",)),
+                "pitch": sentinels.Suspect.pitch(
+                    numpy.array([1.0, 2.0, 4.0, 8.0])
+                ),
+                "expect": sentinels.Suspect.expect(
+                    numpy.arange(50.0), 25.0, 1.0
+                ),
+                "spot": sentinels.Suspect.spot("a", frame["a"]),
+                "scour": sentinels.Dictionary.scour("c", frame["c"], ("n/a",)),
                 "hunt": report,
                 "to_dict": report.encode(),
-                "coded": sentinels.coded(frame, report),
-                "nullify": sentinels.nullify(frame, report),
-                "placeholders": sentinels.placeholders(frame),
+                "coded": report.coded(frame),
+                "nullify": report.nullify(frame),
+                "placeholders": sentinels.Sentinels.placeholders(frame),
             },
         )
 
@@ -496,20 +524,20 @@ class TestPipeline:
     def test_run(self, golden):
         frame = World.table()
         store = certificates.Store()
-        findings = pipeline.run(frame, target="y", store=store, seed=0)
+        findings = pipeline.Findings.run(frame, target="y", store=store, seed=0)
         golden.check(
             "detectors_pipeline",
             {
                 "adjudication": [
-                    pipeline.adjudication(None, "f5-sentinel"),
-                    pipeline.adjudication(store, "f5-sentinel"),
+                    registry.SPECS["f5-sentinel"].authority(None),
+                    registry.SPECS["f5-sentinel"].authority(store),
                 ],
                 "order": findings.order,
                 "status": findings.status,
                 "skipped": findings.skipped,
                 "log": findings.log,
                 "results": findings.results,
-                "untargeted": pipeline.run(
+                "untargeted": pipeline.Findings.run(
                     frame[["a", "b", "c"]], store=store
                 ).status,
             },

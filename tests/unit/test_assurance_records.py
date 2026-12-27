@@ -16,7 +16,6 @@ from scmle.assurance.detectors import duplicates
 from scmle.assurance.detectors import labels
 from scmle.assurance.detectors import missingness
 from scmle.assurance.framing import baseline
-from scmle.assurance.framing import claim
 from scmle.assurance.framing import feasibility
 from scmle.assurance.framing import questions
 from scmle.assurance.framing import refusal
@@ -44,13 +43,22 @@ def bare(layout):
 
 
 def test_a_flag_gate_writes_rows():
-    gate = coverage_slices.Gate("gating", "certified", 100)
+    gate = coverage_slices.Gate(status="gating", reason="certified", rows=100)
     new = {"status": "gating", "reason": "certified", "rows": 100}
     assert gate.encode() == new
 
 
 def test_duplicates_group_the_exact_counts():
-    found = duplicates.Duplicates(10, 1, 0.1, (0.0, 0.4), 2, 0.01, 3, 1)
+    found = duplicates.Duplicates(
+        rows=10,
+        exact_extra=1,
+        exact_rate=0.1,
+        exact_interval=(0.0, 0.4),
+        near=2,
+        cut=0.01,
+        conflicts=3,
+        groups=1,
+    )
     grouped = {
         "rows": 10,
         "cut": 0.01,
@@ -67,12 +75,38 @@ def test_duplicates_group_the_exact_counts():
 
 
 def test_label_noise_and_missingness_write_single_words():
-    rate = labels.Rate(0.1, (0.0, 0.2), "detector_only", 0.95, "u", "c", 0)
-    noise = labels.Noise((1,), (1, 2), (1,), 0.5, 5, 6, 0.3, rate, (0.5,))
+    rate = labels.Rate(
+        estimate=0.1,
+        interval=(0.0, 0.2),
+        method="detector_only",
+        confidence=0.95,
+        tier="u",
+        caveat="c",
+        audited=0,
+    )
+    noise = labels.Noise(
+        candidates=(1,),
+        margin=(1, 2),
+        suspects=(1,),
+        agreement=0.5,
+        checked=5,
+        received=6,
+        bound=0.3,
+        rate=rate,
+        thresholds=(0.5,),
+    )
     written = noise.encode()
     assert {"candidates", "checked", "received", "bound"} <= set(written)
     assert written["candidates"] == (1,) and written["bound"] == 0.3
-    gaps = missingness.Missingness(5, 6, None, (), True, 0.05, ())
+    gaps = missingness.Missingness(
+        checked=5,
+        received=6,
+        little=None,
+        indicators=(),
+        rejected=True,
+        alpha=0.05,
+        skipped=(),
+    )
     assert gaps.encode() == {
         "checked": 5,
         "received": 6,
@@ -134,9 +168,9 @@ def test_the_baseline_report_nests_its_registration_digest():
 
 
 def test_a_refused_baseline_report_is_written_at_version_two():
-    found = baseline.screen([True] * 20 + [False] * 20, [0, 1] * 20)
+    found = baseline.Selectivity.screen([True] * 20 + [False] * 20, [0, 1] * 20)
     registration = guard().registration
-    document = claim.refused(registration, found.encode())
+    document = registration.refused(found.encode())
     assert document[records.KEY] == 2
     assert document["digests"] == {"registration": registration.digest}
     assert "registration_hash" not in document
@@ -144,12 +178,24 @@ def test_a_refused_baseline_report_is_written_at_version_two():
 
 def test_the_framing_records_write_single_words():
     verdict = feasibility.Verdict(
-        "feasible", "confirmatory", 1.0, (0.5, 2.0), 0.1, 1.5, 10, 20.0, "r"
+        verdict="feasible",
+        scope="confirmatory",
+        deviation=1.0,
+        interval=(0.5, 2.0),
+        rho=0.1,
+        deff=1.5,
+        required=10,
+        effective=20.0,
+        reason="r",
     )
     assert verdict.encode()["interval"] == [0.5, 2.0]
-    question = questions.Question("s", "f", 0.0, 1.0, 0.5, ("a", "b"))
+    question = questions.Question(
+        slot="s", form="f", low=0.0, high=1.0, tipping=0.5, verdicts=("a", "b")
+    )
     assert question.encode()["tipping"] == 0.5
-    calibration = refusal.Calibration(0.2, 0.05, 40, ())
+    calibration = refusal.Calibration(
+        tau=0.2, epsilon=0.05, calibration=40, curve=()
+    )
     assert calibration.encode()["calibration"] == 40
 
 

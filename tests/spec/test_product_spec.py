@@ -417,11 +417,11 @@ def test_l210_l224_module_io_matrix_invariants(run, tmp_path):
         result.directory / "model" / "model_manifest.json"
     ).exists()  # artifact builder
     bundle = scmle.artifacts.bundle.Bundle.load(
-        result.save(tmp_path / "b"), trusted=True
+        result.bundle.save(tmp_path / "b"), trusted=True
     )
     features = frame.drop(columns="y")
     numpy.testing.assert_array_equal(
-        bundle.predict(features), result.predict(features)
+        bundle.predict(features), result.bundle.predict(features)
     )  # parity
     with pytest.raises(errors.SchemaError):
         bundle.predict(
@@ -902,7 +902,7 @@ def test_l443_l466_run_directory_layout(run):
 def test_l470_l474_artifact_format_and_untrusted_artifacts(run, tmp_path):
     """Specified serialization; pickle treated as executable; checksums; refuse untrusted."""
     result = run[1]
-    directory = result.save(tmp_path / "m")
+    directory = result.bundle.save(tmp_path / "m")
     manifest = json.loads((directory / "model_manifest.json").read_text())
     assert (
         manifest["format"] == scmle.artifacts.bundle.BUNDLE_FORMAT
@@ -950,10 +950,10 @@ def test_l480_l496_inference_contract(run, frame, tmp_path):
     mapping = scmle.inference.mapping.Mapper(renames={"alpha": "a"})
     numpy.testing.assert_array_equal(
         result.bundle.predict(renamed, mapping),
-        result.predict(features),
+        result.bundle.predict(features),
     )  # explicit mapping
     with pytest.raises(errors.SchemaError) as caught:
-        result.predict(features.drop(columns="b"))
+        result.bundle.predict(features.drop(columns="b"))
     assert caught.value.details["missing"] == ["b"]  # structured errors
     path = tmp_path / "batch.csv"
     features.to_csv(path, index=False)
@@ -1014,7 +1014,7 @@ def test_core_deliverables_are_observable(frame, tmp_path):
 
     assert tabular.Loader.load
     result = support.make_project(frame, "y", directory=tmp_path).run()
-    assert result.predict(frame.drop(columns="y")).shape[0] == len(frame)
+    assert result.bundle.predict(frame.drop(columns="y")).shape[0] == len(frame)
     assert len({t.model for t in result.trials}) > 3
     assert (tmp_path / "experiments.sqlite").exists()
     plan = support.make_project(frame, "y").plan()
@@ -1040,7 +1040,7 @@ def test_l610_l629_backlog_priorities(run):
     from scmle.serving import server
 
     result = run[1]
-    assert len(result.predict(make_frame().drop(columns="y"))) == len(
+    assert len(result.bundle.predict(make_frame().drop(columns="y"))) == len(
         make_frame()
     )  # project API and inference-ready artifact
     assert issubclass(server.Service, server.Server)  # serving
@@ -1163,11 +1163,15 @@ def test_l751_l761_frozen_api(frame, tmp_path):
     assert result.leaderboard().shape[0] == len(
         result.trials
     )  # result.leaderboard()
-    exported = result.save(tmp_path / "artifacts")
-    assert (exported / "model_manifest.json").exists()  # result.save(...)
+    exported = result.bundle.save(tmp_path / "artifacts")
+    assert (
+        exported / "model_manifest.json"
+    ).exists()  # result.bundle.save(...)
     path = tmp_path / "new.csv"
     frame.drop(columns="y").to_csv(path, index=False)
-    assert len(result.predict(path)) == len(frame)  # result.predict("new.csv")
+    assert len(result.bundle.predict(path)) == len(
+        frame
+    )  # result.bundle.predict("new.csv")
     assert (
         result.evaluation["task"] == "binary_classification"
     )  # alias resolved and recorded
@@ -1304,7 +1308,9 @@ def test_l786_l801_risks_have_mitigations_and_candidates_are_whole_pipelines(
         resampled, "resampler"
     )  # sampling policy part of the candidate
     assert plan.metric and plan.validation  # evaluation configuration
-    bundle = scmle.artifacts.bundle.Manifest("m", "v1", "roc_auc")
+    bundle = scmle.artifacts.bundle.Manifest(
+        model="m", version="v1", metric="roc_auc"
+    )
     assert bundle.python and bundle.sklearn  # runtime requirements
 
 

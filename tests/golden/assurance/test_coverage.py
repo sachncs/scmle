@@ -29,7 +29,7 @@ class Bundle:
         self.quantile = None
 
     @staticmethod
-    def predict_interval(features, coverage, method):
+    def interval(features, coverage, method):
         centre = features["a"].to_numpy()
         half = coverage * (1.0 if method == "residual" else 1.5)
         return pandas.DataFrame(
@@ -37,7 +37,7 @@ class Bundle:
         )
 
     @staticmethod
-    def predict_set(features, level, conditional):
+    def sets(features, level, conditional):
         out = []
         for value in features["a"].to_numpy():
             found = {"x"} if value > 0 else {"y"}
@@ -86,26 +86,27 @@ class TestSlices:
         golden.check(
             "coverage_slices",
             {
-                "flag_missing": coverage_slices.flag(tmp_path / "absent.json"),
-                "flag_empty": coverage_slices.flag(empty),
-                "flag_stale": coverage_slices.flag(store),
-                "gate": coverage_slices.Gate("gating", "r", 30).encode(),
-                "bucket": coverage_slices.bucket(values),
-                "bucket_reference": coverage_slices.bucket(
-                    values.iloc[:10], values
+                "flag_missing": coverage_slices.Gate.read(
+                    tmp_path / "absent.json"
                 ),
-                "bucket_text": coverage_slices.bucket(
-                    pandas.Series(list("aabbc") * 4)
+                "flag_empty": coverage_slices.Gate.read(empty),
+                "flag_stale": coverage_slices.Gate.read(store),
+                "gate": coverage_slices.Gate(
+                    status="gating", reason="r", rows=30
+                ).encode(),
+                "bucket": coverage_slices.Column(values=values).bucket(),
+                "bucket_reference": coverage_slices.Column(
+                    values=values.iloc[:10], reference=values
+                ).bucket(),
+                "bucket_text": coverage_slices.Column(
+                    values=pandas.Series(list("aabbc") * 4)
+                ).bucket(),
+                "summary": coverage_slices.Gate.read().summary(
+                    inside, sizes, labels, 0.9
                 ),
-                "summary": coverage_slices.summary(inside, sizes, labels, 0.9),
-                "summary_gated": coverage_slices.summary(
-                    inside,
-                    sizes,
-                    labels,
-                    0.9,
-                    0.9,
-                    coverage_slices.Gate("gating", "r", 20),
-                ),
+                "summary_gated": coverage_slices.Gate(
+                    status="gating", reason="r", rows=20
+                ).summary(inside, sizes, labels, 0.9, 0.9),
             },
         )
 
@@ -118,46 +119,40 @@ class TestRun:
             "coverage_run",
             {
                 "claim": [
-                    coverage_run.claim(
-                        task="regression",
+                    coverage_run.Intervals().claim(
+                        "regression",
                         levels=(0.8, 0.9),
                         tolerance=0.05,
-                        split_fingerprint="s",
-                        charter_hash=None,
+                        split="s",
+                        charter=None,
                     ),
-                    coverage_run.claim(
-                        task="binary_classification",
+                    coverage_run.Sets().claim(
+                        "binary_classification",
                         levels=(0.9,),
                         tolerance=0.05,
-                        split_fingerprint="s",
-                        charter_hash="h",
-                        slice_columns=("region",),
+                        split="s",
+                        charter="h",
+                        columns=("region",),
                     ),
-                    coverage_run.claim(
-                        task="forecasting",
-                        levels=(0.9,),
-                        tolerance=0.05,
-                        split_fingerprint="s",
-                        charter_hash=None,
-                    ),
+                    coverage_run.Served.find("forecasting"),
                 ],
-                "declare": coverage_run.declare(
+                "declare": coverage_slices.Gate.read().declare(
                     inside, numpy.ones(60), slices, 0.9
                 ),
-                "regressions": coverage_run.regressions(
+                "regressions": coverage_run.Intervals().measure(
                     Bundle("regression"), features, target, (0.8, 0.9), slices
                 ),
-                "classwise": coverage_run.classwise(
+                "classwise": coverage_run.Sets().measure(
                     Bundle("classification"),
                     features,
                     labels,
                     (0.8, 0.9),
                     slices,
                 ),
-                "report": coverage_run.report(
+                "report": coverage_run.Served.report(
                     Bundle("regression"), features, target, (0.9,), CLAIM
                 ),
-                "report_none": coverage_run.report(
+                "report_none": coverage_run.Served.report(
                     Bundle(None), features, target, (0.9,)
                 ),
             },
@@ -167,50 +162,49 @@ class TestRun:
 class TestConfirm:
     def test_confirmation(self, golden):
         features, target, labels = World.rows()[:3]
-        choice = coverage_confirm.principal("regression")
-        sets = coverage_confirm.principal("binary_classification")
-        docket = coverage_confirm.rig(Bundle("regression"), "regression", CLAIM)
+        choice = coverage_confirm.Choice.principal("regression")
+        sets = coverage_confirm.Choice.principal("binary_classification")
+        docket = coverage_confirm.Confirmation.rig(
+            Bundle("regression"), "regression", CLAIM
+        )
         golden.check(
             "coverage_confirm",
             {
                 "principal": [
-                    choice,
-                    sets,
-                    coverage_confirm.principal("forecasting"),
+                    choice.encode(),
+                    sets.encode(),
+                    coverage_confirm.Choice.principal("forecasting"),
                 ],
-                "prefreeze": coverage_confirm.prefreeze(CLAIM, choice),
-                "registration": coverage_confirm.registration(CLAIM, choice),
+                "prefreeze": choice.prefreeze(CLAIM),
+                "registration": choice.registration(CLAIM),
                 "shortfall": [
-                    coverage_confirm.shortfall(50, 60, 0.85),
-                    coverage_confirm.shortfall(59, 60, 0.85),
+                    coverage_confirm.Choice.shortfall(50, 60, 0.85),
+                    coverage_confirm.Choice.shortfall(59, 60, 0.85),
                 ],
                 "decide": [
-                    coverage_confirm.decide(50, 60, choice),
-                    coverage_confirm.decide(60, 60, choice),
-                    coverage_confirm.decide(0, 0, choice),
+                    choice.decide(50, 60),
+                    choice.decide(60, 60),
+                    choice.decide(0, 0),
                 ],
                 "capped": [
-                    coverage_confirm.capped(t, s)
+                    coverage_confirm.Confirmation.cap(t, s)
                     for t in ("regression", "binary_classification")
                     for s in ("confirmed", "not_confirmed")
                 ],
-                "held": coverage_confirm.held(
-                    Bundle("regression"), features, target, choice
-                ),
-                "held_sets": coverage_confirm.held(
-                    Bundle("classification"), features, labels, sets
+                "held": choice.held(Bundle("regression"), features, target),
+                "held_sets": sets.held(
+                    Bundle("classification"), features, labels
                 ),
                 "assess": golden.outcome(
-                    coverage_confirm.assess,
-                    Bundle("regression"),
+                    coverage_confirm.Confirmation(
+                        bundle=Bundle("regression"), choice=choice, digest=CLAIM
+                    ).assess,
                     features,
                     target,
-                    CLAIM,
-                    choice,
                 ),
-                "abstain": coverage_confirm.abstain("no rows"),
+                "abstain": coverage_confirm.Confirmation.abstain("no rows"),
                 "rig": None if docket is None else docket.registered,
-                "rig_none": coverage_confirm.rig(
+                "rig_none": coverage_confirm.Confirmation.rig(
                     Bundle(None), "regression", CLAIM
                 ),
             },

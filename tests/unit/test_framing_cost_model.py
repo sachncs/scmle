@@ -10,7 +10,16 @@ HUMAN = (costs.Basis.HUMAN,) * 4
 
 
 def model(c00=0.0, c01=5.0, c10=1.0, c11=0.0, lo=0.05, hi=0.5):
-    return costs.Tariff(c00, c01, c10, c11, lo, hi, HUMAN, costs.Basis.HUMAN)
+    return costs.Tariff(
+        c_00=c00,
+        c_01=c01,
+        c_10=c10,
+        c_11=c11,
+        low=lo,
+        high=hi,
+        sources=HUMAN,
+        basis=costs.Basis.HUMAN,
+    )
 
 
 def reference_nb(y, a, t):
@@ -32,21 +41,21 @@ def test_identity_over_random_cost_matrices():
         c00, c11 = rng.normal(size=2)
         c_fp, c_fn = rng.uniform(0.1, 5.0, size=2)
         m = costs.Tariff(
-            c00,
-            c11 + c_fn,
-            c00 + c_fp,
-            c11,
-            0.001,
-            0.999,
-            HUMAN,
-            costs.Basis.HUMAN,
+            c_00=c00,
+            c_01=c11 + c_fn,
+            c_10=c00 + c_fp,
+            c_11=c11,
+            low=0.001,
+            high=0.999,
+            sources=HUMAN,
+            basis=costs.Basis.HUMAN,
         )
         y = (rng.random(40) < rng.uniform(0.05, 0.95)).astype(float)
         a = (rng.random(40) < 0.5).astype(float)
-        direct = costs.price(y, a, m)
+        direct = costs.Outcomes(y).price(a, m)
         prevalence = float(numpy.mean(y))
         never_acts = m.c_00 * (1.0 - prevalence) + m.c_01 * prevalence
-        via = never_acts - m.miss * costs.net_benefit(y, a, m.threshold)
+        via = never_acts - m.miss * costs.Outcomes(y).benefit(a, m.threshold)
         worst = max(worst, abs(direct - via))
     assert worst <= 1e-9
 
@@ -54,15 +63,15 @@ def test_identity_over_random_cost_matrices():
 def test_net_benefit_fixed_inputs_match_reference_and_hand_value():
     y = [1, 1, 0, 0, 1]
     a = [1, 0, 1, 0, 1]
-    assert costs.net_benefit(y, a, 0.25) == pytest.approx(1 / 3)
+    assert costs.Outcomes(y).benefit(a, 0.25) == pytest.approx(1 / 3)
     for t in (0.05, 0.1, 0.25, 0.5, 0.9):
-        assert costs.net_benefit(y, a, t) == pytest.approx(
+        assert costs.Outcomes(y).benefit(a, t) == pytest.approx(
             reference_nb(y, a, t), abs=1e-9
         )
-        assert costs.net_benefit_all(y, t) == pytest.approx(
+        assert costs.Outcomes(y).everyone(t) == pytest.approx(
             reference_nb(y, [1] * 5, t), abs=1e-9
         )
-    assert costs.net_benefit_none() == 0.0
+    assert costs.Outcomes.nobody() == 0.0
 
 
 def test_decision_curve_rethresholds_and_matches_reference():
@@ -70,11 +79,11 @@ def test_decision_curve_rethresholds_and_matches_reference():
     y = (rng.random(200) < 0.3).astype(int)
     scores = rng.random(200)
     grid = [0.1, 0.2, 0.4]
-    curve = costs.trace(y, scores, grid)
+    curve = costs.Outcomes(y).trace(scores, grid)
     for t, got in zip(grid, curve["model"], strict=True):
         rule = [int(s >= t) for s in scores]
         assert got == pytest.approx(reference_nb(list(y), rule, t), abs=1e-9)
-    assert len(costs.benefits(y, scores > 0.5, grid)["all"]) == 3
+    assert len(costs.Outcomes(y).benefits(scores > 0.5, grid)["all"]) == 3
 
 
 def test_dominated_action_is_refused():
@@ -97,14 +106,14 @@ def test_round_trip_and_unverified_entries():
     assert costs.Tariff.decode(m.encode()) == m
     assert m.unreviewed == ()
     data = costs.Tariff(
-        0,
-        5,
-        1,
-        0,
-        0.05,
-        0.5,
-        (costs.Basis.DATA, *HUMAN[1:]),
-        costs.Basis.TEMPLATE,
+        c_00=0,
+        c_01=5,
+        c_10=1,
+        c_11=0,
+        low=0.05,
+        high=0.5,
+        sources=(costs.Basis.DATA, *HUMAN[1:]),
+        basis=costs.Basis.TEMPLATE,
     )
     assert data.unreviewed == ("c_00",)
     assert data.digest != m.digest
@@ -115,16 +124,16 @@ def test_round_trip_and_unverified_entries():
 @pytest.mark.parametrize("bad", [[0, 2], [], [[0, 1]]])
 def test_vectors_are_validated(bad):
     with pytest.raises(ValueError):
-        costs.net_benefit(bad, bad, 0.2)
+        costs.Outcomes(bad).benefit(bad, 0.2)
     with pytest.raises(ValueError):
-        costs.net_benefit([0, 1], [0, 1, 1], 0.2)
+        costs.Outcomes([0, 1]).benefit([0, 1, 1], 0.2)
     with pytest.raises(ValueError):
-        costs.odds(1.0)
-    assert math.isclose(costs.odds(0.5), 1.0)
+        costs.Outcomes.odds(1.0)
+    assert math.isclose(costs.Outcomes.odds(0.5), 1.0)
 
 
 def test_charter_cost_model_round_trip_and_old_charters_keep_their_hash():
-    record = contracts.template()
+    record = contracts.Charter.template()
     record["question"] = "q"
     record["estimand"].update(
         population="p",

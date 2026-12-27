@@ -45,17 +45,22 @@ class Reporting(relabelling.Relabelling):
         split = partition.split
         charter_hash = None
         if board.services.spec.charter:
-            charter_hash = sealing.read(str(board.services.spec.charter)).digest
-        claim = coverage_run.claim(
-            task=partition.task.value,
+            charter_hash = (
+                sealing.File(path=str(board.services.spec.charter))
+                .read()
+                .digest
+            )
+        served = coverage_run.Served.find(partition.task.value)
+        if served is None:
+            return None
+        claim = served.claim(
+            partition.task.value,
             levels=scoring.COVERAGE_LEVELS,
             tolerance=coverage.DEFAULT_TOLERANCE,
-            split_fingerprint=split.manifest.fingerprint,
-            charter_hash=charter_hash,
-            slice_columns=scoring.slicers(board),
+            split=split.manifest.fingerprint,
+            charter=charter_hash,
+            columns=scoring.slicers(board),
         )
-        if claim is None:
-            return None
         sha = signing.Signer.digest(claim)
         board.journal.write(coverage_run.CLAIM_FILE, claim)
         custody = board.find(exploration.Custody)

@@ -435,7 +435,7 @@ def bind(
         lineage.Node(
             identifier="evaluation",
             kind=lineage.Kind.EVALUATION,
-            digest=bundle.shasum(run_directory / "evaluation.json"),
+            digest=bundle.Manifest.checksum(run_directory / "evaluation.json"),
             attributes={"artifact": "evaluation.json"},
         )
     )
@@ -684,7 +684,7 @@ def estimate(
             the `reject` policy.
 
     Invalid estimator inputs raise `ValueError` from
-    `parameter_estimation.infer`.
+    `parameter_estimation.Estimator.infer`.
     """
     if orchestrator.spec.data.modality != "tabular":
         raise errors.ConfigError(
@@ -704,7 +704,7 @@ def estimate(
         if policy.cluster is None
         else frame.loc[:, policy.cluster].tolist()
     )
-    estimation = parameter_estimation.infer(
+    estimation = parameter_estimation.Estimator.infer(
         features.to_numpy(),
         outcome.to_numpy(),
         estimand,

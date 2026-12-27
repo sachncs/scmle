@@ -96,13 +96,17 @@ def test_a_missing_temporary_report_is_an_internal_error():
 
 def test_a_malformed_interaction_term_is_a_kind_error():
     with pytest.raises(errors.KindError, match="invalid shape"):
-        interaction.rank({"mean_absolute_interaction": "x", "features": []})
+        interaction.Pairwise.rank(
+            {"mean_absolute_interaction": "x", "features": []}
+        )
 
 
 def test_misaligned_reference_folds_are_an_input_error():
     inputs = {"fold_assignments": numpy.zeros(2)}
     with pytest.raises(errors.InputError, match="fold assignments"):
-        references.crossfit(inputs, numpy.zeros(3), None, None, None)
+        references.Reference(
+            values=numpy.zeros(3), coefficients=None, policy=None
+        ).crossfit(inputs)
 
 
 class Result:
@@ -129,7 +133,7 @@ def test_an_invalid_optimizer_result_is_an_input_error(field, value, message):
     result = Result()
     setattr(result, field, value)
     with pytest.raises(errors.InputError, match=message):
-        reml.vet(result, ((-1.0, 1.0), (-1.0, 1.0)))
+        reml.Search.vet(result, ((-1.0, 1.0), (-1.0, 1.0)))
 
 
 def test_a_failing_fault_handler_is_a_reliability_error(tmp_path):

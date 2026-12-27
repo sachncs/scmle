@@ -33,20 +33,27 @@ def world(rows=120, seed=0):
     return design, t, y
 
 
+def training(design, t, y, folds=1, clip=0.01):
+    return crossfitting.Training(
+        design=design, treatment=t, values=y, policy=policy(folds, clip)
+    )
+
+
 def test_an_interleave_assigns_rows_modulo_the_fold_count():
-    assert crossfitting.interleave(5, 2).tolist() == [0, 1, 0, 1, 0]
-    assert crossfitting.interleave(3, 3).tolist() == [0, 1, 2]
+    assert crossfitting.Training.interleave(5, 2).tolist() == [0, 1, 0, 1, 0]
+    assert crossfitting.Training.interleave(3, 3).tolist() == [0, 1, 2]
     with pytest.raises(errors.InputError, match="at least two folds"):
-        crossfitting.interleave(5, 1)
+        crossfitting.Training.interleave(5, 1)
     with pytest.raises(errors.InputError, match="must not exceed rows"):
-        crossfitting.interleave(3, 4)
+        crossfitting.Training.interleave(3, 4)
 
 
 def test_a_support_check_counts_each_fold():
     treatment = numpy.array([1, 0, 1, 0, 1, 0, 1, 0.0])
-    folds = crossfitting.interleave(8, 2)
+    folds = crossfitting.Training.interleave(8, 2)
     shifted = numpy.array([0, 0, 1, 1, 0, 0, 1, 1])
-    support = crossfitting.overlap(treatment, shifted, 2)
+    rows = numpy.ones((8, 1))
+    support = training(rows, treatment, treatment).overlap(shifted, 2)
     assert support[0] == {
         "fold": 0,
         "training_treated_rows": 2,
@@ -57,23 +64,25 @@ def test_a_support_check_counts_each_fold():
     with pytest.raises(
         errors.InputError, match="both treatment arms in every validation fold"
     ):
-        crossfitting.overlap(treatment, folds, 2)
+        training(rows, treatment, treatment).overlap(folds, 2)
     thin = numpy.array([1, 0, 1, 0, 0, 0.0])
     with pytest.raises(
         errors.InputError,
         match="at least two rows per treatment arm in every training",
     ):
-        crossfitting.overlap(thin, crossfitting.interleave(6, 3), 3)
+        training(rows[:6], thin, thin).overlap(
+            crossfitting.Training.interleave(6, 3), 3
+        )
 
 
 def test_the_caveats_add_the_same_row_scoring_note_without_cross_fitting():
-    crossfit = crossfitting.caveats(crossfit=True)
+    crossfit = crossfitting.Nuisance.caveats(crossfit=True)
     assert len(crossfit) == 4
     assert (
         crossfit[0]
         == "propensity and outcome nuisance uncertainty is not propagated"
     )
-    assert crossfitting.caveats(crossfit=False) == [
+    assert crossfitting.Nuisance.caveats(crossfit=False) == [
         *crossfit,
         "nuisance models are fitted on the same rows used for scoring",
     ]
@@ -81,10 +90,12 @@ def test_the_caveats_add_the_same_row_scoring_note_without_cross_fitting():
 
 def test_propensities_are_the_clipped_logistic_scores():
     design, t, ignored = world()
-    clipped, raw, diagnostics = crossfitting.propensities(
-        design, t, design[:5], policy(clip=0.45)
+    clipped, raw, diagnostics = training(design, t, t, clip=0.45).propensities(
+        design[:5]
     )
-    coefficients, ignored, expected = linear.logit(design, t, 100, 1e-8)
+    coefficients, ignored, expected = linear.Logistic.solve(
+        design, t, 100, 1e-8
+    )
     numpy.testing.assert_allclose(raw, special.expit(design[:5] @ coefficients))
     numpy.testing.assert_allclose(clipped, numpy.clip(raw, 0.45, 0.55))
     assert diagnostics == expected
@@ -95,19 +106,17 @@ def test_a_nuisance_fit_needs_two_rows_per_arm():
     with pytest.raises(
         errors.InputError, match="each training fold needs at least two rows"
     ):
-        crossfitting.train(
-            design, numpy.array([1, 0, 0, 0, 0, 0.0]), y, design, policy()
-        )
+        training(design, numpy.array([1, 0, 0, 0, 0, 0.0]), y).train(design)
 
 
 def test_a_nuisance_fit_predicts_both_outcomes_and_reports_ranks():
     design, t, y = world()
-    propensity, raw, control, treated, diagnostics = crossfitting.train(
-        design, t, y, design, policy()
-    )
-    expected_control, expected_treated = weighting.outcomes(
-        design, y, (t == 1, t == 0), design, "x"
-    )
+    propensity, raw, control, treated, diagnostics = training(
+        design, t, y
+    ).train(design)
+    expected_control, expected_treated = weighting.Arms(
+        design=design, values=y, treated=t == 1, control=t == 0
+    ).predict(design, "x")
     numpy.testing.assert_allclose(control, expected_control)
     numpy.testing.assert_allclose(treated, expected_treated)
     assert diagnostics["treated_rank"] == 2
@@ -117,13 +126,13 @@ def test_a_nuisance_fit_predicts_both_outcomes_and_reports_ranks():
 
 def test_a_single_fit_nuisance_records_disabled_cross_fitting():
     design, t, y = world()
-    fitted = crossfitting.nuisance(design, t, y, policy())
+    fitted = crossfitting.Nuisance.fit(training(design, t, y))
     assert fitted.folds.tolist() == [0] * 120
     assert fitted.crossfitting == {
         "status": "disabled",
         "fold_count": 1,
         "assignment_method": "not_applicable",
-        "limitations": crossfitting.caveats(crossfit=False),
+        "limitations": crossfitting.Nuisance.caveats(crossfit=False),
     }
     records = fitted.records()
     assert records["outcome_models"] == {
@@ -138,7 +147,7 @@ def test_a_single_fit_nuisance_records_disabled_cross_fitting():
 
 def test_a_cross_fitted_nuisance_scores_each_row_from_its_held_out_fold():
     design, t, y = world()
-    fitted = crossfitting.nuisance(design, t, y, policy(folds=3))
+    fitted = crossfitting.Nuisance.fit(training(design, t, y, folds=3))
     assert fitted.crossfitting["status"] == "enabled"
     assert fitted.crossfitting["assignment_method"] == "row_index_modulo"
     assert fitted.crossfitting["training_rows_by_fold"] == {
@@ -152,13 +161,9 @@ def test_a_cross_fitted_nuisance_scores_each_row_from_its_held_out_fold():
         "2": 40,
     }
     validation = fitted.folds == 1
-    expected = crossfitting.train(
-        design[~validation],
-        t[~validation],
-        y[~validation],
-        design[validation],
-        policy(folds=3),
-    )
+    expected = training(
+        design[~validation], t[~validation], y[~validation], folds=3
+    ).train(design[validation])
     numpy.testing.assert_allclose(fitted.propensity[validation], expected[0])
     numpy.testing.assert_allclose(fitted.treated[validation], expected[3])
     records = fitted.records()

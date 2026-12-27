@@ -12,7 +12,11 @@ from scmle.decision.constraints import rates
 
 def constraint(criterion="demographic_parity", gap=0.1):
     return decision.Constraint(
-        "g", criterion, gap, "group_thresholds", "counsel"
+        attribute="g",
+        criterion=criterion,
+        gap=gap,
+        mechanism="group_thresholds",
+        attestation="counsel",
     )
 
 
@@ -81,7 +85,7 @@ def test_an_equalization_keeps_the_common_cut_when_it_already_meets_the_bound():
     assert found.cuts == {"a": 0.5, "b": 0.5}
     assert found.target is None
     assert found.constrained is False
-    assert found.benefit == costs.net_benefit(y, common, 0.5)
+    assert found.benefit == costs.Outcomes(y).benefit(common, 0.5)
     assert found.gap == cuts.contrast(y, common, g, "demographic_parity")
 
 
@@ -92,7 +96,7 @@ def test_an_equalization_sweeps_when_the_common_cut_is_unfair():
     assert found.gap <= 0.025
     assert found.cuts["b"] < found.cuts["a"]
     acts = found.act(s, g)
-    assert found.benefit == pytest.approx(costs.net_benefit(y, acts, 0.4))
+    assert found.benefit == pytest.approx(costs.Outcomes(y).benefit(acts, 0.4))
     assert 0.01 <= found.target <= 0.99
     best = cuts.sweep((s, y, g), ["a", "b"], "demographic_parity", 0.4, 0.025)
     assert best == found
@@ -155,8 +159,8 @@ def test_a_toll_prices_the_constraint_in_net_benefit():
     free = numpy.array([1, 0, 1, 1, 1, 0] * 20, dtype=float)
     bound = numpy.array([1, 0, 0, 0, 1, 0] * 20, dtype=float)
     out = cuts.toll(y, free, bound, 0.5, replicates=200, seed=1)
-    expected = costs.net_benefit(y, free, 0.5) - costs.net_benefit(
-        y, bound, 0.5
+    expected = costs.Outcomes(y).benefit(free, 0.5) - costs.Outcomes(y).benefit(
+        bound, 0.5
     )
     assert out["price"] == pytest.approx(expected)
     assert out["lower"] <= out["price"] <= out["upper"]

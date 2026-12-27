@@ -103,7 +103,7 @@ def test_binomial_p_values_match_scipy_exact_tests():
         }
         for name, value in found.items():
             assert abs(value - float(less)) <= AGREEMENT, name
-        floor = coverage_confirm.shortfall(covered, rows, rate)
+        floor = coverage_confirm.Choice.shortfall(covered, rows, rate)
         assert abs(floor - float(greater)) <= AGREEMENT
         assert abs(design.mismatch(covered, rows, rate) - two) <= AGREEMENT
 
@@ -117,7 +117,7 @@ def test_exact_binomial_tests_never_exceed_their_level_at_the_boundary():
             covered=c, rows=rows
         ).deficit(nominal=rate),
         "escalation": lambda c: escalation.binomial(c, rows, rate),
-        "floor": lambda c: coverage_confirm.shortfall(c, rows, rate),
+        "floor": lambda c: coverage_confirm.Choice.shortfall(c, rows, rate),
         "srm": lambda c: design.mismatch(c, rows, rate),
     }
     for name, test in tests.items():
@@ -129,12 +129,13 @@ def test_exact_binomial_tests_never_exceed_their_level_at_the_boundary():
 
 def test_the_coverage_claim_is_confirmed_at_most_alpha_of_the_time_at_the_floor():
     rng = numpy.random.default_rng(4)
-    choice = {"level": 0.9, "tolerance": 0.02}
+    choice = coverage_confirm.Choice(
+        method="residual", level=0.9, tolerance=0.02
+    )
     rows = 500
     counts = rng.binomial(rows, 0.88, RUNS)
     confirmed = sum(
-        coverage_confirm.decide(int(c), rows, choice)["status"]
-        == coverage_confirm.CONFIRMED
+        choice.decide(int(c), rows)["status"] == coverage_confirm.CONFIRMED
         for c in counts
     )
     support_statistics.assert_rate_at_most(
@@ -236,7 +237,7 @@ def test_the_cluster_robust_t_test_is_a_t_test_on_cluster_means_when_equal():
     labels = numpy.repeat(numpy.arange(clusters), size)
     for shift_size in (0.0, 0.1, 0.4):
         values = rng.normal(size=clusters * size) + shift_size
-        found = baseline.ttest(values, labels)
+        found = baseline.Clustered.ttest(values, labels)
         means = values.reshape(clusters, size).mean(axis=1)
         expected = stats.ttest_1samp(means, 0.0, alternative="greater")
         assert abs(found.p_value - float(expected.pvalue)) <= AGREEMENT
@@ -252,7 +253,9 @@ def test_the_cluster_robust_test_has_the_nominal_size_with_equal_clusters():
         for ignored in range(runs):
             effect = numpy.repeat(rng.normal(size=clusters), 5)
             values = effect + rng.normal(size=clusters * 5)
-            rejected += baseline.ttest(values, labels).p_value <= ALPHA
+            rejected += (
+                baseline.Clustered.ttest(values, labels).p_value <= ALPHA
+            )
         support_statistics.assert_rate_at_most(
             rejected / runs, ALPHA, runs, f"cluster test, G={clusters}"
         )

@@ -12,8 +12,8 @@ from scipy import stats
 import support_statistics
 
 from scmle.assurance.charter import feasibility
-from scmle.assurance.detectors import certificates
 from scmle.assurance.detectors import duplicates
+from scmle.assurance.detectors import intervals
 from scmle.assurance.framing import refusal
 from scmle.decision import constraints
 from scmle.evaluation import coverage
@@ -36,7 +36,9 @@ def test_wilson_endpoints_match_scipy(successes, trials):
     expected = reference(successes, trials, "wilson")
     z = float(stats.norm.ppf(0.975))
     found = {
-        "certificates": certificates.bound(successes, trials),
+        "certificates": intervals.Proportion(
+            successes=successes, trials=trials
+        ).wilson(),
         "constraints": constraints.wilson(successes, trials, z),
     }
     for name, (low, high) in found.items():
@@ -47,7 +49,7 @@ def test_wilson_endpoints_match_scipy(successes, trials):
 @pytest.mark.parametrize(("successes", "trials"), CASES)
 def test_wilson_half_width_matches_scipy(successes, trials):
     low, high = reference(successes, trials, "wilson")
-    half = feasibility.halfwidth(successes / trials, trials)
+    half = feasibility.Feasibility.halfwidth(successes / trials, trials)
     assert half == pytest.approx((high - low) / 2.0, abs=TOLERANCE)
 
 
@@ -58,7 +60,7 @@ def test_clopper_pearson_endpoints_match_scipy(successes, trials):
         "coverage": coverage.Binomial(covered=successes, rows=trials).interval(
             level=LEVEL
         ),
-        "duplicates": duplicates.clopper_pearson(successes, trials, LEVEL),
+        "duplicates": duplicates.Detector.bracket(successes, trials, LEVEL),
     }
     for name, (low, high) in found.items():
         assert low == pytest.approx(expected[0], abs=TOLERANCE), name
@@ -71,7 +73,7 @@ def test_one_sided_upper_bound_is_the_two_sided_bound_at_double_tail(
 ):
     # An upper bound at level 0.95 is the upper end of the 0.90 two-sided one.
     expected = stats.binomtest(errors, trials).proportion_ci(0.90).high
-    found = refusal.ceiling(errors, trials, 0.95)
+    found = refusal.Calibration.ceiling(errors, trials, 0.95)
     assert found == pytest.approx(float(expected), abs=TOLERANCE)
 
 
@@ -105,7 +107,7 @@ def test_wilson_exact_coverage_stays_near_nominal(trials):
     # oscillates around nominal. The stated tolerance is 0.03 for n >= 100
     # and p in [0.1, 0.9].
     def interval(count, size):
-        return certificates.bound(count, size)
+        return intervals.Proportion(successes=count, trials=size).wilson()
 
     for proportion in numpy.linspace(0.1, 0.9, 33):
         found = exact_coverage(interval, trials, float(proportion))
@@ -128,7 +130,9 @@ def simulated_coverage(interval, trials, proportion, seed):
 @pytest.mark.parametrize(("trials", "proportion"), [(200, 0.5), (1000, 0.3)])
 def test_wilson_coverage_is_near_nominal_in_simulation(trials, proportion):
     for name, interval in {
-        "certificates": certificates.bound,
+        "certificates": lambda k, n: intervals.Proportion(
+            successes=k, trials=n
+        ).wilson(),
         "constraints": lambda k, n: constraints.wilson(
             k, n, float(stats.norm.ppf(0.975))
         ),
@@ -149,7 +153,7 @@ def test_clopper_pearson_coverage_is_at_least_nominal_in_simulation(
         "coverage": lambda k, n: coverage.Binomial(covered=k, rows=n).interval(
             level=LEVEL
         ),
-        "duplicates": lambda k, n: duplicates.clopper_pearson(k, n, LEVEL),
+        "duplicates": lambda k, n: duplicates.Detector.bracket(k, n, LEVEL),
     }.items():
         observed = simulated_coverage(interval, trials, proportion, seed=12)
         support_statistics.assert_rate_at_least(
@@ -160,7 +164,7 @@ def test_clopper_pearson_coverage_is_at_least_nominal_in_simulation(
 @pytest.mark.parametrize(("trials", "proportion"), [(25, 0.1), (200, 0.15)])
 def test_one_sided_upper_bound_covers_at_least_nominal(trials, proportion):
     def interval(count, size):
-        return 0.0, refusal.ceiling(count, size, LEVEL)
+        return 0.0, refusal.Calibration.ceiling(count, size, LEVEL)
 
     observed = simulated_coverage(interval, trials, proportion, seed=13)
     support_statistics.assert_rate_at_least(

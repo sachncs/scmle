@@ -34,7 +34,7 @@ from scipy import optimize
 from scipy import stats
 
 from scmle.assurance.charter import contracts
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.framing import costs
 import scmle.certificates
 from scmle.contracts import errors
@@ -115,10 +115,10 @@ def pair(
         ValueError: If the shapes differ, or a probability is not finite or
             lies outside [0, 1]. Labels that are not a non-empty
             one-dimensional array of 0 and 1 are rejected by
-            `costs.dichotomous` with a `ValueError`.
+            `costs.Outcomes.dichotomous` with a `ValueError`.
     """
     risk = numpy.asarray(p, dtype=float)
-    labels = costs.dichotomous(y, "y")
+    labels = costs.Outcomes.dichotomous(y, "y")
     if risk.shape != labels.shape:
         raise errors.InputError("p and y must have the same length")
     if not numpy.isfinite(risk).all() or (risk < 0).any() or (risk > 1).any():
@@ -457,8 +457,8 @@ def span(
     grid = numpy.linspace(model.low, model.high, points)
     good = numpy.array(
         [
-            costs.net_benefit(y, acts, t)
-            > max(costs.net_benefit_all(y, t), 0.0)
+            costs.Outcomes(y).benefit(acts, t)
+            > max(costs.Outcomes(y).everyone(t), 0.0)
             for t in grid
         ]
     )
@@ -516,7 +516,7 @@ def operate(
             cut = pricing.argmax(risk, labels.astype(bool))[0]
             rule = Threshold(cut, "grid")
     acts = rule.act(risk)
-    warrant = scmle.certificates.examine(STORE, fingerprint())
+    warrant = scmle.certificates.Shelf(name=STORE).examine(fingerprint())
     tier = (
         "attested"
         if rule.path != "grid" and not model.unreviewed and warrant.gating
@@ -527,7 +527,7 @@ def operate(
         tier=tier,
         check=first,
         recheck=recheck,
-        cost=costs.price(labels, acts, model),
+        cost=costs.Outcomes(labels).price(acts, model),
         interval=bound(labels, acts, model, clusters, replicates, seed),
         stable=span(risk, labels, rule, model),
         warrant=warrant,
@@ -544,10 +544,17 @@ def fingerprint() -> dict[str, str]:
         Gate key (`GATES`) to the code hash of its package functions.
     """
     return {
-        "A1": certificates.fingerprint(
-            operate, hosmer, calibrator, crossfit, Threshold, breakeven
-        ),
-        "A1c": certificates.fingerprint(hosmer),
+        "A1": hashing.Code(
+            objects=(
+                operate,
+                hosmer,
+                calibrator,
+                crossfit,
+                Threshold,
+                breakeven,
+            )
+        ).digest(),
+        "A1c": hashing.Code(objects=(hosmer,)).digest(),
     }
 
 

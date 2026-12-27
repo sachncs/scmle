@@ -261,35 +261,29 @@ class TestCertificates:
 
         def examine(gates, name="g.json"):
             return golden.attempt(
-                scmle.certificates.examine, name, gates, tmp_path
+                scmle.certificates.Shelf(name=name, directory=tmp_path).examine,
+                gates,
             )
 
-        warrant = scmle.certificates.descriptive("because")
+        def shelf(name, directory=tmp_path):
+            return scmle.certificates.Shelf(name=name, directory=directory)
+
+        warrant = scmle.certificates.Warrant.descriptive("because")
         golden.check(
             {
                 "descriptive": warrant,
                 "descriptive_gating": warrant.gating,
-                "locate": scmle.certificates.locate("x.json", tmp_path),
-                "locate_shipped": scmle.certificates.locate("x.json", None)
+                "locate": shelf("x.json").path,
+                "locate_shipped": shelf("x.json", None).path
                 == scmle.certificates.DIRECTORY / "x.json",
-                "read": scmle.certificates.read(tmp_path / "g.json"),
-                "read_bad": golden.attempt(
-                    scmle.certificates.read, tmp_path / "bad.json"
-                ),
-                "read_list": golden.attempt(
-                    scmle.certificates.read, tmp_path / "list.json"
-                ),
-                "inputs": scmle.certificates.inputs("g.json", tmp_path),
-                "inputs_missing": scmle.certificates.inputs(
-                    "no.json", tmp_path
-                ),
-                "inputs_none": scmle.certificates.inputs(
-                    "noinputs.json", tmp_path
-                ),
+                "read": shelf("g.json").read(),
+                "read_bad": golden.attempt(shelf("bad.json").read),
+                "read_list": golden.attempt(shelf("list.json").read),
+                "inputs": shelf("g.json").inputs(),
+                "inputs_missing": shelf("no.json").inputs(),
+                "inputs_none": shelf("noinputs.json").inputs(),
                 "ok": examine({"ok": "h1"}),
-                "ok_gating": scmle.certificates.examine(
-                    "g.json", {"ok": "h1"}, tmp_path
-                ).gating,
+                "ok_gating": shelf("g.json").examine({"ok": "h1"}).gating,
                 "failed": examine({"ok": "h1", "failed": "h2"}),
                 "nohash": examine({"nohash": "h"}),
                 "stale": examine({"stale": "new"}),
@@ -320,13 +314,15 @@ class TestCertificates:
                 for defect in defects
             ]
             items.append(
-                certificates.certify(
+                certificates.Certification.certify(
                     detector,
                     digest,
                     CORPUS,
                     [0],
                     results,
-                    certificates.Standard(0.9, 0.05, 0.95),
+                    certificates.Standard(
+                        recall=0.9, alarms=0.05, confidence=0.95
+                    ),
                 )
             )
         certificates.Store(items).save(tmp_path / "d.json")
@@ -334,7 +330,8 @@ class TestCertificates:
 
         def review(detectors, name="d.json"):
             return golden.attempt(
-                scmle.certificates.review, name, detectors, tmp_path
+                scmle.certificates.Shelf(name=name, directory=tmp_path).review,
+                detectors,
             )
 
         golden.check(

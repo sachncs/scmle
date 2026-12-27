@@ -108,7 +108,7 @@ Charter format 11 adds the optional `coverage_on_confirmation` field (stored
 as `confirmatory` since Stage B) of the `uncertainty` block (an extension
 surface, `scmle.assurance.charter.uncertainty.Uncertainty`; a format 10 charter
 keeps its hash and signature, both pinned). `scmle.assurance.coverage_confirm`,
-`coverage.Coverage.undercovered`, `coverage_slices.flag` and `FlagGate` are additions (extension
+`coverage.Coverage.undercovered`, `coverage_slices.Gate.read` and `Gate` are additions (extension
 surfaces); the per-slice records of `coverage_report.json` gained `flag`,
 `flag_p_value` and `flag_certified`, and the slice summary `flagged`,
 `flag_margin` and `flag_gate`. `claims verify` gained the step "coverage claim
@@ -246,7 +246,7 @@ Phase 6 lane `models` renamed these pinned names, with no alias:
 |---|---|
 | `parameter_estimation.BayesianPrior` | `parameter_estimation.Prior` |
 | `parameter_estimation.ParameterEstimate` | `parameter_estimation.Estimate` |
-| `parameter_estimation.estimate_parameters` | `parameter_estimation.infer` |
+| `parameter_estimation.estimate_parameters` | `parameter_estimation.Estimator.infer` |
 | `longitudinal.PeriodATE` | `longitudinal.Period` |
 | `sequential.PeriodDiagnostics` | `sequential.Diagnostics` |
 | `sequential.RegimeEstimate` | `sequential.Estimate` |

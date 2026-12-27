@@ -40,9 +40,9 @@ def test_the_random_slope_reference_names_its_method():
     design, y, labels = grouped()
     covariance = numpy.array([[0.6, 0.1], [0.1, 0.2]])
 
-    found = audit.reference_hierarchical_random_slope(
-        design, y, labels, 0, 0.25, covariance, numpy.zeros(2), policy(0)
-    )
+    found = audit.Audit(
+        design=design, values=y, clusters=labels, policy=policy(0)
+    ).slope(0, 0.25, covariance, numpy.zeros(2))
 
     assert found["method"] == (
         "scipy.linalg.solve:dense_random_intercept_slope_covariance"
@@ -54,21 +54,24 @@ def test_the_random_slope_reference_names_its_method():
 def test_the_reml_objective_must_agree_within_ten_tolerances():
     design, y, labels = grouped()
     rules = policy()
-    names = mixed.distinct(labels)
-    information, rhs = mixed.gls(design, y, labels, names, 0.25, 0.64)
-    beta = numpy.linalg.solve(information, rhs)
+    names = mixed.Mixed.distinct(labels)
+    system = mixed.Mixed(
+        design=design, values=y, clusters=labels, labels=names
+    ).gls(0.25, 0.64)
+    beta = numpy.linalg.solve(system.information, system.vector)
     blocks = [
         0.25 * numpy.eye(int((labels == k).sum()))
         + 0.64 * numpy.ones(((labels == k).sum(),) * 2)
         for k in names
     ]
-    gap = audit.dense(design, y, blocks, beta, 0.0)[1]
-    truth = gap if audit.dense(design, y, blocks, beta, gap)[1] < gap else -gap
+    checker = audit.Audit(
+        design=design, values=y, clusters=labels, policy=rules
+    )
+    gap = checker.dense(blocks, beta, 0.0)[1]
+    truth = gap if checker.dense(blocks, beta, gap)[1] < gap else -gap
 
     def check(offset):
-        return audit.mirror(
-            design, y, labels, 0.25, 0.64, beta, truth + offset, rules
-        )
+        return checker.mirror(0.25, 0.64, beta, truth + offset)
 
     tolerance = rules.reference
     assert check(9.0 * tolerance)["passed"] is True

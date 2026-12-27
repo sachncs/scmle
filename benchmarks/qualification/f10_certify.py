@@ -97,7 +97,7 @@ from benchmarks import acceptance
 from benchmarks.qualification import f10_generators
 import scmle.assurance.admissibility.dag
 from scmle.assurance.charter import causal
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.ledger import budget
 from scmle.causal.identification import aipw
 from scmle.causal.identification import battery
@@ -1020,9 +1020,11 @@ def confirm_world(kind: str, runs: int, base: int) -> dict[str, Any]:
             "no_interference",
         ),
         strategies=("backdoor_aipw",),
-        controls=(causal.Control("outcome", "nco"),),
+        controls=(causal.Control(kind="outcome", variable="nco"),),
         strata=("region",),
-        sensitivity=causal.Confounding("strongest_observed", 0.2),
+        sensitivity=causal.Confounding(
+            benchmark="strongest_observed", strength=0.2
+        ),
     )
     named = dict.fromkeys(spec.assumptions, "certificate harness, 2026-11-04")
     error_budget = budget.Alpha.create(0.05, 0.1)
@@ -1231,9 +1233,9 @@ def current_digests() -> dict[str, dict[str, str]]:
     return {
         name: {
             "method_hash": methods[name],
-            "code_hash": certificates.fingerprint(
-                *certified.METHOD_SOURCES[name], *harness[name]
-            ),
+            "code_hash": hashing.Code(
+                objects=(*certified.METHOD_SOURCES[name], *harness[name])
+            ).digest(),
         }
         for name in GATES
     }

@@ -14,7 +14,9 @@ from tests.unit.test_charter_contracts import make_charter
 
 def layer(fairness=(), plan=None):
     return scmle.assurance.charter.decision.Layer(
-        scmle.assurance.charter.decision.Policy("EUR"), fairness, plan
+        model=scmle.assurance.charter.decision.Policy(unit="EUR"),
+        fairness=fairness,
+        rollout=plan,
     )
 
 
@@ -33,7 +35,16 @@ def plan():
 
 def charter(**kwargs):
     human = (costs.Basis.HUMAN,) * 4
-    model = costs.Tariff(0.0, 2.0, 1.0, 0.0, 0.1, 0.5, human, costs.Basis.HUMAN)
+    model = costs.Tariff(
+        c_00=0.0,
+        c_01=2.0,
+        c_10=1.0,
+        c_11=0.0,
+        low=0.1,
+        high=0.5,
+        sources=human,
+        basis=costs.Basis.HUMAN,
+    )
     return make_charter(costs=model, decision=layer(**kwargs))
 
 
@@ -74,10 +85,16 @@ def test_fairness_reports_each_constraint_and_missing_columns():
     acts = (rng.random(n) < 0.5).astype(float)
     items = (
         scmle.assurance.charter.decision.Constraint(
-            "g", "demographic_parity", 0.3, "reweighing"
+            attribute="g",
+            criterion="demographic_parity",
+            gap=0.3,
+            mechanism="reweighing",
         ),
         scmle.assurance.charter.decision.Constraint(
-            "absent", "demographic_parity", 0.3, "reweighing"
+            attribute="absent",
+            criterion="demographic_parity",
+            gap=0.3,
+            mechanism="reweighing",
         ),
     )
     found = reports.fairness(layer(items), frame, outcome, acts, 0.05)

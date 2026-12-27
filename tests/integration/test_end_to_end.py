@@ -81,13 +81,13 @@ def test_binary_end_to_end_artifacts_and_inference(binary_frame, tmp_path):
     assert result.leaderboard().iloc[0]["selected"]
     assert "trial.ok" in read_kinds(result.directory)
 
-    exported = result.save(tmp_path / "exported")
+    exported = result.bundle.save(tmp_path / "exported")
     loaded = scmle.artifacts.bundle.Bundle.load(exported, trusted=True)
     features = binary_frame.drop(columns="y")
     numpy.testing.assert_allclose(
-        result.predict_proba(features), loaded.predict_proba(features)
+        result.bundle.predict_proba(features), loaded.predict_proba(features)
     )
-    assert result.predict(features.head(7)).shape == (7,)
+    assert result.bundle.predict(features.head(7)).shape == (7,)
     assert "run_" in result.summary()
 
 
@@ -95,8 +95,8 @@ def test_multiclass_with_string_labels(multiclass_frame, tmp_path):
     result = run(multiclass_frame, tmp_path, task="classification")
     assert result.evaluation["task"] == "multiclass_classification"
     features = multiclass_frame.drop(columns="y")
-    assert set(result.predict(features)) <= {"lo", "mid", "hi"}
-    assert result.predict_proba(features).shape[1] == 3
+    assert set(result.bundle.predict(features)) <= {"lo", "mid", "hi"}
+    assert result.bundle.predict_proba(features).shape[1] == 3
 
 
 def test_regression_is_ranked_by_lower_rmse(regression_frame, tmp_path):
@@ -189,7 +189,10 @@ def test_string_labelled_binary_target_supports_every_binary_metric(
     assert not any(
         numpy.isnan(v) for v in result.evaluation["metrics"].values()
     )
-    assert set(result.predict(labelled.drop(columns="y"))) <= {"false", "true"}
+    assert set(result.bundle.predict(labelled.drop(columns="y"))) <= {
+        "false",
+        "true",
+    }
 
 
 def test_diagnostics_are_written_and_exposed(binary_frame, tmp_path):
@@ -219,13 +222,15 @@ def test_exported_bundle_can_be_signed_and_loaded_without_trust(
     binary_frame, tmp_path
 ):
     result = run(binary_frame, tmp_path)
-    exported = result.save(tmp_path / "signed", signing_key="shared-secret")
+    exported = result.bundle.save(
+        tmp_path / "signed", signing_key="shared-secret"
+    )
     loaded = scmle.artifacts.bundle.Bundle.load(
         exported, signing_key="shared-secret"
     )
     features = binary_frame.drop(columns="y")
     numpy.testing.assert_array_equal(
-        loaded.predict(features), result.predict(features)
+        loaded.predict(features), result.bundle.predict(features)
     )
     with pytest.raises(Exception, match="unauthenticated"):
         scmle.artifacts.bundle.Bundle.load(exported)
@@ -322,7 +327,7 @@ def test_a_run_explains_individual_predictions_against_a_background(
     rows = binary_frame.drop(columns="y").head(3)
     background = binary_frame.drop(columns="y").iloc[100:160]
 
-    table = result.explain(rows, background)
+    table = result.bundle.explain(rows, background)
 
     assert list(table.columns) == ["prediction", "a", "b", "c"]
     assert len(table) == 3 and table["prediction"].between(0, 1).all()
@@ -393,8 +398,8 @@ def test_regression_bundles_return_calibrated_intervals(tmp_path):
 
     new = pandas.DataFrame({"x": rng.normal(size=3000)})
     truth = 4 * new.x + rng.normal(0, 1.0, 3000)
-    narrow = result.bundle.predict_interval(new, coverage=0.5)
-    wide = result.bundle.predict_interval(new, coverage=0.95)
+    narrow = result.bundle.interval(new, coverage=0.5)
+    wide = result.bundle.interval(new, coverage=0.95)
 
     covered_wide = ((truth >= wide["lower"]) & (truth <= wide["upper"])).mean()
     assert covered_wide > 0.9
@@ -402,7 +407,7 @@ def test_regression_bundles_return_calibrated_intervals(tmp_path):
         narrow["upper"] - narrow["lower"]
     ).mean()
     with pytest.raises(errors.ArtifactError, match="classification"):
-        result.bundle.predict_set(new)
+        result.bundle.sets(new)
 
 
 def test_classification_bundles_return_prediction_sets_that_survive_saving(
@@ -411,18 +416,18 @@ def test_classification_bundles_return_prediction_sets_that_survive_saving(
     result = support.make_project(
         binary_frame, "y", budget=300, directory=tmp_path
     ).run()
-    result.save(tmp_path / "model")
+    result.bundle.save(tmp_path / "model")
     reloaded = scmle.api.predict.load(tmp_path / "model", trusted=True)
     rows = binary_frame.drop(columns="y")
 
-    sets = reloaded.predict_set(rows, coverage=0.9)
+    sets = reloaded.sets(rows, coverage=0.9)
     covered = numpy.mean(
         [label in s for label, s in zip(binary_frame["y"], sets, strict=True)]
     )
 
     assert covered > 0.85
-    assert sets == result.bundle.predict_set(rows, coverage=0.9)
-    by_class = reloaded.predict_set(rows, coverage=0.9, conditional="class")
+    assert sets == result.bundle.sets(rows, coverage=0.9)
+    by_class = reloaded.sets(rows, coverage=0.9, conditional="class")
     for label in sorted(set(binary_frame["y"])):
         rows_of_class = (binary_frame["y"] == label).to_numpy()
         inside = [
@@ -432,7 +437,7 @@ def test_classification_bundles_return_prediction_sets_that_survive_saving(
         ]
         assert numpy.mean(inside) > 0.8
     with pytest.raises(errors.ArtifactError, match="regression"):
-        reloaded.predict_interval(rows)
+        reloaded.interval(rows)
 
 
 def series_frame(rows=600, seed=8):
@@ -519,8 +524,8 @@ def test_datetime_features_train_and_predict_from_raw_timestamps(tmp_path):
         .assign(seen=lambda d: d["seen"].astype(str))
     )
     numpy.testing.assert_array_equal(
-        result.predict(as_text),
-        result.predict(frame.drop(columns="y").head(12)),
+        result.bundle.predict(as_text),
+        result.bundle.predict(frame.drop(columns="y").head(12)),
     )
 
 
@@ -560,7 +565,7 @@ def test_free_text_is_encoded_and_scored_from_raw_strings(tmp_path):
             "price": [0.0, 0.0],
         }
     )
-    assert list(result.predict(fresh)) == [1, 0]
+    assert list(result.bundle.predict(fresh)) == [1, 0]
 
 
 def test_the_fairness_report_names_the_sensitive_columns_and_reaches_the_report(
@@ -592,7 +597,7 @@ def test_bundles_flag_rows_unlike_the_training_data_and_keep_the_detector(
 
     flags = result.bundle.atypical(rows)["out_of_distribution"]
     scored = result.bundle.score(rows)
-    result.save(tmp_path / "net")
+    result.bundle.save(tmp_path / "net")
     reloaded = scmle.api.predict.load(tmp_path / "net", trusted=True)
 
     assert bool(flags.iloc[0]) is True

@@ -17,7 +17,7 @@ from tests.unit.test_robustness_qualify import world
 
 def certified_store(tmp_path, *, stability_too=True, shift_too=True):
     """A certificate store issued for the code that is running now."""
-    policy = certificates.Standard(0.8, 0.05, 0.95)
+    policy = certificates.Standard(recall=0.8, alarms=0.05, confidence=0.95)
     issued = []
     wanted = []
     if stability_too:
@@ -47,7 +47,7 @@ def certified_store(tmp_path, *, stability_too=True, shift_too=True):
             for defect in defects
         ]
         issued.append(
-            certificates.certify(
+            certificates.Certification.certify(
                 detector, digest, "c" * 64, (0,), proofs, policy
             )
         )
@@ -136,7 +136,11 @@ def test_the_reasons_stability_was_not_run_are_worded_exactly(tmp_path):
         frame,
         codes,
         tmp_path,
-        choices=(contracts.Choice("imputation", ("median", "mice"), "median"),),
+        choices=(
+            contracts.Choice(
+                name="imputation", options=("median", "mice"), default="median"
+            ),
+        ),
     )
     assert few.stability_note == (
         "the declared choices give 1 specification(s) this estimator can "
@@ -155,8 +159,14 @@ def test_a_multiclass_target_wins_over_the_other_reasons(tmp_path):
 def test_exactly_the_minimum_number_of_specifications_is_enough(tmp_path):
     frame, codes = world()
     four = (
-        contracts.Choice("imputation", ("median", "complete_case"), "median"),
-        contracts.Choice("outlier_rule", ("none", "winsorize"), "none"),
+        contracts.Choice(
+            name="imputation",
+            options=("median", "complete_case"),
+            default="median",
+        ),
+        contracts.Choice(
+            name="outlier_rule", options=("none", "winsorize"), default="none"
+        ),
     )
     found = run(frame, codes, tmp_path, choices=four)
     assert len(found.grid.specs) == 4

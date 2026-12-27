@@ -43,7 +43,7 @@ class World:
             "limit": 6000,
             "promotion": Fraction(1, 50),
             "rollback": Fraction(1, 100),
-            "guardrails": (decision.Guardrail("bounce", margin=0.05),),
+            "guardrails": (decision.Guardrail(name="bounce", margin=0.05),),
         }
         values.update(overrides)
         return decision.Experiment(**values)
@@ -59,14 +59,14 @@ class World:
     @staticmethod
     def tariff():
         return costs.Tariff(
-            0.0,
-            100.0,
-            5.0,
-            0.0,
-            0.02,
-            0.15,
-            (costs.Basis.HUMAN,) * 4,
-            costs.Basis.HUMAN,
+            c_00=0.0,
+            c_01=100.0,
+            c_10=5.0,
+            c_11=0.0,
+            low=0.02,
+            high=0.15,
+            sources=(costs.Basis.HUMAN,) * 4,
+            basis=costs.Basis.HUMAN,
         )
 
     @staticmethod
@@ -79,7 +79,11 @@ class World:
     @staticmethod
     def constraint(criterion="equal_opportunity", gap=0.05):
         return decision.Constraint(
-            "sex", criterion, gap, "group_thresholds", "counsel"
+            attribute="sex",
+            criterion=criterion,
+            gap=gap,
+            mechanism="group_thresholds",
+            attestation="counsel",
         )
 
     @staticmethod
@@ -110,9 +114,18 @@ class World:
     def charter(fairness=(), plan=None):
         human = (costs.Basis.HUMAN,) * 4
         model = costs.Tariff(
-            0.0, 2.0, 1.0, 0.0, 0.1, 0.5, human, costs.Basis.HUMAN
+            c_00=0.0,
+            c_01=2.0,
+            c_10=1.0,
+            c_11=0.0,
+            low=0.1,
+            high=0.5,
+            sources=human,
+            basis=costs.Basis.HUMAN,
         )
-        layer = decision.Layer(decision.Policy("EUR"), fairness, plan)
+        layer = decision.Layer(
+            model=decision.Policy(unit="EUR"), fairness=fairness, rollout=plan
+        )
         return make_charter(costs=model, decision=layer)
 
 
@@ -199,7 +212,7 @@ class TestRollout:
                 "digest": rollout.digest({"a": 1, "b": [1, 2]}),
                 "feed": rollout.feed(World.plan(), None),
                 "feedguard": rollout.feed(
-                    World.plan(), decision.Guardrail("bounce", margin=0.05)
+                    World.plan(), decision.Guardrail(name="bounce", margin=0.05)
                 ),
                 "centre": [centred, carry],
                 "journal": journal.rows,
@@ -583,12 +596,22 @@ class TestReports:
         outcome = (rng.random(n) < 0.5).astype(float)
         acts = (rng.random(n) < 0.5).astype(float)
         items = (
-            decision.Constraint("g", "demographic_parity", 0.3, "reweighing"),
             decision.Constraint(
-                "absent", "demographic_parity", 0.3, "reweighing"
+                attribute="g",
+                criterion="demographic_parity",
+                gap=0.3,
+                mechanism="reweighing",
+            ),
+            decision.Constraint(
+                attribute="absent",
+                criterion="demographic_parity",
+                gap=0.3,
+                mechanism="reweighing",
             ),
         )
-        layer = decision.Layer(decision.Policy("EUR"), items, None)
+        layer = decision.Layer(
+            model=decision.Policy(unit="EUR"), fairness=items, rollout=None
+        )
         logged = (rng.random(n) < 0.5).astype(float)
         value = reports.value(layer, acts, outcome, logged, numpy.full(n, 0.5))
         fairness = reports.fairness(layer, frame, outcome, acts, 0.05)

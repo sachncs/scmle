@@ -77,7 +77,7 @@ import pandas
 
 from benchmarks.qualification import subgroup_certify
 from scmle.assurance.charter import causal
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.causal.identification import run
 
 MEASUREMENTS_PATH = Path(__file__).with_name(
@@ -227,7 +227,7 @@ def gate_unequal(replicates: int, runs: int, base: int) -> dict[str, Any]:
         error rates are within the ceiling.
     """
     adapter = subgroup_certify.adapter_for()
-    groups = (causal.Subgroup("g", subgroup_certify.names()),)
+    groups = (causal.Subgroup(column="g", values=subgroup_certify.names()),)
     sizes = UNEQUAL_SIZES
     null_hits = sum(
         bool(
@@ -304,8 +304,8 @@ def gate_overlap(replicates: int, base: int) -> dict[str, Any]:
     """
     adapter = subgroup_certify.adapter_for()
     groups = (
-        causal.Subgroup("g", overlap_names("g")),
-        causal.Subgroup("h", overlap_names("h")),
+        causal.Subgroup(column="g", values=overlap_names("g")),
+        causal.Subgroup(column="h", values=overlap_names("h")),
     )
     null_hits = sum(
         bool(
@@ -388,16 +388,18 @@ def code() -> str:
     Returns:
         The code hash of the designs, their worlds and the rules they use.
     """
-    return certificates.fingerprint(
-        gate_unequal,
-        gate_overlap,
-        unequal_world,
-        overlap_world,
-        rejected,
-        subgroup_certify.rate,
-        subgroup_certify.controlled,
-        subgroup_certify.powered,
-    )
+    return hashing.Code(
+        objects=(
+            gate_unequal,
+            gate_overlap,
+            unequal_world,
+            overlap_world,
+            rejected,
+            subgroup_certify.rate,
+            subgroup_certify.controlled,
+            subgroup_certify.powered,
+        )
+    ).digest()
 
 
 def problems(document: dict[str, Any] | None = None) -> list[str]:

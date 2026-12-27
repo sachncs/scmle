@@ -21,7 +21,14 @@ class Worlds:
     @staticmethod
     def tariff(c00=0.0, c01=5.0, c10=1.0, c11=0.0, low=0.05, high=0.5):
         return costs.Tariff(
-            c00, c01, c10, c11, low, high, HUMAN, costs.Basis.HUMAN
+            c_00=c00,
+            c_01=c01,
+            c_10=c10,
+            c_11=c11,
+            low=low,
+            high=high,
+            sources=HUMAN,
+            basis=costs.Basis.HUMAN,
         )
 
     @staticmethod
@@ -34,7 +41,9 @@ class Worlds:
                 target="churned within 30 days of the prediction moment",
                 moment="first day of each billing month",
                 intercurrent=(
-                    contracts.Event("account closed", "treat as outcome"),
+                    contracts.Event(
+                        event="account closed", strategy="treat as outcome"
+                    ),
                 ),
                 summary="ROC AUC",
             ),
@@ -55,7 +64,11 @@ class Worlds:
             "power": 0.8,
             "budget": budget.Alpha.create(0.05, 0.1),
             "multiverse": (
-                contracts.Choice("imputation", ("median", "mice"), "median"),
+                contracts.Choice(
+                    name="imputation",
+                    options=("median", "mice"),
+                    default="median",
+                ),
             ),
             "seed": 7,
         }
@@ -74,9 +87,11 @@ class Worlds:
                 "no_interference",
             ),
             "strategies": ("backdoor_aipw",),
-            "controls": (causal.Control("outcome", "prior"),),
+            "controls": (causal.Control(kind="outcome", variable="prior"),),
             "strata": ("region",),
-            "sensitivity": causal.Confounding("strongest_observed", 1.0),
+            "sensitivity": causal.Confounding(
+                benchmark="strongest_observed", strength=1.0
+            ),
         }
         values.update(changes)
         return causal.Question(**values)
@@ -93,7 +108,9 @@ class Worlds:
             promotion=Fraction(1, 50),
             rollback=Fraction(1, 100),
             guardrails=(
-                decision.Guardrail("latency", margin=20.0, low=0, high=500),
+                decision.Guardrail(
+                    name="latency", margin=20.0, low=0, high=500
+                ),
             ),
         )
 
@@ -107,11 +124,11 @@ class Worlds:
             ),
             fairness=(
                 decision.Constraint(
-                    "sex",
-                    "equal_opportunity",
-                    0.05,
-                    "group_thresholds",
-                    "legal",
+                    attribute="sex",
+                    criterion="equal_opportunity",
+                    gap=0.05,
+                    mechanism="group_thresholds",
+                    attestation="legal",
                 ),
             ),
             rollout=Worlds.experiment(),
@@ -125,13 +142,18 @@ class Worlds:
             seconds=60.0,
             features=50,
             entity=ingest.Entity(
-                (ingest.Attribute("name", fuzzy=True), ingest.Attribute("zip")),
-                (ingest.Pass("zip"),),
+                fields=(
+                    ingest.Attribute(name="name", fuzzy=True),
+                    ingest.Attribute(name="zip"),
+                ),
+                passes=(ingest.Pass(field="zip"),),
             ),
             reconcile=ingest.Expectation(
-                (
+                tables=(
                     ingest.Totals(
-                        "orders", rows=10, sums=(ingest.Total("amount", 55.0),)
+                        view="orders",
+                        rows=10,
+                        sums=(ingest.Total(column="amount", total=55.0),),
                     ),
                 )
             ),

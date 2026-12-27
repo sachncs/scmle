@@ -12,7 +12,7 @@ import pytest
 
 from benchmarks.qualification import uncertainty_certify
 from scmle.assurance import coverage_slices
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import intervals
 
 GOLD = {
     "g1": {
@@ -308,7 +308,7 @@ def test_the_runners_pair_each_gate_with_its_replicates():
 
 
 def test_wilson_lower_is_the_lower_end_of_the_95_percent_interval():
-    expected = certificates.bound(30, 40, 0.95)[0]
+    expected = intervals.Proportion(successes=30, trials=40).wilson(0.95)[0]
     assert uncertainty_certify.wilson_lower(30, 40) == expected
     assert 0.59 < expected < 0.62
 
@@ -423,7 +423,7 @@ def test_g5_matches_its_recorded_run():
 def test_g5b_matches_its_recorded_run():
     result = uncertainty_certify.gate_g5b(40, 10_000)
     expected = dict(GOLD["g5b"])
-    assert result.pop("method_hash") == coverage_slices.fingerprint()
+    assert result.pop("method_hash") == coverage_slices.Gate.fingerprint()
     close(result, expected)
 
 

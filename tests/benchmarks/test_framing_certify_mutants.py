@@ -15,10 +15,12 @@ from benchmarks import acceptance
 from benchmarks.qualification import framing_certify
 from scmle.assurance.charter import contracts
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.framing import baseline
 from scmle.assurance.framing import costs
 from scmle.assurance.framing import draft
 from scmle.assurance.framing import feasibility
+from scmle.assurance.framing import refusal
 from scmle.runtime import randomness
 
 
@@ -29,7 +31,12 @@ def test_every_rate_is_decided_by_its_exact_one_sided_bound_at_alpha():
     assert acceptance.Floor(0.80) == framing_certify.OMISSION_RECALL
     assert acceptance.Ceiling(0.10) == framing_certify.OMISSION_FALSE
     assert (
-        certificates.Standard(0.95, 0.05, 1 - 2 * framing_certify.RISK, "exact")
+        certificates.Standard(
+            recall=0.95,
+            alarms=0.05,
+            confidence=1 - 2 * framing_certify.RISK,
+            method="exact",
+        )
         == framing_certify.LABEL_POLICY
     )
     # 96 of 2000 (0.048): its exact upper bound at alpha 0.05 is above the
@@ -95,7 +102,7 @@ def test_the_gain_vanishes_where_the_null_says_it_does():
     prevalence = framing_certify.PREVALENCE
     for kind, end in (("null_hi", 0.4), ("null_lo", 0.1)):
         se_a, fp_a = framing_certify.null_parameters(kind)
-        weight = costs.odds(end)
+        weight = costs.Outcomes.odds(end)
         gain = prevalence * (se_a - framing_certify.BASE_SENSITIVITY) - (
             weight
             * (1 - prevalence)
@@ -336,8 +343,11 @@ def test_the_label_certificate_hashes_the_world_description(monkeypatch):
         },
         sort_keys=True,
     )
-    assert cert.digests["corpus"] == certificates.checksum(
-        [certificates.digest(description)]
+    assert (
+        cert.digests["corpus"]
+        == hashing.Corpus(
+            parts=(hashing.Source(text=description).digest(),)
+        ).digest()
     )
     assert description.startswith('{"alpha": ')
 
@@ -427,49 +437,48 @@ class Stub:
 def test_the_omission_request_is_the_stated_one(monkeypatch):
     seen = {}
 
-    def fake(request, data, **kwargs):
-        seen["request"] = request
-        seen["data"] = data
-        seen["kwargs"] = kwargs
+    def fake(framer):
+        seen["framer"] = framer
         return Stub()
 
-    monkeypatch.setattr(draft, "frame", fake)
+    monkeypatch.setattr(draft.Framer, "frame", fake)
     assert framing_certify.omission_asks(4, True, False) is False
-    request = seen["request"]
+    framer = seen["framer"]
+    request = framer.request
     assert request.text == "Predict churn for each customer."
     assert request.source == draft.Offer(
-        "warehouse://crm/accounts",
-        ("customer_id", "as_of", "churn", "current_rule"),
+        uri="warehouse://crm/accounts",
+        columns=("customer_id", "as_of", "churn", "current_rule"),
         key=("customer_id",),
     )
-    assert list(seen["data"].columns) == list(request.source.columns)
-    kwargs = seen["kwargs"]
-    assert kwargs["cost_model"] is None
-    assert kwargs["baseline_column"] == "current_rule"
+    assert list(framer.sample.columns) == list(request.source.columns)
+    assert framer.cost is None
+    assert framer.column == "current_rule"
     frame, pilot = framing_certify.omission_frame(4, True)
-    assert kwargs["pilot_actions"] == pilot.tolist()
-    assert set(kwargs) == {"cost_model", "baseline_column", "pilot_actions"}
-    assert seen["data"].equals(frame)
+    assert framer.pilot == pilot.tolist()
+    assert framer.human is None and framer.sampler is None
+    assert framer.tau is None and framer.k == refusal.DEFAULT_K
+    assert framer.sample.equals(frame)
 
 
 def test_a_given_cost_model_is_the_one_in_the_design(monkeypatch):
     seen = {}
 
-    def fake(request, data, **kwargs):
-        seen.update(kwargs)
+    def fake(framer):
+        seen["cost"] = framer.cost
         return Stub()
 
-    monkeypatch.setattr(draft, "frame", fake)
+    monkeypatch.setattr(draft.Framer, "frame", fake)
     framing_certify.omission_asks(4, False, True)
-    assert seen["cost_model"] == costs.Tariff(
-        0.0,
-        5.0,
-        1.0,
-        0.0,
-        0.05,
-        0.5,
-        (costs.Basis.HUMAN,) * 4,
-        costs.Basis.HUMAN,
+    assert seen["cost"] == costs.Tariff(
+        c_00=0.0,
+        c_01=5.0,
+        c_10=1.0,
+        c_11=0.0,
+        low=0.05,
+        high=0.5,
+        sources=(costs.Basis.HUMAN,) * 4,
+        basis=costs.Basis.HUMAN,
     )
 
 
@@ -483,7 +492,7 @@ def test_the_cost_question_is_found_by_its_slot(monkeypatch):
             self.questions = [Question(s) for s in slots]
 
     answers = iter([Result(["x", "cost_threshold"]), Result(["x"])])
-    monkeypatch.setattr(draft, "frame", lambda *a, **k: next(answers))
+    monkeypatch.setattr(draft.Framer, "frame", lambda framer: next(answers))
     assert framing_certify.omission_asks(0, True, False) is True
     assert framing_certify.omission_asks(0, True, False) is False
 
@@ -547,7 +556,7 @@ def test_omission_floors_need_both_recall_and_few_false_questions(
 
 
 def expected_base(number):
-    base = contracts.template()
+    base = contracts.Charter.template()
     base["question"] = "q"
     base["estimand"].update(
         population="p",
@@ -624,7 +633,7 @@ def test_the_fuzz_tries_the_count_of_records_and_accepts_none(monkeypatch):
 
 
 def classify(records):
-    base = contracts.template()
+    base = contracts.Charter.template()
     found = {
         key: []
         for key in ("extra", "deleted", "blank", "power", "kind", "kmax")
@@ -951,13 +960,13 @@ def test_the_feasibility_run_sizes_the_confirmation_from_the_true_requirement(
     monkeypatch,
 ):
     seen = []
-    real = feasibility.assess
+    real = feasibility.Verdict.assess
 
     def spy(*args, **kwargs):
         seen.append(kwargs)
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(feasibility, "assess", spy)
+    monkeypatch.setattr(feasibility.Verdict, "assess", staticmethod(spy))
     for ratio in (0.6, 1.0, 1.6):
         framing_certify.feasibility_run(0, ratio)
     assert [call["n_confirmation"] for call in seen] == [404, 673, 1077]

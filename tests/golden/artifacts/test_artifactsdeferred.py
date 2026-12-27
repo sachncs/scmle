@@ -27,7 +27,7 @@ import pytest
 
 from scmle.artifacts import claims_audit
 from scmle.artifacts.bundle import model
-from scmle.artifacts.bundle import outputs
+from scmle.artifacts.bundle import special
 from scmle.artifacts.claims_audit import files
 from scmle.artifacts.claims_audit import seal
 from scmle.assurance.charter import decision
@@ -66,7 +66,7 @@ class Pending:
             "limit": 6000,
             "promotion": Fraction(1, 50),
             "rollback": Fraction(1, 100),
-            "guardrails": (decision.Guardrail("bounce", margin=0.05),),
+            "guardrails": (decision.Guardrail(name="bounce", margin=0.05),),
         }
         values.update(overrides)
         return decision.Experiment(**values)
@@ -110,17 +110,12 @@ class TestOutputs:
         regressor, rfeatures = fitted.regressor()[:2]
         rows = features.head(2).assign(extra=1)
         ranker = fitted.regressor()[0]
-        ranker.schema = model.describe(
-            ranker.pipeline,
-            fitted.plan,
-            rfeatures,
-            "y",
-            tasks.Task.RANKING.value,
-            None,
-            "",
-            None,
-            None,
-        )
+        ranker.schema = model.Training(
+            plan=fitted.plan,
+            features=rfeatures,
+            target="y",
+            task=tasks.Task.RANKING.value,
+        ).describe(ranker.pipeline)
         ranked = pandas.DataFrame(
             {"num": [0.0, 2.0, 1.0, -1.0], "cat": "a", "q": [1, 1, 2, 2]}
         )
@@ -130,8 +125,8 @@ class TestOutputs:
             "deferredoutputs",
             {
                 "newest": [
-                    outputs.newest(frame, "e", order),
-                    outputs.newest(frame, None, order),
+                    special.Special.newest(frame, "e", order),
+                    special.Special.newest(frame, None, order),
                 ],
                 "score": bundle.score(rows),
                 "regressorscore": regressor.score(rfeatures.head(2)),
@@ -157,14 +152,12 @@ class TestIntervals:
         regressor, features = fitted.regressor()[:2]
         binary, bfeatures = fitted.binary()[:2]
         found = {
-            "missing": golden.outcome(regressor.predict_interval, features),
+            "missing": golden.outcome(regressor.interval, features),
             "methods": [
-                golden.outcome(
-                    regressor.predict_interval, features, method=method
-                )
+                golden.outcome(regressor.interval, features, method=method)
                 for method in ("quantile", "cv_plus", "box")
             ],
-            "sets": golden.outcome(binary.predict_set, bfeatures),
+            "sets": golden.outcome(binary.sets, bfeatures),
             "require": golden.outcome(
                 regressor.require, scmle.evaluation.conformal.Regression
             ),
@@ -172,11 +165,9 @@ class TestIntervals:
         regressor.conformal = scmle.evaluation.conformal.Regression.calibrate(
             numpy.zeros(99), numpy.ones(99)
         )
-        found["residual"] = regressor.predict_interval(
-            features.head(3), coverage=0.9
-        )
+        found["residual"] = regressor.interval(features.head(3), coverage=0.9)
         found["shifted"] = golden.outcome(
-            regressor.predict_interval, features.head(3), shift=True
+            regressor.interval, features.head(3), shift=True
         )
         found["tilt"] = golden.outcome(
             regressor.tilt, features.head(60), features.tail(60)

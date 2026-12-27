@@ -27,7 +27,7 @@ Each attempt targets one control while the condition it guards holds:
   after editing its configuration; rerunning a charter, into the same
   output folder, into another and after deleting its `.confirmations`;
   resuming a confirmed charter run.
-* `charter.verify` (not in gates.toml; `sealing.read`): a signed
+* `charter.verify` (not in gates.toml; `sealing.File.read`): a signed
   charter edited, with and without its hash recomputed, with and without the
   key.
 * `bundle.authenticate` (not in gates.toml; `Bundle.load`): unsigned and
@@ -101,7 +101,7 @@ import pandas
 from benchmarks import acceptance
 from benchmarks.evidence.refusal import trial
 from scmle.artifacts import results
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.ledger import usage
 from scmle.contracts import errors
 
@@ -2690,7 +2690,7 @@ def digest() -> str:
     Returns:
         The combined source hash.
     """
-    return certificates.fingerprint(sys.modules[__name__])
+    return hashing.Code(objects=(sys.modules[__name__],)).digest()
 
 
 def measure(workers: int = WORKERS) -> dict[str, Any]:

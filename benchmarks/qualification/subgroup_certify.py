@@ -82,7 +82,7 @@ import pandas
 
 from benchmarks import acceptance
 from scmle.assurance.charter import causal
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.causal.identification import certified
 from scmle.causal.identification import run
 import scmle.certificates
@@ -191,7 +191,7 @@ def rejected_levels(
         The level names whose hypothesis the subgroup report rejects.
     """
     found = run.stratify(
-        adapter, frame, LEVEL, (causal.Subgroup("g", names()),)
+        adapter, frame, LEVEL, (causal.Subgroup(column="g", values=names()),)
     )
     return {r["value"] for r in found["hypotheses"] if r["rejected"]}
 
@@ -348,15 +348,17 @@ def gate_hash() -> str:
     Returns:
         The code hash of the gate, its world, its helpers and its rules.
     """
-    return certificates.fingerprint(
-        gate_subgroup_holm,
-        world,
-        rejected_levels,
-        adapter_for,
-        rate,
-        controlled,
-        powered,
-    )
+    return hashing.Code(
+        objects=(
+            gate_subgroup_holm,
+            world,
+            rejected_levels,
+            adapter_for,
+            rate,
+            controlled,
+            powered,
+        )
+    ).digest()
 
 
 def certify_all(base: int = 0, scale: float = 1.0) -> dict[str, Any]:

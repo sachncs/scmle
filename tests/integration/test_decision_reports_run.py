@@ -37,7 +37,14 @@ def frame():
 def charter_file(tmp_path, plan=True, uncertainty=None):
     human = (costs.Basis.HUMAN,) * 4
     model = costs.Tariff(
-        0.0, 2.0, 1.0, 0.0, 0.05, 0.9, human, costs.Basis.HUMAN
+        c_00=0.0,
+        c_01=2.0,
+        c_10=1.0,
+        c_11=0.0,
+        low=0.05,
+        high=0.9,
+        sources=human,
+        basis=costs.Basis.HUMAN,
     )
     rollout_plan = scmle.assurance.charter.decision.Experiment(
         unit="user",
@@ -50,17 +57,20 @@ def charter_file(tmp_path, plan=True, uncertainty=None):
         rollback=Fraction(1, 20),
     )
     layer = scmle.assurance.charter.decision.Layer(
-        scmle.assurance.charter.decision.Policy("EUR per case"),
-        (
+        model=scmle.assurance.charter.decision.Policy(unit="EUR per case"),
+        fairness=(
             scmle.assurance.charter.decision.Constraint(
-                "grp", "demographic_parity", 0.4, "reweighing", minimum=20
+                attribute="grp",
+                criterion="demographic_parity",
+                gap=0.4,
+                mechanism="reweighing",
+                minimum=20,
             ),
         ),
-        rollout_plan if plan else None,
+        rollout=rollout_plan if plan else None,
     )
     path = tmp_path / "charter.json"
-    sealing.inscribe(
-        path,
+    sealing.File(path=path).inscribe(
         make_charter(
             effect=0.5,
             quota=3,

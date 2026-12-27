@@ -46,7 +46,10 @@ def facts() -> dict[str, Any]:
 
 def test_identical_runs_are_exact():
     # Enforces README.md:157.
-    verdict = reproducibility.judge(facts(), facts())
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(facts()),
+        reproducibility.Facts.decode(facts()),
+    )
 
     assert verdict.level == reproducibility.EXACT
     assert verdict.reasons == []
@@ -59,7 +62,10 @@ def test_environment_difference_is_a_note_only():
     other = facts()
     other["environment"] = "numpy==2.1"
 
-    verdict = reproducibility.judge(facts(), other)
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(facts()),
+        reproducibility.Facts.decode(other),
+    )
 
     assert verdict.level == reproducibility.EXACT
     assert len(verdict.notes) == 1
@@ -71,7 +77,10 @@ def test_small_score_drift_is_comparable():
     other = facts()
     other["trials"][0] = trial("t1", (0.81, 0.9, 0.99))
 
-    verdict = reproducibility.judge(facts(), other)
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(facts()),
+        reproducibility.Facts.decode(other),
+    )
 
     assert verdict.level == reproducibility.COMPARABLE
     assert math.isclose(verdict.discrepancy, 0.01)
@@ -83,7 +92,10 @@ def test_large_score_drift_is_different():
     other = facts()
     other["trials"][1] = trial("t2", (0.1, 0.2, 0.3))
 
-    verdict = reproducibility.judge(facts(), other)
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(facts()),
+        reproducibility.Facts.decode(other),
+    )
 
     assert verdict.level == reproducibility.DIFFERENT
     assert verdict.compared == 2
@@ -94,8 +106,16 @@ def test_tolerance_scales_the_comparable_band():
     other = facts()
     other["trials"][0] = trial("t1", (0.6, 0.7, 0.8))
 
-    strict = reproducibility.judge(facts(), other, tolerance_std=1.0)
-    loose = reproducibility.judge(facts(), other, tolerance_std=3.0)
+    strict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(facts()),
+        reproducibility.Facts.decode(other),
+        tolerance=1.0,
+    )
+    loose = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(facts()),
+        reproducibility.Facts.decode(other),
+        tolerance=3.0,
+    )
 
     assert strict.level == reproducibility.DIFFERENT
     assert loose.level == reproducibility.COMPARABLE
@@ -106,7 +126,10 @@ def test_zero_std_uses_the_floor():
     first["trials"] = [trial("t1", (0.5, 0.5), std=0.0)]
     second["trials"] = [trial("t1", (0.5, 0.5000001), std=0.0)]
 
-    verdict = reproducibility.judge(first, second)
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(first),
+        reproducibility.Facts.decode(second),
+    )
 
     assert verdict.level == reproducibility.DIFFERENT
 
@@ -115,7 +138,10 @@ def test_status_change_is_different():
     other = facts()
     other["trials"][0] = trial("t1", (), status="failed")
 
-    verdict = reproducibility.judge(facts(), other)
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(facts()),
+        reproducibility.Facts.decode(other),
+    )
 
     assert verdict.level == reproducibility.DIFFERENT
     assert "t1: status ok -> failed" in verdict.reasons
@@ -127,7 +153,10 @@ def test_matching_failed_trials_without_scores_are_exact():
     second["trials"] = [trial("t1", (), status="failed")]
     first["trials"][0]["score"] = 0.0
 
-    verdict = reproducibility.judge(first, second)
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(first),
+        reproducibility.Facts.decode(second),
+    )
 
     assert verdict.level == reproducibility.EXACT
 
@@ -136,7 +165,10 @@ def test_different_selection_is_different_even_with_equal_scores():
     other = facts()
     other["selected"] = ("lasso", "single", "{}")
 
-    verdict = reproducibility.judge(facts(), other)
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(facts()),
+        reproducibility.Facts.decode(other),
+    )
 
     assert verdict.level == reproducibility.DIFFERENT
     assert "a different candidate was selected" in verdict.reasons
@@ -150,7 +182,10 @@ def test_structural_differences_short_circuit():
     other["parameter_estimation"] = "digest"
     other["trials"] = other["trials"][:1]
 
-    verdict = reproducibility.judge(facts(), other)
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(facts()),
+        reproducibility.Facts.decode(other),
+    )
 
     assert verdict.level == reproducibility.DIFFERENT
     assert verdict.reasons == [
@@ -168,7 +203,10 @@ def test_changed_trial_params_are_detected():
     other = facts()
     other["trials"][0]["params"] = {"alpha": 2.0}
 
-    verdict = reproducibility.judge(facts(), other)
+    verdict = reproducibility.Comparison.judge(
+        reproducibility.Facts.decode(facts()),
+        reproducibility.Facts.decode(other),
+    )
 
     assert verdict.reasons == ["the executed trials differ"]
 
@@ -204,27 +242,27 @@ def write_run(root: pathlib.Path, with_extras: bool = False) -> None:
 def test_load_run_reads_sorted_trials_and_defaults(tmp_path):
     write_run(tmp_path)
 
-    loaded = reproducibility.reread(str(tmp_path))
+    loaded = reproducibility.Facts.read(str(tmp_path))
 
-    assert [t["identifier"] for t in loaded["trials"]] == ["t1", "t2"]
-    assert loaded["config"] == {"seed": 1}
-    assert loaded["dataset"] == {"digests": {"data": "abc"}}
-    assert loaded["split"] == "split-1"
-    assert loaded["selected"] == (
+    assert [t["identifier"] for t in loaded.trials] == ["t1", "t2"]
+    assert loaded.config == {"seed": 1}
+    assert loaded.dataset == {"digests": {"data": "abc"}}
+    assert loaded.split == "split-1"
+    assert loaded.selected == (
         "ridge",
         "single",
         '{"a": 1, "b": 2}',
     )
-    assert loaded["environment"] == ""
-    assert loaded["parameter_estimation"] is None
+    assert loaded.environment == ""
+    assert loaded.estimation is None
 
 
 def test_load_run_reads_environment_lock(tmp_path):
     write_run(tmp_path, with_extras=True)
 
-    loaded = reproducibility.reread(tmp_path)
+    loaded = reproducibility.Facts.read(tmp_path)
 
-    assert loaded["environment"] == "numpy==2.0"
+    assert loaded.environment == "numpy==2.0"
 
 
 def test_load_run_digests_parameter_estimation(tmp_path):
@@ -232,7 +270,7 @@ def test_load_run_digests_parameter_estimation(tmp_path):
     rng = numpy.random.default_rng(0)
     features = rng.normal(size=(60, 2))
     outcome = features @ numpy.array([1.0, -0.5]) + rng.normal(size=60) * 0.1
-    result = parameter_estimation.infer(
+    result = parameter_estimation.Estimator.infer(
         features,
         outcome,
         parameter_estimation.Estimand(
@@ -247,9 +285,9 @@ def test_load_run_digests_parameter_estimation(tmp_path):
     )
     expected = result.write(tmp_path / "parameter_estimation.json")
 
-    loaded = reproducibility.reread(tmp_path)
+    loaded = reproducibility.Facts.read(tmp_path)
 
-    assert loaded["parameter_estimation"] == expected
+    assert loaded.estimation == expected
 
 
 def test_loaded_reruns_compare_exact_and_detect_new_evidence(tmp_path):
@@ -257,12 +295,12 @@ def test_loaded_reruns_compare_exact_and_detect_new_evidence(tmp_path):
     write_run(first, with_extras=True)
     write_run(second, with_extras=True)
 
-    same = reproducibility.judge(
-        reproducibility.reread(first), reproducibility.reread(second)
+    same = reproducibility.Comparison.judge(
+        reproducibility.Facts.read(first), reproducibility.Facts.read(second)
     )
     write_json(second / "config.json", {"seed": 2})
-    changed = reproducibility.judge(
-        reproducibility.reread(first), reproducibility.reread(second)
+    changed = reproducibility.Comparison.judge(
+        reproducibility.Facts.read(first), reproducibility.Facts.read(second)
     )
 
     assert same.level == reproducibility.EXACT

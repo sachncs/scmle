@@ -183,14 +183,14 @@ def test_bootstrap_difference_interval_covers_a_mean_difference():
 
 def cost_model():
     return costs.Tariff(
-        0.0,
-        100.0,
-        5.0,
-        0.0,
-        0.02,
-        0.15,
-        (costs.Basis.HUMAN,) * 4,
-        costs.Basis.HUMAN,
+        c_00=0.0,
+        c_01=100.0,
+        c_10=5.0,
+        c_11=0.0,
+        low=0.02,
+        high=0.15,
+        sources=(costs.Basis.HUMAN,) * 4,
+        basis=costs.Basis.HUMAN,
     )
 
 
@@ -288,7 +288,7 @@ def test_prediction_powered_interval_covers_the_population_mean():
             0.0,
             1.0,
         )
-        low, high = labels.ppi(
+        low, high = labels.Rate.ppi(
             predicted[:unlabeled],
             predicted[unlabeled:],
             truth[unlabeled:],

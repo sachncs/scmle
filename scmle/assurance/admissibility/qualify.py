@@ -179,9 +179,7 @@ def screened(
         bound and never an observed effect.
     """
     if finding.suspect:
-        decision = certificates.demote(
-            qualification.Decision.QUARANTINE, finding.gate
-        )
+        decision = finding.gate.demote(qualification.Decision.QUARANTINE)
     else:
         decision = qualification.Decision.PASS
     statistic = finding.statistic if math.isfinite(finding.statistic) else 0.0
@@ -310,7 +308,7 @@ class Sample:
         """
         notes = [n for n in (shelf.note,) if n]
         frame = features.assign(**{str(target.name): target})
-        result = pipeline.run(
+        result = pipeline.Findings.run(
             frame, str(target.name), shelf.store, seed, provenance=None
         )
         candidates = [c for c in features.columns if c not in set(structure)]
@@ -373,7 +371,7 @@ def judge(
     """
     candidates = sample.candidates
     records = provenance.Dictionary.covering([str(c) for c in candidates])
-    members = scmle.assurance.charter.causal.adjusters(spec.assumptions) or ()
+    members = spec.adjusters or ()
     try:
         table: rules.Admissibility | None = rules.build(
             records,

@@ -308,7 +308,7 @@ class Charter(command.Command):
         if path.exists() and not args.force:
             raise errors.ConfigError(f"{path} exists; pass --force")
         path.write_text(
-            json.dumps(contracts.template(), indent=2) + "\n",
+            json.dumps(contracts.Charter.template(), indent=2) + "\n",
             encoding="utf-8",
             newline="\n",
         )
@@ -325,7 +325,7 @@ class Charter(command.Command):
         Returns:
             The exit status, EXIT_OK (0).
         """
-        loaded = sealing.read(args.path)
+        loaded = sealing.File(path=args.path).read()
         charter = loaded.charter
         LOGGER.info(
             "charter %s %s",
@@ -333,7 +333,7 @@ class Charter(command.Command):
             "signature verified" if loaded.signed else "unsigned or unchecked",
         )
         if args.rows is not None:
-            report = feasibility.assess(
+            report = feasibility.Feasibility.assess(
                 n_confirmation=int(args.rows * charter.sets.confirmation),
                 min_effect=charter.effect,
                 alpha=float(charter.budget.confirmation.alpha),
@@ -366,9 +366,9 @@ class Charter(command.Command):
             raise errors.ConfigError(
                 "no signing key: set SCMLE_SIGNING_KEY or pass --key-file"
             )
-        charter = contracts.peek(args.path)
-        output = sealing.inscribe(
-            args.output or args.path, charter, signing_key=key
+        charter = sealing.File(path=args.path).peek()
+        output = sealing.File(path=args.output or args.path).inscribe(
+            charter, signing_key=key
         )
         LOGGER.info("signed %s", output)
         return command.EXIT_OK
@@ -420,33 +420,37 @@ class Frame(command.Command):
         Returns:
             EXIT_BLOCKED (2) if the framing was refused, else EXIT_OK (0).
         """
-        source = draft.Offer.decode(contracts.deserialize(args.source))
+        source = draft.Offer.decode(
+            sealing.File(path=args.source).deserialize()
+        )
         dates = [c for c in args.parse_dates.split(",") if c]
         frame = pandas.read_csv(args.data, parse_dates=dates)
         text = pathlib.Path(args.request).read_text(encoding="utf-8")
         model = (
-            costs.Tariff.decode(contracts.deserialize(args.cost_model))
+            costs.Tariff.decode(
+                sealing.File(path=args.cost_model).deserialize()
+            )
             if args.cost_model
             else None
         )
         sampler = None
         tau = None
         if args.replay:
-            recorded = contracts.deserialize(args.replay)
+            recorded = sealing.File(path=args.replay).deserialize()
             sampler = refusal.Replayer(
                 str(recorded["model_id"]), recorded["samples"]
             )
             tau = recorded.get("tau")
-        result = draft.frame(
-            draft.Request(text, source),
-            frame,
-            cost_model=model,
-            baseline_column=args.baseline_column,
+        result = draft.Framer(
+            request=draft.Request(text=text, source=source),
+            sample=frame,
+            cost=model,
+            column=args.baseline_column,
             sampler=sampler,
             tau=tau,
-        )
+        ).frame()
         output = pathlib.Path(args.output)
-        written = draft.emit(result, output)
+        written = result.emit(output)
         if result.charter is not None:
             (output / "charter.json").write_text(
                 json.dumps(result.charter.encode(), indent=2) + "\n",

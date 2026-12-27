@@ -373,13 +373,13 @@ def check_bundle_roundtrip(directory: pathlib.Path) -> CheckRecord:
     result = fast_project(data, "y", directory / "run").run()
     features = data.drop(columns="y")
     bundle_directory = directory / "bundle"
-    result.save(bundle_directory, signing_key=SIGNING_KEY)
+    result.bundle.save(bundle_directory, signing_key=SIGNING_KEY)
     loaded = scmle.api.predict.predict(
         bundle_directory, features, signing_key=SIGNING_KEY
     )
     difference = float(
         numpy.abs(
-            numpy.asarray(result.predict(features), dtype=float)
+            numpy.asarray(result.bundle.predict(features), dtype=float)
             - numpy.asarray(loaded, dtype=float)
         ).max()
     )
@@ -406,7 +406,7 @@ def check_tamper_detection(directory: pathlib.Path) -> CheckRecord:
     data = binary_data()
     result = fast_project(data, "y", directory / "run").run()
     bundle_directory = directory / "bundle"
-    result.save(bundle_directory, signing_key=SIGNING_KEY)
+    result.bundle.save(bundle_directory, signing_key=SIGNING_KEY)
 
     def refused(key: str) -> bool:
         """Whether loading the bundle with a key is refused.
@@ -451,9 +451,7 @@ def check_interval_coverage(directory: pathlib.Path) -> CheckRecord:
     train = regression_data(800, seed=1)
     result = fast_project(train, "y", directory / "run").run()
     fresh = regression_data(2000, seed=2)
-    intervals = result.bundle.predict_interval(
-        fresh.drop(columns="y"), coverage=0.9
-    )
+    intervals = result.bundle.interval(fresh.drop(columns="y"), coverage=0.9)
     inside = (fresh.y >= intervals["lower"]) & (fresh.y <= intervals["upper"])
     hits = int(inside.sum())
     covered = hits / len(inside)

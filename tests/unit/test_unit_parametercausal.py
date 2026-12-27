@@ -10,7 +10,10 @@ from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation import causal
 from scmle.evaluation.parameter_estimation import config
 from scmle.evaluation.parameter_estimation import crossfitting
+from scmle.evaluation.parameter_estimation import declaration
+from scmle.evaluation.parameter_estimation import inputs
 from scmle.evaluation.parameter_estimation import weighting
+from scmle.evaluation.parameter_estimation.method import Method
 
 CAUSAL = ("consistency", "conditional_exchangeability", "positivity")
 
@@ -26,6 +29,31 @@ def policy(estimator="ipw_ate", **changes):
     return config.Config(**values)
 
 
+def method(estimator="ipw_ate", **changes):
+    return Method.create(policy(estimator, **changes))
+
+
+def sample(matrix, y):
+    estimand = declaration.Estimand(
+        name="n",
+        outcome="y",
+        population="p",
+        likelihood="gaussian",
+        features=("t", "age"),
+        assumptions=("a",),
+    )
+    return inputs.Sample(
+        estimand=estimand,
+        matrix=matrix,
+        values=y,
+        clusters=None,
+        design=numpy.column_stack([numpy.ones(len(y)), matrix]),
+        received=len(y),
+        dropped=0,
+        fingerprint="0" * 64,
+    )
+
+
 def world(rows=400, seed=3):
     rng = numpy.random.default_rng(seed)
     age = rng.normal(size=rows)
@@ -36,7 +64,7 @@ def world(rows=400, seed=3):
 
 def test_arms_count_the_binary_treatment():
     matrix = numpy.array([[1, 0], [1, 0], [0, 0], [0, 0], [0, 0.0]])
-    position, treatment, treated, control = causal.arms(matrix, 0, "x")
+    position, treatment, treated, control = causal.Binary.arms(matrix, 0, "x")
     assert (position, treated, control) == (0, 2, 3)
     assert treatment.tolist() == [1, 1, 0, 0, 0]
 
@@ -59,16 +87,16 @@ def test_arms_count_the_binary_treatment():
 )
 def test_arms_reject_bad_treatments(matrix, position, message):
     with pytest.raises(errors.InputError, match=message):
-        causal.arms(matrix, position, "x")
+        causal.Binary.arms(matrix, position, "x")
 
 
 def test_a_confounder_design_drops_the_treatment_and_adds_an_intercept():
     matrix = numpy.array([[9.0, 1.0, 2.0], [8.0, 3.0, 4.0]])
-    assert causal.confound(matrix, 0).tolist() == [
+    assert causal.Binary.confound(matrix, 0).tolist() == [
         [1.0, 1.0, 2.0],
         [1.0, 3.0, 4.0],
     ]
-    assert causal.confound(matrix, 2).tolist() == [
+    assert causal.Binary.confound(matrix, 2).tolist() == [
         [1.0, 9.0, 1.0],
         [1.0, 8.0, 3.0],
     ]
@@ -77,7 +105,7 @@ def test_a_confounder_design_drops_the_treatment_and_adds_an_intercept():
 def test_a_positivity_record_counts_clipped_rows():
     raw = numpy.array([0.001, 0.5, 0.999, 0.3])
     clipped = numpy.clip(raw, 0.01, 0.99)
-    assert causal.positivity(raw, clipped, 0.01) == {
+    assert method(clip=0.01).positivity(raw, clipped) == {
         "status": "diagnosed_not_proven",
         "raw_min": 0.001,
         "raw_max": 0.999,
@@ -90,16 +118,14 @@ def test_a_positivity_record_counts_clipped_rows():
 
 def test_an_ipw_fit_is_the_hajek_estimate_at_the_fitted_propensity():
     matrix, y = world()
-    ate, variance, diagnostics, design = causal.ipw(
-        matrix, y, 0, policy(), None
-    )
-    assert design.tolist() == causal.confound(matrix, 0).tolist()
-    propensity, raw, ignored = crossfitting.propensities(
-        design, matrix[:, 0], design, policy()
-    )
-    expected, expected_variance, ignored = weighting.hajek(
-        matrix[:, 0], y, propensity, (design, raw)
-    )
+    ate, variance, diagnostics, design = method().weigh(matrix, y, None)
+    assert design.tolist() == causal.Binary.confound(matrix, 0).tolist()
+    propensity, raw, ignored = crossfitting.Training(
+        design=design, treatment=matrix[:, 0], values=y, policy=policy()
+    ).propensities(design)
+    expected, expected_variance, ignored = weighting.Weighting(
+        treatment=matrix[:, 0], values=y, propensity=propensity
+    ).hajek((design, raw))
     assert ate.tolist() == pytest.approx([expected])
     assert variance.shape == (1, 1)
     assert variance[0, 0] == pytest.approx(expected_variance)
@@ -121,9 +147,9 @@ def test_an_ipw_fit_is_the_hajek_estimate_at_the_fitted_propensity():
 def test_a_clustered_ipw_fit_adds_cluster_diagnostics():
     matrix, y = world()
     clusters = numpy.repeat(numpy.arange(20), 20)
-    ignored, ignored, diagnostics, ignored = causal.ipw(
-        matrix, y, 0, policy(covariance="clustered", cluster="c"), clusters
-    )
+    ignored, ignored, diagnostics, ignored = method(
+        covariance="clustered", cluster="c"
+    ).weigh(matrix, y, clusters)
     assert (
         diagnostics["uncertainty_method"]
         == "clustered_centered_influence_function"
@@ -134,51 +160,52 @@ def test_a_clustered_ipw_fit_adds_cluster_diagnostics():
 
 def test_an_aipw_fit_averages_the_augmented_score():
     matrix, y = world()
-    ate, variance, diagnostics, inputs = causal.dr(
-        matrix, y, 0, policy("aipw_ate"), None
+    ate, variance, diagnostics, arrays = method("aipw_ate").score(
+        matrix, y, None
     )
-    fitted = crossfitting.nuisance(
-        inputs["nuisance_design"], inputs["treatment"], y, policy("aipw_ate")
+    fitted = crossfitting.Nuisance.fit(
+        crossfitting.Training(
+            design=arrays["nuisance_design"],
+            treatment=arrays["treatment"],
+            values=y,
+            policy=policy("aipw_ate"),
+        )
     )
-    score = weighting.aipw(
-        fitted.treated,
-        fitted.control,
-        inputs["treatment"],
-        y,
-        fitted.propensity,
-    )
+    score = weighting.Weighting(
+        treatment=arrays["treatment"], values=y, propensity=fitted.propensity
+    ).aipw(fitted.treated, fitted.control)
     assert ate[0] == pytest.approx(score.mean())
-    numpy.testing.assert_allclose(inputs["outcome_treated"], fitted.treated)
+    numpy.testing.assert_allclose(arrays["outcome_treated"], fitted.treated)
     assert diagnostics["method"] == "augmented_ipw"
     assert (
         diagnostics["uncertainty_method"]
         == "influence_function_with_fitted_nuisance"
     )
     assert diagnostics["cross_fitting"]["status"] == "disabled"
-    assert inputs["fold_assignments"].tolist() == [0] * 400
+    assert arrays["fold_assignments"].tolist() == [0] * 400
     assert 1.8 < ate[0] < 2.2
     assert variance[0, 0] == diagnostics["influence_function"]["variance"]
 
 
 def test_a_cross_fitted_aipw_fit_names_its_uncertainty():
     matrix, y = world()
-    ignored, ignored, diagnostics, inputs = causal.dr(
-        matrix, y, 0, policy("aipw_ate", folds=2), None
+    ignored, ignored, diagnostics, arrays = method("aipw_ate", folds=2).score(
+        matrix, y, None
     )
     assert (
         diagnostics["uncertainty_method"]
         == "influence_function_with_cross_fitted_nuisance"
     )
-    assert inputs["fold_assignments"].tolist()[:4] == [0, 1, 0, 1]
+    assert arrays["fold_assignments"].tolist()[:4] == [0, 1, 0, 1]
 
 
 def test_a_propensity_estimator_reports_the_ate_with_normal_p_values():
     matrix, y = world()
-    for estimator, method in (
+    for estimator, reference in (
         ("ipw_ate", "scipy.optimize.minimize:BFGS_propensity"),
         ("aipw_ate", "scipy.optimize.minimize:BFGS_plus_lstsq"),
     ):
-        fit = causal.balance(matrix, y, policy(estimator), None)
+        fit = method(estimator).fit(sample(matrix, y))
         assert fit.names == ("ate",)
         assert fit.likelihood == "gaussian"
         assert fit.diagnostics["likelihood"] == "gaussian"
@@ -187,7 +214,7 @@ def test_a_propensity_estimator_reports_the_ate_with_normal_p_values():
         assert fit.p_values[0] == pytest.approx(
             2 * stats.norm.sf(abs(fit.coefficients[0]) / se)
         )
-        assert fit.reference["method"] == method
+        assert fit.reference["method"] == reference
         assert fit.reference["passed"] is True
 
 
@@ -219,7 +246,7 @@ class TestProjection:
     def test_the_propensity_correction_is_the_stacked_derivative(self):
         matrix, y = world()
         t = matrix[:, 0]
-        design = causal.confound(matrix, 0)
+        design = causal.Binary.confound(matrix, 0)
         found = numpy.linalg.lstsq(
             design, special.logit(numpy.clip(t, 0.25, 0.75)), rcond=None
         )[0]
@@ -247,7 +274,7 @@ class TestProjection:
         )
         slope = -t * (y - mt) / raw**2 - (1 - t) * (y - mc) / (1 - raw) ** 2
         numpy.testing.assert_allclose(
-            weighting.Projection.propensity(design, t, raw, raw, slope),
+            weighting.Projection(design=design).propensity(t, raw, raw, slope),
             expected,
             rtol=1e-5,
             atol=1e-9,
@@ -259,8 +286,8 @@ class TestProjection:
         raw = numpy.array([0.5, 0.5, 0.5, 0.995])
         clipped = numpy.minimum(raw, 0.99)
         slope = numpy.array([0.0, 0.0, 0.0, 7.0])
-        assert weighting.Projection.propensity(
-            design, t, raw, clipped, slope
+        assert weighting.Projection(design=design).propensity(
+            t, raw, clipped, slope
         ) == pytest.approx(numpy.zeros(4))
 
     def test_the_outcome_corrections_vanish_at_a_known_propensity(self):
@@ -271,8 +298,8 @@ class TestProjection:
         t = numpy.array([1.0, 1.0, 0.0, 0.0])
         e = numpy.full(4, 0.5)
         residual = numpy.array([0.3, -0.3, 0.2, -0.2])
-        found = weighting.Projection.outcome(
-            design, t == 1.0, residual, 1.0 - t / e
+        found = weighting.Projection(design=design).outcome(
+            t == 1.0, residual, 1.0 - t / e
         )
         assert found == pytest.approx(numpy.zeros(4))
 
@@ -289,7 +316,7 @@ class TestProjection:
     def test_the_aipw_corrections_are_the_stacked_derivatives(self):
         matrix, y = world()
         t = matrix[:, 0]
-        design = causal.confound(matrix, 0)
+        design = causal.Binary.confound(matrix, 0)
         arm = t == 1.0
         gamma = numpy.array([0.1, 0.6])
         treated = numpy.linalg.lstsq(design[arm], y[arm], rcond=None)[0]
@@ -329,8 +356,7 @@ class TestProjection:
             expected += scores[block] @ numpy.linalg.solve(
                 hessians[block], numpy.asarray(derivative)
             )
-        found = weighting.Projection.augmented(
-            design,
+        found = weighting.Projection(design=design).augmented(
             t,
             y,
             (e, e, design @ treated, design @ control),
@@ -339,8 +365,8 @@ class TestProjection:
 
     def test_an_aipw_fit_propagates_its_nuisance_models(self):
         matrix, y = world()
-        ignored, ignored, diagnostics, ignored = causal.dr(
-            matrix, y, 0, policy("aipw_ate"), None
+        ignored, ignored, diagnostics, ignored = method("aipw_ate").score(
+            matrix, y, None
         )
         assert diagnostics["propensity_estimation_uncertainty"] == "propagated"
         assert diagnostics["outcome_model_uncertainty"] == "propagated"

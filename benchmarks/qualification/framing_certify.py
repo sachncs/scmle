@@ -81,6 +81,7 @@ from benchmarks import sources
 from scmle.assurance.charter import contracts
 import scmle.assurance.charter.feasibility
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.framing import baseline
 from scmle.assurance.framing import costs
 from scmle.assurance.framing import draft
@@ -108,7 +109,9 @@ BASE_SENSITIVITY = 0.6
 BASE_FALSE_POSITIVE = 0.2
 LABEL_ROWS = 1000
 LABEL_RUNS = 500
-LABEL_POLICY = certificates.Standard(0.95, 0.05, 1 - 2 * RISK, "exact")
+LABEL_POLICY = certificates.Standard(
+    recall=0.95, alarms=0.05, confidence=1 - 2 * RISK, method="exact"
+)
 FEASIBILITY_RUNS = 500
 FEASIBILITY_ROWS = 600
 FEASIBILITY_CLUSTERS = 60
@@ -182,7 +185,7 @@ def null_parameters(kind: str) -> tuple[float, float]:
     Raises:
         ValueError: If `kind` is not one of the three.
     """
-    w_lo, w_hi = (costs.odds(t) for t in RANGE)
+    w_lo, w_hi = (costs.Outcomes.odds(t) for t in RANGE)
     if kind == "null_both":
         return BASE_SENSITIVITY, BASE_FALSE_POSITIVE
     if kind == "null_hi":
@@ -211,7 +214,9 @@ def claim_p(seed: int, clusters: int, se_a: float, fp_a: float) -> float:
     """
     y, a, b, group = world(seed, clusters, se_a, fp_a)
     return max(
-        baseline.ttest(baseline.advantage(y, a, b, t), group).p_value
+        baseline.Clustered.ttest(
+            costs.Outcomes(y).advantage(a, b, t), group
+        ).p_value
         for t in RANGE
     )
 
@@ -284,8 +289,8 @@ def closed_form_power(se_a: float, fp_a: float, clusters: int) -> float:
     y, a, b, group = world(DEV_SEED_BASE, 4000, se_a, fp_a)
     worst = 1.0
     for t in RANGE:
-        d = baseline.advantage(y, a, b, t)
-        rho, m = feasibility.intraclass(d, group)
+        d = costs.Outcomes(y).advantage(a, b, t)
+        rho, m = feasibility.Verdict.intraclass(d, group)
         deff = 1 + (m - 1) * rho
         n = clusters * CLUSTER_SIZE
         z = d.mean() * math.sqrt(n / deff) / d.std(ddof=1)
@@ -363,11 +368,15 @@ def label_certificate(
         The certificate and the measurements.
     """
     detected = sum(
-        baseline.screen(*label_world(planted=True, seed=offset + s)).flagged
+        baseline.Selectivity.screen(
+            *label_world(planted=True, seed=offset + s)
+        ).flagged
         for s in range(LABEL_RUNS)
     )
     alarms = sum(
-        baseline.screen(*label_world(planted=False, seed=offset + s)).flagged
+        baseline.Selectivity.screen(
+            *label_world(planted=False, seed=offset + s)
+        ).flagged
         for s in range(LABEL_RUNS)
     )
     result = qualification.Certificate(
@@ -381,13 +390,13 @@ def label_certificate(
             seed=offset, component="framing.certify.labels", index=0
         ).path(),
     )
-    cert = certificates.certify(
+    cert = certificates.Certification.certify(
         baseline.DETECTOR_ID,
         code_digest(),
-        certificates.checksum(
-            [
-                certificates.digest(
-                    json.dumps(
+        hashing.Corpus(
+            parts=(
+                hashing.Source(
+                    text=json.dumps(
                         {
                             "rows": LABEL_ROWS,
                             "tolerance": baseline.LABEL_TOLERANCE,
@@ -398,9 +407,9 @@ def label_certificate(
                         },
                         sort_keys=True,
                     )
-                )
-            ]
-        ),
+                ).digest(),
+            )
+        ).digest(),
         [offset],
         [result],
         LABEL_POLICY,
@@ -420,9 +429,9 @@ def code_digest() -> str:
     """Hash of the selective-label detector, the certificate key.
 
     Returns:
-        The code hash of `baseline.screen`.
+        The code hash of `baseline.Selectivity.screen`.
     """
-    return certificates.fingerprint(baseline.screen)
+    return hashing.Code(objects=(baseline.Selectivity.screen,)).digest()
 
 
 def feasibility_run(seed: int, ratio: float) -> tuple[str, str]:
@@ -439,18 +448,18 @@ def feasibility_run(seed: int, ratio: float) -> tuple[str, str]:
     """
     se_a, fp_a = 0.85, 0.12
     big = world(DEV_SEED_BASE, 4000, se_a, fp_a)
-    d_big = baseline.advantage(*big[:3], RANGE[0])
-    rho, m = feasibility.intraclass(d_big, big[3])
+    d_big = costs.Outcomes(big[0]).advantage(big[1], big[2], RANGE[0])
+    rho, m = feasibility.Verdict.intraclass(d_big, big[3])
     deff = 1 + (m - 1) * rho
     s_true = float(d_big.std(ddof=1))
     delta_min = 0.04
-    required = scmle.assurance.charter.feasibility.n_required_mean(
-        delta_min / s_true, alpha=ALPHA, k_max=1, power=0.8
-    )
+    required = scmle.assurance.charter.feasibility.Design(
+        alpha=ALPHA, quota=1, power=0.8
+    ).means(delta_min / s_true)
     n_conf = round(ratio * required * deff)
     y, a, b, group = world(seed, FEASIBILITY_CLUSTERS, se_a, fp_a)
-    d = baseline.advantage(y, a, b, RANGE[0])
-    got = feasibility.assess(
+    d = costs.Outcomes(y).advantage(a, b, RANGE[0])
+    got = feasibility.Verdict.assess(
         d,
         group,
         delta_min=delta_min,
@@ -546,32 +555,34 @@ def omission_asks(seed: int, flips: bool, given: bool) -> bool:
     """
     frame, pilot = omission_frame(seed, flips)
     source = draft.Offer(
-        "warehouse://crm/accounts",
-        tuple(frame.columns),
+        uri="warehouse://crm/accounts",
+        columns=tuple(frame.columns),
         key=("customer_id",),
     )
-    request = draft.Request("Predict churn for each customer.", source)
+    request = draft.Request(
+        text="Predict churn for each customer.", source=source
+    )
     model = (
         costs.Tariff(
-            0.0,
-            5.0,
-            1.0,
-            0.0,
-            0.05,
-            0.5,
-            (costs.Basis.HUMAN,) * 4,
-            costs.Basis.HUMAN,
+            c_00=0.0,
+            c_01=5.0,
+            c_10=1.0,
+            c_11=0.0,
+            low=0.05,
+            high=0.5,
+            sources=(costs.Basis.HUMAN,) * 4,
+            basis=costs.Basis.HUMAN,
         )
         if given
         else None
     )
-    result = draft.frame(
-        request,
-        frame,
-        cost_model=model,
-        baseline_column="current_rule",
-        pilot_actions=pilot.tolist(),
-    )
+    result = draft.Framer(
+        request=request,
+        sample=frame,
+        cost=model,
+        column="current_rule",
+        pilot=pilot.tolist(),
+    ).frame()
     return any(q.slot == "cost_threshold" for q in result.questions)
 
 
@@ -618,7 +629,7 @@ def fuzz_rows(count: int = 1000) -> dict[str, Any]:
     Returns:
         The number tried and the number accepted.
     """
-    base = contracts.template()
+    base = contracts.Charter.template()
     base["question"] = "q"
     base["estimand"].update(
         population="p",
@@ -721,8 +732,8 @@ def problems(
         measured minimum and an accepted malformed charter.
     """
     found = []
-    report = certificates.audit(
-        store, {baseline.DETECTOR_ID: (code_digest(), baseline.DEFECT_TYPE)}
+    report = store.audit(
+        {baseline.DETECTOR_ID: (code_digest(), baseline.DEFECT_TYPE)}
     )
     found += [f"{d}: missing" for d in report.missing]
     found += [f"{d}: stale" for d in report.stale]
@@ -753,8 +764,8 @@ def descriptive_only(
         The names of methods that missed their floor.
     """
     names = []
-    report = certificates.audit(
-        store, {baseline.DETECTOR_ID: (code_digest(), baseline.DEFECT_TYPE)}
+    report = store.audit(
+        {baseline.DETECTOR_ID: (code_digest(), baseline.DEFECT_TYPE)}
     )
     names += [f"{d}/{baseline.DEFECT_TYPE}" for d in report.uncertified]
     if document:

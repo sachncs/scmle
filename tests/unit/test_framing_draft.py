@@ -13,7 +13,16 @@ from scmle.assurance.framing import provenance
 from scmle.assurance.framing import refusal
 
 HUMAN = (costs.Basis.HUMAN,) * 4
-MODEL = costs.Tariff(0.0, 5.0, 1.0, 0.0, 0.05, 0.5, HUMAN, costs.Basis.HUMAN)
+MODEL = costs.Tariff(
+    c_00=0.0,
+    c_01=5.0,
+    c_10=1.0,
+    c_11=0.0,
+    low=0.05,
+    high=0.5,
+    sources=HUMAN,
+    basis=costs.Basis.HUMAN,
+)
 
 
 def table(n=400, seed=0):
@@ -35,17 +44,19 @@ def request(frame, text="Predict churn for each customer.", **kw):
     if "resolved_at" in frame.columns:
         kw.setdefault("time", "resolved_at")
     source = draft.Offer(
-        "warehouse://crm/accounts",
-        tuple(frame.columns),
+        uri="warehouse://crm/accounts",
+        columns=tuple(frame.columns),
         key=("customer_id",),
         **kw,
     )
-    return draft.Request(text, source)
+    return draft.Request(text=text, source=source)
 
 
 def test_deterministic_draft_assembles_an_unsigned_charter():
     frame = table()
-    result = draft.frame(request(frame), frame, cost_model=MODEL)
+    result = draft.Framer(
+        request=request(frame), sample=frame, cost=MODEL
+    ).frame()
     assert result.status == draft.WITH_QUESTIONS
     assert result.charter is not None
     assert result.charter.estimand.target == "churn"
@@ -54,7 +65,9 @@ def test_deterministic_draft_assembles_an_unsigned_charter():
     assert result.charter.costs == MODEL
     assert "deployment_population" in result.pending
     assert provenance.Filling.LLM not in result.fields.values()
-    again = draft.frame(request(frame), frame, cost_model=MODEL)
+    again = draft.Framer(
+        request=request(frame), sample=frame, cost=MODEL
+    ).frame()
     assert again.charter.digest == result.charter.digest
 
 
@@ -63,7 +76,9 @@ def test_missing_named_column_refuses_and_lists_it():
     # Enforces website/src/pages/docs/artifacts.astro:51.
     # Enforces website/src/pages/docs/causal-decision.astro:33.
     frame = table()
-    result = draft.frame(request(frame, "Predict `churn_flag` please."), frame)
+    result = draft.Framer(
+        request=request(frame, "Predict `churn_flag` please."), sample=frame
+    ).frame()
     assert result.status == draft.REFUSED
     assert result.refusal["missing_columns"] == ["churn_flag"]
     assert result.charter is None
@@ -74,7 +89,7 @@ def test_unfillable_critical_slot_refuses_with_a_closed_question():
     # Enforces website/src/pages/docs/artifacts.astro:51.
     # Enforces website/src/pages/docs/causal-decision.astro:33.
     frame = table().drop(columns=["as_of", "resolved_at"])
-    result = draft.frame(request(frame), frame)
+    result = draft.Framer(request=request(frame), sample=frame).frame()
     assert result.status == draft.REFUSED
     assert result.refusal["unfilled"] == ["prediction_moment"]
 
@@ -84,7 +99,9 @@ def test_moment_after_target_time_is_a_blocking_check():
     # Enforces website/src/pages/docs/artifacts.astro:51.
     frame = table()
     frame["resolved_at"] = frame["as_of"] - pandas.Timedelta(days=1)
-    result = draft.frame(request(frame, time="resolved_at"), frame)
+    result = draft.Framer(
+        request=request(frame, time="resolved_at"), sample=frame
+    ).frame()
     assert result.status == draft.REFUSED
     assert result.refusal["failed"] == ["moment_before_target"]
 
@@ -96,24 +113,30 @@ def test_data_checks_flag_population_and_duplicates():
         "unit": ["region"],
         "population": "region == 'n'",
     }
-    checks = {c.name: c for c in draft.vet(frame, slots, request(frame).source)}
+    checks = {
+        c.name: c
+        for c in draft.Sample(frame=frame, source=request(frame).source).vet(
+            slots
+        )
+    }
     assert checks["unit_unique"].ok is False
     assert checks["population_coverage"].ok is True
-    everything = draft.vet(
-        frame, {"population": "customer_id >= 0"}, request(frame).source
+    everything = draft.Sample(frame=frame, source=request(frame).source).vet(
+        {"population": "customer_id >= 0"}
     )
     assert everything[0].ok is False
-    odd = draft.vet(
-        frame, {"population": "__import__('os')"}, request(frame).source
+    odd = draft.Sample(frame=frame, source=request(frame).source).vet(
+        {"population": "__import__('os')"}
     )
     assert odd[0].blocking and not odd[0].ok
 
 
 def test_causal_wording_sets_the_kind_only():
     frame = table()
-    result = draft.frame(
-        request(frame, "What is the effect of discounts on churn?"), frame
-    )
+    result = draft.Framer(
+        request=request(frame, "What is the effect of discounts on churn?"),
+        sample=frame,
+    ).frame()
     assert result.charter.estimand.kind == "causal"
 
 
@@ -128,10 +151,10 @@ def test_artifacts_are_written(tmp_path):
     # Enforces docs/ARTIFACTS.md:85.
     # Enforces website/src/pages/docs/artifacts.astro:51.
     frame = table()
-    result = draft.frame(
-        request(frame), frame, cost_model=MODEL, baseline_column="current_rule"
-    )
-    names = draft.emit(result, tmp_path)
+    result = draft.Framer(
+        request=request(frame), sample=frame, cost=MODEL, column="current_rule"
+    ).frame()
+    names = result.emit(tmp_path)
     assert {
         "framing_draft.json",
         "decision_cost_model.json",
@@ -140,18 +163,20 @@ def test_artifacts_are_written(tmp_path):
     } <= set(names)
     stored = json.loads((tmp_path / "framing_draft.json").read_text())
     assert stored["charter_hash"] == result.charter.digest
-    refused = draft.frame(request(frame, "Predict `nope`."), frame)
-    assert "framing_refusal.json" in draft.emit(refused, tmp_path / "r")
+    refused = draft.Framer(
+        request=request(frame, "Predict `nope`."), sample=frame
+    ).frame()
+    assert "framing_refusal.json" in refused.emit(tmp_path / "r")
 
 
 def test_link_report_is_descriptive():
     # Enforces docs/ARTIFACTS.md:51.
     frame = table()
-    result = draft.frame(request(frame), frame)
-    link = draft.linkage(result.charter, list(frame.columns))
+    result = draft.Framer(request=request(frame), sample=frame).frame()
+    link = draft.Request.linkage(result.charter, list(frame.columns))
     assert link["fields"]["target"]["status"] == "resolved"
     assert link["gating"] is False
-    other = draft.linkage(result.charter, ["x"])
+    other = draft.Request.linkage(result.charter, ["x"])
     assert other["fields"]["target"]["status"] == "unresolved"
 
 
@@ -177,20 +202,20 @@ def test_llm_path_fills_slots_as_llm_and_replay_is_hash_identical(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", no_network)
     frame = table()
     plain = request(frame, "Who leaves?")
-    first = draft.frame(
-        plain,
-        frame,
+    first = draft.Framer(
+        request=plain,
+        sample=frame,
         sampler=replay([SAMPLE] * 10),
         tau=0.1,
         human={"question": "Who leaves?"},
-    )
-    second = draft.frame(
-        plain,
-        frame,
+    ).frame()
+    second = draft.Framer(
+        request=plain,
+        sample=frame,
         sampler=replay([SAMPLE] * 10),
         tau=0.1,
         human={"question": "Who leaves?"},
-    )
+    ).frame()
     assert first.status != draft.REFUSED
     assert first.fields["target"] is provenance.Filling.LLM
     assert first.charter.digest == second.charter.digest
@@ -206,19 +231,26 @@ def test_disagreement_or_missing_tau_refuses():
     # Enforces website/src/pages/docs/causal-decision.astro:46.
     frame = table()
     mixed = [SAMPLE] * 6 + [{**SAMPLE, "target": "region"}] * 4
-    result = draft.frame(request(frame), frame, sampler=replay(mixed), tau=0.1)
+    result = draft.Framer(
+        request=request(frame), sample=frame, sampler=replay(mixed), tau=0.1
+    ).frame()
     assert result.status == draft.REFUSED
     assert "target" in result.refusal["conflicts"]
-    unset = draft.frame(request(frame), frame, sampler=replay([SAMPLE] * 10))
+    unset = draft.Framer(
+        request=request(frame), sample=frame, sampler=replay([SAMPLE] * 10)
+    ).frame()
     assert unset.status == draft.REFUSED
 
 
 def test_llm_proposal_naming_a_missing_column_is_discarded():
     frame = table()
     bad = {**SAMPLE, "prediction_moment": "not_a_column"}
-    result = draft.frame(
-        request(frame), frame, sampler=replay([bad] * 10), tau=0.1
-    )
+    result = draft.Framer(
+        request=request(frame),
+        sample=frame,
+        sampler=replay([bad] * 10),
+        tau=0.1,
+    ).frame()
     assert result.status != draft.REFUSED
     assert result.discarded
     assert provenance.Filling.LLM not in result.fields.values()
@@ -229,14 +261,18 @@ def test_consensus_scores_population_by_jaccard():
     samples = [{**SAMPLE, "population": "region == 'n'"}] * 5 + [
         {**SAMPLE, "population": "region == 's'"}
     ] * 5
-    agreed = refusal.consensus(frame, samples)
+    agreed = refusal.Consensus.reach(frame, samples)
     assert agreed.agreement["population"] < 0.6
     assert "population" in agreed.conflicts
 
 
 def test_refusal_follows_the_calibrated_tau_and_the_cp_bound():
-    assert refusal.refuse(0.0, None) and not refusal.refuse(0.0, 0.0)
-    assert refusal.ceiling(0, 59) == pytest.approx(
+    assert refusal.Consensus(
+        values={}, agreement={}, ambiguity=0.0, conflicts=()
+    ).refuse(None) and not refusal.Consensus(
+        values={}, agreement={}, ambiguity=0.0, conflicts=()
+    ).refuse(0.0)
+    assert refusal.Calibration.ceiling(0, 59) == pytest.approx(
         1 - 0.05 ** (1 / 59), rel=1e-6
     )
 
@@ -249,4 +285,4 @@ def test_replay_sampler_runs_out():
 def test_schema_gate_rejects_malformed_charter_records():
     found = framing_certify.fuzz_rows(1000)
     assert found["accepted"] == 0
-    assert contracts.template()["unit"] == ""
+    assert contracts.Charter.template()["unit"] == ""

@@ -27,7 +27,16 @@ HUMAN = (costs.Basis.HUMAN,) * 4
 
 
 def cost_model():
-    return costs.Tariff(0.0, 5.0, 1.0, 0.0, 0.05, 0.5, HUMAN, costs.Basis.HUMAN)
+    return costs.Tariff(
+        c_00=0.0,
+        c_01=5.0,
+        c_10=1.0,
+        c_11=0.0,
+        low=0.05,
+        high=0.5,
+        sources=HUMAN,
+        basis=costs.Basis.HUMAN,
+    )
 
 
 ESTIMAND = {
@@ -35,7 +44,7 @@ ESTIMAND = {
     "population": "p",
     "target": "t",
     "moment": "m",
-    "intercurrent": (contracts.Event("e", "s"),),
+    "intercurrent": (contracts.Event(event="e", strategy="s"),),
     "summary": "auc",
 }
 
@@ -101,28 +110,28 @@ def test_set_sizes_bounds_and_messages():
     assert message(partial(contracts.Sizes, confirmation=float("nan"))) == (
         "confirmation must be a finite number"
     )
-    assert message(partial(contracts.Sizes, 0.25, -1)) == (
+    assert message(partial(contracts.Sizes, confirmation=0.25, embargo=-1)) == (
         "embargo must be non-negative"
     )
 
 
 def test_choice_messages():
-    assert message(partial(contracts.Choice, " ", ("a",), "a")) == (
-        "name must not be empty"
-    )
-    assert message(partial(contracts.Choice, "n", ["a"], "a")) == (
-        "options must be a tuple"
-    )
-    assert message(partial(contracts.Choice, "n", (), "a")) == (
-        "options must be non-empty and distinct"
-    )
-    assert message(partial(contracts.Choice, "n", ("a", "a"), "a")) == (
-        "options must be non-empty and distinct"
-    )
-    assert message(partial(contracts.Choice, "n", ("a", "b"), "z")) == (
-        "default must be one of the options"
-    )
-    contracts.Choice("n", ("a", "b"), "b")
+    assert message(
+        partial(contracts.Choice, name=" ", options=("a",), default="a")
+    ) == ("name must not be empty")
+    assert message(
+        partial(contracts.Choice, name="n", options=["a"], default="a")
+    ) == ("options must be a tuple")
+    assert message(
+        partial(contracts.Choice, name="n", options=(), default="a")
+    ) == ("options must be non-empty and distinct")
+    assert message(
+        partial(contracts.Choice, name="n", options=("a", "a"), default="a")
+    ) == ("options must be non-empty and distinct")
+    assert message(
+        partial(contracts.Choice, name="n", options=("a", "b"), default="z")
+    ) == ("default must be one of the options")
+    contracts.Choice(name="n", options=("a", "b"), default="b")
 
 
 @pytest.mark.parametrize(
@@ -155,7 +164,7 @@ def test_a_single_trial_and_a_seed_of_zero_are_allowed():
 
 
 def test_the_template_is_pinned():
-    template = contracts.template()
+    template = contracts.Charter.template()
     assert json.loads(json.dumps(template)) == template
     assert template["estimand"]["kind"] == "predictive"
     assert template["sets"] == {
@@ -285,7 +294,7 @@ def test_load_errors_are_whole_messages(tmp_path):
 
 
 def test_every_text_slot_of_the_template_is_empty_and_named():
-    estimand = contracts.template()["estimand"]
+    estimand = contracts.Charter.template()["estimand"]
     for key in ("population", "target", "moment", "summary"):
         assert estimand[key] == "", key
 

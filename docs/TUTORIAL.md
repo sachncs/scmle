@@ -40,7 +40,7 @@ if __name__ == "__main__":
     logging.info("\n%s", result.leaderboard()[["model", "status", "score"]])
     logging.info("\n%s", result.salience().head())
     # Sign with your own secret, or set SCMLE_SIGNING_KEY.
-    result.save("artifacts/churn", signing_key="tutorial-signing-key")
+    result.bundle.save("artifacts/churn", signing_key="tutorial-signing-key")
 ```
 
 Open `runs/run_*/report.html`, and read
@@ -433,7 +433,7 @@ if __name__ == "__main__":
     data = pandas.read_parquet("customers.parquet")
     features = data.drop(columns="churn")
     result = scmle.api.project.Project(data[:300], "churn", budget=120).run()
-    result.save("artifacts/early", signing_key="tutorial-signing-key")
+    result.bundle.save("artifacts/early", signing_key="tutorial-signing-key")
 
     # Deployment. Any model: a hardened service folder (Dockerfile pinned by
     # digest at build time, locked requirements, SBOM, signed provenance).
@@ -446,7 +446,7 @@ if __name__ == "__main__":
 
     # What would change this decision? Only the listed columns may change.
     row = features.head(1)
-    flipped = 1 - result.predict(row)[0]  # the other decision
+    flipped = 1 - result.bundle.predict(row)[0]  # the other decision
     found = result.bundle.counterfactual(
         row, flipped, actionable=["monthly_spend", "plan"], background=features
     )
@@ -459,10 +459,10 @@ if __name__ == "__main__":
     logging.info(
         result.diagnostics["adversarial_validation"]
     )  # dev vs test shift
-    logging.info(result.explain(rows, background))  # per-prediction attribution
     logging.info(
-        result.bundle.predict_set(rows, coverage=0.9)
-    )  # classification
+        result.bundle.explain(rows, background)
+    )  # per-prediction attribution
+    logging.info(result.bundle.sets(rows, coverage=0.9))  # classification
 ```
 
 A regression model gives prediction intervals:
@@ -479,9 +479,9 @@ if __name__ == "__main__":
     data = pandas.read_parquet("customers.parquet").drop(columns="churn")
     result = scmle.api.project.Project(data, "monthly_spend", budget=120).run()
     rows = data.drop(columns="monthly_spend").head(5)
-    logging.info(result.bundle.predict_interval(rows, coverage=0.9))
+    logging.info(result.bundle.interval(rows, coverage=0.9))
     # Adaptive width:
-    logging.info(result.bundle.predict_interval(rows, 0.9, method="quantile"))
+    logging.info(result.bundle.interval(rows, 0.9, method="quantile"))
 ```
 
 ONNX where the model allows it (forests, linear, SVM, LightGBM, XGBoost;

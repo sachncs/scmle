@@ -96,7 +96,7 @@ Online (level `alpha_promote = 1/50` for one experiment, `alpha_rollback =
   promote at `Delta = 2 delta_min` for a binary metric (control 0.10) and a
   bounded metric (Beta(2, 8) control, mean shift 0.04), `n_max = 20000`,
   `R = 500`, against the fixed-horizon sizes
-  (`feasibility.n_required_two_proportions` and the null-shifted normal
+  (`feasibility.Design.proportions` and the null-shifted normal
   approximation). Reported, no floor.
 * Rollback (gate B4 `gate_b4`). Boundary `Delta = -tau` (0.20 against 0.18,
   `tau = 0.02`), `n_max = 4000`, `R = 10000`. Pass: false rollback
@@ -203,7 +203,8 @@ from benchmarks.qualification import f11_generators
 from scmle.artifacts import bundle
 from scmle.assurance.charter import feasibility
 import scmle.assurance.charter.decision
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
+from scmle.assurance.detectors import intervals
 from scmle.assurance.framing import costs
 import scmle.assurance.ledger.budget
 import scmle.certificates
@@ -335,7 +336,7 @@ def wilson(hits: int, runs: int) -> list[float]:
     Returns:
         The lower and upper bounds.
     """
-    low, high = certificates.bound(hits, runs, 0.95)
+    low, high = intervals.Proportion(successes=hits, trials=runs).wilson(0.95)
     return [low, high]
 
 
@@ -364,7 +365,14 @@ def cost_model() -> costs.Tariff:
     """
     human = (costs.Basis.HUMAN,) * 4
     return costs.Tariff(
-        0.0, C_FN, C_FP, 0.0, 0.02, 0.15, human, costs.Basis.HUMAN
+        c_00=0.0,
+        c_01=C_FN,
+        c_10=C_FP,
+        c_11=0.0,
+        low=0.02,
+        high=0.15,
+        sources=human,
+        basis=costs.Basis.HUMAN,
     )
 
 
@@ -502,11 +510,18 @@ def gate_a2(runs: int, base: int = 0) -> dict[str, Any]:
         fp, fn = rng.uniform(1, 9), rng.uniform(1, 90)
         human = (costs.Basis.HUMAN,) * 4
         model = costs.Tariff(
-            0.0, fn, fp, 0.0, 0.001, 0.999, human, costs.Basis.HUMAN
+            c_00=0.0,
+            c_01=fn,
+            c_10=fp,
+            c_11=0.0,
+            low=0.001,
+            high=0.999,
+            sources=human,
+            basis=costs.Basis.HUMAN,
         )
         t = fp / (fp + fn)
-        lhs = costs.net_benefit(y, a, t)
-        rhs = (fn * y.mean() - costs.price(y, a, model)) / fn
+        lhs = costs.Outcomes(y).benefit(a, t)
+        rhs = (fn * y.mean() - costs.Outcomes(y).price(a, model)) / fn
         worst = max(worst, abs(lhs - rhs))
     cut, prevalence, delta, t = 0.8, 0.2, 1.5, 0.2
     truth = float(
@@ -517,7 +532,9 @@ def gate_a2(runs: int, base: int = 0) -> dict[str, Any]:
         score, y, ignored = f11_generators.binormal(
             rng_for(base, "a2.world", index), 20000, prevalence, delta
         )
-        values.append(costs.net_benefit(y, (score >= cut).astype(float), t))
+        values.append(
+            costs.Outcomes(y).benefit((score >= cut).astype(float), t)
+        )
     arr = numpy.array(values)
     se = float(arr.std(ddof=1) / math.sqrt(runs))
     inside = abs(float(arr.mean()) - truth) <= 3 * se
@@ -1167,7 +1184,11 @@ def fair_constraint(
         An equal-opportunity constraint on `group` with that gap.
     """
     return scmle.assurance.charter.decision.Constraint(
-        "group", "equal_opportunity", gap, "group_thresholds", "certify"
+        attribute="group",
+        criterion="equal_opportunity",
+        gap=gap,
+        mechanism="group_thresholds",
+        attestation="certify",
     )
 
 
@@ -1281,7 +1302,7 @@ def gate_a8(runs: int, base: int = 0) -> dict[str, Any]:
     for pair in pairs:
         declared = tuple(
             scmle.assurance.charter.decision.Constraint(
-                "group", c, 0.05, "reweighing"
+                attribute="group", criterion=c, gap=0.05, mechanism="reweighing"
             )
             for c in pair
         )
@@ -1299,7 +1320,7 @@ def gate_a8(runs: int, base: int = 0) -> dict[str, Any]:
         refused["/".join(pair)] = count
     declared = tuple(
         scmle.assurance.charter.decision.Constraint(
-            "group", c, 0.05, "reweighing"
+            attribute="group", criterion=c, gap=0.05, mechanism="reweighing"
         )
         for c in pairs[0]
     )
@@ -1491,7 +1512,9 @@ def gate_b2(runs: int, base: int = 0) -> dict[str, Any]:
         The promotions (primary and guardrail both crossing), rate,
         interval, bound and `passed`.
     """
-    guard = scmle.assurance.charter.decision.Guardrail("bounce", margin=0.05)
+    guard = scmle.assurance.charter.decision.Guardrail(
+        name="bounce", margin=0.05
+    )
     plan = plan_for(n_max=6000, guardrails=(guard,))
     hits = 0
     chunk = 250
@@ -1579,9 +1602,9 @@ def esn_metric(kind: str, runs: int, base: int) -> dict[str, Any]:
         stops.extend(when[crossed].tolist() + [None] * int((~crossed).sum()))
     done = [s for s in stops if s is not None]
     if kind == "binary":
-        fixed_zero = 2 * feasibility.n_required_two_proportions(
-            0.10, 0.14, alpha=2 * ALPHA_PROMOTE, k_max=1, power=0.8
-        )
+        fixed_zero = 2 * feasibility.Design(
+            alpha=2 * ALPHA_PROMOTE, quota=1, power=0.8
+        ).proportions(0.10, 0.14)
         fixed_null = fixed_horizon_normal(0.10, 0.04, 0.02, ALPHA_PROMOTE)
     else:
         sd = math.sqrt(2 * (0.0145 + 0.0140) / 2 * 1.0)
@@ -2320,7 +2343,7 @@ def sources() -> dict[str, list[Any]]:
             f11_generators.calibration_world,
         ],
         "A1c": [threshold.hosmer, gate_a1c],
-        "A2": [costs.net_benefit, costs.price, gate_a2],
+        "A2": [costs.Outcomes.benefit, costs.Outcomes.price, gate_a2],
         "A3": [
             netbenefit.lowerband,
             netbenefit.redraw,
@@ -2458,7 +2481,9 @@ def current_digests() -> dict[str, str]:
     Returns:
         Mapping of gate key to its current code hash.
     """
-    return {k: certificates.fingerprint(*v) for k, v in sources().items()}
+    return {
+        k: hashing.Code(objects=tuple(v)).digest() for k, v in sources().items()
+    }
 
 
 def certify_all(

@@ -108,7 +108,7 @@ class Worlds:
     @classmethod
     def fit(cls, matrix, y, estimator="continuous_aipw_ate"):
         """Fits the slope through the public entry point."""
-        found = parameter_estimation.infer(
+        found = parameter_estimation.Estimator.infer(
             matrix, y, cls.estimand(), cls.policy(estimator)
         )
         return found.parameters[1], found
@@ -153,7 +153,9 @@ class TestKernel:
 
     def test_the_marginal_is_the_covariate_average_of_the_density(self):
         dose, design, alpha, variance = self.world()
-        kernel = robust.Kernel(dose, design, alpha, variance)
+        kernel = robust.Kernel(
+            treatment=dose, design=design, coefficients=alpha, variance=variance
+        )
         marginal, ignored = kernel.marginal()
         cells = self.dense(dose, design, alpha, variance)
         numpy.testing.assert_allclose(marginal, cells.mean(axis=0))
@@ -161,7 +163,7 @@ class TestKernel:
     def test_the_score_is_the_derivative_of_the_log_marginal(self):
         dose, design, alpha, variance = self.world()
         ignored, scores = robust.Kernel(
-            dose, design, alpha, variance
+            treatment=dose, design=design, coefficients=alpha, variance=variance
         ).marginal()
         step = 1e-6
         parameters = numpy.append(alpha, variance)
@@ -183,16 +185,19 @@ class TestKernel:
     def test_blocks_do_not_change_the_projection(self, monkeypatch):
         dose, design, alpha, variance = self.world()
         weights = numpy.column_stack([numpy.ones(len(dose)), dose])
-        whole = robust.Kernel(dose, design, alpha, variance).project(weights)
+        kernel = robust.Kernel(
+            treatment=dose, design=design, coefficients=alpha, variance=variance
+        )
+        whole = kernel.project(weights)
         monkeypatch.setattr(robust, "CELLS", 7 * len(dose))
-        split = robust.Kernel(dose, design, alpha, variance).project(weights)
+        split = kernel.project(weights)
         numpy.testing.assert_allclose(whole, split)
         cells = self.dense(dose, design, alpha, variance)
         numpy.testing.assert_allclose(whole, cells @ weights / len(dose))
 
 
 class TestRobust:
-    """Fits through `parameter_estimation.infer`."""
+    """Fits through `parameter_estimation.Estimator.infer`."""
 
     def test_a_fit_recovers_the_slope_and_agrees_with_its_reference(self):
         matrix, y = Worlds.draw(numpy.random.default_rng(4))
@@ -213,7 +218,7 @@ class TestRobust:
     def test_a_clustered_fit_reports_cluster_uncertainty(self):
         matrix, y = Worlds.draw(numpy.random.default_rng(5))
         labels = numpy.repeat(numpy.arange(40), 10).tolist()
-        found = parameter_estimation.infer(
+        found = parameter_estimation.Estimator.infer(
             matrix,
             y,
             Worlds.estimand(),
@@ -237,7 +242,7 @@ class TestRobust:
             [numpy.repeat([0.0, 1.0, 2.0], 20), rng.standard_normal(60)]
         )
         with pytest.raises(errors.InputError, match="four distinct"):
-            robust.Robust.nuisances(
+            robust.Nuisance.fit(
                 matrix, rng.standard_normal(60), Worlds.policy()
             )
 
@@ -247,8 +252,8 @@ class TestInfluence:
 
     def slope(self, matrix, y):
         """Fits the intercept and slope without the public wrapper."""
-        state = robust.Robust.nuisances(matrix, y, Worlds.policy())
-        return robust.Robust.regress(state["treatment"], state["pseudo"])
+        state = robust.Nuisance.fit(matrix, y, Worlds.policy())
+        return state.regress()
 
     def gaps(self, kind, seed):
         """Returns the relative gaps of the full and score-only influence.
@@ -262,8 +267,8 @@ class TestInfluence:
         matrix, y = Worlds.draw(
             numpy.random.default_rng(seed), kind, rows=JACKKNIFE
         )
-        state = robust.Robust.nuisances(matrix, y, Worlds.policy())
-        point = robust.Robust.regress(state["treatment"], state["pseudo"])
+        state = robust.Nuisance.fit(matrix, y, Worlds.policy())
+        point = state.regress()
         pseudo = []
         for row in range(JACKKNIFE):
             keep = numpy.arange(JACKKNIFE) != row
@@ -280,10 +285,10 @@ class TestInfluence:
                 / 2.0
             )
         pseudo = numpy.asarray(pseudo)
-        dose = numpy.column_stack((numpy.ones(JACKKNIFE), state["treatment"]))
+        dose = numpy.column_stack((numpy.ones(JACKKNIFE), state.treatment))
         bread = numpy.linalg.inv(dose.T @ dose / JACKKNIFE)
-        score = dose * (state["pseudo"] - dose @ point)[:, None] @ bread.T
-        full = robust.Robust.influence(state, point)
+        score = dose * (state.pseudo - dose @ point)[:, None] @ bread.T
+        full = state.influence(point)
         scale = numpy.sqrt(numpy.mean(pseudo**2, axis=0))
         return (
             numpy.sqrt(numpy.mean((full - pseudo) ** 2, axis=0)) / scale,

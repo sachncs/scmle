@@ -41,7 +41,7 @@ def confirmatory(charter: contracts.Charter, task: tasks.Task) -> bool:
     return (
         block is not None
         and block.confirmatory
-        and coverage_confirm.principal(task.value) is not None
+        and coverage_confirm.Choice.principal(task.value) is not None
     )
 
 
@@ -193,7 +193,7 @@ class Exploration(admission.Admission):
             )
             return Claims()
         spec = board.services.spec
-        verified = sealing.read(str(spec.charter))
+        verified = sealing.File(path=str(spec.charter)).read()
         charter = verified.charter
         data = spec.data
         view = outcome.view

@@ -90,6 +90,7 @@ from benchmarks import acceptance
 from benchmarks.qualification import certify
 from scmle.assurance.charter import contracts
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.robustness import multiverse
 from scmle.assurance.robustness import shift
 from scmle.assurance.robustness import stability
@@ -111,19 +112,19 @@ VARIABLES = acceptance.load()
 # intervals at `1 - 2 ALPHA`, so each bound is one-sided at `ALPHA`
 ALPHA = VARIABLES["alpha"].value
 SHIFT_POLICY = certificates.Standard(
-    acceptance.floor("shift_recall_min", VARIABLES).bound,
-    acceptance.sized(shift.ALPHA, VARIABLES).bound,
-    1 - 2 * ALPHA,
-    "exact",
+    recall=acceptance.floor("shift_recall_min", VARIABLES).bound,
+    alarms=acceptance.sized(shift.ALPHA, VARIABLES).bound,
+    confidence=1 - 2 * ALPHA,
+    method="exact",
 )
 STABILITY_ROWS = 400
 STABLE_REPS = 300
 PLANT_REPS = 200
 STABILITY_POLICY = certificates.Standard(
-    acceptance.floor("stability_recall_min", VARIABLES).bound,
-    acceptance.ceiling("stability_false_alarm_max", VARIABLES).bound,
-    1 - 2 * ALPHA,
-    "exact",
+    recall=acceptance.floor("stability_recall_min", VARIABLES).bound,
+    alarms=acceptance.ceiling("stability_false_alarm_max", VARIABLES).bound,
+    confidence=1 - 2 * ALPHA,
+    method="exact",
 )
 MISSING_RATE = 0.15
 STABLE_BETA = 0.5
@@ -134,9 +135,19 @@ EXTREME_OUTCOME = 3.0
 BOOTSTRAP = 100
 SOURCE_COLUMN = "mean texture"
 GRID_CHOICES = (
-    contracts.Choice("imputation", ("median", "complete_case"), "median"),
-    contracts.Choice("outlier_rule", ("none", "winsorize", "iqr_drop"), "none"),
-    contracts.Choice("inclusion", ("all", "first_half", "second_half"), "all"),
+    contracts.Choice(
+        name="imputation", options=("median", "complete_case"), default="median"
+    ),
+    contracts.Choice(
+        name="outlier_rule",
+        options=("none", "winsorize", "iqr_drop"),
+        default="none",
+    ),
+    contracts.Choice(
+        name="inclusion",
+        options=("all", "first_half", "second_half"),
+        default="all",
+    ),
 )
 CLEAN = "stable"
 FRAGILE_KINDS = (stability.DEFECT_OUTLIER, stability.DEFECT_REVERSAL)
@@ -348,11 +359,11 @@ def shift_certificate(
             seed=offset, component=f"f6.certify.{test}", index=0
         ).path(),
     )
-    cert = certificates.certify(
+    cert = certificates.Certification.certify(
         test,
         shift.fingerprint(),
-        certificates.checksum(
-            [
+        hashing.Corpus(
+            parts=(
                 multiverse.digest(
                     {
                         "generator": "gaussian two-sample",
@@ -360,9 +371,9 @@ def shift_certificate(
                         "columns": SHIFT_COLUMNS,
                         "planted_auc": PLANTED_AUC,
                     }
-                )
-            ]
-        ),
+                ),
+            )
+        ).digest(),
         [offset],
         [result],
         SHIFT_POLICY,
@@ -436,11 +447,11 @@ def stability_certificate(
             )
         )
     pool = pandas.Series(source_values()).to_frame("value")
-    cert = certificates.certify(
+    cert = certificates.Certification.certify(
         stability.DETECTOR_ID,
         stability.fingerprint(),
-        certificates.checksum(
-            [
+        hashing.Corpus(
+            parts=(
                 certify.frame_digest(pool),
                 multiverse.digest(
                     {
@@ -450,8 +461,8 @@ def stability_certificate(
                         "bootstrap": BOOTSTRAP,
                     }
                 ),
-            ]
-        ),
+            )
+        ).digest(),
         [offset],
         results,
         STABILITY_POLICY,
@@ -545,9 +556,7 @@ def audit_labels(store: certificates.Store) -> dict[str, list[str]]:
     digests = current_digests()
     for detector, defects in required_defects().items():
         for defect in defects:
-            report = certificates.audit(
-                store, {detector: (digests[detector], defect)}
-            )
+            report = store.audit({detector: (digests[detector], defect)})
             for label, entries in found.items():
                 if getattr(report, label):
                     entries.append(f"{detector}/{defect}")

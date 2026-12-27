@@ -5,11 +5,15 @@ import dataclasses
 import numpy
 import pandas
 
-from scmle.evaluation import longitudinal
 from scmle.evaluation import sequential
-import scmle.evaluation.longitudinal.panel
-import scmle.evaluation.longitudinal.weighting
+from scmle.evaluation.longitudinal import declaration
+from scmle.evaluation.longitudinal import estimator
+from scmle.evaluation.longitudinal import panel
+from scmle.evaluation.longitudinal import report
+from scmle.evaluation.longitudinal import weighting
+import scmle.evaluation.sequential.estimator
 import scmle.evaluation.sequential.panel
+import scmle.evaluation.sequential.report
 import scmle.evaluation.sequential.weighting
 
 LONGITUDINAL = (
@@ -91,7 +95,7 @@ class Panels:
 
     @staticmethod
     def wide():
-        return longitudinal.Estimand(
+        return declaration.Estimand(
             name="period_specific_treatment_effect",
             subject="subject_id",
             time="time",
@@ -133,13 +137,13 @@ class TestLongitudinal:
     def test_fit(self, golden, tmp_path):
         frame = Panels.longitudinal()
         estimand = Panels.wide()
-        result = longitudinal.Estimator(
-            estimand, longitudinal.Config(seed=23)
-        ).fit(frame)
+        result = estimator.Estimator(estimand, declaration.Config(seed=23)).fit(
+            frame
+        )
         holes = frame.copy()
         holes.loc[[3, 40], "baseline_score"] = numpy.nan
-        dropped = longitudinal.Estimator(
-            estimand, longitudinal.Config(missingness="complete_case")
+        dropped = estimator.Estimator(
+            estimand, declaration.Config(missingness="complete_case")
         ).fit(holes)
         path = tmp_path / "longitudinal.json"
         written = result.write(path)
@@ -149,21 +153,19 @@ class TestLongitudinal:
                 "result": result,
                 "dropped": dropped,
                 "rejected": golden.attempt(
-                    longitudinal.Estimator(estimand).fit, holes
+                    estimator.Estimator(estimand).fit, holes
                 ),
                 "duplicate": golden.attempt(
-                    longitudinal.Estimator(estimand).fit,
+                    estimator.Estimator(estimand).fit,
                     pandas.concat([frame, frame.head(1)]),
                 ),
                 "digest": "hash:" + result.digest(),
                 "written": written == result.digest(),
-                "read": longitudinal.Estimation.read(path) == result,
-                "fromdict": longitudinal.Estimation.decode(
-                    result.encode()
-                ).encode()
+                "read": report.Estimation.read(path) == result,
+                "fromdict": report.Estimation.decode(result.encode()).encode()
                 == result.encode(),
                 "estimand": estimand.encode(),
-                "policy": longitudinal.Config().encode(),
+                "policy": declaration.Config().encode(),
                 "noassumptions": golden.attempt(
                     dataclasses.replace, estimand, assumptions=("consistency",)
                 ),
@@ -173,9 +175,9 @@ class TestLongitudinal:
     def test_helpers(self, golden):
         frame = Panels.longitudinal(subjects=12)
         estimand = Panels.wide()
-        policy = longitudinal.Config()
-        prepared, dropped = scmle.evaluation.longitudinal.panel.prepare(
-            frame, estimand, policy
+        policy = declaration.Config()
+        prepared, dropped = panel.Panel(frame=frame, estimand=estimand).prepare(
+            policy
         )
         weights = numpy.array([1.0, 2.0, 0.5, 4.0])
         golden.check(
@@ -185,21 +187,20 @@ class TestLongitudinal:
                 "dropped": dropped,
                 "monotone": [
                     golden.attempt(
-                        scmle.evaluation.longitudinal.panel.monotone,
+                        panel.Panel.monotone,
                         pandas.Series([1, 2, 3]),
                     ),
                     golden.attempt(
-                        scmle.evaluation.longitudinal.panel.monotone,
+                        panel.Panel.monotone,
                         pandas.Series([1, 3, 2]),
                     ),
                 ],
-                "kish": scmle.evaluation.longitudinal.weighting.kish(weights),
+                "kish": weighting.Weighting.kish(weights),
                 "periodize": [
-                    scmle.evaluation.longitudinal.weighting.periodize(v)
-                    for v in (1, 2.5, "a", numpy.int64(4))
+                    panel.Panel.label(v) for v in (1, 2.5, "a", numpy.int64(4))
                 ],
                 "imprint": "hash:"
-                + scmle.evaluation.longitudinal.weighting.imprint(frame),
+                + panel.Panel(frame=frame, estimand=estimand).imprint(),
             },
         )
 
@@ -250,27 +251,40 @@ class TestSequential:
         golden.check(
             "sequentialhelpers",
             {
-                "order": scmle.evaluation.sequential.panel.order(
-                    frame.iloc[::-1], "time"
-                ),
+                "order": scmle.evaluation.sequential.panel.Panel(
+                    frame=frame.iloc[::-1], estimand=estimand
+                ).order(),
                 "nonrepeating": [
-                    scmle.evaluation.sequential.panel.nonrepeating([1, 2, 3]),
-                    scmle.evaluation.sequential.panel.nonrepeating([1, 2, 1]),
+                    scmle.evaluation.sequential.panel.Panel.nonrepeating(
+                        [1, 2, 3]
+                    ),
+                    scmle.evaluation.sequential.panel.Panel.nonrepeating(
+                        [1, 2, 1]
+                    ),
                 ],
-                "kish": scmle.evaluation.sequential.weighting.kish(weights),
-                "trim": scmle.evaluation.sequential.weighting.trim(propensity),
-                "predict": scmle.evaluation.sequential.weighting.predict(
-                    numpy.array([[0.5], [-1.0]]),
-                    numpy.array([0.2, 1.5]),
+                "kish": scmle.evaluation.sequential.weighting.Weights(
+                    values=weights
+                ).kish(),
+                "trim": scmle.evaluation.sequential.estimator.Crump.threshold(
+                    propensity
                 ),
+                "predict": scmle.evaluation.sequential.weighting.Logit(
+                    covariates=numpy.empty((0, 1)),
+                    coefficients=numpy.array([0.2, 1.5]),
+                    probability=numpy.empty(0),
+                ).predict(numpy.array([[0.5], [-1.0]])),
                 "periodize": [
-                    scmle.evaluation.sequential.weighting.periodize(v)
+                    scmle.evaluation.sequential.report.Diagnostics.label(v)
                     for v in (1, "b")
                 ],
                 "imprint": "hash:"
-                + scmle.evaluation.sequential.weighting.imprint(frame),
+                + scmle.evaluation.sequential.panel.Panel(
+                    frame=frame, estimand=estimand
+                ).imprint(),
                 "situate": golden.attempt(
-                    scmle.evaluation.sequential.panel.situate, frame, estimand
+                    scmle.evaluation.sequential.panel.Panel(
+                        frame=frame, estimand=estimand
+                    ).situate
                 ),
             },
         )

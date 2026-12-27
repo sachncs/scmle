@@ -247,7 +247,7 @@ def nest(rng: numpy.random.Generator) -> dict[str, float]:
     )
     found = {
         p.name: p
-        for p in parameter_estimation.infer(
+        for p in parameter_estimation.Estimator.infer(
             x, y, estimand, policy, labels.tolist()
         ).parameters
     }
@@ -284,7 +284,7 @@ def dose(rng: numpy.random.Generator) -> dict[str, float]:
             "normal_conditional_treatment_density",
         ),
     )
-    found = parameter_estimation.infer(
+    found = parameter_estimation.Estimator.infer(
         numpy.column_stack([amount, x]), y, estimand, policy
     ).parameters[1]
     low, high = found.interval
@@ -342,7 +342,7 @@ def sustain(
 
     The panel is `regimes`'. A trial the product refuses for positivity
     counts against it. The product refuses a period only beyond the
-    propensity fit's sampling error (`sequential.weighting.overlap`,
+    propensity fit's sampling error (`weighting.Logit.overlap`,
     `SUPPORT = 0.001`). The earlier rule, which refused on any fitted
     value outside `[clip, 1 - clip]`, refused 120 of the 1,786 trials of
     the pilot, 113 of them with every true propensity inside. The
@@ -352,7 +352,7 @@ def sustain(
     Under `trimming="crump"` the product first drops the subjects whose
     fitted chance of continuing either regime, in some period, lies
     outside that period's Crump et al. (2009) band
-    (`sequential.Config.trimming`, `estimator.select`). The covariates
+    (`sequential.Config.trimming`, `estimator.Crump.select`). The covariates
     here are not moved by earlier treatment, so the kept population is
     fixed before treatment, and since the effect is `STEP` per treated
     period for every subject its contrast is the same `2 * STEP`; the

@@ -95,7 +95,8 @@ from sklearn import linear_model
 from sklearn import neighbors
 
 from scmle.assurance import coverage_slices
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
+from scmle.assurance.detectors import intervals
 import scmle.certificates
 from scmle.evaluation import conformal
 from scmle.evaluation import coverage
@@ -154,7 +155,7 @@ def wilson_lower(hits: int, rows: int) -> float:
     Returns:
         The lower bound of the 95 percent Wilson interval.
     """
-    return certificates.bound(hits, rows, 0.95)[0]
+    return intervals.Proportion(successes=hits, trials=rows).wilson(0.95)[0]
 
 
 def mean_floor(values: numpy.ndarray, nominal: float = LEVEL) -> dict[str, Any]:
@@ -569,7 +570,7 @@ def gate_g5b(replicates: int, base: int = 0) -> dict[str, Any]:
         "false_flag_bound": bound,
         "detection_by_slice_rows": detection,
         "min_certified_rows": min(certified) if certified else None,
-        "method_hash": coverage_slices.fingerprint(),
+        "method_hash": coverage_slices.Gate.fingerprint(),
         "passed": bool(false_flags / replicates <= bound and certified),
     }
 
@@ -885,7 +886,9 @@ def current_digests() -> dict[str, str]:
     Returns:
         Mapping of gate key to its current code hash.
     """
-    return {k: certificates.fingerprint(*v) for k, v in sources().items()}
+    return {
+        k: hashing.Code(objects=tuple(v)).digest() for k, v in sources().items()
+    }
 
 
 def certify_all() -> dict[str, Any]:

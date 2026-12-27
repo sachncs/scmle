@@ -9,14 +9,17 @@ from typing import Literal
 import numpy
 import pytest
 
-from scmle.evaluation import parameter_estimation
 from scmle.evaluation.envelope import Counts
 from scmle.evaluation.parameter_estimation import Config
 from scmle.evaluation.parameter_estimation import Estimand
 from scmle.evaluation.parameter_estimation import Estimate
 from scmle.evaluation.parameter_estimation import Estimation
-from scmle.evaluation.parameter_estimation import infer
+from scmle.evaluation.parameter_estimation import Estimator
 from scmle.evaluation.parameter_estimation import Prior
+from scmle.evaluation.parameter_estimation.causal import Augmented
+from scmle.evaluation.parameter_estimation.causal import Inverse
+from scmle.evaluation.parameter_estimation.hierarchical import Hierarchical
+from scmle.evaluation.parameter_estimation.linear import Linear
 
 
 def fields(policy: Config) -> dict[str, Any]:
@@ -179,7 +182,7 @@ def test_linear_estimation_records_robust_uncertainty_and_reference():
     outcome = 1.5 + 2.0 * features[:, 0] - 0.75 * features[:, 1]
     outcome += rng.normal(scale=0.2, size=len(outcome))
 
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         linear_estimand(),
@@ -202,7 +205,7 @@ def test_standard_errors_without_interval_errors_use_them_for_intervals(
     monkeypatch: pytest.MonkeyPatch,
 ):
     """A fit that sets only standard errors scales its intervals by them."""
-    real_fit_estimator = parameter_estimation.compute
+    real_fit_estimator = Linear.fit
     seen: dict[str, Any] = {}
 
     def only_standard_errors(*args: Any, **kwargs: Any) -> Any:
@@ -214,12 +217,12 @@ def test_standard_errors_without_interval_errors_use_them_for_intervals(
             interval_errors=None,
         )
 
-    monkeypatch.setattr(parameter_estimation, "compute", only_standard_errors)
+    monkeypatch.setattr(Linear, "fit", only_standard_errors)
     rng = numpy.random.default_rng(7)
     features = rng.normal(size=(60, 2))
     outcome = 1.0 + features[:, 0] + rng.normal(scale=0.2, size=60)
 
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         linear_estimand(),
@@ -242,17 +245,17 @@ def test_estimation_fingerprint_binds_raw_feature_outcome_and_clusters():
     clusters = numpy.repeat(("a", "b", "c"), 5)
     policy = Config(estimator="linear", covariance="clustered", cluster="site")
 
-    first = infer(
+    first = Estimator.infer(
         features, outcome, linear_estimand(), policy, clusters=clusters
     )
-    second = infer(
+    second = Estimator.infer(
         features.copy(),
         outcome.copy(),
         linear_estimand(),
         policy,
         clusters=clusters.copy(),
     )
-    changed = infer(
+    changed = Estimator.infer(
         features,
         outcome,
         linear_estimand(),
@@ -273,7 +276,7 @@ def test_clustered_covariance_and_shift_diagnostics_are_explicit():
     clusters = numpy.repeat(numpy.arange(12), 10)
     outcome = 0.5 + features[:, 0] + features[:, 1] + rng.normal(size=120)
 
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         linear_estimand(),
@@ -314,7 +317,7 @@ def test_logistic_estimation_has_independent_optimization_check():
         assumptions=("rows are conditionally independent",),
     )
 
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         estimand,
@@ -340,7 +343,7 @@ def test_bayesian_linear_estimation_reports_posterior_evidence():
         precision=((0.01, 0.0, 0.0), (0.0, 0.01, 0.0), (0.0, 0.0, 0.01)),
     )
 
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         linear_estimand(),
@@ -368,7 +371,7 @@ def test_bayesian_prior_round_trip_preserves_digest_contract(tmp_path):
         shape=3.0,
         scale=2.0,
     )
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         linear_estimand(),
@@ -450,7 +453,7 @@ def test_bayesian_ate_reports_causal_posterior_evidence():
         ),
     )
 
-    result = infer(features, outcome, causal_estimand(), policy)
+    result = Estimator.infer(features, outcome, causal_estimand(), policy)
 
     assert result.parameters[1].name == "treatment"
     assert result.parameters[1].estimate == pytest.approx(2.25, abs=0.16)
@@ -515,7 +518,7 @@ def test_bayesian_ate_validates_causal_policy_and_prior_shape():
         ),
     }
     with pytest.raises(ValueError, match="prior dimension"):
-        infer(
+        Estimator.infer(
             numpy.column_stack(
                 (
                     numpy.tile((0.0, 1.0), 6),
@@ -604,7 +607,7 @@ def test_ipw_ate_requires_declared_assumptions_and_reports_overlap():
         ),
     )
 
-    result = infer(features, outcome, causal_estimand(), policy)
+    result = Estimator.infer(features, outcome, causal_estimand(), policy)
 
     assert result.parameters[0].name == "ate"
     assert result.parameters[0].estimate == pytest.approx(2.0, abs=0.35)
@@ -636,8 +639,10 @@ def test_continuous_ipw_ate_reports_gps_overlap_and_effect():
     del unused_clusters
     policy = continuous_treatment_policy()
 
-    first = infer(features, outcome, continuous_treatment_estimand(), policy)
-    second = infer(
+    first = Estimator.infer(
+        features, outcome, continuous_treatment_estimand(), policy
+    )
+    second = Estimator.infer(
         features.copy(), outcome.copy(), continuous_treatment_estimand(), policy
     )
 
@@ -662,7 +667,7 @@ def test_continuous_ipw_ate_supports_clustered_uncertainty():
     features, outcome, clusters = continuous_treatment_fixture(cluster_count=24)
     policy = continuous_treatment_policy("clustered")
 
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         continuous_treatment_estimand(),
@@ -692,7 +697,7 @@ def test_continuous_ipw_ate_requires_declared_density_assumptions():
     features, outcome, unused_clusters = continuous_treatment_fixture()
     del unused_clusters
     with pytest.raises(ValueError, match="at least four distinct"):
-        infer(
+        Estimator.infer(
             numpy.column_stack(
                 (
                     numpy.tile((0.0, 1.0), len(features) // 2),
@@ -747,7 +752,7 @@ def test_aipw_ate_reports_augmented_score_and_reference_evidence():
         ),
     )
 
-    result = infer(features, outcome, causal_estimand(), policy)
+    result = Estimator.infer(features, outcome, causal_estimand(), policy)
 
     assert result.parameters[0].name == "ate"
     assert result.parameters[0].estimate == pytest.approx(2.0, abs=0.35)
@@ -769,15 +774,15 @@ def test_ipw_ate_clustered_influence_uncertainty_is_deterministic():
     features, outcome, clusters = clustered_causal_fixture()
     policy = clustered_causal_policy("ipw_ate")
 
-    first = infer(
+    first = Estimator.infer(
         features, outcome, causal_estimand(), policy, clusters=clusters
     )
-    second = infer(
+    second = Estimator.infer(
         features, outcome, causal_estimand(), policy, clusters=clusters
     )
     iid_policy_values = fields(policy)
     iid_policy_values["covariance"] = "iid"
-    iid = infer(
+    iid = Estimator.infer(
         features,
         outcome,
         causal_estimand(),
@@ -803,7 +808,7 @@ def test_aipw_ate_clustered_influence_uncertainty_is_serializable(tmp_path):
     """AIPW persists clustered uncertainty and project policy fields."""
     features, outcome, clusters = clustered_causal_fixture()
     policy = clustered_causal_policy("aipw_ate")
-    result = infer(
+    result = Estimator.infer(
         features, outcome, causal_estimand(), policy, clusters=clusters
     )
 
@@ -841,7 +846,7 @@ def test_causal_clustered_uncertainty_rejects_hc3_and_one_cluster():
 
     features, outcome, clusters = clustered_causal_fixture()
     with pytest.raises(ValueError, match="at least two clusters"):
-        infer(
+        Estimator.infer(
             features,
             outcome,
             causal_estimand(),
@@ -876,8 +881,8 @@ def test_aipw_ate_cross_fitting_is_deterministic_and_auditable():
         folds=5,
     )
 
-    first = infer(features, outcome, causal_estimand(), policy)
-    second = infer(features, outcome, causal_estimand(), policy)
+    first = Estimator.infer(features, outcome, causal_estimand(), policy)
+    second = Estimator.infer(features, outcome, causal_estimand(), policy)
     cross_fitting = first.diagnostics["cross_fitting"]
 
     assert first.parameters[0].estimate == pytest.approx(2.0, abs=0.45)
@@ -932,8 +937,8 @@ def test_causal_row_bootstrap_is_reproducible_and_reports_intervals(
         ),
     )
 
-    first = infer(features, outcome, causal_estimand(), policy)
-    second = infer(features, outcome, causal_estimand(), policy)
+    first = Estimator.infer(features, outcome, causal_estimand(), policy)
+    second = Estimator.infer(features, outcome, causal_estimand(), policy)
     sampling = first.sensitivity["sampling"]
 
     assert first.encode() == second.encode()
@@ -974,7 +979,7 @@ def test_causal_cluster_bootstrap_resamples_whole_clusters(
         }
     )
 
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         causal_estimand(),
@@ -1015,7 +1020,7 @@ def test_causal_bootstrap_records_failed_replicates(
             "positivity",
         ),
     )
-    original_fit = parameter_estimation.ipw
+    original_fit = Inverse.weigh
     calls = 0
 
     def fail_one_replicate(*args: Any, **kwargs: Any) -> Any:
@@ -1025,8 +1030,8 @@ def test_causal_bootstrap_records_failed_replicates(
             raise ValueError("forced invalid bootstrap replicate")
         return original_fit(*args, **kwargs)
 
-    monkeypatch.setattr(parameter_estimation, "ipw", fail_one_replicate)
-    result = infer(features, outcome, causal_estimand(), policy)
+    monkeypatch.setattr(Inverse, "weigh", fail_one_replicate)
+    result = Estimator.infer(features, outcome, causal_estimand(), policy)
     sampling = result.sensitivity["sampling"]
 
     assert sampling["status"] == "partial"
@@ -1067,7 +1072,7 @@ def test_causal_bootstrap_fails_closed_when_too_few_replicates_succeed(
             "positivity",
         ),
     )
-    original_fit = parameter_estimation.dr
+    original_fit = Augmented.score
     calls = 0
 
     def fail_bootstrap(*args: Any, **kwargs: Any) -> Any:
@@ -1077,12 +1082,12 @@ def test_causal_bootstrap_fails_closed_when_too_few_replicates_succeed(
             raise ValueError("forced bootstrap failure")
         return original_fit(*args, **kwargs)
 
-    monkeypatch.setattr(parameter_estimation, "dr", fail_bootstrap)
+    monkeypatch.setattr(Augmented, "score", fail_bootstrap)
     with pytest.raises(
         ValueError,
         match="at least two successful replicates; received 0 of 3",
     ):
-        infer(features, outcome, causal_estimand(), policy)
+        Estimator.infer(features, outcome, causal_estimand(), policy)
 
 
 def test_aipw_cross_fitting_validates_policy_and_fold_support():
@@ -1118,7 +1123,7 @@ def test_aipw_cross_fitting_validates_policy_and_fold_support():
     )
 
     with pytest.raises(ValueError, match="both treatment arms"):
-        infer(features, outcome, causal_estimand(), policy)
+        Estimator.infer(features, outcome, causal_estimand(), policy)
 
 
 def test_hierarchical_linear_reports_random_intercept_variance():
@@ -1148,7 +1153,7 @@ def test_hierarchical_linear_reports_random_intercept_variance():
         hierarchical_assumptions=assumptions,
     )
 
-    result = infer(
+    result = Estimator.infer(
         signal.reshape(-1, 1),
         outcome,
         hierarchical_estimand(),
@@ -1207,7 +1212,7 @@ def make_hierarchical_reml_policy() -> Config:
 def test_hierarchical_linear_selects_bounded_reml_method():
     """REML is explicit and records its bounded optimizer contract."""
     features, outcome, clusters = make_hierarchical_reml_fixture()
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         hierarchical_estimand(),
@@ -1271,7 +1276,7 @@ def make_hierarchical_random_slope_policy(
 def test_hierarchical_linear_supports_one_declared_random_slope():
     """Moment GLS records the declared slope covariance and limitations."""
     features, outcome, clusters = make_hierarchical_random_slope_fixture()
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         hierarchical_estimand(),
@@ -1310,7 +1315,7 @@ def test_hierarchical_linear_supports_one_declared_random_slope():
 def test_hierarchical_linear_random_slope_supports_bounded_reml():
     """Bounded REML handles the one-slope covariance block independently."""
     features, outcome, clusters = make_hierarchical_random_slope_fixture()
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         hierarchical_estimand(),
@@ -1340,7 +1345,7 @@ def test_hierarchical_random_slope_policy_is_strictly_declared():
         Config(estimator="linear", slope=0)
     features, outcome, clusters = make_hierarchical_random_slope_fixture()
     with pytest.raises(ValueError, match="outside the feature matrix"):
-        infer(
+        Estimator.infer(
             features,
             outcome,
             hierarchical_estimand(),
@@ -1357,14 +1362,14 @@ def test_hierarchical_random_slope_policy_is_strictly_declared():
 def test_hierarchical_linear_reml_is_deterministic():
     """Identical inputs and policy produce identical REML evidence."""
     features, outcome, clusters = make_hierarchical_reml_fixture()
-    first = infer(
+    first = Estimator.infer(
         features,
         outcome,
         hierarchical_estimand(),
         make_hierarchical_reml_policy(),
         clusters=clusters,
     )
-    second = infer(
+    second = Estimator.infer(
         features,
         outcome,
         hierarchical_estimand(),
@@ -1391,14 +1396,14 @@ def test_hierarchical_bootstrap_is_deterministic_and_reference_checked(
         }
     )
 
-    first = infer(
+    first = Estimator.infer(
         features,
         outcome,
         hierarchical_estimand(),
         policy,
         clusters=clusters,
     )
-    second = infer(
+    second = Estimator.infer(
         features,
         outcome,
         hierarchical_estimand(),
@@ -1460,7 +1465,7 @@ def test_hierarchical_bootstrap_records_failed_replicates(
             "seed": 109,
         }
     )
-    original_fit = parameter_estimation.pool
+    original_fit = Hierarchical.pool
     calls = 0
 
     def fail_one_replicate(*args: Any, **kwargs: Any) -> Any:
@@ -1470,8 +1475,8 @@ def test_hierarchical_bootstrap_records_failed_replicates(
             raise ValueError("forced invalid hierarchical bootstrap replicate")
         return original_fit(*args, **kwargs)
 
-    monkeypatch.setattr(parameter_estimation, "pool", fail_one_replicate)
-    result = infer(
+    monkeypatch.setattr(Hierarchical, "pool", fail_one_replicate)
+    result = Estimator.infer(
         features,
         outcome,
         hierarchical_estimand(),
@@ -1512,11 +1517,11 @@ def test_hierarchical_linear_rejects_invalid_reml_optimizer_state(
         )
 
     monkeypatch.setattr(
-        "scmle.evaluation.parameter_estimation.optimize.minimize",
+        "scmle.evaluation.parameter_estimation.reml.optimize.minimize",
         return_failed_optimizer,
     )
     with pytest.raises(ValueError, match="REML optimizer did not converge"):
-        infer(
+        Estimator.infer(
             features,
             outcome,
             hierarchical_estimand(),
@@ -1530,7 +1535,7 @@ def test_hierarchical_linear_reml_serializes_without_losing_policy(
 ):
     """A REML report round-trips its method and bounded policy."""
     features, outcome, clusters = make_hierarchical_reml_fixture()
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         hierarchical_estimand(),
@@ -1574,7 +1579,7 @@ def test_hierarchical_linear_requires_groups_and_rejects_robust_policy():
     features = numpy.arange(20, dtype=float).reshape(10, 2)
     outcome = numpy.arange(10, dtype=float)
     with pytest.raises(ValueError, match="requires cluster labels"):
-        infer(
+        Estimator.infer(
             features,
             outcome,
             linear_estimand(),
@@ -1596,14 +1601,14 @@ def test_complete_case_is_explicit_and_reject_is_fail_closed():
     )
 
     with pytest.raises(ValueError, match="explicit policy"):
-        infer(
+        Estimator.infer(
             features,
             outcome,
             estimand,
             Config(estimator="linear"),
         )
 
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         estimand,
@@ -1622,7 +1627,7 @@ def test_estimation_validates_vector_and_cluster_shapes_before_fitting():
     policy = Config(estimator="linear")
 
     with pytest.raises(ValueError, match=r"outcome must have shape \(rows,\)"):
-        infer(
+        Estimator.infer(
             features,
             outcome.reshape(-1, 1),
             linear_estimand(),
@@ -1630,7 +1635,7 @@ def test_estimation_validates_vector_and_cluster_shapes_before_fitting():
         )
 
     with pytest.raises(ValueError, match=r"clusters must have shape \(rows,\)"):
-        infer(
+        Estimator.infer(
             features,
             outcome,
             linear_estimand(),
@@ -1653,11 +1658,8 @@ def test_covariance_conditioning_is_reported_and_nonfinite_shift_fails_closed(
         del arguments, keywords
         return numpy.zeros((3, 3))
 
-    monkeypatch.setattr(
-        "scmle.evaluation.parameter_estimation.covariance",
-        return_zero_covariance,
-    )
-    result = infer(
+    monkeypatch.setattr(Linear, "covariance", return_zero_covariance)
+    result = Estimator.infer(
         features,
         outcome,
         linear_estimand(),
@@ -1670,7 +1672,7 @@ def test_covariance_conditioning_is_reported_and_nonfinite_shift_fails_closed(
     assert covariance_conditioning["condition_number"] is None
 
     with pytest.raises(ValueError, match="shift_reference must contain only"):
-        infer(
+        Estimator.infer(
             features,
             outcome,
             linear_estimand(),
@@ -1693,7 +1695,7 @@ def test_declared_likelihood_must_match_estimation_method():
     )
 
     with pytest.raises(ValueError, match="expected bernoulli"):
-        infer(
+        Estimator.infer(
             numpy.ones((12, 1)),
             numpy.zeros(12),
             estimand,
@@ -1714,7 +1716,7 @@ def test_report_persistence_is_atomic_and_digest_bound(tmp_path):
         features=("feature",),
         assumptions=("linear conditional mean",),
     )
-    result = infer(
+    result = Estimator.infer(
         features,
         outcome,
         estimand,
@@ -1734,10 +1736,22 @@ def test_report_persistence_is_atomic_and_digest_bound(tmp_path):
 def test_parameter_report_rejects_invalid_scientific_evidence():
     """Malformed estimates cannot enter the evidence contract."""
     with pytest.raises(ValueError, match="standard_error"):
-        Estimate("slope", 1.0, -0.1, (0.5, 1.5), 0.01)
+        Estimate(
+            name="slope",
+            estimate=1.0,
+            standard_error=-0.1,
+            interval=(0.5, 1.5),
+            p_value=0.01,
+        )
 
     with pytest.raises(ValueError, match="interval must be ordered"):
-        Estimate("slope", 1.0, 0.1, (1.5, 0.5), 0.01)
+        Estimate(
+            name="slope",
+            estimate=1.0,
+            standard_error=0.1,
+            interval=(1.5, 0.5),
+            p_value=0.01,
+        )
 
 
 def test_parameter_report_rejects_inconsistent_shape_and_row_accounting():
@@ -1751,19 +1765,25 @@ def test_parameter_report_rejects_inconsistent_shape_and_row_accounting():
         assumptions=("linear conditional mean",),
     )
     policy = Config(estimator="linear")
-    parameter = Estimate("intercept", 1.0, 0.1, (0.8, 1.2), 0.01)
+    parameter = Estimate(
+        name="intercept",
+        estimate=1.0,
+        standard_error=0.1,
+        interval=(0.8, 1.2),
+        p_value=0.01,
+    )
 
     with pytest.raises(ValueError, match="covariance must be square"):
         Estimation(
-            estimand,
-            policy,
-            (parameter,),
-            ((1.0, 0.0), (0.0, 1.0)),
-            Counts(received=2, used=2, dropped=0),
-            {},
-            {},
-            {},
-            {"frame": "0" * 64},
+            estimand=estimand,
+            policy=policy,
+            parameters=(parameter,),
+            covariance=((1.0, 0.0), (0.0, 1.0)),
+            rows=Counts(received=2, used=2, dropped=0),
+            diagnostics={},
+            sensitivity={},
+            reference={},
+            digests={"frame": "0" * 64},
         )
 
     with pytest.raises(ValueError, match="reconcile"):

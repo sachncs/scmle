@@ -46,7 +46,7 @@ class Documentation(releasing.Releasing):
         model_manifest = store.path(
             f"model/{scmle.artifacts.bundle.MANIFEST_FILE}"
         )
-        bundle_digest = scmle.artifacts.bundle.shasum(model_manifest)
+        bundle_digest = scmle.artifacts.bundle.Manifest.checksum(model_manifest)
         snapshot = explanations.Snapshot(
             identifier=manifest.identifier,
             version=manifest.snapshot or manifest.digests["data"],
@@ -58,7 +58,7 @@ class Documentation(releasing.Releasing):
         )
         diagnostics_by_name = {
             diagnostic.name: diagnostic
-            for diagnostic in scmle.explainability.suite.panoply()
+            for diagnostic in scmle.explainability.suite.PANOPLY
         }
         evidence: dict[str, dict[str, Any]] = {}
         for name, diagnostic in diagnostics_by_name.items():
@@ -119,17 +119,15 @@ class Documentation(releasing.Releasing):
         ]
         if result.get("truncated"):
             limitations.append("feature coverage was truncated by budget")
-        return scmle.explainability.suite.substantiate(
-            diagnostic,
-            result,
-            model_fingerprint=bundle_digest,
-            bundle_digest=bundle_digest,
-            input_fingerprint=split.manifest.fingerprint,
-            dataset_snapshot=snapshot,
-            feature_graph=feature_graph,
-            method_parameters={"seed": board.services.spec.validation.seed},
+        return scmle.explainability.suite.Provenance(
+            model=bundle_digest,
+            bundle=bundle_digest,
+            inputs=split.manifest.fingerprint,
+            snapshot=snapshot,
+            lineage=feature_graph,
+            parameters={"seed": board.services.spec.validation.seed},
             timestamp=board.services.clock.now(),
-            software_version=scmle.__version__,
+            software=scmle.__version__,
             uncertainty={
                 "status": "not_estimated",
                 "reason": "explanation evidence does not estimate "
@@ -140,24 +138,26 @@ class Documentation(releasing.Releasing):
                 "reason": "repeatability must be evaluated separately",
             },
             limitations=tuple(limitations),
-            causal_warning=(
+            caveat=(
                 "This explanation describes model associations; it does "
                 "not establish that changing a feature causes an outcome."
             ),
-            privacy_decision=explanations.Clearance(
+            clearance=explanations.Clearance(
                 decision="allowed",
                 reason=(
                     "diagnostic output contains aggregate feature evidence"
                 ),
             ),
-            evidence_links=(
+            links=(
                 explanations.Link(
                     relation="diagnostic-report",
                     uri=f"diagnostics/{diagnostic.name}.json",
-                    digest=scmle.artifacts.bundle.shasum(report_path),
+                    digest=scmle.artifacts.bundle.Manifest.checksum(
+                        report_path
+                    ),
                 ),
             ),
-        )
+        ).substantiate(diagnostic, result)
 
     def notarise(
         self,
@@ -199,7 +199,7 @@ class Documentation(releasing.Releasing):
                 "manifest_path": (
                     f"model/{scmle.artifacts.bundle.MANIFEST_FILE}"
                 ),
-                "manifest_sha256": scmle.artifacts.bundle.shasum(
+                "manifest_sha256": scmle.artifacts.bundle.Manifest.checksum(
                     model_manifest
                 ),
                 "model_name": bundle.info.model,

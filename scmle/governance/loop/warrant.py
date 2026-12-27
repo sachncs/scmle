@@ -11,7 +11,7 @@ and nothing is retrained.
 
 from pathlib import Path
 
-from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 import scmle.certificates
 from scmle.governance.loop import terms
 from scmle.monitoring import sequential_tests
@@ -34,7 +34,7 @@ def fingerprint() -> str:
     Returns:
         The code hash of `sequential_tests.Mixture`.
     """
-    return certificates.fingerprint(sequential_tests.Mixture)
+    return hashing.Code(objects=(sequential_tests.Mixture,)).digest()
 
 
 def examine(
@@ -52,15 +52,14 @@ def examine(
         measured under the policy's settings; otherwise `descriptive`.
     """
     current = fingerprint()
-    found = scmle.certificates.examine(
-        STORE, dict.fromkeys(GATES, current), directory
-    )
+    shelf = scmle.certificates.Shelf(name=STORE, directory=directory)
+    found = shelf.examine(dict.fromkeys(GATES, current))
     if not found.gating:
         return found
-    inputs = scmle.certificates.inputs(STORE, directory)
+    inputs = shelf.inputs()
     for stored, field in SETTINGS.items():
         if inputs.get(stored) != getattr(policy, field):
-            return scmle.certificates.descriptive(
+            return scmle.certificates.Warrant.descriptive(
                 f"{STORE} was measured under other settings: {stored} "
                 f"{inputs.get(stored)!r}, not {getattr(policy, field)!r}"
             )

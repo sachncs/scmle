@@ -17,11 +17,13 @@ def make_claim(**overrides):
         "task": "regression",
         "levels": (0.5, 0.9),
         "tolerance": 0.02,
-        "split_fingerprint": "abc",
-        "charter_hash": None,
+        "split": "abc",
+        "charter": None,
     }
     values.update(overrides)
-    return coverage_run.claim(**values)
+    task = values.pop("task")
+    served = coverage_run.Served.find(task)
+    return None if served is None else served.claim(task, **values)
 
 
 def test_the_claim_names_levels_methods_and_the_rule_and_hashes_stably():
@@ -50,7 +52,7 @@ class FakeBundle:
     conformal = None
     quantile = types.SimpleNamespace(band=types.SimpleNamespace(scores=(0.0,)))
 
-    def predict_interval(self, features, coverage, method):
+    def interval(self, features, coverage, method):
         from scmle.contracts import errors
 
         if method != "quantile":
@@ -66,8 +68,8 @@ def test_the_report_carries_the_hash_of_the_claim():
     import pandas
 
     features = pandas.DataFrame({"a": range(40)})
-    report = coverage_run.report(
-        FakeBundle(), features, numpy.zeros(40), (0.5,), claim_sha256="f" * 64
+    report = coverage_run.Served.report(
+        FakeBundle(), features, numpy.zeros(40), (0.5,), digest="f" * 64
     )
     assert report["claim_sha256"] == "f" * 64
 

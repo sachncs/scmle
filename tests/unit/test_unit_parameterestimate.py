@@ -15,10 +15,28 @@ from scmle.evaluation.parameter_estimation import estimate
 from scmle.evaluation.parameter_estimation import inputs
 from scmle.evaluation.parameter_estimation import linear
 from scmle.evaluation.parameter_estimation import report
+from scmle.evaluation.parameter_estimation.method import Method
 
 
 def estimand(features=("a", "b"), likelihood="gaussian"):
-    return declaration.Estimand("n", "y", "p", likelihood, features, ("x",))
+    return declaration.Estimand(
+        name="n",
+        outcome="y",
+        population="p",
+        likelihood=likelihood,
+        features=features,
+        assumptions=("x",),
+    )
+
+
+def ingest(x, y, policy):
+    return inputs.Sample.ingest(x, y, estimand(), Method.create(policy), None)
+
+
+def summarise(fit, policy, clusters):
+    return estimate.Estimator(
+        estimand=estimand(("x",)), policy=policy
+    ).summarise(fit, clusters)
 
 
 def world(rows=120, seed=0):
@@ -31,7 +49,7 @@ def world(rows=120, seed=0):
 @pytest.fixture(scope="module")
 def fitted():
     x, y = world()
-    return estimate.infer(
+    return estimate.Estimator.infer(
         x, y, estimand(), config.Config(estimator="linear", covariance="iid")
     )
 
@@ -39,19 +57,15 @@ def fitted():
 def test_an_ingestion_keeps_rows_and_adds_an_intercept():
     x, y = world()
     x[0, 0] = numpy.nan
-    matrix, values, clusters, design, rows, dropped, digest = estimate.ingest(
-        x,
-        y,
-        estimand(),
-        config.Config(estimator="linear", missing="complete_case"),
-        None,
+    sample = ingest(
+        x, y, config.Config(estimator="linear", missing="complete_case")
     )
-    assert (rows, dropped) == (120, 1)
-    assert matrix.shape == (119, 2)
-    assert values.tolist() == y[1:].tolist()
-    assert design[:, 0].tolist() == [1.0] * 119
-    assert clusters is None
-    assert digest == inputs.imprint(x, y, None)
+    assert (sample.received, sample.dropped) == (120, 1)
+    assert sample.matrix.shape == (119, 2)
+    assert sample.values.tolist() == y[1:].tolist()
+    assert sample.design[:, 0].tolist() == [1.0] * 119
+    assert sample.clusters is None
+    assert sample.fingerprint == inputs.Sample.imprint(x, y, None)
 
 
 def test_an_ingestion_rejects_a_two_dimensional_outcome():
@@ -59,25 +73,19 @@ def test_an_ingestion_rejects_a_two_dimensional_outcome():
     with pytest.raises(
         errors.InputError, match=r"outcome must have shape \(rows,\)"
     ):
-        estimate.ingest(
-            x, y[:, None], estimand(), config.Config(estimator="linear"), None
-        )
+        ingest(x, y[:, None], config.Config(estimator="linear"))
 
 
-def test_a_compute_dispatches_by_estimator():
+def test_a_policy_selects_its_estimator_class():
     x, y = world()
+    policy = config.Config(estimator="linear")
+    method = Method.create(policy)
+    assert isinstance(method, linear.Linear)
+    fit = method.fit(ingest(x, y, policy))
     design = numpy.column_stack([numpy.ones(120), x])
-    fit = estimate.compute(
-        x, design, y, estimand(), config.Config(estimator="linear"), None
+    numpy.testing.assert_allclose(
+        fit.coefficients, linear.Linear.solve(design, y)[0]
     )
-    expected = linear.ols(
-        design,
-        y,
-        config.Config(estimator="linear"),
-        None,
-        ("intercept", "a", "b"),
-    )
-    numpy.testing.assert_allclose(fit.coefficients, expected.coefficients)
     assert fit.names == ("intercept", "a", "b")
 
 
@@ -104,7 +112,7 @@ def test_a_linear_estimation_reports_t_intervals(fitted):
 def test_a_clustered_estimation_adds_cluster_uncertainty():
     x, y = world()
     clusters = numpy.repeat(numpy.arange(12), 10)
-    found = estimate.infer(
+    found = estimate.Estimator.infer(
         x,
         y,
         estimand(),
@@ -116,31 +124,31 @@ def test_a_clustered_estimation_adds_cluster_uncertainty():
 
 def test_a_summary_uses_supplied_interval_errors():
     fit = report.Fit(
-        ("a",),
-        numpy.array([1.0]),
-        numpy.array([[4.0]]),
-        {},
-        {},
-        "gaussian",
-        2.0,
-        numpy.array([0.5]),
-        numpy.array([3.0]),
-        numpy.array([0.5]),
+        names=("a",),
+        coefficients=numpy.array([1.0]),
+        covariance=numpy.array([[4.0]]),
+        diagnostics={},
+        reference={},
+        likelihood="gaussian",
+        pivot=2.0,
+        p_values=numpy.array([0.5]),
+        standard_errors=numpy.array([3.0]),
+        interval_errors=numpy.array([0.5]),
     )
-    diagnostics, parameters = estimate.summarise(
+    diagnostics, parameters = summarise(
         fit, config.Config(estimator="linear"), None
     )
     assert parameters[0].standard_error == 3.0
     assert parameters[0].interval == (0.0, 2.0)
     assert diagnostics["covariance_conditioning"]["rank"] == 1
     plain = dataclasses.replace(fit, standard_errors=None, interval_errors=None)
-    ignored, parameters = estimate.summarise(
+    ignored, parameters = summarise(
         plain, config.Config(estimator="linear"), None
     )
     assert parameters[0].standard_error == 2.0
     assert parameters[0].interval == (-3.0, 5.0)
     only = dataclasses.replace(fit, interval_errors=None)
-    ignored, parameters = estimate.summarise(
+    ignored, parameters = summarise(
         only, config.Config(estimator="linear"), None
     )
     assert parameters[0].interval == (-5.0, 7.0)
@@ -148,17 +156,17 @@ def test_a_summary_uses_supplied_interval_errors():
 
 def test_a_clustered_summary_needs_labels():
     fit = report.Fit(
-        ("a",),
-        numpy.array([1.0]),
-        numpy.array([[1.0]]),
-        {},
-        {},
-        "g",
-        1.0,
-        numpy.array([0.5]),
+        names=("a",),
+        coefficients=numpy.array([1.0]),
+        covariance=numpy.array([[1.0]]),
+        diagnostics={},
+        reference={},
+        likelihood="g",
+        pivot=1.0,
+        p_values=numpy.array([0.5]),
     )
     with pytest.raises(errors.InputError, match="cluster labels are required"):
-        estimate.summarise(
+        summarise(
             fit,
             config.Config(
                 estimator="linear", covariance="clustered", cluster="c"
@@ -170,7 +178,7 @@ def test_a_clustered_summary_needs_labels():
 def test_a_logistic_estimation_rejects_non_binary_outcomes():
     x, y = world()
     with pytest.raises(errors.InputError, match="only 0 and 1"):
-        estimate.infer(
+        estimate.Estimator.infer(
             x,
             y,
             estimand(likelihood="bernoulli"),

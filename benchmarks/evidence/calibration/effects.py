@@ -23,6 +23,7 @@ from scmle.causal.identification import synth
 from scmle.causal.identification.run import adjustment
 from scmle.causal.identification.run import strata
 from scmle.evaluation import parameter_estimation
+from scmle.evaluation.parameter_estimation import declaration
 
 RD_ROWS = 500
 JUMP = 1.0
@@ -153,7 +154,7 @@ def divide(rng: numpy.random.Generator) -> dict[str, float]:
             "y": shift + rng.standard_normal(rows),
         }
     )
-    spec = question(subgroups=(causal.Subgroup("g", GROUPS),))
+    spec = question(subgroups=(causal.Subgroup(column="g", values=GROUPS),))
     adapter = adjustment.Experiment(spec, frame, 0, "linear", 1 - checks.LEVEL)
     found = strata.stratify(adapter, frame, checks.LEVEL, spec.subgroups)
     first = found["hypotheses"][0]
@@ -166,7 +167,7 @@ def divide(rng: numpy.random.Generator) -> dict[str, float]:
 
 def weigh(
     rng: numpy.random.Generator,
-    estimator: parameter_estimation.EstimatorKind,
+    estimator: declaration.EstimatorKind,
     effect: float,
 ) -> dict[str, float]:
     """A propensity-weighted ATE under measured confounding."""
@@ -191,7 +192,7 @@ def weigh(
             "positivity",
         ),
     )
-    found = parameter_estimation.infer(
+    found = parameter_estimation.Estimator.infer(
         numpy.column_stack([x, t]), y, estimand, policy
     ).parameters[0]
     return {
@@ -202,7 +203,7 @@ def weigh(
 
 
 def fit(
-    rng: numpy.random.Generator, estimator: parameter_estimation.EstimatorKind
+    rng: numpy.random.Generator, estimator: declaration.EstimatorKind
 ) -> dict[str, float]:
     """A regression with one real slope `a` and one null slope `b`."""
     x = rng.standard_normal((MODEL_ROWS, 2))
@@ -226,7 +227,9 @@ def fit(
     policy = parameter_estimation.Config(estimator=estimator)
     found = {
         p.name: p
-        for p in parameter_estimation.infer(x, y, estimand, policy).parameters
+        for p in parameter_estimation.Estimator.infer(
+            x, y, estimand, policy
+        ).parameters
     }
     low, high = found["a"].interval
     return {
@@ -260,7 +263,7 @@ def sample(rng: numpy.random.Generator) -> dict[str, float]:
     policy = parameter_estimation.Config(
         estimator="bayesian_linear", prior=prior, covariance="iid"
     )
-    found = parameter_estimation.infer(x, y, estimand, policy)
+    found = parameter_estimation.Estimator.infer(x, y, estimand, policy)
     low, high = found.parameters[1].interval
     return {"covered": float(low <= beta[1] <= high)}
 

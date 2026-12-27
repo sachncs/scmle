@@ -17,6 +17,7 @@ import pytest
 from benchmarks.evidence.faults import criteria
 from scmle.assurance.admissibility import reconciliation
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.framing import baseline
 from scmle.assurance.framing import costs
 from scmle.assurance.ingest import reconcile
@@ -59,13 +60,13 @@ def store(folder, name, detectors):
             for defect in defects
         ]
         items.append(
-            certificates.certify(
+            certificates.Certification.certify(
                 detector,
                 digest,
                 CORPUS,
                 [0],
                 results,
-                certificates.Standard(0.9, 0.05, 0.95),
+                certificates.Standard(recall=0.9, alarms=0.05, confidence=0.95),
             )
         )
     certificates.Store(items).save(folder / name)
@@ -130,7 +131,7 @@ def test_reconciliation_without_certificates_cannot_block(shelf):
 
 
 def test_a_stale_reconciliation_certificate_cannot_block(shelf):
-    reconciled(shelf, STALE, certificates.fingerprint(reconciliation))
+    reconciled(shelf, STALE, hashing.Code(objects=(reconciliation,)).digest())
     warrant = reconcile.authority()
     assert warrant.status is certificates.Authority.DESCRIPTIVE
     assert "stale" in warrant.reason
@@ -141,7 +142,9 @@ def test_a_stale_reconciliation_certificate_cannot_block(shelf):
 
 def test_current_reconciliation_certificates_let_a_gap_block(shelf):
     reconciled(
-        shelf, reconcile.fingerprint(), certificates.fingerprint(reconciliation)
+        shelf,
+        reconcile.fingerprint(),
+        hashing.Code(objects=(reconciliation,)).digest(),
     )
     assert reconcile.authority().status is certificates.Authority.GATING
     assert decisions() == [qualification.Decision.BLOCK]
@@ -152,14 +155,14 @@ def test_current_reconciliation_certificates_let_a_gap_block(shelf):
 
 def tariff():
     return costs.Tariff(
-        0.0,
-        100.0,
-        5.0,
-        0.0,
-        0.02,
-        0.15,
-        (costs.Basis.HUMAN,) * 4,
-        costs.Basis.HUMAN,
+        c_00=0.0,
+        c_01=100.0,
+        c_10=5.0,
+        c_11=0.0,
+        low=0.02,
+        high=0.15,
+        sources=(costs.Basis.HUMAN,) * 4,
+        basis=costs.Basis.HUMAN,
     )
 
 
@@ -172,7 +175,7 @@ def claim():
     clusters = numpy.arange(n) % 200
     rule = {"name": "oracle"}
     model = tariff()
-    guard = baseline.Evaluator(baseline.register(model, rule, 0.05))
+    guard = baseline.Evaluator(baseline.Registration.freeze(model, rule, 0.05))
     return guard.evaluate(y, a, b, clusters, rule=rule, model=model)
 
 
@@ -200,7 +203,7 @@ def test_a_current_baseline_certificate_lets_the_claim_issue(shelf):
         baseline.STORE,
         {
             baseline.DETECTOR_ID: (
-                certificates.fingerprint(baseline.screen),
+                hashing.Code(objects=(baseline.Selectivity.screen,)).digest(),
                 (baseline.DEFECT_TYPE,),
             )
         },
@@ -370,6 +373,6 @@ def test_charter_inputs_keep_only_numbers(shelf):
     (shelf / "loop_certificates.json").write_text(
         json.dumps(document), encoding="utf-8"
     )
-    found = scmle.certificates.inputs("loop_certificates.json")
+    found = scmle.certificates.Shelf(name="loop_certificates.json").inputs()
     assert found == {"tolerance": 0.05, "n": 3.0}
-    assert scmle.certificates.inputs("absent.json") == {}
+    assert scmle.certificates.Shelf(name="absent.json").inputs() == {}

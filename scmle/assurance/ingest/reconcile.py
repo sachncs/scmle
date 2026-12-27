@@ -33,6 +33,7 @@ import pandas
 
 from scmle.assurance.admissibility import reconciliation
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.ingest import profile
 import scmle.certificates
 from scmle.contracts import errors
@@ -199,9 +200,9 @@ def fingerprint() -> str:
     """Hashes this module's source, the key of its certificate.
 
     Returns:
-        The code hash computed by `certificates.fingerprint`.
+        The code hash computed by `hashing.Code`.
     """
-    return certificates.fingerprint(sys.modules[__name__])
+    return hashing.Code(objects=(sys.modules[__name__],)).digest()
 
 
 def authority(
@@ -217,20 +218,20 @@ def authority(
         `gating` only when both certificates are current and passed; a
         missing store, a stale hash or a missed floor is `descriptive`.
     """
-    own = scmle.certificates.review(
-        STORE, {DETECTOR_ID: (fingerprint(), DEFECT_TYPES)}, directory
+    own = scmle.certificates.Shelf(name=STORE, directory=directory).review(
+        {DETECTOR_ID: (fingerprint(), DEFECT_TYPES)}
     )
     if not own.gating:
         return own
-    verdict = scmle.certificates.review(
-        F4_STORE,
+    verdict = scmle.certificates.Shelf(
+        name=F4_STORE, directory=directory
+    ).review(
         {
             reconciliation.DETECTOR_ID: (
-                certificates.fingerprint(reconciliation),
+                hashing.Code(objects=(reconciliation,)).digest(),
                 (reconciliation.DEFECT_TYPE,),
             )
-        },
-        directory,
+        }
     )
     return verdict if not verdict.gating else own
 

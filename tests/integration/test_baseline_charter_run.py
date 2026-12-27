@@ -43,13 +43,18 @@ def frame(seed=0, rows=1100, groups=140, selective=False):
 def charter_file(tmp_path, sources=None):
     kinds = sources or (costs.Basis.HUMAN,) * 4
     model = costs.Tariff(
-        0.0, 1.0, 1.0, 0.0, 0.35, 0.5, kinds, costs.Basis.HUMAN
+        c_00=0.0,
+        c_01=1.0,
+        c_10=1.0,
+        c_11=0.0,
+        low=0.35,
+        high=0.5,
+        sources=kinds,
+        basis=costs.Basis.HUMAN,
     )
     path = tmp_path / "charter.json"
-    sealing.inscribe(
-        path,
-        make_charter(effect=0.5, quota=3, costs=model),
-        signing_key=KEY,
+    sealing.File(path=path).inscribe(
+        make_charter(effect=0.5, quota=3, costs=model), signing_key=KEY
     )
     return path
 
@@ -130,7 +135,9 @@ def test_selective_labels_on_x_stop_the_comparison(tmp_path):
 
 def test_the_column_needs_a_cost_model(tmp_path):
     path = tmp_path / "charter.json"
-    sealing.inscribe(path, make_charter(effect=0.5, quota=3), signing_key=KEY)
+    sealing.File(path=path).inscribe(
+        make_charter(effect=0.5, quota=3), signing_key=KEY
+    )
     with pytest.raises(errors.ConfigError, match="cost_model"):
         run(frame(), tmp_path, path)
 

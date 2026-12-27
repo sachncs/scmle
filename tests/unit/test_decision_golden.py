@@ -36,7 +36,7 @@ def plan(**overrides):
         "limit": 6000,
         "promotion": Fraction(1, 50),
         "rollback": Fraction(1, 100),
-        "guardrails": (decision.Guardrail("bounce", margin=0.05),),
+        "guardrails": (decision.Guardrail(name="bounce", margin=0.05),),
     }
     values.update(overrides)
     return decision.Experiment(**values)
@@ -52,14 +52,14 @@ def traffic(n, seed, lift=0.04, bounce_lift=0.0, base=0.10):
 
 def cost_model():
     return costs.Tariff(
-        0.0,
-        100.0,
-        5.0,
-        0.0,
-        0.02,
-        0.15,
-        (costs.Basis.HUMAN,) * 4,
-        costs.Basis.HUMAN,
+        c_00=0.0,
+        c_01=100.0,
+        c_10=5.0,
+        c_11=0.0,
+        low=0.02,
+        high=0.15,
+        sources=(costs.Basis.HUMAN,) * 4,
+        basis=costs.Basis.HUMAN,
     )
 
 
@@ -72,7 +72,11 @@ def score_world(n, seed):
 
 def fairness(criterion="equal_opportunity", gap=0.05):
     return decision.Constraint(
-        "sex", criterion, gap, "group_thresholds", "counsel"
+        attribute="sex",
+        criterion=criterion,
+        gap=gap,
+        mechanism="group_thresholds",
+        attestation="counsel",
     )
 
 
@@ -172,7 +176,7 @@ def case_rollout():
         "hash": rollout.digest({"a": 1, "b": [1, 2]}),
         "stream": rollout.feed(plan(), None),
         "stream_guard": rollout.feed(
-            plan(), decision.Guardrail("bounce", margin=0.05)
+            plan(), decision.Guardrail(name="bounce", margin=0.05)
         ),
     }
 

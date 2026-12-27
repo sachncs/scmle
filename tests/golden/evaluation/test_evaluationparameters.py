@@ -1,4 +1,4 @@
-"""Golden estimates of `scmle.evaluation.parameter_estimation.infer`.
+"""Golden estimates of `parameter_estimation.Estimator.infer`.
 
 Every estimator kind runs once on a small fixed fixture, without bootstrap
 replicates, and the full report is recorded. The report envelope is written, read back and digested.
@@ -13,7 +13,7 @@ from scmle.evaluation.parameter_estimation import Config
 from scmle.evaluation.parameter_estimation import crossfitting
 from scmle.evaluation.parameter_estimation import Estimand
 from scmle.evaluation.parameter_estimation import Estimation
-from scmle.evaluation.parameter_estimation import infer
+from scmle.evaluation.parameter_estimation import Estimator
 from scmle.evaluation.parameter_estimation import inputs
 from scmle.evaluation.parameter_estimation import linear
 from scmle.evaluation.parameter_estimation import mixed
@@ -127,10 +127,10 @@ class TestInfer:
         golden.check(
             "parameterslinear",
             {
-                "hc3": infer(
+                "hc3": Estimator.infer(
                     features, outcome, estimand, Config(estimator="linear")
                 ),
-                "iid": infer(
+                "iid": Estimator.infer(
                     features,
                     outcome,
                     estimand,
@@ -138,7 +138,7 @@ class TestInfer:
                         estimator="linear", covariance="iid", confidence=0.9
                     ),
                 ),
-                "clustered": infer(
+                "clustered": Estimator.infer(
                     features,
                     outcome,
                     estimand,
@@ -149,27 +149,27 @@ class TestInfer:
                     ),
                     clusters=clusters,
                 ),
-                "completecase": infer(
+                "completecase": Estimator.infer(
                     missing,
                     outcome,
                     estimand,
                     Config(estimator="linear", missing="complete_case"),
                 ),
                 "rejected": golden.attempt(
-                    infer,
+                    Estimator.infer,
                     missing,
                     outcome,
                     estimand,
                     Config(estimator="linear"),
                 ),
-                "shift": infer(
+                "shift": Estimator.infer(
                     features,
                     outcome,
                     estimand,
                     Config(estimator="linear"),
                     shift_reference=features + numpy.array([2.0, 0.0]),
                 ),
-                "logistic": infer(
+                "logistic": Estimator.infer(
                     features,
                     logit,
                     binary,
@@ -198,7 +198,7 @@ class TestInfer:
         golden.check(
             "parametersbayesian",
             {
-                "linear": infer(
+                "linear": Estimator.infer(
                     features,
                     outcome,
                     Data.estimand(("x1", "x2")),
@@ -208,7 +208,7 @@ class TestInfer:
                         prior=prior,
                     ),
                 ),
-                "ate": infer(
+                "ate": Estimator.infer(
                     causal,
                     effect,
                     Data.estimand(("t", "age", "risk")),
@@ -231,7 +231,7 @@ class TestInfer:
         golden.check(
             "parametershierarchical",
             {
-                "moment": infer(
+                "moment": Estimator.infer(
                     signal,
                     outcome,
                     estimand,
@@ -243,7 +243,7 @@ class TestInfer:
                     ),
                     clusters=clusters,
                 ),
-                "reml": infer(
+                "reml": Estimator.infer(
                     signal,
                     outcome,
                     estimand,
@@ -256,7 +256,7 @@ class TestInfer:
                     ),
                     clusters=clusters,
                 ),
-                "slope": infer(
+                "slope": Estimator.infer(
                     sloped,
                     response,
                     estimand,
@@ -273,7 +273,7 @@ class TestInfer:
                     ),
                     clusters=groups,
                 ),
-                "slopereml": infer(
+                "slopereml": Estimator.infer(
                     sloped,
                     response,
                     estimand,
@@ -298,7 +298,7 @@ class TestInfer:
 class TestEnvelope:
     def test_roundtrip(self, golden, tmp_path):
         features, outcome = Data.linear(seed=10, rows=60)
-        result = infer(
+        result = Estimator.infer(
             features,
             outcome,
             Data.estimand(("x1", "x2")),
@@ -331,7 +331,7 @@ class TestHelpers:
     def test_algebra(self, golden):
         features, outcome = Data.linear(seed=11, rows=40)
         design = numpy.column_stack([numpy.ones(40), features])
-        coefficients = linear.regress(design, outcome, 100, 1e-8)
+        coefficients = linear.Linear.solve(design, outcome)
         chance = 1.0 / (1.0 + numpy.exp(-features[:, 0]))
         binary = (numpy.random.default_rng(12).random(40) < chance).astype(
             float
@@ -346,28 +346,36 @@ class TestHelpers:
             "parametershelpers",
             {
                 "regress": coefficients,
-                "logit": linear.logit(design, binary, 100, 1e-8),
-                "loglik": linear.loglik(binary, numpy.full(40, 0.5)),
+                "logit": linear.Logistic.solve(design, binary, 100, 1e-8),
+                "loglik": linear.Logistic.loglik(binary, numpy.full(40, 0.5)),
                 "covariance": {
-                    kind: linear.covariance(
-                        design, residuals, kind, clusters, None
-                    )
+                    kind: linear.Linear(
+                        policy=Config(
+                            estimator="linear",
+                            covariance=kind,
+                            cluster="site" if kind == "clustered" else None,
+                        )
+                    ).covariance(design, residuals, clusters)
                     for kind in ("iid", "hc3", "clustered")
                 },
-                "interleave": crossfitting.interleave(10, 3),
+                "interleave": crossfitting.Training.interleave(10, 3),
                 "caveats": [
-                    crossfitting.caveats(True),
-                    crossfitting.caveats(False),
+                    crossfitting.Nuisance.caveats(True),
+                    crossfitting.Nuisance.caveats(False),
                 ],
-                "distinct": mixed.distinct(numpy.array([3, 1, 3, 2])),
-                "project": mixed.project(numpy.array([[1.0, 2.0], [2.0, 1.0]])),
-                "condition": inputs.condition(numpy.eye(3) * [1, 1e-3, 1], 3),
+                "distinct": mixed.Mixed.distinct(numpy.array([3, 1, 3, 2])),
+                "project": mixed.Effects.project(
+                    numpy.array([[1.0, 2.0], [2.0, 1.0]])
+                ),
+                "condition": Estimator.condition(
+                    numpy.eye(3) * [1, 1e-3, 1], 3
+                ),
                 "validate": [
-                    golden.attempt(inputs.validate, None, 3),
-                    golden.attempt(inputs.validate, [1, 1, 2], 3),
-                    golden.attempt(inputs.validate, [1, 2], 3),
+                    golden.attempt(inputs.Sample.validate, None, 3),
+                    golden.attempt(inputs.Sample.validate, [1, 1, 2], 3),
+                    golden.attempt(inputs.Sample.validate, [1, 2], 3),
                 ],
-                "clustering": inputs.clustering(numpy.array([1, 1, 2])),
+                "clustering": inputs.Sample.clustering(numpy.array([1, 1, 2])),
                 "names": sorted(
                     n
                     for n in dir(parameter_estimation)
@@ -385,7 +393,7 @@ class TestDeferred:
         estimand = Data.estimand(("t", "age", "risk"))
         found = {}
         for estimator in ("ipw_ate", "aipw_ate"):
-            found[estimator] = infer(
+            found[estimator] = Estimator.infer(
                 features,
                 outcome,
                 estimand,
@@ -397,7 +405,7 @@ class TestDeferred:
                     causal_assumptions=CAUSAL,
                 ),
             )
-            found[f"{estimator}/clustered"] = infer(
+            found[f"{estimator}/clustered"] = Estimator.infer(
                 features,
                 outcome,
                 estimand,
@@ -411,7 +419,7 @@ class TestDeferred:
                 ),
                 clusters=clusters,
             )
-        found["crossfit"] = infer(
+        found["crossfit"] = Estimator.infer(
             features,
             outcome,
             estimand,
@@ -425,7 +433,7 @@ class TestDeferred:
             ),
         )
         dose, response = Data.dose()
-        found["continuous"] = infer(
+        found["continuous"] = Estimator.infer(
             dose,
             response,
             Data.estimand(("dose", "age", "risk")),
@@ -447,23 +455,20 @@ class TestDeferred:
         treatment = (features[:, 0] > 0).astype(float)
         propensity = numpy.full(40, treatment.mean())
         model = (numpy.column_stack([numpy.ones(40), features]), treatment)
+        arms = weighting.Weighting(
+            treatment=treatment, values=outcome, propensity=propensity
+        )
         golden.check(
             "parametersweighting",
             {
-                "hajek": golden.attempt(
-                    weighting.hajek, treatment, outcome, propensity, model
-                ),
+                "hajek": golden.attempt(arms.hajek, model),
                 "aipw": golden.attempt(
-                    weighting.aipw,
-                    numpy.full(40, 2.0),
-                    numpy.full(40, 1.0),
-                    treatment,
-                    outcome,
-                    propensity,
+                    arms.aipw, numpy.full(40, 2.0), numpy.full(40, 1.0)
                 ),
-                "center": weighting.center(numpy.arange(5.0)),
-                "tally": weighting.tally(
-                    numpy.arange(6.0) - 2.5, numpy.repeat([0, 1, 2], 2)
-                ),
+                "center": weighting.Dispersion.center(numpy.arange(5.0)),
+                "tally": weighting.Clustered(
+                    influence=numpy.arange(6.0) - 2.5,
+                    clusters=numpy.repeat([0, 1, 2], 2),
+                ).tally(),
             },
         )

@@ -178,14 +178,14 @@ next_batch = connector.read(batch.checkpoint, limit=10_000)`}</code></pre>
     <li><code>from scmle.api.sequential import Estimation</code></li>
     <li><code>from scmle.artifacts.bundle import Bundle</code></li>
     <li><code>from scmle.data.catalog import Catalog</code></li>
-    <li><code>from scmle.evaluation.longitudinal import Config, Estimand, Estimation, Estimator, Period</code></li>
+    <li><code>from scmle.evaluation.longitudinal.declaration import Config, Estimand, Period</code>; <code>from scmle.evaluation.longitudinal.estimator import Estimator</code>; <code>from scmle.evaluation.longitudinal.report import Estimation</code></li>
     <li><code>from scmle.evaluation.metrics import Repertoire</code></li>
     <li><code>from scmle.models.forecast import Boosted, Forecaster, Panel, Seasonal, Smoothing</code></li>
     <li><code>from scmle.evaluation.forecasting import Backtest, Rolling, Score, Spec</code></li>
     <li><code>from scmle.data.splitting.splitters.temporal import Succession</code></li>
     <li><code>from scmle.data.splitting.splitters.spatial import Tiling</code></li>
-    <li><code>from scmle.evaluation.calibration import Check, Claim, Group, Interval, Platt, area, bernoulli, bootstrap, chance, crossfit, deviation, effects, gain, horizon, meier, multilabel, ordinal, partition, probable, quartiles, ranking, spread, survival, uplift, vector</code></li>
-    <li><code>from scmle.evaluation.parameter_estimation import Config, Estimand, Estimate, Estimation, Prior, infer</code></li>
+    <li><code>from scmle.evaluation.calibration.hazard import Hazard</code></li><li><code>from scmle.evaluation.calibration.labels import Labels</code></li><li><code>from scmle.evaluation.calibration.relevance import Platt, Relevance</code></li><li><code>from scmle.evaluation.calibration.treatment import Uplift</code></li><li><code>from scmle.evaluation.calibration.verdict import Check, Claim, Group, Interval, Values</code></li>
+    <li><code>from scmle.evaluation.parameter_estimation import Config, Estimand, Estimate, Estimation, Estimator, Prior</code></li>
     <li><code>from scmle.evaluation.sequential import Config, Diagnostics, Estimand, Estimate, Estimation, Estimator</code></li>
     <li><code>from scmle.serving.modality import Decoder, Scorer, Service</code></li>
     <li><code>from scmle.models.custom import Registration</code></li>

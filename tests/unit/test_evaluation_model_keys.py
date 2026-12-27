@@ -17,13 +17,13 @@ from scmle.evaluation import bias_variance
 from scmle.evaluation import criteria
 from scmle.evaluation import fit_health
 from scmle.evaluation import learning_curve
-from scmle.evaluation import longitudinal
 from scmle.evaluation import mitigation
 from scmle.evaluation import nested
 from scmle.evaluation import parameter_estimation
 from scmle.evaluation import resources
 from scmle.evaluation import sequential
 from scmle.evaluation import uplift
+from scmle.evaluation.longitudinal import declaration
 from scmle.evaluation.release import assessment
 from scmle.evaluation.release.finding import Finding
 from scmle.evaluation.release.finding import Kind
@@ -295,9 +295,17 @@ def test_release_grades_both_quality_layouts():
 
 
 def test_explanation_thresholds_and_evaluation_write_single_words():
-    thresholds = quality.Thresholds(0.8, 0.9)
+    thresholds = quality.Thresholds(stability=0.8, minimum=0.9)
     assert thresholds.encode() == {"stability": 0.8, "fidelity": 0.9}
-    record = quality.Evaluation("m", 2, 0.95, 0.92, thresholds, True, ("ok",))
+    record = quality.Evaluation(
+        method="m",
+        samples=2,
+        stability=0.95,
+        score=0.92,
+        thresholds=thresholds,
+        passed=True,
+        findings=("ok",),
+    )
     common = {"method": "m", "passed": True, "findings": ["ok"]}
     writes(
         record,
@@ -321,7 +329,9 @@ def test_explanation_thresholds_and_evaluation_write_single_words():
 def test_a_truth_writes_expected_and_overlap():
     common = {"method": "m", "reference": "r", "limitations": []}
     writes(
-        quality.Truth("m", "r", ("a", "b"), 0.5),
+        quality.Truth(
+            method="m", reference="r", features=("a", "b"), overlap=0.5
+        ),
         {**common, "expected_features": ["a", "b"], "minimum_overlap": 0.5},
         {**common, "expected": ["a", "b"], "overlap": 0.5},
     )
@@ -330,7 +340,16 @@ def test_a_truth_writes_expected_and_overlap():
 def comparison():
     """A passing comparison of two features."""
     return quality.Comparison(
-        "s1", "m", "r", ("a", "b"), ("a", "c"), 0.5, 0.5, True, ("ok",), ()
+        sample="s1",
+        method="m",
+        reference="r",
+        features=("a", "b"),
+        observed=("a", "c"),
+        score=0.5,
+        overlap=0.5,
+        passed=True,
+        findings=("ok",),
+        limitations=(),
     )
 
 
@@ -360,7 +379,13 @@ def test_a_comparison_and_its_suite_write_single_words():
         "overlap": 0.5,
     }
     writes(comparison(), old, new)
-    suite = quality.Suite(2, 1, (comparison(),), False, ("partial",))
+    suite = quality.Suite(
+        samples=2,
+        references=1,
+        evaluations=(comparison(),),
+        passed=False,
+        findings=("partial",),
+    )
     layout = suite.encode()
     assert (layout["samples"], layout["references"]) == (2, 1)
     assert layout["evaluations"] == [new]
@@ -528,8 +553,15 @@ LONGITUDINAL = {
 
 
 def test_longitudinal_declarations_write_single_words():
-    estimand = longitudinal.Estimand(
-        "e", "id", "t", "a", "y", ("x",), "p", tuple(sorted(LONGITUDINAL))
+    estimand = declaration.Estimand(
+        name="e",
+        subject="id",
+        time="t",
+        treatment="a",
+        outcome="y",
+        covariates=("x",),
+        population="p",
+        assumptions=tuple(sorted(LONGITUDINAL)),
     )
     layout = estimand.encode()
     assert (layout["subject"], layout["time"], layout["treatment"]) == (
@@ -537,12 +569,25 @@ def test_longitudinal_declarations_write_single_words():
         "t",
         "a",
     )
-    policy = longitudinal.Config().encode()
+    policy = declaration.Config().encode()
     assert policy["minimums"] == {"period": 8, "arm": 2, "ess": 2.0}
     assert (policy["confidence"], policy["clip"]) == (0.95, 0.01)
     assert (policy["iterations"], policy["reference"]) == (100, 1e-6)
-    period = longitudinal.Period(
-        "1", 0.5, 0.1, (0.3, 0.7), 10, 4, 6, 0.2, 0.8, 0.0, 3.5, 5.5, True, 4
+    period = declaration.Period(
+        period="1",
+        estimate=0.5,
+        standard_error=0.1,
+        interval=(0.3, 0.7),
+        rows=10,
+        treated=4,
+        control=6,
+        propensity_min=0.2,
+        propensity_max=0.8,
+        clipped=0.0,
+        effective_sample_size_treated=3.5,
+        effective_sample_size_control=5.5,
+        converged=True,
+        iterations=4,
     )
     layout = period.encode()
     assert (layout["se"], layout["treated"], layout["control"]) == (0.1, 4, 6)
@@ -563,15 +608,15 @@ SEQUENTIAL = {
 
 def test_sequential_declarations_write_single_words():
     estimand = sequential.Estimand(
-        "e",
-        "id",
-        "t",
-        "a",
-        "y",
-        ("x",),
-        ("z",),
-        "p",
-        tuple(sorted(SEQUENTIAL)),
+        name="e",
+        subject="id",
+        time="t",
+        treatment="a",
+        outcome="y",
+        baseline_covariates=("x",),
+        time_varying_covariates=("z",),
+        population="p",
+        assumptions=tuple(sorted(SEQUENTIAL)),
     )
     layout = estimand.encode()
     assert layout["covariates"] == {"baseline": ("x",), "varying": ("z",)}
@@ -580,7 +625,18 @@ def test_sequential_declarations_write_single_words():
     assert policy["minimums"] == {"subjects": 30, "arm": 2, "ess": 5.0}
     assert policy["weight"] == 20.0
     period = sequential.Diagnostics(
-        "1", 10, 4, 6, 0.2, 0.8, 0.3, 0.7, 0.1, 25.0, 20.0, 7.5
+        period="1",
+        rows=10,
+        treated=4,
+        control=6,
+        denominator_propensity_min=0.2,
+        denominator_propensity_max=0.8,
+        numerator_propensity_min=0.3,
+        numerator_propensity_max=0.7,
+        truncated=0.1,
+        untruncated=25.0,
+        weight=20.0,
+        ess=7.5,
     )
     layout = period.encode()
     assert layout["denominator"] == {"low": 0.2, "high": 0.8}
@@ -588,7 +644,14 @@ def test_sequential_declarations_write_single_words():
     assert (layout["truncated"], layout["untruncated"]) == (0.1, 25.0)
     assert (layout["weight"], layout["ess"]) == (20.0, 7.5)
     regime = sequential.Estimate(
-        "always_treated", 1, 0.5, 0.1, (0.3, 0.7), 5, 6.0, 4.5
+        regime="always_treated",
+        treatment=1,
+        estimate=0.5,
+        standard_error=0.1,
+        interval=(0.3, 0.7),
+        rows=5,
+        weights=6.0,
+        ess=4.5,
     )
     layout = regime.encode()
     assert (layout["se"], layout["weights"], layout["ess"]) == (0.1, 6.0, 4.5)
@@ -596,11 +659,22 @@ def test_sequential_declarations_write_single_words():
 
 def test_parameter_declarations_write_single_words():
     estimand = parameter_estimation.Estimand(
-        "e", "y", "p", "gaussian", ("x", "z"), ("a",)
+        name="e",
+        outcome="y",
+        population="p",
+        likelihood="gaussian",
+        features=("x", "z"),
+        assumptions=("a",),
     )
     layout = estimand.encode()
     assert layout["features"] == ("x", "z") and "feature_names" not in layout
-    estimate = parameter_estimation.Estimate("x", 0.5, 0.1, (0.3, 0.7), 0.01)
+    estimate = parameter_estimation.Estimate(
+        name="x",
+        estimate=0.5,
+        standard_error=0.1,
+        interval=(0.3, 0.7),
+        p_value=0.01,
+    )
     layout = estimate.encode()
     assert (layout["se"], layout["p_value"]) == (0.1, 0.01)
     policy = continuous_treatment_policy("clustered")

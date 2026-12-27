@@ -7,7 +7,8 @@ harness, not by tests, so a test of what those gates do once licensed must
 supply a current certificate itself. The `certified` fixture does that: it
 copies the shipped stores to a temporary folder, points
 `scmle.certificates.DIRECTORY` at it, and writes current, passing
-certificates for the framing selective-labels screen (`baseline.authority`)
+certificates for the framing selective-labels screen
+(`baseline.Selectivity.authority`)
 and the f11 gates A1 and A1c (`threshold.fingerprint`). For the loop it
 writes, at each read, a certificate for gates H1 and H2 measured under the
 reading policy's own settings, so the real reader (`warrant.examine`) still
@@ -25,6 +26,7 @@ import shutil
 import pytest
 
 from scmle.assurance.detectors import certificates
+from scmle.assurance.detectors import hashing
 from scmle.assurance.framing import baseline
 import scmle.certificates
 from scmle.contracts import qualification
@@ -53,13 +55,13 @@ def framing(folder):
         alarms=0,
         seeds=(0, "t", 0),
     )
-    item = certificates.certify(
+    item = certificates.Certification.certify(
         baseline.DETECTOR_ID,
-        certificates.fingerprint(baseline.screen),
+        hashing.Code(objects=(baseline.Selectivity.screen,)).digest(),
         CORPUS,
         [0],
         [result],
-        certificates.Standard(0.9, 0.05, 0.95),
+        certificates.Standard(recall=0.9, alarms=0.05, confidence=0.95),
     )
     certificates.Store([item]).save(folder / baseline.STORE)
 

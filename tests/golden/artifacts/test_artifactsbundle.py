@@ -5,8 +5,8 @@ run, so these goldens are fast. `bundle.core`, `bundle.outputs` and the
 conformal `bundle.intervals` are deferred (see test_artifactsdeferred.py).
 """
 
+import dataclasses
 import datetime
-import io
 import json
 
 import joblib
@@ -52,38 +52,51 @@ class TestModel:
     def test_model(self, golden, fitted):
         bundle, features, target = fitted.binary()
         regressor = fitted.regressor()[0]
-        info = model.stamp(
-            "lr", "v2", "auc", None, "s", 0.4, 7, "cfg", "data", "split"
+        info = provenance.Manifest.stamp(
+            "lr",
+            "v2",
+            "auc",
+            params={},
+            strategy="s",
+            threshold=0.4,
+            seed=7,
+            configuration="cfg",
+            dataset="data",
+            split="split",
         )
         golden.check(
             "bundlemodel",
             {
                 "brier": [
-                    model.brier(
+                    model.Calibration.brier(
                         numpy.array([[1.0, 0.0], [0.0, 1.0]]),
                         numpy.array([0, 1]),
                         (0, 1),
                     ),
-                    model.brier(
+                    model.Calibration.brier(
                         numpy.array([[0.5, 0.5], [0.2, 0.8]]),
                         numpy.array([1, 0]),
                         (0, 1),
                     ),
                 ],
-                "levels": model.levels(features, ("cat",)),
+                "levels": model.Training(
+                    plan=fitted.plan,
+                    features=features,
+                    target="y",
+                    task="binary_classification",
+                ).levels(("cat",)),
                 "schema": bundle.schema,
                 "regressorschema": regressor.schema,
-                "describe": model.describe(
-                    bundle.pipeline,
-                    fitted.plan,
-                    features,
-                    "y",
-                    "ordinal",
-                    ("low", "high"),
-                    "g",
-                    "grp",
-                    "t",
-                ),
+                "describe": model.Training(
+                    plan=fitted.plan,
+                    features=features,
+                    target="y",
+                    task="ordinal",
+                    labels=("low", "high"),
+                    graph="g",
+                    group="grp",
+                    time="t",
+                ).describe(bundle.pipeline),
                 "stamp": info,
                 "info": bundle.info,
                 "calibrate": bundle.calibrate(features, target, "sigmoid"),
@@ -130,7 +143,9 @@ class TestArchive:
                 "signaturekeys": sorted(signed),
                 "algorithm": signed["algorithm"],
                 "signed": signed["signature"]
-                == seal.sign((root / layout.MANIFEST_FILE).read_bytes(), KEY),
+                == seal.Signature(key=KEY).sign(
+                    (root / layout.MANIFEST_FILE).read_bytes()
+                ),
                 "loaded": {
                     "info": loaded.info,
                     "schema": loaded.schema,
@@ -183,10 +198,19 @@ class TestArchive:
         bundle = fitted.binary()[0]
         root = bundle.save(tmp_path / "b")
         document = json.loads((root / layout.MANIFEST_FILE).read_text("utf-8"))
-        snapshot = archive.unpack(root)
-        info = archive.admit(document)
-        buffer = io.BytesIO()
-        joblib.dump({"a": 1}, buffer)
+        snapshot = archive.Snapshot.read(root)
+        info = provenance.Manifest.admit(document)
+        members = archive.Members(root=root, info=info)
+        joblib.dump({"a": 1}, root / "m.joblib")
+        pickled = archive.Members(
+            root=root,
+            info=dataclasses.replace(
+                info,
+                files={
+                    "m.joblib": provenance.Manifest.checksum(root / "m.joblib")
+                },
+            ),
+        )
         found = {
             "snapshot": {
                 "manifest": snapshot.manifest,
@@ -198,11 +222,13 @@ class TestArchive:
             },
             "admit": info,
             "formats": [
-                golden.outcome(archive.admit, {**document, "format": value})
+                golden.outcome(
+                    provenance.Manifest.admit, {**document, "format": value}
+                )
                 for value in (9, 11, None)
             ],
             "noschema": golden.outcome(
-                archive.admit,
+                provenance.Manifest.admit,
                 {
                     **document,
                     "files": {
@@ -213,35 +239,34 @@ class TestArchive:
                 },
             ),
             "authenticate": golden.outcome(
-                archive.authenticate, root, snapshot, info, True, None
+                snapshot.authenticate, info, True, None
             ),
             "authenticateuntrusted": golden.outcome(
-                archive.authenticate,
-                root,
-                snapshot,
-                info,
-                False,
-                None,
+                snapshot.authenticate, info, False, None
             ),
             "resolve": [
-                archive.resolve(root, info, layout.NOVELTY_FILE, "x"),
-                archive.resolve(root, info, layout.MODEL_FILE, "x")
+                members.resolve(layout.NOVELTY_FILE, "x"),
+                members.resolve(layout.MODEL_FILE, "x")
                 == (root / layout.MODEL_FILE).read_bytes(),
             ],
-            "unpickle": archive.unpickle(buffer.getvalue(), "m.joblib"),
-            "pipeline": type(archive.pipeline(root, info)),
-            "hydrate": [type(item) for item in archive.hydrate(root, info)],
-            "restore": [type(item) for item in archive.restore(root, info)],
+            "unpickle": pickled.unpickle("m.joblib", "x"),
+            "pipeline": type(members.pipeline()),
+            "hydrate": [type(item) for item in members.hydrate()],
+            "restore": [type(item) for item in members.restore()],
         }
         (root / layout.MODEL_FILE).write_bytes(b"0")
         found["changed"] = golden.outcome(
-            archive.resolve, root, info, layout.MODEL_FILE, "gone"
+            members.resolve, layout.MODEL_FILE, "gone"
         )
         (tmp_path / "empty").mkdir()
-        found["missing"] = golden.outcome(archive.unpack, tmp_path / "empty")
+        found["missing"] = golden.outcome(
+            archive.Snapshot.read, tmp_path / "empty"
+        )
         (tmp_path / "empty" / layout.MANIFEST_FILE).write_text("{")
         (tmp_path / "empty" / layout.SCHEMA_FILE).write_text("{}")
-        found["broken"] = golden.outcome(archive.unpack, tmp_path / "empty")
+        found["broken"] = golden.outcome(
+            archive.Snapshot.read, tmp_path / "empty"
+        )
         golden.check("bundlearchive", found, masked=MACHINE)
 
     def test_rotate(self, golden, fitted, tmp_path):
@@ -254,10 +279,10 @@ class TestArchive:
             {
                 "rotated": rotated == root,
                 "verify": [
-                    seal.verify(root, OTHER),
-                    golden.outcome(seal.verify, root, KEY),
-                    seal.verify(unsigned, KEY),
-                    seal.verify(root, None),
+                    seal.Signature.verify(root, OTHER),
+                    golden.outcome(seal.Signature.verify, root, KEY),
+                    seal.Signature.verify(unsigned, KEY),
+                    seal.Signature.verify(root, None),
                 ],
                 "refused": [
                     golden.outcome(archive.Archive.rotate, root, "", KEY),
@@ -271,7 +296,7 @@ class TestArchive:
                     for p in root.iterdir()
                     if p.name.startswith(".signature")
                 ),
-                "sign": seal.sign(b"manifest", KEY),
+                "sign": seal.Signature(key=KEY).sign(b"manifest"),
             },
         )
 
@@ -282,7 +307,7 @@ class TestSmall:
         golden.check(
             "bundlelayout",
             {
-                "shasum": layout.shasum(tmp_path / "f.bin"),
+                "shasum": provenance.Manifest.checksum(tmp_path / "f.bin"),
                 "names": {
                     name: getattr(layout, name)
                     for name in dir(layout)
@@ -293,18 +318,20 @@ class TestSmall:
 
     def test_provenance(self, golden):
         clean = {"commit": "a" * 40, "tree": environment.CLEAN}
-        manifest = provenance.Manifest("lr", "v1", "auc", seed=3)
+        manifest = provenance.Manifest(
+            model="lr", version="v1", metric="auc", seed=3
+        )
         golden.check(
             "bundleprovenance",
             {
                 "truncate": [
-                    provenance.truncate(v)
+                    provenance.Manifest.truncate(v)
                     for v in ("1.9.1", "2.0", "3.0.6rc1", "x")
                 ],
                 "obstacles": [
-                    provenance.obstacles(clean),
-                    provenance.obstacles({}),
-                    provenance.obstacles(
+                    provenance.Manifest.obstacles(clean),
+                    provenance.Manifest.obstacles({}),
+                    provenance.Manifest.obstacles(
                         {"commit": "abc", "tree": environment.DIRTY}
                     ),
                 ],
@@ -320,19 +347,20 @@ class TestSmall:
         )
 
     def test_environment(self, golden, tmp_path):
-        threads, blas = environment.pools()
+        threads, blas = environment.Environment.pools()
+        current = environment.Environment.current()
         golden.check(
             "bundleenvironment",
             {
-                "inventorytype": type(environment.inventory()),
-                "revision": len(environment.revision()) in (0, 40),
-                "source": environment.source().is_dir(),
-                "state": environment.state()
+                "inventorytype": type(environment.Environment.inventory()),
+                "revision": len(current.revision()) in (0, 40),
+                "source": current.root.is_dir(),
+                "state": current.state()
                 in (environment.CLEAN, environment.DIRTY, environment.UNKNOWN),
-                "stateoutside": environment.state(tmp_path),
+                "stateoutside": environment.Environment(root=tmp_path).state(),
                 "pools": [type(threads), type(blas)],
-                "detect": sorted(environment.detect())
-                == sorted(environment.detect()),
+                "detect": sorted(environment.Environment.detect())
+                == sorted(environment.Environment.detect()),
                 "constants": [
                     environment.CLEAN,
                     environment.DIRTY,
@@ -343,17 +371,18 @@ class TestSmall:
         )
 
     def test_tombstone(self, golden, tmp_path):
-        before = tombstone.read(tmp_path)
-        clear = golden.outcome(tombstone.enforce, tmp_path)
-        tombstone.mark(tmp_path, {"reason": "erasure", "order": "o-1"})
+        mark = tombstone.Tombstone(directory=tmp_path)
+        before = mark.read()
+        clear = golden.outcome(mark.enforce)
+        mark.mark({"reason": "erasure", "order": "o-1"})
         golden.check(
             "bundletombstone",
             {
                 "before": before,
                 "clear": clear,
-                "read": tombstone.read(tmp_path),
+                "read": mark.read(),
                 "text": (tmp_path / tombstone.FILE).read_text("utf-8"),
-                "enforce": golden.outcome(tombstone.enforce, tmp_path),
+                "enforce": golden.outcome(mark.enforce),
             },
         )
 
@@ -434,7 +463,7 @@ class TestReproducibility:
             "parameter_estimation": None,
         }
         base.update(changes)
-        return base
+        return reproducibility.Facts.decode(base)
 
     def test_judge(self, golden, tmp_path):
         drift = self.facts(
@@ -455,23 +484,25 @@ class TestReproducibility:
         (run / "dataset.json").write_text(
             json.dumps({"digests": {"data": "abc"}})
         )
-        for item in self.facts()["trials"]:
+        for item in self.facts().trials:
             (run / "trials" / f"{item['identifier']}.json").write_text(
                 json.dumps(item)
             )
         golden.check(
             "artifactsreproducibility",
             {
-                "exact": reproducibility.judge(self.facts(), self.facts()),
-                "environment": reproducibility.judge(
+                "exact": reproducibility.Comparison.judge(
+                    self.facts(), self.facts()
+                ),
+                "environment": reproducibility.Comparison.judge(
                     self.facts(), self.facts(environment="numpy==2.1")
                 ),
-                "drift": reproducibility.judge(self.facts(), drift),
-                "large": reproducibility.judge(self.facts(), large),
-                "tolerant": reproducibility.judge(
-                    self.facts(), large, tolerance_std=100.0
+                "drift": reproducibility.Comparison.judge(self.facts(), drift),
+                "large": reproducibility.Comparison.judge(self.facts(), large),
+                "tolerant": reproducibility.Comparison.judge(
+                    self.facts(), large, tolerance=100.0
                 ),
-                "status": reproducibility.judge(
+                "status": reproducibility.Comparison.judge(
                     self.facts(),
                     self.facts(
                         trials=[
@@ -480,21 +511,19 @@ class TestReproducibility:
                         ]
                     ),
                 ),
-                "selection": reproducibility.judge(
+                "selection": reproducibility.Comparison.judge(
                     self.facts(),
                     self.facts(selected=("lasso", "single", "{}")),
                 ),
-                "structure": reproducibility.judge(
+                "structure": reproducibility.Comparison.judge(
                     self.facts(), self.facts(split="split-2")
                 ),
-                "compare": reproducibility.compare(
-                    self.facts(), self.facts(config={"seed": 2})
-                ),
-                "admit": reproducibility.admit(
+                "compare": self.facts().compare(self.facts(config={"seed": 2})),
+                "admit": reproducibility.Facts.admit(
                     {"identifier": "t", "folds": [1.0], "status": "ok"}
                 ),
-                "identify": reproducibility.identify(self.trial()),
-                "reread": golden.outcome(reproducibility.reread, run),
+                "identify": reproducibility.Facts.identify(self.trial()),
+                "reread": golden.outcome(reproducibility.Facts.read, run),
             },
         )
 
@@ -539,7 +568,7 @@ class TestExplanationReport:
             "artifactsexplanationreport",
             {
                 "pretty": [
-                    explanation_report.pretty(v)
+                    renderer.pretty(v)
                     for v in ({"b": 1, "a": [1, 2]}, "x", 1.5, None)
                 ],
                 "allowed": renderer.render(self.evidence(output=output)),
@@ -549,15 +578,15 @@ class TestExplanationReport:
                 "denied": renderer.render(
                     self.evidence(decision="denied", output=output)
                 ),
-                "document": explanation_report.Renderer.document(
-                    "T",
-                    "m",
-                    {"k": 1},
-                    [1, 2],
-                    ["limit"],
-                    {"decision": "allowed", "reason": "reviewed"},
-                    [{"relation": "r", "uri": "u"}],
-                    {"id": 1},
+                "document": renderer.document(
+                    title="T",
+                    method="m",
+                    parameters={"k": 1},
+                    output=[1, 2],
+                    limitations=["limit"],
+                    privacy={"decision": "allowed", "reason": "reviewed"},
+                    links=[{"relation": "r", "uri": "u"}],
+                    record={"id": 1},
                 ),
             },
         )

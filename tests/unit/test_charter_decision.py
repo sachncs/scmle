@@ -19,7 +19,7 @@ def plan(**overrides):
         "rollback": Fraction(1, 100),
         "guardrails": (
             scmle.assurance.charter.decision.Guardrail(
-                "latency", margin=20.0, low=0, high=500
+                name="latency", margin=20.0, low=0, high=500
             ),
         ),
     }
@@ -38,7 +38,11 @@ def test_the_full_block_round_trips_through_its_record():
         ),
         fairness=(
             scmle.assurance.charter.decision.Constraint(
-                "sex", "equal_opportunity", 0.05, "group_thresholds", "legal"
+                attribute="sex",
+                criterion="equal_opportunity",
+                gap=0.05,
+                mechanism="group_thresholds",
+                attestation="legal",
             ),
         ),
         rollout=plan(),
@@ -48,7 +52,7 @@ def test_the_full_block_round_trips_through_its_record():
     )
     assert "rollout" in layer.encode()
     bare = scmle.assurance.charter.decision.Layer(
-        scmle.assurance.charter.decision.Policy("EUR")
+        model=scmle.assurance.charter.decision.Policy(unit="EUR")
     )
     assert "rollout" not in bare.encode()
     assert scmle.assurance.charter.decision.Layer.decode(bare.encode()) == bare
@@ -57,10 +61,16 @@ def test_the_full_block_round_trips_through_its_record():
 def test_group_thresholds_need_an_attestation():
     with pytest.raises(ValueError, match="attestation"):
         scmle.assurance.charter.decision.Constraint(
-            "sex", "equal_opportunity", 0.05, "group_thresholds"
+            attribute="sex",
+            criterion="equal_opportunity",
+            gap=0.05,
+            mechanism="group_thresholds",
         )
     scmle.assurance.charter.decision.Constraint(
-        "sex", "equal_opportunity", 0.05, "reweighing"
+        attribute="sex",
+        criterion="equal_opportunity",
+        gap=0.05,
+        mechanism="reweighing",
     )
 
 
@@ -68,30 +78,44 @@ def test_group_thresholds_need_an_attestation():
     "build",
     [
         lambda: scmle.assurance.charter.decision.Constraint(
-            "s", "unknown", 0.1, "reweighing"
+            attribute="s", criterion="unknown", gap=0.1, mechanism="reweighing"
         ),
         lambda: scmle.assurance.charter.decision.Constraint(
-            "s", "equalized_odds", 0.0, "reweighing"
+            attribute="s",
+            criterion="equalized_odds",
+            gap=0.0,
+            mechanism="reweighing",
         ),
         lambda: scmle.assurance.charter.decision.Constraint(
-            "s", "equalized_odds", 0.1, "magic"
+            attribute="s",
+            criterion="equalized_odds",
+            gap=0.1,
+            mechanism="magic",
         ),
         lambda: scmle.assurance.charter.decision.Constraint(
-            "s", "equalized_odds", 0.1, "reweighing", minimum=1
+            attribute="s",
+            criterion="equalized_odds",
+            gap=0.1,
+            mechanism="reweighing",
+            minimum=1,
         ),
         lambda: scmle.assurance.charter.decision.Policy(
-            "u", baselines=("treat_all", "treat_all")
+            unit="u", baselines=("treat_all", "treat_all")
         ),
         lambda: scmle.assurance.charter.decision.Policy(
-            "u", baselines=("best",)
+            unit="u", baselines=("best",)
         ),
-        lambda: scmle.assurance.charter.decision.Policy("u", calibration=1.0),
+        lambda: scmle.assurance.charter.decision.Policy(
+            unit="u", calibration=1.0
+        ),
         lambda: scmle.assurance.charter.decision.Gates(clip=0.5),
         lambda: scmle.assurance.charter.decision.Gates(propensity=0.0),
         lambda: scmle.assurance.charter.decision.Gates(penalty=-1.0),
-        lambda: scmle.assurance.charter.decision.Guardrail("g", margin=0.0),
         lambda: scmle.assurance.charter.decision.Guardrail(
-            "g", margin=1.0, low=1.0, high=1.0
+            name="g", margin=0.0
+        ),
+        lambda: scmle.assurance.charter.decision.Guardrail(
+            name="g", margin=1.0, low=1.0, high=1.0
         ),
         lambda: plan(assignment=1.0),
         lambda: plan(delta=2.0),
@@ -100,7 +124,7 @@ def test_group_thresholds_need_an_attestation():
         lambda: plan(
             guardrails=(
                 scmle.assurance.charter.decision.Guardrail(
-                    "conversion", margin=0.1
+                    name="conversion", margin=0.1
                 ),
             )
         ),
@@ -132,20 +156,20 @@ def with_cost_model():
     from scmle.assurance.framing import costs
 
     return costs.Tariff(
-        0.0,
-        100.0,
-        5.0,
-        0.0,
-        0.02,
-        0.15,
-        (costs.Basis.HUMAN,) * 4,
-        costs.Basis.HUMAN,
+        c_00=0.0,
+        c_01=100.0,
+        c_10=5.0,
+        c_11=0.0,
+        low=0.02,
+        high=0.15,
+        sources=(costs.Basis.HUMAN,) * 4,
+        basis=costs.Basis.HUMAN,
     )
 
 
 def layer():
     return scmle.assurance.charter.decision.Layer(
-        scmle.assurance.charter.decision.Policy("EUR per case"),
+        model=scmle.assurance.charter.decision.Policy(unit="EUR per case"),
         rollout=plan(),
     )
 
@@ -180,8 +204,8 @@ def test_the_layer_changes_the_hash_round_trips_and_needs_format_five():
     other = make_charter(
         costs=with_cost_model(),
         decision=scmle.assurance.charter.decision.Layer(
-            scmle.assurance.charter.decision.Policy(
-                "EUR per case", calibration=0.05
+            model=scmle.assurance.charter.decision.Policy(
+                unit="EUR per case", calibration=0.05
             ),
             rollout=plan(),
         ),
@@ -205,10 +229,10 @@ def test_a_layer_in_an_older_format_is_refused(tmp_path):
     from tests.unit.test_charter_contracts import make_charter
 
     charter = make_charter(costs=with_cost_model(), decision=layer())
-    wrapper = sealing.envelope(charter, "k")
+    wrapper = sealing.File.envelope(charter, "k")
     assert wrapper["format"] == 5
     wrapper["format"] = 4
     path = tmp_path / "charter.json"
     path.write_text(json.dumps(wrapper))
     with pytest.raises(errors.ConfigError, match="decision"):
-        sealing.read(path, signing_key="k")
+        sealing.File(path=path).read(signing_key="k")

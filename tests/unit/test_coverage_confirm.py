@@ -1,5 +1,7 @@
 """The coverage claim on C: one registered, exact one-sided test."""
 
+import dataclasses
+
 import numpy
 import pandas
 from scipy import stats
@@ -9,55 +11,51 @@ from scmle.assurance.ledger import confirm
 from scmle.evaluation import conformal
 from scmle.evaluation import task_gate
 
-CHOICE = coverage_confirm.principal("regression")
+CHOICE = coverage_confirm.Choice.principal("regression")
 
 
 def test_the_primary_choice_is_fixed_by_the_task():
-    assert CHOICE == {
+    assert CHOICE.encode() == {
         "method": "residual",
         "level": 0.9,
         "tolerance": 0.02,
         "alpha": 0.05,
     }
     assert (
-        coverage_confirm.principal("binary_classification")["method"]
+        coverage_confirm.Choice.principal("binary_classification").method
         == "pooled"
     )
-    assert coverage_confirm.principal("ranking") is None
+    assert coverage_confirm.Choice.principal("ranking") is None
 
 
 def test_the_p_value_is_the_exact_binomial_tail_above_the_floor():
     # Enforces website/src/pages/docs/artifacts.astro:62.
     # Enforces website/src/pages/docs/causal-decision.astro:76.
-    decided = coverage_confirm.decide(95, 100, CHOICE)
+    decided = CHOICE.decide(95, 100)
     assert decided["floor"] == 0.88
     assert decided["p_value"] == stats.binom.sf(94, 100, 0.88)
     assert decided["status"] == "confirmed"
-    assert coverage_confirm.decide(90, 100, CHOICE)["status"] == "unverified"
+    assert CHOICE.decide(90, 100)["status"] == "unverified"
 
 
 def test_a_shortfall_is_reported_not_confirmed():
     # Enforces website/src/pages/docs/causal-decision.astro:76.
-    low = coverage_confirm.decide(60, 100, CHOICE)
+    low = CHOICE.decide(60, 100)
     assert low["status"] == "unverified" and low["coverage"] == 0.6
 
 
 def test_few_rows_cannot_confirm():
-    assert coverage_confirm.decide(10, 10, CHOICE)["status"] == "unverified"
-    assert coverage_confirm.decide(0, 0, CHOICE)["status"] == "unverified"
+    assert CHOICE.decide(10, 10)["status"] == "unverified"
+    assert CHOICE.decide(0, 0)["status"] == "unverified"
 
 
 def test_the_registration_hash_depends_on_the_claim_and_the_choice():
-    first = coverage_confirm.registration("a" * 64, CHOICE)
+    first = CHOICE.registration("a" * 64)
     assert first.identifier == "coverage_nominal" and first.kind == "coverage"
-    assert (
-        first.sha256 == coverage_confirm.registration("a" * 64, CHOICE).sha256
-    )
-    assert (
-        first.sha256 != coverage_confirm.registration("b" * 64, CHOICE).sha256
-    )
-    other = {**CHOICE, "tolerance": 0.05}
-    assert first.sha256 != coverage_confirm.registration("a" * 64, other).sha256
+    assert first.sha256 == CHOICE.registration("a" * 64).sha256
+    assert first.sha256 != CHOICE.registration("b" * 64).sha256
+    other = dataclasses.replace(CHOICE, tolerance=0.05)
+    assert first.sha256 != other.registration("a" * 64).sha256
 
 
 class Band:
@@ -66,7 +64,7 @@ class Band:
     )
     quantile = None
 
-    def predict_interval(self, features, coverage, method):
+    def interval(self, features, coverage, method):
         centre = features["x"].to_numpy(dtype=float)
         return pandas.DataFrame(
             {
@@ -78,7 +76,7 @@ class Band:
 
 
 def test_the_runner_tests_the_released_rows_once():
-    runner = coverage_confirm.rig(Band(), "regression", "c" * 64)
+    runner = coverage_confirm.Confirmation.rig(Band(), "regression", "c" * 64)
     assert runner is not None and len(runner.registered) == 1
     rng = numpy.random.default_rng(0)
     x = pandas.DataFrame({"x": rng.normal(size=400)})
@@ -93,16 +91,24 @@ def test_no_calibration_or_no_interval_task_gives_no_runner():
     class Bare:
         conformal = None
 
-    assert coverage_confirm.rig(Bare(), "regression", "c" * 64) is None
-    assert coverage_confirm.rig(Band(), "ranking", "c" * 64) is None
-    assert coverage_confirm.abstain("x")["status"] == confirm.NOT_EVALUATED
+    assert (
+        coverage_confirm.Confirmation.rig(Bare(), "regression", "c" * 64)
+        is None
+    )
+    assert (
+        coverage_confirm.Confirmation.rig(Band(), "ranking", "c" * 64) is None
+    )
+    assert (
+        coverage_confirm.Confirmation.abstain("x")["status"]
+        == confirm.NOT_EVALUATED
+    )
 
 
 def run_band_rows():
     rng = numpy.random.default_rng(0)
     x = pandas.DataFrame({"x": rng.normal(size=400)})
     y = x["x"] + rng.uniform(-1.0, 1.0, 400)
-    runner = coverage_confirm.rig(Band(), "regression", "c" * 64)
+    runner = coverage_confirm.Confirmation.rig(Band(), "regression", "c" * 64)
     return runner.run(x, y)
 
 
@@ -134,6 +140,15 @@ def test_a_task_type_that_has_not_passed_its_gate_is_capped_at_unverified(
 
 
 def test_the_cap_never_raises_a_status():
-    assert coverage_confirm.capped("regression", "unverified") == "unverified"
-    assert coverage_confirm.capped("regression", "confirmed") == "confirmed"
-    assert coverage_confirm.capped("ordinal", "confirmed") == "unverified"
+    assert (
+        coverage_confirm.Confirmation.cap("regression", "unverified")
+        == "unverified"
+    )
+    assert (
+        coverage_confirm.Confirmation.cap("regression", "confirmed")
+        == "confirmed"
+    )
+    assert (
+        coverage_confirm.Confirmation.cap("ordinal", "confirmed")
+        == "unverified"
+    )

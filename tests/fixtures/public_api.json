@@ -83,7 +83,7 @@
     "scmle.api.sequential": {
       "Estimation": {
         "kind": "class",
-        "signature_sha256": "4f89d4f27f63fd603268b6baf9266e1a432fc12db555999c766658c4cffc241a"
+        "signature_sha256": "b94528dd6a7a03ec2cb4fde5d21098501136531b6ad1beb9e04b83ce8f7aa149"
       }
     },
     "scmle.artifacts.bundle": {
@@ -95,25 +95,21 @@
     "scmle.artifacts.results": {
       "Run": {
         "kind": "class",
-        "signature_sha256": "db63bcd0efc342f110b358476e1d811d15d0cb4f4c22058b7014b7724b87e2ba"
+        "signature_sha256": "a5afdea56dcb88b3b17ee75f56cc8fa90b1438ba9df6f76b4252db54dc8f976a"
       }
     },
     "scmle.assurance.detectors.minhash": {
       "Bands": {
         "kind": "class",
-        "signature_sha256": "c88c5fe2aef07c5e36c9a25d5518e8f432b80eb44d5c5292837ad65e1564cc2b"
+        "signature_sha256": "716d27166afac5bce1400438838a1ce0ef0f64dbcdfe67a03bdc52397ece3fad"
       },
-      "flags": {
-        "kind": "callable",
-        "signature_sha256": "7027b5904d4605b85ffe3738820580328d1aa54df5e0277b69dfa203ea1cc98d"
+      "Hasher": {
+        "kind": "class",
+        "signature_sha256": "b4f205b7f04057de8a378e684451305d80c179a5ec45e16e7952d00debc1930a"
       },
-      "pairs": {
-        "kind": "callable",
-        "signature_sha256": "05fc276300d508bf44c1051f9243e3768a1f81db49e3aabe0ed338dc291d8e4b"
-      },
-      "similarity": {
-        "kind": "callable",
-        "signature_sha256": "95105ac8d9b01aaebc045f8cd8f7f3c99f76bf0fb6729b477f1911ed037b7fc0"
+      "Shingling": {
+        "kind": "class",
+        "signature_sha256": "99b371e5cd541942a92d6e9df7ac6878c1870f407a426e3e1b70b60a31f24b84"
       }
     },
     "scmle.assurance.ledger.confirm.thresholdout": {
@@ -386,106 +382,54 @@
         "signature_sha256": "3716db0c6985a91a0fa3a66c9adb6fb1248008b064ed61ce456af396ae9423d7"
       }
     },
-    "scmle.evaluation.calibration": {
-      "Check": {
+    "scmle.evaluation.calibration.hazard": {
+      "Hazard": {
         "kind": "class",
-        "signature_sha256": "39a9778464131f78585e423c70f7c7b37cd4c7d41ace152d98417591526fcbaf"
-      },
-      "Claim": {
+        "signature_sha256": "5550c094acc9df70bfee7aa9b90dcf9e92ee0522b8fab133a5a075acefa8e86a"
+      }
+    },
+    "scmle.evaluation.calibration.labels": {
+      "Labels": {
         "kind": "class",
-        "signature_sha256": "a072a8468863c87a770ebd76a60d357d7ecc0938cb37dddd530caabf57b72871"
-      },
-      "Group": {
-        "kind": "class",
-        "signature_sha256": "171d042e2794b3b8aafcc28d7a08ee5e2c5238fe6ce41d26ff278ad1d3ea6037"
-      },
-      "Interval": {
-        "kind": "class",
-        "signature_sha256": "6539e9e6eaabeb4f4e41337c0ff6f40b57763b3dc547a8e056a15e7d18eb3e81"
-      },
+        "signature_sha256": "3d4d9f766d07b322a3c60250c61c7d193ab3187c9109d4e3e58759e635f24b09"
+      }
+    },
+    "scmle.evaluation.calibration.relevance": {
       "Platt": {
         "kind": "class",
         "signature_sha256": "db8e35344392f513210cb6964ec5058b3f7659bccd52411ec4b50b0afda2ad81"
       },
-      "area": {
-        "kind": "callable",
-        "signature_sha256": "b93c4a2a035d6968b8d9f8f1f7942645ea663c2b2451b76101ad71afce5aa763"
+      "Relevance": {
+        "kind": "class",
+        "signature_sha256": "7eb3ca1f982d53c709693e5bfc51c4e192c55225bfa4ebe2e5aca655a8a126c6"
+      }
+    },
+    "scmle.evaluation.calibration.treatment": {
+      "Uplift": {
+        "kind": "class",
+        "signature_sha256": "454251a239b7b47d2e5b0a473efde447a3d678a1bec520a9cb928c441252b1fb"
+      }
+    },
+    "scmle.evaluation.calibration.verdict": {
+      "Check": {
+        "kind": "class",
+        "signature_sha256": "22892ead513b8ef602148a75e1ceffc6f9d5752514d6f63c51f8ae87ea80d7cf"
       },
-      "bernoulli": {
-        "kind": "callable",
-        "signature_sha256": "23045754dfb0de0495eafc26c6976a227a2d78a9086fb8a90a4af7ecd0f3a870"
+      "Claim": {
+        "kind": "class",
+        "signature_sha256": "a71e30a06a2f03cd9a0592d069c16ad8ebbb42282fb9f4ac2b73edd7cfe64fdd"
       },
-      "bootstrap": {
-        "kind": "callable",
-        "signature_sha256": "86dd5404954338ab9e43d2aeb5783b7a32b71ed9edc6422c236d888e94c08105"
+      "Group": {
+        "kind": "class",
+        "signature_sha256": "7ca4b46482661e6d6254883001a71e1e939846730d850a3c5baa0245a5260c01"
       },
-      "chance": {
-        "kind": "callable",
-        "signature_sha256": "c61a454f415846f10cffce3d58a04adf25b173aad00c2f8592824c8c447b5c37"
+      "Interval": {
+        "kind": "class",
+        "signature_sha256": "1c426224c657c32335f7835d380979661de0ddd03e65ef0aac0d9f5c890457dd"
       },
-      "crossfit": {
-        "kind": "callable",
-        "signature_sha256": "d577ed0499eef5a2b6ae85dc64e660a243bbe02c8ac8c87da1888331e2d77f6d"
-      },
-      "deviation": {
-        "kind": "callable",
-        "signature_sha256": "a44a7e08efca4a36876df760d6a00def1711db52c5084258bca1160f0e6f8ced"
-      },
-      "effects": {
-        "kind": "callable",
-        "signature_sha256": "8136eb143791b3f6e5f52c5f768b92e6c5779a7b7b5bc3e9a3430c6524fcdfcf"
-      },
-      "gain": {
-        "kind": "callable",
-        "signature_sha256": "eb08752e3a5ef20f5cd60b85657d0af4378471d523f2a103baa4aa4b6d9b7ca4"
-      },
-      "horizon": {
-        "kind": "callable",
-        "signature_sha256": "dac97c957e48a186727427f58ba80fa73973b7f7828ae7b626ff786e3ec12930"
-      },
-      "meier": {
-        "kind": "callable",
-        "signature_sha256": "3f88ef2e67c341f58c40016c84de7b9ef98f264953f2535b50da2e7ed302cb1a"
-      },
-      "multilabel": {
-        "kind": "callable",
-        "signature_sha256": "9ea5c58ee6bf6c12f384fa1f5a99c2a6ded2d31cf97821ee3f3525ed776b3189"
-      },
-      "ordinal": {
-        "kind": "callable",
-        "signature_sha256": "a139c8bf6dbab7eaea75c95184fdf39b5bb8769d76d0b90443045aa34822a01a"
-      },
-      "partition": {
-        "kind": "callable",
-        "signature_sha256": "22eed68703be9a1f4100b6e8ced7ecbcddf2396183d59fa98a12ec3898bb2378"
-      },
-      "probable": {
-        "kind": "callable",
-        "signature_sha256": "21426eb8f3c10c5932e43c7408ea4919a452159fafb0c54c578ec76751bcb136"
-      },
-      "quartiles": {
-        "kind": "callable",
-        "signature_sha256": "fdef5055f0a9393aa3e6ffa0424d592cc1190630d21f8c6de8660bae796bc42a"
-      },
-      "ranking": {
-        "kind": "callable",
-        "signature_sha256": "8e53839f51ab78bb0e6c01f6401b28e6425fff123a7cbbac74d8ba341a8678d6"
-      },
-      "spread": {
-        "kind": "callable",
-        "signature_sha256": "0cb83679c4dd298b3b8606bf345abca5b42a420fd6f4764d48ce3802c4fae728"
-      },
-      "survival": {
-        "kind": "callable",
-        "signature_sha256": "9ec74c245d2ef1cfd67fe4c893e33153e29e19da6d43faeaf8bf854fa3d43ec4"
-      },
-      "uplift": {
-        "kind": "callable",
-        "signature_sha256": "95cb11d143de6038a36c1af324c2d26bdca4c91b60b04f111c490c5d882206ba"
-      },
-      "vector": {
-        "kind": "callable",
-        "signature_sha256": "94b7093953b4984aae47755910718ad425c69397162a68a8b21459911e020a23"
+      "Values": {
+        "kind": "class",
+        "signature_sha256": "66d1c909c80e311867c060bce4577af61730c8946a1c4799daf6547228ee0315"
       }
     },
     "scmle.evaluation.forecasting": {
@@ -506,26 +450,30 @@
         "signature_sha256": "0379005633a9cb18f254722b0e7e5460eede8700d544642229000bf650ca245b"
       }
     },
-    "scmle.evaluation.longitudinal": {
+    "scmle.evaluation.longitudinal.declaration": {
       "Config": {
         "kind": "class",
-        "signature_sha256": "4fd2a3e83ef536808f7045a3f0f0262d487892ec90669325c0cbe55edeea268e"
+        "signature_sha256": "03ecaef558b0177a521cc44cd74e6408d8df48bd293ceaafd95ac200b8eabe3a"
       },
       "Estimand": {
         "kind": "class",
-        "signature_sha256": "08adf4cdd54dbf689e8e9faa8d92abab313dac2ce894ef8df7b107c2c4e66950"
-      },
-      "Estimation": {
-        "kind": "class",
-        "signature_sha256": "11d0dcf5900a833c81652f5e588a997b9a0006ae7e5d29bd4522ad06250f54a9"
-      },
-      "Estimator": {
-        "kind": "class",
-        "signature_sha256": "9557a9ae9f8deaf3bd99715831e82b608353986f653daa3258d5a49bbf5058b5"
+        "signature_sha256": "219abbd5b5909afb216f6f15e15e3b1b164ab3c0e5f8cb963544d08af708a127"
       },
       "Period": {
         "kind": "class",
-        "signature_sha256": "116558ba6b7054d9345bcce3853cfc412d971189c803f01e9754924077dc79b2"
+        "signature_sha256": "f46cda5a29484832d544756ae7d19a3412efaf391b25f741ec7dcefd372b12d9"
+      }
+    },
+    "scmle.evaluation.longitudinal.estimator": {
+      "Estimator": {
+        "kind": "class",
+        "signature_sha256": "715c6d5cea80520d37c52d641bc1da05f22812a6278b55fdeb352dc2d311c4f1"
+      }
+    },
+    "scmle.evaluation.longitudinal.report": {
+      "Estimation": {
+        "kind": "class",
+        "signature_sha256": "0d70f602bb15de0b3e012c7d1273c62919386a527524077fe0a7cd9ddda90347"
       }
     },
     "scmle.evaluation.metrics": {
@@ -537,53 +485,53 @@
     "scmle.evaluation.parameter_estimation": {
       "Config": {
         "kind": "class",
-        "signature_sha256": "f2323a1b22fb94072fc7b73f711b39aa227ea5d3964d24d81566816730200527"
+        "signature_sha256": "69f8c7de0c26086f5d8a62888ed97339b9f9891f60459c4109639f67ae87845e"
       },
       "Estimand": {
         "kind": "class",
-        "signature_sha256": "9fc622e2cfb451de8fa2df0f8436c8c7e266189ce677d6cc0a3010a2c68cb91d"
+        "signature_sha256": "b619b670aba3512a78b20c97cd24988a97db6235f2f7845943e6c8f665d5b4a5"
       },
       "Estimate": {
         "kind": "class",
-        "signature_sha256": "a096737a63512c4b7c8ddbcf3a5506b1c42b6177ee6f581b9d39ecf7073ab6ff"
+        "signature_sha256": "d62a294ad1d2bd7b35f1dd7136adbcfa21e192135ffd77cce6b5d092c7522894"
       },
       "Estimation": {
         "kind": "class",
-        "signature_sha256": "b62582863fb06b2cf0a0fdac9bd3f6f39e42eddb1aa2757eae4d01fea03348d0"
+        "signature_sha256": "eb19b5181849f9fd2b7392ed220fbc084ebdd2c5821db80a7fe31356ff134ab4"
+      },
+      "Estimator": {
+        "kind": "class",
+        "signature_sha256": "0abc9d57ee5e27df01c078a65d898db87e602a536582ec8b42026b097d225bbd"
       },
       "Prior": {
         "kind": "class",
-        "signature_sha256": "52317b4cf7f1ac6ee768286f568e44426cb799e032457dbb32e5d8c018e29b04"
-      },
-      "infer": {
-        "kind": "callable",
-        "signature_sha256": "805a205c39bd29e813863cef94d797ca8a17f9274af758a1658ed068beceadec"
+        "signature_sha256": "909c147eaaa14a1c711b185dfc24f0fb9e7c3d329ed4c5a3bb896e9ce66288d0"
       }
     },
     "scmle.evaluation.sequential": {
       "Config": {
         "kind": "class",
-        "signature_sha256": "81cef76c5b8b0b78f0be73888f7e8590aeacb2319b33dfb5a94e88a83b5191ba"
+        "signature_sha256": "71b57c8b11e39d9f9ca8afd3d355c8e6400d932c0c2940546d083eab71cc9779"
       },
       "Diagnostics": {
         "kind": "class",
-        "signature_sha256": "1dc062770f9b5ae7e203ce526dfbabd9e54fed385666d4b6fafe40703d06f1c2"
+        "signature_sha256": "53c7057cee2496778a8be211600a167c5384ac6dc46ac15c0aa1464d549e98ff"
       },
       "Estimand": {
         "kind": "class",
-        "signature_sha256": "0037c3f1d43e0b6d264c38223f8c9a90ddf40362ff7fe53b085874a19a6e1053"
+        "signature_sha256": "c25bc391b5c6f3a7e83768e35de4c9e664a719e6f55f1c0ac1904e9f0a50ffa7"
       },
       "Estimate": {
         "kind": "class",
-        "signature_sha256": "7600e8a02fc429db8e79c9c43bd257a4977e7d47a416e2aff95dc5c95c6145f2"
+        "signature_sha256": "4bdc2a6ffd96829eeae4ea24d5cbca8b711e7e14fd350bcd74aceeeab0cf1887"
       },
       "Estimation": {
         "kind": "class",
-        "signature_sha256": "8e686953df5eb6149f29657e2fed213e012adcfdcbf51595ad5b7c107dbdbf96"
+        "signature_sha256": "799899d37d2b4ea25fd8ea605489754777d5dfdb2491736ad5668ad05464a95d"
       },
       "Estimator": {
         "kind": "class",
-        "signature_sha256": "a09acc8f02c94aa4d560ffaa7ea54e9b4ca5bd2006b0268f43f5a33ab4ee0a96"
+        "signature_sha256": "a3d7e1ebdaabc679f44fcd81facbe64e65d9650cf06e7e75d67163d935485fb4"
       }
     },
     "scmle.models.custom": {

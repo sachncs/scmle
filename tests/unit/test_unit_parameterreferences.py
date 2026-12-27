@@ -34,21 +34,23 @@ def world(rows=300, seed=5):
 
 def test_a_bfgs_fit_matches_the_newton_logit():
     matrix, ignored = world()
-    design = causal.confound(matrix, 0)
-    result = references.bfgs(design, matrix[:, 0], policy())
-    newton = linear.logit(design, matrix[:, 0], 100, 1e-12)[0]
+    design = causal.Binary.confound(matrix, 0)
+    result = references.Reference(
+        values=matrix[:, 1], coefficients=numpy.zeros(1), policy=policy()
+    ).bfgs(design, matrix[:, 0])
+    newton = linear.Logistic.solve(design, matrix[:, 0], 100, 1e-12)[0]
     assert result.success
     numpy.testing.assert_allclose(result.x, newton, atol=1e-5)
 
 
 def test_a_verdict_compares_the_mean_score_with_the_primary_ate():
     scores = numpy.array([1.0, 2.0, 3.0, 6.0])
-    ate, variance, method, difference = references.verdict(
-        scores, numpy.array([2.5]), policy(), None
-    )
+    ate, variance, method, difference = references.Reference(
+        values=scores, coefficients=numpy.array([2.5]), policy=policy()
+    ).verdict(scores)
     assert ate == 3.0
     assert variance == pytest.approx(
-        weighting.dispersion(scores - 3.0, "iid", None)[0]
+        weighting.Dispersion.measure(scores - 3.0, "iid", None)[0]
     )
     assert method == "iid_centered_influence_function"
     assert difference == 0.5
@@ -56,8 +58,12 @@ def test_a_verdict_compares_the_mean_score_with_the_primary_ate():
 
 def test_an_ipw_reference_agrees_with_the_primary_fit():
     matrix, y = world()
-    ate, ignored, ignored, design = causal.ipw(matrix, y, 0, policy(), None)
-    found = references.horvitz(design, y, matrix[:, 0], ate, policy(), None)
+    ate, ignored, ignored, design = causal.Inverse(policy=policy()).weigh(
+        matrix, y, None
+    )
+    found = references.Reference(
+        values=y, coefficients=ate, policy=policy()
+    ).horvitz(design, matrix[:, 0])
     assert found["method"] == "scipy.optimize.minimize:BFGS_propensity"
     assert found["converged"] is True
     assert found["passed"] is True
@@ -66,17 +72,21 @@ def test_an_ipw_reference_agrees_with_the_primary_fit():
         found["variance_status"]
         == "declared_influence_calculation_not_independently_verified"
     )
-    off = references.horvitz(design, y, matrix[:, 0], ate + 1.0, policy(), None)
+    off = references.Reference(
+        values=y, coefficients=ate + 1.0, policy=policy()
+    ).horvitz(design, matrix[:, 0])
     assert off["passed"] is False
     assert off["max_absolute_difference"] == pytest.approx(1.0, abs=1e-5)
 
 
 def test_an_aipw_reference_refits_the_nuisances():
     matrix, y = world()
-    ate, ignored, ignored, inputs = causal.dr(
-        matrix, y, 0, policy("aipw_ate"), None
-    )
-    found = references.augmented(inputs, y, ate, policy("aipw_ate"), None)
+    ate, ignored, ignored, inputs = causal.Augmented(
+        policy=policy("aipw_ate")
+    ).score(matrix, y, None)
+    found = references.Reference(
+        values=y, coefficients=ate, policy=policy("aipw_ate")
+    ).augmented(inputs)
     assert found["method"] == "scipy.optimize.minimize:BFGS_plus_lstsq"
     assert found["passed"] is True
     assert found["max_absolute_difference"] < 1e-5
@@ -85,8 +95,12 @@ def test_an_aipw_reference_refits_the_nuisances():
 def test_a_cross_fitted_reference_records_each_fold():
     matrix, y = world()
     chosen = policy("aipw_ate", folds=3)
-    ate, ignored, ignored, inputs = causal.dr(matrix, y, 0, chosen, None)
-    found = references.augmented(inputs, y, ate, chosen, None)
+    ate, ignored, ignored, inputs = causal.Augmented(policy=chosen).score(
+        matrix, y, None
+    )
+    found = references.Reference(
+        values=y, coefficients=ate, policy=chosen
+    ).augmented(inputs)
     assert (
         found["method"]
         == "scipy.optimize.minimize:BFGS_plus_lstsq_per_training_fold"
@@ -94,9 +108,9 @@ def test_a_cross_fitted_reference_records_each_fold():
     assert [f["fold"] for f in found["folds"]] == [0, 1, 2]
     assert all(f["converged"] for f in found["folds"])
     assert found["passed"] is True
-    scores, record = references.refold(
-        inputs, y, chosen, inputs["fold_assignments"] != 0, 0
-    )
+    scores, record = references.Reference(
+        values=y, coefficients=ate, policy=chosen
+    ).refold(inputs, inputs["fold_assignments"] != 0, 0)
     assert len(scores) == 100
     assert record["fold"] == 0
 
@@ -104,7 +118,11 @@ def test_a_cross_fitted_reference_records_each_fold():
 def test_a_cross_fitted_reference_rejects_misaligned_folds():
     matrix, y = world()
     chosen = policy("aipw_ate", folds=2)
-    ate, ignored, ignored, inputs = causal.dr(matrix, y, 0, chosen, None)
+    ate, ignored, ignored, inputs = causal.Augmented(policy=chosen).score(
+        matrix, y, None
+    )
     broken = {**inputs, "fold_assignments": inputs["fold_assignments"][:-1]}
     with pytest.raises(ValueError, match="fold assignments are invalid"):
-        references.crossfit(broken, y, ate, chosen, None)
+        references.Reference(
+            values=y, coefficients=ate, policy=chosen
+        ).crossfit(broken)

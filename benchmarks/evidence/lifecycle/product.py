@@ -247,12 +247,12 @@ class Product:
             The charter file: `alpha_confirm` and exploration wealth
             `lifecycle_alpha`, confirmation fraction `holdout_share`, the
             given seed and one tolerance per amendment, signed only when
-            `SCMLE_SIGNING_KEY` is set (`sealing.inscribe`).
+            `SCMLE_SIGNING_KEY` is set (`sealing.File.inscribe`).
         """
         path = self.root / CHARTERS / f"charter{amendments:02d}s{seed}.json"
         if path.exists():
             return path
-        record = specification.template()
+        record = specification.Charter.template()
         record["question"] = "Does the tool beat the dummy on fresh rows?"
         record["unit"] = "row"
         record["population"] = "the project's table"
@@ -276,7 +276,7 @@ class Product:
             self.config.level, self.config.level, tolerances=tolerances
         ).encode()
         record["seed"] = seed
-        sealing.inscribe(path, specification.parse(record))
+        sealing.File(path=path).inscribe(specification.Charter.parse(record))
         return path
 
     @functools.cached_property
@@ -456,8 +456,8 @@ class Product:
         table = self.table
         frame = table.frame.iloc[rows].drop(columns=[table.name])
         if table.project.kind == "regression":
-            return numpy.asarray(result.predict(frame), dtype=float)
-        values = numpy.asarray(result.predict_proba(frame), dtype=float)
+            return numpy.asarray(result.bundle.predict(frame), dtype=float)
+        values = numpy.asarray(result.bundle.predict_proba(frame), dtype=float)
         full = numpy.zeros((len(rows), table.classes))
         for column, label in enumerate(result.bundle.classes):
             full[:, table.labels[str(label)]] = values[:, column]
