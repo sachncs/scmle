@@ -1,19 +1,14 @@
 {
   "baseline_score": 0.5,
   "cv_interval": [
-    0.7898062883802117,
-    0.9318629898555293
+    0.7919624308949971,
+    0.8985236412213382
   ],
   "kind": "experiment_comparison",
   "lead_exceeds_spread": false,
-  "lead_over_runner_up": 0.0010953676527191147,
+  "lead_over_runner_up": 0.0004934035413800553,
   "metric": "roc_auc",
   "not_scored": [
-    {
-      "model": "hist_gradient_boosting",
-      "status": "failed",
-      "trial": "trial_010"
-    },
     {
       "model": "hist_gradient_boosting",
       "status": "pruned",
@@ -24,21 +19,10 @@
     {
       "bar": "##############################",
       "folds": 5,
-      "model": "stacking",
-      "rank": 1,
-      "score": 0.8608346391178705,
-      "spread": 0.03410997302734896,
-      "status": "ok",
-      "strategy": "default",
-      "trial": "trial_013"
-    },
-    {
-      "bar": "##############################",
-      "folds": 5,
       "model": "blending",
-      "rank": 2,
-      "score": 0.8597392714651514,
-      "spread": 0.03211984866597303,
+      "rank": 1,
+      "score": 0.8457538917414368,
+      "spread": 0.0255869661356645,
       "status": "ok",
       "strategy": "default",
       "trial": "trial_014"
@@ -46,21 +30,43 @@
     {
       "bar": "##############################",
       "folds": 5,
-      "model": "hist_gradient_boosting",
-      "rank": 3,
-      "score": 0.8511787086669923,
-      "spread": 0.03498081166684597,
+      "model": "stacking",
+      "rank": 2,
+      "score": 0.8452604882000567,
+      "spread": 0.024863595007651874,
       "status": "ok",
-      "strategy": "calibrated",
-      "trial": "trial_012"
+      "strategy": "default",
+      "trial": "trial_013"
     },
     {
       "bar": "##############################",
       "folds": 5,
       "model": "hist_gradient_boosting",
+      "rank": 3,
+      "score": 0.8340532870818285,
+      "spread": 0.0272705215425499,
+      "status": "ok",
+      "strategy": "default",
+      "trial": "trial_012"
+    },
+    {
+      "bar": "#############################",
+      "folds": 5,
+      "model": "hist_gradient_boosting",
       "rank": 4,
-      "score": 0.8493387685120091,
-      "spread": 0.030083976771808907,
+      "score": 0.8300067160636642,
+      "spread": 0.02034055892648183,
+      "status": "ok",
+      "strategy": "default",
+      "trial": "trial_002"
+    },
+    {
+      "bar": "#############################",
+      "folds": 5,
+      "model": "hist_gradient_boosting",
+      "rank": 5,
+      "score": 0.8268026872719745,
+      "spread": 0.027087964512677167,
       "status": "ok",
       "strategy": "calibrated",
       "trial": "trial_008"
@@ -69,42 +75,9 @@
       "bar": "#############################",
       "folds": 5,
       "model": "hist_gradient_boosting",
-      "rank": 5,
-      "score": 0.8395833073104202,
-      "spread": 0.029958596590076724,
-      "status": "ok",
-      "strategy": "default",
-      "trial": "trial_007"
-    },
-    {
-      "bar": "#############################",
-      "folds": 5,
-      "model": "logistic_regression",
       "rank": 6,
-      "score": 0.8378087712685423,
-      "spread": 0.04421856919690961,
-      "status": "ok",
-      "strategy": "default",
-      "trial": "trial_003"
-    },
-    {
-      "bar": "#############################",
-      "folds": 5,
-      "model": "bagged_logistic_regression",
-      "rank": 7,
-      "score": 0.8371668504432067,
-      "spread": 0.04373760854083646,
-      "status": "ok",
-      "strategy": "default",
-      "trial": "trial_005"
-    },
-    {
-      "bar": "#############################",
-      "folds": 5,
-      "model": "hist_gradient_boosting",
-      "rank": 8,
-      "score": 0.8320161045075342,
-      "spread": 0.03161084136470989,
+      "score": 0.8253568427709863,
+      "spread": 0.026535569449650888,
       "status": "ok",
       "strategy": "construct_features",
       "trial": "trial_009"
@@ -112,10 +85,10 @@
     {
       "bar": "#############################",
       "folds": 5,
-      "model": "bagged_decision_tree",
-      "rank": 9,
-      "score": 0.8283601650756154,
-      "spread": 0.033044706513691416,
+      "model": "logistic_regression",
+      "rank": 7,
+      "score": 0.823797202364758,
+      "spread": 0.030942085449756213,
       "status": "ok",
       "strategy": "default",
       "trial": "trial_004"
@@ -123,48 +96,81 @@
     {
       "bar": "#############################",
       "folds": 5,
-      "model": "knn",
-      "rank": 10,
-      "score": 0.8190347492714292,
-      "spread": 0.02328826636720788,
+      "model": "bagged_logistic_regression",
+      "rank": 8,
+      "score": 0.8228505838046247,
+      "spread": 0.029706035952505344,
       "status": "ok",
       "strategy": "default",
       "trial": "trial_006"
     },
     {
-      "bar": "##########################",
+      "bar": "#############################",
       "folds": 5,
-      "model": "decision_tree",
-      "rank": 11,
-      "score": 0.7495364707746273,
-      "spread": 0.030341872575905576,
+      "model": "hist_gradient_boosting",
+      "rank": 9,
+      "score": 0.8219317550960463,
+      "spread": 0.0309553209137591,
       "status": "ok",
-      "strategy": "default",
-      "trial": "trial_001"
+      "strategy": "select_features",
+      "trial": "trial_010"
     },
     {
-      "bar": "#################",
+      "bar": "#############################",
+      "folds": 5,
+      "model": "knn",
+      "rank": 10,
+      "score": 0.8118445740752772,
+      "spread": 0.03417080757393151,
+      "status": "ok",
+      "strategy": "default",
+      "trial": "trial_007"
+    },
+    {
+      "bar": "#############################",
+      "folds": 5,
+      "model": "bagged_decision_tree",
+      "rank": 11,
+      "score": 0.8086308758207468,
+      "spread": 0.032157553490957405,
+      "status": "ok",
+      "strategy": "default",
+      "trial": "trial_005"
+    },
+    {
+      "bar": "###########################",
+      "folds": 5,
+      "model": "decision_tree",
+      "rank": 12,
+      "score": 0.7474513931448654,
+      "spread": 0.031229322827873864,
+      "status": "ok",
+      "strategy": "default",
+      "trial": "trial_003"
+    },
+    {
+      "bar": "##################",
       "folds": 5,
       "model": "dummy",
-      "rank": 12,
+      "rank": 13,
       "score": 0.5,
       "spread": 0.0,
       "status": "ok",
       "strategy": "default",
-      "trial": "trial_002"
+      "trial": "trial_001"
     }
   ],
   "reading": "Cross-validation scores overlap across the top candidates: the lead of the selected model is not larger than the larger fold spread. The test metrics were opened once after selection was frozen.",
-  "selected_model": "stacking",
-  "selected_trial": "trial_013",
+  "selected_model": "blending",
+  "selected_trial": "trial_014",
   "selection_policy": "best mean CV score; exact ties -> simpler_model; dummy baseline excluded when other models ran",
-  "sha256": "17f52d6b63c5eab16b0a4e9c26a39d2b26829d35b4f7b09be1ea58ad8c539183",
+  "sha256": "c9dfa55e63670133b30f125b41ba72eb8dc8ab606144addcc1c7b9d007f14a0b",
   "test_metrics": {
-    "accuracy": 0.8294930875576036,
-    "balanced_accuracy": 0.8280811095505618,
-    "f1": 0.7978142076502732,
-    "log_loss": 0.3995155174707099,
-    "pr_auc": 0.8910016298936917,
-    "roc_auc": 0.903616573033708
+    "accuracy": 0.8396946564885496,
+    "balanced_accuracy": 0.835925925925926,
+    "f1": 0.7961165048543689,
+    "log_loss": 0.40116461562682765,
+    "pr_auc": 0.8701728961614018,
+    "roc_auc": 0.8880246913580246
   }
 }

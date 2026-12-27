@@ -1,9 +1,11 @@
 """The release steps of a trail: approval and deployment."""
 
 from collections.abc import Mapping
+import dataclasses
 from typing import Any
 
 from scmle.contracts import errors
+from scmle.deploy.release_state import status
 from scmle.governance import deployment_ledger
 from scmle.governance import registry
 from scmle.trail import records
@@ -11,38 +13,42 @@ from scmle.trail.trace import finding
 from scmle.trail.trace import reader
 
 
-def sanction(record: Mapping[str, Any]) -> registry.Sanction:
-    """Rebuilds a stored approval, requiring every signed field.
-
-    Args:
-        record: The approval as `Sanction.encode` stored it.
-
-    Returns:
-        The approval.
-
-    Raises:
-        KeyError: If a signed field is missing.
-        ValueError: If a field is invalid.
-    """
-    return registry.Sanction(
-        model=record["model"],
-        version=record["version"],
-        content=record["content"],
-        reviewer=record["reviewer"],
-        decision=record["decision"],
-        reason=record["reason"],
-        evidence=tuple(record["evidence"]),
-        approved=record["approved"],
-        independent=record["independent"],
-        signature=record.get("signature"),
-    )
-
-
 class Release(reader.Reader):
     """Derives the approved release and the production deployment."""
 
+    @staticmethod
+    def sanction(record: Mapping[str, Any]) -> registry.Sanction:
+        """Rebuilds a stored approval, requiring every signed field.
+
+        `registry.Sanction.load` would default a missing `independent` to
+        True; a trail reads only what was signed.
+
+        Args:
+            record: The approval as `Sanction.encode` stored it.
+
+        Returns:
+            The approval.
+
+        Raises:
+            KeyError: If a signed field is missing.
+            ValueError: If a field is invalid.
+        """
+        missing = [
+            field
+            for field in dataclasses.fields(registry.Sanction)
+            if field.name != "signature" and field.name not in record
+        ]
+        if missing:
+            raise KeyError(missing[0].name)
+        return registry.Sanction.load(record)
+
     def approval(self) -> None:
-        """Derives the registered version, its approval and release state."""
+        """Derives the registered version, its approval and release state.
+
+        The registry entry is read through `registry.Release` and the
+        approval through `sanction`, so a stored layout other than the
+        current one is a finding.
+        """
         name = "approval"
         facts: dict[str, Any] = {}
         index = self.json("registry/registry.json", name)
@@ -50,54 +56,57 @@ class Release(reader.Reader):
         model, version = self.inputs.get("model"), self.inputs.get("version")
         entry = None
         if isinstance(index, dict):
-            entry = (
+            stored = (
                 index.get("models", {})
                 .get(str(model), {})
                 .get("versions", {})
                 .get(str(version))
             )
-            if entry is None:
+            if stored is None:
                 self.problem(
                     finding.MISSING_LINK,
                     name,
                     f"{model} v{version} is not in the retained registry",
                 )
+            else:
+                entry = self.decode(
+                    "registry/registry.json",
+                    name,
+                    lambda value: registry.Release(**value),
+                    stored,
+                )
         if entry is not None:
             facts.update(
                 model=model,
                 version=version,
-                registered_content_id=entry["content_id"],
-                bundle_signed=entry["signed"],
-                run_id=entry["run_id"],
+                content=entry.content_id,
+                signed=entry.signed,
+                run=entry.run_id,
             )
-            if entry["content_id"] != self.content:
+            if entry.content_id != self.content:
                 self.problem(
                     finding.IDENTITY,
                     name,
                     "the registered bundle is not the bundle the run wrote",
                 )
-            if entry["run_id"] != self.run:
+            if entry.run_id != self.run:
                 self.problem(
                     finding.IDENTITY, name, "the registry names another run"
                 )
-            alias = index["models"][str(model)]["aliases"].get("champion")
-            facts["champion_version"] = alias
+            aliases = index["models"][str(model)]["aliases"]
+            facts["champion"] = aliases.get(registry.CHAMPION)
         approval = self.promotion(audit or [], model, version, name)
         if approval is not None:
             facts["approval"] = {
-                k: approval[k]
-                for k in ("reviewer", "decision", "independent", "approved_at")
+                "reviewer": approval.reviewer,
+                "decision": approval.decision.value,
+                "independent": approval.independent,
+                "approved": approval.approved,
+                "evidence": list(approval.evidence),
             }
-            facts["approval"]["evidence"] = list(approval["evidence"])
-        release = self.json("registry/release_state.json", name)
-        if isinstance(release, dict):
-            held = (
-                release.get("models", {})
-                .get(str(model), {})
-                .get("versions", {})
-                .get(str(version), {})
-            )
-            facts["release_state"] = held.get("state")
+        state = self.state(model, version, name)
+        if state is not None:
+            facts["state"] = state
         self.add(
             name,
             [f"registry/{n}" for n in records.REGISTRY_FILES],
@@ -105,13 +114,46 @@ class Release(reader.Reader):
             ["selection"],
         )
 
+    def state(self, model: Any, version: Any, step: str) -> str | None:
+        """Reads the version's release state from the retained state file.
+
+        Args:
+            model: Model name.
+            version: Model version.
+            step: The step kind findings are recorded against.
+
+        Returns:
+            The release state, None when the version has none, or None when
+            the file is absent or unreadable (already recorded). A file of
+            another format than `status.STATE_FORMAT` is recorded as
+            tampered.
+        """
+        release = self.json("registry/release_state.json", step)
+        if not isinstance(release, dict):
+            return None
+        if release.get("format") != status.STATE_FORMAT:
+            self.problem(
+                finding.TAMPERED,
+                step,
+                "retained/registry/release_state.json has format "
+                f"{release.get('format')!r}, not {status.STATE_FORMAT}",
+            )
+        held = (
+            release.get("models", {})
+            .get(str(model), {})
+            .get("versions", {})
+            .get(str(version), {})
+        )
+        state = held.get("state")
+        return None if state is None else str(state)
+
     def promotion(
         self,
         audit: list[dict[str, Any]],
         model: Any,
         version: Any,
         step: str,
-    ) -> dict[str, Any] | None:
+    ) -> registry.Sanction | None:
         """Checks the approval row of the champion promotion.
 
         Args:
@@ -121,11 +163,11 @@ class Release(reader.Reader):
             step: The step kind findings are recorded against.
 
         Returns:
-            The stored approval record of the last audit row promoting this
-            version to champion, or None if there is no such row, it carries
-            no approval record, or the record cannot be read. The record is
-            returned even when findings are recorded against it: an unsigned
-            or unverifiable signature, an approval that names another bundle,
+            The approval of the last audit row promoting this version to
+            champion, or None if there is no such row, it carries no approval
+            record, or the record cannot be read. The approval is returned
+            even when findings are recorded against it: an unsigned or
+            unverifiable signature, an approval that names another bundle,
             was rejected or was not independent, and an approver who is the
             person who built the model.
         """
@@ -133,7 +175,7 @@ class Release(reader.Reader):
             r
             for r in audit
             if r.get("action") == "promote"
-            and r.get("alias") == "champion"
+            and r.get("alias") == registry.CHAMPION
             and r.get("model") == model
             and r.get("version") == version
         ]
@@ -145,16 +187,15 @@ class Release(reader.Reader):
             )
             return None
         key = self.keys.get("reviewer")
-        record = dict(rows[-1]["approval_record"])
         try:
-            held = sanction(record)
+            held = self.sanction(rows[-1]["approval_record"])
         except (KeyError, ValueError, TypeError) as error:
             # handled: recorded as trace problem
             self.problem(
                 finding.UNAPPROVED, step, f"approval record unusable: {error}"
             )
             return None
-        if not record.get("signature"):
+        if not held.signature:
             self.problem(
                 finding.UNSIGNED, step, "the approval carries no signature"
             )
@@ -167,13 +208,13 @@ class Release(reader.Reader):
         except (ValueError, TypeError) as error:
             # handled: recorded as trace problem
             self.problem(finding.UNAPPROVED, step, str(error))
-        if record["reviewer"] == self.inputs.get("builder"):
+        if held.reviewer == self.inputs.get("builder"):
             self.problem(
                 finding.UNAPPROVED,
                 step,
                 "the approver is the person who built the model",
             )
-        return record
+        return held
 
     def deployment(self) -> None:
         """Derives the deployment ledger: chain, charter, model and feed."""

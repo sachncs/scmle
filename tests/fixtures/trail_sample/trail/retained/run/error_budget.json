@@ -6,6 +6,6 @@
     "initial": "1/10",
     "wealth": "1/10"
   },
-  "permutations_b": 20,
-  "detector_tolerances": []
+  "permutations": 20,
+  "tolerances": []
 }

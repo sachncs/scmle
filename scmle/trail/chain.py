@@ -87,7 +87,7 @@ def link(steps: tuple[dict[str, Any], ...]) -> list[dict[str, Any]]:
     previous = GENESIS
     for step in steps:
         body = {**step, "prev": previous}
-        body["hash"] = records.digest(body)
+        body["hash"] = signing.Signer.digest(body)
         chained.append(body)
         previous = body["hash"]
     return chained
@@ -126,7 +126,7 @@ def sign(head: str, held: Mapping[str, str], key: str | bytes) -> str:
         The signature over the head and the digest of the record digests.
     """
     return signing.Signer(key=key).mac(
-        {"head": head, "retained": records.digest(dict(held))}
+        {"head": head, "retained": signing.Signer.digest(dict(held))}
     )
 
 
@@ -177,24 +177,35 @@ def seal(
 def linkage(
     document: Mapping[str, Any], keys: Mapping[str, Any]
 ) -> list[trace.Finding]:
-    """Checks the hash chain, head and signature of ``trail.json``.
+    """Checks the format, hash chain, head and signature of ``trail.json``.
 
     Args:
         document: The parsed ``trail.json``.
         keys: Verification keys by role; the analyst key checks the signature.
 
     Returns:
-        A finding for each step that does not continue the chain, one if the
-        head is not the last step's hash, and one if the signature is absent,
-        cannot be checked for lack of an analyst key, or is invalid.
+        A finding if the file is not of the one format this build reads
+        (`records.FORMAT`; another format is refused, not read), one for
+        each step that does not continue the chain, one if the head is not
+        the last step's hash, and one if the signature is absent, cannot be
+        checked for lack of an analyst key, or is invalid.
     """
     found: list[trace.Finding] = []
+    if document.get("format") != records.FORMAT:
+        found.append(
+            trace.Finding(
+                trace.MISMATCH,
+                "trail",
+                f"trail.json has format {document.get('format')!r}; this "
+                f"build reads format {records.FORMAT}",
+            )
+        )
     previous = GENESIS
     for index, step in enumerate(document.get("steps", [])):
         body = {k: v for k, v in step.items() if k != "hash"}
-        if step.get("prev") != previous or step.get("hash") != records.digest(
-            body
-        ):
+        if step.get("prev") != previous or step.get(
+            "hash"
+        ) != signing.Signer.digest(body):
             found.append(
                 trace.Finding(
                     trace.BROKEN_CHAIN,

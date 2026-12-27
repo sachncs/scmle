@@ -1,91 +1,76 @@
 {
-  "run_id": "run_20261106_001",
+  "run": "run_20261227_001",
   "task": "binary_classification",
   "metric": "roc_auc",
-  "metric_greater_is_better": true,
-  "selection_policy": "best mean CV score; exact ties -> simpler_model; dummy baseline excluded when other models ran",
-  "selected_model": "stacking",
-  "selected_trial_id": "trial_013",
-  "selected_params": {
-    "members": [
-      {
-        "model": "hist_gradient_boosting",
-        "params": {}
-      },
-      {
-        "model": "logistic_regression",
-        "params": {}
-      },
-      {
-        "model": "bagged_logistic_regression",
-        "params": {}
-      }
-    ]
-  },
-  "selected_strategy": "default",
-  "selected_cv_score": 0.8608346391178705,
-  "selected_cv_std": 0.03410997302734896,
-  "fit_health": {
+  "direction": "higher",
+  "policy": "best mean CV score; exact ties -> simpler_model; dummy baseline excluded when other models ran",
+  "health": {
     "verdict": "healthy",
-    "train_gain": 0.46595953631126963,
-    "validation_gain": 0.3608346391178705,
-    "retained": 0.774390501746972,
-    "noise_share": 0.10568860376916507,
-    "note": "training gain carries over to validation"
+    "retained": 0.8117316199242827,
+    "noise": 0.08273832483730523,
+    "note": "training gain carries over to validation",
+    "gains": {
+      "training": 0.4259460679549335,
+      "validation": 0.3457538917414368
+    }
   },
-  "cv_confidence": {
+  "confidence": {
     "available": true,
     "level": 0.95,
-    "mean": 0.8608346391178705,
-    "naive_standard_error": 0.01705498651367448,
-    "corrected_standard_error": 0.025582479770511722,
+    "mean": 0.8457538917414368,
+    "candidates": 13,
+    "selection_optimism": 0.0005108556832691402,
+    "naive_standard_error": 0.01279348306783225,
+    "corrected_standard_error": 0.019190224601748376,
     "interval": [
-      0.7898062883802117,
-      0.9318629898555293
+      0.7919624308949971,
+      0.8985236412213382
     ],
     "folds": 5,
-    "note": "overlapping training sets make fold scores dependent; the Nadeau-Bengio corrected error is reported"
+    "note": "overlapping training sets make fold scores dependent; the Nadeau-Bengio corrected error is reported, which overstates the variance for disjoint K-fold folds (see `Nested`); the winner was chosen among 13 candidates and the interval is moved by 0.0005 for that, an estimate that assumes the winner is the best mean"
   },
-  "baseline_cv_score": 0.5,
-  "test_metrics": {
-    "roc_auc": 0.903616573033708,
-    "pr_auc": 0.8910016298936917,
-    "log_loss": 0.3995155174707099,
-    "f1": 0.7978142076502732,
-    "balanced_accuracy": 0.8280811095505618,
-    "accuracy": 0.8294930875576036
+  "baseline": 0.5,
+  "metrics": {
+    "roc_auc": 0.8880246913580246,
+    "pr_auc": 0.8701728961614018,
+    "log_loss": 0.40116461562682765,
+    "f1": 0.7961165048543689,
+    "balanced_accuracy": 0.835925925925926,
+    "accuracy": 0.8396946564885496
   },
-  "weighted_test_metrics": null,
-  "semi_supervised": null,
-  "fairness_mitigation": null,
-  "execution_backend": "process",
-  "pareto_front": null,
-  "evaluation_prevalence": {
+  "weighted": null,
+  "unlabeled": null,
+  "mitigation": null,
+  "backend": "process",
+  "pareto": null,
+  "prevalence": {
     "natural": true,
     "note": "resampling strategies change only training folds; validation and test rows keep their real class mix",
     "strategy": "default"
   },
-  "success_criteria": [],
-  "streamed_locked": null,
+  "criteria": [],
+  "streamed": null,
   "uplift": null,
-  "n_dev": 819,
-  "n_test": 217,
-  "split_fingerprint": "828fd6867c6d1c1c",
-  "split_strategy": "stratified",
+  "validation": "stratified",
   "decision": null,
-  "net_benefit": null,
+  "benefit": null,
   "resources": {
-    "model_mb": 0.3869171142578125,
-    "p95_latency_ms": 14.296193904010579,
-    "rows_timed": 30,
-    "machine": "arm64 Darwin python 3.11.16"
+    "size": 1.8451080322265625,
+    "latency": 40.67732340336079,
+    "timed": 30,
+    "machine": "arm64 Darwin python 3.14.8"
   },
-  "resource_limits": {
+  "limits": {
     "time_budget": {
-      "limit_seconds": 40,
-      "elapsed_seconds": 34.12470095799654,
-      "enforcement": "no trial starts past the limit; running trials are killed at the hard ceiling (remaining budget + 10% grace)",
-      "within_limit": true
+      "limit_seconds": 120,
+      "elapsed_seconds": 125.69552254199516,
+      "enforcement": "no trial starts past the limit; running trials are killed at the hard ceiling, the end of the trial window (budget minus the reserve; enforcement slack 0.2 s)",
+      "reserve_seconds": {
+        "refit": 12.0,
+        "diagnostics": 17.204444,
+        "package": 6.0308
+      },
+      "within_limit": false
     },
     "cpu": {
       "limit": null,
@@ -95,7 +80,7 @@
     },
     "memory": {
       "limit_gb": 8.0,
-      "observed_peak_gb": 0.2459564208984375,
+      "observed_peak_gb": 0.3538360595703125,
       "enforcement": "no trial starts past the limit; running trials above the limit are killed (resident memory sampled while they run)",
       "within_limit": true
     },
@@ -104,7 +89,31 @@
       "enforcement": "no built-in model uses a GPU"
     }
   },
-  "test_set_opened": true,
+  "skipped": [
+    {
+      "work": "refit on every row",
+      "reason": "a charter governs the run; the development refit is shipped instead"
+    },
+    {
+      "work": "learning curve",
+      "reason": "needs about 1.7 s but 0.0 s remain before the run's end"
+    },
+    {
+      "work": "conformal calibration",
+      "reason": "needs about 1.7 s but 0.0 s remain before the run's end"
+    },
+    {
+      "work": "PackageStage time",
+      "reason": "ended 5.70 s past the time it had to end by, after 43.16 s; nothing was skipped, the steps took: probe 42.31 s, assemble 0.43 s, certify 0.31 s, novelty 0.06 s, save 0.05 s, report 0.01 s, gauge 0.00 s, conformalise 0.00 s, release 0.00 s, settle 0.00 s, bracket 0.00 s"
+    }
+  ],
+  "opened": true,
+  "rolling": null,
+  "shipped": {
+    "refit": false,
+    "rows": 786,
+    "reason": "a charter governs the run; the development refit is shipped instead"
+  },
   "diagnostics": [
     "adversarial_validation",
     "calibration",
@@ -119,23 +128,25 @@
     "slice_performance",
     "threshold_analysis"
   ],
-  "elapsed_seconds": 34.1247226659907,
+  "elapsed": 82.53216695800074,
   "reproducibility": "same seed/data/environment replays; threaded backends may differ",
-  "learning_curve": null,
-  "nested_cv": null,
-  "bias_variance": null,
+  "learning": null,
+  "nested": null,
+  "decomposition": null,
   "sensitivity": null,
-  "model_card": {
-    "schema_version": 1,
-    "model_name": "stacking",
-    "model_version": "v1",
-    "model_fingerprint": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
+  "card": {
+    "schema_version": 2,
+    "model": "blending",
+    "version": "v1",
+    "digests": {
+      "model": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d"
+    },
     "task": "binary_classification",
     "metric": "roc_auc",
-    "dataset_id": "ds_3b4683ab",
-    "snapshot_id": "snap_95dfc9517ce00f62b0ca9cfc2acf54710d8149d487faebabb74c234028791a67",
-    "intended_use": "Inference for the declared binary_classification task using the packaged schema and preprocessing pipeline.",
-    "out_of_scope": [
+    "dataset": "ds_3b4683ab",
+    "snapshot": "snap_c25446847c1496f01b302cf1a0f1a38aa0a999e5eb228a6691d060808546a254",
+    "use": "Inference for the declared binary_classification task using the packaged schema and preprocessing pipeline.",
+    "excluded": [
       "It is not evidence of causal effect or fairness outside the declared evaluation slices.",
       "It must not be used with inputs that fail the packaged schema.",
       "It is not a production approval without independent review."
@@ -143,9 +154,10 @@
     "limitations": [
       "This machine-generated card requires human review before release.",
       "Evaluation results describe the declared snapshot and split; they do not establish production-population performance.",
-      "Associational explanations are not causal claims."
+      "Associational explanations are not causal claims.",
+      "No release evaluation was recorded, so the release status is unknown; treat the model as not approved for release."
     ],
-    "feature_names": [
+    "features": [
       "pclass",
       "age",
       "sibsp",
@@ -155,38 +167,40 @@
       "embarked"
     ],
     "evaluation": {
-      "selected_cv_score": 0.8608346391178705,
-      "selected_cv_std": 0.03410997302734896,
+      "selected_cv_score": 0.8457538917414368,
+      "selected_cv_std": 0.0255869661356645,
       "test_metrics": {
-        "roc_auc": 0.903616573033708,
-        "pr_auc": 0.8910016298936917,
-        "log_loss": 0.3995155174707099,
-        "f1": 0.7978142076502732,
-        "balanced_accuracy": 0.8280811095505618,
-        "accuracy": 0.8294930875576036
+        "roc_auc": 0.8880246913580246,
+        "pr_auc": 0.8701728961614018,
+        "log_loss": 0.40116461562682765,
+        "f1": 0.7961165048543689,
+        "balanced_accuracy": 0.835925925925926,
+        "accuracy": 0.8396946564885496
       },
       "cv_confidence": {
         "available": true,
         "level": 0.95,
-        "mean": 0.8608346391178705,
-        "naive_standard_error": 0.01705498651367448,
-        "corrected_standard_error": 0.025582479770511722,
+        "mean": 0.8457538917414368,
+        "candidates": 13,
+        "selection_optimism": 0.0005108556832691402,
+        "naive_standard_error": 0.01279348306783225,
+        "corrected_standard_error": 0.019190224601748376,
         "interval": [
-          0.7898062883802117,
-          0.9318629898555293
+          0.7919624308949971,
+          0.8985236412213382
         ],
         "folds": 5,
-        "note": "overlapping training sets make fold scores dependent; the Nadeau-Bengio corrected error is reported"
+        "note": "overlapping training sets make fold scores dependent; the Nadeau-Bengio corrected error is reported, which overstates the variance for disjoint K-fold folds (see `Nested`); the winner was chosen among 13 candidates and the interval is moved by 0.0005 for that, an estimate that assumes the winner is the best mean"
       },
-      "release_evaluation": {}
+      "release_evaluation": null
     },
     "resources": {
-      "model_mb": 0.3869171142578125,
-      "p95_latency_ms": 14.296193904010579,
-      "rows_timed": 30,
-      "machine": "arm64 Darwin python 3.11.16"
+      "size": 1.8451080322265625,
+      "latency": 40.67732340336079,
+      "timed": 30,
+      "machine": "arm64 Darwin python 3.14.8"
     },
-    "evidence_artifacts": [
+    "artifacts": [
       "dataset_card.json",
       "dataset_manifest.json",
       "evaluation.json",
@@ -199,206 +213,206 @@
       "provenance.json",
       "sbom.json"
     ],
-    "support_status": "tabular_beta_library_inference",
-    "review_status": "machine_generated_unreviewed",
-    "generated_at": "2026-11-06T08:24:15.876396+00:00"
+    "support": "tabular_beta_library_inference",
+    "review": "machine_generated_unreviewed",
+    "generated": "2026-12-27T16:13:41.862587+00:00"
   },
-  "reliability_plan": {
-    "schema_version": 1,
+  "reliability": {
+    "schema_version": 2,
     "scenarios": [
       {
         "scenario": "changed_snapshot",
-        "expected_safe_outcome": "invalidate_changed_snapshot",
+        "outcome": "invalidate_changed_snapshot",
         "recoverability": "operator_assisted",
-        "evidence_requirements": [
+        "requirements": [
           "snapshot_digest_change",
           "run_invalidation",
           "lineage_record"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "corrupt_artifact",
-        "expected_safe_outcome": "quarantine_corrupt_artifact",
+        "outcome": "quarantine_corrupt_artifact",
         "recoverability": "operator_assisted",
-        "evidence_requirements": [
+        "requirements": [
           "corruption_injection",
           "digest_mismatch",
           "quarantine_record"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "dependency_mismatch",
-        "expected_safe_outcome": "reject_incompatible_dependency",
+        "outcome": "reject_incompatible_dependency",
         "recoverability": "operator_assisted",
-        "evidence_requirements": [
+        "requirements": [
           "environment_identity",
           "dependency_rejection",
           "run_state"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "disk_full",
-        "expected_safe_outcome": "preserve_durable_artifact",
+        "outcome": "preserve_durable_artifact",
         "recoverability": "operator_assisted",
-        "evidence_requirements": [
+        "requirements": [
           "disk_capacity_exhaustion",
           "artifact_integrity",
           "resource_error"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "duplicate_event",
-        "expected_safe_outcome": "ignore_duplicate_event",
+        "outcome": "ignore_duplicate_event",
         "recoverability": "automatic",
-        "evidence_requirements": [
+        "requirements": [
           "duplicate_event",
           "idempotency_key",
           "state_transition"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "incomplete_lineage",
-        "expected_safe_outcome": "block_release_for_missing_lineage",
+        "outcome": "block_release_for_missing_lineage",
         "recoverability": "terminal_safe_failure",
-        "evidence_requirements": [
+        "requirements": [
           "lineage_gap",
           "release_block",
           "audit_record"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "invalid_signature",
-        "expected_safe_outcome": "reject_untrusted_artifact",
+        "outcome": "reject_untrusted_artifact",
         "recoverability": "operator_assisted",
-        "evidence_requirements": [
+        "requirements": [
           "signature_tampering",
           "verification_failure",
           "quarantine_record"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "memory_exhaustion",
-        "expected_safe_outcome": "abort_before_publication",
+        "outcome": "abort_before_publication",
         "recoverability": "operator_assisted",
-        "evidence_requirements": [
+        "requirements": [
           "memory_pressure",
           "publication_absence",
           "resource_error"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "partial_write",
-        "expected_safe_outcome": "preserve_durable_artifact",
+        "outcome": "preserve_durable_artifact",
         "recoverability": "automatic",
-        "evidence_requirements": [
+        "requirements": [
           "write_interruption",
           "atomicity_check",
           "artifact_integrity"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "process_death",
-        "expected_safe_outcome": "resume_durable_checkpoint",
+        "outcome": "resume_durable_checkpoint",
         "recoverability": "automatic",
-        "evidence_requirements": [
+        "requirements": [
           "process_termination",
           "checkpoint_resume",
           "artifact_integrity"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "rejected_approval",
-        "expected_safe_outcome": "block_release_for_rejected_approval",
+        "outcome": "block_release_for_rejected_approval",
         "recoverability": "terminal_safe_failure",
-        "evidence_requirements": [
+        "requirements": [
           "approval_rejection",
           "release_block",
           "audit_record"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "retry_exhaustion",
-        "expected_safe_outcome": "terminate_after_retry_exhaustion",
+        "outcome": "terminate_after_retry_exhaustion",
         "recoverability": "terminal_safe_failure",
-        "evidence_requirements": [
+        "requirements": [
           "retry_history",
           "terminal_event",
           "partial_publication_check"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "stale_checkpoint",
-        "expected_safe_outcome": "reject_stale_checkpoint",
+        "outcome": "reject_stale_checkpoint",
         "recoverability": "operator_assisted",
-        "evidence_requirements": [
+        "requirements": [
           "checkpoint_identity",
           "stale_checkpoint_rejection",
           "run_state"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "timeout",
-        "expected_safe_outcome": "cancel_and_record_terminal_failure",
+        "outcome": "cancel_and_record_terminal_failure",
         "recoverability": "operator_assisted",
-        "evidence_requirements": [
+        "requirements": [
           "timeout_injection",
           "cancellation_record",
           "resource_error"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       },
       {
         "scenario": "worker_loss",
-        "expected_safe_outcome": "retry_idempotent_work",
+        "outcome": "retry_idempotent_work",
         "recoverability": "automatic",
-        "evidence_requirements": [
+        "requirements": [
           "worker_termination",
           "idempotent_retry",
           "event_deduplication"
         ],
-        "release_blocking": true,
-        "verification_status": "planned",
+        "blocking": true,
+        "verification": "planned",
         "evidence": []
       }
     ],
@@ -409,30 +423,94 @@
   "sbom": {
     "bomFormat": "CycloneDX",
     "specVersion": "1.5",
-    "serialNumber": "urn:uuid:1cc82dba-1e84-5105-83a3-8cb3d9bf0ca4",
+    "serialNumber": "urn:uuid:aeac58d1-373e-5eb0-b206-d8971bb26843",
     "version": 1,
     "$schema": "https://cyclonedx.org/schema/bom-1.5.schema.json",
     "metadata": {
-      "timestamp": "2026-11-06T08:24:15.877384+00:00",
+      "timestamp": "2026-12-27T16:13:41.863787+00:00",
       "component": {
         "type": "application",
+        "bom-ref": "scmle",
         "name": "scmle",
         "version": "0.1.0b1"
       },
       "properties": [
         {
           "name": "scmle.run_id",
-          "value": "run_20261106_001"
+          "value": "run_20261227_001"
         }
       ]
     },
     "components": [
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/absl-py@2.5.1",
+        "name": "absl-py",
+        "version": "2.5.1",
+        "purl": "pkg:pypi/absl-py@2.5.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/aiohappyeyeballs@2.7.1",
+        "name": "aiohappyeyeballs",
+        "version": "2.7.1",
+        "purl": "pkg:pypi/aiohappyeyeballs@2.7.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/aiohttp@3.14.5",
+        "name": "aiohttp",
+        "version": "3.14.5",
+        "purl": "pkg:pypi/aiohttp@3.14.5"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/aiosignal@1.4.0",
+        "name": "aiosignal",
+        "version": "1.4.0",
+        "purl": "pkg:pypi/aiosignal@1.4.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/alembic@1.20.0",
+        "name": "alembic",
+        "version": "1.20.0",
+        "purl": "pkg:pypi/alembic@1.20.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/annotated-doc@0.0.5",
+        "name": "annotated-doc",
+        "version": "0.0.5",
+        "purl": "pkg:pypi/annotated-doc@0.0.5"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/annotated-types@0.8.0",
         "name": "annotated-types",
         "version": "0.8.0",
         "purl": "pkg:pypi/annotated-types@0.8.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/anyio@4.15.1",
+        "name": "anyio",
+        "version": "4.15.1",
+        "purl": "pkg:pypi/anyio@4.15.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/argon2-cffi@25.1.0",
+        "name": "argon2-cffi",
+        "version": "25.1.0",
+        "purl": "pkg:pypi/argon2-cffi@25.1.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/argon2-cffi-bindings@26.1.0",
+        "name": "argon2-cffi-bindings",
+        "version": "26.1.0",
+        "purl": "pkg:pypi/argon2-cffi-bindings@26.1.0"
       },
       {
         "type": "library",
@@ -443,10 +521,10 @@
       },
       {
         "type": "library",
-        "bom-ref": "pkg:pypi/backports.tarfile@1.2.0",
-        "name": "backports.tarfile",
-        "version": "1.2.0",
-        "purl": "pkg:pypi/backports.tarfile@1.2.0"
+        "bom-ref": "pkg:pypi/attrs@26.1.0",
+        "name": "attrs",
+        "version": "26.1.0",
+        "purl": "pkg:pypi/attrs@26.1.0"
       },
       {
         "type": "library",
@@ -454,6 +532,20 @@
         "name": "bandit",
         "version": "1.9.4",
         "purl": "pkg:pypi/bandit@1.9.4"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/basedpyright@1.40.2",
+        "name": "basedpyright",
+        "version": "1.40.2",
+        "purl": "pkg:pypi/basedpyright@1.40.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/blinker@1.9.0",
+        "name": "blinker",
+        "version": "1.9.0",
+        "purl": "pkg:pypi/blinker@1.9.0"
       },
       {
         "type": "library",
@@ -471,6 +563,20 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/cachetools@7.2.1",
+        "name": "cachetools",
+        "version": "7.2.1",
+        "purl": "pkg:pypi/cachetools@7.2.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/catboost@1.2.10",
+        "name": "catboost",
+        "version": "1.2.10",
+        "purl": "pkg:pypi/catboost@1.2.10"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/certifi@2026.10.19",
         "name": "certifi",
         "version": "2026.10.19",
@@ -478,10 +584,24 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/cffi@2.1.1",
+        "name": "cffi",
+        "version": "2.1.1",
+        "purl": "pkg:pypi/cffi@2.1.1"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/charset-normalizer@3.5.2",
         "name": "charset-normalizer",
         "version": "3.5.2",
         "purl": "pkg:pypi/charset-normalizer@3.5.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/check-wheel-contents@0.6.3",
+        "name": "check-wheel-contents",
+        "version": "0.6.3",
+        "purl": "pkg:pypi/check-wheel-contents@0.6.3"
       },
       {
         "type": "library",
@@ -499,10 +619,38 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/colorlog@6.12.0",
+        "name": "colorlog",
+        "version": "6.12.0",
+        "purl": "pkg:pypi/colorlog@6.12.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/contourpy@1.4.0",
+        "name": "contourpy",
+        "version": "1.4.0",
+        "purl": "pkg:pypi/contourpy@1.4.0"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/coverage@7.16.2",
         "name": "coverage",
         "version": "7.16.2",
         "purl": "pkg:pypi/coverage@7.16.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/cryptography@50.0.2",
+        "name": "cryptography",
+        "version": "50.0.2",
+        "purl": "pkg:pypi/cryptography@50.0.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/cycler@0.12.1",
+        "name": "cycler",
+        "version": "0.12.1",
+        "purl": "pkg:pypi/cycler@0.12.1"
       },
       {
         "type": "library",
@@ -513,6 +661,13 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/databricks-sdk@0.153.0",
+        "name": "databricks-sdk",
+        "version": "0.153.0",
+        "purl": "pkg:pypi/databricks-sdk@0.153.0"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/defusedxml@0.7.1",
         "name": "defusedxml",
         "version": "0.7.1",
@@ -520,17 +675,220 @@
       },
       {
         "type": "library",
-        "bom-ref": "pkg:pypi/docutils@0.23",
-        "name": "docutils",
-        "version": "0.23",
-        "purl": "pkg:pypi/docutils@0.23"
+        "bom-ref": "pkg:pypi/deptry@0.25.1",
+        "name": "deptry",
+        "version": "0.25.1",
+        "purl": "pkg:pypi/deptry@0.25.1"
       },
       {
         "type": "library",
-        "bom-ref": "pkg:pypi/filelock@4.2.4",
+        "bom-ref": "pkg:pypi/docker@7.2.0",
+        "name": "docker",
+        "version": "7.2.0",
+        "purl": "pkg:pypi/docker@7.2.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/docutils@0.23.2",
+        "name": "docutils",
+        "version": "0.23.2",
+        "purl": "pkg:pypi/docutils@0.23.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/einops@0.8.2",
+        "name": "einops",
+        "version": "0.8.2",
+        "purl": "pkg:pypi/einops@0.8.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/et-xmlfile@2.0.0",
+        "name": "et-xmlfile",
+        "version": "2.0.0",
+        "purl": "pkg:pypi/et-xmlfile@2.0.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/fastapi@0.143.1",
+        "name": "fastapi",
+        "version": "0.143.1",
+        "purl": "pkg:pypi/fastapi@0.143.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/fastjsonschema@2.22.3",
+        "name": "fastjsonschema",
+        "version": "2.22.3",
+        "purl": "pkg:pypi/fastjsonschema@2.22.3"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/filelock@4.7.0",
         "name": "filelock",
-        "version": "4.2.4",
-        "purl": "pkg:pypi/filelock@4.2.4"
+        "version": "4.7.0",
+        "purl": "pkg:pypi/filelock@4.7.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/flask@3.1.3",
+        "name": "flask",
+        "version": "3.1.3",
+        "purl": "pkg:pypi/flask@3.1.3"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/flask-cors@6.0.5",
+        "name": "flask-cors",
+        "version": "6.0.5",
+        "purl": "pkg:pypi/flask-cors@6.0.5"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/flatbuffers@25.12.19",
+        "name": "flatbuffers",
+        "version": "25.12.19",
+        "purl": "pkg:pypi/flatbuffers@25.12.19"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/fonttools@4.67.0",
+        "name": "fonttools",
+        "version": "4.67.0",
+        "purl": "pkg:pypi/fonttools@4.67.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/frozenlist@1.8.0",
+        "name": "frozenlist",
+        "version": "1.8.0",
+        "purl": "pkg:pypi/frozenlist@1.8.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/fsspec@2026.9.0",
+        "name": "fsspec",
+        "version": "2026.9.0",
+        "purl": "pkg:pypi/fsspec@2026.9.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/gitdb@4.0.12",
+        "name": "gitdb",
+        "version": "4.0.12",
+        "purl": "pkg:pypi/gitdb@4.0.12"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/gitpython@3.2.1",
+        "name": "gitpython",
+        "version": "3.2.1",
+        "purl": "pkg:pypi/gitpython@3.2.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/google-auth@2.62.0",
+        "name": "google-auth",
+        "version": "2.62.0",
+        "purl": "pkg:pypi/google-auth@2.62.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/googleapis-common-protos@1.76.0",
+        "name": "googleapis-common-protos",
+        "version": "1.76.0",
+        "purl": "pkg:pypi/googleapis-common-protos@1.76.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/graphene@3.4.3",
+        "name": "graphene",
+        "version": "3.4.3",
+        "purl": "pkg:pypi/graphene@3.4.3"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/graphql-core@3.2.13",
+        "name": "graphql-core",
+        "version": "3.2.13",
+        "purl": "pkg:pypi/graphql-core@3.2.13"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/graphql-relay@3.2.0",
+        "name": "graphql-relay",
+        "version": "3.2.0",
+        "purl": "pkg:pypi/graphql-relay@3.2.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/graphviz@0.21",
+        "name": "graphviz",
+        "version": "0.21",
+        "purl": "pkg:pypi/graphviz@0.21"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/grimp@3.19",
+        "name": "grimp",
+        "version": "3.19",
+        "purl": "pkg:pypi/grimp@3.19"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/gunicorn@26.2.0",
+        "name": "gunicorn",
+        "version": "26.2.0",
+        "purl": "pkg:pypi/gunicorn@26.2.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/h11@0.16.0",
+        "name": "h11",
+        "version": "0.16.0",
+        "purl": "pkg:pypi/h11@0.16.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/h5py@3.16.0",
+        "name": "h5py",
+        "version": "3.16.0",
+        "purl": "pkg:pypi/h5py@3.16.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/hf-xet@1.8.2",
+        "name": "hf-xet",
+        "version": "1.8.2",
+        "purl": "pkg:pypi/hf-xet@1.8.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/httpcore2@2.13.1",
+        "name": "httpcore2",
+        "version": "2.13.1",
+        "purl": "pkg:pypi/httpcore2@2.13.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/httpx2@2.13.1",
+        "name": "httpx2",
+        "version": "2.13.1",
+        "purl": "pkg:pypi/httpx2@2.13.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/huey@3.4.0",
+        "name": "huey",
+        "version": "3.4.0",
+        "purl": "pkg:pypi/huey@3.4.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/huggingface-hub@2.8.0",
+        "name": "huggingface-hub",
+        "version": "2.8.0",
+        "purl": "pkg:pypi/huggingface-hub@2.8.0"
       },
       {
         "type": "library",
@@ -555,10 +913,17 @@
       },
       {
         "type": "library",
-        "bom-ref": "pkg:pypi/importlib-metadata@9.0.1",
-        "name": "importlib-metadata",
-        "version": "9.0.1",
-        "purl": "pkg:pypi/importlib-metadata@9.0.1"
+        "bom-ref": "pkg:pypi/imbalanced-learn@0.14.2",
+        "name": "imbalanced-learn",
+        "version": "0.14.2",
+        "purl": "pkg:pypi/imbalanced-learn@0.14.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/import-linter@2.16",
+        "name": "import-linter",
+        "version": "2.16",
+        "purl": "pkg:pypi/import-linter@2.16"
       },
       {
         "type": "library",
@@ -566,6 +931,13 @@
         "name": "iniconfig",
         "version": "2.3.1",
         "purl": "pkg:pypi/iniconfig@2.3.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/itsdangerous@2.2.0",
+        "name": "itsdangerous",
+        "version": "2.2.0",
+        "purl": "pkg:pypi/itsdangerous@2.2.0"
       },
       {
         "type": "library",
@@ -590,6 +962,13 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/jinja2@3.1.6",
+        "name": "jinja2",
+        "version": "3.1.6",
+        "purl": "pkg:pypi/jinja2@3.1.6"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/joblib@1.6.0",
         "name": "joblib",
         "version": "1.6.0",
@@ -597,10 +976,52 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/jsonschema@4.26.0",
+        "name": "jsonschema",
+        "version": "4.26.0",
+        "purl": "pkg:pypi/jsonschema@4.26.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/jsonschema-specifications@2025.9.1",
+        "name": "jsonschema-specifications",
+        "version": "2025.9.1",
+        "purl": "pkg:pypi/jsonschema-specifications@2025.9.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/keras@3.15.1",
+        "name": "keras",
+        "version": "3.15.1",
+        "purl": "pkg:pypi/keras@3.15.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/kernels@0.19.3",
+        "name": "kernels",
+        "version": "0.19.3",
+        "purl": "pkg:pypi/kernels@0.19.3"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/keyring@25.7.0",
         "name": "keyring",
         "version": "25.7.0",
         "purl": "pkg:pypi/keyring@25.7.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/kiwisolver@1.5.1",
+        "name": "kiwisolver",
+        "version": "1.5.1",
+        "purl": "pkg:pypi/kiwisolver@1.5.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/liac-arff@2.5.0",
+        "name": "liac-arff",
+        "version": "2.5.0",
+        "purl": "pkg:pypi/liac-arff@2.5.0"
       },
       {
         "type": "library",
@@ -625,6 +1046,13 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/lightgbm@4.7.0",
+        "name": "lightgbm",
+        "version": "4.7.0",
+        "purl": "pkg:pypi/lightgbm@4.7.0"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/linkify-it-py@2.2.0",
         "name": "linkify-it-py",
         "version": "2.2.0",
@@ -632,10 +1060,31 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/mako@1.4.3",
+        "name": "mako",
+        "version": "1.4.3",
+        "purl": "pkg:pypi/mako@1.4.3"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/markdown-it-py@4.2.0",
         "name": "markdown-it-py",
         "version": "4.2.0",
         "purl": "pkg:pypi/markdown-it-py@4.2.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/markupsafe@3.0.4",
+        "name": "markupsafe",
+        "version": "3.0.4",
+        "purl": "pkg:pypi/markupsafe@3.0.4"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/matplotlib@3.11.2",
+        "name": "matplotlib",
+        "version": "3.11.2",
+        "purl": "pkg:pypi/matplotlib@3.11.2"
       },
       {
         "type": "library",
@@ -653,6 +1102,55 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/minio@7.2.20",
+        "name": "minio",
+        "version": "7.2.20",
+        "purl": "pkg:pypi/minio@7.2.20"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/ml-dtypes@0.6.0",
+        "name": "ml-dtypes",
+        "version": "0.6.0",
+        "purl": "pkg:pypi/ml-dtypes@0.6.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/mlflow@3.19.0",
+        "name": "mlflow",
+        "version": "3.19.0",
+        "purl": "pkg:pypi/mlflow@3.19.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/mlflow-skinny@3.19.0",
+        "name": "mlflow-skinny",
+        "version": "3.19.0",
+        "purl": "pkg:pypi/mlflow-skinny@3.19.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/mlflow-tracing@3.19.0",
+        "name": "mlflow-tracing",
+        "version": "3.19.0",
+        "purl": "pkg:pypi/mlflow-tracing@3.19.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/mlx@0.32.4",
+        "name": "mlx",
+        "version": "0.32.4",
+        "purl": "pkg:pypi/mlx@0.32.4"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/mlx-metal@0.32.4",
+        "name": "mlx-metal",
+        "version": "0.32.4",
+        "purl": "pkg:pypi/mlx-metal@0.32.4"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/more-itertools@11.2.1",
         "name": "more-itertools",
         "version": "11.2.1",
@@ -660,10 +1158,24 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/mpmath@1.3.0",
+        "name": "mpmath",
+        "version": "1.3.0",
+        "purl": "pkg:pypi/mpmath@1.3.0"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/msgpack@1.2.3",
         "name": "msgpack",
         "version": "1.2.3",
         "purl": "pkg:pypi/msgpack@1.2.3"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/multidict@7.1.0",
+        "name": "multidict",
+        "version": "7.1.0",
+        "purl": "pkg:pypi/multidict@7.1.0"
       },
       {
         "type": "library",
@@ -688,10 +1200,24 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/namex@0.1.0",
+        "name": "namex",
+        "version": "0.1.0",
+        "purl": "pkg:pypi/namex@0.1.0"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/narwhals@2.27.1",
         "name": "narwhals",
         "version": "2.27.1",
         "purl": "pkg:pypi/narwhals@2.27.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/networkx@3.7",
+        "name": "networkx",
+        "version": "3.7",
+        "purl": "pkg:pypi/networkx@3.7"
       },
       {
         "type": "library",
@@ -702,10 +1228,122 @@
       },
       {
         "type": "library",
-        "bom-ref": "pkg:pypi/numpy@2.4.6",
+        "bom-ref": "pkg:pypi/nodejs-wheel-binaries@24.19.0",
+        "name": "nodejs-wheel-binaries",
+        "version": "24.19.0",
+        "purl": "pkg:pypi/nodejs-wheel-binaries@24.19.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/numpy@2.5.4",
         "name": "numpy",
-        "version": "2.4.6",
-        "purl": "pkg:pypi/numpy@2.4.6"
+        "version": "2.5.4",
+        "purl": "pkg:pypi/numpy@2.5.4"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/onnx@1.23.2",
+        "name": "onnx",
+        "version": "1.23.2",
+        "purl": "pkg:pypi/onnx@1.23.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/onnxmltools@1.16.0",
+        "name": "onnxmltools",
+        "version": "1.16.0",
+        "purl": "pkg:pypi/onnxmltools@1.16.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/onnxruntime@1.31.0",
+        "name": "onnxruntime",
+        "version": "1.31.0",
+        "purl": "pkg:pypi/onnxruntime@1.31.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/openml@0.15.1",
+        "name": "openml",
+        "version": "0.15.1",
+        "purl": "pkg:pypi/openml@0.15.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/openpyxl@3.1.5",
+        "name": "openpyxl",
+        "version": "3.1.5",
+        "purl": "pkg:pypi/openpyxl@3.1.5"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/opentelemetry-api@1.45.2",
+        "name": "opentelemetry-api",
+        "version": "1.45.2",
+        "purl": "pkg:pypi/opentelemetry-api@1.45.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/opentelemetry-exporter-http-transport@0.66b2",
+        "name": "opentelemetry-exporter-http-transport",
+        "version": "0.66b2",
+        "purl": "pkg:pypi/opentelemetry-exporter-http-transport@0.66b2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/opentelemetry-exporter-otlp-common@0.66b2",
+        "name": "opentelemetry-exporter-otlp-common",
+        "version": "0.66b2",
+        "purl": "pkg:pypi/opentelemetry-exporter-otlp-common@0.66b2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/opentelemetry-exporter-otlp-proto-common@1.45.2",
+        "name": "opentelemetry-exporter-otlp-proto-common",
+        "version": "1.45.2",
+        "purl": "pkg:pypi/opentelemetry-exporter-otlp-proto-common@1.45.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/opentelemetry-exporter-otlp-proto-http@1.45.2",
+        "name": "opentelemetry-exporter-otlp-proto-http",
+        "version": "1.45.2",
+        "purl": "pkg:pypi/opentelemetry-exporter-otlp-proto-http@1.45.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/opentelemetry-proto@1.45.2",
+        "name": "opentelemetry-proto",
+        "version": "1.45.2",
+        "purl": "pkg:pypi/opentelemetry-proto@1.45.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/opentelemetry-sdk@1.45.2",
+        "name": "opentelemetry-sdk",
+        "version": "1.45.2",
+        "purl": "pkg:pypi/opentelemetry-sdk@1.45.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/opentelemetry-semantic-conventions@0.66b2",
+        "name": "opentelemetry-semantic-conventions",
+        "version": "0.66b2",
+        "purl": "pkg:pypi/opentelemetry-semantic-conventions@0.66b2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/optree@0.20.0",
+        "name": "optree",
+        "version": "0.20.0",
+        "purl": "pkg:pypi/optree@0.20.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/optuna@5.0.0",
+        "name": "optuna",
+        "version": "5.0.0",
+        "purl": "pkg:pypi/optuna@5.0.0"
       },
       {
         "type": "library",
@@ -744,6 +1382,13 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/pillow@13.0.0",
+        "name": "pillow",
+        "version": "13.0.0",
+        "purl": "pkg:pypi/pillow@13.0.0"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/pip@26.2.1",
         "name": "pip",
         "version": "26.2.1",
@@ -779,10 +1424,52 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/plotly@7.1.0",
+        "name": "plotly",
+        "version": "7.1.0",
+        "purl": "pkg:pypi/plotly@7.1.0"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/pluggy@1.7.0",
         "name": "pluggy",
         "version": "1.7.0",
         "purl": "pkg:pypi/pluggy@1.7.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/polars@2.0.0",
+        "name": "polars",
+        "version": "2.0.0",
+        "purl": "pkg:pypi/polars@2.0.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/polars-runtime-32@2.0.0",
+        "name": "polars-runtime-32",
+        "version": "2.0.0",
+        "purl": "pkg:pypi/polars-runtime-32@2.0.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/prettytable@3.18.0",
+        "name": "prettytable",
+        "version": "3.18.0",
+        "purl": "pkg:pypi/prettytable@3.18.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/propcache@0.5.4",
+        "name": "propcache",
+        "version": "0.5.4",
+        "purl": "pkg:pypi/propcache@0.5.4"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/protobuf@7.36.2",
+        "name": "protobuf",
+        "version": "7.36.2",
+        "purl": "pkg:pypi/protobuf@7.36.2"
       },
       {
         "type": "library",
@@ -800,6 +1487,34 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/pyasn1@0.6.5",
+        "name": "pyasn1",
+        "version": "0.6.5",
+        "purl": "pkg:pypi/pyasn1@0.6.5"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/pyasn1-modules@0.4.2",
+        "name": "pyasn1-modules",
+        "version": "0.4.2",
+        "purl": "pkg:pypi/pyasn1-modules@0.4.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/pycparser@3.11",
+        "name": "pycparser",
+        "version": "3.11",
+        "purl": "pkg:pypi/pycparser@3.11"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/pycryptodome@4.2.0",
+        "name": "pycryptodome",
+        "version": "4.2.0",
+        "purl": "pkg:pypi/pycryptodome@4.2.0"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/pydantic@2.14.1",
         "name": "pydantic",
         "version": "2.14.1",
@@ -811,6 +1526,20 @@
         "name": "pydantic-core",
         "version": "2.50.1",
         "purl": "pkg:pypi/pydantic-core@2.50.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/pydantic-settings@2.16.0",
+        "name": "pydantic-settings",
+        "version": "2.16.0",
+        "purl": "pkg:pypi/pydantic-settings@2.16.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/pydot@4.0.1",
+        "name": "pydot",
+        "version": "4.0.1",
+        "purl": "pkg:pypi/pydot@4.0.1"
       },
       {
         "type": "library",
@@ -828,6 +1557,13 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/pypdf@7.4.2",
+        "name": "pypdf",
+        "version": "7.4.2",
+        "purl": "pkg:pypi/pypdf@7.4.2"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/pytest@9.1.1",
         "name": "pytest",
         "version": "9.1.1",
@@ -842,10 +1578,31 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/pytest-timeout@2.4.0",
+        "name": "pytest-timeout",
+        "version": "2.4.0",
+        "purl": "pkg:pypi/pytest-timeout@2.4.0"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/python-dateutil@2.9.0.post0",
         "name": "python-dateutil",
         "version": "2.9.0.post0",
         "purl": "pkg:pypi/python-dateutil@2.9.0.post0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/python-dotenv@1.2.4",
+        "name": "python-dotenv",
+        "version": "1.2.4",
+        "purl": "pkg:pypi/python-dotenv@1.2.4"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/python-multipart@0.0.37",
+        "name": "python-multipart",
+        "version": "0.0.37",
+        "purl": "pkg:pypi/python-multipart@0.0.37"
       },
       {
         "type": "library",
@@ -856,10 +1613,31 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/ray@2.59.0",
+        "name": "ray",
+        "version": "2.59.0",
+        "purl": "pkg:pypi/ray@2.59.0"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/readme-renderer@46.0",
         "name": "readme-renderer",
         "version": "46.0",
         "purl": "pkg:pypi/readme-renderer@46.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/referencing@0.37.0",
+        "name": "referencing",
+        "version": "0.37.0",
+        "purl": "pkg:pypi/referencing@0.37.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/regex@2026.9.29",
+        "name": "regex",
+        "version": "2026.9.29",
+        "purl": "pkg:pypi/regex@2026.9.29"
       },
       {
         "type": "library",
@@ -877,6 +1655,13 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/requirements-parser@0.13.1",
+        "name": "requirements-parser",
+        "version": "0.13.1",
+        "purl": "pkg:pypi/requirements-parser@0.13.1"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/rfc3986@2.0.0",
         "name": "rfc3986",
         "version": "2.0.0",
@@ -891,10 +1676,24 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/rpds-py@2026.9.1",
+        "name": "rpds-py",
+        "version": "2026.9.1",
+        "purl": "pkg:pypi/rpds-py@2026.9.1"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/ruff@0.17.0",
         "name": "ruff",
         "version": "0.17.0",
         "purl": "pkg:pypi/ruff@0.17.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/safetensors@0.8.0",
+        "name": "safetensors",
+        "version": "0.8.0",
+        "purl": "pkg:pypi/safetensors@0.8.0"
       },
       {
         "type": "library",
@@ -905,10 +1704,10 @@
       },
       {
         "type": "library",
-        "bom-ref": "pkg:pypi/scipy@1.17.1",
+        "bom-ref": "pkg:pypi/scipy@1.18.1",
         "name": "scipy",
-        "version": "1.17.1",
-        "purl": "pkg:pypi/scipy@1.17.1"
+        "version": "1.18.1",
+        "purl": "pkg:pypi/scipy@1.18.1"
       },
       {
         "type": "library",
@@ -919,10 +1718,31 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/sentence-transformers@5.7.0",
+        "name": "sentence-transformers",
+        "version": "5.7.0",
+        "purl": "pkg:pypi/sentence-transformers@5.7.0"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/setproctitle@1.3.8",
         "name": "setproctitle",
         "version": "1.3.8",
         "purl": "pkg:pypi/setproctitle@1.3.8"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/setuptools@84.2.1",
+        "name": "setuptools",
+        "version": "84.2.1",
+        "purl": "pkg:pypi/setuptools@84.2.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/shellingham@1.5.4",
+        "name": "shellingham",
+        "version": "1.5.4",
+        "purl": "pkg:pypi/shellingham@1.5.4"
       },
       {
         "type": "library",
@@ -933,6 +1753,41 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/skl2onnx@1.20.0",
+        "name": "skl2onnx",
+        "version": "1.20.0",
+        "purl": "pkg:pypi/skl2onnx@1.20.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/sklearn-compat@0.1.6",
+        "name": "sklearn-compat",
+        "version": "0.1.6",
+        "purl": "pkg:pypi/sklearn-compat@0.1.6"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/skops@0.16.0",
+        "name": "skops",
+        "version": "0.16.0",
+        "purl": "pkg:pypi/skops@0.16.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/skrub@0.10.1",
+        "name": "skrub",
+        "version": "0.10.1",
+        "purl": "pkg:pypi/skrub@0.10.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/smmap@5.0.3",
+        "name": "smmap",
+        "version": "5.0.3",
+        "purl": "pkg:pypi/smmap@5.0.3"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/sortedcontainers@2.4.0",
         "name": "sortedcontainers",
         "version": "2.4.0",
@@ -940,10 +1795,45 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/sqlalchemy@2.1.4",
+        "name": "sqlalchemy",
+        "version": "2.1.4",
+        "purl": "pkg:pypi/sqlalchemy@2.1.4"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/sqlparse@0.6.1",
+        "name": "sqlparse",
+        "version": "0.6.1",
+        "purl": "pkg:pypi/sqlparse@0.6.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/starlette@1.8.0",
+        "name": "starlette",
+        "version": "1.8.0",
+        "purl": "pkg:pypi/starlette@1.8.0"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/stevedore@5.9.1",
         "name": "stevedore",
         "version": "5.9.1",
         "purl": "pkg:pypi/stevedore@5.9.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/sympy@1.14.0",
+        "name": "sympy",
+        "version": "1.14.0",
+        "purl": "pkg:pypi/sympy@1.14.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/tabpfn@9.2.0",
+        "name": "tabpfn",
+        "version": "9.2.0",
+        "purl": "pkg:pypi/tabpfn@9.2.0"
       },
       {
         "type": "library",
@@ -961,6 +1851,13 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/tokenizers@0.23.3",
+        "name": "tokenizers",
+        "version": "0.23.3",
+        "purl": "pkg:pypi/tokenizers@0.23.3"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/tomli@2.5.0",
         "name": "tomli",
         "version": "2.5.0",
@@ -975,10 +1872,52 @@
       },
       {
         "type": "library",
+        "bom-ref": "pkg:pypi/tomlkit@0.15.3",
+        "name": "tomlkit",
+        "version": "0.15.3",
+        "purl": "pkg:pypi/tomlkit@0.15.3"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/torch@2.14.1",
+        "name": "torch",
+        "version": "2.14.1",
+        "purl": "pkg:pypi/torch@2.14.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/tqdm@4.70.1",
+        "name": "tqdm",
+        "version": "4.70.1",
+        "purl": "pkg:pypi/tqdm@4.70.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/transformers@5.27.1",
+        "name": "transformers",
+        "version": "5.27.1",
+        "purl": "pkg:pypi/transformers@5.27.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/truststore@0.10.5",
+        "name": "truststore",
+        "version": "0.10.5",
+        "purl": "pkg:pypi/truststore@0.10.5"
+      },
+      {
+        "type": "library",
         "bom-ref": "pkg:pypi/twine@7.0.0",
         "name": "twine",
         "version": "7.0.0",
         "purl": "pkg:pypi/twine@7.0.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/typer@0.27.3",
+        "name": "typer",
+        "version": "0.27.3",
+        "purl": "pkg:pypi/typer@0.27.3"
       },
       {
         "type": "library",
@@ -1003,71 +1942,114 @@
       },
       {
         "type": "library",
-        "bom-ref": "pkg:pypi/zipp@4.1.1",
-        "name": "zipp",
-        "version": "4.1.1",
-        "purl": "pkg:pypi/zipp@4.1.1"
+        "bom-ref": "pkg:pypi/uvicorn@0.54.0",
+        "name": "uvicorn",
+        "version": "0.54.0",
+        "purl": "pkg:pypi/uvicorn@0.54.0"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/validate-pyproject@0.27",
+        "name": "validate-pyproject",
+        "version": "0.27",
+        "purl": "pkg:pypi/validate-pyproject@0.27"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/vulture@2.16",
+        "name": "vulture",
+        "version": "2.16",
+        "purl": "pkg:pypi/vulture@2.16"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/wcwidth@0.9.2",
+        "name": "wcwidth",
+        "version": "0.9.2",
+        "purl": "pkg:pypi/wcwidth@0.9.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/werkzeug@3.1.9",
+        "name": "werkzeug",
+        "version": "3.1.9",
+        "purl": "pkg:pypi/werkzeug@3.1.9"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/wheel-filename@1.4.2",
+        "name": "wheel-filename",
+        "version": "1.4.2",
+        "purl": "pkg:pypi/wheel-filename@1.4.2"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/xgboost@3.4.1",
+        "name": "xgboost",
+        "version": "3.4.1",
+        "purl": "pkg:pypi/xgboost@3.4.1"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/xmltodict@1.0.4",
+        "name": "xmltodict",
+        "version": "1.0.4",
+        "purl": "pkg:pypi/xmltodict@1.0.4"
+      },
+      {
+        "type": "library",
+        "bom-ref": "pkg:pypi/yarl@1.25.1",
+        "name": "yarl",
+        "version": "1.25.1",
+        "purl": "pkg:pypi/yarl@1.25.1"
       }
     ]
   },
   "provenance": {
     "schema_version": 1,
-    "run_id": "run_20261106_001",
+    "run_id": "run_20261227_001",
     "software_version": "0.1.0b1",
-    "config_hash": "c0d434384a95c71b",
+    "config_hash": "360726bd4288163c",
     "dataset": {
-      "snapshot_id": "snap_95dfc9517ce00f62b0ca9cfc2acf54710d8149d487faebabb74c234028791a67",
+      "snapshot_id": "snap_c25446847c1496f01b302cf1a0f1a38aa0a999e5eb228a6691d060808546a254",
       "dataset_id": "ds_3b4683ab",
       "data_hash": "3b4683ab7409c5be",
       "raw_source_hash": "bba014e8a773a4a80c0935fa1905f75ae7323a96571b0c42d2493cfeed9a3794"
     },
     "model": {
       "manifest_path": "model/model_manifest.json",
-      "manifest_sha256": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
-      "model_name": "stacking",
+      "manifest_sha256": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
+      "model_name": "blending",
       "model_version": "v1"
     },
     "environment": {
-      "python": "3.11.16",
-      "platform": "macOS-26.7.2-arm64-arm-64bit",
+      "python": "3.14.8",
+      "platform": "macOS-26.7.6-arm64-arm-64bit-Mach-O",
       "libraries": {
-        "numpy": "2.4.6",
-        "scipy": "1.17.1",
-        "joblib": "1.6.0"
+        "numpy": "2.5.4",
+        "scipy": "1.18.1",
+        "joblib": "1.6.0",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "catboost": "1.2.10",
+        "imblearn": "0.14.2"
       },
-      "lock": "# scmle environment lock\n# python 3.11.16\n# platform macOS-26.7.2-arm64-arm-64bit\n# scmle 0.1.0b1\nannotated-types==0.8.0\nast-serialize==0.13.0\nbackports.tarfile==1.2.0\nbandit==1.9.4\nboolean.py==5.0\ncachecontrol==0.14.4\ncertifi==2026.10.19\ncharset-normalizer==3.5.2\nclick==8.5.0\ncloudpickle==3.1.2\ncoverage==7.16.2\ncyclonedx-python-lib==11.12.0\ndefusedxml==0.7.1\ndocutils==0.23\nfilelock==4.2.4\nhypothesis==6.169.4\nid==1.6.1\nidna==3.20\nimportlib-metadata==9.0.1\niniconfig==2.3.1\njaraco.classes==3.4.0\njaraco.context==6.1.2\njaraco.functools==4.6.0\njoblib==1.6.0\nkeyring==25.7.0\nlibcst==1.9.0\nlibrt==0.16.0\nlicense-expression==30.4.4\nlinkify-it-py==2.2.0\nmarkdown-it-py==4.2.0\nmdit-py-plugins==0.6.1\nmdurl==0.1.2\nmore-itertools==11.2.1\nmsgpack==1.2.3\nmutmut==3.8.0\nmypy==2.4.0\nmypy-extensions==1.1.0\nnarwhals==2.27.1\nnh3==0.3.7\nnumpy==2.4.6\npackageurl-python==0.17.6\npackaging==26.3\npandas==3.0.6\npandas-stubs==3.0.5.260914\npathspec==1.1.1\npip==26.2.1\npip-api==0.0.35\npip-audit==2.10.1\npip-requirements-parser==32.0.1\nplatformdirs==4.13.0\npluggy==1.7.0\npy-serializable==2.1.0\npyarrow==25.0.1\npydantic==2.14.1\npydantic-core==2.50.1\npygments==2.21.0\npyparsing==3.3.3\npytest==9.1.1\npytest-cov==7.1.0\npython-dateutil==2.9.0.post0\npyyaml==6.0.3\nreadme-renderer==46.0\nrequests==2.34.2\nrequests-toolbelt==1.0.0\nrfc3986==2.0.0\nrich==15.0.0\nruff==0.17.0\nscikit-learn==1.9.1\nscipy==1.17.1\nscmle==0.1.0b1\nsetproctitle==1.3.8\nsix==1.17.0\nsortedcontainers==2.4.0\nstevedore==5.9.1\ntextual==8.2.8\nthreadpoolctl==3.7.0\ntomli==2.5.0\ntomli-w==1.2.0\ntwine==7.0.0\ntyping-extensions==4.16.0\ntyping-inspection==0.4.4\nurllib3==2.8.0\nzipp==4.1.1\n"
+      "lock": "# scmle environment lock\n# python 3.14.8\n# platform macOS-26.7.6-arm64-arm-64bit-Mach-O\n# scmle 0.1.0b1\nabsl-py==2.5.1\naiohappyeyeballs==2.7.1\naiohttp==3.14.5\naiosignal==1.4.0\nalembic==1.20.0\nannotated-doc==0.0.5\nannotated-types==0.8.0\nanyio==4.15.1\nargon2-cffi==25.1.0\nargon2-cffi-bindings==26.1.0\nast-serialize==0.13.0\nattrs==26.1.0\nbandit==1.9.4\nbasedpyright==1.40.2\nblinker==1.9.0\nboolean.py==5.0\ncachecontrol==0.14.4\ncachetools==7.2.1\ncatboost==1.2.10\ncertifi==2026.10.19\ncffi==2.1.1\ncharset-normalizer==3.5.2\ncheck-wheel-contents==0.6.3\nclick==8.5.0\ncloudpickle==3.1.2\ncolorlog==6.12.0\ncontourpy==1.4.0\ncoverage==7.16.2\ncryptography==50.0.2\ncycler==0.12.1\ncyclonedx-python-lib==11.12.0\ndatabricks-sdk==0.153.0\ndefusedxml==0.7.1\ndeptry==0.25.1\ndocker==7.2.0\ndocutils==0.23.2\neinops==0.8.2\net-xmlfile==2.0.0\nfastapi==0.143.1\nfastjsonschema==2.22.3\nfilelock==4.7.0\nflask==3.1.3\nflask-cors==6.0.5\nflatbuffers==25.12.19\nfonttools==4.67.0\nfrozenlist==1.8.0\nfsspec==2026.9.0\ngitdb==4.0.12\ngitpython==3.2.1\ngoogle-auth==2.62.0\ngoogleapis-common-protos==1.76.0\ngraphene==3.4.3\ngraphql-core==3.2.13\ngraphql-relay==3.2.0\ngraphviz==0.21\ngrimp==3.19\ngunicorn==26.2.0\nh11==0.16.0\nh5py==3.16.0\nhf-xet==1.8.2\nhttpcore2==2.13.1\nhttpx2==2.13.1\nhuey==3.4.0\nhuggingface-hub==2.8.0\nhypothesis==6.169.4\nid==1.6.1\nidna==3.20\nimbalanced-learn==0.14.2\nimport-linter==2.16\niniconfig==2.3.1\nitsdangerous==2.2.0\njaraco.classes==3.4.0\njaraco.context==6.1.2\njaraco.functools==4.6.0\njinja2==3.1.6\njoblib==1.6.0\njsonschema==4.26.0\njsonschema-specifications==2025.9.1\nkeras==3.15.1\nkernels==0.19.3\nkeyring==25.7.0\nkiwisolver==1.5.1\nliac-arff==2.5.0\nlibcst==1.9.0\nlibrt==0.16.0\nlicense-expression==30.4.4\nlightgbm==4.7.0\nlinkify-it-py==2.2.0\nmako==1.4.3\nmarkdown-it-py==4.2.0\nmarkupsafe==3.0.4\nmatplotlib==3.11.2\nmdit-py-plugins==0.6.1\nmdurl==0.1.2\nminio==7.2.20\nml-dtypes==0.6.0\nmlflow==3.19.0\nmlflow-skinny==3.19.0\nmlflow-tracing==3.19.0\nmlx==0.32.4\nmlx-metal==0.32.4\nmore-itertools==11.2.1\nmpmath==1.3.0\nmsgpack==1.2.3\nmultidict==7.1.0\nmutmut==3.8.0\nmypy==2.4.0\nmypy-extensions==1.1.0\nnamex==0.1.0\nnarwhals==2.27.1\nnetworkx==3.7\nnh3==0.3.7\nnodejs-wheel-binaries==24.19.0\nnumpy==2.5.4\nonnx==1.23.2\nonnxmltools==1.16.0\nonnxruntime==1.31.0\nopenml==0.15.1\nopenpyxl==3.1.5\nopentelemetry-api==1.45.2\nopentelemetry-exporter-http-transport==0.66b2\nopentelemetry-exporter-otlp-common==0.66b2\nopentelemetry-exporter-otlp-proto-common==1.45.2\nopentelemetry-exporter-otlp-proto-http==1.45.2\nopentelemetry-proto==1.45.2\nopentelemetry-sdk==1.45.2\nopentelemetry-semantic-conventions==0.66b2\noptree==0.20.0\noptuna==5.0.0\npackageurl-python==0.17.6\npackaging==26.3\npandas==3.0.6\npandas-stubs==3.0.5.260914\npathspec==1.1.1\npillow==13.0.0\npip==26.2.1\npip-api==0.0.35\npip-audit==2.10.1\npip-requirements-parser==32.0.1\nplatformdirs==4.13.0\nplotly==7.1.0\npluggy==1.7.0\npolars==2.0.0\npolars-runtime-32==2.0.0\nprettytable==3.18.0\npropcache==0.5.4\nprotobuf==7.36.2\npy-serializable==2.1.0\npyarrow==25.0.1\npyasn1==0.6.5\npyasn1-modules==0.4.2\npycparser==3.11\npycryptodome==4.2.0\npydantic==2.14.1\npydantic-core==2.50.1\npydantic-settings==2.16.0\npydot==4.0.1\npygments==2.21.0\npyparsing==3.3.3\npypdf==7.4.2\npytest==9.1.1\npytest-cov==7.1.0\npytest-timeout==2.4.0\npython-dateutil==2.9.0.post0\npython-dotenv==1.2.4\npython-multipart==0.0.37\npyyaml==6.0.3\nray==2.59.0\nreadme-renderer==46.0\nreferencing==0.37.0\nregex==2026.9.29\nrequests==2.34.2\nrequests-toolbelt==1.0.0\nrequirements-parser==0.13.1\nrfc3986==2.0.0\nrich==15.0.0\nrpds-py==2026.9.1\nruff==0.17.0\nsafetensors==0.8.0\nscikit-learn==1.9.1\nscipy==1.18.1\nscmle==0.1.0b1\nsentence-transformers==5.7.0\nsetproctitle==1.3.8\nsetuptools==84.2.1\nshellingham==1.5.4\nsix==1.17.0\nskl2onnx==1.20.0\nsklearn-compat==0.1.6\nskops==0.16.0\nskrub==0.10.1\nsmmap==5.0.3\nsortedcontainers==2.4.0\nsqlalchemy==2.1.4\nsqlparse==0.6.1\nstarlette==1.8.0\nstevedore==5.9.1\nsympy==1.14.0\ntabpfn==9.2.0\ntextual==8.2.8\nthreadpoolctl==3.7.0\ntokenizers==0.23.3\ntomli==2.5.0\ntomli-w==1.2.0\ntomlkit==0.15.3\ntorch==2.14.1\ntqdm==4.70.1\ntransformers==5.27.1\ntruststore==0.10.5\ntwine==7.0.0\ntyper==0.27.3\ntyping-extensions==4.16.0\ntyping-inspection==0.4.4\nurllib3==2.8.0\nuvicorn==0.54.0\nvalidate-pyproject==0.27\nvulture==2.16\nwcwidth==0.9.2\nwerkzeug==3.1.9\nwheel-filename==1.4.2\nxgboost==3.4.1\nxmltodict==1.0.4\nyarl==1.25.1\n"
     },
     "signature": {
       "path": "model/signature.json",
       "present": true
     }
   },
-  "release_attestation": {
-    "schema_version": 1,
-    "run_id": "run_20261106_001",
-    "subjects": {
-      "model_manifest_sha256": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
-      "provenance_sha256": "469d4f9a175b1e863b9d06e0da7ef65632b5a36848a789d5fbc50400187f27e4",
-      "sbom_sha256": "cd20026eceba6b00a0761176d497dc19a8cf6c89d5e6edbed3d50f2818887096"
-    },
-    "signature_present": true,
-    "signature": {
-      "algorithm": "hmac-sha256",
-      "value": "8835e212cbf6951c530ed2dbc165efe6fc080ef640c1c0f11cc16b618d567359"
-    }
-  },
-  "explanation_evidence": {
+  "explanations": {
     "permutation_importance": {
-      "schema_version": 1,
-      "model_fingerprint": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
-      "bundle_digest": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
-      "input_fingerprint": "828fd6867c6d1c1c",
-      "dataset_snapshot": {
+      "schema_version": 2,
+      "snapshot": {
         "identifier": "ds_3b4683ab",
-        "version": "snap_95dfc9517ce00f62b0ca9cfc2acf54710d8149d487faebabb74c234028791a67",
+        "version": "snap_c25446847c1496f01b302cf1a0f1a38aa0a999e5eb228a6691d060808546a254",
         "digest": "3b4683ab7409c5be"
       },
-      "feature_graph": {
+      "lineage": {
         "version": 1,
         "fingerprint": "47b17e54bc62242c"
       },
@@ -1085,43 +2067,43 @@
         "features": [
           {
             "feature": "sex",
-            "importance": 0.24140625000000018,
-            "std": 0.031988465223894376
+            "importance": 0.24956172839506166,
+            "std": 0.008511479467830013
           },
           {
             "feature": "pclass",
-            "importance": 0.07848490168539339,
-            "std": 0.009202704278057859
+            "importance": 0.14349382716049383,
+            "std": 0.008053566283872998
           },
           {
             "feature": "age",
-            "importance": 0.02866046348314626,
-            "std": 0.005929987930575696
+            "importance": 0.026425925925925874,
+            "std": 0.012794904130615006
           },
           {
             "feature": "fare",
-            "importance": 0.01788974719101142,
-            "std": 0.015245841506170896
+            "importance": 0.02276543209876536,
+            "std": 0.006963789242629331
           },
           {
             "feature": "sibsp",
-            "importance": 0.009989466292135018,
-            "std": 0.005074965953510042
-          },
-          {
-            "feature": "embarked",
-            "importance": 0.008725421348314777,
-            "std": 0.007167964822930463
+            "importance": 0.004364197530864167,
+            "std": 0.0011972126343111709
           },
           {
             "feature": "parch",
-            "importance": -8.778089887506724e-06,
-            "std": 0.002096181398398786
+            "importance": 0.00040740740740734526,
+            "std": 0.0019862160274264616
+          },
+          {
+            "feature": "embarked",
+            "importance": -0.0039012345679012793,
+            "std": 0.002185446730528973
           }
         ]
       },
-      "timestamp": "2026-11-06T08:24:15.878884Z",
-      "software_version": "0.1.0b1",
+      "timestamp": "2026-12-27T16:13:41.865337Z",
+      "software": "0.1.0b1",
       "uncertainty": {
         "status": "not_estimated",
         "reason": "explanation evidence does not estimate prediction uncertainty"
@@ -1134,31 +2116,33 @@
         "associational evidence is not causal evidence",
         "stability and fidelity require separate validation"
       ],
-      "causal_warning": "This explanation describes model associations; it does not establish that changing a feature causes an outcome.",
-      "privacy_decision": {
+      "caveat": "This explanation describes model associations; it does not establish that changing a feature causes an outcome.",
+      "clearance": {
         "decision": "allowed",
         "reason": "diagnostic output contains aggregate feature evidence",
-        "redacted_fields": []
+        "redacted": []
       },
-      "evidence_links": [
+      "links": [
         {
           "relation": "diagnostic-report",
           "uri": "diagnostics/permutation_importance.json",
-          "digest": "cb66cec61edee462fc97aa7dccae24fca978502e58f15003fca4139e3ce3cafe"
+          "digest": "dbb627d21a0545888c8bd92e071e387842c1374363d69136997f170d6101751e"
         }
-      ]
+      ],
+      "digests": {
+        "model": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
+        "bundle": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
+        "payload": "b930db035919cf3f"
+      }
     },
     "partial_dependence": {
-      "schema_version": 1,
-      "model_fingerprint": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
-      "bundle_digest": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
-      "input_fingerprint": "828fd6867c6d1c1c",
-      "dataset_snapshot": {
+      "schema_version": 2,
+      "snapshot": {
         "identifier": "ds_3b4683ab",
-        "version": "snap_95dfc9517ce00f62b0ca9cfc2acf54710d8149d487faebabb74c234028791a67",
+        "version": "snap_c25446847c1496f01b302cf1a0f1a38aa0a999e5eb228a6691d060808546a254",
         "digest": "3b4683ab7409c5be"
       },
-      "feature_graph": {
+      "lineage": {
         "version": 1,
         "fingerprint": "47b17e54bc62242c"
       },
@@ -1173,23 +2157,23 @@
           "fare": {
             "grid": [
               7.2292,
-              7.925,
+              7.891946428571429,
               10.5,
-              15.0458,
-              26.0,
-              31.486339285714287,
-              59.4,
+              14.457099285714285,
+              26.25,
+              32.22113142857143,
+              62.32142857142847,
               164.8667
             ],
             "mean_prediction": [
-              0.4383885067160114,
-              0.45044094270115087,
-              0.4966475591989169,
-              0.36074180964476726,
-              0.4007898013048459,
-              0.43710765253730116,
-              0.47402667615674277,
-              0.45616664272202245
+              0.42282959092854755,
+              0.3996655097468328,
+              0.4382199259465915,
+              0.3937863961128747,
+              0.4166770921889782,
+              0.4285607837230873,
+              0.48002529437847147,
+              0.4606583207125638
             ]
           },
           "pclass": {
@@ -1199,9 +2183,9 @@
               3.0
             ],
             "mean_prediction": [
-              0.5785788395539617,
-              0.4991948880613643,
-              0.32532050410244684
+              0.5899252421097171,
+              0.45408088293475074,
+              0.24128675882611453
             ]
           },
           "parch": {
@@ -1211,15 +2195,15 @@
               2.0
             ],
             "mean_prediction": [
-              0.4728326346521596,
-              0.4750129431765884,
-              0.4490493558446225
+              0.45167017403503573,
+              0.46590282411171585,
+              0.4222746302354819
             ]
           }
         }
       },
-      "timestamp": "2026-11-06T08:24:15.879895Z",
-      "software_version": "0.1.0b1",
+      "timestamp": "2026-12-27T16:13:41.866260Z",
+      "software": "0.1.0b1",
       "uncertainty": {
         "status": "not_estimated",
         "reason": "explanation evidence does not estimate prediction uncertainty"
@@ -1232,31 +2216,33 @@
         "associational evidence is not causal evidence",
         "stability and fidelity require separate validation"
       ],
-      "causal_warning": "This explanation describes model associations; it does not establish that changing a feature causes an outcome.",
-      "privacy_decision": {
+      "caveat": "This explanation describes model associations; it does not establish that changing a feature causes an outcome.",
+      "clearance": {
         "decision": "allowed",
         "reason": "diagnostic output contains aggregate feature evidence",
-        "redacted_fields": []
+        "redacted": []
       },
-      "evidence_links": [
+      "links": [
         {
           "relation": "diagnostic-report",
           "uri": "diagnostics/partial_dependence.json",
-          "digest": "15484e156d2652d1a43460359f1a32128df8984ab08e978bbe63182aaa8923f6"
+          "digest": "68c6911f16d5fedbd855f525c0681e40769d43bf6c6f8ecd23d8afeeae4d7506"
         }
-      ]
+      ],
+      "digests": {
+        "model": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
+        "bundle": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
+        "payload": "b930db035919cf3f"
+      }
     },
     "pairwise_interaction": {
-      "schema_version": 1,
-      "model_fingerprint": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
-      "bundle_digest": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
-      "input_fingerprint": "828fd6867c6d1c1c",
-      "dataset_snapshot": {
+      "schema_version": 2,
+      "snapshot": {
         "identifier": "ds_3b4683ab",
-        "version": "snap_95dfc9517ce00f62b0ca9cfc2acf54710d8149d487faebabb74c234028791a67",
+        "version": "snap_c25446847c1496f01b302cf1a0f1a38aa0a999e5eb228a6691d060808546a254",
         "digest": "3b4683ab7409c5be"
       },
-      "feature_graph": {
+      "lineage": {
         "version": 1,
         "fingerprint": "47b17e54bc62242c"
       },
@@ -1273,70 +2259,70 @@
               "age",
               "fare"
             ],
-            "mean_absolute_interaction": 0.07624095785931746
+            "mean_absolute_interaction": 0.04390477095928448
+          },
+          {
+            "features": [
+              "pclass",
+              "fare"
+            ],
+            "mean_absolute_interaction": 0.030785720733703874
           },
           {
             "features": [
               "pclass",
               "age"
             ],
-            "mean_absolute_interaction": 0.038900641975024304
-          },
-          {
-            "features": [
-              "pclass",
-              "fare"
-            ],
-            "mean_absolute_interaction": 0.028383521767012008
-          },
-          {
-            "features": [
-              "age",
-              "parch"
-            ],
-            "mean_absolute_interaction": 0.011128999493702631
+            "mean_absolute_interaction": 0.02726955617109031
           },
           {
             "features": [
               "age",
               "sibsp"
             ],
-            "mean_absolute_interaction": 0.01048398303310953
+            "mean_absolute_interaction": 0.007246736022868021
+          },
+          {
+            "features": [
+              "pclass",
+              "sibsp"
+            ],
+            "mean_absolute_interaction": 0.0047601463449949985
           },
           {
             "features": [
               "parch",
               "fare"
             ],
-            "mean_absolute_interaction": 0.008467361019090925
+            "mean_absolute_interaction": 0.004009116201557467
+          },
+          {
+            "features": [
+              "age",
+              "parch"
+            ],
+            "mean_absolute_interaction": 0.003965528636804579
           },
           {
             "features": [
               "sibsp",
               "fare"
             ],
-            "mean_absolute_interaction": 0.008392345752167513
-          },
-          {
-            "features": [
-              "pclass",
-              "sibsp"
-            ],
-            "mean_absolute_interaction": 0.00797594435328253
+            "mean_absolute_interaction": 0.0030757669338141547
           },
           {
             "features": [
               "pclass",
               "parch"
             ],
-            "mean_absolute_interaction": 0.003529907985122269
+            "mean_absolute_interaction": 0.0021448877687025077
           },
           {
             "features": [
               "sibsp",
               "parch"
             ],
-            "mean_absolute_interaction": 0.0018941768917484182
+            "mean_absolute_interaction": 0.0007036424570635436
           }
         ],
         "features_considered": [
@@ -1354,8 +2340,8 @@
           "Categorical and raw-modality interactions are not measured."
         ]
       },
-      "timestamp": "2026-11-06T08:24:15.880846Z",
-      "software_version": "0.1.0b1",
+      "timestamp": "2026-12-27T16:13:41.866994Z",
+      "software": "0.1.0b1",
       "uncertainty": {
         "status": "not_estimated",
         "reason": "explanation evidence does not estimate prediction uncertainty"
@@ -1368,38 +2354,95 @@
         "associational evidence is not causal evidence",
         "stability and fidelity require separate validation"
       ],
-      "causal_warning": "This explanation describes model associations; it does not establish that changing a feature causes an outcome.",
-      "privacy_decision": {
+      "caveat": "This explanation describes model associations; it does not establish that changing a feature causes an outcome.",
+      "clearance": {
         "decision": "allowed",
         "reason": "diagnostic output contains aggregate feature evidence",
-        "redacted_fields": []
+        "redacted": []
       },
-      "evidence_links": [
+      "links": [
         {
           "relation": "diagnostic-report",
           "uri": "diagnostics/pairwise_interaction.json",
-          "digest": "17b491c8e7719783774864a816456eb17c7a34c62e0d9353f80649f24303977f"
+          "digest": "f0dd272e525667fa824d64a6cc94eb9f72cc6f50872f10f8674b47526bd9e00c"
         }
-      ]
+      ],
+      "digests": {
+        "model": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
+        "bundle": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
+        "payload": "b930db035919cf3f"
+      }
     }
   },
-  "artifact_verification": {
+  "verification": {
     "rows": 200,
     "tolerance": 1e-09,
     "largest_difference": 0.0
   },
-  "release_policy": null,
-  "release_evaluation": {
-    "status": "policy_not_declared",
-    "passed": false,
-    "blocked": true,
-    "blocking_reasons": [
-      "no explicit success criteria were declared; release thresholds were not invented from observed metrics"
-    ],
-    "findings": []
+  "selected": {
+    "model": "blending",
+    "trial": "trial_014",
+    "params": {
+      "members": [
+        {
+          "model": "hist_gradient_boosting",
+          "params": {
+            "learning_rate": 0.0243344580885978,
+            "max_leaf_nodes": 42,
+            "min_samples_leaf": 11,
+            "l2_regularization": 0.0029023893223556253
+          }
+        },
+        {
+          "model": "logistic_regression",
+          "params": {}
+        },
+        {
+          "model": "bagged_logistic_regression",
+          "params": {}
+        }
+      ]
+    },
+    "strategy": "default",
+    "score": 0.8457538917414368,
+    "deviation": 0.0255869661356645
   },
-  "release_evidence": {
-    "records": [],
-    "ready": false
-  }
+  "rows": {
+    "development": 786,
+    "test": 262
+  },
+  "digests": {
+    "split": "b930db035919cf3f"
+  },
+  "release": {
+    "attestation": {
+      "schema_version": 2,
+      "run": "run_20261227_001",
+      "digests": {
+        "manifest": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
+        "provenance": "22cece7ce1fc131f81a5d0c00fffc961184e11aeb6168b84b1b75bd496ce0a73",
+        "sbom": "8b99c28fbeed2d97518d3d72b6793c4392573b845b2edb819d41470708ea05c8"
+      },
+      "signed": true,
+      "signature": {
+        "algorithm": "hmac-sha256",
+        "value": "ac6ec6b96733ba51b239a570a081fb1aebe8dbcfd2ad2121d0870b7956eb8cdf"
+      }
+    },
+    "policy": null,
+    "evaluation": {
+      "status": "policy_not_declared",
+      "passed": false,
+      "blocked": true,
+      "blockers": [
+        "no explicit success criteria were declared; release thresholds were not invented from observed metrics"
+      ],
+      "findings": []
+    },
+    "evidence": {
+      "records": [],
+      "ready": false
+    }
+  },
+  "schema_version": 2
 }

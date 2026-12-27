@@ -14,9 +14,8 @@ from pathlib import Path
 from typing import Any
 
 from scmle.contracts import errors
-from scmle.contracts import signing
 
-FORMAT = 1
+FORMAT = 2
 TRAIL_FILE = "trail.json"
 RETAINED = "retained"
 REPORTS = "reports"
@@ -72,18 +71,6 @@ def checksum(path: Path) -> str:
         The hex SHA-256 digest.
     """
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def digest(value: Any) -> str:
-    """Digests the canonical JSON of a JSON-native value.
-
-    Args:
-        value: A JSON-native value.
-
-    Returns:
-        The hex SHA-256 digest.
-    """
-    return hashlib.sha256(signing.Signer.canonicalise(value)).hexdigest()
 
 
 def read(path: Path) -> Any:

@@ -7,6 +7,7 @@ the defect.
 """
 
 import copy
+import hashlib
 import json
 import pathlib
 import shutil
@@ -99,8 +100,8 @@ def test_the_joins_hold_across_the_records(folder):
     charter = facts["question"]["charter_hash"]
     assert document["charter_hash"] == charter
     assert facts["deployment"]["charter_hash"] == charter
-    content = facts["selection"]["content_id"]
-    assert facts["approval"]["registered_content_id"] == content
+    content = facts["selection"]["content"]
+    assert facts["approval"]["content"] == content
     assert facts["deployment"]["scope"].startswith(content)
 
 
@@ -110,7 +111,31 @@ def test_the_reports_are_deterministic(folder):
     assert first == second
     stored = records.read(folder / records.EXPLORATORY)
     body = {k: v for k, v in stored.items() if k != "sha256"}
-    assert stored["sha256"] == records.digest(body)
+    assert stored["sha256"] == signing.Signer.digest(body)
+
+
+def test_the_trail_digest_is_the_canonical_signer_digest(folder):
+    """The trail hashes with `Signer.digest`, the bytes its own copy hashed.
+
+    Its former copy was SHA-256 over compact, key-sorted ASCII JSON; the
+    same digest of a value with non-ASCII text, nested lists and floats, and
+    every step hash and report digest of the committed trail, agree with it.
+    """
+    value = {"b": [1, 2.5, {"z": None}], "a": "caf\u00e9 \u2013 \u03c0"}
+    formula = hashlib.sha256(
+        json.dumps(
+            value, ensure_ascii=True, separators=(",", ":"), sort_keys=True
+        ).encode("utf-8")
+    ).hexdigest()
+    assert signing.Signer.digest(value) == formula
+    document = records.read(folder / records.TRAIL_FILE)
+    for step in document["steps"]:
+        body = {k: v for k, v in step.items() if k != "hash"}
+        assert signing.Signer.digest(body) == step["hash"]
+    for name in (records.EXPLORATORY, records.EXPERIMENTS):
+        stored = records.read(folder / name)
+        body = {k: v for k, v in stored.items() if k != "sha256"}
+        assert signing.Signer.digest(body) == stored["sha256"]
 
 
 def test_a_report_edited_after_sealing_is_not_reproducible(folder):
@@ -149,6 +174,17 @@ def test_a_step_removed_and_rechained_is_a_missing_link(folder):
     assert any(f.step == "approval" for f in report.findings)
 
 
+def test_a_trail_of_another_format_is_refused(folder):
+    path = folder / records.TRAIL_FILE
+    edit_json(path, lambda d: d.update(format=1))
+    report = chain.verify(folder, KEYS)
+    assert any(
+        f.kind == trace.MISMATCH
+        and f.detail == "trail.json has format 1; this build reads format 2"
+        for f in report.findings
+    )
+
+
 def test_an_edited_step_breaks_the_chain(folder):
     path = folder / records.TRAIL_FILE
     edit_json(path, lambda d: d["steps"][2]["facts"].update(signed=False))
@@ -174,7 +210,7 @@ def test_an_edited_claim_ledger_row_breaks_its_chain(folder):
 def test_a_record_replaced_after_sealing_is_tampered(folder):
     edit_json(
         folder / "retained/run/evaluation.json",
-        lambda d: d["test_metrics"].update(roc_auc=0.99),
+        lambda d: d["metrics"].update(roc_auc=0.99),
     )
     assert trace.TAMPERED in kinds(chain.verify(folder, KEYS))
 
@@ -229,7 +265,7 @@ def test_self_approval_is_an_unapproved_step(folder):
     path = folder / "retained/registry/audit.jsonl"
     rows = audit_rows(folder)
     record = promotion_row(rows)["approval_record"]
-    record["reviewer"] = "sachin"
+    record["reviewer"] = records.read(folder / records.INPUTS)["builder"]
     record.pop("signature")
     record["signature"] = signing.Signer(key=KEYS["reviewer"]).mac(record)
     write_rows(path, rows)
@@ -244,7 +280,7 @@ def test_an_approval_of_another_bundle_is_not_accepted(folder):
     path = folder / "retained/registry/audit.jsonl"
     rows = audit_rows(folder)
     record = promotion_row(rows)["approval_record"]
-    record["content_id"] = "0" * 64
+    record["content"] = "0" * 64
     record.pop("signature")
     record["signature"] = signing.Signer(key=KEYS["reviewer"]).mac(record)
     write_rows(path, rows)
@@ -291,7 +327,7 @@ def test_a_failed_quality_threshold_is_reported(folder):
 def test_a_record_changed_after_the_reviewer_signed_is_reported(folder):
     edit_json(
         folder / "retained/run/feasibility.json",
-        lambda d: d.update(verdict="adequate"),
+        lambda d: d.update(verdict="feasible"),
     )
     assert trace.TAMPERED in kinds(reseal(folder))
 

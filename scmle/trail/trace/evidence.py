@@ -1,9 +1,13 @@
 """The evidence steps of a trail: reports, quality, selection and outcomes."""
 
+from collections.abc import Mapping
 from typing import Any
 
 from scmle.artifacts import claims_audit
 from scmle.artifacts import results
+from scmle.assurance.framing import costs
+from scmle.assurance.ledger import confirm
+import scmle.contracts.records
 from scmle.trail import inputs
 from scmle.trail import outcomes
 from scmle.trail import records
@@ -107,31 +111,24 @@ class Evidence(reader.Reader):
         )
 
     def selection(self) -> None:
-        """Derives the selected model, its claims and the bundle identity."""
+        """Derives the selected model, its claims and the bundle identity.
+
+        The evaluation and the claims are read at their one stored version;
+        a record of another version is a finding.
+        """
         name = "selection"
-        evaluation = results.Evaluation.read(
-            self.json("run/evaluation.json", name) or {}
-        )
+        chosen = self.decode("run/evaluation.json", name, self.chosen)
         manifest = self.need("run/model/model_manifest.json", name)
-        facts: dict[str, Any] = {
-            "run_id": evaluation.get("run"),
-            "selected_model": evaluation["selected"].get("model"),
-            "metric": evaluation.get("metric"),
-            "cv_score": evaluation["selected"].get("score"),
-            "cv_interval": (evaluation.get("confidence") or {}).get("interval"),
-            "test_metrics": evaluation.get("metrics"),
-            "n_test": evaluation["rows"].get("test"),
-        }
-        self.run = str(evaluation.get("run", ""))
+        facts: dict[str, Any] = dict(chosen or {})
+        if chosen is not None:
+            self.run = str(chosen["run"])
         if manifest is not None:
             self.content = records.checksum(manifest)
-            facts["content_id"] = self.content
+            facts["content"] = self.content
         run_dir = self.base / "run"
         if run_dir.is_dir():
             verdict = claims_audit.verify(run_dir, self.keys.get("analyst"))
-            facts["claims_steps"] = [
-                [f.name, f.status] for f in verdict.findings
-            ]
+            facts["audit"] = [[f.name, f.status] for f in verdict.findings]
             for found in verdict.findings:
                 if found.status == claims_audit.FAIL:
                     kind = (
@@ -142,11 +139,8 @@ class Evidence(reader.Reader):
                     self.problem(
                         kind, name, f"claims: {found.name}: {found.detail}"
                     )
-        claims = self.json("run/confirmed_claims.json", name) or {}
-        facts["claims_outcome"] = claims.get("outcome")
-        facts["confirmation_tiers"] = sorted(
-            {c["tier"] for c in claims.get("checks", [])}
-        )
+        claims = self.decode("run/confirmed_claims.json", name, self.confirmed)
+        facts.update(claims or {})
         files = [
             "run/evaluation.json",
             "run/model/model_manifest.json",
@@ -157,11 +151,63 @@ class Evidence(reader.Reader):
         ]
         self.add(name, files, facts, ["question", "experiments", "quality"])
 
+    @staticmethod
+    def chosen(raw: Any) -> Mapping[str, Any]:
+        """Reads the selection facts of a stored `evaluation.json`.
+
+        Args:
+            raw: The stored evaluation.
+
+        Returns:
+            The run, the selected model, the metric, its cross-validated
+            score and interval, the test metrics and the test rows.
+
+        Raises:
+            InputError: If the evaluation is of another schema version.
+            KeyError: If a field is missing.
+        """
+        evaluation = results.Evaluation.read(raw)
+        selected = evaluation["selected"]
+        return {
+            "run": evaluation["run"],
+            "model": selected["model"],
+            "metric": evaluation["metric"],
+            "score": selected["score"],
+            "interval": (evaluation["confidence"] or {}).get("interval"),
+            "metrics": evaluation["metrics"],
+            "test": evaluation["rows"]["test"],
+        }
+
+    @staticmethod
+    def confirmed(raw: Any) -> Mapping[str, Any]:
+        """Reads the outcome and tiers of a stored `confirmed_claims.json`.
+
+        Args:
+            raw: The stored claims document.
+
+        Returns:
+            The confirmation outcome and the sorted tiers of its checks.
+
+        Raises:
+            InputError: If the document is of another schema version.
+            KeyError: If a field is missing.
+        """
+        claims = scmle.contracts.records.Version(
+            confirm.Confirmation.current, "Confirmation"
+        ).load(raw)
+        return {
+            "outcome": claims["outcome"],
+            "tiers": sorted({c["tier"] for c in claims["checks"]}),
+        }
+
     def observe(self) -> None:
         """Tracks the observed cost per case against the expectation."""
         name = "outcomes"
         feed = self.json("deployment/observed_outcomes.json", name)
-        cost = self.json("framing/decision_cost_model.json", name)
+        tariff = self.decode(
+            "framing/decision_cost_model.json", name, costs.Tariff.decode
+        )
+        cost = None if tariff is None else tariff.encode()
         expectation = self.inputs.get("stakeholder", {}).get("expectation", {})
         tracking: dict[str, Any] = {"status": outcomes.ABSENT, "cases": 0}
         if isinstance(feed, dict) and isinstance(cost, dict) and expectation:

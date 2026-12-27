@@ -129,3 +129,12 @@ scmle trail verify trail --keys keys.json
 verify them. Demonstration keys show tamper evidence, not a statement by their
 holder. Without
 keys the script exits 2 and says which signatures it did not check.
+
+The sample is rebuilt from a fresh run with `python scripts/sample.py`, which
+drives `scmle frame`, `charter sign`, `run`, `package`, the local registry,
+`scmle loop` and `scmle trail build` with the demonstration keys and rewrites
+`tests/fixtures/trail_sample`. Rebuild it whenever a record it retains changes
+layout: a trail built from records of an older layout is refused, not read.
+A rebuild differs from the last one in its timestamps, and in its scores when
+the time budget cuts the search short, so the trail goldens are re-recorded
+with it.

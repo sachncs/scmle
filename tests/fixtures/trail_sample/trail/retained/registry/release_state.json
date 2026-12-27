@@ -6,8 +6,8 @@
       "versions": {
         "1": {
           "approval": {
-            "approved_at": "2026-11-06T08:24:18.090036+00:00",
-            "content_id": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
+            "approved": "2026-12-27T16:13:44.911859+00:00",
+            "content": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
             "decision": "approved",
             "evidence": [
               "run/evaluation.json",
@@ -17,12 +17,12 @@
             "model": "titanic_survival",
             "reason": "test ROC AUC and the held-out cost per case met the stakeholder's acceptance criteria",
             "reviewer": "reviewer-role (the author, with the reviewer key)",
-            "signature": "4ca4338b5a8a2b7a8dd6abd388824bc3119b6f5fe7771e68c074aeea41c48c14",
+            "signature": "dde6e540afc8b2b9df63b2dda91f6dfa1dc8a4a97de9207bcf608e8e5153211b",
             "version": 1
           },
           "history": [
             {
-              "at": "2026-11-06T08:24:18.090277+00:00",
+              "at": "2026-12-27T16:13:44.912069+00:00",
               "from": "candidate",
               "reason": "approved",
               "to": "approved"

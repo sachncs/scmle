@@ -252,10 +252,10 @@ def test_the_question_step_reads_the_signed_charter(folder):
     derived = tracer.derive(folder, KEYS)
     facts = derived.steps[0]["facts"]
     charter = json.loads((folder / "retained" / CHARTER).read_text())["charter"]
-    assert facts["charter_hash"] == records.digest(charter)
+    assert facts["charter_hash"] == signing.Signer.digest(charter)
     assert facts["target"] == "survived"
     assert facts["unit"] == "passenger_id"
-    assert facts["prediction_moment"] == "boarding_date"
+    assert facts["moment"] == "boarding_date"
     assert derived.steps[0]["requires"] == []
 
 
@@ -268,11 +268,11 @@ def test_the_framing_step_reads_costs_and_the_threshold(folder):
         "c_11": 0.0,
     }
     assert facts["threshold"] == pytest.approx(1 / 6)
-    assert facts["framing_status"] == "issued_with_questions"
-    assert facts["field_sources"] == ["template"]
-    assert facts["llm_filled"] == []
-    assert facts["data_checks_passed"] is True
-    assert facts["open_questions"] == 0
+    assert facts["status"] == "issued_with_questions"
+    assert facts["sources"] == ["template"]
+    assert facts["llm"] == []
+    assert facts["checked"] is True
+    assert facts["questions"] == 0
 
 
 def test_an_unsigned_charter_is_an_unsigned_question(folder):
@@ -386,12 +386,65 @@ def test_the_evidence_steps_name_their_reports_and_dependencies(folder):
         "exploration",
         "experiments",
     ]
-    assert steps["selection"]["facts"]["selected_model"] == "stacking"
-    assert steps["selection"]["facts"]["n_test"] == 217
+    assert steps["selection"]["facts"]["model"] == "blending"
+    assert steps["selection"]["facts"]["test"] == 262
     outcomes = steps["outcomes"]["facts"]
     assert outcomes["status"] == "within"
-    assert outcomes["cases"] == 217
-    assert outcomes["approved_range"] == [0.28, 0.52]
+    assert outcomes["cases"] == 262
+    assert outcomes["approved_range"] == [0.38, 0.6]
+
+
+@pytest.mark.parametrize(
+    ("relative", "step"),
+    [
+        ("run/evaluation.json", "selection"),
+        ("run/confirmed_claims.json", "selection"),
+        ("framing/framing_draft.json", "framing"),
+    ],
+)
+def test_a_record_of_another_version_is_refused_not_read(
+    folder, relative, step
+):
+    change(
+        folder / "retained" / relative,
+        lambda d: d.update(schema_version=1),
+    )
+    derived = tracer.derive(folder, KEYS)
+    refused = [
+        f
+        for f in derived.findings
+        if f.kind == "record_tampered" and f.step == step
+    ]
+    assert refused
+    assert f"retained/{relative} is not a current record" in refused[0].detail
+    assert "schema version 1" in refused[0].detail
+
+
+def test_an_old_charter_is_refused_not_read(folder):
+    change(
+        folder / "retained" / CHARTER,
+        lambda d: d["charter"].update(schema_version=1),
+    )
+    derived = tracer.derive(folder, KEYS)
+    assert derived.steps[0]["facts"] == {}
+    assert any(
+        f.step == "question" and "is not a current record" in f.detail
+        for f in derived.findings
+    )
+
+
+def test_a_record_missing_a_field_is_a_finding_not_a_crash(folder):
+    change(
+        folder / "retained" / "run" / "evaluation.json",
+        lambda d: d.pop("selected"),
+    )
+    derived = tracer.derive(folder, KEYS)
+    assert any(
+        f.kind == "record_tampered"
+        and f.step == "selection"
+        and "'selected'" in f.detail
+        for f in derived.findings
+    )
 
 
 def test_every_quality_threshold_passes_on_the_committed_trail(folder):
@@ -409,7 +462,7 @@ def test_a_quality_section_signed_with_another_key_is_unsigned(folder):
 
 def test_a_reviewed_record_edited_afterwards_is_tampered(folder):
     def edit(data):
-        data["row_count"] = data["row_count"] + 1
+        data["rows"] = data["rows"] + 1
 
     change(folder / "retained" / "run" / "dataset_manifest.json", edit)
     derived = tracer.derive(folder, KEYS)
@@ -439,7 +492,7 @@ def test_outcomes_outside_the_approved_range_are_reported(folder):
         f for f in derived.findings if f.kind == "outcome_outside_expectation"
     ]
     assert len(outside) == 1
-    assert "observed cost per case 0.401" in outside[0].detail
+    assert "observed cost per case 0.489" in outside[0].detail
     assert "is above the approved range [0.0, 0.1]" in outside[0].detail
 
 
@@ -451,16 +504,17 @@ def test_the_release_steps_read_the_registry_and_the_ledger(folder):
     approval = steps["approval"]["facts"]
     assert approval["model"] == "titanic_survival"
     assert approval["version"] == 1
-    assert approval["bundle_signed"] is True
-    assert approval["champion_version"] == 1
+    assert approval["signed"] is True
+    assert approval["champion"] == 1
+    assert approval["state"] == "approved"
     assert approval["approval"]["decision"] == "approved"
     assert steps["approval"]["requires"] == ["selection"]
     deployment = steps["deployment"]["facts"]
-    assert deployment["ledger_rows"] == 8
-    assert deployment["row_kinds"] == {"observe_summary": 7, "open": 1}
-    assert deployment["batches"] == 7
-    assert deployment["cases"] == 217
-    assert deployment["answered"] == 217
+    assert deployment["ledger_rows"] == 9
+    assert deployment["row_kinds"] == {"observe_summary": 8, "open": 1}
+    assert deployment["batches"] == 8
+    assert deployment["cases"] == 262
+    assert deployment["answered"] == 262
     assert deployment["escalated"] == 0
     assert deployment["halted"] is False
     assert steps["deployment"]["requires"] == ["approval"]
@@ -470,21 +524,22 @@ def test_sanction_requires_every_signed_field():
     record = {
         "model": "m",
         "version": 1,
-        "content_id": "c" * 64,
+        "content": "c" * 64,
         "reviewer": "r",
         "decision": "approved",
         "reason": "ok",
         "evidence": ["e"],
-        "approved_at": "2026-01-01T00:00:00+00:00",
+        "approved": "2026-01-01T00:00:00+00:00",
         "independent": True,
     }
-    made = release.sanction(record)
+    made = release.Release.sanction(record)
     assert made.model == "m"
     assert made.evidence == ("e",)
     assert made.signature is None
-    record.pop("reason")
-    with pytest.raises(KeyError):
-        release.sanction(record)
+    for field in record:
+        partial = {k: v for k, v in record.items() if k != field}
+        with pytest.raises(KeyError, match=field):
+            release.Release.sanction(partial)
 
 
 def test_a_missing_registry_is_a_missing_link_of_the_approval(folder):

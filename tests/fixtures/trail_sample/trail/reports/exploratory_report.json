@@ -1,8 +1,7 @@
 {
   "confirmation": {
     "checks_by_tier": {
-      "confirmed": 3,
-      "unverified": 1
+      "confirmed": 3
     },
     "outcome": "confirmed"
   },
@@ -20,11 +19,11 @@
     "passenger_id": "id column"
   },
   "feasibility": {
-    "mde": 0.22082664643697447,
-    "n_confirmation": 273,
-    "n_required": 333,
-    "power_at_min_effect": 0.6905847659860584,
-    "reason": "273 rows < 333 needed for power 0.8 at effect 0.2; detectable effect is 0.221",
+    "confirmation": 261,
+    "mde": 0.2258460748241061,
+    "power": 0.664240837334537,
+    "reason": "261 rows < 333 needed for power 0.8 at effect 0.2; detectable effect is 0.226",
+    "required": 333,
     "scope": "exploratory_unconfirmed",
     "verdict": "downgrade"
   },
@@ -36,22 +35,22 @@
   "findings": [
     {
       "disposition": "open",
-      "message": "111 duplicate rows",
+      "message": "84 duplicate rows",
       "severity": "warning"
     },
     {
       "disposition": "open",
-      "message": "21 feature combinations have inconsistent labels",
+      "message": "19 feature combinations have inconsistent labels",
       "severity": "warning"
     },
     {
       "disposition": "open",
-      "message": "missingness of 'age' is associated with the target (chi-square, effect 0.12, p=8.7e-04)",
+      "message": "leakage screen: published certificate for binary targets: stale",
       "severity": "warning"
     },
     {
       "disposition": "open",
-      "message": "label noise: 20% of 819 checked rows have a label that a model trained without them contradicts confidently; review before trusting scores",
+      "message": "label noise: 23% of 786 checked rows have a label that a model trained without them contradicts confidently; review before trusting scores",
       "severity": "warning"
     }
   ],
@@ -59,13 +58,14 @@
   "ledger_rows": {
     "confirmation": 1,
     "control": 1,
-    "diagnostic": 20,
+    "diagnostic": 19,
+    "exposure": 1,
     "open": 1,
     "register": 6,
     "result": 6,
     "survivors": 1
   },
-  "profiled_rows": 819,
+  "profiled_rows": 786,
   "profiled_set": "exploration rows only",
-  "sha256": "5fd5f30e3b4a6707f0c26da7a287dc3f55521f248c9efad78eee3d971b276d13"
+  "sha256": "f3945769c7f66532d94fb1702459e32bc223d3c09b0a201772c5f2a1536be1b3"
 }

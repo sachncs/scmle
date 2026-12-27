@@ -1,104 +1,104 @@
 {
-  "builder_signature": "0a875187fdc976725cf1b362d92ada3c8ab6e776bae49d8816e4c00179e8ca63",
-  "charter_hash": "fc0aaf6b55fb4ea2f4b07713c5d916c9ccdba0a93feb28050bd8f640cf7271c6",
-  "format": 1,
-  "head": "77b7f242b159b8ae2977d5c49544f86df990d515e8fe574571da9aff1a32dc39",
+  "builder_signature": "278d13d206430215507c3ef6137d229269aac16ae1a3b1c6486c18006ecf05e2",
+  "charter_hash": "a05cfbe76811f9ae81fc243e8e884a52e93e6ab58f69a395a8d2a797ab87bec8",
+  "format": 2,
+  "head": "31c739b9e096c8998d2a3c29223bb903ba367697aa1b0167ecb5707e13c49d6f",
   "model": "titanic_survival",
   "retained": {
-    "inputs.json": "d7e4be11e4bf5e6c164add44da5997172f01c63e928d8f226df5367f83eb7462",
-    "retained/deployment/deployment_ledger.jsonl": "8bae7c6fd5eb1440d302a8577734d7e5067d04ef9641268f5309c983b271954e",
-    "retained/deployment/loop_state.json": "c0dce85fc4df085294a66a57083a6314f4c58b04fe5864cd9a17fafef1f675da",
-    "retained/deployment/observed_outcomes.json": "0cb5a6e0c7861ef0e524f0738c733ffd4359a97e3bfe4fd4311207a60bbaceb6",
-    "retained/framing/decision_cost_model.json": "0e949805821c910588acfc9806623142b5ed42144e93ed7ec6dfcc89bb2080c3",
-    "retained/framing/framing_draft.json": "bbe18a2f8f2d1705d9c594e23af6e5cd76183da6cf7cc2261abc1940905e3728",
+    "inputs.json": "391fdd78a9b7a4cf3458616f3dce87c4e9f77e0bd2ee3ea1f07f4ceda9552117",
+    "retained/deployment/deployment_ledger.jsonl": "687736ef1e494d24baa964d5ad57075885e40d48f23d69e89189f54dfd7a3784",
+    "retained/deployment/loop_state.json": "fe36f75421f29379e9b0fbf68c00a053d3a44b71e93d1da59e34fe170024e5d7",
+    "retained/deployment/observed_outcomes.json": "b021c567a1d75287bca3b21e67ab33611bd5c0e500f5dfa520a5b273a21b665f",
+    "retained/framing/decision_cost_model.json": "48f5c0d4a71840b8f63e491e16823a694112de55095dc5ffe00b0344b7ffbb26",
+    "retained/framing/framing_draft.json": "9f4b90b01aac43b74f35a4f43027f82dee55f576235a992fe00f7ceb7d5323c3",
     "retained/framing/framing_questions.json": "f2c7b8315b41af217ff9b60dc0a90dd77f5d85b67aa56b0aa97718c419aa3cdf",
-    "retained/registry/audit.jsonl": "6100704c92bba0da1cb58edae60b38f075fa4a622eea548f47044d2e281d4690",
-    "retained/registry/registry.json": "9bb7e086a021ac3dcac4c8f269c968cbfd7b9c48f02322c2cf7d83fb80ff0dc2",
-    "retained/registry/release_state.json": "136f1249d9af58da68b6ab37ba3ca4c3a3a8e747db616ac8e0edf37826f15fbd",
-    "retained/run/analysis_charter.json": "4df5c9ae690aaa56e7af1f1c21f9ffef2f47fb44705772763226e68cca77f812",
-    "retained/run/confirmed_claims.json": "dafa575c8bedaa61a58a37b9802b8023b22573089d78a5cf4a7dc675977be45d",
-    "retained/run/curation_report.json": "1fbea8e3d281c12cbf3484952417e18f9905286d6f80917a89d30489ba03e689",
-    "retained/run/custody_log.jsonl": "f5efe54aba30709440864eee224855829b08aa232003f28b76092efbb8805126",
-    "retained/run/dataset_manifest.json": "c493eeb8bc9e0b2403c6b93974a83b37f2eab64b010a29b6a8863110aeb32f36",
-    "retained/run/error_budget.json": "862e343ed3c04a64942491412749c6173e602d9d019d7d7acac3be1b11bf0598",
-    "retained/run/evaluation.json": "958226495038977a613ed6a5c72b412f4a0b5a3a36a380879a14078cb4c8d058",
-    "retained/run/feasibility.json": "b2cda9c718d646ceecf1d888421dc78b46375829a61b8036131a51c00479c14d",
+    "retained/registry/audit.jsonl": "4681a4d69d9f768198f4d3bef934ee5beef2d02b1a1e94682a71741645d4f34e",
+    "retained/registry/registry.json": "d75817e81fd8fa0bf91fc8bf0921018226f5f61b9f86b998666ec4669c04e964",
+    "retained/registry/release_state.json": "99154edea1ebd349fd4737156e0f0edf271082a3290e7f528b33cc34822d4d36",
+    "retained/run/analysis_charter.json": "b3e1c395a5b40b1696a415a6a38fef8b50aeb8ecc1a7844a27233c1cfb195c4b",
+    "retained/run/confirmed_claims.json": "3bfd2882842d90fa70d0b1ff980cdc66bdb5ef1a305cd29ef255d8642ed016e8",
+    "retained/run/curation_report.json": "9b3c4ec99d8a05b5cdd4052810a458cd3eb489979ec7b1648a791f1be3bba1f1",
+    "retained/run/custody_log.jsonl": "7d66627a9c6a0f05a345ff5e1365c2836d6f5bd35e564f3bbc169f8ba9970683",
+    "retained/run/dataset_manifest.json": "c1c296f58c2d97da38c6cb60a27ac7c384a80c38164d4be665481a24257bd347",
+    "retained/run/error_budget.json": "7604c4d67d757a53755bdfe7d74546f57de524e3b5309b21e563f5086cf39ee6",
+    "retained/run/evaluation.json": "b56a9c98550e3c15c7186a62dd33c8725a69c60fce221c1a89383db3055fed15",
+    "retained/run/feasibility.json": "692e5605be41c5331b3720382e2cead5390d585f7d50c84feba389d0c10eb019",
     "retained/run/framing_link.json": "10c62159def452115d1e35c19c4c749a88f4bac7c284e64c2e884bc20f709739",
-    "retained/run/hypothesis_ledger.jsonl": "3378a292f46a24ac0e09bf00fd74a297e41236530afb119ffbb131bb75ac065c",
-    "retained/run/model/model_manifest.json": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
-    "retained/run/negative_control.json": "3dab9f02d2a061231cdecdee46379cf45fba462eeed17882026efab3b00611f4",
-    "retained/run/split_manifest.json": "6be8e318be3b5877a88bd639804f6169d24a6ddd0bb3856029ea84fefe0f6e29",
-    "retained/run/trials/trial_001.json": "e5fe6c159b78aaa4ba1f968b9971bd79285c6bd254bdd939519610e7879772b6",
-    "retained/run/trials/trial_002.json": "53497b19191030c3ecfa8f9b23c61f5124b467205982382a08fbf45855936a0a",
-    "retained/run/trials/trial_003.json": "ac860c48efcaf1ab56e6c9ca0413713ab7c0ae7b64440992188ab5547e72ab08",
-    "retained/run/trials/trial_004.json": "28b63a564f7a99f6d765bbbf1802fa1aec0cf007c63e1003dc5494889eaae2be",
-    "retained/run/trials/trial_005.json": "fbaceed2845983b272381b70bacffdfd0166f7d0045a0a9bd767765477ab9ae9",
-    "retained/run/trials/trial_006.json": "3634cbf559e02528a3b8691cd5af97934cb8d17b41f2ace76e0c261727e9f395",
-    "retained/run/trials/trial_007.json": "7b49ddf536afa05bce911c5f5700800136986d5ec621cad6c96a564b38f26937",
-    "retained/run/trials/trial_008.json": "5444fb68d39b0a51420e0e0ee091534b70a6fdcec3ca6bb19186585279abcbef",
-    "retained/run/trials/trial_009.json": "38c38b5e2ec9fd157ac85d7790afb2aad038c0482a0fc6a2d5adcf9ed55fe055",
-    "retained/run/trials/trial_010.json": "99b3b62af9593e946803fe29ad146358318bdcfc46808674a8cc41877565ba99",
-    "retained/run/trials/trial_011.json": "9a0820578d38d01d1bc9851e1e547be1c4cb93b01ad9e6faa09b0e5eef957683",
-    "retained/run/trials/trial_012.json": "74454d18b460a459c2fe3d17168c5ff8c8d0cfdc3c995a63b79be9c857106137",
-    "retained/run/trials/trial_013.json": "a475825e32c25cb1ab82e411bf4f7e475145566ce597c00228037ddda1bfd12b",
-    "retained/run/trials/trial_014.json": "103c12febf50ab1c664462eb29adb7bd742cdef351de8fc616a13542cabad853"
+    "retained/run/hypothesis_ledger.jsonl": "715a4474e5158d0238f651fa5a9762e4ad9742e95aa5144e95bf42f9c60ff73e",
+    "retained/run/model/model_manifest.json": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
+    "retained/run/negative_control.json": "2dd9420ab46bf2ad85b4c80780f60507e6daa70eb6914b590673714a67acd5f6",
+    "retained/run/split_manifest.json": "196ffb62c88ea2e8a1b9be52e4dbb91d10c3e6bb510a941a54ff3cbb0405edcf",
+    "retained/run/trials/trial_001.json": "a9b86b7496e166b85491921438731b53e6719a425c22d0a90c52cfa1d3b3f526",
+    "retained/run/trials/trial_002.json": "56fa70440550a4eda88c84495dd2dd867f846d91c9623d883b6def2f8c68476d",
+    "retained/run/trials/trial_003.json": "1571137820953a65a01168e2665a42e91c3eb592fed7c1e8c2ce01486962a3e1",
+    "retained/run/trials/trial_004.json": "b4a3cdf8c3f3469baba9404879726aeee5dd24199f12165b498db5ce3261b2e4",
+    "retained/run/trials/trial_005.json": "8aa5d7aca12b3d6e6105a3225af95d531a8656da2fc5f7236f1b1d0f818d06fb",
+    "retained/run/trials/trial_006.json": "cd184c482fd5cad2402563b5766409496d07b916ad1625234a3aafdb535187b6",
+    "retained/run/trials/trial_007.json": "352f492e8b0f6cd0db3af4fa9f4fa34b81d979068c900bd181f28f718012c4b5",
+    "retained/run/trials/trial_008.json": "6c27db0f763209f2d75adc4a8aab7744c03330481855622ce2acdcbcef7fa70a",
+    "retained/run/trials/trial_009.json": "4a41c5ab1583e6d05d9a302c66ff5ca448e39c2297c15ae63a7ae60f10b1fea1",
+    "retained/run/trials/trial_010.json": "4eec074656718b2bf45cf38b1fb795f1789663ef0846d7e78593361ad99cf924",
+    "retained/run/trials/trial_011.json": "d196d52b9030efb7f0e4d7e18de6c420081d65a7f7fc93936f6017a26fd53e11",
+    "retained/run/trials/trial_012.json": "0ec94d73d851eee5be13196c3c5d1402b8a4042bed49db7548b9d9bfb73a598f",
+    "retained/run/trials/trial_013.json": "8b40a08433e1a2372d243034862cc283e894a6acc3e2eb207b1ddd018ebe002f",
+    "retained/run/trials/trial_014.json": "ddf2d08ca3a1e75f34e54453cd5f5f8c9e3f5f9d0b996565ba429b28b5f9a943"
   },
   "steps": [
     {
       "facts": {
-        "alpha_confirm": "1/20",
-        "charter_hash": "fc0aaf6b55fb4ea2f4b07713c5d916c9ccdba0a93feb28050bd8f640cf7271c6",
+        "alpha": "1/20",
+        "charter_hash": "a05cfbe76811f9ae81fc243e8e884a52e93e6ab58f69a395a8d2a797ab87bec8",
+        "moment": "boarding_date",
         "population": "all rows of file://titanic_extract.csv",
-        "prediction_moment": "boarding_date",
         "question": "Predict `survived` for each passenger at boarding, so the purser can decide whom to brief first.",
-        "summary_measure": "net benefit over thresholds [0.05, 0.5]",
+        "summary": "net benefit over thresholds [0.05, 0.5]",
         "target": "survived",
         "unit": "passenger_id"
       },
-      "hash": "0ea38c6afdca684e0beb6dbc0ffb3140e59ddc1d403b3d2b9aa6f4b9dc72bb3c",
+      "hash": "3e91823ecd33c7cf47b9ad6f28efd3715a25010af3a7a63689011de09f091a92",
       "kind": "question",
       "prev": "0000000000000000000000000000000000000000000000000000000000000000",
       "records": {
-        "run/analysis_charter.json": "4df5c9ae690aaa56e7af1f1c21f9ffef2f47fb44705772763226e68cca77f812"
+        "run/analysis_charter.json": "b3e1c395a5b40b1696a415a6a38fef8b50aeb8ecc1a7844a27233c1cfb195c4b"
       },
       "requires": [],
       "title": "The business question and the signed charter"
     },
     {
       "facts": {
-        "cost_sources": [
-          "human",
-          "human",
-          "human",
-          "human"
-        ],
+        "checked": true,
         "costs": {
           "c_00": 0.0,
           "c_01": 5.0,
           "c_10": 1.0,
           "c_11": 0.0
         },
-        "data_checks_passed": true,
-        "field_sources": [
-          "template"
+        "llm": [],
+        "origins": [
+          "human",
+          "human",
+          "human",
+          "human"
         ],
-        "framing_status": "issued_with_questions",
-        "llm_filled": [],
-        "open_items": [
+        "pending": [
           "population",
           "deployment_population",
           "intercurrent_events",
           "baseline_decision_column"
         ],
-        "open_questions": 0,
+        "questions": 0,
+        "sources": [
+          "template"
+        ],
+        "status": "issued_with_questions",
         "threshold": 0.16666666666666666
       },
-      "hash": "08c27a7ac146fa1e1fc1a294969efcf6c921b91a320ed56705134d4f5a297cbc",
+      "hash": "c116c9c72d9b8673ff33b56ac1212f69e39b4096c1c425d31e817def860fa324",
       "kind": "framing",
-      "prev": "0ea38c6afdca684e0beb6dbc0ffb3140e59ddc1d403b3d2b9aa6f4b9dc72bb3c",
+      "prev": "3e91823ecd33c7cf47b9ad6f28efd3715a25010af3a7a63689011de09f091a92",
       "records": {
-        "framing/decision_cost_model.json": "0e949805821c910588acfc9806623142b5ed42144e93ed7ec6dfcc89bb2080c3",
-        "framing/framing_draft.json": "bbe18a2f8f2d1705d9c594e23af6e5cd76183da6cf7cc2261abc1940905e3728",
+        "framing/decision_cost_model.json": "48f5c0d4a71840b8f63e491e16823a694112de55095dc5ffe00b0344b7ffbb26",
+        "framing/framing_draft.json": "9f4b90b01aac43b74f35a4f43027f82dee55f576235a992fe00f7ceb7d5323c3",
         "framing/framing_questions.json": "f2c7b8315b41af217ff9b60dc0a90dd77f5d85b67aa56b0aa97718c419aa3cdf"
       },
       "requires": [
@@ -111,16 +111,16 @@
         "acceptance": [
           {
             "id": "A1",
-            "observed": 0.903616573033708,
+            "observed": 0.8880246913580246,
             "op": ">=",
             "passed": true,
-            "path": "run/evaluation.json#test_metrics.roc_auc",
+            "path": "run/evaluation.json#metrics.roc_auc",
             "reason": "ranking must beat a coin by a wide margin",
             "value": 0.8
           },
           {
             "id": "A2",
-            "observed": 217,
+            "observed": 262,
             "op": ">=",
             "passed": true,
             "path": "outcomes#cases",
@@ -129,20 +129,20 @@
           },
           {
             "id": "A3",
-            "observed": 0.4009216589861751,
+            "observed": 0.48854961832061067,
             "op": "<=",
             "passed": true,
             "path": "outcomes#mean_cost",
             "reason": "set after seeing the held-out evaluation, so it is a post-hoc ceiling, not a prospective one",
-            "value": 0.52
+            "value": 0.6
           }
         ],
         "expectation": {
-          "basis": "95% normal interval of the cost per case of the rule on the 217 held-out test rows, widened by 0.005 and rounded; fixed before the replay was scored through the loop",
-          "high": 0.52,
+          "basis": "95% normal interval of the cost per case of the rule on the 262 held-out test rows, widened by 0.005 and rounded; fixed before the replay was scored through the loop",
+          "high": 0.6,
           "kpi": "cost per case",
           "level": 0.95,
-          "low": 0.28,
+          "low": 0.38,
           "metric": "outcomes#mean_cost"
         },
         "kpis": [
@@ -155,18 +155,18 @@
           {
             "direction": "higher_is_better",
             "kpi": "Survivors ranked ahead of non-survivors",
-            "metric": "run/evaluation.json#test_metrics.roc_auc",
+            "metric": "run/evaluation.json#metrics.roc_auc",
             "owner": "purser"
           }
         ],
         "signed": true,
         "stakeholder": "stakeholder-role (the author, with the stakeholder key)"
       },
-      "hash": "b3d901860dde2d4b73ffdc6f4cac621d1d1941bc90579ccbb82bceea2a9d9590",
+      "hash": "d301f61f6fe14dec9927df773e4da702522432e174544e5f153f300c3cee21bf",
       "kind": "stakeholder",
-      "prev": "08c27a7ac146fa1e1fc1a294969efcf6c921b91a320ed56705134d4f5a297cbc",
+      "prev": "c116c9c72d9b8673ff33b56ac1212f69e39b4096c1c425d31e817def860fa324",
       "records": {
-        "inputs.json": "d7e4be11e4bf5e6c164add44da5997172f01c63e928d8f226df5367f83eb7462"
+        "inputs.json": "391fdd78a9b7a4cf3458616f3dce87c4e9f77e0bd2ee3ea1f07f4ceda9552117"
       },
       "requires": [
         "question",
@@ -177,17 +177,17 @@
     {
       "facts": {
         "report": "reports/exploratory_report.json",
-        "sha256": "5fd5f30e3b4a6707f0c26da7a287dc3f55521f248c9efad78eee3d971b276d13"
+        "sha256": "f3945769c7f66532d94fb1702459e32bc223d3c09b0a201772c5f2a1536be1b3"
       },
-      "hash": "9c4093390a7f1cdc73c8d0e8cc051e7cfa98ff5788611ce4315d7113cd8466a9",
+      "hash": "3962545a63098a8928e2699f28ba9a259a995b00140eacb0a2742f9e234514a7",
       "kind": "exploration",
-      "prev": "b3d901860dde2d4b73ffdc6f4cac621d1d1941bc90579ccbb82bceea2a9d9590",
+      "prev": "d301f61f6fe14dec9927df773e4da702522432e174544e5f153f300c3cee21bf",
       "records": {
-        "run/confirmed_claims.json": "dafa575c8bedaa61a58a37b9802b8023b22573089d78a5cf4a7dc675977be45d",
-        "run/curation_report.json": "1fbea8e3d281c12cbf3484952417e18f9905286d6f80917a89d30489ba03e689",
-        "run/dataset_manifest.json": "c493eeb8bc9e0b2403c6b93974a83b37f2eab64b010a29b6a8863110aeb32f36",
-        "run/feasibility.json": "b2cda9c718d646ceecf1d888421dc78b46375829a61b8036131a51c00479c14d",
-        "run/hypothesis_ledger.jsonl": "3378a292f46a24ac0e09bf00fd74a297e41236530afb119ffbb131bb75ac065c"
+        "run/confirmed_claims.json": "3bfd2882842d90fa70d0b1ff980cdc66bdb5ef1a305cd29ef255d8642ed016e8",
+        "run/curation_report.json": "9b3c4ec99d8a05b5cdd4052810a458cd3eb489979ec7b1648a791f1be3bba1f1",
+        "run/dataset_manifest.json": "c1c296f58c2d97da38c6cb60a27ac7c384a80c38164d4be665481a24257bd347",
+        "run/feasibility.json": "692e5605be41c5331b3720382e2cead5390d585f7d50c84feba389d0c10eb019",
+        "run/hypothesis_ledger.jsonl": "715a4474e5158d0238f651fa5a9762e4ad9742e95aa5144e95bf42f9c60ff73e"
       },
       "requires": [
         "question"
@@ -197,27 +197,27 @@
     {
       "facts": {
         "report": "reports/experiment_comparison.json",
-        "sha256": "17f52d6b63c5eab16b0a4e9c26a39d2b26829d35b4f7b09be1ea58ad8c539183"
+        "sha256": "c9dfa55e63670133b30f125b41ba72eb8dc8ab606144addcc1c7b9d007f14a0b"
       },
-      "hash": "c69a15502327012a22462897dcb9b5078c1b555be457d014c01700254aee3824",
+      "hash": "1387ff5a0a5ecc2f0c1ea41f31bc89b78bf39799d76a2cf8cc5f7cd821e133ce",
       "kind": "experiments",
-      "prev": "9c4093390a7f1cdc73c8d0e8cc051e7cfa98ff5788611ce4315d7113cd8466a9",
+      "prev": "3962545a63098a8928e2699f28ba9a259a995b00140eacb0a2742f9e234514a7",
       "records": {
-        "run/evaluation.json": "958226495038977a613ed6a5c72b412f4a0b5a3a36a380879a14078cb4c8d058",
-        "run/trials/trial_001.json": "e5fe6c159b78aaa4ba1f968b9971bd79285c6bd254bdd939519610e7879772b6",
-        "run/trials/trial_002.json": "53497b19191030c3ecfa8f9b23c61f5124b467205982382a08fbf45855936a0a",
-        "run/trials/trial_003.json": "ac860c48efcaf1ab56e6c9ca0413713ab7c0ae7b64440992188ab5547e72ab08",
-        "run/trials/trial_004.json": "28b63a564f7a99f6d765bbbf1802fa1aec0cf007c63e1003dc5494889eaae2be",
-        "run/trials/trial_005.json": "fbaceed2845983b272381b70bacffdfd0166f7d0045a0a9bd767765477ab9ae9",
-        "run/trials/trial_006.json": "3634cbf559e02528a3b8691cd5af97934cb8d17b41f2ace76e0c261727e9f395",
-        "run/trials/trial_007.json": "7b49ddf536afa05bce911c5f5700800136986d5ec621cad6c96a564b38f26937",
-        "run/trials/trial_008.json": "5444fb68d39b0a51420e0e0ee091534b70a6fdcec3ca6bb19186585279abcbef",
-        "run/trials/trial_009.json": "38c38b5e2ec9fd157ac85d7790afb2aad038c0482a0fc6a2d5adcf9ed55fe055",
-        "run/trials/trial_010.json": "99b3b62af9593e946803fe29ad146358318bdcfc46808674a8cc41877565ba99",
-        "run/trials/trial_011.json": "9a0820578d38d01d1bc9851e1e547be1c4cb93b01ad9e6faa09b0e5eef957683",
-        "run/trials/trial_012.json": "74454d18b460a459c2fe3d17168c5ff8c8d0cfdc3c995a63b79be9c857106137",
-        "run/trials/trial_013.json": "a475825e32c25cb1ab82e411bf4f7e475145566ce597c00228037ddda1bfd12b",
-        "run/trials/trial_014.json": "103c12febf50ab1c664462eb29adb7bd742cdef351de8fc616a13542cabad853"
+        "run/evaluation.json": "b56a9c98550e3c15c7186a62dd33c8725a69c60fce221c1a89383db3055fed15",
+        "run/trials/trial_001.json": "a9b86b7496e166b85491921438731b53e6719a425c22d0a90c52cfa1d3b3f526",
+        "run/trials/trial_002.json": "56fa70440550a4eda88c84495dd2dd867f846d91c9623d883b6def2f8c68476d",
+        "run/trials/trial_003.json": "1571137820953a65a01168e2665a42e91c3eb592fed7c1e8c2ce01486962a3e1",
+        "run/trials/trial_004.json": "b4a3cdf8c3f3469baba9404879726aeee5dd24199f12165b498db5ce3261b2e4",
+        "run/trials/trial_005.json": "8aa5d7aca12b3d6e6105a3225af95d531a8656da2fc5f7236f1b1d0f818d06fb",
+        "run/trials/trial_006.json": "cd184c482fd5cad2402563b5766409496d07b916ad1625234a3aafdb535187b6",
+        "run/trials/trial_007.json": "352f492e8b0f6cd0db3af4fa9f4fa34b81d979068c900bd181f28f718012c4b5",
+        "run/trials/trial_008.json": "6c27db0f763209f2d75adc4a8aab7744c03330481855622ce2acdcbcef7fa70a",
+        "run/trials/trial_009.json": "4a41c5ab1583e6d05d9a302c66ff5ca448e39c2297c15ae63a7ae60f10b1fea1",
+        "run/trials/trial_010.json": "4eec074656718b2bf45cf38b1fb795f1789663ef0846d7e78593361ad99cf924",
+        "run/trials/trial_011.json": "d196d52b9030efb7f0e4d7e18de6c420081d65a7f7fc93936f6017a26fd53e11",
+        "run/trials/trial_012.json": "0ec94d73d851eee5be13196c3c5d1402b8a4042bed49db7548b9d9bfb73a598f",
+        "run/trials/trial_013.json": "8b40a08433e1a2372d243034862cc283e894a6acc3e2eb207b1ddd018ebe002f",
+        "run/trials/trial_014.json": "ddf2d08ca3a1e75f34e54453cd5f5f8c9e3f5f9d0b996565ba429b28b5f9a943"
       },
       "requires": [
         "question"
@@ -228,14 +228,14 @@
       "facts": {
         "reviewer": "reviewer-role (the author, with the reviewer key)",
         "signed": true,
-        "statement": "Read the listed records. The confirmation set (273 rows) was smaller than the 333 the chartered power needs, so the charter run's scope is exploratory_unconfirmed and its claims are tiered accordingly. The extract has no timestamp or key, so the row number and boarding date are assumptions, and the row number correlates with the target because the extract is ordered. Played by the author.",
+        "statement": "Read the listed records. The confirmation set (261 rows) was smaller than the 333 the chartered power needs, so the charter run's scope is exploratory_unconfirmed and its claims are tiered accordingly. The extract has no timestamp or key, so the row number and boarding date are assumptions, and the row number correlates with the target because the extract is ordered. Played by the author.",
         "thresholds": [
           {
             "id": "Q1",
             "observed": 1309,
             "op": ">=",
             "passed": true,
-            "path": "run/dataset_manifest.json#row_count",
+            "path": "run/dataset_manifest.json#rows",
             "reason": "fewer rows than this make the interval too wide",
             "value": 1000
           },
@@ -244,41 +244,41 @@
             "observed": "healthy",
             "op": "==",
             "passed": true,
-            "path": "run/evaluation.json#fit_health.verdict",
+            "path": "run/evaluation.json#health.verdict",
             "reason": "training gain must carry over to validation",
             "value": "healthy"
           },
           {
             "id": "Q3",
-            "observed": 0.7898062883802117,
+            "observed": 0.7919624308949971,
             "op": ">=",
             "passed": true,
-            "path": "run/evaluation.json#cv_confidence.interval.0",
+            "path": "run/evaluation.json#confidence.interval.0",
             "reason": "lower end of the cross-validated ROC AUC",
             "value": 0.75
           },
           {
             "id": "Q4",
-            "observed": 217,
+            "observed": 262,
             "op": ">=",
             "passed": true,
-            "path": "run/evaluation.json#n_test",
+            "path": "run/evaluation.json#rows.test",
             "reason": "rows in the final test",
             "value": 200
           }
         ]
       },
-      "hash": "bd52257bf3e482bf3acacce128887722eecc294e2b8a90ff0aa1d28cf1f570dc",
+      "hash": "ef7a337c7273044f7f2f07f16ed03f1554bcafecd715fc5a29ed33d3d8e76b02",
       "kind": "quality",
-      "prev": "c69a15502327012a22462897dcb9b5078c1b555be457d014c01700254aee3824",
+      "prev": "1387ff5a0a5ecc2f0c1ea41f31bc89b78bf39799d76a2cf8cc5f7cd821e133ce",
       "records": {
-        "framing/decision_cost_model.json": "0e949805821c910588acfc9806623142b5ed42144e93ed7ec6dfcc89bb2080c3",
-        "inputs.json": "d7e4be11e4bf5e6c164add44da5997172f01c63e928d8f226df5367f83eb7462",
-        "run/confirmed_claims.json": "dafa575c8bedaa61a58a37b9802b8023b22573089d78a5cf4a7dc675977be45d",
-        "run/curation_report.json": "1fbea8e3d281c12cbf3484952417e18f9905286d6f80917a89d30489ba03e689",
-        "run/dataset_manifest.json": "c493eeb8bc9e0b2403c6b93974a83b37f2eab64b010a29b6a8863110aeb32f36",
-        "run/evaluation.json": "958226495038977a613ed6a5c72b412f4a0b5a3a36a380879a14078cb4c8d058",
-        "run/feasibility.json": "b2cda9c718d646ceecf1d888421dc78b46375829a61b8036131a51c00479c14d"
+        "framing/decision_cost_model.json": "48f5c0d4a71840b8f63e491e16823a694112de55095dc5ffe00b0344b7ffbb26",
+        "inputs.json": "391fdd78a9b7a4cf3458616f3dce87c4e9f77e0bd2ee3ea1f07f4ceda9552117",
+        "run/confirmed_claims.json": "3bfd2882842d90fa70d0b1ff980cdc66bdb5ef1a305cd29ef255d8642ed016e8",
+        "run/curation_report.json": "9b3c4ec99d8a05b5cdd4052810a458cd3eb489979ec7b1648a791f1be3bba1f1",
+        "run/dataset_manifest.json": "c1c296f58c2d97da38c6cb60a27ac7c384a80c38164d4be665481a24257bd347",
+        "run/evaluation.json": "b56a9c98550e3c15c7186a62dd33c8725a69c60fce221c1a89383db3055fed15",
+        "run/feasibility.json": "692e5605be41c5331b3720382e2cead5390d585f7d50c84feba389d0c10eb019"
       },
       "requires": [
         "stakeholder",
@@ -289,8 +289,7 @@
     },
     {
       "facts": {
-        "claims_outcome": "confirmed",
-        "claims_steps": [
+        "audit": [
           [
             "ledger chain verifies and decisions replay",
             "pass"
@@ -332,39 +331,39 @@
             "skipped"
           ]
         ],
-        "confirmation_tiers": [
-          "confirmed",
-          "unverified"
+        "content": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
+        "interval": [
+          0.7919624308949971,
+          0.8985236412213382
         ],
-        "content_id": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
-        "cv_interval": [
-          0.7898062883802117,
-          0.9318629898555293
-        ],
-        "cv_score": 0.8608346391178705,
         "metric": "roc_auc",
-        "n_test": 217,
-        "run_id": "run_20261106_001",
-        "selected_model": "stacking",
-        "test_metrics": {
-          "accuracy": 0.8294930875576036,
-          "balanced_accuracy": 0.8280811095505618,
-          "f1": 0.7978142076502732,
-          "log_loss": 0.3995155174707099,
-          "pr_auc": 0.8910016298936917,
-          "roc_auc": 0.903616573033708
-        }
+        "metrics": {
+          "accuracy": 0.8396946564885496,
+          "balanced_accuracy": 0.835925925925926,
+          "f1": 0.7961165048543689,
+          "log_loss": 0.40116461562682765,
+          "pr_auc": 0.8701728961614018,
+          "roc_auc": 0.8880246913580246
+        },
+        "model": "blending",
+        "outcome": "confirmed",
+        "run": "run_20261227_001",
+        "score": 0.8457538917414368,
+        "test": 262,
+        "tiers": [
+          "confirmed"
+        ]
       },
-      "hash": "278f1c51fc188c3b812d4f5f54d8339db0ce339f68b592db193ecb334889025b",
+      "hash": "ae000c6f02ac02f281169426eeb90443b42965add16daed8442f83cbe4394948",
       "kind": "selection",
-      "prev": "bd52257bf3e482bf3acacce128887722eecc294e2b8a90ff0aa1d28cf1f570dc",
+      "prev": "ef7a337c7273044f7f2f07f16ed03f1554bcafecd715fc5a29ed33d3d8e76b02",
       "records": {
-        "run/confirmed_claims.json": "dafa575c8bedaa61a58a37b9802b8023b22573089d78a5cf4a7dc675977be45d",
-        "run/custody_log.jsonl": "f5efe54aba30709440864eee224855829b08aa232003f28b76092efbb8805126",
-        "run/evaluation.json": "958226495038977a613ed6a5c72b412f4a0b5a3a36a380879a14078cb4c8d058",
-        "run/hypothesis_ledger.jsonl": "3378a292f46a24ac0e09bf00fd74a297e41236530afb119ffbb131bb75ac065c",
-        "run/model/model_manifest.json": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
-        "run/split_manifest.json": "6be8e318be3b5877a88bd639804f6169d24a6ddd0bb3856029ea84fefe0f6e29"
+        "run/confirmed_claims.json": "3bfd2882842d90fa70d0b1ff980cdc66bdb5ef1a305cd29ef255d8642ed016e8",
+        "run/custody_log.jsonl": "7d66627a9c6a0f05a345ff5e1365c2836d6f5bd35e564f3bbc169f8ba9970683",
+        "run/evaluation.json": "b56a9c98550e3c15c7186a62dd33c8725a69c60fce221c1a89383db3055fed15",
+        "run/hypothesis_ledger.jsonl": "715a4474e5158d0238f651fa5a9762e4ad9742e95aa5144e95bf42f9c60ff73e",
+        "run/model/model_manifest.json": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
+        "run/split_manifest.json": "196ffb62c88ea2e8a1b9be52e4dbb91d10c3e6bb510a941a54ff3cbb0405edcf"
       },
       "requires": [
         "question",
@@ -376,7 +375,7 @@
     {
       "facts": {
         "approval": {
-          "approved_at": "2026-11-06T08:24:18.090036+00:00",
+          "approved": "2026-12-27T16:13:44.911859+00:00",
           "decision": "approved",
           "evidence": [
             "run/evaluation.json",
@@ -385,21 +384,21 @@
           "independent": true,
           "reviewer": "reviewer-role (the author, with the reviewer key)"
         },
-        "bundle_signed": true,
-        "champion_version": 1,
+        "champion": 1,
+        "content": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d",
         "model": "titanic_survival",
-        "registered_content_id": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c",
-        "release_state": "approved",
-        "run_id": "run_20261106_001",
+        "run": "run_20261227_001",
+        "signed": true,
+        "state": "approved",
         "version": 1
       },
-      "hash": "c04b52375736c1996fc4b26a6a9b915014afb87af9bb03c8f80d5413343dd178",
+      "hash": "5df036655bd344d52b0b11b2613e9491ecd4602c03c9aed35eb9ba9ed686248a",
       "kind": "approval",
-      "prev": "278f1c51fc188c3b812d4f5f54d8339db0ce339f68b592db193ecb334889025b",
+      "prev": "ae000c6f02ac02f281169426eeb90443b42965add16daed8442f83cbe4394948",
       "records": {
-        "registry/audit.jsonl": "6100704c92bba0da1cb58edae60b38f075fa4a622eea548f47044d2e281d4690",
-        "registry/registry.json": "9bb7e086a021ac3dcac4c8f269c968cbfd7b9c48f02322c2cf7d83fb80ff0dc2",
-        "registry/release_state.json": "136f1249d9af58da68b6ab37ba3ca4c3a3a8e747db616ac8e0edf37826f15fbd"
+        "registry/audit.jsonl": "4681a4d69d9f768198f4d3bef934ee5beef2d02b1a1e94682a71741645d4f34e",
+        "registry/registry.json": "d75817e81fd8fa0bf91fc8bf0921018226f5f61b9f86b998666ec4669c04e964",
+        "registry/release_state.json": "99154edea1ebd349fd4737156e0f0edf271082a3290e7f528b33cc34822d4d36"
       },
       "requires": [
         "selection"
@@ -408,27 +407,27 @@
     },
     {
       "facts": {
-        "answered": 217,
-        "batches": 7,
-        "cases": 217,
-        "charter_hash": "fc0aaf6b55fb4ea2f4b07713c5d916c9ccdba0a93feb28050bd8f640cf7271c6",
+        "answered": 262,
+        "batches": 8,
+        "cases": 262,
+        "charter_hash": "a05cfbe76811f9ae81fc243e8e884a52e93e6ab58f69a395a8d2a797ab87bec8",
         "escalated": 0,
         "halted": false,
-        "ledger_head": "14c4ac7999fee68fa0f38773214cc8bc04845d67eecb333ebc17ad26244c17f0",
-        "ledger_rows": 8,
+        "ledger_head": "1ef568c90902c0ee5eaaa115f244e53226faa648d5d9f8a6566f50056e3d38ef",
+        "ledger_rows": 9,
         "row_kinds": {
-          "observe_summary": 7,
+          "observe_summary": 8,
           "open": 1
         },
-        "scope": "76e653b1ad6e29ee9332fc6196cc8a33da2028f757751b2fffb82717c48efc7c:titanic-replay"
+        "scope": "a7e118de1a53dc39e49d23e156e01c2921135cf997360825dde85bbc7a39b67d:titanic-replay"
       },
-      "hash": "3b1b9bf2d78e79da7da08b7499427bcbd17f9353d94799f302e55879db870186",
+      "hash": "7668f4fee541ff51e4bdb964753c38f7fba5e4dc67be2d533f151ecd3e0d2a10",
       "kind": "deployment",
-      "prev": "c04b52375736c1996fc4b26a6a9b915014afb87af9bb03c8f80d5413343dd178",
+      "prev": "5df036655bd344d52b0b11b2613e9491ecd4602c03c9aed35eb9ba9ed686248a",
       "records": {
-        "deployment/deployment_ledger.jsonl": "8bae7c6fd5eb1440d302a8577734d7e5067d04ef9641268f5309c983b271954e",
-        "deployment/loop_state.json": "c0dce85fc4df085294a66a57083a6314f4c58b04fe5864cd9a17fafef1f675da",
-        "deployment/observed_outcomes.json": "0cb5a6e0c7861ef0e524f0738c733ffd4359a97e3bfe4fd4311207a60bbaceb6"
+        "deployment/deployment_ledger.jsonl": "687736ef1e494d24baa964d5ad57075885e40d48f23d69e89189f54dfd7a3784",
+        "deployment/loop_state.json": "fe36f75421f29379e9b0fbf68c00a053d3a44b71e93d1da59e34fe170024e5d7",
+        "deployment/observed_outcomes.json": "b021c567a1d75287bca3b21e67ab33611bd5c0e500f5dfa520a5b273a21b665f"
       },
       "requires": [
         "approval"
@@ -438,25 +437,25 @@
     {
       "facts": {
         "approved_range": [
-          0.28,
-          0.52
+          0.38,
+          0.6
         ],
-        "cases": 217,
+        "cases": 262,
         "interval": [
-          0.28926509807597345,
-          0.5125782198963768
+          0.38111436625729733,
+          0.595984870383924
         ],
-        "mean_cost": 0.4009216589861751,
+        "mean_cost": 0.48854961832061067,
         "report": "reports/outcome_tracking.json",
-        "sha256": "4f8f25428291d56955e7727e1dbd312ec9d42b7f250c4c04b5823fb16e3bbf01",
+        "sha256": "839efc641eda77353b5f90075a186baac7a33a6331c068e5d97157170860301b",
         "status": "within"
       },
-      "hash": "77b7f242b159b8ae2977d5c49544f86df990d515e8fe574571da9aff1a32dc39",
+      "hash": "31c739b9e096c8998d2a3c29223bb903ba367697aa1b0167ecb5707e13c49d6f",
       "kind": "outcomes",
-      "prev": "3b1b9bf2d78e79da7da08b7499427bcbd17f9353d94799f302e55879db870186",
+      "prev": "7668f4fee541ff51e4bdb964753c38f7fba5e4dc67be2d533f151ecd3e0d2a10",
       "records": {
-        "deployment/observed_outcomes.json": "0cb5a6e0c7861ef0e524f0738c733ffd4359a97e3bfe4fd4311207a60bbaceb6",
-        "framing/decision_cost_model.json": "0e949805821c910588acfc9806623142b5ed42144e93ed7ec6dfcc89bb2080c3"
+        "deployment/observed_outcomes.json": "b021c567a1d75287bca3b21e67ab33611bd5c0e500f5dfa520a5b273a21b665f",
+        "framing/decision_cost_model.json": "48f5c0d4a71840b8f63e491e16823a694112de55095dc5ffe00b0344b7ffbb26"
       },
       "requires": [
         "stakeholder",

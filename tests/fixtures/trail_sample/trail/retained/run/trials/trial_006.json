@@ -1,88 +1,89 @@
 {
-  "trial_id": "trial_006",
-  "model_name": "knn",
+  "identifier": "trial_006",
+  "model": "bagged_logistic_regression",
   "status": "ok",
   "metric": "roc_auc",
-  "score_mean": 0.8190347492714292,
-  "score_std": 0.02328826636720788,
-  "fold_scores": [
-    0.8085906346131935,
-    0.8080246913580247,
-    0.7977777777777777,
-    0.8640275387263339,
-    0.8167531038818168
+  "score": 0.8228505838046247,
+  "deviation": 0.029706035952505344,
+  "folds": [
+    0.782258064516129,
+    0.8030012771392081,
+    0.8452697568389058,
+    0.8657890379201855,
+    0.8179347826086956
   ],
-  "fit_seconds": 0.10387545800767839,
+  "seconds": 0.30871270899660885,
   "error": "",
+  "failure": "",
   "params": {},
   "strategy": "default",
-  "observed_access": [
+  "access": [
     {
       "fit": {
-        "rows": 621,
-        "digest": "4f624ed98e819e2e"
+        "rows": 628,
+        "digest": "02fc22d222ce7951"
       },
       "evaluate": {
-        "rows": 198,
-        "digest": "60a66d708031485a"
+        "rows": 158,
+        "digest": "25e87c526158c85e"
       }
     },
     {
       "fit": {
-        "rows": 651,
-        "digest": "3d524448a068cf45"
+        "rows": 620,
+        "digest": "e6c86da3eb466d53"
       },
       "evaluate": {
-        "rows": 168,
-        "digest": "fb0119700aaa21ab"
+        "rows": 166,
+        "digest": "2fc31baba0c05c19"
       }
     },
     {
       "fit": {
-        "rows": 669,
-        "digest": "c8885065e870f45d"
+        "rows": 636,
+        "digest": "a5ff8bc0e3f7459e"
       },
       "evaluate": {
         "rows": 150,
-        "digest": "742054cca4e89a98"
+        "digest": "438a6e7cbe02b819"
       }
     },
     {
       "fit": {
-        "rows": 680,
-        "digest": "0fc8101c2e5cd20c"
+        "rows": 626,
+        "digest": "ccb5b1736f53542f"
       },
       "evaluate": {
-        "rows": 139,
-        "digest": "610e1247c763b8d4"
+        "rows": 160,
+        "digest": "bb4e236bdd9af538"
       }
     },
     {
       "fit": {
-        "rows": 655,
-        "digest": "4ebb33bfca85f260"
+        "rows": 634,
+        "digest": "b1e0e3f73d4926f3"
       },
       "evaluate": {
-        "rows": 164,
-        "digest": "0425b785a66a191f"
+        "rows": 152,
+        "digest": "c45f8833162b481c"
       }
     }
   ],
-  "evaluation_config": {
+  "evaluation": {
     "metric": "roc_auc",
     "folds": 5,
     "seed": 7,
     "weighted": false
   },
   "runtime": {
-    "python": "3.11.16",
+    "python": "3.14.8",
     "libraries": {}
   },
-  "train_scores": [
-    0.9253433810160134,
-    0.9293234969386731,
-    0.9256664552461128,
-    0.9223581395348837,
-    0.9265901554197131
+  "training": [
+    0.8366303935899517,
+    0.8300222932384499,
+    0.8205472976521877,
+    0.8176390699695785,
+    0.8260901912019472
   ]
 }

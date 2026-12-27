@@ -460,10 +460,7 @@ class Walk:
             if row.get("action") == "promote" and row.get("alias") == "champion"
         ]
         approval = promoted[-1]["approval_record"]
-        signed = {"content": "content_id", "approved": "approved_at"}
-        body = {
-            signed.get(k, k): v for k, v in approval.items() if k != "signature"
-        }
+        body = {k: v for k, v in approval.items() if k != "signature"}
         self.signed(body, approval["signature"], "reviewer", "the approval")
         self.check(
             approval["decision"] == "approved" and approval["independent"],

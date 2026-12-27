@@ -1,52 +1,54 @@
 {
-  "dataset_id": "ds_3b4683ab",
-  "schema_hash": "8ca499be89ce8a75",
-  "data_hash": "3b4683ab7409c5be",
-  "row_count": 1309,
-  "column_count": 12,
+  "identifier": "ds_3b4683ab",
+  "digests": {
+    "data": "3b4683ab7409c5be",
+    "schema": "8ca499be89ce8a75"
+  },
+  "rows": 1309,
+  "columns": 12,
   "target": "survived",
-  "uri": "/var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/tmp0dyz5gre/data.csv",
-  "snapshot_id": "snap_95dfc9517ce00f62b0ca9cfc2acf54710d8149d487faebabb74c234028791a67",
+  "uri": "data.csv",
+  "snapshot": "snap_c25446847c1496f01b302cf1a0f1a38aa0a999e5eb228a6691d060808546a254",
   "modality": "tabular",
   "task": "",
-  "schema_version": 1,
+  "schema_version": 2,
   "source": {
     "owner": "",
-    "acquisition_method": "local-file",
-    "captured_at": "",
+    "acquisition": "local-file",
+    "captured": "",
     "timezone": "",
-    "sampling_frame": "",
+    "sampling": "",
     "units": {},
-    "semantic_definitions": {},
-    "extraction_query": "",
-    "object_prefix": "",
+    "definitions": {},
+    "query": "",
+    "prefix": "",
     "license": "",
-    "access_policy": ""
+    "access": ""
   },
   "lineage": {
-    "source_snapshot": "snap_95dfc9517ce00f62b0ca9cfc2acf54710d8149d487faebabb74c234028791a67",
-    "parent_datasets": [],
+    "snapshot": "snap_c25446847c1496f01b302cf1a0f1a38aa0a999e5eb228a6691d060808546a254",
+    "parents": [],
     "transformations": [],
-    "label_source": "",
-    "label_generator_version": "",
-    "annotator_version": "",
-    "adjudication_status": "",
-    "partition_ids": [],
-    "object_hashes": {
+    "labelling": "",
+    "generator": "",
+    "annotator": "",
+    "adjudication": "",
+    "partitions": [],
+    "digests": {
       "tabular-frame": "3b4683ab7409c5be",
       "raw-source": "bba014e8a773a4a80c0935fa1905f75ae7323a96571b0c42d2493cfeed9a3794"
     },
-    "schema_evolution": ""
+    "evolution": ""
   },
   "privacy": {
     "classification": "unclassified",
-    "contains_pii": false,
-    "sensitive_fields": [],
-    "consent_basis": "",
-    "retention_period": "",
-    "deletion_policy": "",
-    "access_policy": "",
-    "redaction_required": false
+    "identifying": false,
+    "sensitive": [],
+    "consent": "",
+    "retention": "",
+    "deletion": "",
+    "access": "",
+    "redaction": false
   },
   "findings": []
 }

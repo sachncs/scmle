@@ -1,9 +1,12 @@
 """Reading the retained records of a trail folder and storing its steps."""
 
+from collections.abc import Callable
 from collections.abc import Mapping
+import json
 from pathlib import Path
 from typing import Any
 
+from scmle.contracts import errors
 from scmle.trail import records
 from scmle.trail.trace import finding
 
@@ -94,7 +97,7 @@ class Reader:
         if path is not None:
             try:
                 value = records.read(path)
-            except ValueError:
+            except (json.JSONDecodeError, UnicodeDecodeError):
                 # handled: recorded as trace problem
                 self.problem(
                     finding.TAMPERED,
@@ -103,6 +106,43 @@ class Reader:
                 )
         self.cache[relative] = value
         return value
+
+    def decode(
+        self,
+        relative: str,
+        step: str,
+        loader: Callable[[Any], Any],
+        value: Any = None,
+    ) -> Any:
+        """Reads a retained record through its record class, or None.
+
+        A record the loader refuses (another schema version, a missing or
+        malformed field) is recorded as tampered; an absent or unreadable
+        file has already been recorded by `json`.
+
+        Args:
+            relative: Path relative to ``retained/``.
+            step: The step that needs the record.
+            loader: The record class's reader, such as `Charter.decode`.
+            value: The stored value to read, when it is a part of the file
+                (the charter inside its wrapper); the whole file when None.
+
+        Returns:
+            What the loader returned, or None.
+        """
+        stored = self.json(relative, step) if value is None else value
+        if stored is None:
+            return None
+        try:
+            return loader(stored)
+        except (errors.ScmleError, KeyError, ValueError, TypeError) as error:
+            # handled: recorded as trace problem
+            self.problem(
+                finding.TAMPERED,
+                step,
+                f"retained/{relative} is not a current record: {error}",
+            )
+            return None
 
     def rows(self, relative: str, step: str) -> list[dict[str, Any]] | None:
         """Reads a retained JSON-lines record, or None with a finding.
@@ -120,7 +160,7 @@ class Reader:
             return None
         try:
             return records.scan(path)
-        except ValueError:
+        except (json.JSONDecodeError, UnicodeDecodeError):
             # handled: recorded as trace problem
             self.problem(
                 finding.TAMPERED,
@@ -229,7 +269,7 @@ class Reader:
         else:
             try:
                 stored = records.read(stored_path)
-            except ValueError:
+            except (json.JSONDecodeError, UnicodeDecodeError):
                 # handled: unparseable stored file reported as mismatch problem
                 stored = None
             if stored != fresh:

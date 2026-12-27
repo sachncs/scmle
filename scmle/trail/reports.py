@@ -10,6 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from scmle.artifacts import results
+import scmle.assurance.charter.feasibility
+from scmle.assurance.ledger import confirm
+from scmle.contracts import signing
 from scmle.contracts.data import profiles
 from scmle.contracts.data import provenance
 import scmle.contracts.experiments
@@ -28,7 +31,7 @@ def stamp(body: dict[str, Any]) -> dict[str, Any]:
     Returns:
         A copy of the body with a `sha256` entry.
     """
-    return {**body, "sha256": records.digest(body)}
+    return {**body, "sha256": signing.Signer.digest(body)}
 
 
 def exploratory(directory: Path) -> dict[str, Any]:
@@ -53,8 +56,12 @@ def exploratory(directory: Path) -> dict[str, Any]:
     manifest = provenance.Manifest.decode(
         records.read(base / "dataset_manifest.json")
     )
-    feasibility = records.read(base / "feasibility.json")
-    claims = records.read(base / "confirmed_claims.json")
+    feasibility = scmle.assurance.charter.feasibility.Feasibility.decode(
+        records.read(base / "feasibility.json")
+    ).encode()
+    claims = scmle.contracts.records.Version(
+        confirm.Confirmation.current, "Confirmation"
+    ).load(records.read(base / "confirmed_claims.json"))
     ledger = records.scan(base / "hypothesis_ledger.jsonl")
     kinds = Counter(row["kind"] for row in ledger)
     tiers = Counter(check["tier"] for check in claims["checks"])
@@ -83,9 +90,8 @@ def exploratory(directory: Path) -> dict[str, Any]:
         "feasibility": {
             key: feasibility[key]
             for key in sorted(feasibility)
-            if key != "reason"
-        }
-        | {"reason": feasibility.get("reason", "")},
+            if key != scmle.contracts.records.KEY
+        },
         "ledger_rows": dict(sorted(kinds.items())),
         "confirmation": {
             "outcome": claims["outcome"],

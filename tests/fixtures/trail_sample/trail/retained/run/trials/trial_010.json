@@ -1,25 +1,89 @@
 {
-  "trial_id": "trial_010",
-  "model_name": "hist_gradient_boosting",
-  "status": "failed",
+  "identifier": "trial_010",
+  "model": "hist_gradient_boosting",
+  "status": "ok",
   "metric": "roc_auc",
-  "score_mean": NaN,
-  "score_std": NaN,
-  "fold_scores": [],
-  "fit_seconds": 0.02647679197252728,
-  "error": "ValueError: Input X contains NaN.\nLogisticRegression does not accept missing values encoded as NaN natively. For supervised learning, you might want to consider sklearn.ensemble.HistGradientBoostingClassifier and Regressor which accept missing values encoded as NaNs natively. Alternatively, it is possible to preprocess the data, for instance by using an imputer transformer in a pipeline or drop samples with missing values. See https://scikit-learn.org/stable/modules/impute.html You can find a list of all estimators that handle NaN values at the following page: https://scikit-learn.org/stable/modules/impute.html#estimators-that-handle-nan-values",
+  "score": 0.8219317550960463,
+  "deviation": 0.0309553209137591,
+  "folds": [
+    0.7864583333333333,
+    0.8061143039591315,
+    0.8399506079027356,
+    0.8732406027487994,
+    0.8038949275362318
+  ],
+  "seconds": 0.8086899580084719,
+  "error": "",
+  "failure": "",
   "params": {},
   "strategy": "select_features",
-  "observed_access": [],
-  "evaluation_config": {
+  "access": [
+    {
+      "fit": {
+        "rows": 628,
+        "digest": "02fc22d222ce7951"
+      },
+      "evaluate": {
+        "rows": 158,
+        "digest": "25e87c526158c85e"
+      }
+    },
+    {
+      "fit": {
+        "rows": 620,
+        "digest": "e6c86da3eb466d53"
+      },
+      "evaluate": {
+        "rows": 166,
+        "digest": "2fc31baba0c05c19"
+      }
+    },
+    {
+      "fit": {
+        "rows": 636,
+        "digest": "a5ff8bc0e3f7459e"
+      },
+      "evaluate": {
+        "rows": 150,
+        "digest": "438a6e7cbe02b819"
+      }
+    },
+    {
+      "fit": {
+        "rows": 626,
+        "digest": "ccb5b1736f53542f"
+      },
+      "evaluate": {
+        "rows": 160,
+        "digest": "bb4e236bdd9af538"
+      }
+    },
+    {
+      "fit": {
+        "rows": 634,
+        "digest": "b1e0e3f73d4926f3"
+      },
+      "evaluate": {
+        "rows": 152,
+        "digest": "c45f8833162b481c"
+      }
+    }
+  ],
+  "evaluation": {
     "metric": "roc_auc",
     "folds": 5,
     "seed": 7,
     "weighted": false
   },
   "runtime": {
-    "python": "3.11.16",
+    "python": "3.14.8",
     "libraries": {}
   },
-  "train_scores": []
+  "training": [
+    0.9632071896486383,
+    0.9074446238153284,
+    0.9374757077577602,
+    0.9377824858757062,
+    0.931745475028962
+  ]
 }

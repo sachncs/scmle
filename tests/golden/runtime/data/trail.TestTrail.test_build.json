@@ -42,11 +42,11 @@
   "retained/run/trials/trial_014.json",
   "trail.json"
  ],
- "trail": "77b7f242b159b8ae2977d5c49544f86df990d515e8fe574571da9aff1a32dc39",
+ "trail": "31c739b9e096c8998d2a3c29223bb903ba367697aa1b0167ecb5707e13c49d6f",
  "verification": {
   "directory": "<built>",
   "findings": [],
-  "head": "77b7f242b159b8ae2977d5c49544f86df990d515e8fe574571da9aff1a32dc39",
+  "head": "31c739b9e096c8998d2a3c29223bb903ba367697aa1b0167ecb5707e13c49d6f",
   "note": "A trail is evidence that the records agree and were approved by the named keys. It does not show that the data are correct, that the model is right, or that a key holder is who they say.",
   "ok": true,
   "steps": 10
