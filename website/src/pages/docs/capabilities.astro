@@ -96,8 +96,9 @@ class DocumentDecoder(Decoder):
 if __name__ == "__main__":
     # A small signed document package to serve. Training starts helper
     # processes, so the script keeps its work under this guard.
-    adapter = Document(Dataset(tuple(
-        Sample(f"policy-{index}", ("approved " if index % 2 else "review ")
+    adapter = Document(Dataset(samples=tuple(
+        Sample(identifier=f"policy-{index}",
+               content=("approved " if index % 2 else "review ")
                * ((index % 5) + (12 if index % 2 else 2)),
                label="approved" if index % 2 else "review")
         for index in range(80)

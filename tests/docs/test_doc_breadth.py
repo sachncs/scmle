@@ -250,7 +250,7 @@ def test_spatial_blocks_are_square_and_sized_by_the_label():
     assert tiling.side(wide) > tiling.side(near)
     side = tiling.side(wide)
     points = wide[["easting", "northing"]].to_numpy()
-    places = blocks.label(points, side)
+    places = blocks.Blocks(points=points).label(side)
     for place in set(places):
         inside = points[places == place]
         assert (inside.max(axis=0) - inside.min(axis=0) <= side).all()
@@ -278,7 +278,9 @@ def test_a_geospatial_block_side_follows_the_labels_spatial_range():
         split = splitter.split(frame)
         note = next(n for n in split.manifest.notes if "spatial blocks of" in n)
         side = float(re.search(r"spatial blocks of (\S+) CRS", note)[1])
-        places = blocks.label(frame[["geo_x", "geo_y"]].to_numpy(), side)
+        places = blocks.Blocks(
+            points=frame[["geo_x", "geo_y"]].to_numpy()
+        ).label(side)
         assert not straddles(places, split.manifest)
         sides.append(side)
     assert sides[1] > sides[0]

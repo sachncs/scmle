@@ -6,6 +6,7 @@ import pytest
 
 from scmle.contracts import data
 from scmle.contracts import errors
+from scmle.data.modalities import curation
 from scmle.data.modalities.document import dataset
 from scmle.data.modalities.document import reader
 from scmle.data.modalities.document import review
@@ -23,18 +24,25 @@ DIGEST = "a" * 64
 
 def layout(confidence=None, digest=None, end=2, kind="text", provider="p"):
     element = Element(
-        kind,
-        0,
-        end,
-        1,
+        kind=kind,
+        start=0,
+        end=end,
+        page_number=1,
         table_rows=1 if kind == "table" else None,
         table_columns=1 if kind == "table" else None,
     )
-    return Layout("s", provider, "1", (element,), confidence, digest)
+    return Layout(
+        source="s",
+        provider=provider,
+        version="1",
+        elements=(element,),
+        confidence=confidence,
+        source_digest=digest,
+    )
 
 
 def doc(identifier, content="hello world", **kwargs):
-    return sample.Sample(identifier, content, **kwargs)
+    return sample.Sample(identifier=identifier, content=content, **kwargs)
 
 
 @pytest.mark.parametrize(
@@ -51,51 +59,55 @@ def doc(identifier, content="hello world", **kwargs):
     ],
 )
 def test_detect_classifies_by_script_share(content, language):
-    assert text.detect(content) == language
+    assert text.Text(content=content).language() == language
 
 
 def test_detect_thresholds():
     assert text.DEVANAGARI_MIN_SHARE == 0.25
     assert text.ASCII_LETTER_MIN_SHARE == 0.60
-    assert text.detect("abcअ") == "hi"
-    assert text.detect("abcdअ") == "en"
-    assert text.detect("abcéé") == "en"
+    assert text.Text(content="abcअ").language() == "hi"
+    assert text.Text(content="abcdअ").language() == "en"
+    assert text.Text(content="abcéé").language() == "en"
 
 
 def test_segment_builds_pages_and_sections():
     content = "# One\nbody\f\n## Two\nmore"
-    spans = text.segment(content)
+    spans = text.Text(content=content).spans()
     assert spans == (
-        Span("page", 0, 10, "page 1", 1),
-        Span("page", 11, 23, "page 2", 2),
-        Span("section", 0, 12, "One", 1),
-        Span("section", 12, 23, "Two", 2),
+        Span(kind="page", start=0, end=10, label="page 1", page_number=1),
+        Span(kind="page", start=11, end=23, label="page 2", page_number=2),
+        Span(kind="section", start=0, end=12, label="One", page_number=1),
+        Span(kind="section", start=12, end=23, label="Two", page_number=2),
     )
 
 
 def test_segment_finds_a_heading_at_the_top_of_a_page():
-    spans = text.segment("# One\nbody\f## Two\nmore")
+    spans = text.Text(content="# One\nbody\f## Two\nmore").spans()
     assert [s.label for s in spans if s.kind == "section"] == ["One", "Two"]
-    assert spans[-1] == Span("section", 11, 22, "Two", 2)
+    assert spans[-1] == Span(
+        kind="section", start=11, end=22, label="Two", page_number=2
+    )
 
 
 def test_segment_ends_a_heading_at_a_form_feed():
-    spans = text.segment("# One\f## Two")
+    spans = text.Text(content="# One\f## Two").spans()
     assert [s for s in spans if s.kind == "section"] == [
-        Span("section", 0, 6, "One", 1),
-        Span("section", 6, 12, "Two", 2),
+        Span(kind="section", start=0, end=6, label="One", page_number=1),
+        Span(kind="section", start=6, end=12, label="Two", page_number=2),
     ]
-    assert [s.label for s in text.segment("#\fbody\n#\nnext")] == [
+    assert [s.label for s in text.Text(content="#\fbody\n#\nnext").spans()] == [
         "page 1",
         "page 2",
     ]
 
 
 def test_segment_skips_empty_pages_and_deep_headings():
-    spans = text.segment("a\f\f####### no\n   ###### six")
+    spans = text.Text(content="a\f\f####### no\n   ###### six").spans()
     assert [s.label for s in spans] == ["page 1", "page 3", "six"]
     assert spans[2].page_number == 3
-    assert text.segment("    # indented") == (Span("page", 0, 14, "page 1", 1),)
+    assert text.Text(content="    # indented").spans() == (
+        Span(kind="page", start=0, end=14, label="page 1", page_number=1),
+    )
 
 
 def test_a_sample_derives_identity_and_provenance():
@@ -106,7 +118,7 @@ def test_a_sample_derives_identity_and_provenance():
     assert [s.kind for s in built.provenance] == ["page", "section"]
     assert doc("d", "é").size == 2
     assert doc("d", format="markdown").format is Format.MARKDOWN
-    given = (Span("page", 0, 1, "p", 1),)
+    given = (Span(kind="page", start=0, end=1, label="p", page_number=1),)
     assert doc("d", provenance=given).provenance == given
 
 
@@ -153,7 +165,7 @@ def test_citations_need_both_a_uri_and_a_digest():
         "ab",
         uri="u",
         digest=DIGEST,
-        provenance=(Span("section", 0, 2),),
+        provenance=(Span(kind="section", start=0, end=2),),
     )
     assert unlabelled.citations()[0].locator == "section:0-2"
 
@@ -164,27 +176,29 @@ def test_profile_bounds_characters_and_tokens():
     assert (profile.character_count, profile.token_count) == (13, 3)
     assert profile.language == "en"
     assert not profile.truncated
-    cut = built.profile(max_characters=7)
+    cut = built.profile(characters=7)
     assert (cut.character_count, cut.token_count, cut.truncated) == (7, 2, True)
-    capped = built.profile(max_tokens=2)
+    capped = built.profile(tokens=2)
     assert (capped.token_count, capped.truncated) == (2, True)
-    exact = built.profile(max_characters=13, max_tokens=3)
+    exact = built.profile(characters=13, tokens=3)
     assert not exact.truncated
     with pytest.raises(errors.InputError, match="bounds must be positive"):
-        built.profile(max_characters=0)
+        built.profile(characters=0)
     with pytest.raises(errors.InputError, match="bounds must be positive"):
-        built.profile(max_tokens=0)
+        built.profile(tokens=0)
 
 
-def test_bucketize_names_label_types():
-    assert sample.bucketize(None) == "unlabeled"
-    assert sample.bucketize(1) == "int:1"
-    assert sample.bucketize("a") == "str:a"
-    assert sample.bucketize(True) == "bool:True"
+def test_bucket_names_label_types():
+    assert curation.Curation.bucket(doc("d").label) == "unlabeled"
+    assert curation.Curation.bucket(doc("d", label=1).label) == "int:1"
+    assert curation.Curation.bucket(doc("d", label="a").label) == "str:a"
+    assert curation.Curation.bucket(doc("d", label=True).label) == "bool:True"
 
 
 def test_a_split_lists_sorted_document_ids():
-    split = sample.Split((doc("b"), doc("a"), doc("a")), (doc("c"),), ())
+    split = sample.Split(
+        train=(doc("b"), doc("a"), doc("a")), validation=(doc("c"),), test=()
+    )
     assert split.index() == {
         "train": ("a", "b"),
         "validation": ("c",),
@@ -194,8 +208,8 @@ def test_a_split_lists_sorted_document_ids():
 
 def test_a_dataset_hash_ignores_order():
     first, second = doc("a", "x"), doc("b", "y")
-    forward = dataset.Dataset((first, second))
-    assert dataset.Dataset((second, first)).digest == forward.digest
+    forward = dataset.Dataset(samples=(first, second))
+    assert dataset.Dataset(samples=(second, first)).digest == forward.digest
     expected = hashlib.sha256(
         "\n".join(
             sorted([f"a\0{first.content_hash}", f"b\0{second.content_hash}"])
@@ -206,22 +220,22 @@ def test_a_dataset_hash_ignores_order():
 
 def test_a_dataset_rejects_empty_and_foreign_samples():
     with pytest.raises(DocumentError, match="at least one sample"):
-        dataset.Dataset(())
+        dataset.Dataset(samples=())
     with pytest.raises(errors.KindError, match="only Sample"):
-        dataset.Dataset(("x",))
+        dataset.Dataset(samples=("x",))
 
 
 def test_duplicate_groups_are_sorted_and_need_two_members():
     data = dataset.Dataset(
-        (doc("c", "x"), doc("a", "x"), doc("b", "y"), doc("d", "z"))
+        samples=(doc("c", "x"), doc("a", "x"), doc("b", "y"), doc("d", "z"))
     )
     assert data.group() == (("a", "c"),)
-    assert len(data.profile(max_tokens=1)) == 4
+    assert len(data.profile(tokens=1)) == 4
 
 
 def test_split_keeps_each_document_in_one_partition():
     samples = tuple(doc(f"d{i % 5}", f"c{i}") for i in range(10))
-    data = dataset.Dataset(samples)
+    data = dataset.Dataset(samples=samples)
     split = data.split(0.2, 0.2, seed=1)
     ids = split.index()
     assert (len(ids["train"]), len(ids["validation"]), len(ids["test"])) == (
@@ -237,7 +251,7 @@ def test_split_keeps_each_document_in_one_partition():
 
 def test_curate_counts_formats_labels_layouts_and_traceability():
     data = dataset.Dataset(
-        (
+        samples=(
             doc(
                 "a",
                 "hello there",
@@ -267,14 +281,14 @@ def test_curate_counts_formats_labels_layouts_and_traceability():
         "risk.mixed-label-state"
     ]
     with pytest.raises(errors.InputError, match="curation bounds"):
-        data.curate(max_characters=0)
+        data.curate(characters=0)
     with pytest.raises(errors.InputError, match="curation bounds"):
-        data.curate(max_tokens=0)
+        data.curate(tokens=0)
 
 
 def test_curate_blocks_sensitive_content_and_conflicting_duplicates():
     data = dataset.Dataset(
-        (
+        samples=(
             doc("a", "mail me at a@b.com", label=1),
             doc("b", "mail me at a@b.com", label=2),
         )
@@ -296,12 +310,12 @@ def test_curate_blocks_sensitive_content_and_conflicting_duplicates():
 
 def test_inspect_lists_quality_findings_in_order():
     data = dataset.Dataset(
-        (
+        samples=(
             doc("a", "1234 5678", layout=layout(), uri="u"),
             doc("b", "one two three"),
         )
     )
-    findings = data.curate(max_tokens=2).quality_findings
+    findings = data.curate(tokens=2).quality_findings
     assert [f.identifier for f in findings] == [
         "quality.document-ocr-confidence-missing",
         "quality.profile-truncated",
@@ -319,7 +333,7 @@ def data_severity(name):
 
 
 def test_review_flaw_builds_an_open_finding():
-    finding = review.flaw(
+    finding = review.Review.flaw(
         "x", data.Severity.ERROR, {"a": 1}, {"b": 2}, "fix", True
     )
     assert finding.rule == "document-curation.v1"
@@ -331,32 +345,41 @@ def test_review_flaw_builds_an_open_finding():
 
 
 def test_legibility_and_traceability_stay_quiet_when_complete():
-    assert review.legibility([doc("a")], [layout(0.5)]) == []
-    assert review.legibility([doc("a")], []) == []
+    legible = dataset.Dataset(samples=(doc("a", layout=layout(0.5)),))
+    assert legible.legibility() == []
+    assert dataset.Dataset(samples=(doc("a"),)).legibility() == []
     complete = doc("a", uri="u", digest=DIGEST)
-    assert review.traceability([complete, doc("b")]) == []
+    assert dataset.Dataset(samples=(complete, doc("b"))).traceability() == []
     half = doc("c", digest=DIGEST)
-    findings = review.traceability([half])
+    findings = dataset.Dataset(samples=(half,)).traceability()
     assert findings[0].evidence == {"sample_count": 1}
 
 
 def test_layering_summarises_providers_and_confidence():
-    summary = review.layering([layout(0.3, provider="z"), layout(provider="a")])
-    assert summary == {
-        "layout_providers": ("a", "z"),
-        "layout_element_count": 2,
-        "tables": 0,
-        "ocr_confidence_min": 0.3,
-        "ocr_confidence_max": 0.3,
-    }
-    empty = review.layering([])
-    assert empty["ocr_confidence_min"] is None
-    assert empty["ocr_confidence_max"] is None
+    summary = dataset.Dataset(
+        samples=(
+            doc("a", layout=layout(0.3, provider="z")),
+            doc("b", layout=layout(provider="a")),
+        )
+    ).layering()
+    assert summary == review.Layering(
+        layout_providers=("a", "z"),
+        layout_element_count=2,
+        tables=0,
+        ocr_confidence_min=0.3,
+        ocr_confidence_max=0.3,
+    )
+    empty = dataset.Dataset(samples=(doc("a"),)).layering()
+    assert empty.ocr_confidence_min is None
+    assert empty.ocr_confidence_max is None
 
 
 def test_sensitivity_counts_matches_per_document():
     data = dataset.Dataset(
-        (doc("a", "call 555-123-4567 or 555-123-4568"), doc("b", "clean"))
+        samples=(
+            doc("a", "call 555-123-4567 or 555-123-4568"),
+            doc("b", "clean"),
+        )
     )
     counts, documents = data.sensitivity()
     assert dict(counts) == {"phone": 2}
@@ -366,9 +389,9 @@ def test_sensitivity_counts_matches_per_document():
 def test_slurp_enforces_the_size_limit(tmp_path):
     path = tmp_path / "a.txt"
     path.write_bytes(b"abcd")
-    assert reader.slurp(path, 4) == b"abcd"
+    assert reader.Reader(limit=4).slurp(path) == b"abcd"
     with pytest.raises(DocumentError) as raised:
-        reader.slurp(path, 3)
+        reader.Reader(limit=3).slurp(path)
     assert raised.value.details["actual_bytes"] == 4
     assert raised.value.details["code"] == "size_limit"
 
@@ -408,7 +431,7 @@ def test_load_reads_bytes_with_a_fingerprint_identity():
     assert built.digest == digest
     assert built.format is Format.TEXT
     assert built.label == "x"
-    assert reader.Reader().load(b"hi", document_id="k").identifier == "k"
+    assert reader.Reader().load(b"hi", identifier="k").identifier == "k"
 
 
 def test_load_reads_a_file_and_names_it(tmp_path):
@@ -449,7 +472,7 @@ def test_unicode_reports_the_malformed_range():
 
 def test_extract_joins_pdf_pages_with_form_feeds():
     pdf = reader.Reader(pdf=lambda raw: ["one", "two"])
-    built = pdf.load(b"%PDF", document_format="pdf")
+    built = pdf.load(b"%PDF", kind="pdf")
     assert built.content == "one\ftwo"
     assert [s.page_number for s in built.provenance] == [1, 2]
     with pytest.raises(DependencyError, match="optional document parser"):
@@ -482,7 +505,7 @@ def test_overlay_runs_the_layout_callback():
         calls.append((raw, identifier, kind))
         return found
 
-    built = reader.Reader(reader=capture).load(b"hi", document_id="d")
+    built = reader.Reader(reader=capture).load(b"hi", identifier="d")
     assert built.layout is found
     assert calls == [(b"hi", "d", Format.TEXT)]
     given = layout(end=1)

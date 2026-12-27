@@ -2,6 +2,7 @@
 
 import dataclasses
 import enum
+import logging
 import math
 import re
 from typing import Any
@@ -10,6 +11,8 @@ from typing import ClassVar
 from scmle.contracts import errors
 from scmle.contracts import records
 
+logger = logging.getLogger(__name__)
+
 
 class Format(enum.StrEnum):
     """Document formats understood by :class:`Reader`."""
@@ -17,6 +20,33 @@ class Format(enum.StrEnum):
     TEXT = "text"
     MARKDOWN = "markdown"
     PDF = "pdf"
+
+    SUFFIXES = enum.nonmember(
+        {
+            "text": frozenset({".txt", ".text", ""}),
+            "markdown": frozenset({".md", ".markdown"}),
+            "pdf": frozenset({".pdf"}),
+        }
+    )
+    """The path suffixes, lower-cased, that name each format."""
+
+    @classmethod
+    def of(cls, suffix: str) -> "Format | None":
+        """Returns the format a path suffix names.
+
+        Args:
+            suffix: A path suffix, such as ``.md``; matched lower-cased.
+
+        Returns:
+            The format whose suffixes hold `suffix`: markdown for ``.md``
+            and ``.markdown``, pdf for ``.pdf`` and text for ``.txt``,
+            ``.text`` or no suffix; None for any other suffix.
+        """
+        lowered = suffix.lower()
+        for member in cls:
+            if lowered in cls.SUFFIXES[member.value]:
+                return member
+        return None
 
 
 class DocumentError(errors.DataError):
@@ -101,25 +131,7 @@ SENSITIVE_PATTERNS: dict[str, re.Pattern[str]] = {
 }
 
 
-def pii(content: str) -> dict[str, int]:
-    """Counts supported sensitive-value patterns without returning values.
-
-    Args:
-        content: Text to scan for email addresses, phone numbers and social
-            security numbers.
-
-    Returns:
-        A dict from pattern name (`email`, `phone`, `ssn`) to the number of
-        matches, sorted by name. Patterns with no match are omitted.
-    """
-    return {
-        name: len(pattern.findall(content))
-        for name, pattern in sorted(SENSITIVE_PATTERNS.items())
-        if pattern.search(content) is not None
-    }
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Span:
     """A character range with simple document provenance.
 
@@ -155,7 +167,7 @@ class Span:
             raise errors.InputError("page spans require a positive page_number")
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Citation:
     """A source-backed locator for a document character span.
 
@@ -177,8 +189,8 @@ class Citation:
     locator: str
     page: int | None = None
 
-    KEYS: ClassVar[records.Migration] = records.nest(
-        {
+    KEYS: ClassVar[records.Migration] = records.Nested(
+        renames={
             "document_id": "document",
             "source_uri": "uri",
             "page_number": "page",
@@ -212,7 +224,7 @@ class Citation:
         if self.page is not None and self.page < 1:
             raise errors.InputError("page_number must be positive")
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns JSON-native citation evidence.
 
         Returns:
@@ -222,7 +234,7 @@ class Citation:
         return self.KEYS.upgrade(dataclasses.asdict(self))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Element:
     """One extracted layout, OCR, or table element with source offsets.
 
@@ -283,7 +295,7 @@ class Element:
             raise errors.InputError("table_columns must be positive")
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Layout:
     """Caller-owned extraction provenance for OCR, layout, and tables.
 
@@ -304,8 +316,8 @@ class Layout:
     confidence: float | None = None
     source_digest: str | None = None
 
-    KEYS: ClassVar[records.Migration] = records.nest(
-        {"provider_version": "version", "ocr_confidence": "confidence"},
+    KEYS: ClassVar[records.Migration] = records.Nested(
+        renames={"provider_version": "version", "ocr_confidence": "confidence"},
         groups={"digests": {"source_digest": "source"}},
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
@@ -319,14 +331,14 @@ class Layout:
                 source_digest is not a lowercase SHA-256 digest.
             TypeError: If elements is not a tuple of Element.
         """
-        for field_name, value in (
+        for name, value in (
             ("source", self.source),
             ("provider", self.provider),
             ("provider_version", self.version),
         ):
             if not value.strip():
                 raise errors.InputError(
-                    f"document layout {field_name} must not be empty"
+                    f"document layout {name} must not be empty"
                 )
         if not isinstance(self.elements, tuple):
             raise errors.KindError("document layout elements must be a tuple")
@@ -350,7 +362,7 @@ class Layout:
         """The number of extracted table elements."""
         return sum(element.kind == "table" for element in self.elements)
 
-    def to_dict(self) -> dict[str, object]:
+    def encode(self) -> dict[str, object]:
         """Returns JSON-native extraction evidence.
 
         Returns:
@@ -361,7 +373,7 @@ class Layout:
         return self.KEYS.upgrade(dataclasses.asdict(self))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Profile:
     """Bounded lexical profile for one document.
 

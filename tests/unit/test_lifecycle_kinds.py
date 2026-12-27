@@ -103,7 +103,7 @@ def test_the_text_kind_declares_text_records():
 def corpus(size=120):
     """A labelled two-class corpus whose classes differ clearly in length."""
     return scmle.data.modalities.document.Dataset(
-        tuple(
+        samples=tuple(
             scmle.data.modalities.document.Sample(
                 identifier=f"doc-{index}",
                 content=("alpha signal " if index % 2 else "beta signal ")

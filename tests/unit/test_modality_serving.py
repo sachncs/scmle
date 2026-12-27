@@ -83,7 +83,7 @@ def adapter() -> scmle.pipeline.kinds.preparers.document.Document:
         for index in range(80)
     )
     return scmle.pipeline.kinds.preparers.document.Document(
-        document.Dataset(samples)
+        document.Dataset(samples=samples)
     )
 
 

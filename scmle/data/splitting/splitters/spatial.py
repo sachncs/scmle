@@ -32,8 +32,8 @@ class Tiling(Partitioner):
 
     The side starts at the label's practical range rounded up to the 1-2-5
     series and shrinks only until there are `folds + 1` blocks, one for the
-    test set and one per fold (`blocks.design`). Test blocks are drawn with
-    the validation seed until they hold `test_fraction` of the rows; the
+    test set and one per fold (`blocks.Blocks.design`). Test blocks are drawn
+    with the validation seed until they hold `test_fraction` of the rows; the
     other blocks are dealt, largest first, to the fold holding fewest rows.
     """
 
@@ -111,9 +111,13 @@ class Tiling(Partitioner):
                 `folds + 1` distinct places exist.
         """
         points = self.points(frame)
-        label = blocks.encode(frame[self.data.target], self.task.classification)
-        gram = blocks.variogram(points, label, self.validation.seed)
-        side, places = blocks.design(points, gram, self.validation.folds + 1)
+        label = blocks.Variogram.columns(
+            frame[self.data.target], self.task.classification
+        )
+        gram = blocks.Variogram.estimate(points, label, self.validation.seed)
+        side, places = blocks.Blocks(points=points).design(
+            gram, self.validation.folds + 1
+        )
         return side, gram.reach, places
 
     def side(self, frame: pandas.DataFrame) -> float:

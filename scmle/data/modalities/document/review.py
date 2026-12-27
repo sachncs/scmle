@@ -2,127 +2,23 @@
 
 from collections import defaultdict
 from collections.abc import Mapping
-from collections.abc import Sequence
+import dataclasses
+import logging
 from typing import Any
-from typing import TypedDict
+from typing import ClassVar
 
 from scmle.contracts import data
+from scmle.data.modalities import curation
 from scmle.data.modalities.document.elements import Layout
-from scmle.data.modalities.document.elements import pii
 from scmle.data.modalities.document.elements import Profile
-from scmle.data.modalities.document.sample import bucketize
 from scmle.data.modalities.document.sample import Sample
+from scmle.data.modalities.document.text import Text
+
+logger = logging.getLogger(__name__)
 
 
-def flaw(
-    finding_id: str,
-    severity: data.Severity,
-    scope: dict[str, Any],
-    evidence: dict[str, Any],
-    remediation: str,
-    blocking: bool,
-) -> data.Finding:
-    """Creates a document-specific finding with one stable rule.
-
-    Args:
-        finding_id: Identifier of the finding.
-        severity: Severity of the finding.
-        scope: Description of what the finding affects.
-        evidence: Evidence supporting the finding.
-        remediation: Action that would resolve the finding.
-        blocking: Whether the finding blocks release until resolved.
-
-    Returns:
-        An open finding with confidence 1.0 and owner ``data-curation``.
-    """
-    return data.Finding(
-        identifier=finding_id,
-        rule="document-curation.v1",
-        severity=severity,
-        confidence=1.0,
-        scope=scope,
-        evidence=evidence,
-        remediation=remediation,
-        owner="data-curation",
-        reviewer=None,
-        disposition=data.Disposition.OPEN,
-        blocking=blocking,
-    )
-
-
-def legibility(
-    samples: Sequence[Sample], layouts: Sequence[Layout]
-) -> list[data.Finding]:
-    """Builds the finding on layouts that carry no OCR confidence.
-
-    Args:
-        samples: The samples of a dataset.
-        layouts: The layouts that samples carry.
-
-    Returns:
-        One warning when a layout has no OCR confidence; otherwise nothing.
-    """
-    findings: list[data.Finding] = []
-    missing_ocr_confidence = sum(
-        layout.confidence is None for layout in layouts
-    )
-    if missing_ocr_confidence:
-        findings.append(
-            flaw(
-                "quality.document-ocr-confidence-missing",
-                data.Severity.WARNING,
-                {
-                    "document_ids": [
-                        sample.identifier
-                        for sample in samples
-                        if sample.layout is not None
-                    ]
-                },
-                {"sample_count": missing_ocr_confidence},
-                "Record OCR confidence or an explicit reason it is "
-                "unavailable before making extraction-quality claims.",
-                blocking=False,
-            )
-        )
-    return findings
-
-
-def traceability(samples: Sequence[Sample]) -> list[data.Finding]:
-    """Builds the finding on samples with only half of a source identity.
-
-    Args:
-        samples: The samples of a dataset.
-
-    Returns:
-        One warning when a sample has a source URI without a source digest,
-        or the reverse; otherwise nothing.
-    """
-    findings: list[data.Finding] = []
-    partially_traceable = tuple(
-        sample
-        for sample in samples
-        if bool(sample.uri.strip()) != (sample.digest is not None)
-    )
-    if partially_traceable:
-        findings.append(
-            flaw(
-                "quality.document-source-traceability-incomplete",
-                data.Severity.WARNING,
-                {
-                    "document_ids": [
-                        sample.identifier for sample in partially_traceable
-                    ]
-                },
-                {"sample_count": len(partially_traceable)},
-                "Provide both the source URI and raw-source digest before "
-                "claiming citation traceability.",
-                blocking=False,
-            )
-        )
-    return findings
-
-
-class Layering(TypedDict):
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Layering:
     """The layout and OCR fields of a document `Curation`.
 
     Attributes:
@@ -140,47 +36,54 @@ class Layering(TypedDict):
     ocr_confidence_max: float | None
 
 
-def layering(layouts: Sequence[Layout]) -> Layering:
-    """Summarises the layout and OCR evidence of a dataset.
-
-    Args:
-        layouts: The layouts that samples carry.
-
-    Returns:
-        The `Curation` fields ``layout_providers``,
-        ``layout_element_count``, ``tables``,
-        ``ocr_confidence_min`` and ``ocr_confidence_max``.
-    """
-    ocr_confidences = [
-        layout.confidence for layout in layouts if layout.confidence is not None
-    ]
-    return {
-        "layout_providers": tuple(
-            sorted({layout.provider for layout in layouts})
-        ),
-        "layout_element_count": sum(len(layout.elements) for layout in layouts),
-        "tables": sum(layout.tables for layout in layouts),
-        "ocr_confidence_min": (
-            min(ocr_confidences) if ocr_confidences else None
-        ),
-        "ocr_confidence_max": (
-            max(ocr_confidences) if ocr_confidences else None
-        ),
-    }
-
-
-class Review:
-    """Sensitive-content, quality and risk review of a document dataset.
+class Corpus:
+    """Layout, OCR and sensitive-content evidence of a document corpus.
 
     Attributes:
         samples: The samples, in caller order.
-        content_hash: Order-independent content hash of the dataset.
     """
 
     __slots__ = ()
 
     samples: tuple[Sample, ...]
-    digest: str
+
+    def layouts(self) -> list[Layout]:
+        """Returns the layouts the samples carry.
+
+        Returns:
+            The layout of each sample that has one, in sample order.
+        """
+        return [
+            sample.layout
+            for sample in self.samples
+            if sample.layout is not None
+        ]
+
+    def layering(self) -> Layering:
+        """Summarises the layout and OCR evidence of the samples.
+
+        Returns:
+            The `Curation` fields ``layout_providers``,
+            ``layout_element_count``, ``tables``, ``ocr_confidence_min`` and
+            ``ocr_confidence_max``.
+        """
+        layouts = self.layouts()
+        confidences = [
+            layout.confidence
+            for layout in layouts
+            if layout.confidence is not None
+        ]
+        return Layering(
+            layout_providers=tuple(
+                sorted({layout.provider for layout in layouts})
+            ),
+            layout_element_count=sum(
+                len(layout.elements) for layout in layouts
+            ),
+            tables=sum(layout.tables for layout in layouts),
+            ocr_confidence_min=min(confidences) if confidences else None,
+            ocr_confidence_max=max(confidences) if confidences else None,
+        )
 
     def sensitivity(self) -> tuple[dict[str, int], list[str]]:
         """Counts sensitive-value matches across the corpus.
@@ -189,32 +92,139 @@ class Review:
             The match count of each sensitive-value name, and the ids of the
             documents that have any match, in sample order.
         """
-        sensitive_counts: defaultdict[str, int] = defaultdict(int)
-        sensitive_document_ids: list[str] = []
+        counts: defaultdict[str, int] = defaultdict(int)
+        identifiers: list[str] = []
         for sample in self.samples:
-            matches = pii(sample.content)
+            matches = Text(content=sample.content).pii()
             if matches:
-                sensitive_document_ids.append(sample.identifier)
+                identifiers.append(sample.identifier)
                 for name, count in matches.items():
-                    sensitive_counts[name] += count
-        return sensitive_counts, sensitive_document_ids
+                    counts[name] += count
+        return counts, identifiers
+
+
+class Review(Corpus):
+    """Sensitive-content, quality and risk review of a document dataset.
+
+    Attributes:
+        samples: The samples, in caller order.
+        digest: Order-independent content hash of the dataset.
+        RULE: Rule version every document finding carries.
+    """
+
+    __slots__ = ()
+
+    RULE: ClassVar[str] = "document-curation.v1"
+
+    samples: tuple[Sample, ...]
+    digest: str
+
+    @classmethod
+    def flaw(
+        cls,
+        identifier: str,
+        severity: data.Severity,
+        scope: dict[str, Any],
+        evidence: dict[str, Any],
+        remediation: str,
+        blocking: bool,
+    ) -> data.Finding:
+        """Creates a document-specific finding under the review's rule.
+
+        Args:
+            identifier: Identifier of the finding.
+            severity: Severity of the finding.
+            scope: Description of what the finding affects.
+            evidence: Evidence supporting the finding.
+            remediation: Action that would resolve the finding.
+            blocking: Whether the finding blocks release until resolved.
+
+        Returns:
+            An open finding with rule `RULE`, confidence 1.0 and owner
+            ``data-curation``.
+        """
+        return data.Finding(
+            identifier=identifier,
+            rule=cls.RULE,
+            severity=severity,
+            confidence=1.0,
+            scope=scope,
+            evidence=evidence,
+            remediation=remediation,
+            owner="data-curation",
+            reviewer=None,
+            disposition=data.Disposition.OPEN,
+            blocking=blocking,
+        )
+
+    def legibility(self) -> list[data.Finding]:
+        """Builds the finding on layouts that carry no OCR confidence.
+
+        Returns:
+            One warning when a layout has no OCR confidence; otherwise
+            nothing.
+        """
+        missing = sum(layout.confidence is None for layout in self.layouts())
+        if not missing:
+            return []
+        return [
+            self.flaw(
+                "quality.document-ocr-confidence-missing",
+                data.Severity.WARNING,
+                {
+                    "document_ids": [
+                        sample.identifier
+                        for sample in self.samples
+                        if sample.layout is not None
+                    ]
+                },
+                {"sample_count": missing},
+                "Record OCR confidence or an explicit reason it is "
+                "unavailable before making extraction-quality claims.",
+                blocking=False,
+            )
+        ]
+
+    def traceability(self) -> list[data.Finding]:
+        """Builds the finding on samples with only half of a source identity.
+
+        Returns:
+            One warning when a sample has a source URI without a source
+            digest, or the reverse; otherwise nothing.
+        """
+        partial = tuple(
+            sample
+            for sample in self.samples
+            if bool(sample.uri.strip()) != (sample.digest is not None)
+        )
+        if not partial:
+            return []
+        return [
+            self.flaw(
+                "quality.document-source-traceability-incomplete",
+                data.Severity.WARNING,
+                {"document_ids": [sample.identifier for sample in partial]},
+                {"sample_count": len(partial)},
+                "Provide both the source URI and raw-source digest before "
+                "claiming citation traceability.",
+                blocking=False,
+            )
+        ]
 
     def inspect(
         self,
         profiles: tuple[Profile, ...],
-        duplicate_groups: tuple[tuple[str, ...], ...],
-        layouts: list[Layout],
-        max_characters: int,
-        max_tokens: int,
+        duplicates: tuple[tuple[str, ...], ...],
+        characters: int,
+        tokens: int,
     ) -> list[data.Finding]:
         """Builds the data-quality findings of the corpus.
 
         Args:
             profiles: One profile per sample.
-            duplicate_groups: Groups of document ids with identical content.
-            layouts: The layouts that samples carry.
-            max_characters: Maximum characters inspected per sample.
-            max_tokens: Maximum tokens retained per sample.
+            duplicates: Groups of document ids with identical content.
+            characters: Maximum characters inspected per sample.
+            tokens: Maximum tokens retained per sample.
 
         Returns:
             The findings for missing OCR confidence, duplicate content,
@@ -222,66 +232,64 @@ class Review:
             traceability, in that order.
         """
         findings: list[data.Finding] = []
-        findings.extend(legibility(self.samples, layouts))
+        findings.extend(self.legibility())
 
-        if duplicate_groups:
+        if duplicates:
             findings.append(
-                flaw(
+                self.flaw(
                     "quality.duplicate-document-content",
                     data.Severity.WARNING,
-                    {"groups": [list(group) for group in duplicate_groups]},
-                    {"group_count": len(duplicate_groups)},
+                    {"groups": [list(group) for group in duplicates]},
+                    {"group_count": len(duplicates)},
                     "Confirm duplicates are intentional or deduplicate "
                     "before training.",
                     blocking=False,
                 )
             )
 
-        truncated_ids = tuple(
+        truncated = [
             profile.document_id for profile in profiles if profile.truncated
-        )
-        if truncated_ids:
+        ]
+        if truncated:
             findings.append(
-                flaw(
+                self.flaw(
                     "quality.profile-truncated",
                     data.Severity.INFO,
-                    {"document_ids": list(truncated_ids)},
-                    {
-                        "max_characters": max_characters,
-                        "max_tokens": max_tokens,
-                    },
+                    {"document_ids": truncated},
+                    {"max_characters": characters, "max_tokens": tokens},
                     "Increase profiling bounds or run a full-content audit "
                     "before release.",
                     blocking=False,
                 )
             )
 
-        unknown_ids = tuple(
+        unknown = [
             profile.document_id
             for profile in profiles
             if profile.language == "unknown"
-        )
-        if unknown_ids:
+        ]
+        if unknown:
             findings.append(
-                flaw(
+                self.flaw(
                     "quality.unknown-language",
                     data.Severity.WARNING,
-                    {"document_ids": list(unknown_ids)},
-                    {"count": len(unknown_ids)},
+                    {"document_ids": unknown},
+                    {"count": len(unknown)},
                     "Confirm language coverage and configure an appropriate "
                     "tokenizer.",
                     blocking=False,
                 )
             )
 
-        findings.extend(traceability(self.samples))
+        findings.extend(self.traceability())
+        logger.debug("found %d document quality findings", len(findings))
         return findings
 
     def assess(
         self,
-        label_counts: Mapping[str, int],
-        sensitive_counts: Mapping[str, int],
-        sensitive_document_ids: list[str],
+        labels: Mapping[str, int],
+        sensitive: Mapping[str, int],
+        identifiers: list[str],
     ) -> list[data.Finding]:
         """Builds the risk findings of the corpus.
 
@@ -290,9 +298,9 @@ class Review:
         (MM-16).
 
         Args:
-            label_counts: Samples per label bucket.
-            sensitive_counts: Match count of each sensitive-value name.
-            sensitive_document_ids: Ids of the documents with a match.
+            labels: Samples per label bucket.
+            sensitive: Match count of each sensitive-value name.
+            identifiers: Ids of the documents with a match.
 
         Returns:
             The findings for sensitive content, conflicting labels among
@@ -303,13 +311,13 @@ class Review:
         copies: dict[str, list[Sample]] = {}
         for sample in self.samples:
             copies.setdefault(sample.content_hash, []).append(sample)
-        if sensitive_counts:
+        if sensitive:
             findings.append(
-                flaw(
+                self.flaw(
                     "risk.document-sensitive-content",
                     data.Severity.ERROR,
-                    {"document_ids": sorted(sensitive_document_ids)},
-                    {"match_counts": dict(sorted(sensitive_counts.items()))},
+                    {"document_ids": sorted(identifiers)},
+                    {"match_counts": dict(sorted(sensitive.items()))},
                     "Redact or explicitly govern detected sensitive content "
                     "before training or promotion.",
                     blocking=True,
@@ -318,34 +326,31 @@ class Review:
         conflicts = sorted(
             (
                 tuple(sorted(sample.identifier for sample in members)),
-                {bucketize(sample.label) for sample in members},
+                {curation.Curation.bucket(sample.label) for sample in members},
             )
             for members in copies.values()
             if len(members) > 1
         )
-        for group, labels in conflicts:
-            if len(labels) > 1:
+        for group, buckets in conflicts:
+            if len(buckets) > 1:
                 findings.append(
-                    flaw(
+                    self.flaw(
                         "risk.conflicting-duplicate-labels",
                         data.Severity.ERROR,
                         {"document_ids": list(group)},
-                        {"labels": sorted(labels)},
+                        {"labels": sorted(buckets)},
                         "Resolve the label conflict or explicitly exclude "
                         "the affected content.",
                         blocking=True,
                     )
                 )
-        mixed_label_state = (
-            "unlabeled" in label_counts and len(label_counts) > 1
-        )
-        if mixed_label_state:
+        if "unlabeled" in labels and len(labels) > 1:
             findings.append(
-                flaw(
+                self.flaw(
                     "risk.mixed-label-state",
                     data.Severity.WARNING,
                     {"dataset": self.digest},
-                    {"label_counts": dict(label_counts)},
+                    {"label_counts": dict(labels)},
                     "Declare whether unlabeled samples are valid for the "
                     "intended task.",
                     blocking=False,

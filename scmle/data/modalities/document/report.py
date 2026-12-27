@@ -1,6 +1,7 @@
 """The curation report of a document dataset."""
 
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
@@ -8,8 +9,10 @@ from scmle.contracts import data
 from scmle.contracts import records
 from scmle.data.modalities.document.elements import Profile
 
-CURATION = records.nest(
-    {
+logger = logging.getLogger(__name__)
+
+CURATION = records.Nested(
+    renames={
         "sample_count": "samples",
         "document_count": "documents",
         "duplicate_groups": "duplicates",
@@ -41,7 +44,7 @@ CURATION = records.nest(
 """Version 2 of the document curation report: single-word keys."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Curation:
     """Reviewable data-understanding evidence for a document dataset.
 
@@ -120,7 +123,7 @@ class Curation:
         A disposition is safe when it is resolved, waived or a false
         positive. Quality findings come before risk findings.
         """
-        safe_dispositions = {
+        safe = {
             data.Disposition.RESOLVED,
             data.Disposition.WAIVED,
             data.Disposition.FALSE_POSITIVE,
@@ -128,7 +131,7 @@ class Curation:
         return tuple(
             finding
             for finding in (*self.quality_findings, *self.risk_findings)
-            if finding.blocking and finding.disposition not in safe_dispositions
+            if finding.blocking and finding.disposition not in safe
         )
 
     @property
@@ -136,7 +139,7 @@ class Curation:
         """Whether no unresolved blocking finding remains."""
         return not self.blockers
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native evidence for a dataset card or run artifact.
 
         Returns:
@@ -157,10 +160,10 @@ class Curation:
             "format_counts": dict(self.format_counts),
             "label_counts": dict(self.label_counts),
             "quality_findings": [
-                finding.to_dict() for finding in self.quality_findings
+                finding.encode() for finding in self.quality_findings
             ],
             "risk_findings": [
-                finding.to_dict() for finding in self.risk_findings
+                finding.encode() for finding in self.risk_findings
             ],
             "max_characters": self.characters,
             "max_tokens": self.tokens,
@@ -180,5 +183,7 @@ class Curation:
         }
         return {
             records.KEY: records.ORIGIN + len(self.migrations),
-            **records.upgrade(self.migrations, layout, records.ORIGIN),
+            **records.History(steps=self.migrations).upgrade(
+                layout, records.ORIGIN
+            ),
         }

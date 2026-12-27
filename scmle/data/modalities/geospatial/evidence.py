@@ -4,6 +4,7 @@ from collections.abc import Mapping
 import dataclasses
 from datetime import datetime
 from datetime import UTC
+import logging
 import math
 from typing import Any
 from typing import ClassVar
@@ -14,10 +15,11 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.data.modalities.geospatial.geometry import MIN_OBSERVATIONS
 from scmle.data.modalities.geospatial.geometry import Placemark
-from scmle.data.modalities.geospatial.geometry import verify
+
+logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Match:
     """One deterministic pair emitted by a bounded spatial join.
 
@@ -45,7 +47,7 @@ class Match:
         if not self.right.strip():
             raise errors.InputError("right_feature_id must not be empty")
 
-    def to_dict(self) -> dict[str, str]:
+    def encode(self) -> dict[str, str]:
         """Returns JSON-native join-match evidence.
 
         Returns:
@@ -55,7 +57,7 @@ class Match:
         return self.KEYS.upgrade(dataclasses.asdict(self))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Join:
     """Bounded, same-CRS evidence from a caller-owned spatial predicate.
 
@@ -90,8 +92,8 @@ class Join:
     match_limit: int
     matches: tuple[Match, ...]
 
-    KEYS: ClassVar[records.Migration] = records.nest(
-        {
+    KEYS: ClassVar[records.Migration] = records.Nested(
+        renames={
             "predicate_name": "predicate",
             "comparison_count": "comparisons",
             "match_count": "matched",
@@ -126,11 +128,11 @@ class Join:
                 range or inconsistent with each other, ``matched`` differs
                 from the number of matches, or matches are duplicated.
         """
-        for field_name, value in (
+        for name, value in (
             ("left_dataset_hash", self.left_dataset_hash),
             ("right_dataset_hash", self.right_dataset_hash),
         ):
-            verify(field_name, value)
+            Placemark.verify(name, value)
         if not self.crs.strip():
             raise errors.InputError("crs must not be empty")
         if not self.predicate.strip():
@@ -177,7 +179,7 @@ class Join:
                 "match_count must match the recorded matches"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native join evidence without raw geometry.
 
         Returns:
@@ -198,12 +200,12 @@ class Join:
                 "unmatched_right_count": self.unmatched_right_count,
                 "comparison_limit": self.limit,
                 "match_limit": self.match_limit,
-                "matches": [match.to_dict() for match in self.matches],
+                "matches": [match.encode() for match in self.matches],
             }
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Provenance:
     """Evidence binding a caller-owned coordinate transformation.
 
@@ -224,8 +226,11 @@ class Provenance:
     transformer: str
     features: int
 
-    KEYS: ClassVar[records.Migration] = records.nest(
-        {"transformer_name": "transformer", "feature_count": "features"},
+    KEYS: ClassVar[records.Migration] = records.Nested(
+        renames={
+            "transformer_name": "transformer",
+            "feature_count": "features",
+        },
         groups={
             "digests": {
                 "source_dataset_hash": "source",
@@ -244,24 +249,24 @@ class Provenance:
                 digest, a CRS or the transformer name is empty, the two CRS
                 values are equal, or ``features`` is not positive.
         """
-        for field_name, value in (
+        for name, value in (
             ("source_dataset_hash", self.source_dataset_hash),
             ("target_dataset_hash", self.target_dataset_hash),
         ):
-            verify(field_name, value)
-        for field_name, value in (
+            Placemark.verify(name, value)
+        for name, value in (
             ("source_crs", self.source_crs),
             ("target_crs", self.target_crs),
             ("transformer_name", self.transformer),
         ):
             if not value.strip():
-                raise errors.InputError(f"{field_name} must not be empty")
+                raise errors.InputError(f"{name} must not be empty")
         if self.source_crs == self.target_crs:
             raise errors.InputError("source_crs and target_crs must differ")
         if self.features < 1:
             raise errors.InputError("feature_count must be positive")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native reprojection evidence.
 
         Returns:
@@ -270,7 +275,7 @@ class Provenance:
         return self.KEYS.upgrade(dataclasses.asdict(self))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Leakage:
     """Potential envelope leakage across CRS-unit spatial blocks.
 
@@ -327,14 +332,14 @@ class Leakage:
             raise errors.InputError(
                 "feature block counts must match feature count"
             )
-        feature_ids = tuple(item[0] for item in self.blocks)
-        if len(set(feature_ids)) != len(feature_ids):
+        identifiers = tuple(item[0] for item in self.blocks)
+        if len(set(identifiers)) != len(identifiers):
             raise errors.InputError("feature block counts must have unique IDs")
         if any(item[1] < 1 for item in self.blocks):
             raise errors.InputError("feature block counts must be positive")
         crossing = set(self.crossing)
         truncated = set(self.truncated)
-        if not crossing.issubset(feature_ids):
+        if not crossing.issubset(identifiers):
             raise errors.InputError(
                 "crossing feature IDs must belong to the report"
             )
@@ -348,7 +353,7 @@ class Leakage:
         """The leakage status, ``"potential_leakage"`` or ``"clear"``."""
         return "potential_leakage" if self.crossing else "clear"
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native boundary-leakage evidence.
 
         Returns:
@@ -361,8 +366,8 @@ class Leakage:
                 "block_size": self.block,
                 "feature_count": self.features,
                 "feature_block_counts": [
-                    {"feature_id": feature_id, "block_count": block_count}
-                    for feature_id, block_count in self.blocks
+                    {"feature_id": identifier, "block_count": count}
+                    for identifier, count in self.blocks
                 ],
                 "crossing_feature_ids": list(self.crossing),
                 "truncated_feature_ids": list(self.truncated),
@@ -371,7 +376,7 @@ class Leakage:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Profile:
     """Bounded data-understanding summary for a vector dataset.
 
@@ -389,13 +394,13 @@ class Profile:
     bounds: tuple[float, float, float, float]
     content_hash: str
 
-    KEYS: ClassVar[records.Migration] = records.nest(
-        {"feature_count": "features", "geometry_types": "geometries"},
+    KEYS: ClassVar[records.Migration] = records.Nested(
+        renames={"feature_count": "features", "geometry_types": "geometries"},
         groups={"digests": {"content_hash": "content"}},
     )
     """Version-1 keys to the written ones; `downgrade` restores version 1."""
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible geospatial profile data.
 
         Returns:
@@ -404,7 +409,7 @@ class Profile:
         return self.KEYS.upgrade(dataclasses.asdict(self))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Partition:
     """Spatial-block split that keeps nearby feature blocks together.
 
@@ -432,7 +437,7 @@ class Partition:
         return {name: tuple(values) for name, values in self.blocks.items()}
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Chronology:
     """Time-ordered geospatial features separated at a UTC cutoff.
 
@@ -474,7 +479,7 @@ class Chronology:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Autocorrelation:
     """Bounded global Moran's I evidence for a numeric spatial variable.
 
@@ -531,7 +536,7 @@ class Autocorrelation:
         if self.p_value is not None and not 0.0 <= self.p_value <= 1.0:
             raise errors.InputError("p_value must be in [0, 1]")
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-native autocorrelation evidence.
 
         Returns:
@@ -540,7 +545,7 @@ class Autocorrelation:
         return self.KEYS.upgrade(dataclasses.asdict(self))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Features:
     """Numeric geometry features tied to an explicit CRS.
 

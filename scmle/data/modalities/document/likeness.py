@@ -12,6 +12,7 @@ together.
 """
 
 import dataclasses
+import logging
 import re
 import zlib
 
@@ -19,6 +20,8 @@ import numpy
 import pandas
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 SHINGLE = 5
 """Words per shingle, the w of Broder's w-shingling (his choice for web
@@ -105,65 +108,29 @@ class Forest:
         """
         return [self.find(index) for index in range(len(self.parents))]
 
+    @classmethod
+    def merge(cls, *columns: pandas.Series) -> numpy.ndarray:
+        """Joins rows that share a value in any of the columns.
 
-def merge(*columns: pandas.Series) -> numpy.ndarray:
-    """Joins rows that share a value in any of the columns.
+        Args:
+            columns: Aligned columns; a missing value joins nothing.
 
-    Args:
-        columns: Aligned columns; a missing value joins nothing.
-
-    Returns:
-        For each row, the position of the first row of its component, as
-        text, so rows tied through any chain of shared values share a key.
-    """
-    forest = Forest(len(columns[0]))
-    for column in columns:
-        first: dict[object, int] = {}
-        for position, value in enumerate(column.tolist()):
-            if pandas.isna(value):
-                continue
-            forest.join(first.setdefault(value, position), position)
-    return numpy.asarray([str(root) for root in forest.roots()])
-
-
-def shingle(text: str) -> frozenset[int]:
-    """Hashes the word shingles of a text.
-
-    Words are the lower-cased runs of word characters. A text with fewer
-    than `SHINGLE` words is one shingle of all its words.
-
-    Args:
-        text: The document text.
-
-    Returns:
-        The CRC-32 of each distinct shingle, reduced modulo `PRIME`; empty
-        when the text has no word.
-    """
-    words = re.findall(r"\w+", text.lower())
-    if not words:
-        return frozenset()
-    width = min(SHINGLE, len(words))
-    return frozenset(
-        zlib.crc32(" ".join(words[start : start + width]).encode()) % PRIME
-        for start in range(len(words) - width + 1)
-    )
+        Returns:
+            For each row, the position of the first row of its component, as
+            text, so rows tied through any chain of shared values share a
+            key.
+        """
+        forest = cls(len(columns[0]))
+        for column in columns:
+            first: dict[object, int] = {}
+            for position, value in enumerate(column.tolist()):
+                if pandas.isna(value):
+                    continue
+                forest.join(first.setdefault(value, position), position)
+        return numpy.asarray([str(root) for root in forest.roots()])
 
 
-def resemblance(first: frozenset[int], second: frozenset[int]) -> float:
-    """The Jaccard resemblance of two shingle sets.
-
-    Args:
-        first: One shingle set.
-        second: The other.
-
-    Returns:
-        the shared shingles over the shingles of either; 1.0 for two empty sets.
-    """
-    union = len(first | second)
-    return len(first & second) / union if union else 1.0
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Resemblance:
     """Clusters documents whose shingle sets resemble each other.
 
@@ -172,11 +139,13 @@ class Resemblance:
             (0, 1].
         bands: Bands of the MinHash signature.
         rows: Signature rows per band.
+        width: Words per shingle.
     """
 
     threshold: float = THRESHOLD
     bands: int = BANDS
     rows: int = ROWS
+    width: int = SHINGLE
 
     def __post_init__(self) -> None:
         """Checks the bounds.
@@ -189,6 +158,45 @@ class Resemblance:
             raise errors.InputError("threshold must be in (0, 1]")
         if self.bands < 1 or self.rows < 1:
             raise errors.InputError("bands and rows must be at least one")
+        if self.width < 1:
+            raise errors.InputError("width must be at least one")
+
+    def shingle(self, text: str) -> frozenset[int]:
+        """Hashes the word shingles of a text.
+
+        Words are the lower-cased runs of word characters. A text with fewer
+        than `width` words is one shingle of all its words.
+
+        Args:
+            text: The document text.
+
+        Returns:
+            The CRC-32 of each distinct shingle, reduced modulo `PRIME`;
+            empty when the text has no word.
+        """
+        words = re.findall(r"\w+", text.lower())
+        if not words:
+            return frozenset()
+        width = min(self.width, len(words))
+        return frozenset(
+            zlib.crc32(" ".join(words[start : start + width]).encode()) % PRIME
+            for start in range(len(words) - width + 1)
+        )
+
+    @staticmethod
+    def jaccard(first: frozenset[int], second: frozenset[int]) -> float:
+        """The Jaccard resemblance of two shingle sets.
+
+        Args:
+            first: One shingle set.
+            second: The other.
+
+        Returns:
+            The shared shingles over the shingles of either; 1.0 for two
+            empty sets.
+        """
+        union = len(first | second)
+        return len(first & second) / union if union else 1.0
 
     def permutations(self) -> tuple[numpy.ndarray, numpy.ndarray]:
         """The coefficients of the signature's hash permutations.
@@ -244,15 +252,21 @@ class Resemblance:
         forest = Forest(len(texts))
         sets: dict[frozenset[int], int] = {}
         for index, text in enumerate(texts):
-            forest.join(sets.setdefault(shingle(text), index), index)
+            forest.join(sets.setdefault(self.shingle(text), index), index)
         distinct = list(sets.items())
         permutations = self.permutations()
         signatures = [self.sign(entry[0], permutations) for entry in distinct]
         for first, second in self.candidates(signatures):
-            score = resemblance(distinct[first][0], distinct[second][0])
+            score = self.jaccard(distinct[first][0], distinct[second][0])
             if score >= self.threshold:
                 forest.join(distinct[first][1], distinct[second][1])
-        return forest.roots()
+        roots = forest.roots()
+        logger.debug(
+            "clustered %d texts into %d near-duplicate clusters",
+            len(texts),
+            len(set(roots)),
+        )
+        return roots
 
     def candidates(
         self, signatures: list[numpy.ndarray]

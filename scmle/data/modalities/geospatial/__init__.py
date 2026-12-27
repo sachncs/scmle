@@ -1,5 +1,7 @@
 """Dependency-light vector and raster geospatial data contracts."""
 
+import logging
+
 from scmle.data.modalities.geospatial.dataset import Dataset
 from scmle.data.modalities.geospatial.dataset import Reprojection
 from scmle.data.modalities.geospatial.evidence import Autocorrelation
@@ -11,28 +13,23 @@ from scmle.data.modalities.geospatial.evidence import Match
 from scmle.data.modalities.geospatial.evidence import Partition
 from scmle.data.modalities.geospatial.evidence import Profile
 from scmle.data.modalities.geospatial.evidence import Provenance
-from scmle.data.modalities.geospatial.geometry import autocorrelate
-from scmle.data.modalities.geospatial.geometry import CoordinateTransformer
-from scmle.data.modalities.geospatial.geometry import flatten
 from scmle.data.modalities.geospatial.geometry import GEOMETRY_TYPES
 from scmle.data.modalities.geospatial.geometry import GeometryError
-from scmle.data.modalities.geospatial.geometry import identify
 from scmle.data.modalities.geospatial.geometry import MIN_COORDINATE_VALUES
 from scmle.data.modalities.geospatial.geometry import MIN_OBSERVATIONS
 from scmle.data.modalities.geospatial.geometry import Placemark
+from scmle.data.modalities.geospatial.geometry import Predicate
 from scmle.data.modalities.geospatial.geometry import SHA256_HEX_LENGTH
-from scmle.data.modalities.geospatial.geometry import SpatialJoinPredicate
-from scmle.data.modalities.geospatial.geometry import substitute
 from scmle.data.modalities.geospatial.geometry import TemporalError
-from scmle.data.modalities.geospatial.geometry import timestamp
-from scmle.data.modalities.geospatial.geometry import unpack
-from scmle.data.modalities.geospatial.geometry import verify
-from scmle.data.modalities.geospatial.linkage import probe
+from scmle.data.modalities.geospatial.geometry import Transformer
+from scmle.data.modalities.geospatial.linkage import Matcher
+from scmle.data.modalities.geospatial.linkage import Projection
 from scmle.data.modalities.geospatial.raster import AFFINE_TRANSFORM_LENGTH
-from scmle.data.modalities.geospatial.raster import RasterDecoder
+from scmle.data.modalities.geospatial.raster import Decoder
 from scmle.data.modalities.geospatial.raster import Tile
 from scmle.data.modalities.geospatial.topology import MAX_PERMUTATIONS
-from scmle.data.modalities.geospatial.topology import permute
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "AFFINE_TRANSFORM_LENGTH",
@@ -43,29 +40,22 @@ __all__ = [
     "SHA256_HEX_LENGTH",
     "Autocorrelation",
     "Chronology",
-    "CoordinateTransformer",
     "Dataset",
+    "Decoder",
     "Features",
     "GeometryError",
     "Join",
     "Leakage",
     "Match",
+    "Matcher",
     "Partition",
     "Placemark",
+    "Predicate",
     "Profile",
+    "Projection",
     "Provenance",
-    "RasterDecoder",
     "Reprojection",
-    "SpatialJoinPredicate",
     "TemporalError",
     "Tile",
-    "autocorrelate",
-    "flatten",
-    "identify",
-    "permute",
-    "probe",
-    "substitute",
-    "timestamp",
-    "unpack",
-    "verify",
+    "Transformer",
 ]

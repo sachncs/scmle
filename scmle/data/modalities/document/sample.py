@@ -2,6 +2,7 @@
 
 import dataclasses
 import hashlib
+import logging
 import re
 from typing import Any
 
@@ -12,11 +13,12 @@ from scmle.data.modalities.document.elements import Format
 from scmle.data.modalities.document.elements import Layout
 from scmle.data.modalities.document.elements import Profile
 from scmle.data.modalities.document.elements import Span
-from scmle.data.modalities.document.text import detect
-from scmle.data.modalities.document.text import segment
+from scmle.data.modalities.document.text import Text
+
+logger = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Sample:
     """Immutable decoded document content and its identity.
 
@@ -86,13 +88,13 @@ class Sample:
                 "invalid_source_digest",
                 {"document_id": self.identifier},
             )
-        declared_format: Any = self.format  # a plain string is accepted
-        if not isinstance(declared_format, Format):
-            object.__setattr__(self, "format", Format(declared_format))
-        normalized_provenance = tuple(self.provenance)
-        if not normalized_provenance:
-            normalized_provenance = segment(self.content)
-        object.__setattr__(self, "provenance", normalized_provenance)
+        declared: Any = self.format  # a plain string is accepted
+        if not isinstance(declared, Format):
+            object.__setattr__(self, "format", Format(declared))
+        provenance = (
+            tuple(self.provenance) or Text(content=self.content).spans()
+        )
+        object.__setattr__(self, "provenance", provenance)
         if self.layout is not None and any(
             element.end > len(self.content) for element in self.layout.elements
         ):
@@ -112,13 +114,13 @@ class Sample:
                 "layout_source_mismatch",
                 {"document_id": self.identifier},
             )
-        content_bytes = self.content.encode("utf-8")
+        encoded = self.content.encode("utf-8")
         object.__setattr__(
             self,
             "content_hash",
-            hashlib.sha256(content_bytes).hexdigest(),
+            hashlib.sha256(encoded).hexdigest(),
         )
-        object.__setattr__(self, "size", len(content_bytes))
+        object.__setattr__(self, "size", len(encoded))
 
     def citations(self) -> tuple[Citation, ...]:
         """Returns source-backed citations for the document provenance spans.
@@ -150,40 +152,38 @@ class Sample:
 
     def profile(
         self,
-        max_characters: int = 100_000,
-        max_tokens: int = 20_000,
+        characters: int = 100_000,
+        tokens: int = 20_000,
     ) -> Profile:
         """Builds a bounded lexical profile without external dependencies.
 
         Args:
-            max_characters: Maximum characters inspected.
-            max_tokens: Maximum tokens retained in the profile.
+            characters: Maximum characters inspected.
+            tokens: Maximum tokens retained in the profile.
 
         Returns:
             A deterministic bounded profile. Tokens are word characters
-            runs; the language comes from `detect` over the
+            runs; the language comes from `Text.language` over the
             inspected characters.
 
         Raises:
-            ValueError: If either bound is not positive.
+            InputError: If either bound is not positive.
         """
-        if max_characters < 1 or max_tokens < 1:
+        if characters < 1 or tokens < 1:
             raise errors.InputError("profiling bounds must be positive")
-        sample = self.content[:max_characters]
-        tokens = re.findall(r"\b\w+\b", sample, flags=re.UNICODE)
-        truncated = (
-            len(self.content) > max_characters or len(tokens) > max_tokens
-        )
+        inspected = self.content[:characters]
+        words = re.findall(r"\b\w+\b", inspected, flags=re.UNICODE)
+        truncated = len(self.content) > characters or len(words) > tokens
         return Profile(
             document_id=self.identifier,
-            character_count=len(sample),
-            token_count=min(len(tokens), max_tokens),
-            language=detect(sample),
+            character_count=len(inspected),
+            token_count=min(len(words), tokens),
+            language=Text(content=inspected).language(),
             truncated=truncated,
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Split:
     """Leakage-aware document-level split.
 
@@ -213,17 +213,3 @@ class Split:
             ),
             "test": tuple(sorted({sample.identifier for sample in self.test})),
         }
-
-
-def bucketize(label: str | float | bool | None) -> str:
-    """Returns a stable human-readable label bucket.
-
-    Args:
-        label: A sample label, possibly None.
-
-    Returns:
-        ``unlabeled`` for None, otherwise ``<type name>:<label>``.
-    """
-    if label is None:
-        return "unlabeled"
-    return f"{type(label).__name__}:{label}"
