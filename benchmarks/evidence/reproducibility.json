@@ -1,6 +1,6 @@
 {
   "claim": "C6",
-  "code": "ff28dfc831b58d58b20eb64c8e78af062d81e4378c86d0abfa4742603795d74f",
+  "code": "ec98f72af92dbf28b39dfcb2c04ee64188bb8ec17f2d97bd3b9774bb512e671a",
   "not_measured": [
     "platforms other than those recorded here",
     "a clean-runner rebuild from the lock file",
@@ -8,13 +8,13 @@
     "runs whose wall-clock time budget cuts the search short"
   ],
   "platforms": {
-    "macOS-26.7.4-arm64-arm-64bit-Mach-O": {
+    "macOS-26.7.6-arm64-arm-64bit-Mach-O": {
       "budget": 3600,
       "machine": {
         "hashseed": null,
         "machine": "arm64",
-        "platform": "macOS-26.7.4-arm64-arm-64bit-Mach-O",
-        "python": "3.14.7",
+        "platform": "macOS-26.7.6-arm64-arm-64bit-Mach-O",
+        "python": "3.14.8",
         "versions": {
           "joblib": "1.6.0",
           "numpy": "2.5.4",
@@ -27,7 +27,7 @@
         }
       },
       "rows": 600,
-      "seconds": 70.7,
+      "seconds": 110.6,
       "seed": 7,
       "tasks": {
         "binary": {
@@ -39,12 +39,12 @@
           "hashes": {
             "conformal.json": "0acdda4b2b8c5dbe0edd17b67714f67870510c27b6aa4b098e905a1ef2cbf5b4",
             "coverage_report.json": "e2282ae6f28ad23f8ff48bc314bb0475a6c0a9b34c454600dce0de57184d71db",
-            "model_manifest.json": "b7e71bf67dbcc6cd9c5bfd5236fe16625f4d53e73a9ee000e0e9a9a241e257e6",
-            "novelty.joblib": "91623366d14f91c4bcacac908e9fccf48707c36215ac82be9d7bed418c525ad3",
-            "pipeline.joblib": "99d2254501035c06947d53c24ff918063d812d5c41fb0b4eb7386178e9902139",
+            "model_manifest.json": "503f5dd1c73246f0ecf918043a4282e43f1c05c4c76b646ae9dd9a2f1fcd37ef",
+            "novelty.joblib": "784c1b0b987ca93a7dce0e02647f18be237a8700c3c46bd2cbd938e7be2f868d",
+            "pipeline.joblib": "f8c693e8b7e61c117d9d22f93c1dba1266629dbe8ed443a26dd5da99de809ec5",
             "reference.json": "f3a2b0a07b368a3db9d76bc84632627fa2e06ccfc5159d5d4cc54cd521e91b61",
             "schema.json": "9fea73004e37ef087f2199eeb784707cf50dbaec2b0bb1674ff92e1774e49b86",
-            "signature.json": "b1b3294461c1092fb68860fe9cc34672a7b0c6d50c756a9d7bb3792729a3dfee"
+            "signature.json": "e6d28ea0a6e4679882b386e13f902667b48afb66b5331d61f4a3114f9d79ddf4"
           },
           "members": 8,
           "metrics": {
@@ -56,8 +56,8 @@
             "roc_auc": 0.9598997493734336
           },
           "seconds": [
-            6.1,
-            6.1
+            22.3,
+            13.6
           ],
           "selected": [
             "logistic_regression",
@@ -76,8 +76,8 @@
             }
           ],
           "trials": [
-            11,
-            11
+            12,
+            12
           ],
           "untraced": []
         },
@@ -90,12 +90,12 @@
           "hashes": {
             "conformal.json": "8a97100747644726b7041f736619e5ae937d884cea87d442274ee2495cd4cd08",
             "coverage_report.json": "a1f799a5a19dbc3b374b7dc650e7207e8cae6f897de2f5816896f46698a523a7",
-            "model_manifest.json": "b5c6e7865fae9a5d761f85adf5e47da6d581bacc821b0583c360856f7dea055c",
-            "novelty.joblib": "638a5b7c447acf3ee21ea430e76b03e56dadbf7bc0bb97e4d13528e232672fd5",
-            "pipeline.joblib": "c2d0159f60f3c6e7b2013db862dc8e86c227b875127d873e2ce40181cb1b5b74",
+            "model_manifest.json": "74dc9faaac57a2702640648757585b28d3b2c03a28cbe076601ad37c87f4b654",
+            "novelty.joblib": "eb2f4c6a603f0ea0936f3573baf0691965b31a2659accace08a36848bbf9ad22",
+            "pipeline.joblib": "0aa78f353dab315cd7e8b35643227befa23af2e70b3c028f8f68551bc8facbdf",
             "reference.json": "5458eb7ca147bf273db1ca9b297ead6ecd27167c25a6915d8d47a8bda2d79ff0",
             "schema.json": "9fea73004e37ef087f2199eeb784707cf50dbaec2b0bb1674ff92e1774e49b86",
-            "signature.json": "fe3bd56fe248bfce72e40e2e887b2b011b11e55ab121be18fb73f737c2ba0540"
+            "signature.json": "18f2c059a200b8f4152d718801249abb646788761b0c6ae83a679a87ac91964b"
           },
           "members": 8,
           "metrics": {
@@ -107,8 +107,8 @@
             "roc_auc": 0.8670745272525028
           },
           "seconds": [
-            6.7,
-            6.7
+            8.4,
+            7.7
           ],
           "selected": [
             "random_forest",
@@ -127,8 +127,8 @@
             }
           ],
           "trials": [
-            11,
-            11
+            12,
+            12
           ],
           "untraced": []
         },
@@ -141,12 +141,12 @@
           "hashes": {
             "conformal.json": "fd926007ec8e2278e82be3604bf8682a74f60ddef350ff31a9e20e3377a6f383",
             "coverage_report.json": "bdb4439e624675bf0a25e9c96075efcad2f537198b39438234eb0e84c797f10d",
-            "model_manifest.json": "9b51cd6cab90ac0c93ff9ae9f48a59ec32d7147d8c23214653d8ad7785f25e29",
-            "novelty.joblib": "a93cbe8d3d7f8b6a0ab2a24f4fcfecd664bf39560a061ce986d4344f7688aa09",
-            "pipeline.joblib": "5e2ceb4f839e0b85c1f4f061bd6f697c41d4d04410857e5c9e2d56dd40db0af8",
+            "model_manifest.json": "7550ea582d29a91f65f1d1644acb2cf8801de7a036b6267265f9a6fb9aae1822",
+            "novelty.joblib": "e51989ca7f06972a602bc899b9bf76cdc0296d36169707aa7e1de1c83fe14df4",
+            "pipeline.joblib": "8e766463716cad130644e3a38b3c397f64be8d27f084e1e1fbfa72338d4fde90",
             "reference.json": "09bb8ca652ed2976ce402c34ee1e2f2654b787e23e762cf06680eb54569a354e",
             "schema.json": "9328b9e7e7899e6e6b1d43ca3a12e7f80488bcaa10e8c94828b369f9bf5b8af0",
-            "signature.json": "973426720c116748a78bb7dc641e153836a7147bbd9e7a34bbcc4cf17d69cd68"
+            "signature.json": "54fc03018ab87ec9fe1f8f12efe7579b253264a255780bc2145c810363106978"
           },
           "members": 8,
           "metrics": {
@@ -156,8 +156,8 @@
             "log_loss": 0.6388598548604971
           },
           "seconds": [
-            10.4,
-            10.3
+            18.0,
+            11.4
           ],
           "selected": [
             "logistic_regression",
@@ -176,8 +176,8 @@
             }
           ],
           "trials": [
-            11,
-            11
+            12,
+            12
           ],
           "untraced": []
         },
@@ -190,14 +190,14 @@
           "hashes": {
             "conformal.json": "8fb2722c2938e9ae4ae988f90d1cc883e82fb68af215402e43a6379b757a6e65",
             "coverage_report.json": "986873f464b51707234a6f5db5134e2d04846051e5563b5b37ecb8d2a5c4fdde",
-            "cv_plus.joblib": "1fe50f31353432f8ea7419b8e69e8841a07ba6f104f47155044b18f235e83e4e",
-            "model_manifest.json": "d46c1ea44c722816168b3fce99bde8e7fd7689ebff672451323b393009d41792",
-            "novelty.joblib": "73b4418b09c0fe119f7d1511ba86a24231b4a831d15cd245bafbb61a40214616",
-            "pipeline.joblib": "72e5f4c2c290747ff09e39d8da192416d09a529f06ccdf0d6e1f89125ec92ef3",
-            "quantile.joblib": "3c920d695c2d19e6ebc61cd7c6a05ec1248d9241a058d6e8f684d9d1ecd02ec2",
+            "cv_plus.joblib": "b6ef9a70a1ed62b6032e1ccaee435710bd8a4b318ef7d4312c6bf2252d0ecaee",
+            "model_manifest.json": "abcbec0743b14a0a7b541aaf48dc888614d3fe450657be4de8760294e5965604",
+            "novelty.joblib": "07fe56a1fb3c8cfe649f08b2e962da6e0a67162c9334347eaa27a5ef2a7fd271",
+            "pipeline.joblib": "c6be8348719fbefb675242aa1ac1e621595f98cf62919149faf451a5b9831ab1",
+            "quantile.joblib": "b51ec0749fbb9177fc75d1f86b75c3c91e93f908f2ea09f6567bfd6ef539be7c",
             "reference.json": "df3913ce339ff0d93403e28f4a9a3080dd5083de297d1ee92ee039ad2647df93",
             "schema.json": "26fb7bc1a1560ce271d432aedc31d2dfcb678bbb14221244681825785972337f",
-            "signature.json": "2e941890c06715449d7940f43a62c5dec99eb30173e15a61efcf65774ad999a4"
+            "signature.json": "08b28fc523f2494c803c8f6b03f6bd1513f08da0b365d2f544f967ac2ad0877f"
           },
           "members": 10,
           "metrics": {
@@ -206,8 +206,8 @@
             "rmse": 0.929535482795817
           },
           "seconds": [
-            6.0,
-            5.8
+            7.3,
+            6.6
           ],
           "selected": [
             "ridge",
@@ -226,8 +226,8 @@
             }
           ],
           "trials": [
-            12,
-            12
+            13,
+            13
           ],
           "untraced": []
         }

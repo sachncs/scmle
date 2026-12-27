@@ -1,6 +1,6 @@
 {
   "claim": "C7",
-  "code": "1866a6d9182aae5ccf37c44daf697e3dd3be0f3cd8898b6f791b865f7d5a7201",
+  "code": "ae8983dd3ec2ddc3cbb3bb3a2a2a0a9ffdf4579de7a1da400c7b3c94bad1305e",
   "complete": true,
   "models": [
     {
@@ -117,42 +117,11 @@
       "depth": 38,
       "invariants": {
         "kept": {
-          "holds": true
-        }
-      },
-      "links": {
-        "ack -> scmle.pipeline.engine:Pipeline.advance": true,
-        "prepare -> scmle.assurance.custody.journal:Journal.append": true,
-        "recover -> scmle.assurance.custody.journal:Journal.parse": true,
-        "recover -> scmle.pipeline.engine:Pipeline.advance": true,
-        "recover -> scmle.pipeline.orchestrator:Orchestrator.consult": true,
-        "sync -> scmle.assurance.custody.journal:Journal.append": true,
-        "write -> scmle.assurance.custody.journal:Journal.append": true,
-        "write -> scmle.durability:append": true
-      },
-      "model": "custody journal, kill crashes",
-      "samples": {
-        "diverged": [],
-        "paths": 20,
-        "steps": 405
-      },
-      "scope": {
-        "crash": "kill",
-        "crashes": 2,
-        "records": 3
-      },
-      "states": 417,
-      "transitions": 496
-    },
-    {
-      "depth": 38,
-      "invariants": {
-        "kept": {
           "counterexample": [
             "recover",
             "prepare",
             "write",
-            "crash, 1 of 1 tokens kept, the last cut",
+            "crash, 1 of 1 tokens kept",
             "recover"
           ],
           "diverged": [],
@@ -162,26 +131,71 @@
       "links": {
         "ack -> scmle.pipeline.engine:Pipeline.advance": true,
         "prepare -> scmle.assurance.custody.journal:Journal.append": true,
+        "recover -> scmle.assurance.custody.journal:Journal.anchor": true,
         "recover -> scmle.assurance.custody.journal:Journal.parse": true,
+        "recover -> scmle.assurance.custody.journal:Lines.read": true,
         "recover -> scmle.pipeline.engine:Pipeline.advance": true,
         "recover -> scmle.pipeline.orchestrator:Orchestrator.consult": true,
         "sync -> scmle.assurance.custody.journal:Journal.append": true,
         "write -> scmle.assurance.custody.journal:Journal.append": true,
-        "write -> scmle.durability:append": true
+        "write -> scmle.assurance.custody.journal:Lines.trim": true,
+        "write -> scmle.durability:Disk.append": true
+      },
+      "model": "custody journal, kill crashes",
+      "samples": {
+        "diverged": [],
+        "paths": 20,
+        "steps": 400
+      },
+      "scope": {
+        "crash": "kill",
+        "crashes": 2,
+        "records": 3
+      },
+      "states": 507,
+      "transitions": 593
+    },
+    {
+      "depth": 38,
+      "invariants": {
+        "kept": {
+          "counterexample": [
+            "recover",
+            "prepare",
+            "write",
+            "crash, 1 of 1 tokens kept",
+            "recover"
+          ],
+          "diverged": [],
+          "holds": false
+        }
+      },
+      "links": {
+        "ack -> scmle.pipeline.engine:Pipeline.advance": true,
+        "prepare -> scmle.assurance.custody.journal:Journal.append": true,
+        "recover -> scmle.assurance.custody.journal:Journal.anchor": true,
+        "recover -> scmle.assurance.custody.journal:Journal.parse": true,
+        "recover -> scmle.assurance.custody.journal:Lines.read": true,
+        "recover -> scmle.pipeline.engine:Pipeline.advance": true,
+        "recover -> scmle.pipeline.orchestrator:Orchestrator.consult": true,
+        "sync -> scmle.assurance.custody.journal:Journal.append": true,
+        "write -> scmle.assurance.custody.journal:Journal.append": true,
+        "write -> scmle.assurance.custody.journal:Lines.trim": true,
+        "write -> scmle.durability:Disk.append": true
       },
       "model": "custody journal, power crashes",
       "samples": {
         "diverged": [],
         "paths": 20,
-        "steps": 388
+        "steps": 384
       },
       "scope": {
         "crash": "power",
         "crashes": 2,
         "records": 3
       },
-      "states": 465,
-      "transitions": 571
+      "states": 584,
+      "transitions": 728
     },
     {
       "depth": 16,
@@ -200,7 +214,7 @@
         "recover -> scmle.api.erasure.receipts:Journal.done": true,
         "sync -> scmle.api.erasure.receipts:Journal.finish": true,
         "write -> scmle.api.erasure.receipts:Journal.finish": true,
-        "write -> scmle.durability:append": true
+        "write -> scmle.durability:Disk.append": true
       },
       "model": "erasure journal, kill crashes",
       "samples": {
@@ -233,7 +247,7 @@
         "recover -> scmle.api.erasure.receipts:Journal.done": true,
         "sync -> scmle.api.erasure.receipts:Journal.finish": true,
         "write -> scmle.api.erasure.receipts:Journal.finish": true,
-        "write -> scmle.durability:append": true
+        "write -> scmle.durability:Disk.append": true
       },
       "model": "erasure journal, power crashes",
       "samples": {
@@ -257,6 +271,7 @@
     "store versions are content, as `LocalObjectStore` makes them (a SHA-256); a backend with generation ids lets fewer conditional writes through, so its behaviours are a subset",
     "one global clock; clock skew between executors is not modelled (CON-20's renewal floor is)",
     "a power crash keeps any prefix of the unsynced bytes and the file's directory entry; reordered or zero-filled blocks and a lost directory entry are not modelled",
+    "the custody journal's sealed head and rollback counter move together at the model's sync, after the line is flushed; a crash between moving the head and moving the counter, which leaves the counter behind (still accepted), is not modelled",
     "duplicate custody verdicts are outside the model: a resumed run decides every gate again by design, and the journal is a log read latest first, so `single` is checked on the erasure journal only",
     "the journal models stop at the journal; the pipeline's events log and trial checkpoints, and the ledger, are not modelled"
   ],

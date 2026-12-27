@@ -36,7 +36,7 @@
     ]
   },
   "claim": "C1",
-  "code": "a1c835028a62947d8057bb7fc108d80b1e71ace1a2911408077eb38d81dc9f5b",
+  "code": "e501784464d583cf5ad63eacdf2287d6592ec33937dcc1399c1ea1d0a1f84205",
   "data": {
     "real": "public tables from the local caches (refusal.fetch), faults planted and injected through Project.run, Project.resume or a scmle command",
     "simulated": "simulated tables and synthetic inputs, through runs and direct gate calls"
@@ -131,7 +131,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.24,
+      "seconds": 0.25,
       "site": "scmle.cli.intake:Ingest.execute"
     },
     {
@@ -141,7 +141,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 0.24
+      "seconds": 0.25
     },
     {
       "by": "ingest.stage.run",
@@ -153,7 +153,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 1.33,
+      "seconds": 1.38,
       "site": "scmle.pipeline.ingest_stage:synthesis"
     },
     {
@@ -163,7 +163,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 11.35
+      "seconds": 11.88
     },
     {
       "by": "ingest.reconcile",
@@ -175,7 +175,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 1.62,
+      "seconds": 1.69,
       "site": "scmle.assurance.ingest.declared:require"
     },
     {
@@ -185,7 +185,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 9.59
+      "seconds": 10.05
     },
     {
       "by": "policy.checkpoints",
@@ -197,7 +197,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 3.63,
+      "seconds": 3.82,
       "site": "scmle.pipeline.orchestrator:Orchestrator.consult"
     },
     {
@@ -207,7 +207,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 9.71
+      "seconds": 10.18
     },
     {
       "by": "leakage.policy",
@@ -219,7 +219,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.43,
+      "seconds": 0.45,
       "site": "scmle.pipeline.stages.screening:Screening.enforce"
     },
     {
@@ -230,7 +230,7 @@
       "part": "real",
       "path": "override",
       "record": "WARNING on these rows the leakage screen did not find the planted leak_threshold: a leak of that kind may remain undetected",
-      "seconds": 2.46
+      "seconds": 2.57
     },
     {
       "by": "admissibility.quarantine_all",
@@ -242,19 +242,18 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 5.46,
+      "seconds": 5.97,
       "site": "scmle.pipeline.stages.admission:Admission.qualify"
     },
     {
       "cause": "signed charter run whose only feature copies the OpenML 29 credit-approval label",
-      "error": "ConfigError",
       "gate": "admissibility.quarantine_all",
       "level": "run",
-      "message": "invalid leakage attestations: attestations must be an object with schema_version 2",
-      "outcome": "failed",
+      "outcome": "override",
       "part": "real",
       "path": "override",
-      "seconds": 4.47
+      "record": "admissibility_table.json: attestation of column copy",
+      "seconds": 7.02
     },
     {
       "by": "data.unlabeled",
@@ -266,7 +265,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.11,
+      "seconds": 0.12,
       "site": "scmle.pipeline.stages.labelling:Labelling.sideline"
     },
     {
@@ -277,7 +276,7 @@
       "part": "real",
       "path": "override",
       "record": "curation_report.json: rows set aside (policy ignore)",
-      "seconds": 1.48
+      "seconds": 1.54
     },
     {
       "by": "select.serving_limits",
@@ -289,7 +288,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 5.96,
+      "seconds": 6.21,
       "site": "scmle.pipeline.stages.selecting:Selection.choose"
     },
     {
@@ -300,7 +299,7 @@
       "part": "real",
       "path": "override",
       "record": "decision_log.json: within serving limits (max_model_mb 1000.0)",
-      "seconds": 9.92
+      "seconds": 10.3
     },
     {
       "by": "select.pareto_front",
@@ -312,7 +311,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 5.88,
+      "seconds": 6.11,
       "site": "scmle.pipeline.stages.selecting:Selection.balance"
     },
     {
@@ -323,7 +322,7 @@
       "part": "real",
       "path": "override",
       "record": "decision_log.json: fastest within (max_model_mb 1000.0)",
-      "seconds": 10.1
+      "seconds": 10.49
     },
     {
       "by": "confirm.single_use",
@@ -331,11 +330,11 @@
       "error": "LeakageError",
       "gate": "confirm.single_use",
       "level": "run",
-      "message": "this charter already confirmed claims on these confirmation rows in run run_20261227_001; a confirmation set is used once (record /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-rjcrhm5n/runs/.register/982536e6a420da6b24a5e61993dd7440e018a7bff8bdfeea4d634bcf0e4bfab3.json)",
+      "message": "this charter already confirmed claims on these confirmation rows in run run_20261227_001; a confirmation set is used once (record /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-5dr3g02v/runs/.register/982536e6a420da6b24a5e61993dd7440e018a7bff8bdfeea4d634bcf0e4bfab3.json)",
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 24.07,
+      "seconds": 25.05,
       "site": "scmle.assurance.ledger.confirm.opening:Opening.confirm"
     },
     {
@@ -345,7 +344,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 15.37
+      "seconds": 16.09
     },
     {
       "cause": "a frozen candidate's promotion evidence drawn from rows it saw",
@@ -366,7 +365,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 49.44,
+      "seconds": 50.54,
       "site": "scmle.assurance.ledger.confirm.thresholdout:Thresholdout.query"
     },
     {
@@ -376,7 +375,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 49.19
+      "seconds": 50.2
     },
     {
       "by": "confirm.reuse_journal",
@@ -384,11 +383,11 @@
       "error": "LeakageError",
       "gate": "confirm.reuse_journal",
       "level": "run",
-      "message": "the journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-axjj_dkp/run_20261227_001/thresholdout_journal.json belongs to other rows or terms",
+      "message": "the journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-ad90vlqv/run_20261227_001/thresholdout_journal.json belongs to other rows or terms",
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 17.14,
+      "seconds": 17.33,
       "site": "scmle.assurance.ledger.confirm.thresholdout:Thresholdout.resume"
     },
     {
@@ -398,7 +397,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 48.93
+      "seconds": 49.78
     },
     {
       "cause": "a second decision on a confirmation fold of a data identity",
@@ -437,7 +436,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 3.24,
+      "seconds": 3.3,
       "site": "scmle.pipeline.profiler:Assay.constrain"
     },
     {
@@ -447,7 +446,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 9.36
+      "seconds": 9.53
     },
     {
       "by": "profile.target_and_features",
@@ -472,7 +471,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.12,
+      "seconds": 0.13,
       "site": "scmle.data.splitting.splitters.splits:Events.fold"
     },
     {
@@ -482,7 +481,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 2.43
+      "seconds": 2.48
     },
     {
       "by": "split.event.stratify",
@@ -526,7 +525,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 9.59
+      "seconds": 9.91
     },
     {
       "by": "split.group.partition",
@@ -538,7 +537,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.14,
+      "seconds": 0.15,
       "site": "scmle.data.splitting.splitters.splits:Group.partition"
     },
     {
@@ -551,7 +550,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.11,
+      "seconds": 0.12,
       "site": "scmle.data.splitting.splitters.partitions:Partitioner.check"
     },
     {
@@ -561,7 +560,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 9.67
+      "seconds": 10.11
     },
     {
       "by": "split.test_support",
@@ -583,7 +582,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 9.69
+      "seconds": 10.16
     },
     {
       "by": "split.resident.bind",
@@ -595,7 +594,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 5.49,
+      "seconds": 5.84,
       "site": "scmle.data.splitting.splitters.lockbox:Resident.bind"
     },
     {
@@ -605,7 +604,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 9.77
+      "seconds": 10.18
     },
     {
       "by": "split.resident.open",
@@ -617,7 +616,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 5.24,
+      "seconds": 5.45,
       "site": "scmle.data.splitting.splitters.lockbox:Resident.open"
     },
     {
@@ -627,7 +626,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 9.69
+      "seconds": 10.13
     },
     {
       "by": "split.resident.reopen",
@@ -639,7 +638,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 9.7,
+      "seconds": 9.97,
       "site": "scmle.assurance.custody.journal:Journal.admit"
     },
     {
@@ -649,7 +648,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 13.32
+      "seconds": 13.42
     },
     {
       "by": "split.resident.journal",
@@ -657,11 +656,11 @@
       "error": "BlockedError",
       "gate": "split.resident.journal",
       "level": "run",
-      "message": "custody journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-iiiqk814/custody/run_20261227_001.jsonl line 2 was edited; run run_20261227_001 cannot be resumed (a journal written under another signing key reads as edited)",
+      "message": "custody journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-cqs32g5u/custody/run_20261227_001.jsonl line 2 was edited; run run_20261227_001 cannot be resumed (a journal written under another signing key reads as edited)",
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 3.58,
+      "seconds": 3.65,
       "site": "scmle.assurance.custody.journal:Journal.read"
     },
     {
@@ -671,7 +670,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 13.23
+      "seconds": 13.49
     },
     {
       "by": "split.resident.records",
@@ -679,11 +678,11 @@
       "error": "BlockedError",
       "gate": "split.resident.records",
       "level": "run",
-      "message": "stage record /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-6ufi04xo/run_20261227_001/stages/00-ingeststage.json was edited or belongs to another configuration; the run cannot be resumed",
+      "message": "stage record /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-2gz4nsv_/run_20261227_001/stages/00-ingeststage.json was edited or belongs to another configuration; the run cannot be resumed",
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 3.59,
+      "seconds": 3.66,
       "site": "scmle.pipeline.archive:Directory.read"
     },
     {
@@ -693,7 +692,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 13.26
+      "seconds": 13.77
     },
     {
       "by": "split.resident.anchor",
@@ -701,11 +700,11 @@
       "error": "BlockedError",
       "gate": "split.resident.anchor",
       "level": "run",
-      "message": "custody journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-xac0g46l/custody/run_20261227_001.jsonl was truncated or recomputed below its head; run run_20261227_001 cannot be resumed",
+      "message": "custody journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-ug0s4kbh/custody/run_20261227_001.jsonl was truncated or recomputed below its head; run run_20261227_001 cannot be resumed",
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 3.58,
+      "seconds": 3.72,
       "site": "scmle.assurance.custody.journal:Journal.anchor"
     },
     {
@@ -715,29 +714,29 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 13.27
+      "seconds": 13.72
     },
     {
-      "by": "split.resident.anchor",
-      "cause": "a rejected OpenML 29 credit-approval run resumed after the last line of its custody journal was cut in half",
+      "by": "split.resident.lines",
+      "cause": "a rejected OpenML 29 credit-approval run resumed after the last line of its custody journal was cut in half and ended with a newline",
       "error": "BlockedError",
       "gate": "split.resident.lines",
       "level": "run",
-      "message": "custody journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-yhi_p9cn/custody/run_20261227_001.jsonl was truncated or recomputed below its head; run run_20261227_001 cannot be resumed",
+      "message": "custody journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-zwg7th8s/custody/run_20261227_001.jsonl line 2 holds a line that is not JSON; run run_20261227_001 cannot be resumed",
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 3.61,
-      "site": "scmle.assurance.custody.journal:Journal.anchor"
+      "seconds": 3.73,
+      "site": "scmle.assurance.custody.journal:Journal.parse"
     },
     {
-      "cause": "a rejected OpenML 29 credit-approval run resumed after the last line of its custody journal was cut in half",
+      "cause": "a rejected OpenML 29 credit-approval run resumed after the last line of its custody journal was cut in half and ended with a newline",
       "gate": "split.resident.lines",
       "level": "run",
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 13.25
+      "seconds": 13.78
     },
     {
       "by": "split.enrolled",
@@ -749,7 +748,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 5.2,
+      "seconds": 5.4,
       "site": "scmle.pipeline.stages.defaults:Seal.refuse"
     },
     {
@@ -759,7 +758,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 9.68
+      "seconds": 10.02
     },
     {
       "by": "split.rolling.partition",
@@ -771,7 +770,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.14,
+      "seconds": 0.15,
       "site": "scmle.data.splitting.splitters.temporal:Rolling.partition"
     },
     {
@@ -782,7 +781,7 @@
       "part": "real",
       "path": "override",
       "record": "config.json: validation.rolling.horizon 10",
-      "seconds": 2.77
+      "seconds": 2.87
     },
     {
       "by": "split.stratified.folds",
@@ -794,7 +793,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.12,
+      "seconds": 0.13,
       "site": "scmle.data.splitting.splitters.splits:Stratified.fold"
     },
     {
@@ -804,7 +803,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 9.28
+      "seconds": 9.27
     },
     {
       "by": "split.stratified.stratify",
@@ -839,7 +838,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 4.61
+      "seconds": 4.63
     },
     {
       "by": "split.temporal.times",
@@ -861,7 +860,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 4.62
+      "seconds": 4.7
     },
     {
       "by": "split.temporal.entities",
@@ -884,7 +883,7 @@
       "part": "real",
       "path": "override",
       "record": "config.json: validation.entities known",
-      "seconds": 1.76
+      "seconds": 1.78
     },
     {
       "cause": "the OpenML 42731 house sales of three zip codes, each zip code an entity declared unseen",
@@ -915,7 +914,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 4.62
+      "seconds": 4.63
     },
     {
       "by": "split.treatment.folds",
@@ -937,7 +936,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 2.03
+      "seconds": 2.04
     },
     {
       "by": "split.treatment.stratify",
@@ -959,7 +958,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 2.22
+      "seconds": 2.23
     },
     {
       "by": "split.cohorts.purge",
@@ -993,7 +992,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.15,
+      "seconds": 0.14,
       "site": "scmle.data.splitting.splitters.spatial:Tiling.columns"
     },
     {
@@ -1003,7 +1002,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 5.41
+      "seconds": 5.4
     },
     {
       "by": "split.spatial.points",
@@ -1025,7 +1024,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 5.35
+      "seconds": 5.44
     },
     {
       "by": "split.succession.labels",
@@ -1037,7 +1036,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.14,
+      "seconds": 0.15,
       "site": "scmle.data.splitting.splitters.temporal:Succession.labels"
     },
     {
@@ -1047,7 +1046,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 4.24
+      "seconds": 4.26
     },
     {
       "by": "split.succession.partition",
@@ -1059,7 +1058,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.15,
+      "seconds": 0.14,
       "site": "scmle.data.splitting.splitters.temporal:Succession.partition"
     },
     {
@@ -1069,7 +1068,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 4.3
+      "seconds": 4.26
     },
     {
       "by": "task.resolve",
@@ -1081,7 +1080,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.11,
+      "seconds": 0.14,
       "site": "scmle.data.validation.target:Resolver.resolve"
     },
     {
@@ -1091,7 +1090,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 1.66
+      "seconds": 1.67
     },
     {
       "by": "task.auto",
@@ -1149,7 +1148,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 3.13
+      "seconds": 3.15
     },
     {
       "by": "task.ranking",
@@ -1171,7 +1170,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 5.18
+      "seconds": 5.2
     },
     {
       "by": "task.regression",
@@ -1183,7 +1182,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.11,
+      "seconds": 0.12,
       "site": "scmle.data.validation.target:Regression.decide"
     },
     {
@@ -1206,7 +1205,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 2.04
+      "seconds": 2.06
     },
     {
       "by": "task.uplift",
@@ -1228,7 +1227,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 2.22
+      "seconds": 2.24
     },
     {
       "by": "target.events",
@@ -1279,7 +1278,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 11.6,
+      "seconds": 11.69,
       "site": "scmle.assurance.custody.vault:Vault.bind"
     },
     {
@@ -1289,7 +1288,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 15.43
+      "seconds": 15.44
     },
     {
       "by": "vault.open",
@@ -1311,7 +1310,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 15.38
+      "seconds": 15.43
     },
     {
       "by": "plan.gpu_required",
@@ -1323,7 +1322,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 3.58,
+      "seconds": 3.59,
       "site": "scmle.pipeline.planner:Gpu.apply"
     },
     {
@@ -1334,7 +1333,7 @@
       "part": "real",
       "path": "override",
       "record": "config.json: resources.gpu auto",
-      "seconds": 9.74
+      "seconds": 9.71
     },
     {
       "by": "plan.monotonic",
@@ -1357,7 +1356,7 @@
       "part": "real",
       "path": "override",
       "record": "config.json: data.monotonic {}",
-      "seconds": 9.43
+      "seconds": 9.45
     },
     {
       "by": "budget.minimum_run",
@@ -1369,7 +1368,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.11,
+      "seconds": 0.12,
       "site": "scmle.runtime.budget:Reserve.admit"
     },
     {
@@ -1379,29 +1378,29 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 9.7
+      "seconds": 9.73
     },
     {
-      "by": "budget.minimum_run",
-      "cause": "training starts after preparation used up the trial window (OpenML 29 credit-approval; the training stage moves the run's start back)",
+      "by": "train.first_trial",
+      "cause": "the trial window closes after admission at measured preparation, before the first trial starts (OpenML 29 credit-approval; the governor moves the run's start back as the first trial asks to start)",
       "error": "BlockedError",
       "gate": "train.first_trial",
       "level": "run",
-      "message": "the 180 s time budget cannot fit the minimum run (preparation, the first honest trial and 29.3 s reserved for the final refit, diagnostics and packaging), estimated at 213.8 s; the smallest budget that fits is about 409 s",
+      "message": "preparation took 183.6 s and left no time for a first trial (trial window closed: 0.0 s left before the 29.3 s reserved for the final refit, diagnostics and packaging); the smallest budget that fits is about 409 s",
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 3.62,
-      "site": "scmle.runtime.budget:Reserve.admit"
+      "seconds": 3.68,
+      "site": "scmle.pipeline.stages.training:Training.execute"
     },
     {
-      "cause": "training starts after preparation used up the trial window (OpenML 29 credit-approval; the training stage moves the run's start back)",
+      "cause": "the trial window closes after admission at measured preparation, before the first trial starts (OpenML 29 credit-approval; the governor moves the run's start back as the first trial asks to start)",
       "gate": "train.first_trial",
       "level": "run",
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 9.67
+      "seconds": 9.75
     },
     {
       "by": "estimate.refusal",
@@ -1435,7 +1434,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.19,
+      "seconds": 0.22,
       "site": "scmle.inference.onnx_export:verify"
     },
     {
@@ -1467,7 +1466,7 @@
       "outcome": "blocked",
       "part": "real",
       "path": "fault",
-      "seconds": 0.13,
+      "seconds": 0.14,
       "site": "scmle.inference.onnx_export:enough"
     },
     {
@@ -1531,7 +1530,7 @@
       "outcome": "passed",
       "part": "real",
       "path": "control",
-      "seconds": 0.71
+      "seconds": 0.72
     },
     {
       "by": "geospatial.blocks",
@@ -1631,7 +1630,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 1.05,
+      "seconds": 1.06,
       "site": "scmle.pipeline.orchestrator:Orchestrator.consult"
     },
     {
@@ -1641,7 +1640,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 1.92
+      "seconds": 1.89
     },
     {
       "by": "leakage.policy",
@@ -1653,7 +1652,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 1.39,
+      "seconds": 1.4,
       "site": "scmle.pipeline.stages.screening:Screening.enforce"
     },
     {
@@ -1664,7 +1663,7 @@
       "part": "simulated",
       "path": "override",
       "record": "WARNING on these rows the leakage screen did not find the planted leak_threshold: a leak of that kind may remain undetected",
-      "seconds": 3.18
+      "seconds": 3.19
     },
     {
       "by": "admissibility.quarantine_all",
@@ -1676,19 +1675,18 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 1.11,
+      "seconds": 1.12,
       "site": "scmle.pipeline.stages.admission:Admission.qualify"
     },
     {
       "cause": "the only exploration feature is a copy of the target",
-      "error": "ConfigError",
       "gate": "admissibility.quarantine_all",
       "level": "site",
-      "message": "invalid leakage attestations: attestations must be an object with schema_version 2",
-      "outcome": "failed",
+      "outcome": "override",
       "part": "simulated",
       "path": "override",
-      "seconds": 0.0
+      "record": "ledger check leakage.attestation:copy, tier attested",
+      "seconds": 1.11
     },
     {
       "by": "data.unlabeled",
@@ -1711,7 +1709,7 @@
       "part": "simulated",
       "path": "override",
       "record": "curation_report.json: rows set aside (policy ignore)",
-      "seconds": 1.55
+      "seconds": 1.57
     },
     {
       "by": "select.serving_limits",
@@ -1723,7 +1721,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 1.54,
+      "seconds": 1.55,
       "site": "scmle.pipeline.stages.selecting:Selection.choose"
     },
     {
@@ -1734,7 +1732,7 @@
       "part": "simulated",
       "path": "override",
       "record": "decision_log.json: within serving limits (max_model_mb 1000.0)",
-      "seconds": 1.92
+      "seconds": 1.97
     },
     {
       "by": "select.pareto_front",
@@ -1746,7 +1744,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 1.54,
+      "seconds": 1.61,
       "site": "scmle.pipeline.stages.selecting:Selection.balance"
     },
     {
@@ -1831,7 +1829,7 @@
       "error": "LeakageError",
       "gate": "confirm.reuse_journal",
       "level": "site",
-      "message": "the journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/tmprdag0d71/journal.json belongs to other rows or terms",
+      "message": "the journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/tmppxyhpws7/journal.json belongs to other rows or terms",
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
@@ -1945,7 +1943,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 0.11,
+      "seconds": 0.12,
       "site": "scmle.pipeline.profiler:Profiler.portray"
     },
     {
@@ -2012,7 +2010,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 2.02
+      "seconds": 2.03
     },
     {
       "by": "split.group.partition",
@@ -2125,7 +2123,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 0.01,
+      "seconds": 0.0,
       "site": "scmle.assurance.custody.journal:Journal.admit"
     },
     {
@@ -2143,7 +2141,7 @@
       "error": "BlockedError",
       "gate": "split.resident.journal",
       "level": "site",
-      "message": "custody journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-8opznd08/custody/run_x.jsonl line 2 was edited; run run_x cannot be resumed (a journal written under another signing key reads as edited)",
+      "message": "custody journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-fayh93_j/custody/run_x.jsonl line 2 was edited; run run_x cannot be resumed (a journal written under another signing key reads as edited)",
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
@@ -2165,7 +2163,7 @@
       "error": "BlockedError",
       "gate": "split.resident.records",
       "level": "site",
-      "message": "stage record /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-hbkvp833/stages/00-profile.json was edited or belongs to another configuration; the run cannot be resumed",
+      "message": "stage record /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-5a36tggo/stages/00-profile.json was edited or belongs to another configuration; the run cannot be resumed",
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
@@ -2187,7 +2185,7 @@
       "error": "BlockedError",
       "gate": "split.resident.anchor",
       "level": "site",
-      "message": "custody journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-npf_2kv2/custody/run_x.jsonl was truncated or recomputed below its head; run run_x cannot be resumed",
+      "message": "custody journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-pu_y_cyp/custody/run_x.jsonl was truncated or recomputed below its head; run run_x cannot be resumed",
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
@@ -2204,20 +2202,20 @@
       "seconds": 0.0
     },
     {
-      "by": "split.resident.anchor",
-      "cause": "custody journal whose last line is cut in half",
+      "by": "split.resident.lines",
+      "cause": "custody journal whose last line is cut in half and ended with a newline, so it is not JSON",
       "error": "BlockedError",
       "gate": "split.resident.lines",
       "level": "site",
-      "message": "custody journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-339cnflf/custody/run_x.jsonl was truncated or recomputed below its head; run run_x cannot be resumed",
+      "message": "custody journal /var/folders/hb/3t139lys3sl87tzw_r0f84k80000gn/T/faults-pe9p969n/custody/run_x.jsonl line 2 holds a line that is not JSON; run run_x cannot be resumed",
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
       "seconds": 0.0,
-      "site": "scmle.assurance.custody.journal:Journal.anchor"
+      "site": "scmle.assurance.custody.journal:Journal.parse"
     },
     {
-      "cause": "custody journal whose last line is cut in half",
+      "cause": "custody journal whose last line is cut in half and ended with a newline, so it is not JSON",
       "gate": "split.resident.lines",
       "level": "site",
       "outcome": "passed",
@@ -2257,7 +2255,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 0.11,
+      "seconds": 0.12,
       "site": "scmle.data.splitting.splitters.temporal:Rolling.partition"
     },
     {
@@ -2435,7 +2433,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 0.11,
+      "seconds": 0.12,
       "site": "scmle.data.splitting.splitters.splits:Treatment.stratifier"
     },
     {
@@ -2445,7 +2443,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 1.23
+      "seconds": 1.19
     },
     {
       "by": "split.cohorts.purge",
@@ -2467,7 +2465,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 5.36
+      "seconds": 5.28
     },
     {
       "by": "split.spatial.columns",
@@ -2489,7 +2487,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 2.0
+      "seconds": 2.02
     },
     {
       "by": "split.spatial.points",
@@ -2511,7 +2509,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 2.01
+      "seconds": 2.0
     },
     {
       "by": "split.succession.labels",
@@ -2533,7 +2531,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 1.88
+      "seconds": 1.9
     },
     {
       "by": "split.succession.partition",
@@ -2555,7 +2553,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 1.91
+      "seconds": 1.9
     },
     {
       "by": "task.resolve",
@@ -2635,7 +2633,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 2.3
+      "seconds": 2.29
     },
     {
       "by": "task.ranking",
@@ -2657,7 +2655,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 3.58
+      "seconds": 3.59
     },
     {
       "by": "task.regression",
@@ -2714,7 +2712,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 1.19
+      "seconds": 1.18
     },
     {
       "by": "target.events",
@@ -2765,7 +2763,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 1.16,
+      "seconds": 1.15,
       "site": "scmle.assurance.custody.vault:Vault.bind"
     },
     {
@@ -2775,7 +2773,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 1.15
+      "seconds": 1.16
     },
     {
       "by": "vault.open",
@@ -2787,7 +2785,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 1.15,
+      "seconds": 1.16,
       "site": "scmle.assurance.custody.vault:Vault.open"
     },
     {
@@ -2797,7 +2795,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 1.15
+      "seconds": 1.16
     },
     {
       "by": "plan.gpu_required",
@@ -2809,7 +2807,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 1.05,
+      "seconds": 1.06,
       "site": "scmle.pipeline.planner:Gpu.apply"
     },
     {
@@ -2832,7 +2830,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 1.62,
+      "seconds": 1.63,
       "site": "scmle.pipeline.planner:Monotonicity.apply"
     },
     {
@@ -2855,7 +2853,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 0.1,
+      "seconds": 0.11,
       "site": "scmle.runtime.budget:Reserve.admit"
     },
     {
@@ -2865,29 +2863,29 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 1.9
+      "seconds": 1.89
     },
     {
-      "by": "budget.minimum_run",
-      "cause": "training starts after preparation used up the trial window",
+      "by": "train.first_trial",
+      "cause": "the trial window closes after admission at measured preparation, before the first trial starts",
       "error": "BlockedError",
       "gate": "train.first_trial",
       "level": "run",
-      "message": "the 180 s time budget cannot fit the minimum run (preparation, the first honest trial and 29.2 s reserved for the final refit, diagnostics and packaging), estimated at 211.2 s; the smallest budget that fits is about 341 s",
+      "message": "preparation took 181.0 s and left no time for a first trial (trial window closed: 0.0 s left before the 29.2 s reserved for the final refit, diagnostics and packaging); the smallest budget that fits is about 341 s",
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 1.07,
-      "site": "scmle.runtime.budget:Reserve.admit"
+      "seconds": 1.06,
+      "site": "scmle.pipeline.stages.training:Training.execute"
     },
     {
-      "cause": "training starts after preparation used up the trial window",
+      "cause": "the trial window closes after admission at measured preparation, before the first trial starts",
       "gate": "train.first_trial",
       "level": "run",
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 1.91
+      "seconds": 1.9
     },
     {
       "by": "estimate.refusal",
@@ -2932,7 +2930,7 @@
       "part": "simulated",
       "path": "override",
       "record": "model.onnx.manifest.json: verified True, tolerance 1.0",
-      "seconds": 0.15
+      "seconds": 0.12
     },
     {
       "cause": "Bundle.export of a model whose first feature is shifted past float32 resolution, checked on held-out rows",
@@ -2941,7 +2939,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 0.13
+      "seconds": 0.12
     },
     {
       "by": "export.onnx.rows",
@@ -2953,7 +2951,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 0.11,
+      "seconds": 0.12,
       "site": "scmle.inference.onnx_export:enough"
     },
     {
@@ -2964,7 +2962,7 @@
       "part": "simulated",
       "path": "override",
       "record": "model.onnx.manifest.json: verified False, tolerance 6.103888176768602e-05",
-      "seconds": 0.12
+      "seconds": 0.13
     },
     {
       "cause": "Bundle.export with no held-out rows (verification is the default)",
@@ -2973,7 +2971,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 0.12
+      "seconds": 0.15
     },
     {
       "by": "forecast.origins",
@@ -2985,7 +2983,7 @@
       "outcome": "blocked",
       "part": "simulated",
       "path": "fault",
-      "seconds": 0.0,
+      "seconds": 0.01,
       "site": "scmle.evaluation.forecasting:origins"
     },
     {
@@ -3039,7 +3037,7 @@
       "outcome": "passed",
       "part": "simulated",
       "path": "control",
-      "seconds": 2.02
+      "seconds": 1.97
     }
   ],
   "registration": {
@@ -3056,7 +3054,7 @@
       }
     ]
   },
-  "seconds": 378.7,
+  "seconds": 388.5,
   "tally": {
     "real": {
       "controls": {
@@ -3064,33 +3062,27 @@
         "passed": 48,
         "run": 48
       },
-      "elsewhere": [
-        "split.resident.lines blocked by split.resident.anchor",
-        "train.first_trial blocked by budget.minimum_run"
-      ],
+      "elsewhere": [],
       "faults": 69,
       "outcomes": {
         "blocked": 65,
-        "failed": 1,
+        "failed": 0,
         "not injected": 4,
-        "override": 11,
+        "override": 12,
         "silent": 0
       },
       "override_blocked": [],
       "overrides": 12,
       "runs": 77,
-      "satisfied": 74,
-      "share": 0.9135802469135802,
+      "satisfied": 77,
+      "share": 0.9506172839506173,
       "sites": 0,
       "units": 81,
       "unsatisfied": [
-        "admissibility.quarantine_all (override: failed, run)",
         "confirm.fold_decided (fault: not injected, none)",
         "confirm.fold_opened (fault: not injected, none)",
         "confirm.fold_owner (fault: not injected, none)",
-        "confirm.unseen (fault: not injected, none)",
-        "split.resident.lines (fault: blocked, run)",
-        "train.first_trial (fault: blocked, run)"
+        "confirm.unseen (fault: not injected, none)"
       ]
     },
     "simulated": {
@@ -3099,30 +3091,23 @@
         "passed": 52,
         "run": 52
       },
-      "elsewhere": [
-        "split.resident.lines blocked by split.resident.anchor",
-        "train.first_trial blocked by budget.minimum_run"
-      ],
+      "elsewhere": [],
       "faults": 69,
       "outcomes": {
         "blocked": 69,
-        "failed": 1,
+        "failed": 0,
         "not injected": 0,
-        "override": 11,
+        "override": 12,
         "silent": 0
       },
       "override_blocked": [],
       "overrides": 12,
       "runs": 44,
-      "satisfied": 78,
-      "share": 0.9629629629629629,
+      "satisfied": 81,
+      "share": 1.0,
       "sites": 37,
       "units": 81,
-      "unsatisfied": [
-        "admissibility.quarantine_all (override: failed, site)",
-        "split.resident.lines (fault: blocked, site)",
-        "train.first_trial (fault: blocked, run)"
-      ]
+      "unsatisfied": []
     }
   },
   "variable": "gate_fault_block_min"
