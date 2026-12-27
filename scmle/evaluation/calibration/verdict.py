@@ -9,17 +9,21 @@ the variance of `O_g` when the predictions are right,
 no degree is lost to estimation).
 """
 
-from collections.abc import Callable
 from collections.abc import Mapping
+from collections.abc import Sequence
 import dataclasses
+import logging
 import math
 from typing import Any
+from typing import Self
 
 import numpy
 from scipy import stats
 
 from scmle.contracts import errors
 from scmle.contracts import tasks
+
+logger = logging.getLogger(__name__)
 
 LEVEL = 0.05
 """Family-wise size of every claim: the conventional 5% two-sided level,
@@ -84,7 +88,60 @@ STATEMENTS: Mapping[tasks.Task, str] = {
 """The claim each structured task supports, as the reader is told it."""
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Values:
+    """Raw values with the name an error message gives them.
+
+    Attributes:
+        raw: The values as given.
+        name: Their name, for the error message.
+    """
+
+    raw: Any
+    name: str
+
+    def vector(self, rows: int | None = None) -> numpy.ndarray:
+        """The values as a finite one-dimensional float array.
+
+        Args:
+            rows: The length they must have, if fixed.
+
+        Returns:
+            The values as floats.
+
+        Raises:
+            InputError: If they are not one-dimensional, not finite or of
+                the wrong length.
+        """
+        array = numpy.asarray(self.raw, dtype=float)
+        if array.ndim != 1:
+            raise errors.InputError(f"{self.name} must be one-dimensional")
+        if not numpy.isfinite(array).all():
+            raise errors.InputError(f"{self.name} must be finite")
+        if rows is not None and len(array) != rows:
+            raise errors.InputError(
+                f"{self.name} has {len(array)} rows, not {rows}"
+            )
+        return array
+
+    def probabilities(self) -> numpy.ndarray:
+        """The values as a float array of probabilities, of any shape.
+
+        Returns:
+            The values as floats.
+
+        Raises:
+            InputError: If a value is not finite or lies outside `[0, 1]`.
+        """
+        array = numpy.asarray(self.raw, dtype=float)
+        if not numpy.isfinite(array).all() or (
+            (array < 0).any() or (array > 1).any()
+        ):
+            raise errors.InputError(f"{self.name} must lie between 0 and 1")
+        return array
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Group:
     """One group of rows with similar predictions.
 
@@ -100,8 +157,21 @@ class Group:
     observed: float
     variance: float
 
+    def deviation(self) -> float:
+        """This group's term of the chi-square statistic.
 
-@dataclasses.dataclass(frozen=True)
+        Returns:
+            `(observed - predicted)^2 / variance`; zero when both agree
+            exactly and the variance is zero, infinite when only the
+            variance is zero.
+        """
+        gap = (self.observed - self.predicted) ** 2
+        if self.variance > 0:
+            return gap / self.variance
+        return 0.0 if gap == 0 else math.inf
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Check:
     """A grouped chi-square calibration test of one prediction.
 
@@ -127,7 +197,7 @@ class Check:
     def __post_init__(self) -> None:
         """Derives the statistic from the groups."""
         rows = sum(group.count for group in self.groups)
-        terms = [deviation(group) for group in self.groups]
+        terms = [group.deviation() for group in self.groups]
         statistic = float(sum(terms)) if terms else math.nan
         freedom = len(self.groups)
         found = {
@@ -148,8 +218,97 @@ class Check:
         for name, value in found.items():
             object.__setattr__(self, name, value)
 
+    @staticmethod
+    def partition(
+        order: numpy.ndarray,
+        columns: Sequence[numpy.ndarray],
+        least: float,
+        groups: int = GROUPS,
+    ) -> list[numpy.ndarray]:
+        """Cuts sorted rows into groups, merging any group that is too small.
 
-@dataclasses.dataclass(frozen=True)
+        A set of rows is large enough to test when every column, summed over
+        those rows, reaches `least`.
+
+        Args:
+            order: Row positions sorted by prediction.
+            columns: Per-row amounts each group must accumulate, indexed by
+                row position (for example predicted positives and negatives).
+            least: The sum each column must reach in a group.
+            groups: Number of equal-size groups cut before merging.
+
+        Returns:
+            The groups in prediction order; a short group joins the next one
+            and a short tail joins the last group. Empty when all rows
+            together are not enough.
+        """
+        found: list[numpy.ndarray] = []
+        pending = numpy.empty(0, dtype=int)
+        for chunk in numpy.array_split(order, groups):
+            pending = numpy.concatenate([pending, chunk])
+            if len(pending) and all(
+                column[pending].sum() >= least for column in columns
+            ):
+                found.append(pending)
+                pending = numpy.empty(0, dtype=int)
+        if len(pending) and found:
+            found[-1] = numpy.concatenate([found[-1], pending])
+        return found
+
+    @classmethod
+    def bernoulli(
+        cls,
+        subject: str,
+        probability: Any,
+        outcome: Any,
+        expected: float = EXPECTED,
+        groups: int = GROUPS,
+    ) -> Self:
+        """Tests predicted probabilities of a 0/1 outcome.
+
+        Each group's variance is `sum p_i (1 - p_i) / n^2`, the exact
+        variance of the observed share when every row is a Bernoulli trial
+        with its own predicted probability.
+
+        Args:
+            subject: What the probability is of.
+            probability: Predicted probability of each row.
+            outcome: 1 where the outcome happened, else 0.
+            expected: Least expected count of positives and of negatives in
+                a group.
+            groups: Groups cut before merging.
+
+        Returns:
+            The test.
+
+        Raises:
+            InputError: If the inputs differ in length or a probability is
+                outside `[0, 1]`.
+        """
+        chance = Values(
+            raw=Values(raw=probability, name="probabilities").vector(),
+            name="probabilities",
+        ).probabilities()
+        happened = Values(raw=outcome, name="outcomes").vector(len(chance))
+        order = numpy.argsort(chance, kind="stable")
+        found = tuple(
+            Group(
+                count=len(members),
+                predicted=float(chance[members].mean()),
+                observed=float(happened[members].mean()),
+                variance=float(
+                    (chance[members] * (1 - chance[members])).sum()
+                    / len(members) ** 2
+                ),
+            )
+            for members in cls.partition(
+                order, (chance, 1 - chance), expected, groups
+            )
+        )
+        return cls(subject=subject, groups=found)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Interval:
     """A bootstrap percentile interval of a score.
 
@@ -173,7 +332,7 @@ class Interval:
     null: float | None = None
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Claim:
     """What a task's held-out predictions support, with the tests behind it.
 
@@ -211,144 +370,10 @@ class Claim:
         object.__setattr__(
             self, "supported", calibrated and useful and evidence
         )
-
-
-def deviation(group: Group) -> float:
-    """One group's term of the chi-square statistic.
-
-    Args:
-        group: The group.
-
-    Returns:
-        `(observed - predicted)^2 / variance`; zero when both agree exactly
-        and the variance is zero, infinite when only the variance is zero.
-    """
-    gap = (group.observed - group.predicted) ** 2
-    if group.variance > 0:
-        return gap / group.variance
-    return 0.0 if gap == 0 else math.inf
-
-
-def partition(
-    order: numpy.ndarray,
-    enough: Callable[[numpy.ndarray], bool],
-    groups: int = GROUPS,
-) -> list[numpy.ndarray]:
-    """Cuts sorted rows into groups, merging any group that is too small.
-
-    Args:
-        order: Row positions sorted by prediction.
-        enough: Whether a set of row positions is large enough to test.
-        groups: Number of equal-size groups cut before merging.
-
-    Returns:
-        The groups in prediction order; a short group joins the next one and
-        a short tail joins the last group. Empty when all rows together are
-        not enough.
-    """
-    found: list[numpy.ndarray] = []
-    pending = numpy.empty(0, dtype=int)
-    for chunk in numpy.array_split(order, groups):
-        pending = numpy.concatenate([pending, chunk])
-        if len(pending) and enough(pending):
-            found.append(pending)
-            pending = numpy.empty(0, dtype=int)
-    if len(pending) and found:
-        found[-1] = numpy.concatenate([found[-1], pending])
-    return found
-
-
-def vector(values: Any, name: str, rows: int | None = None) -> numpy.ndarray:
-    """A finite one-dimensional float array.
-
-    Args:
-        values: The values.
-        name: Their name, for the error message.
-        rows: The length they must have, if fixed.
-
-    Returns:
-        The values as floats.
-
-    Raises:
-        InputError: If they are not one-dimensional, not finite or of the
-            wrong length.
-    """
-    array = numpy.asarray(values, dtype=float)
-    if array.ndim != 1:
-        raise errors.InputError(f"{name} must be one-dimensional")
-    if not numpy.isfinite(array).all():
-        raise errors.InputError(f"{name} must be finite")
-    if rows is not None and len(array) != rows:
-        raise errors.InputError(f"{name} has {len(array)} rows, not {rows}")
-    return array
-
-
-def probable(values: numpy.ndarray, name: str) -> numpy.ndarray:
-    """Checks that values are probabilities.
-
-    Args:
-        values: The values.
-        name: Their name, for the error message.
-
-    Returns:
-        The values, unchanged.
-
-    Raises:
-        InputError: If a value is not finite or lies outside `[0, 1]`.
-    """
-    if not numpy.isfinite(values).all() or (
-        (values < 0).any() or (values > 1).any()
-    ):
-        raise errors.InputError(f"{name} must lie between 0 and 1")
-    return values
-
-
-def bernoulli(
-    subject: str,
-    probability: Any,
-    outcome: Any,
-    expected: float = EXPECTED,
-    groups: int = GROUPS,
-) -> Check:
-    """Tests predicted probabilities of a 0/1 outcome.
-
-    Each group's variance is `sum p_i (1 - p_i) / n^2`, the exact variance
-    of the observed share when every row is a Bernoulli trial with its own
-    predicted probability.
-
-    Args:
-        subject: What the probability is of.
-        probability: Predicted probability of each row.
-        outcome: 1 where the outcome happened, else 0.
-        expected: Least expected count of positives and of negatives in a
-            group.
-        groups: Groups cut before merging.
-
-    Returns:
-        The test.
-
-    Raises:
-        InputError: If the inputs differ in length or a probability is
-            outside `[0, 1]`.
-    """
-    chance = probable(vector(probability, "probabilities"), "probabilities")
-    happened = vector(outcome, "outcomes", len(chance))
-
-    def enough(members: numpy.ndarray) -> bool:
-        share = chance[members]
-        return bool(min(share.sum(), (1 - share).sum()) >= expected)
-
-    order = numpy.argsort(chance, kind="stable")
-    found = tuple(
-        Group(
-            count=len(members),
-            predicted=float(chance[members].mean()),
-            observed=float(happened[members].mean()),
-            variance=float(
-                (chance[members] * (1 - chance[members])).sum()
-                / len(members) ** 2
-            ),
+        logger.info(
+            "%s claim supported=%s over %d checks and %d intervals",
+            self.task.value,
+            self.supported,
+            len(self.checks),
+            len(self.intervals),
         )
-        for members in partition(order, enough, groups)
-    )
-    return Check(subject, found)

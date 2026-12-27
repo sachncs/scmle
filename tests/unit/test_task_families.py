@@ -5,8 +5,8 @@ import pytest
 
 from scmle.contracts import errors
 from scmle.contracts import tasks
-from scmle.evaluation import calibration
 from scmle.evaluation import ranking
+from scmle.evaluation.calibration import treatment
 from scmle.models import conformance
 import scmle.models.ranking.adapters
 import scmle.models.ranking.estimators
@@ -146,9 +146,9 @@ def test_a_linear_t_learner_is_calibrated_on_fresh_rows():
     model = scmle.models.uplift.estimators.Pair(
         classify=False, kind="linear"
     ).fit(x, outcome, arm)
-    claim = calibration.uplift(
-        fresh_outcome, fresh_arm, model.predict(fresh), draws=200
-    )
+    claim = treatment.Uplift.observe(
+        fresh_outcome, fresh_arm, model.predict(fresh)
+    ).claim(draws=200)
 
     assert claim.supported is True
 

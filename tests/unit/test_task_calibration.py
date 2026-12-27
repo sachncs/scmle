@@ -10,8 +10,12 @@ from scipy import stats
 
 from scmle.contracts import errors
 from scmle.contracts import tasks
-from scmle.evaluation import calibration
 from scmle.evaluation import ranking
+from scmle.evaluation.calibration import hazard
+from scmle.evaluation.calibration import relevance
+from scmle.evaluation.calibration import treatment
+from scmle.evaluation.calibration import verdict
+import scmle.evaluation.calibration.labels
 from scmle.models.survival import estimators
 
 
@@ -37,11 +41,11 @@ def levels(rows=4000, seed=0, shift=0.0):
 
 def test_group_statistics_follow_the_chi_square_formula():
     groups = (
-        calibration.Group(count=10, predicted=0.2, observed=0.3, variance=0.01),
-        calibration.Group(count=30, predicted=0.5, observed=0.4, variance=0.04),
+        verdict.Group(count=10, predicted=0.2, observed=0.3, variance=0.01),
+        verdict.Group(count=30, predicted=0.5, observed=0.4, variance=0.04),
     )
 
-    check = calibration.Check("demo", groups)
+    check = verdict.Check(subject="demo", groups=groups)
 
     assert check.tested is True
     assert check.statistic == pytest.approx(1.0 + 0.25)
@@ -51,8 +55,10 @@ def test_group_statistics_follow_the_chi_square_formula():
 
 
 def test_a_check_without_groups_is_untested_and_never_supports_a_claim():
-    check = calibration.Check("empty", ())
-    claim = calibration.Claim(tasks.Task.ORDINAL, "statement", (check,))
+    check = verdict.Check(subject="empty", groups=())
+    claim = verdict.Claim(
+        task=tasks.Task.ORDINAL, statement="statement", checks=(check,)
+    )
 
     assert check.tested is False
     assert numpy.isnan(check.pvalue)
@@ -62,7 +68,7 @@ def test_a_check_without_groups_is_untested_and_never_supports_a_claim():
 def test_partition_merges_short_groups_into_their_neighbour():
     order = numpy.arange(10)
 
-    found = calibration.partition(order, lambda members: len(members) >= 3, 4)
+    found = verdict.Check.partition(order, (numpy.ones(10),), 3, 4)
 
     assert [list(group) for group in found] == [
         [0, 1, 2],
@@ -72,7 +78,7 @@ def test_partition_merges_short_groups_into_their_neighbour():
 
 
 def test_partition_finds_nothing_when_the_whole_sample_is_too_small():
-    found = calibration.partition(numpy.arange(4), lambda m: len(m) >= 5, 2)
+    found = verdict.Check.partition(numpy.arange(4), (numpy.ones(4),), 5, 2)
 
     assert found == []
 
@@ -81,13 +87,23 @@ def test_bernoulli_groups_use_the_exact_null_variance():
     probability = numpy.repeat([0.6, 0.2], 5)
     outcome = numpy.array([1, 1, 1, 1, 0, 0, 0, 0, 0, 1])
 
-    check = calibration.bernoulli(
+    check = verdict.Check.bernoulli(
         "pair", probability, outcome, expected=1.0, groups=2
     )
 
     assert check.groups == (
-        calibration.Group(5, pytest.approx(0.2), 0.2, pytest.approx(0.032)),
-        calibration.Group(5, pytest.approx(0.6), 0.8, pytest.approx(0.048)),
+        verdict.Group(
+            count=5,
+            predicted=pytest.approx(0.2),
+            observed=0.2,
+            variance=pytest.approx(0.032),
+        ),
+        verdict.Group(
+            count=5,
+            predicted=pytest.approx(0.6),
+            observed=0.8,
+            variance=pytest.approx(0.048),
+        ),
     )
     assert check.statistic == pytest.approx(0.04 / 0.048)
     assert check.freedom == 2
@@ -96,7 +112,9 @@ def test_bernoulli_groups_use_the_exact_null_variance():
 def test_calibrated_ordinal_probabilities_support_the_claim():
     truth, probabilities = levels()
 
-    claim = calibration.ordinal(truth, probabilities)
+    claim = scmle.evaluation.calibration.labels.Labels(
+        truth=truth, probabilities=probabilities
+    ).ordinal()
 
     assert claim.task is tasks.Task.ORDINAL
     assert [check.subject for check in claim.checks] == [
@@ -104,15 +122,17 @@ def test_calibrated_ordinal_probabilities_support_the_claim():
         "level <= 1",
     ]
     assert all(check.tested for check in claim.checks)
-    assert claim.threshold == pytest.approx(calibration.LEVEL / 2)
+    assert claim.threshold == pytest.approx(verdict.LEVEL / 2)
     assert claim.supported is True
-    assert claim.statement == calibration.STATEMENTS[tasks.Task.ORDINAL]
+    assert claim.statement == verdict.STATEMENTS[tasks.Task.ORDINAL]
 
 
 def test_shifted_ordinal_probabilities_are_rejected():
     truth, probabilities = levels(shift=0.6)
 
-    claim = calibration.ordinal(truth, probabilities)
+    claim = scmle.evaluation.calibration.labels.Labels(
+        truth=truth, probabilities=probabilities
+    ).ordinal()
 
     assert claim.supported is False
     assert min(check.pvalue for check in claim.checks) < claim.threshold
@@ -120,12 +140,17 @@ def test_shifted_ordinal_probabilities_are_rejected():
 
 def test_ordinal_rejects_rows_that_do_not_sum_to_one():
     with pytest.raises(errors.InputError, match="sum to one"):
-        calibration.ordinal(numpy.array([0, 1]), numpy.full((2, 3), 0.5))
+        scmle.evaluation.calibration.labels.Labels(
+            truth=numpy.array([0, 1]), probabilities=numpy.full((2, 3), 0.5)
+        ).ordinal()
 
 
 def test_ordinal_rejects_a_level_outside_the_columns():
     with pytest.raises(errors.InputError, match="level"):
-        calibration.ordinal(numpy.array([0, 3]), numpy.full((2, 3), 1 / 3))
+        scmle.evaluation.calibration.labels.Labels(
+            truth=numpy.array([0, 3]),
+            probabilities=numpy.full((2, 3), 1 / 3),
+        ).ordinal()
 
 
 def test_multilabel_checks_each_label_and_spots_the_biased_one():
@@ -135,8 +160,12 @@ def test_multilabel_checks_each_label_and_spots_the_biased_one():
     stated = probabilities.copy()
     stated[:, 1] = numpy.clip(stated[:, 1] + 0.15, 0, 1)
 
-    fair = calibration.multilabel(truth, probabilities, ("red", "blue"))
-    biased = calibration.multilabel(truth, stated, ("red", "blue"))
+    fair = scmle.evaluation.calibration.labels.Labels(
+        truth=truth, probabilities=probabilities
+    ).multilabel(("red", "blue"))
+    biased = scmle.evaluation.calibration.labels.Labels(
+        truth=truth, probabilities=stated
+    ).multilabel(("red", "blue"))
 
     assert [check.subject for check in fair.checks] == [
         "label red",
@@ -150,14 +179,16 @@ def test_multilabel_checks_each_label_and_spots_the_biased_one():
 
 def test_probabilities_outside_the_unit_interval_are_refused():
     with pytest.raises(errors.InputError, match="between 0 and 1"):
-        calibration.multilabel(numpy.array([[0, 1]]), numpy.array([[1.2, 0.3]]))
+        scmle.evaluation.calibration.labels.Labels(
+            truth=numpy.array([[0, 1]]), probabilities=numpy.array([[1.2, 0.3]])
+        ).multilabel()
 
 
 def test_multilabel_needs_one_name_per_column():
     with pytest.raises(errors.InputError, match="names"):
-        calibration.multilabel(
-            numpy.zeros((3, 2)), numpy.full((3, 2), 0.5), ("only",)
-        )
+        scmle.evaluation.calibration.labels.Labels(
+            truth=numpy.zeros((3, 2)), probabilities=numpy.full((3, 2), 0.5)
+        ).multilabel(("only",))
 
 
 def cohort(rows=3000, seed=0):
@@ -176,7 +207,9 @@ def test_the_kaplan_meier_point_and_greenwood_variance_match_by_hand():
     duration = numpy.array([1.0, 2.0, 2.0, 3.0, 4.0])
     event = numpy.array([1, 1, 0, 1, 0])
 
-    estimate, variance = calibration.meier(duration, event, 3.0)
+    estimate, variance = hazard.Hazard(duration=duration, event=event).meier(
+        3.0
+    )
     curve = estimators.Curve.estimate(duration, event)
 
     # At-risk 5, 4, 2 with one event each: S = 4/5 * 3/4 * 1/2.
@@ -184,7 +217,10 @@ def test_the_kaplan_meier_point_and_greenwood_variance_match_by_hand():
     assert estimate == pytest.approx(curve.levels[curve.moments == 3.0][0])
     greenwood = 0.3**2 * (1 / (5 * 4) + 1 / (4 * 3) + 1 / (2 * 1))
     assert variance == pytest.approx(greenwood)
-    assert calibration.meier(duration, event, 0.5) == (1.0, 0.0)
+    assert hazard.Hazard(duration=duration, event=event).meier(0.5) == (
+        1.0,
+        0.0,
+    )
 
 
 def test_true_survival_curves_support_the_claim_at_each_horizon():
@@ -192,7 +228,7 @@ def test_true_survival_curves_support_the_claim_at_each_horizon():
     times = numpy.array([0.3, 0.7, 1.2])
     curve = numpy.exp(-numpy.outer(rate, times))
 
-    claim = calibration.survival(duration, event, curve, times)
+    claim = hazard.Hazard.observe(duration, event).claim(curve, times)
 
     assert [check.subject for check in claim.checks] == [
         "horizon 0.3",
@@ -207,14 +243,14 @@ def test_survival_curves_that_halve_the_hazard_are_rejected():
     times = numpy.array([0.3, 0.7, 1.2])
     curve = numpy.exp(-numpy.outer(rate / 2, times))
 
-    claim = calibration.survival(duration, event, curve, times)
+    claim = hazard.Hazard.observe(duration, event).claim(curve, times)
 
     assert claim.supported is False
 
 
 def test_survival_defaults_to_the_event_time_quartiles():
     duration, event = cohort()[2:]
-    times = calibration.quartiles(duration, event)
+    times = hazard.Hazard.observe(duration, event).quartiles()
     expected = numpy.quantile(duration[event == 1], [0.25, 0.5, 0.75])
 
     assert numpy.allclose(times, expected)
@@ -226,10 +262,12 @@ def test_a_fitted_cox_model_is_calibrated_on_fresh_rows():
     model = estimators.Hazards(penalty=1e-3).fit(
         x[:3000, None], duration[:3000], event[:3000]
     )
-    times = calibration.quartiles(duration[3000:], event[3000:])
+    times = hazard.Hazard.observe(duration[3000:], event[3000:]).quartiles()
     curve = model.predict_survival(x[3000:, None], times)
 
-    claim = calibration.survival(duration[3000:], event[3000:], curve, times)
+    claim = hazard.Hazard.observe(duration[3000:], event[3000:]).claim(
+        curve, times
+    )
 
     assert claim.supported is True
 
@@ -237,8 +275,8 @@ def test_a_fitted_cox_model_is_calibrated_on_fresh_rows():
 def test_survival_refuses_a_curve_of_the_wrong_width():
     duration, event = cohort(rows=50)[2:]
     with pytest.raises(errors.InputError, match="column per horizon"):
-        calibration.survival(
-            duration, event, numpy.ones((50, 2)), numpy.array([1.0])
+        hazard.Hazard.observe(duration, event).claim(
+            numpy.ones((50, 2)), numpy.array([1.0])
         )
 
 
@@ -254,7 +292,7 @@ def queries(count=300, size=12, seed=0, link=special.expit):
 def test_logistic_relevance_scores_are_calibrated_after_platt_scaling():
     scores, relevant, labels = queries()
 
-    claim = calibration.ranking(relevant, scores, labels)
+    claim = relevance.Relevance.observe(relevant, scores, labels).claim()
 
     assert [check.subject for check in claim.checks] == ["relevance >= 1"]
     assert claim.supported is True
@@ -265,7 +303,7 @@ def test_scores_with_a_non_monotone_link_cannot_be_calibrated():
         link=lambda s: numpy.where(numpy.abs(s) > 1.5, 0.9, 0.1)
     )
 
-    claim = calibration.ranking(relevant, scores, labels)
+    claim = relevance.Relevance.observe(relevant, scores, labels).claim()
 
     assert claim.supported is False
 
@@ -273,7 +311,7 @@ def test_scores_with_a_non_monotone_link_cannot_be_calibrated():
 def test_platt_maps_scores_monotonically_to_probabilities():
     scores, relevant = queries()[:2]
 
-    platt = calibration.Platt().fit(scores, relevant)
+    platt = relevance.Platt().fit(scores, relevant)
     mapped = platt.predict(numpy.array([-3.0, 0.0, 3.0]))
 
     assert numpy.all(numpy.diff(mapped) > 0)
@@ -281,7 +319,7 @@ def test_platt_maps_scores_monotonically_to_probabilities():
 
 
 def test_platt_with_one_class_predicts_that_class_share():
-    platt = calibration.Platt().fit(numpy.arange(4.0), numpy.ones(4))
+    platt = relevance.Platt().fit(numpy.arange(4.0), numpy.ones(4))
 
     assert numpy.array_equal(platt.predict(numpy.zeros(2)), numpy.ones(2))
 
@@ -289,7 +327,7 @@ def test_platt_with_one_class_predicts_that_class_share():
 def test_reversed_scores_do_not_support_the_ranking_claim():
     scores, relevant, labels = queries()
 
-    claim = calibration.ranking(relevant, -scores, labels)
+    claim = relevance.Relevance.observe(relevant, -scores, labels).claim()
 
     assert claim.checks[0].tested is False
     assert claim.intervals[0].name == "gain"
@@ -300,7 +338,9 @@ def test_reversed_scores_do_not_support_the_ranking_claim():
 def test_informative_scores_gain_ndcg_over_a_random_order():
     scores, relevant, labels = queries()
 
-    claim = calibration.ranking(relevant, scores, labels, draws=400)
+    claim = relevance.Relevance.observe(relevant, scores, labels).claim(
+        draws=400
+    )
 
     interval = claim.intervals[0]
     assert interval.null == 0.0
@@ -310,10 +350,10 @@ def test_informative_scores_gain_ndcg_over_a_random_order():
 def test_a_decreasing_platt_map_is_not_increasing():
     scores, relevant = queries()[:2]
 
-    assert calibration.Platt().fit(scores, relevant).increasing is True
-    assert calibration.Platt().fit(-scores, relevant).increasing is False
+    assert relevance.Platt().fit(scores, relevant).increasing is True
+    assert relevance.Platt().fit(-scores, relevant).increasing is False
     assert (
-        calibration.Platt().fit(scores, numpy.ones(len(scores))).increasing
+        relevance.Platt().fit(scores, numpy.ones(len(scores))).increasing
         is False
     )
 
@@ -324,7 +364,7 @@ def test_random_order_ndcg_by_hand():
 
     expected = 1.0 * discount.sum() / (2 * discount[0] + 1 * discount[1])
 
-    assert calibration.chance(grades) == pytest.approx(expected)
+    assert relevance.Relevance.chance(grades) == pytest.approx(expected)
 
 
 def test_the_random_order_expectation_matches_shuffled_orders():
@@ -344,14 +384,16 @@ def test_the_random_order_expectation_matches_shuffled_orders():
 
     # 5,000 shuffles put the mean within 0.01 at about five standard errors.
     assert numpy.mean(shuffled) == pytest.approx(
-        calibration.chance(grades), abs=0.01
+        relevance.Relevance.chance(grades), abs=0.01
     )
 
 
 def test_a_gain_without_scorable_queries_never_supports_the_claim():
     labels = numpy.repeat(numpy.arange(20), 5)
 
-    claim = calibration.ranking(numpy.zeros(100), numpy.arange(100.0), labels)
+    claim = relevance.Relevance.observe(
+        numpy.zeros(100), numpy.arange(100.0), labels
+    ).claim()
 
     assert numpy.isnan(claim.intervals[0].lower)
     assert claim.supported is False
@@ -359,13 +401,17 @@ def test_a_gain_without_scorable_queries_never_supports_the_claim():
 
 def test_negative_relevance_grades_are_refused():
     with pytest.raises(errors.InputError, match="negative"):
-        calibration.ranking(numpy.array([-1.0, 1.0]), numpy.ones(2), [0, 1])
+        relevance.Relevance.observe(
+            numpy.array([-1.0, 1.0]), numpy.ones(2), [0, 1]
+        ).claim()
 
 
 def test_ranking_with_one_query_cannot_be_tested():
     scores, relevant = queries(count=1, size=200)[:2]
 
-    claim = calibration.ranking(relevant, scores, numpy.zeros(200))
+    claim = relevance.Relevance.observe(
+        relevant, scores, numpy.zeros(200)
+    ).claim()
 
     assert claim.checks[0].tested is False
     assert claim.supported is False
@@ -384,7 +430,7 @@ def trial(rows=6000, seed=0):
 def test_the_true_effect_supports_the_uplift_claim_with_intervals():
     outcome, arm, effect = trial()
 
-    claim = calibration.uplift(outcome, arm, effect, draws=400)
+    claim = treatment.Uplift.observe(outcome, arm, effect).claim(draws=400)
 
     names = [interval.name for interval in claim.intervals]
     assert names == ["qini", "auuc"]
@@ -401,7 +447,9 @@ def test_a_random_ranking_does_not_support_the_uplift_claim():
     outcome, arm = trial()[:2]
     noise = numpy.random.default_rng(9).normal(size=len(arm))
 
-    claim = calibration.uplift(outcome, arm, noise * 0.01, draws=400)
+    claim = treatment.Uplift.observe(outcome, arm, noise * 0.01).claim(
+        draws=400
+    )
 
     assert claim.intervals[0].lower <= 0.0
     assert claim.supported is False
@@ -410,7 +458,9 @@ def test_a_random_ranking_does_not_support_the_uplift_claim():
 def test_an_effect_three_times_too_large_fails_effect_calibration():
     outcome, arm, effect = trial()
 
-    claim = calibration.uplift(outcome, arm, effect * 3 + 0.01, draws=200)
+    claim = treatment.Uplift.observe(outcome, arm, effect * 3 + 0.01).claim(
+        draws=200
+    )
 
     assert claim.intervals[0].lower > 0.0
     assert claim.checks[0].pvalue < claim.threshold
@@ -424,23 +474,27 @@ def test_the_area_under_the_uplift_curve_by_hand():
 
     # Walked 1: no control yet (0). Walked 2: 1 - 0 = 1, times 2/4.
     # Walked 3: 1 - 0.5 = 0.5, times 3/4. Walked 4: 0.5 - 0.5 = 0.
-    assert calibration.area(outcome, arm, score) == pytest.approx(
-        (0 + 0.5 + 0.375 + 0) / 4
-    )
+    assert treatment.Uplift(
+        outcome=outcome, arm=arm, score=score
+    ).area() == pytest.approx((0 + 0.5 + 0.375 + 0) / 4)
 
 
 def test_uplift_needs_both_arms():
     with pytest.raises(errors.InputError, match="both arms"):
-        calibration.uplift(numpy.ones(10), numpy.ones(10), numpy.ones(10))
+        treatment.Uplift.observe(
+            numpy.ones(10), numpy.ones(10), numpy.ones(10)
+        ).claim()
 
 
 def test_every_task_states_its_claim_and_the_claim_is_json_ready():
     truth, probabilities = levels(rows=200)
 
-    claim = calibration.ordinal(truth, probabilities)
+    claim = scmle.evaluation.calibration.labels.Labels(
+        truth=truth, probabilities=probabilities
+    ).ordinal()
     record = json.loads(json.dumps(dataclasses.asdict(claim)))
 
-    assert set(calibration.STATEMENTS) == {
+    assert set(verdict.STATEMENTS) == {
         tasks.Task.ORDINAL,
         tasks.Task.MULTILABEL,
         tasks.Task.SURVIVAL,
@@ -449,14 +503,14 @@ def test_every_task_states_its_claim_and_the_claim_is_json_ready():
     }
     assert record["task"] == "ordinal"
     assert record["supported"] == claim.supported
-    assert record["level"] == calibration.LEVEL
+    assert record["level"] == verdict.LEVEL
 
 
 REPLICATES = 1000
 """Seeded calibrated simulations per task in the size test."""
 
 MARGIN = stats.norm.ppf(0.999) * numpy.sqrt(
-    calibration.LEVEL * (1 - calibration.LEVEL) / REPLICATES
+    verdict.LEVEL * (1 - verdict.LEVEL) / REPLICATES
 )
 """Monte Carlo allowance on the measured size: a one-sided 99.9% binomial
 (normal) margin, so a test of exact size `LEVEL` fails this check once in a
@@ -466,23 +520,30 @@ thousand seeds; with 1,000 replicates it is about 2.1 percentage points."""
 def calibrated(task, seed):
     """One held-out claim of a calibrated model of `task`, drawn at `seed`."""
     if task is tasks.Task.ORDINAL:
-        return calibration.ordinal(*levels(seed=seed))
+        truth, probabilities = levels(seed=seed)
+        return scmle.evaluation.calibration.labels.Labels(
+            truth=truth, probabilities=probabilities
+        ).ordinal()
     if task is tasks.Task.MULTILABEL:
         rng = numpy.random.default_rng(seed)
         probabilities = rng.uniform(0.05, 0.95, size=(3000, 2))
         truth = (rng.random((3000, 2)) < probabilities).astype(int)
-        return calibration.multilabel(truth, probabilities)
+        return scmle.evaluation.calibration.labels.Labels(
+            truth=truth, probabilities=probabilities
+        ).multilabel()
     if task is tasks.Task.SURVIVAL:
         rate, duration, event = cohort(seed=seed)[1:]
         times = numpy.array([0.3, 0.7, 1.2])
         curve = numpy.exp(-numpy.outer(rate, times))
-        return calibration.survival(duration, event, curve, times)
+        return hazard.Hazard.observe(duration, event).claim(curve, times)
     if task is tasks.Task.RANKING:
         scores, relevant, labels = queries(seed=seed)
-        check = calibration.crossfit(relevant, scores, labels, "relevant")
-        return calibration.Claim(task, "", (check,))
+        check = relevance.Relevance(
+            grades=relevant, points=scores, labels=labels
+        ).crossfit(1.0, "relevant")
+        return verdict.Claim(task=task, statement="", checks=(check,))
     outcome, arm, effect = trial(rows=3000, seed=seed)
-    return calibration.uplift(outcome, arm, effect, draws=1)
+    return treatment.Uplift.observe(outcome, arm, effect).claim(draws=1)
 
 
 def size(task, replicates=REPLICATES):
@@ -497,6 +558,6 @@ def size(task, replicates=REPLICATES):
     return rejected / replicates
 
 
-@pytest.mark.parametrize("task", sorted(calibration.STATEMENTS, key=str))
+@pytest.mark.parametrize("task", sorted(verdict.STATEMENTS, key=str))
 def test_calibrated_predictions_are_rejected_at_most_at_the_level(task):
-    assert size(task) <= calibration.LEVEL + MARGIN
+    assert size(task) <= verdict.LEVEL + MARGIN
