@@ -9,6 +9,7 @@ import pytest
 
 from scmle.contracts import tasks
 from scmle.runtime import budget
+from scmle.runtime import launcher
 from scmle.runtime import limits
 
 
@@ -107,7 +108,7 @@ def test_governor_modes_describe_their_enforcement():
 
 
 def read_thread_setting(value):
-    return os.environ.get(limits.ACCELERATE_THREADS)
+    return os.environ.get(launcher.ACCELERATE_THREADS)
 
 
 def large_products(value):
@@ -129,8 +130,8 @@ def test_trial_processes_run_with_single_threaded_accelerate_and_survive():
 
 
 def test_the_environment_is_restored_after_starting_a_trial():
-    before = os.environ.get(limits.ACCELERATE_THREADS)
+    before = os.environ.get(launcher.ACCELERATE_THREADS)
 
     limits.Supervisor(30.0, None).run(double, 2)
 
-    assert os.environ.get(limits.ACCELERATE_THREADS) == before
+    assert os.environ.get(launcher.ACCELERATE_THREADS) == before
