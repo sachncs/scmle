@@ -309,12 +309,12 @@
    },
    {
     "action": "reject",
-    "reason": "model is experimental-only; add it to models.experimental_models for explicit opt-in",
+    "reason": "model is experimental-only; add it to models.experimental for explicit opt-in",
     "technique": "torch_ft_transformer"
    },
    {
     "action": "reject",
-    "reason": "model is experimental-only; add it to models.experimental_models for explicit opt-in",
+    "reason": "model is experimental-only; add it to models.experimental for explicit opt-in",
     "technique": "torch_jepa"
    },
    {

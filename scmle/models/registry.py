@@ -210,7 +210,7 @@ class Catalog:
             if not adapter.candidate and adapter.name not in experimental:
                 rejected[adapter.name] = (
                     "model is experimental-only; add it to "
-                    "models.experimental_models for explicit opt-in"
+                    "models.experimental for explicit opt-in"
                 )
                 continue
             reason = adapter.objection(task, rows)
