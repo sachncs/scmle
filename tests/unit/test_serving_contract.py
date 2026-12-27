@@ -510,7 +510,7 @@ def test_an_abandoned_call_knows_before_it_mutates_anything():
 
     def work():
         release.wait(20)
-        seen.append(guard.abandoned())
+        seen.append(guard.Admission.abandoned())
 
     try:
         with pytest.raises(guard.DeadlineError):
@@ -520,8 +520,8 @@ def test_an_abandoned_call_knows_before_it_mutates_anything():
         while not seen and time.monotonic() < deadline:
             time.sleep(0.02)
         assert seen == [True]
-        assert control.run(guard.abandoned) is False
-        assert guard.abandoned() is False
+        assert control.run(guard.Admission.abandoned) is False
+        assert guard.Admission.abandoned() is False
     finally:
         release.set()
         control.close()

@@ -18,7 +18,7 @@ import test_onnx_export
 
 from scmle.contracts import errors
 from scmle.contracts import tasks
-from scmle.inference import onnx_export
+from scmle.inference import export
 
 pytestmark = pytest.mark.skipif(
     importlib.util.find_spec("skl2onnx") is None
@@ -41,7 +41,7 @@ def training():
 
 def held_out():
     """Held-out rows carrying the rare level, an unseen level and missing."""
-    rows = test_onnx_export.frame(rows=onnx_export.ROWS + 1, seed=7)
+    rows = test_onnx_export.frame(rows=export.ROWS + 1, seed=7)
     rows.loc[::10, "cat"] = RARE
     rows.loc[5::10, "cat"] = UNSEEN
     rows.loc[7::30, "cat"] = None
@@ -75,9 +75,9 @@ def test_infrequent_and_unseen_levels_export_and_match(name, task, tmp_path):
     assert len(encoder(bundle).infrequent_categories_[0]) == 1
 
     path = bundle.export(tmp_path / "m.onnx", check=held_out())
-    report = onnx_export.verify(bundle, path, held_out())
+    report = export.Gate(bundle).verify(path, held_out())
 
-    assert report["max_difference"] <= onnx_export.DEFAULT_TOLERANCE
+    assert report["max_difference"] <= export.DEFAULT_TOLERANCE
     assert report["label_agreement"] == 1.0
 
 
@@ -93,4 +93,4 @@ def test_the_grouped_column_still_carries_signal(tmp_path):
     model.coef_[:, -1] = model.coef_[:, -1] + 5.0
 
     with pytest.raises(errors.BlockedError, match="differs"):
-        onnx_export.verify(bundle, path, held_out())
+        export.Gate(bundle).verify(path, held_out())

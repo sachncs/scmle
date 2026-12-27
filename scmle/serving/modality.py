@@ -268,7 +268,7 @@ class Service:
                 "status": "alive" if alive else "wedged",
                 **self.admission.state(),
             }
-        state = guard.assess(self.readiness, self.admission)
+        state = self.readiness.assess(self.admission)
         status = 200 if state["ready"] else 503
         if path == "/readyz":
             return status, {**state, "artifact_digest": self.digest}

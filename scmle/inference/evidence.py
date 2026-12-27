@@ -5,9 +5,8 @@ import dataclasses
 import datetime
 import hashlib
 import json
-import os
+import logging
 import pathlib
-import tempfile
 from typing import Any
 from typing import ClassVar
 
@@ -16,61 +15,64 @@ from scmle.contracts import errors
 from scmle.contracts import lineage
 from scmle.contracts import records
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Link:
     """Identity of one inference event linked to an exact model bundle.
 
     Attributes:
         event: Unique identifier of the inference event.
-        input_fingerprint: Fingerprint of the request input.
-        output_fingerprint: Fingerprint of the produced output.
-        bundle_digest: Digest of the model bundle that served the event.
+        payload: Fingerprint of the request input.
+        prediction: Fingerprint of the produced output.
+        bundle: Digest of the model bundle that served the event.
         timestamp: ISO 8601 time of the event, including a timezone.
-        graph_digest: Digest of the evidence graph after the event was added.
+        graph: Digest of the evidence graph after the event was added.
         spelling: Field names to the stored keys; `read` gives the field
             names back.
     """
 
     spelling: ClassVar[records.Spelling] = records.Spelling(
-        {"event_id": "event"},
         groups={
             "digests": {
-                "input_fingerprint": "payload",
-                "output_fingerprint": "prediction",
-                "bundle_digest": "bundle",
-                "graph_digest": "graph",
+                "payload": "payload",
+                "prediction": "prediction",
+                "bundle": "bundle",
+                "graph": "graph",
             }
         },
     )
 
     event: str
-    input_fingerprint: str
-    output_fingerprint: str
-    bundle_digest: str
+    payload: str
+    prediction: str
+    bundle: str
     timestamp: str
-    graph_digest: str
+    graph: str
 
     def __post_init__(self) -> None:
         """Validates the identity fields and the timestamp.
 
         Raises:
-            ValueError: If a field is not a non-blank string, the timestamp
+            InputError: If a field is not a non-blank string, the timestamp
                 is not ISO 8601, or the timestamp has no timezone.
         """
         for name in (
             "event",
-            "input_fingerprint",
-            "output_fingerprint",
-            "bundle_digest",
+            "payload",
+            "prediction",
+            "bundle",
             "timestamp",
-            "graph_digest",
+            "graph",
         ):
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
+                logger.debug("refusing a link whose %s is empty", name)
                 raise errors.InputError(f"{name} must not be empty")
         parsed = datetime.datetime.fromisoformat(self.timestamp)
         if parsed.tzinfo is None:
+            logger.debug("refusing a link timestamp without a timezone")
             raise errors.InputError("timestamp must include a timezone")
 
     def encode(self) -> dict[str, str]:
@@ -85,20 +87,20 @@ class Link:
         """Builds the inference node of the event.
 
         Returns:
-            A node `inference:<event_id>` whose attributes are the identity
+            A node `inference:<event>` whose attributes are the identity
             fields (without the graph digest) under their stored names and
             whose digest is the SHA-256 of their canonical JSON.
         """
-        payload = {
+        attributes = {
             "event": self.event,
-            "payload": self.input_fingerprint,
-            "prediction": self.output_fingerprint,
-            "bundle": self.bundle_digest,
+            "payload": self.payload,
+            "prediction": self.prediction,
+            "bundle": self.bundle,
             "timestamp": self.timestamp,
         }
         digest = hashlib.sha256(
             json.dumps(
-                payload,
+                attributes,
                 ensure_ascii=True,
                 separators=(",", ":"),
                 sort_keys=True,
@@ -108,21 +110,28 @@ class Link:
             identifier=f"inference:{self.event}",
             kind=lineage.Kind.INFERENCE,
             digest=digest,
-            attributes=dict(payload),
+            attributes=dict(attributes),
         )
 
 
 class Linker:
     """Appends exact-bundle inference nodes to a durable evidence graph."""
 
+    def __init__(self, path: str | pathlib.Path) -> None:
+        """Binds the linker to a graph file.
+
+        Args:
+            path: Path of the evidence graph JSON file.
+        """
+        self.path = pathlib.Path(path)
+
     def link(
         self,
-        graph_path: str | pathlib.Path,
         *,
-        event_id: str,
-        input_fingerprint: str,
-        output_fingerprint: str,
-        bundle_digest: str,
+        event: str,
+        payload: str,
+        prediction: str,
+        bundle: str,
         timestamp: str,
     ) -> Link:
         """Links an inference event and atomically persists the graph.
@@ -134,12 +143,11 @@ class Linker:
         is rejected.
 
         Args:
-            graph_path: Path of the evidence graph JSON file.
-            event_id: Unique identifier of the inference event.
-            input_fingerprint: Fingerprint of the request input.
-            output_fingerprint: Fingerprint of the produced output.
-            bundle_digest: Digest of the model bundle; it must equal the
-                digest of the graph's `bundle` node.
+            event: Unique identifier of the inference event.
+            payload: Fingerprint of the request input.
+            prediction: Fingerprint of the produced output.
+            bundle: Digest of the model bundle; it must equal the digest of
+                the graph's `bundle` node.
             timestamp: ISO 8601 time of the event, including a timezone.
 
         Returns:
@@ -147,26 +155,27 @@ class Linker:
             added.
 
         Raises:
-            ValueError: If an identity field is blank, the timestamp is
+            InputError: If an identity field is blank, the timestamp is
                 invalid or lacks a timezone, the graph has no bundle node,
-                `bundle_digest` does not match the graph's bundle, the event
-                ID is already used with a different identity, or the graph
-                file fails the checks of `load`.
+                `bundle` does not match the graph's bundle, the event ID is
+                already used with a different identity, or the graph file
+                fails the checks of `load`.
         """
         candidate = Link(
-            event=event_id,
-            input_fingerprint=input_fingerprint,
-            output_fingerprint=output_fingerprint,
-            bundle_digest=bundle_digest,
+            event=event,
+            payload=payload,
+            prediction=prediction,
+            bundle=bundle,
             timestamp=timestamp,
-            graph_digest="pending",
+            graph="pending",
         )
-        path = pathlib.Path(graph_path)
-        graph = self.load(path)
-        bundle = graph.nodes.get("bundle")
-        if bundle is None or bundle.kind is not lineage.Kind.BUNDLE:
+        graph = self.load()
+        served = graph.nodes.get("bundle")
+        if served is None or served.kind is not lineage.Kind.BUNDLE:
+            logger.debug("refusing a link: the graph has no bundle node")
             raise errors.InputError("evidence graph has no bundle node")
-        if bundle.digest != bundle_digest:
+        if served.digest != bundle:
+            logger.debug("refusing a link: the bundle digest differs")
             raise errors.InputError(
                 "inference bundle digest does not match graph"
             )
@@ -177,65 +186,42 @@ class Linker:
                 source="bundle", target=node.identifier, relationship="serves"
             )
         )
-        graph_record = graph.encode()
-        graph_record["graph_digest"] = graph.digest()
-        self.write(path, graph_record)
-        return dataclasses.replace(
-            candidate, graph_digest=str(graph_record["graph_digest"])
-        )
+        record = graph.encode()
+        record["graph_digest"] = graph.digest()
+        self.write(record)
+        logger.info("linked an inference event to the evidence graph")
+        return dataclasses.replace(candidate, graph=str(record["graph_digest"]))
 
-    @staticmethod
-    def load(path: str | pathlib.Path) -> lineage.Graph:
-        """Loads and validates a persisted evidence graph.
-
-        Args:
-            path: Path of the evidence graph JSON file.
+    def load(self) -> lineage.Graph:
+        """Loads and validates the persisted evidence graph.
 
         Returns:
             The graph rebuilt from the file.
 
         Raises:
-            TypeError: If the file does not hold a JSON object.
-            ValueError: If the stored `graph_digest` does not match the
+            KindError: If the file does not hold a JSON object.
+            InputError: If the stored `graph_digest` does not match the
                 content. A file without `graph_digest` is accepted.
         """
-        record = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+        record = json.loads(self.path.read_text(encoding="utf-8"))
         if not isinstance(record, Mapping):
+            logger.debug("refusing an evidence graph that is not an object")
             raise errors.KindError("evidence graph must be a JSON object")
         graph = lineage.Graph.decode(record)
-        expected_digest = record.get("graph_digest")
-        if expected_digest is not None and expected_digest != graph.digest():
+        stored = record.get("graph_digest")
+        if stored is not None and stored != graph.digest():
+            logger.debug("refusing an evidence graph whose digest differs")
             raise errors.InputError(
                 "evidence graph digest does not match content"
             )
         return graph
 
-    @staticmethod
-    def write(path: pathlib.Path, record: dict[str, Any]) -> None:
-        """Persists graph JSON with flushed contents and directory metadata.
-
-        The record is written to a temporary file in the same directory,
-        synced, and moved over `path`; the temporary file is removed on any
-        failure.
+    def write(self, record: dict[str, Any]) -> None:
+        """Persists graph JSON atomically, with flushed directory metadata.
 
         Args:
-            path: Destination file; missing parent directories are created.
-            record: JSON-serializable graph record.
+            record: JSON-serializable graph record; missing parent
+                directories of the file are created.
         """
-        path.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, temporary_name = tempfile.mkstemp(
-            dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
-        )
-        try:
-            with os.fdopen(
-                descriptor, "w", encoding="utf-8", newline="\n"
-            ) as handle:
-                json.dump(record, handle, ensure_ascii=False, sort_keys=True)
-                handle.write("\n")
-                handle.flush()
-                os.fsync(handle.fileno())
-            pathlib.Path(temporary_name).replace(path)
-            durability.disk.flush(path.parent)
-        except BaseException:
-            pathlib.Path(temporary_name).unlink(missing_ok=True)
-            raise
+        content = json.dumps(record, ensure_ascii=False, sort_keys=True)
+        durability.disk.write(self.path, (content + "\n").encode("utf-8"))

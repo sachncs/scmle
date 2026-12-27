@@ -1,13 +1,16 @@
 """Explicit column-name policy applied to incoming inference data."""
 
 import dataclasses
+import logging
 
 import pandas
 
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Mapper:
     """Explicit policy for reconciling incoming column names with a schema.
 
@@ -64,26 +67,31 @@ class Mapper:
         """
         unknown = sorted(set(self.renames.values()) - set(expected))
         if unknown:
+            logger.debug(
+                "refusing %d rename targets not in the schema", len(unknown)
+            )
             raise errors.SchemaError(
                 f"rename targets not in the model schema: {unknown}",
                 {"unknown": unknown},
             )
-        by_key = {self.normalize(name): name for name in expected}
+        keyed = {self.normalize(name): name for name in expected}
         mapping: dict[str, str] = {}
         for column in map(str, frame.columns):
             if column in expected:
                 continue
             target = self.renames.get(column)
             if target is None and (self.insensitive or self.whitespace):
-                target = by_key.get(self.normalize(column))
+                target = keyed.get(self.normalize(column))
             if target is not None:
                 mapping[column] = target
         targets = list(mapping.values())
         clashes = sorted({t for t in targets if targets.count(t) > 1})
         clashes += [t for t in mapping.values() if t in frame.columns]
         if clashes:
+            logger.debug("refusing an ambiguous column mapping")
             raise errors.SchemaError(
                 f"ambiguous column mapping onto {sorted(set(clashes))}",
                 {"ambiguous": sorted(set(clashes))},
             )
+        logger.debug("renaming %d incoming columns", len(mapping))
         return frame.rename(columns=mapping)

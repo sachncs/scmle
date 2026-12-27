@@ -128,9 +128,11 @@ class Exchange(server.BaseHTTPRequestHandler):
         self.started = time.monotonic()
         caller = self.headers.get("X-Request-ID")
         if caller is None:
-            self.identifier = guard.mint()
+            self.identifier = guard.Ticket.mint()
             return True
-        self.identifier = caller if guard.wellformed(caller) else guard.mint()
+        self.identifier = (
+            caller if guard.Ticket.wellformed(caller) else guard.Ticket.mint()
+        )
         if self.identifier != caller:
             self.fail(
                 400,

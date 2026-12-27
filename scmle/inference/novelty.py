@@ -10,6 +10,7 @@ anything beyond the training range like an edge point.
 """
 
 import dataclasses
+import logging
 from typing import Any
 from typing import Self
 
@@ -20,6 +21,8 @@ from sklearn import pipeline
 
 from scmle.contracts import data
 from scmle.preparation import preprocessing
+
+logger = logging.getLogger(__name__)
 
 TRAIN_ROWS = 20000
 TREES = 100
@@ -68,6 +71,7 @@ class Strangeness:
             The detector, or None when both column tuples are empty.
         """
         if not (numeric or categorical):
+            logger.info("no novelty detector: there are no feature columns")
             return None
         plan = data.Blueprint(numeric=numeric, categorical=categorical)
         options = data.Preprocessing(scale=True)
@@ -145,7 +149,7 @@ class Strangeness:
         for column, (low, high) in self.fences.items():
             values = pandas.to_numeric(features[column], errors="coerce")
             outside[column] = (values < low) | (values > high)
-        out_of_range = (
+        beyond = (
             outside.any(axis=1) if len(outside.columns) else raw < -numpy.inf
         )
         return pandas.DataFrame(
@@ -159,7 +163,7 @@ class Strangeness:
                     ]
                     for row in outside.to_numpy()
                 ],
-                "out_of_distribution": (raw < self.threshold) | out_of_range,
+                "out_of_distribution": (raw < self.threshold) | beyond,
             },
             index=features.index,
         )

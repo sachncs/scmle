@@ -440,7 +440,7 @@ def test_explicit_renames_map_incoming_names(trained):
     bundle, features = trained
     renamed = features.rename(columns={"num": "customer_age", "cat": "segment"})
     mapping = scmle.inference.mapping.Mapper(
-        {"customer_age": "num", "segment": "cat"}
+        renames={"customer_age": "num", "segment": "cat"}
     )
     numpy.testing.assert_array_equal(
         bundle.predict(renamed, mapping), bundle.predict(features)
@@ -474,17 +474,21 @@ def test_ambiguous_or_unknown_mappings_are_rejected(trained):
     with pytest.raises(errors.SchemaError, match="ambiguous"):
         bundle.predict(
             double,
-            scmle.inference.mapping.Mapper({"a": "num", "other": "num"}),
+            scmle.inference.mapping.Mapper(
+                renames={"a": "num", "other": "num"}
+            ),
         )
     with pytest.raises(errors.SchemaError, match="not in the model schema"):
         bundle.predict(
-            features, scmle.inference.mapping.Mapper({"num": "ghost"})
+            features, scmle.inference.mapping.Mapper(renames={"num": "ghost"})
         )
 
 
 def test_exact_matches_are_never_renamed(trained):
     bundle, features = trained
-    mapping = scmle.inference.mapping.Mapper({"num": "cat"}, insensitive=True)
+    mapping = scmle.inference.mapping.Mapper(
+        renames={"num": "cat"}, insensitive=True
+    )
     # "num" already exists exactly, so the rename request is ignored.
     numpy.testing.assert_array_equal(
         bundle.predict(features, mapping), bundle.predict(features)

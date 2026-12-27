@@ -187,7 +187,7 @@ def test_export_and_package_pass_their_options(monkeypatch, tmp_path):
         False,
     )
     assert delivery.Export().execute(args) == command.EXIT_OK
-    default = delivery.onnx_export.DEFAULT_TOLERANCE
+    default = delivery.export.DEFAULT_TOLERANCE
     assert calls == [("b", False), ("model.onnx", None, default, False)]
     calls.clear()
     delivery.Export().execute(

@@ -20,34 +20,23 @@ import contextlib
 import contextvars
 import enum
 import functools
+import logging
 import re
 import threading
 import time
 from typing import Any
+from typing import ClassVar
 import uuid
 
 from scmle.contracts import errors
 
-REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+logger = logging.getLogger(__name__)
+
 # Consecutive timed-out calls after which the replica reports itself not
 # alive, so the platform restarts it. Policy: one or two slow requests are
 # noise; three in a row with no success between them means the model or a
 # worker is wedged, and a computation cannot be cancelled in-process.
 STRIKES = 3
-CURRENT = threading.local()
-
-
-def abandoned() -> bool:
-    """Whether the caller of the work running on this thread gave up.
-
-    Work run by `Admission.run` checks this before it mutates state,
-    so a request answered with a 504 changes nothing (SRV-2).
-
-    Returns:
-        True once the call has timed out; False outside such work.
-    """
-    flag = getattr(CURRENT, "abandoned", None)
-    return bool(flag is not None and flag.is_set())
 
 
 class Phase(enum.StrEnum):
@@ -179,21 +168,52 @@ class Readiness:
                 "reason": self.reason,
             }
 
+    def assess(self, admission: "Admission") -> Mapping[str, Any]:
+        """Readiness, which a timed-out call still running takes away.
+
+        Args:
+            admission: The admission control whose workers are counted.
+
+        Returns:
+            The readiness snapshot, with `ready` false and the reason set
+            while any timed-out call holds a worker (SRV-1), and the
+            admission counts under `workers`.
+        """
+        snapshot = self.snapshot()
+        workers = admission.state()
+        if snapshot["ready"] and workers["stuck"]:
+            logger.info(
+                "readiness withdrawn: %d timed-out calls still running",
+                workers["stuck"],
+            )
+            snapshot["ready"] = False
+            snapshot["reason"] = (
+                f"{workers['stuck']} timed-out call(s) still running"
+            )
+        return {**snapshot, "workers": workers}
+
 
 class Admission:
-    """Bounds concurrent requests and the time one request may take."""
+    """Bounds concurrent requests and the time one request may take.
+
+    Attributes:
+        current: Per-thread holder of the abandoned flag of the work that
+            `run` executes on that thread.
+    """
+
+    current: ClassVar[threading.local] = threading.local()
 
     def __init__(
         self,
-        max_concurrent: int,
-        timeout_seconds: float,
+        capacity: int,
+        timeout: float,
         strikes: int = STRIKES,
     ) -> None:
         """Creates the concurrency slots and a worker pool of that size.
 
         Args:
-            max_concurrent: Requests allowed in flight; more get a 429.
-            timeout_seconds: Time a scoring call may take before the caller
+            capacity: Requests allowed in flight; more get a 429.
+            timeout: Seconds a scoring call may take before the caller
                 gets a 504. The computation itself cannot be cancelled, so a
                 timed-out call keeps its worker until it returns; the
                 replica stays ready while a free worker remains and is not
@@ -203,19 +223,33 @@ class Admission:
         Raises:
             ConfigError: If a limit is not positive.
         """
-        if max_concurrent < 1 or timeout_seconds <= 0 or strikes < 1:
+        if capacity < 1 or timeout <= 0 or strikes < 1:
+            logger.debug("refusing admission limits that are not positive")
             raise errors.ConfigError("limits must be positive")
-        self.capacity = max_concurrent
-        self.timeout = timeout_seconds
+        self.capacity = capacity
+        self.timeout = timeout
         self.strikes = strikes
-        self.slots = threading.BoundedSemaphore(max_concurrent)
+        self.slots = threading.BoundedSemaphore(capacity)
         self.pool = concurrent.futures.ThreadPoolExecutor(
-            max_workers=max_concurrent, thread_name_prefix="score"
+            max_workers=capacity, thread_name_prefix="score"
         )
         self.lock = threading.Lock()
         self.busy = 0
         self.stuck = 0
         self.misses = 0
+
+    @classmethod
+    def abandoned(cls) -> bool:
+        """Whether the caller of the work running on this thread gave up.
+
+        Work run by `run` checks this before it mutates state, so a request
+        answered with a 504 changes nothing (SRV-2).
+
+        Returns:
+            True once the call has timed out; False outside such work.
+        """
+        flag = getattr(cls.current, "abandoned", None)
+        return bool(flag is not None and flag.is_set())
 
     @property
     def clear(self) -> bool:
@@ -249,6 +283,7 @@ class Admission:
             OverloadedError: If all slots are in use.
         """
         if not self.slots.acquire(blocking=False):
+            logger.debug("refusing a request: every slot is in use")
             raise OverloadedError(
                 f"more than {self.capacity} requests in flight"
             )
@@ -280,14 +315,15 @@ class Admission:
         flag = threading.Event()
 
         def guarded() -> Any:
-            CURRENT.abandoned = flag
+            self.current.abandoned = flag
             try:
                 return work()
             finally:
-                CURRENT.abandoned = None
+                self.current.abandoned = None
 
         with self.lock:
             if self.busy >= self.capacity:
+                logger.debug("refusing a request: every worker is busy")
                 raise OverloadedError(f"all {self.capacity} workers are busy")
             self.busy += 1
         # The worker runs in the caller's context, so the request id bound
@@ -304,6 +340,9 @@ class Admission:
                     self.misses += 1
             if not flag.is_set():
                 return future.result()
+            logger.warning(
+                "a call exceeded %s seconds and keeps its worker", self.timeout
+            )
             raise DeadlineError(
                 f"request exceeded {self.timeout} seconds"
             ) from error
@@ -335,46 +374,38 @@ class Admission:
         self.pool.shutdown(wait=False, cancel_futures=True)
 
 
-def assess(readiness: Readiness, admission: Admission) -> Mapping[str, Any]:
-    """Readiness, which a timed-out call still running takes away.
+class Ticket:
+    """Request ids: checks a caller's id and mints server-side ones.
 
-    Args:
-        readiness: The verify, load and warm-up tracker.
-        admission: The admission control whose workers are counted.
-
-    Returns:
-        The readiness snapshot, with `ready` false and the reason set while
-        any timed-out call holds a worker (SRV-1), and the admission counts
-        under `workers`.
+    Attributes:
+        pattern: What a caller id must match in full: 1 to 128 characters,
+            starting with a letter or digit, then letters, digits and `.`,
+            `_`, `:` or `-`.
+        prefix: What every server-side id starts with.
     """
-    snapshot = readiness.snapshot()
-    workers = admission.state()
-    if snapshot["ready"] and workers["stuck"]:
-        snapshot["ready"] = False
-        snapshot["reason"] = (
-            f"{workers['stuck']} timed-out call(s) still running"
-        )
-    return {**snapshot, "workers": workers}
 
+    pattern: ClassVar[re.Pattern[str]] = re.compile(
+        r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}"
+    )
+    prefix: ClassVar[str] = "srv-"
 
-def wellformed(request_id: str) -> bool:
-    """Checks whether a caller request id is safe to echo in a header.
+    @classmethod
+    def wellformed(cls, request: str) -> bool:
+        """Checks whether a caller request id is safe to echo in a header.
 
-    Args:
-        request_id: The id supplied by the caller.
+        Args:
+            request: The id supplied by the caller.
 
-    Returns:
-        True when it matches `REQUEST_ID_PATTERN` in full: 1 to 128
-        characters, starting with a letter or digit, then letters, digits and
-        `.`, `_`, `:` or `-`.
-    """
-    return REQUEST_ID_PATTERN.fullmatch(request_id) is not None
+        Returns:
+            True when it matches `pattern` in full.
+        """
+        return cls.pattern.fullmatch(request) is not None
 
+    @classmethod
+    def mint(cls) -> str:
+        """Returns an opaque server-side request id with no request data.
 
-def mint() -> str:
-    """Returns an opaque server-side request id with no request data.
-
-    Returns:
-        A new random id of the form `srv-<32 hex digits>`.
-    """
-    return f"srv-{uuid.uuid4().hex}"
+        Returns:
+            A new random id of the form `srv-<32 hex digits>`.
+        """
+        return f"{cls.prefix}{uuid.uuid4().hex}"

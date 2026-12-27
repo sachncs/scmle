@@ -45,30 +45,28 @@ def test_linker_persists_exact_bundle_link_and_is_idempotent(tmp_path):
     """
     path = tmp_path / "evidence" / "graph.json"
     write_graph(path, build_graph())
-    linker = evidence.Linker()
+    linker = evidence.Linker(path)
 
     first = linker.link(
-        path,
-        event_id="event-1",
-        input_fingerprint="sha256:input",
-        output_fingerprint="sha256:output",
-        bundle_digest="sha256:bundle",
+        event="event-1",
+        payload="sha256:input",
+        prediction="sha256:output",
+        bundle="sha256:bundle",
         timestamp="2026-10-20T10:00:00+00:00",
     )
     second = linker.link(
-        path,
-        event_id="event-1",
-        input_fingerprint="sha256:input",
-        output_fingerprint="sha256:output",
-        bundle_digest="sha256:bundle",
+        event="event-1",
+        payload="sha256:input",
+        prediction="sha256:output",
+        bundle="sha256:bundle",
         timestamp="2026-10-20T10:00:00+00:00",
     )
 
     assert first == second
-    restored = linker.load(path)
+    restored = linker.load()
     assert restored.nodes["inference:event-1"].kind is lineage.Kind.INFERENCE
     assert restored.reachable("bundle", "inference:event-1")
-    assert first.graph_digest == restored.digest()
+    assert first.graph == restored.digest()
 
 
 def test_linker_rejects_conflicting_event_and_bundle_identity(tmp_path):
@@ -78,20 +76,20 @@ def test_linker_rejects_conflicting_event_and_bundle_identity(tmp_path):
     """
     path = tmp_path / "graph.json"
     write_graph(path, build_graph())
-    linker = evidence.Linker()
+    linker = evidence.Linker(path)
     arguments = {
-        "event_id": "event-1",
-        "input_fingerprint": "sha256:input",
-        "output_fingerprint": "sha256:output",
-        "bundle_digest": "sha256:bundle",
+        "event": "event-1",
+        "payload": "sha256:input",
+        "prediction": "sha256:output",
+        "bundle": "sha256:bundle",
         "timestamp": "2026-10-20T10:00:00+00:00",
     }
-    linker.link(path, **arguments)
+    linker.link(**arguments)
 
     with pytest.raises(ValueError, match="conflicting evidence node"):
-        linker.link(path, **{**arguments, "output_fingerprint": "sha256:other"})
+        linker.link(**{**arguments, "prediction": "sha256:other"})
     with pytest.raises(ValueError, match="does not match graph"):
-        linker.link(path, **{**arguments, "bundle_digest": "sha256:new"})
+        linker.link(**{**arguments, "bundle": "sha256:new"})
 
 
 def test_linker_validates_graph_integrity_and_event_timestamp(tmp_path):
@@ -101,18 +99,17 @@ def test_linker_validates_graph_integrity_and_event_timestamp(tmp_path):
     record = json.loads(path.read_text(encoding="utf-8"))
     record["graph_digest"] = "sha256:tampered"
     path.write_text(json.dumps(record), encoding="utf-8")
-    linker = evidence.Linker()
+    linker = evidence.Linker(path)
     with pytest.raises(ValueError, match="digest does not match"):
-        linker.load(path)
+        linker.load()
 
     write_graph(path, build_graph())
     with pytest.raises(ValueError, match="timezone"):
         linker.link(
-            path,
-            event_id="event-1",
-            input_fingerprint="sha256:input",
-            output_fingerprint="sha256:output",
-            bundle_digest="sha256:bundle",
+            event="event-1",
+            payload="sha256:input",
+            prediction="sha256:output",
+            bundle="sha256:bundle",
             timestamp="2026-10-20T10:00:00",
         )
 
@@ -132,11 +129,10 @@ def test_linker_rejects_missing_bundle(tmp_path):
     write_graph(path, graph)
 
     with pytest.raises(ValueError, match="no bundle node"):
-        evidence.Linker().link(
-            path,
-            event_id="event-1",
-            input_fingerprint="sha256:input",
-            output_fingerprint="sha256:output",
-            bundle_digest="sha256:bundle",
+        evidence.Linker(path).link(
+            event="event-1",
+            payload="sha256:input",
+            prediction="sha256:output",
+            bundle="sha256:bundle",
             timestamp="2026-10-20T10:00:00+00:00",
         )

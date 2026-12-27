@@ -12,7 +12,7 @@ import scmle.artifacts.bundle
 from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.contracts import tasks
-from scmle.inference import onnx_export
+from scmle.inference import export
 from scmle.models import registry
 from scmle.preparation import preprocessing
 
@@ -66,9 +66,9 @@ def test_classifiers_match_the_pipeline_within_tolerance(name, tmp_path):
     bundle, features = make_bundle(name, tasks.Task.BINARY)
 
     path = bundle.export(tmp_path / "m.onnx", check=features)
-    report = onnx_export.verify(bundle, path, features)
+    report = export.Gate(bundle).verify(path, features)
 
-    assert report["max_difference"] <= onnx_export.DEFAULT_TOLERANCE
+    assert report["max_difference"] <= export.DEFAULT_TOLERANCE
     assert report["label_agreement"] >= 0.99
 
 
@@ -95,14 +95,14 @@ def test_a_regressor_matches_on_scaled_values(tmp_path):
     path = bundle.export(tmp_path / "m.onnx", check=features)
 
     assert path.exists()
-    assert onnx_export.verify(bundle, path, features)["max_difference"] < 1e-3
+    assert export.Gate(bundle).verify(path, features)["max_difference"] < 1e-3
 
 
 def test_the_exported_classifier_agrees_in_class_order(tmp_path):
     bundle, features = make_bundle("logistic_regression", tasks.Task.BINARY)
     path = bundle.export(tmp_path / "m.onnx", check=features)
 
-    result = onnx_export.verify(bundle, path, features)
+    result = export.Gate(bundle).verify(path, features)
 
     assert result["label_agreement"] == 1.0
     assert list(bundle.classes) == ["no", "yes"]
@@ -137,7 +137,7 @@ def test_a_failed_parity_check_names_the_difference(tmp_path):
     path = bundle.export(tmp_path / "m.onnx", unverified=True)
 
     with pytest.raises(errors.BlockedError, match="differs"):
-        onnx_export.verify(bundle, path, features, tolerance=0.0)
+        export.Gate(bundle).verify(path, features, tolerance=0.0)
 
 
 def test_an_export_without_held_out_rows_is_blocked_by_default(tmp_path):
@@ -165,7 +165,7 @@ def test_the_manifest_records_the_check_or_its_skipping(tmp_path):
     skipped = bundle.export(tmp_path / "b.onnx", unverified=True)
 
     def read(path):
-        manifest = path.with_name(path.name + onnx_export.MANIFEST)
+        manifest = path.with_name(path.name + export.MANIFEST)
         return json.loads(manifest.read_text())
 
     assert read(checked)["verified"] is True
@@ -198,7 +198,7 @@ def test_boosted_models_export_and_decode_their_string_labels(name, tmp_path):
 
     path = bundle.export(tmp_path / "m.onnx", check=features)
 
-    result = onnx_export.verify(bundle, path, features)
+    result = export.Gate(bundle).verify(path, features)
     assert result["label_agreement"] >= 0.99
 
 
@@ -232,7 +232,7 @@ def test_nan_outputs_do_not_pass_the_parity_check(monkeypatch, tmp_path):
             pass
 
         def run(self, names, inputs):
-            return [numpy.full(onnx_export.ROWS, numpy.nan)]
+            return [numpy.full(export.ROWS, numpy.nan)]
 
     bundle = types.SimpleNamespace(
         classes=None,
@@ -240,14 +240,18 @@ def test_nan_outputs_do_not_pass_the_parity_check(monkeypatch, tmp_path):
         prepare=lambda rows: rows,
     )
     monkeypatch.setattr(
-        onnx_export,
+        export.Runtime,
         "load",
-        lambda: (None, types.SimpleNamespace(InferenceSession=Session)),
+        classmethod(
+            lambda cls: export.Runtime(
+                convert=None,
+                runtime=types.SimpleNamespace(InferenceSession=Session),
+            )
+        ),
     )
-    monkeypatch.setattr(onnx_export, "feed", lambda b, rows: {})
+    monkeypatch.setattr(export.Exporter, "feed", lambda self, rows: {})
     with pytest.raises(errors.BlockedError, match="differs"):
-        onnx_export.verify(
-            bundle,
+        export.Gate(bundle).verify(
             tmp_path / "m.onnx",
-            pandas.DataFrame({"a": range(onnx_export.ROWS)}),
+            pandas.DataFrame({"a": range(export.ROWS)}),
         )

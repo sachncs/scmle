@@ -163,12 +163,11 @@ with open(graph) as file:
 bundle = next(n["digest"] for n in nodes if n["identifier"] == "bundle")
 request = b'{"rows": [{"tenure": 12, "spend": 70.5, "plan": "basic"}]}'
 response = b'{"predictions": [1]}'
-Linker().link(
-    graph,
-    event_id="request-123",
-    input_fingerprint="sha256:" + hashlib.sha256(request).hexdigest(),
-    output_fingerprint="sha256:" + hashlib.sha256(response).hexdigest(),
-    bundle_digest=bundle,
+Linker(graph).link(
+    event="request-123",
+    payload="sha256:" + hashlib.sha256(request).hexdigest(),
+    prediction="sha256:" + hashlib.sha256(response).hexdigest(),
+    bundle=bundle,
     timestamp="2026-10-20T12:00:00+00:00",
 )`}</code></pre>
   <p>The linker verifies the graph and bundle identities, writes the graph atomically, and makes exact event replay idempotent. It does not replace redaction, retention, access control, or independent release review.</p>

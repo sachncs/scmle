@@ -11,7 +11,8 @@ from scmle.contracts import artifacts
 from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.contracts import tasks
-from scmle.inference import onnx_export
+from scmle.inference import export
+from scmle.inference import lowering
 from scmle.models import registry
 from scmle.preparation import anonymity
 from scmle.preparation import preprocessing
@@ -67,7 +68,7 @@ def test_the_fitted_pipeline_hides_rare_levels():
     features = frame()
     bundle = make_bundle("logistic_regression", tasks.Task.BINARY, features)
 
-    found = onnx_export.masks(onnx_export.unwrap(bundle.pipeline))
+    found = lowering.Graph.unwrap(bundle.pipeline).masks()
 
     assert found
     hidden = {h for mask, ignored in found for h in mask.hidden.get("cat", [])}
@@ -83,9 +84,9 @@ def test_classifiers_with_rare_levels_match_within_tolerance(name, tmp_path):
     held = frame(seed=1)
 
     path = bundle.export(tmp_path / "m.onnx", check=held)
-    report = onnx_export.verify(bundle, path, held)
+    report = export.Gate(bundle).verify(path, held)
 
-    assert report["max_difference"] <= onnx_export.DEFAULT_TOLERANCE
+    assert report["max_difference"] <= export.DEFAULT_TOLERANCE
     assert report["label_agreement"] >= 0.99
 
 
@@ -95,9 +96,9 @@ def test_a_regressor_with_rare_levels_matches_within_tolerance(tmp_path):
     held = frame(seed=2)
 
     path = bundle.export(tmp_path / "m.onnx", check=held)
-    report = onnx_export.verify(bundle, path, held)
+    report = export.Gate(bundle).verify(path, held)
 
-    assert report["max_difference"] <= onnx_export.DEFAULT_TOLERANCE
+    assert report["max_difference"] <= export.DEFAULT_TOLERANCE
 
 
 def test_rare_and_unseen_levels_reach_the_graph_masked():
@@ -107,9 +108,9 @@ def test_rare_and_unseen_levels_reach_the_graph_masked():
         {"num": [0.0, 0.0, 0.0], "cat": ["r3", "never", "a"], "kind": "x"}
     )
 
-    fed = onnx_export.feed(bundle, rows)["cat"].ravel()
+    fed = export.Exporter(bundle).feed(rows)["cat"].ravel()
 
-    found = onnx_export.masks(onnx_export.unwrap(bundle.pipeline))
+    found = lowering.Graph.unwrap(bundle.pipeline).masks()
     mask = next(m for m, names in found if "cat" in names)
     assert fed[0] == artifacts.Cloak(key=mask.salt).token("r3")
     assert fed[0] in mask.hidden["cat"]
@@ -120,10 +121,10 @@ def test_rare_and_unseen_levels_reach_the_graph_masked():
 def test_a_column_under_two_different_masks_is_refused():
     features = frame()
     bundle = make_bundle("logistic_regression", tasks.Task.BINARY, features)
-    fitted = onnx_export.unwrap(bundle.pipeline)
+    fitted = lowering.Graph.unwrap(bundle.pipeline)
     other = anonymity.Mask(floor=artifacts.FLOOR + 50).fit(features[["cat"]])
-    first, names = onnx_export.masks(fitted)[0]
+    first, names = fitted.masks()[0]
     assert "cat" in names
 
     with pytest.raises(errors.ArtifactError, match="cat"):
-        onnx_export.agree([(first, names), (other, ["cat"])])
+        lowering.Graph.agree([(first, names), (other, ["cat"])])

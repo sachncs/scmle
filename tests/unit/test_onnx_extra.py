@@ -10,11 +10,11 @@ import importlib
 import pytest
 
 from scmle.contracts import errors
-from scmle.inference import onnx_export
+from scmle.inference import export
 
 
 class TestOnnxExtra:
-    """`onnx_export.export` when a module of the extra is missing."""
+    """`export.Exporter.export` when a module of the extra is missing."""
 
     @pytest.mark.parametrize("missing", ["skl2onnx", "onnxruntime"])
     def test_the_export_refuses_naming_the_extra(
@@ -28,9 +28,9 @@ class TestOnnxExtra:
                 raise ModuleNotFoundError(f"No module named {name!r}")
             return real(name, *args, **kwargs)
 
-        monkeypatch.setattr(onnx_export.importlib, "import_module", absent)
+        monkeypatch.setattr(export.importlib, "import_module", absent)
         # The extra is checked before the bundle is read, so any object
         # stands in for one.
         with pytest.raises(errors.ArtifactError, match="'onnx' extra"):
-            onnx_export.export(object(), tmp_path / "model.onnx")
+            export.Exporter(object()).export(tmp_path / "model.onnx")
         assert not (tmp_path / "model.onnx").exists()

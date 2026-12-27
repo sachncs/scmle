@@ -276,7 +276,7 @@ class Server(abc.ABC):
             rows = validation.Validator(bundle.schema).describe(frame)
             response = bundle.score(frame)
             self.enforce(rows)
-            if remember and not guard.abandoned():
+            if remember and not guard.Admission.abandoned():
                 bundle.remember(frame)
         response.update(
             {

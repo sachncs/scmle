@@ -92,7 +92,7 @@ def test_project_run_persists_separate_estimation_evidence(tmp_path):
         persisted_evaluation["parameter_estimation"]
         == result.evaluation["parameter_estimation"]
     )
-    graph = Linker.load(result.directory / "evidence_graph.json")
+    graph = Linker(result.directory / "evidence_graph.json").load()
     parameter_node = graph.nodes["parameter-estimation"]
     assert parameter_node.digest == restored.digest()
     assert parameter_node.attributes["artifact"] == "parameter_estimation.json"
@@ -197,7 +197,7 @@ def test_resume_reconstructs_estimation_and_rebinds_evidence(tmp_path):
         "artifact": "parameter_estimation.json",
         "digest": report.digest(),
     }
-    graph = Linker.load(original / "evidence_graph.json")
+    graph = Linker(original / "evidence_graph.json").load()
     assert graph.nodes["parameter-estimation"].digest == report.digest()
     assert graph.reachable("snapshot", "parameter-estimation")
     assert graph.reachable("evaluation", "parameter-estimation")

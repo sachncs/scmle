@@ -5886,3 +5886,15 @@ when it moved to another module.
 - `scmle.cli.command.validators` -> `Command.validators`
 - `scmle.data.modalities.geospatial.geometry.GeometryError`, `TemporalError`, `SHA256_HEX_LENGTH` -> `scmle.data.modalities.geospatial.identity.GeometryError`, `TemporalError`, `SHA256_HEX_LENGTH` (`Placemark.verify`, `identify` and `timestamp` are inherited from `identity.Stamp`)
 - `scmle.data.modalities.geospatial.raster.Picture`, `Scan`, `STRIP`, `GRID`, `NOISE`, `RADIUS` -> `scmle.data.modalities.geospatial.picture.Picture`, `Scan`, `STRIP`, `GRID`, `NOISE`, `RADIUS`
+- `scmle.inference.onnx_export` -> `scmle.inference.export` (`Runtime`, `Exporter`, `Gate`) and `scmle.inference.lowering` (`Node` kinds, `Graph`)
+- `scmle.inference.onnx_export.load()` -> `export.Runtime.load()` (fields `convert`, `runtime`); `enrol` -> `export.Runtime.enrol`
+- `scmle.inference.onnx_export.export(bundle, path)` -> `export.Exporter(bundle).export(path)`; `feed(bundle, frame)` -> `Exporter(bundle).feed(frame)`
+- `scmle.inference.onnx_export.verify(bundle, path, frame, tolerance)` -> `export.Gate(bundle).verify(path, frame, tolerance)`; `decode` and `record` likewise on `Gate`; `enough` -> `Gate.enough`
+- `scmle.inference.onnx_export.unwrap(fitted)` -> `lowering.Graph.unwrap(fitted)` (a `Graph`; the pipeline is `.model`); `uncast(model)`, `grouping(model)`, `masks(model)` -> `Graph(model).uncast()`, `.grouping()`, `.masks()`; `agree` -> `Graph.agree`; `replace` -> `Node.regroup`
+- `scmle.inference.onnx_export.casts(step)`, `imputes(step)` -> `lowering.Node.wrap(step).prepared()`; `grouper(step)`, `leading(step)` -> `Node.wrap(step).grouper()`, `.leading()`; `named` -> `Node.named`; `passthrough` -> `Node.identity`; `SENTINEL`, `CASTS`, `WRAPPERS` -> `lowering`
+- `scmle.inference.guard.abandoned()` -> `guard.Admission.abandoned()`; `assess(readiness, admission)` -> `readiness.assess(admission)`; `wellformed`, `mint` -> `guard.Ticket.wellformed`, `Ticket.mint`; `Admission(max_concurrent, timeout_seconds)` -> `Admission(capacity, timeout)`
+- `scmle.inference.evidence.Linker().link(path, event_id=, input_fingerprint=, output_fingerprint=, bundle_digest=, timestamp=)` -> `Linker(path).link(event=, payload=, prediction=, bundle=, timestamp=)`; `Linker.load(path)`, `Linker.write(path, record)` -> `Linker(path).load()`, `.write(record)`
+- `scmle.inference.evidence.Link` fields `input_fingerprint`, `output_fingerprint`, `bundle_digest`, `graph_digest` -> `payload`, `prediction`, `bundle`, `graph` (keyword-only; stored keys unchanged)
+- `scmle.inference.mapping.Mapper(renames, insensitive, whitespace)` is keyword-only
+- `scmle.inference.onnx_export.INSTALL_HINT`, `MODEL_WRAPPERS`, `CODES_KEY` -> `scmle.inference.export.HINT`, `WRAPPERS`, `MARKER`
+- `scmle.inference.guard.REQUEST_ID_PATTERN` -> `guard.Ticket.pattern`

@@ -418,7 +418,8 @@ def bind(
             node. A missing or corrupt graph file raises from the loader.
     """
     graph_path = run_directory / "evidence_graph.json"
-    graph = evidence.Linker.load(graph_path)
+    linker = evidence.Linker(graph_path)
+    graph = linker.load()
     evaluation_node = graph.nodes.get("evaluation")
     snapshot_node = graph.nodes.get("snapshot")
     if evaluation_node is None or snapshot_node is None:
@@ -468,7 +469,7 @@ def bind(
     )
     record = updated.encode()
     record["graph_digest"] = updated.digest()
-    evidence.Linker.write(graph_path, record)
+    linker.write(record)
 
 
 def persist(

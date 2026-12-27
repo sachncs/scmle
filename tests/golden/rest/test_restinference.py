@@ -1,5 +1,5 @@
 """Golden tests for scmle.inference (evidence, guard, mapping, novelty,
-validation and onnx_export)."""
+validation, export and lowering)."""
 
 import json
 import threading
@@ -20,10 +20,11 @@ from scmle.contracts import lineage
 from scmle.contracts import tasks
 from scmle.data.validation import columns
 from scmle.inference import evidence
+from scmle.inference import export
 from scmle.inference import guard
+from scmle.inference import lowering
 from scmle.inference import mapping
 from scmle.inference import novelty
-from scmle.inference import onnx_export
 from scmle.inference import validation
 from scmle.models import registry
 from scmle.preparation import preprocessing
@@ -63,17 +64,17 @@ class TestEvidence:
     def test_link(self, golden, tmp_path):
         path = tmp_path / "evidence" / "graph.json"
         self.graph(path)
-        linker = evidence.Linker()
+        linker = evidence.Linker(path)
         fields = {
-            "event_id": "event-1",
-            "input_fingerprint": "sha256:in",
-            "output_fingerprint": "sha256:out",
-            "bundle_digest": "sha256:bundle",
+            "event": "event-1",
+            "payload": "sha256:in",
+            "prediction": "sha256:out",
+            "bundle": "sha256:bundle",
             "timestamp": STAMP,
         }
-        first = linker.link(path, **fields)
-        second = linker.link(path, **fields)
-        other = linker.link(path, **{**fields, "event_id": "event-2"})
+        first = linker.link(**fields)
+        second = linker.link(**fields)
+        other = linker.link(**{**fields, "event": "event-2"})
         nobundle = tmp_path / "nobundle.json"
         nobundle.write_text(
             json.dumps(lineage.Graph().encode()), encoding="utf-8"
@@ -93,33 +94,34 @@ class TestEvidence:
                 "node": first.node().encode(),
                 "file": json.loads(path.read_text(encoding="utf-8")),
                 "files": sorted(p.name for p in path.parent.iterdir()),
-                "load": linker.load(path).encode(),
+                "load": linker.load().encode(),
                 "conflict": golden.attempt(
-                    linker.link, path, **{**fields, "output_fingerprint": "x"}
+                    linker.link, **{**fields, "prediction": "x"}
                 ),
                 "wrong_bundle": golden.attempt(
-                    linker.link, path, **{**fields, "bundle_digest": "sha256:z"}
+                    linker.link, **{**fields, "bundle": "sha256:z"}
                 ),
-                "no_bundle": golden.attempt(linker.link, nobundle, **fields),
-                "tampered": golden.attempt(linker.load, tampered),
-                "listed": golden.attempt(linker.load, listed),
+                "no_bundle": golden.attempt(
+                    evidence.Linker(nobundle).link, **fields
+                ),
+                "tampered": golden.attempt(evidence.Linker(tampered).load),
+                "listed": golden.attempt(evidence.Linker(listed).load),
                 "blank": golden.attempt(
-                    linker.link, path, **{**fields, "event_id": " "}
+                    linker.link, **{**fields, "event": " "}
                 ),
                 "naive": golden.attempt(
                     linker.link,
-                    path,
                     **{**fields, "timestamp": "2026-10-20T10:00:00"},
                 ),
                 "badtime": golden.attempt(
-                    linker.link, path, **{**fields, "timestamp": "never"}
+                    linker.link, **{**fields, "timestamp": "never"}
                 ),
             }
         )
 
     def test_write(self, golden, tmp_path):
         target = tmp_path / "a" / "b.json"
-        evidence.Linker.write(target, {"z": 1, "a": "é"})
+        evidence.Linker(target).write({"z": 1, "a": "é"})
         golden.check(
             {
                 "text": target.read_text(encoding="utf-8"),
@@ -175,8 +177,8 @@ class TestGuard:
             ]
         }
         results["run"] = admission.run(lambda: 41 + 1)
-        results["abandoned_inside"] = admission.run(guard.abandoned)
-        results["abandoned_outside"] = guard.abandoned()
+        results["abandoned_inside"] = admission.run(guard.Admission.abandoned)
+        results["abandoned_outside"] = guard.Admission.abandoned()
 
         def boom():
             raise TimeoutError("own timeout")
@@ -190,7 +192,7 @@ class TestGuard:
         for step in guard.STEPS:
             readiness.begin(step)
             readiness.complete(step)
-        assessed = dict(guard.assess(readiness, admission))
+        assessed = dict(readiness.assess(admission))
         assessed["completed"] = sorted(assessed["completed"])
         results["assess"] = assessed
         admission.close()
@@ -203,7 +205,7 @@ class TestGuard:
 
         def slow():
             release.wait(5)
-            seen.append(guard.abandoned())
+            seen.append(guard.Admission.abandoned())
             return "late"
 
         results = {"timeout": golden.attempt(admission.run, slow)}
@@ -214,7 +216,7 @@ class TestGuard:
         for step in guard.STEPS:
             readiness.begin(step)
             readiness.complete(step)
-        assessed = dict(guard.assess(readiness, admission))
+        assessed = dict(readiness.assess(admission))
         assessed["completed"] = sorted(assessed["completed"])
         results["assess"] = assessed
         release.set()
@@ -229,11 +231,11 @@ class TestGuard:
         golden.check(results)
 
     def test_ids(self, golden):
-        minted = guard.mint()
+        minted = guard.Ticket.mint()
         golden.check(
             {
                 "wellformed": {
-                    value: guard.wellformed(value)
+                    value: guard.Ticket.wellformed(value)
                     for value in (
                         "abc",
                         "A1._:-z",
@@ -248,9 +250,9 @@ class TestGuard:
                 "mint_shape": [
                     minted[:4],
                     len(minted),
-                    guard.wellformed(minted),
+                    guard.Ticket.wellformed(minted),
                 ],
-                "mint_unique": minted != guard.mint(),
+                "mint_unique": minted != guard.Ticket.mint(),
             }
         )
 
@@ -469,70 +471,77 @@ class Exports:
 
 
 class TestExport:
-    """onnx_export helpers that need no converter, and its refusals."""
+    """export and lowering helpers that need no converter, and refusals."""
 
     def test_helpers(self, golden):
         bundle = Exports.bundle()
-        fitted = onnx_export.unwrap(bundle.pipeline)
-        found = onnx_export.masks(fitted)
+        graph = lowering.Graph.unwrap(bundle.pipeline)
+        fitted = graph.model
+        found = graph.masks()
         cast = sklearn.preprocessing.FunctionTransformer(
             columns.Quantitative.floating
         )
         odd = sklearn.preprocessing.FunctionTransformer(numpy.log1p)
         imputer = impute.SimpleImputer(strategy="constant", fill_value="?")
-        clone = onnx_export.uncast(fitted)
+        clone = graph.uncast()
         golden.check(
             {
                 "constants": {
-                    "rows": onnx_export.ROWS,
-                    "tolerance": onnx_export.DEFAULT_TOLERANCE,
-                    "unit": onnx_export.UNIT,
-                    "sentinel": onnx_export.SENTINEL,
+                    "rows": export.ROWS,
+                    "tolerance": export.DEFAULT_TOLERANCE,
+                    "unit": export.UNIT,
+                    "sentinel": lowering.SENTINEL,
                 },
                 "unwrap": type(fitted).__name__,
-                "unwrap_bad": golden.attempt(onnx_export.unwrap, object()),
+                "unwrap_bad": golden.attempt(lowering.Graph.unwrap, object()),
                 "imputes": [
-                    onnx_export.imputes(imputer),
-                    onnx_export.imputes(impute.SimpleImputer()),
-                    onnx_export.imputes("x"),
+                    lowering.Node.wrap(imputer).prepared(),
+                    lowering.Node.wrap(impute.SimpleImputer()).prepared(),
+                    lowering.Node.wrap("x").prepared(),
                 ],
                 "casts": [
-                    onnx_export.casts(cast),
-                    onnx_export.casts(
+                    lowering.Node.wrap(cast).prepared(),
+                    lowering.Node.wrap(
                         sklearn.preprocessing.FunctionTransformer()
-                    ),
-                    onnx_export.casts(imputer),
-                    onnx_export.casts(sklearn.preprocessing.StandardScaler()),
-                    golden.attempt(onnx_export.casts, odd),
+                    ).prepared(),
+                    lowering.Node.wrap(imputer).prepared(),
+                    lowering.Node.wrap(
+                        sklearn.preprocessing.StandardScaler()
+                    ).prepared(),
+                    golden.attempt(lowering.Node.wrap(odd).prepared),
                 ],
-                "passthrough": onnx_export.passthrough()
+                "passthrough": lowering.Node.identity()
                 .transform(numpy.array([[1.5], [2.0]]))
                 .tolist(),
                 "masks": [
                     (type(mask).__name__, names) for mask, names in found
                 ],
                 "hidden": [mask.hidden for mask, ignored in found],
-                "agree": golden.attempt(onnx_export.agree, found),
-                "grouping": onnx_export.grouping(fitted),
+                "agree": golden.attempt(lowering.Graph.agree, found),
+                "grouping": graph.grouping(),
                 "leading": [
-                    onnx_export.leading("drop"),
-                    onnx_export.leading(sklearn.preprocessing.StandardScaler()),
+                    lowering.Node.wrap("drop").leading(),
+                    lowering.Node.wrap(
+                        sklearn.preprocessing.StandardScaler()
+                    ).leading(),
                 ],
                 "named": [
-                    onnx_export.named(["a", "b"]),
-                    golden.attempt(onnx_export.named, [0, 1]),
+                    lowering.Node.named(["a", "b"]),
+                    golden.attempt(lowering.Node.named, [0, 1]),
                 ],
                 "uncast_steps": [name for name, ignored in clone.steps],
                 "uncast_same": clone is fitted,
-                "feed": onnx_export.feed(bundle, Exports.frame(rows=8, seed=5)),
+                "feed": export.Exporter(bundle).feed(
+                    Exports.frame(rows=8, seed=5)
+                ),
                 "enough": [
-                    golden.attempt(onnx_export.enough, None),
+                    golden.attempt(export.Gate.enough, None),
                     golden.attempt(
-                        onnx_export.enough, pandas.DataFrame({"a": [1] * 10})
+                        export.Gate.enough, pandas.DataFrame({"a": [1] * 10})
                     ),
                     len(
-                        onnx_export.enough(
-                            pandas.DataFrame({"a": [0] * onnx_export.ROWS})
+                        export.Gate.enough(
+                            pandas.DataFrame({"a": [0] * export.ROWS})
                         )
                     ),
                 ],
@@ -542,7 +551,7 @@ class TestExport:
     def test_grouping(self, golden):
         model = Exports.grouping(["c"])[0]
         several = Exports.grouping(["c", "d"])[0]
-        clone = onnx_export.uncast(model)
+        clone = lowering.Graph(model).uncast()
         encoder = clone.named_steps["prep"].transformers_[0][1]
         bundle = types.SimpleNamespace(
             pipeline=model,
@@ -554,19 +563,21 @@ class TestExport:
         )
         golden.check(
             {
-                "grouping": onnx_export.grouping(model),
+                "grouping": lowering.Graph(model).grouping(),
                 "replaced": [list(map(str, c)) for c in encoder.categories_],
                 "replaced_unknown": encoder.handle_unknown,
                 "grouper": type(
-                    onnx_export.grouper(
+                    lowering.Node.wrap(
                         model.named_steps["prep"].transformers_[0][1]
-                    )
+                    ).grouper()
                 ).__name__,
-                "grouper_plain": onnx_export.grouper(
+                "grouper_plain": lowering.Node.wrap(
                     sklearn.preprocessing.StandardScaler()
+                ).grouper(),
+                "feed": export.Exporter(bundle).feed(probe),
+                "several_rare": golden.attempt(
+                    lowering.Graph(several).grouping
                 ),
-                "feed": onnx_export.feed(bundle, probe),
-                "several_rare": golden.attempt(onnx_export.grouping, several),
             }
         )
 
@@ -586,20 +597,20 @@ class TestExport:
 
         graph = tmp_path / "model.onnx"
         graph.write_bytes(b"graph-bytes")
-        verified = onnx_export.record(
-            bundle,
+        gate = export.Gate(bundle)
+        verified = gate.record(
             graph,
             {"rows": 299.0, "max_difference": 1e-6, "label_agreement": 1.0},
             1e-4,
         )
         skipped_path = tmp_path / "other.onnx"
         skipped_path.write_bytes(b"other")
-        skipped = onnx_export.record(bundle, skipped_path, None, 2e-4)
+        skipped = gate.record(skipped_path, None, 2e-4)
         golden.check(
             {
-                "decoded": onnx_export.decode(bundle, session("1"), [1, 0, 1]),
-                "raw": onnx_export.decode(bundle, session(None), [1, 0]),
-                "other_marker": onnx_export.decode(bundle, session("0"), [1]),
+                "decoded": gate.decode(session("1"), [1, 0, 1]),
+                "raw": gate.decode(session(None), [1, 0]),
+                "other_marker": gate.decode(session("0"), [1]),
                 "verified_path": verified,
                 "verified": json.loads(verified.read_text(encoding="utf-8")),
                 "skipped": json.loads(skipped.read_text(encoding="utf-8")),
@@ -614,17 +625,17 @@ class TestExport:
         )
         golden.check(
             {
-                "load": golden.attempt(onnx_export.load),
+                "load": golden.attempt(export.Runtime.load),
                 "export": golden.attempt(
-                    onnx_export.export, bundle, tmp_path / "m.onnx"
+                    export.Exporter(bundle).export, tmp_path / "m.onnx"
                 ),
                 "verify_small": golden.attempt(
-                    onnx_export.verify, bundle, tmp_path / "m.onnx", None
+                    export.Gate(bundle).verify, tmp_path / "m.onnx", None
                 ),
                 "verify": golden.attempt(
-                    onnx_export.verify, bundle, tmp_path / "m.onnx", held
+                    export.Gate(bundle).verify, tmp_path / "m.onnx", held
                 ),
-                "enrol": onnx_export.enrol(),
+                "enrol": export.Runtime.enrol(),
             }
         )
 
@@ -633,11 +644,15 @@ class TestExport:
         extras.Extras.hide(monkeypatch, keep=("onnx",))
         bundle = Exports.bundle()
         held = Exports.frame(rows=300, seed=1)
-        path = onnx_export.export(bundle, tmp_path / "m.onnx")
-        checked = onnx_export.verify(bundle, path, held)
+        path = export.Exporter(bundle).export(tmp_path / "m.onnx")
+        checked = export.Gate(bundle).verify(path, held)
+        runtime = export.Runtime.load()
         golden.check(
             {
-                "load": [type(part).__name__ for part in onnx_export.load()],
+                "load": [
+                    type(runtime.convert).__name__,
+                    type(runtime.runtime).__name__,
+                ],
                 "export": [path.name, path.stat().st_size > 0],
                 "verify": {
                     "rows": checked["rows"],
@@ -645,7 +660,7 @@ class TestExport:
                     "close": checked["max_difference"] < 1e-4,
                 },
                 "small": golden.attempt(
-                    onnx_export.verify, bundle, path, held.head(10)
+                    export.Gate(bundle).verify, path, held.head(10)
                 ),
             }
         )

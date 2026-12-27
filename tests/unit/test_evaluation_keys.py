@@ -228,12 +228,12 @@ def test_verification_writes_directory():
 
 def link() -> evidence.Link:
     return evidence.Link(
-        "e1",
-        "sha256:" + "a" * 64,
-        "sha256:" + "b" * 64,
-        "sha256:" + "c" * 64,
-        NOW,
-        "sha256:" + "d" * 64,
+        event="e1",
+        payload="sha256:" + "a" * 64,
+        prediction="sha256:" + "b" * 64,
+        bundle="sha256:" + "c" * 64,
+        timestamp=NOW,
+        graph="sha256:" + "d" * 64,
     )
 
 

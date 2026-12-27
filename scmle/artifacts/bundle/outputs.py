@@ -9,7 +9,7 @@ import pandas
 from scmle.artifacts.bundle import core
 from scmle.contracts import errors
 from scmle.contracts import tasks
-from scmle.inference import onnx_export
+from scmle.inference import export
 import scmle.inference.mapping
 
 
@@ -115,21 +115,21 @@ class Outputs(core.Core):
         self,
         path: str | pathlib.Path,
         check: pandas.DataFrame | None = None,
-        tolerance: float = onnx_export.DEFAULT_TOLERANCE,
+        tolerance: float = export.DEFAULT_TOLERANCE,
         unverified: bool = False,
     ) -> pathlib.Path:
         """Writes the pipeline as an ONNX graph (`onnx` extra), verified.
 
         Verification is the default: the graph and the pipeline score
         `check`, rows held out from training, and the export is blocked
-        when they diverge (`onnx_export.verify`). Too few held-out rows
+        when they diverge (`export.Gate.verify`). Too few held-out rows
         are refused before the converter is imported or run. A blocked
         graph is removed. `<path>.manifest.json` records the graph's
         digest and the check's result, or that the check was skipped.
 
         Args:
             path: Destination file.
-            check: At least `onnx_export.ROWS` held-out rows to score with
+            check: At least `export.ROWS` held-out rows to score with
                 both the graph and the pipeline.
             tolerance: Largest allowed probability / scaled value difference;
                 a larger value is the gate's override.
@@ -145,7 +145,7 @@ class Outputs(core.Core):
                 are supported), an attached probability calibrator, or a
                 missing `onnx` extra.
             BlockedError: When the check fails: fewer than
-                `onnx_export.ROWS` rows (none given included), or a
+                `export.ROWS` rows (none given included), or a
                 divergence beyond `tolerance`.
             ConfigError: When `check` is given with `unverified`.
         """
@@ -154,16 +154,17 @@ class Outputs(core.Core):
                 "pass held-out rows to check, or unverified, not both"
             )
         if not unverified:
-            onnx_export.enough(check)
-        written = onnx_export.export(self, path)
+            export.Gate.enough(check)
+        written = export.Exporter(self).export(path)
+        gate = export.Gate(self)
         report = None
         if not unverified:
             try:
-                report = onnx_export.verify(self, written, check, tolerance)
+                report = gate.verify(written, check, tolerance)
             except errors.BlockedError:
                 written.unlink(missing_ok=True)
                 raise
-        onnx_export.record(self, written, report, tolerance)
+        gate.record(written, report, tolerance)
         return written
 
     def predict_survival(

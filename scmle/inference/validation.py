@@ -1,11 +1,14 @@
 """Schema validation of inference input against a bundle's contract."""
 
+import logging
 from typing import Any
 
 import pandas
 
 from scmle.contracts import artifacts
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 MAX_REPORTED_UNSEEN = 20
 
@@ -73,12 +76,12 @@ class Validator:
             reported by `report`, not row facts.
         """
         wanted = [c for c in self.schema.features if c in frame.columns]
-        null_mask = frame[wanted].isna() if wanted else frame.iloc[:, :0]
-        unseen_values: dict[str, pandas.Series] = {}
+        nulls = frame[wanted].isna() if wanted else frame.iloc[:, :0]
+        flagged: dict[str, pandas.Series] = {}
         for column in self.schema.categorical:
             if column in frame.columns:
                 values = frame[column]
-                unseen_values[column] = pandas.Series(
+                flagged[column] = pandas.Series(
                     [
                         bool(pandas.notna(value))
                         and not self.schema.admits(column, str(value))
@@ -88,12 +91,10 @@ class Validator:
                 )
         return [
             {
-                "missing": [
-                    c for c in wanted if bool(null_mask.iloc[position][c])
-                ],
+                "missing": [c for c in wanted if bool(nulls.iloc[position][c])],
                 "unseen": {
                     column: str(frame[column].iloc[position])
-                    for column, flags in unseen_values.items()
+                    for column, flags in flagged.items()
                     if bool(flags.iloc[position])
                 },
             }
@@ -114,6 +115,10 @@ class Validator:
         """
         report = self.report(frame)
         if not report.valid:
+            logger.debug(
+                "refusing input missing %d required columns",
+                len(report.missing),
+            )
             raise errors.SchemaError(
                 f"input is missing required columns: {list(report.missing)}",
                 {"missing": list(report.missing)},
@@ -124,6 +129,7 @@ class Validator:
             if (coerced.isna() & frame[column].notna()).any():
                 bad.append(column)
         if bad:
+            logger.debug("refusing %d numeric columns with text", len(bad))
             raise errors.SchemaError(
                 f"non-numeric values in numeric columns: {bad}",
                 {"columns": bad},

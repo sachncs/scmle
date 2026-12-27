@@ -11,7 +11,7 @@ from scmle import durability
 from scmle.artifacts import bundle
 from scmle.cli import command
 from scmle.deploy import packaging
-from scmle.inference import onnx_export
+from scmle.inference import export
 import scmle.inference.mapping
 from scmle.operations import signals
 from scmle.security import access
@@ -65,9 +65,9 @@ class Prediction(command.Command):
         """
         model = bundle.Bundle.load(args.bundle, trusted=args.trusted)
         mapping = scmle.inference.mapping.Mapper(
-            dict(pair.split("=", 1) for pair in args.rename),
-            args.case_insensitive,
-            args.strip_whitespace,
+            renames=dict(pair.split("=", 1) for pair in args.rename),
+            insensitive=args.case_insensitive,
+            whitespace=args.strip_whitespace,
         )
         frame = pandas.DataFrame(
             {"prediction": model.predict(args.data, mapping)}
@@ -255,13 +255,13 @@ class Export(command.Command):
             help=(
                 "CSV or Parquet rows held out from training; the graph is "
                 f"exported only when it matches the pipeline on at least "
-                f"{onnx_export.ROWS} of them"
+                f"{export.ROWS} of them"
             ),
         )
         parser.add_argument(
             "--tolerance",
             type=float,
-            default=onnx_export.DEFAULT_TOLERANCE,
+            default=export.DEFAULT_TOLERANCE,
             help="largest allowed probability / scaled value difference",
         )
         parser.add_argument(
