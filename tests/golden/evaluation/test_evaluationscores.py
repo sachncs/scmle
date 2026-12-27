@@ -56,12 +56,12 @@ class TestMultitarget:
         golden.check(
             "multitarget",
             {
-                "f1_macro_labels": multitarget.f1_macro_labels(truth, guess),
-                "f1_micro_labels": multitarget.f1_micro_labels(truth, guess),
-                "hamming": multitarget.hamming(truth, guess),
-                "subset_accuracy": multitarget.subset_accuracy(truth, guess),
-                "r2": multitarget.r2(real, noisy),
-                "mae_mean_scaled": multitarget.mae_mean_scaled(real, noisy),
+                "f1_macro_labels": multitarget.Macro.measure(truth, guess),
+                "f1_micro_labels": multitarget.Micro.measure(truth, guess),
+                "hamming": multitarget.Hamming.measure(truth, guess),
+                "subset_accuracy": multitarget.Subset.measure(truth, guess),
+                "r2": multitarget.Rsquared.measure(real, noisy),
+                "mae_mean_scaled": multitarget.Relative.measure(real, noisy),
             },
         )
 
@@ -73,12 +73,12 @@ class TestOrdinal:
         golden.check(
             "ordinal",
             {
-                "kappa": ordinal.kappa(truth, guess),
-                "levels": ordinal.kappa(truth, guess, levels=range(5)),
+                "kappa": ordinal.Kappa.measure(truth, guess),
+                "levels": ordinal.Kappa.measure(truth, guess, levels=range(5)),
                 "constant": golden.attempt(
-                    ordinal.kappa, numpy.zeros(4), numpy.zeros(4)
+                    ordinal.Kappa.measure, numpy.zeros(4), numpy.zeros(4)
                 ),
-                "distance": ordinal.distance(truth, guess),
+                "distance": ordinal.Distance.measure(truth, guess),
             },
         )
 
@@ -92,24 +92,21 @@ class TestProper:
         levels = [0.1, 0.5, 0.9]
         quantiles = numpy.column_stack([median - 1.28, median, median + 1.28])
         history = numpy.cumsum(Draws.normal(3, 40))
+        observed = proper_scores.Observed(truth=truth)
         golden.check(
             "properscores",
             {
-                "pinball": [
-                    proper_scores.pinball(truth, median, q) for q in levels
-                ],
-                "winkler": proper_scores.winkler(truth, lower, upper, 0.2),
-                "wis": proper_scores.weighted_interval_score(
-                    truth, median, {0.2: (lower, upper), 0.8: narrow}
+                "pinball": [observed.pinball(median, q) for q in levels],
+                "winkler": observed.winkler(lower, upper, 0.2),
+                "wis": observed.interval(
+                    median, {0.2: (lower, upper), 0.8: narrow}
                 ),
-                "crps": proper_scores.crps(truth, quantiles, levels),
-                "naivescale": proper_scores.naivescale(history),
-                "seasonal": proper_scores.naivescale(history, season=4),
-                "mase": proper_scores.mase(truth, median, history),
-                "mase4": proper_scores.mase(truth, median, history, season=4),
-                "flat": golden.attempt(
-                    proper_scores.mase, truth, median, numpy.ones(10)
-                ),
+                "crps": observed.crps(quantiles, levels),
+                "naivescale": proper_scores.Observed.scale(history),
+                "seasonal": proper_scores.Observed.scale(history, season=4),
+                "mase": observed.mase(median, history),
+                "mase4": observed.mase(median, history, season=4),
+                "flat": golden.attempt(observed.mase, median, numpy.ones(10)),
             },
         )
 
@@ -124,20 +121,55 @@ class TestRanking:
         golden.check(
             "ranking",
             {
-                "group": ranking.group(queries),
-                "ndcg": ranking.ndcg(relevance, scores, queries),
-                "ndcg3": ranking.ndcg(relevance, scores, queries, cutoff=3),
-                "ndcgs": ranking.ndcgs(relevance, scores, queries, cutoff=3),
-                "cumulate": ranking.cumulate(
-                    relevance, scores, queries, cutoff=3, replicates=50
+                "group": ranking.Queries.group(queries),
+                "ndcg": ranking.Ndcg.measure(
+                    ranking.Queries(
+                        relevance=relevance, scores=scores, labels=queries
+                    )
                 ),
-                "map": ranking.mean_average_precision(
-                    relevance, scores, queries
+                "ndcg3": ranking.Ndcg.measure(
+                    ranking.Queries(
+                        relevance=relevance,
+                        scores=scores,
+                        labels=queries,
+                        cutoff=3,
+                    )
                 ),
-                "sort": ranking.sort(relevance, scores, rows),
-                "mrr": ranking.mrr(relevance, scores, queries),
-                "topk": ranking.topk(relevance, scores, queries, cutoff=3),
-                "recall": ranking.recall(relevance, scores, queries, cutoff=3),
+                "ndcgs": ranking.Queries(
+                    relevance=relevance, scores=scores, labels=queries, cutoff=3
+                ).ndcgs(),
+                "cumulate": ranking.Queries(
+                    relevance=relevance, scores=scores, labels=queries, cutoff=3
+                ).cumulate(replicates=50),
+                "map": ranking.Precision.measure(
+                    ranking.Queries(
+                        relevance=relevance, scores=scores, labels=queries
+                    )
+                ),
+                "sort": ranking.Queries(
+                    relevance=relevance, scores=scores, labels=None
+                ).sort(rows),
+                "mrr": ranking.Reciprocal.measure(
+                    ranking.Queries(
+                        relevance=relevance, scores=scores, labels=queries
+                    )
+                ),
+                "topk": ranking.Topk.measure(
+                    ranking.Queries(
+                        relevance=relevance,
+                        scores=scores,
+                        labels=queries,
+                        cutoff=3,
+                    )
+                ),
+                "recall": ranking.Recall.measure(
+                    ranking.Queries(
+                        relevance=relevance,
+                        scores=scores,
+                        labels=queries,
+                        cutoff=3,
+                    )
+                ),
             },
         )
 
@@ -152,16 +184,22 @@ class TestReconcile:
         bottom = rng.normal(10, 1, size=(4, 3))
         base = bottom @ summing.T + rng.normal(scale=0.5, size=(4, 6))
         residuals = rng.normal(size=(12, 6))
-        covariance = reconcile.shrunk_covariance(residuals)
+        covariance = reconcile.Hierarchy.shrink(residuals)
         golden.check(
             "reconcile",
             {
-                "aggregate": reconcile.aggregate(bottom, summing),
+                "aggregate": reconcile.Hierarchy(summing=summing).aggregate(
+                    bottom
+                ),
                 "covariance": covariance,
-                "mint": reconcile.mint(base, summing, covariance),
-                "measure": reconcile.measure(base, summing),
-                "coherent": reconcile.measure(
-                    reconcile.aggregate(bottom, summing), summing
+                "mint": reconcile.Hierarchy(summing=summing).mint(
+                    base, covariance
+                ),
+                "measure": reconcile.Hierarchy(summing=summing).incoherence(
+                    base
+                ),
+                "coherent": reconcile.Hierarchy(summing=summing).incoherence(
+                    reconcile.Hierarchy(summing=summing).aggregate(bottom)
                 ),
             },
         )
@@ -177,13 +215,14 @@ class TestSurvival:
 
     def test_functions(self, golden):
         duration, event, risk = self.frame()
-        times = survival.horizons(duration, event)
+        censored = survival.Censored(duration=duration, event=event)
+        times = censored.horizons()
         decay = numpy.exp(-numpy.outer(numpy.exp(risk / 5.0), times) / 5.0)
         golden.check(
             "survival",
             {
-                "censor": survival.censor(duration, event),
-                "survivor": survival.survivor(
+                "censor": censored.censor(),
+                "survivor": survival.Censored.survivor(
                     (
                         numpy.array([1.0, 2.0, 4.0]),
                         numpy.array([0.9, 0.7, 0.4]),
@@ -191,28 +230,26 @@ class TestSurvival:
                     numpy.array([0.5, 1.0, 3.0, 9.0]),
                 ),
                 "horizons": times,
-                "brier_scores": survival.brier_scores(
-                    duration, event, decay, times
-                ),
-                "brier": survival.brier(duration, event, decay, times),
-                "auc": survival.auc(duration, event, risk, times),
-                "harrell": concordance.harrell(duration, event, risk),
+                "brier_scores": censored.scores(decay, times),
+                "brier": censored.brier(decay, times),
+                "auc": censored.auc(risk, times),
+                "harrell": concordance.Cindex.harrell(duration, event, risk),
             },
         )
 
     def test_ipcw(self, golden):
         duration, event, risk = self.frame()
-        plain = ipcw.reweight(duration, event)
+        plain = ipcw.Censoring.reweight(duration, event)
         features = numpy.column_stack([risk, duration % 1.0])
-        modelled = ipcw.reweight(duration, event, features)
+        modelled = ipcw.Censoring.reweight(duration, event, features)
         tau = float(numpy.quantile(duration, 0.8))
         golden.check(
             "ipcw",
             {
                 "plain": plain,
                 "modelled": modelled,
-                "uno": ipcw.uno(duration, event, risk, tau, plain),
-                "unomodelled": ipcw.uno(duration, event, risk, tau, modelled),
+                "uno": plain.uno(duration, event, risk, tau),
+                "unomodelled": modelled.uno(duration, event, risk, tau),
             },
         )
 
@@ -230,16 +267,17 @@ class TestUplift:
             {"a": rng.normal(size=rows), "b": rng.normal(size=rows)}
         )
         confounded = features.a + rng.normal(scale=0.3, size=rows) > 0
+        trial = uplift.Trial(outcome=outcome, treatment=treatment, score=score)
         golden.check(
             "uplift",
             {
-                "gains": uplift.gains(outcome, treatment, score),
-                "qini": uplift.qini(outcome, treatment, score),
-                "lift": uplift.lift(outcome, treatment, score),
-                "lift50": uplift.lift(outcome, treatment, score, share=0.5),
-                "average": uplift.average(outcome, treatment),
-                "randomised": uplift.randomised(features, treatment),
-                "confounded": uplift.randomised(
+                "gains": trial.gains(),
+                "qini": trial.qini(),
+                "lift": trial.lift(),
+                "lift50": trial.lift(share=0.5),
+                "average": trial.average(),
+                "randomised": uplift.Propensity.randomised(features, treatment),
+                "confounded": uplift.Propensity.randomised(
                     features, confounded.to_numpy().astype(int), seed=3
                 ),
             },
@@ -259,13 +297,15 @@ class TestForecast:
         golden.check(
             "forecast",
             {
-                "actuals": forecast.actuals(
-                    model, features, pandas.Series(truth[:, 0])
-                ),
-                "persist": forecast.persist(model, features, 3),
-                "mae": forecast.mae(truth, guess),
-                "mase": forecast.mase(truth, guess, naive),
-                "smape": forecast.smape(truth, guess),
+                "actuals": forecast.Forecast(
+                    estimator=model, features=features
+                ).actuals(pandas.Series(truth[:, 0])),
+                "persist": forecast.Forecast(
+                    estimator=model, features=features
+                ).persist(3),
+                "mae": forecast.Misses(truth=truth, guess=guess).mae(),
+                "mase": forecast.Misses(truth=truth, guess=guess).mase(naive),
+                "smape": forecast.Misses(truth=truth, guess=guess).smape(),
             },
         )
 
@@ -281,12 +321,17 @@ class TestReliability:
         golden.check(
             "reliability",
             {
-                "ten": reliability.topclass(
-                    probabilities, labels, ["x", "y", "z"]
-                ),
-                "four": reliability.topclass(
-                    probabilities, labels, ["x", "y", "z"], bins=4
-                ),
+                "ten": reliability.Confidence(
+                    probabilities=probabilities,
+                    labels=labels,
+                    classes=["x", "y", "z"],
+                ).topclass(),
+                "four": reliability.Confidence(
+                    probabilities=probabilities,
+                    labels=labels,
+                    classes=["x", "y", "z"],
+                    bins=4,
+                ).topclass(),
             },
         )
 
@@ -429,14 +474,16 @@ class TestCatalog:
                     task.value: names
                     for task, names in catalog.reported.items()
                 },
-                "positive": metrics.positive(
+                "positive": metrics.Repertoire.positive(
                     pandas.Series(["b", "a", None, "b"]), tasks.Task.BINARY
                 ),
-                "notbinary": metrics.positive(
+                "notbinary": metrics.Repertoire.positive(
                     pandas.Series([1, 2, 3]), tasks.Task.MULTICLASS
                 ),
                 "single": golden.attempt(
-                    metrics.positive, pandas.Series(["a"]), tasks.Task.BINARY
+                    metrics.Repertoire.positive,
+                    pandas.Series(["a"]),
+                    tasks.Task.BINARY,
                 ),
             },
         )
@@ -451,12 +498,12 @@ class TestCatalog:
         def spread(truth, guess):
             return float(numpy.max(numpy.abs(truth - guess)))
 
-        registered = metrics.register(
+        registered = metrics.CATALOG.enrol(
             "goldenspread", spread, False, (tasks.Task.REGRESSION,)
         )
         try:
             clash = golden.attempt(
-                metrics.register,
+                metrics.CATALOG.enrol,
                 "goldenspread",
                 spread,
                 False,

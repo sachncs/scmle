@@ -16,7 +16,7 @@ from tests.unit.test_shift import shifted_inputs
 def timed(monkeypatch, durations: list[float]) -> Clock:
     """Replaces the clock and makes fold `i` take `durations[i]` seconds."""
     clock = Clock()
-    monkeypatch.setattr(diagnostics, "clock", clock)
+    monkeypatch.setattr(diagnostics.Input, "clock", clock)
     original = shift.Adversary.fold
     spent = iter(durations)
 
@@ -64,7 +64,7 @@ def test_the_next_fold_is_predicted_by_the_longest_so_far(monkeypatch) -> None:
 def test_a_small_reference_effective_size_refuses_weighting() -> None:
     rows = int(shift_weights.MIN_EFFECTIVE_SIZE) - 1
     scores = numpy.full(2 * rows, 0.5)
-    found = shift.Adversary.odds(scores, rows)
+    found = shift.Odds(scores=scores, reference=rows).report()
     assert found["reference"]["effective_size"] == pytest.approx(rows)
     assert found["weighted_conformal"] == "refused"
 

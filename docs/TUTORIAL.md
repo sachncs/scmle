@@ -322,7 +322,7 @@ bundle = scmle.artifacts.bundle.Bundle.load(
 new_rows = pandas.read_parquet("customers.parquet").drop(columns="churn")
 new_rows = new_rows.rename(columns={"monthly_spend": "spend", "plan": "Plan"})
 
-policy = mapping.Mapper({"spend": "monthly_spend"}, insensitive=True)
+policy = mapping.Mapper(renames={"spend": "monthly_spend"}, insensitive=True)
 logging.info(bundle.predict(new_rows.head(), policy))
 ```
 
@@ -388,8 +388,8 @@ project = scmle.api.project.Project(
     delays={"monthly_spend": 4},
 )
 
-scmle.evaluation.metrics.register(
-    "business_cost", cost, greater_is_better=False
+scmle.evaluation.metrics.CATALOG.enrol(
+    "business_cost", cost, maximize=False
 )
 project = scmle.api.project.Project(data, "churn", metric="business_cost")
 
@@ -520,7 +520,9 @@ from sklearn.naive_bayes import GaussianNB
 
 import scmle.models.custom
 
-scmle.models.custom.register("gaussian_nb", classifier=GaussianNB, cost=1)
+scmle.models.custom.Registration(
+    name="gaussian_nb", classifier=GaussianNB, cost=1
+).register()
 ```
 
 ## 10. More runnable examples

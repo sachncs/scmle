@@ -17,11 +17,11 @@ from scmle.preparation import strategies
 
 # A variant of a model's default pipeline (a data strategy, tuned
 # hyperparameters, an ensemble) is adopted only when the correlated Bayesian
-# t-test on the shared folds (`comparison.pair`) puts the probability that it
-# is better at `CONFIDENCE` or more: a one-sided test at ERROR, the 0.05 of
-# the claims' one-sided tests, per variant. Adopting on any positive mean
-# difference let the best of about 15 variants win on fold noise (C4,
-# Is-this-a-good-customer, 1,148 rows: an undersampled booster at +0.010 in
+# t-test on the shared folds (`comparison.Comparison.pair`) puts the
+# probability that it is better at `CONFIDENCE` or more: a one-sided test at
+# ERROR, the 0.05 of the claims' one-sided tests, per variant. Adopting on any
+# positive mean difference let the best of about 15 variants win on fold noise
+# (C4, Is-this-a-good-customer, 1,148 rows: an undersampled booster at +0.010 in
 # cross-validation had probability 0.62 of being better, and its pick
 # changed from run to run with the trials that fitted in the budget). A
 # Bonferroni share ERROR / m over the m variants of a run (0.995 at m = 10)
@@ -55,7 +55,7 @@ def odds(
         sign: 1 when larger scores are better, -1 otherwise.
 
     Returns:
-        `comparison.pair`'s posterior probability that the variant is
+        `comparison.Comparison.pair`'s posterior probability that the variant is
         better; 0 when the two were not scored on the same, enough folds or
         a score is not finite.
     """
@@ -64,7 +64,7 @@ def odds(
         return 0.0
     if not all(math.isfinite(s) for s in [*first, *second]):
         return 0.0
-    verdict = comparison.pair(
+    verdict = comparison.Comparison.pair(
         [sign * s for s in first], [sign * s for s in second]
     )
     return verdict.superior
@@ -147,7 +147,7 @@ class Strategist:
         adapter = self.board.services.registry.get(leader.model)
         chosen: list[str] = []
         for name in names:
-            strategy = strategies.lookup(name)
+            strategy = strategies.Strategy.lookup(name)
             reason = strategy.applicability(self.profile, self.task, adapter)
             if reason is None:
                 chosen.append(name)

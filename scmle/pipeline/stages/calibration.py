@@ -90,7 +90,7 @@ class Calibration(documentation.Documentation):
             return None
         held_labels, held_scores, held_entities, fold_models = held
         if entity_column is not None:
-            chosen = conformal.representatives(
+            chosen = conformal.Calibrator.representatives(
                 held_entities,
                 board.services.random.generator(
                     board.services.spec.validation.seed, "conformal.entity", 0
@@ -121,8 +121,8 @@ class Calibration(documentation.Documentation):
                 numpy.asarray(held_labels, dtype=float),
                 numpy.asarray(held_scores, dtype=float),
             )
-            return conformal.Calibrator.calibrate(held_labels, held_scores)
-        return conformal.Calibrator.classify(
+            return conformal.Regression.calibrate(held_labels, held_scores)
+        return conformal.Classification.classify(
             held_labels, numpy.asarray(held_scores), classes
         )
 
@@ -155,7 +155,7 @@ class Calibration(documentation.Documentation):
         partition = board.get(profiling.Partition)
         task = partition.task
         split = partition.split
-        template = strategies.lookup(selected.strategy).build(
+        template = strategies.Strategy.lookup(selected.strategy).build(
             partition.profile.plan,
             board.services.registry.get(selected.model),
             task,
@@ -238,12 +238,12 @@ class Calibration(documentation.Documentation):
         """
         split = board.get(profiling.Partition).split
         held = [fold[1] for fold in split.manifest.folds]
-        plan = cv_plus.strategize(
-            held,
-            len(split.features),
-            len(observed),
-            models,
-            self.allowance(board),
+        plan = cv_plus.Plan.strategize(
+            held=held,
+            rows=len(split.features),
+            observed=len(observed),
+            models=models,
+            limit=self.allowance(board),
         )
         board.journal.emit(
             "conformal.scores",
@@ -258,7 +258,9 @@ class Calibration(documentation.Documentation):
             )
             return
         bundle.plus = cv_plus.Ensemble(
-            tuple(models), plan.folds, numpy.abs(observed - predicted)
+            models=tuple(models),
+            folds=plan.folds,
+            residuals=numpy.abs(observed - predicted),
         )
 
     def allowance(self, board: engine.Board) -> int:

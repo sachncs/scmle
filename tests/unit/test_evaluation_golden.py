@@ -23,38 +23,36 @@ def case_conformal():
     rng = numpy.random.default_rng(0)
     predicted = rng.normal(size=300)
     observed = predicted + rng.normal(size=300)
-    regression = conformal.Calibrator.calibrate(observed, predicted)
+    regression = conformal.Regression.calibrate(observed, predicted)
     classes = ["a", "b", "c"]
     labels = rng.choice(classes, 300)
     logits = rng.normal(size=(300, 3))
     probabilities = numpy.exp(logits) / numpy.exp(logits).sum(
         axis=1, keepdims=True
     )
-    classification = conformal.Calibrator.classify(
+    classification = conformal.Classification.classify(
         labels, probabilities, classes
     )
     new = numpy.linspace(-1, 1, 5)
     return {
-        "finite": [conformal.cutoff(observed, c) for c in (0.5, 0.9, 0.999)],
-        "weighted": conformal.quantile(
-            numpy.arange(1.0, 9.0),
-            numpy.array([1, 2, 1, 2, 1, 2, 1, 2.0]),
-            1.5,
-            0.7,
-        ),
-        "margins": conformal.quantiles(
-            numpy.arange(1.0, 9.0),
-            numpy.array([1, 2, 1, 2, 1, 2, 1, 2.0]),
-            numpy.array([0.5, 1.5, 3.0]),
-            0.7,
-        ),
-        "cv_plus": conformal.cvplus(
-            numpy.arange(12.0).reshape(3, 4),
-            numpy.array([0, 1, 2, 3, 0, 1, 2, 3, 0, 1]),
-            numpy.arange(1.0, 11.0),
-            0.8,
-        ),
-        "one": conformal.representatives(
+        "finite": [
+            conformal.Calibrator.cutoff(observed, c) for c in (0.5, 0.9, 0.999)
+        ],
+        "weighted": conformal.Weighted(
+            scores=numpy.arange(1.0, 9.0),
+            weights=numpy.array([1, 2, 1, 2, 1, 2, 1, 2.0]),
+            coverage=0.7,
+        ).quantile(ratio=1.5),
+        "margins": conformal.Weighted(
+            scores=numpy.arange(1.0, 9.0),
+            weights=numpy.array([1, 2, 1, 2, 1, 2, 1, 2.0]),
+            coverage=0.7,
+        ).quantiles(ratios=numpy.array([0.5, 1.5, 3.0])),
+        "cv_plus": conformal.Plus(
+            folds=numpy.array([0, 1, 2, 3, 0, 1, 2, 3, 0, 1]),
+            residuals=numpy.arange(1.0, 11.0),
+        ).bounds(predictions=numpy.arange(12.0).reshape(3, 4), coverage=0.8),
+        "one": conformal.Calibrator.representatives(
             ["a", "b", "a", "c", "b"], numpy.random.default_rng(1)
         ),
         "margin": [regression.margin(c) for c in (0.5, 0.9)],
@@ -76,21 +74,39 @@ def case_coverage():
     widths = rng.random(400) + 1
     labels = rng.choice(["a", "b", "c"], 400)
     return {
-        "cp": [coverage.clopper_pearson(c, 100, 0.9) for c in (0, 57, 100)],
-        "holm": coverage.stepdown([0.001, 0.02, 0.04, 0.5], 0.05),
-        "under": [coverage.deficit(c, 100, 0.9) for c in (70, 85, 95)],
-        "summary": coverage.summarise(covered, widths, 0.9),
-        "slices": coverage.stratify(covered, labels, 0.9),
-        "classes": coverage.classwise(covered, labels, 0.9),
+        "cp": [
+            coverage.Binomial(covered=c, rows=100).interval(level=0.9)
+            for c in (0, 57, 100)
+        ],
+        "holm": coverage.Holm(pvalues=[0.001, 0.02, 0.04, 0.5]).rejected(
+            alpha=0.05
+        ),
+        "under": [
+            coverage.Binomial(covered=c, rows=100).deficit(nominal=0.9)
+            for c in (70, 85, 95)
+        ],
+        "summary": coverage.Coverage(covered=covered, nominal=0.9).summarise(
+            widths=widths
+        ),
+        "slices": coverage.Coverage(covered=covered, nominal=0.9).stratify(
+            labels=labels
+        ),
+        "classes": coverage.Coverage(covered=covered, nominal=0.9).classwise(
+            classes=labels
+        ),
         "tier": [
-            coverage.grade(
-                coverage.summarise(covered, widths, 0.85), flag, clean
+            coverage.Coverage.grade(
+                summary=coverage.Coverage(
+                    covered=covered, nominal=0.85
+                ).summarise(widths=widths),
+                attested=flag,
+                clean=clean,
             )
             for flag in (False, True)
             for clean in (False, True)
         ],
-        "report": coverage.report(
-            covered, widths, 0.9, list(labels), list(labels)
+        "report": coverage.Coverage(covered=covered, nominal=0.9).report(
+            widths=widths, labels=list(labels), classes=list(labels)
         ),
     }
 
@@ -103,19 +119,19 @@ def case_scores():
     high = median + 1
     history = numpy.cumsum(rng.normal(size=60))
     levels = [0.1, 0.5, 0.9]
+    observed = proper_scores.Observed(truth=truth)
     return {
-        "pinball": [proper_scores.pinball(truth, median, q) for q in levels],
-        "interval": proper_scores.winkler(truth, low, high, 0.2),
-        "wis": proper_scores.weighted_interval_score(
-            truth, median, {0.2: (low, high), 0.5: (low - 1, high + 1)}
+        "pinball": [observed.pinball(median, q) for q in levels],
+        "interval": observed.winkler(low, high, 0.2),
+        "wis": observed.interval(
+            median, {0.2: (low, high), 0.5: (low - 1, high + 1)}
         ),
-        "crps": proper_scores.crps(
-            truth,
+        "crps": observed.crps(
             numpy.column_stack([median - 1, median, median + 1.5]),
             levels,
         ),
-        "scale": [proper_scores.naivescale(history, s) for s in (1, 4)],
-        "mase": [proper_scores.mase(truth, median, history, s) for s in (1, 4)],
+        "scale": [proper_scores.Observed.scale(history, s) for s in (1, 4)],
+        "mase": [observed.mase(median, history, s) for s in (1, 4)],
     }
 
 
@@ -128,15 +144,15 @@ def case_ipcw():
     event = (time <= censor).astype(float)
     observed = numpy.minimum(time, censor)
     risk = x[:, 0]
-    marginal = ipcw.reweight(observed, event)
-    covariate = ipcw.reweight(observed, event, x, floor=0.1)
+    marginal = ipcw.Censoring.reweight(observed, event)
+    covariate = ipcw.Censoring.reweight(observed, event, x, floor=0.1)
     return {
         "marginal": marginal.weights[:30],
         "floored": [marginal.floor, marginal.floored],
         "covariate": covariate.weights[:30],
         "flags": [covariate.dependent, marginal.dependent],
         "cindex": [
-            ipcw.uno(observed, event, risk, tau, w)
+            w.uno(observed, event, risk, tau)
             for tau in (0.5, 1.5)
             for w in (marginal, covariate)
         ],
@@ -150,19 +166,23 @@ def case_reconcile():
     )
     residuals = rng.normal(size=(40, 5)) @ rng.normal(size=(5, 5)) * 0.3
     base = rng.normal(size=(4, 5))
-    covariance = reconcile.shrunk_covariance(residuals)
+    covariance = reconcile.Hierarchy.shrink(residuals)
     return {
-        "bottom_up": reconcile.aggregate(base[:, 2:], summing),
+        "bottom_up": reconcile.Hierarchy(summing=summing).aggregate(
+            base[:, 2:]
+        ),
         "covariance": covariance,
-        "mint": reconcile.mint(base, summing, covariance),
-        "mint_eye": reconcile.mint(base, summing, numpy.eye(5)),
+        "mint": reconcile.Hierarchy(summing=summing).mint(base, covariance),
+        "mint_eye": reconcile.Hierarchy(summing=summing).mint(
+            base, numpy.eye(5)
+        ),
         "residual": [
-            reconcile.measure(base, summing),
-            reconcile.measure(
-                reconcile.mint(base, summing, covariance), summing
+            reconcile.Hierarchy(summing=summing).incoherence(base),
+            reconcile.Hierarchy(summing=summing).incoherence(
+                reconcile.Hierarchy(summing=summing).mint(base, covariance)
             ),
         ],
-        "short": reconcile.shrunk_covariance(residuals[:3]),
+        "short": reconcile.Hierarchy.shrink(residuals[:3]),
     }
 
 

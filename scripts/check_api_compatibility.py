@@ -345,7 +345,7 @@ ROOT_SURFACES = {
         "Estimator",
         "Period",
     ),
-    "scmle.evaluation.metrics": ("register",),
+    "scmle.evaluation.metrics": ("Repertoire",),
     # Constants (FAMILIES, ALPHA, PAIRS, TIMED and the
     # calibration constants) have no signature, so only callables are
     # pinned here.
@@ -358,12 +358,9 @@ ROOT_SURFACES = {
     ),
     "scmle.evaluation.forecasting": (
         "Backtest",
+        "Rolling",
         "Score",
-        "backtest",
-        "contenders",
-        "origins",
-        "run",
-        "spacing",
+        "Spec",
     ),
     "scmle.data.splitting.splitters.temporal": ("Succession",),
     "scmle.data.splitting.splitters.spatial": ("Tiling",),
@@ -415,10 +412,7 @@ ROOT_SURFACES = {
         "Scorer",
         "Service",
     ),
-    "scmle.models.custom": (
-        "register",
-        "unregister",
-    ),
+    "scmle.models.custom": ("Registration",),
     "scmle.pipeline.kinds.prepared": (
         "Batch",
         "Partitions",

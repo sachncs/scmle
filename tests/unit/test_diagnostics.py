@@ -9,6 +9,7 @@ import pytest
 from scmle.contracts import data
 from scmle.contracts import tasks
 from scmle.evaluation import bootstrap
+from scmle.evaluation import caching
 from scmle.evaluation import diagnostics
 from scmle.evaluation import metrics
 from scmle.explainability import importance
@@ -48,7 +49,13 @@ def make_inputs(task, seed=0, rows=600):
     )
     metric = metrics.CATALOG.resolve(None, task)
     return diagnostics.Input(
-        model, frame.iloc[split:], target.iloc[split:], task, metric, PLAN, 0
+        estimator=model,
+        features=frame.iloc[split:],
+        target=target.iloc[split:],
+        task=task,
+        metric=metric,
+        plan=PLAN,
+        seed=0,
     )
 
 
@@ -85,13 +92,13 @@ def make_dated_inputs(rows=800):
         .fit(frame.iloc[:split], target.iloc[:split])
     )
     return diagnostics.Input(
-        model,
-        frame.iloc[split:],
-        target.iloc[split:],
-        task,
-        metrics.CATALOG.resolve(None, task),
-        plan,
-        0,
+        estimator=model,
+        features=frame.iloc[split:],
+        target=target.iloc[split:],
+        task=task,
+        metric=metrics.CATALOG.resolve(None, task),
+        plan=plan,
+        seed=0,
         reference=frame.iloc[:split],
     )
 
@@ -256,13 +263,13 @@ def make_clustered_inputs(clusters=40, per_cluster=15, seed=0, grouped=True):
     metric = metrics.CATALOG.resolve("accuracy", tasks.Task.BINARY)
     held = frame.iloc[split:]
     return diagnostics.Input(
-        model,
-        held,
-        target.iloc[split:],
-        tasks.Task.BINARY,
-        metric,
-        PLAN,
-        0,
+        estimator=model,
+        features=held,
+        target=target.iloc[split:],
+        task=tasks.Task.BINARY,
+        metric=metric,
+        plan=PLAN,
+        seed=0,
         groups=pandas.Series(group[split:], index=held.index)
         if grouped
         else None,
@@ -297,13 +304,13 @@ def test_temporal_inputs_use_contiguous_blocks():
     # Enforces docs/ARCHITECTURE.md:132.
     inputs = make_inputs(tasks.Task.BINARY)
     temporal = diagnostics.Input(
-        inputs.estimator,
-        inputs.features,
-        inputs.target,
-        inputs.task,
-        inputs.metric,
-        inputs.plan,
-        0,
+        estimator=inputs.estimator,
+        features=inputs.features,
+        target=inputs.target,
+        task=inputs.task,
+        metric=inputs.metric,
+        plan=inputs.plan,
+        seed=0,
         temporal=True,
     )
     report = bootstrap.Uncertainty().compute(temporal)
@@ -312,7 +319,9 @@ def test_temporal_inputs_use_contiguous_blocks():
 
 def test_block_resamples_are_contiguous_runs():
     rng = numpy.random.default_rng(0)
-    rows = bootstrap.redraw(100, None, True, rng)
+    rows = bootstrap.Resampler(
+        rows=100, groups=None, temporal=True, rng=rng
+    ).draw()[0]
     assert len(rows) == 100
     steps = numpy.diff(rows)
     assert (steps == 1).mean() > 0.7  # mostly consecutive within blocks
@@ -321,7 +330,9 @@ def test_block_resamples_are_contiguous_runs():
 def test_group_resamples_keep_whole_groups_together():
     rng = numpy.random.default_rng(1)
     groups = pandas.Series(numpy.repeat(numpy.arange(10), 5))
-    rows = bootstrap.redraw(50, groups, False, rng)
+    rows = bootstrap.Resampler(
+        rows=50, groups=groups, temporal=False, rng=rng
+    ).draw()[0]
     counts = groups.iloc[rows].value_counts()
     assert set(counts) <= {5, 10, 15, 20, 25}  # multiples of the group size
 
@@ -335,7 +346,7 @@ def test_regression_uncertainty_works():
 
 def test_cached_predictions_match_the_model():
     inputs = make_inputs(tasks.Task.BINARY)
-    replay = bootstrap.Replay(inputs.estimator, inputs.features)
+    replay = caching.Replay(inputs.estimator, inputs.features)
     subset = inputs.features.iloc[[3, 1, 2]]
     numpy.testing.assert_array_equal(
         replay.predict(subset), inputs.estimator.predict(subset)
@@ -343,7 +354,7 @@ def test_cached_predictions_match_the_model():
     numpy.testing.assert_allclose(
         replay.predict_proba(subset), inputs.estimator.predict_proba(subset)
     )
-    bare = bootstrap.Cache(
+    bare = caching.Cache(
         make_inputs(tasks.Task.REGRESSION).estimator,
         make_inputs(tasks.Task.REGRESSION).features,
     )
@@ -354,7 +365,12 @@ def test_cached_predictions_match_the_model():
 def test_block_resamples_can_start_at_the_last_possible_position():
     rng = numpy.random.default_rng(0)
     firsts = {
-        int(bootstrap.redraw(10, None, True, rng)[0]) for draw in range(300)
+        int(
+            bootstrap.Resampler(
+                rows=10, groups=None, temporal=True, rng=rng
+            ).draw()[0][0]
+        )
+        for draw in range(300)
     }
     assert 5 in firsts  # blocks of 5 rows may start at row 5 of 10
 
@@ -372,13 +388,13 @@ def test_uncertainty_is_unavailable_when_every_resample_fails():
     Failing.first = True
     inputs = make_inputs(tasks.Task.BINARY)
     inputs = diagnostics.Input(
-        inputs.estimator,
-        inputs.features,
-        inputs.target,
-        inputs.task,
-        Failing(),
-        inputs.plan,
-        0,
+        estimator=inputs.estimator,
+        features=inputs.features,
+        target=inputs.target,
+        task=inputs.task,
+        metric=Failing(),
+        plan=inputs.plan,
+        seed=0,
     )
     report = bootstrap.Uncertainty().compute(inputs)
     assert report["ci_95"] is None and report["resamples"] == 0
@@ -414,7 +430,7 @@ def test_run_suite_ends_by_the_run_deadline_not_its_own_allowance():
             seen.append(inputs.deadline)
             return {}
 
-    finish = diagnostics.clock() + 5.0
+    finish = diagnostics.Input.clock() + 5.0
     scmle.pipeline.suite.run(
         make_inputs(tasks.Task.BINARY), (Probe(),), 100.0, deadline=finish
     )
@@ -426,7 +442,7 @@ def test_run_suite_records_every_diagnostic_skipped_after_the_deadline():
     reports = scmle.pipeline.suite.run(
         make_inputs(tasks.Task.BINARY),
         scmle.pipeline.suite.lineup(),
-        deadline=diagnostics.clock() - 1.0,
+        deadline=diagnostics.Input.clock() - 1.0,
     )
 
     assert reports and all(
@@ -446,7 +462,7 @@ def test_run_suite_skips_what_cannot_fit_and_runs_what_can():
     reports = scmle.pipeline.suite.run(
         make_inputs(tasks.Task.BINARY),
         (Slow(), diagnostics.Calibration()),
-        deadline=diagnostics.clock() + 30.0,
+        deadline=diagnostics.Input.clock() + 30.0,
     )
 
     assert reports["slow"]["skipped"]
@@ -456,10 +472,10 @@ def test_run_suite_skips_what_cannot_fit_and_runs_what_can():
 
 def test_uncertainty_sizes_its_resamples_to_the_time_left(monkeypatch):
     clock = Clock()
-    monkeypatch.setattr(diagnostics, "clock", clock)
+    monkeypatch.setattr(diagnostics.Input, "clock", clock)
     base = make_inputs(tasks.Task.BINARY)
     diagnostic = bootstrap.Uncertainty()
-    each = diagnostic.cost(base)
+    each = bootstrap.Cost.of(base).seconds()
     inputs = dataclasses.replace(base, deadline=clock.now + 500.5 * each)
 
     report = diagnostic.compute(inputs)
@@ -471,10 +487,10 @@ def test_uncertainty_sizes_its_resamples_to_the_time_left(monkeypatch):
 
 def test_uncertainty_skips_rather_than_report_too_few_resamples(monkeypatch):
     clock = Clock()
-    monkeypatch.setattr(diagnostics, "clock", clock)
+    monkeypatch.setattr(diagnostics.Input, "clock", clock)
     base = make_inputs(tasks.Task.BINARY)
     diagnostic = bootstrap.Uncertainty()
-    room = (diagnostic.floor - 1) * diagnostic.cost(base)
+    room = (diagnostic.floor - 1) * bootstrap.Cost.of(base).seconds()
     inputs = dataclasses.replace(base, deadline=clock.now + room)
 
     report = diagnostic.compute(inputs)
@@ -486,7 +502,7 @@ def test_uncertainty_skips_rather_than_report_too_few_resamples(monkeypatch):
 
 def test_uncertainty_stops_at_the_deadline_mid_loop(monkeypatch):
     clock = Clock()
-    monkeypatch.setattr(diagnostics, "clock", clock)
+    monkeypatch.setattr(diagnostics.Input, "clock", clock)
     base = make_inputs(tasks.Task.BINARY)
     calls = []
     score = base.metric.score
@@ -511,20 +527,25 @@ def test_uncertainty_stops_at_the_deadline_mid_loop(monkeypatch):
 
 
 def test_uncertainty_cost_grows_with_rows_and_classes():
-    diagnostic = bootstrap.Uncertainty()
     small = make_inputs(tasks.Task.BINARY, rows=200)
     large = make_inputs(tasks.Task.BINARY, rows=4000)
     many = make_inputs(tasks.Task.MULTICLASS, rows=4000)
     rows = make_inputs(tasks.Task.REGRESSION, rows=4000)
 
-    assert diagnostic.cost(small) < diagnostic.cost(large)
-    assert diagnostic.cost(large) < diagnostic.cost(many)
-    assert diagnostic.cost(rows) < diagnostic.cost(large)
+    assert (
+        bootstrap.Cost.of(small).seconds() < bootstrap.Cost.of(large).seconds()
+    )
+    assert (
+        bootstrap.Cost.of(large).seconds() < bootstrap.Cost.of(many).seconds()
+    )
+    assert (
+        bootstrap.Cost.of(rows).seconds() < bootstrap.Cost.of(large).seconds()
+    )
 
 
 def test_calibration_is_skipped_once_its_deadline_has_passed():
     inputs = dataclasses.replace(
-        make_inputs(tasks.Task.BINARY), deadline=diagnostics.clock() - 1.0
+        make_inputs(tasks.Task.BINARY), deadline=diagnostics.Input.clock() - 1.0
     )
 
     for diagnostic in (diagnostics.Calibration(), diagnostics.Reliability()):

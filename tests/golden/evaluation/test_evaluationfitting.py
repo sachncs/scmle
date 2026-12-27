@@ -1,5 +1,7 @@
 """Golden outputs of the diagnostics that refit models on the rows."""
 
+import dataclasses
+
 import numpy
 import pandas
 from sklearn import base
@@ -73,47 +75,52 @@ class TestBiasVariance:
     def test_decompose(self, golden):
         features, target = Rows.classification(30)
         rfeatures, rtarget = Rows.regression(31)
+        classes = bias_variance.Refits(
+            build=lambda: tree.DecisionTreeClassifier(random_state=0),
+            features=features,
+            target=target,
+            classification=True,
+            replicates=8,
+        )
+        values = bias_variance.Refits(
+            build=linear_model.LinearRegression,
+            features=rfeatures,
+            target=rtarget,
+            classification=False,
+            replicates=8,
+        )
         golden.check(
             "biasvariance",
             {
-                "classification": bias_variance.decompose(
-                    lambda: tree.DecisionTreeClassifier(random_state=0),
-                    features,
-                    target,
-                    True,
-                    replicates=8,
-                ),
-                "regression": bias_variance.decompose(
-                    linear_model.LinearRegression,
-                    rfeatures,
-                    rtarget,
-                    False,
+                "classification": classes.decompose(),
+                "regression": bias_variance.Refits(
+                    build=linear_model.LinearRegression,
+                    features=rfeatures,
+                    target=rtarget,
+                    classification=False,
                     replicates=8,
                     seed=2,
-                ),
-                "stopped": bias_variance.decompose(
-                    linear_model.LinearRegression,
-                    rfeatures,
-                    rtarget,
-                    False,
-                    replicates=8,
-                    should_stop=lambda: True,
-                ),
+                ).decompose(),
+                "stopped": dataclasses.replace(
+                    values, stop=lambda: True
+                ).decompose(),
                 "estimate": [
-                    bias_variance.estimate(features, target, True),
-                    bias_variance.estimate(rfeatures, rtarget, False),
-                    bias_variance.estimate(
-                        rfeatures.head(10), rtarget.head(10), False
-                    ),
+                    classes.estimate(),
+                    values.estimate(),
+                    dataclasses.replace(
+                        values,
+                        features=rfeatures.head(10),
+                        target=rtarget.head(10),
+                    ).estimate(),
                 ],
                 "arbitrate": [
-                    bias_variance.arbitrate(v, b)
+                    bias_variance.Decomposition.arbitrate(v, b)
                     for v, b in ((0.9, 0.1), (0.1, 0.9), (0.5, 0.5), (0, 0))
                 ],
                 "partition": [
-                    bias_variance.partition([1.0, 1.5, 0.5, 2.0], 1.2, False),
-                    bias_variance.partition(["a", "b", "a"], "a", True),
-                    bias_variance.partition(["a", "b", "b"], "a", True),
+                    values.partition([1.0, 1.5, 0.5, 2.0], 1.2),
+                    classes.partition(["a", "b", "a"], "a"),
+                    classes.partition(["a", "b", "b"], "a"),
                 ],
             },
         )
@@ -133,18 +140,24 @@ class TestBacktest:
         features = pandas.DataFrame({"y2": truth[:, 1], "v": truth[:, 0] + 0.3})
         model = Forecaster(truth + rng.normal(scale=0.2, size=(rows, 2)))
         primary = pandas.Series(truth[:, 0])
-        seasonal = backtest.repeat(frame, numpy.arange(rows), "v", "g", 2, 2)
+        seasonal = backtest.Seasonal(
+            frame=frame, value="v", group="g", steps=2, period=2
+        ).repeat(numpy.arange(rows))
         golden.check(
             "backtest",
             {
                 "repeat": seasonal,
-                "single": backtest.repeat(
-                    frame, numpy.array([0, 5, 11]), "v", None, 3, 3
-                ),
-                "score": backtest.score(truth, truth + 0.5),
-                "report": backtest.report(model, features, primary, seasonal),
-                "plain": backtest.report(model, features, primary, None),
-                "origins": backtest.origins(
+                "single": backtest.Seasonal(
+                    frame=frame, value="v", group=None, steps=3, period=3
+                ).repeat(numpy.array([0, 5, 11])),
+                "score": backtest.Origin.errors(truth, truth + 0.5),
+                "report": backtest.Origin(
+                    estimator=model, features=features, primary=primary
+                ).report(seasonal),
+                "plain": backtest.Origin(
+                    estimator=model, features=features, primary=primary
+                ).report(None),
+                "origins": backtest.Origin.table(
                     [
                         (model, features, primary),
                         (model, features.head(6), primary.head(6)),
@@ -159,10 +172,11 @@ class TestLearningCurve:
         features, target = Rows.classification(33, rows=260, classes=3)
         positions = numpy.arange(260)
         scorer = sklearn.metrics.get_scorer("neg_log_loss")
+        classes = numpy.array([0, 1, 2])
         golden.check(
             "learningcurve",
             {
-                "logloss": learning_curve.compute(
+                "logloss": learning_curve.Curve.compute(
                     linear_model.LogisticRegression(),
                     features,
                     target,
@@ -171,7 +185,7 @@ class TestLearningCurve:
                     scorer,
                     False,
                 ),
-                "accuracy": learning_curve.compute(
+                "accuracy": learning_curve.Curve.compute(
                     tree.DecisionTreeClassifier(random_state=0),
                     features,
                     target,
@@ -180,7 +194,7 @@ class TestLearningCurve:
                     Rows.accuracy,
                     True,
                 ),
-                "short": learning_curve.compute(
+                "short": learning_curve.Curve.compute(
                     linear_model.LogisticRegression(),
                     features,
                     target,
@@ -190,7 +204,7 @@ class TestLearningCurve:
                     False,
                 ),
                 "judge": [
-                    learning_curve.judge(s)
+                    learning_curve.Curve.judge(s)
                     for s in (
                         [0.6, 0.7, 0.75, 0.79, 0.83],
                         [0.8, 0.8, 0.8, 0.8001, 0.8001],
@@ -198,11 +212,16 @@ class TestLearningCurve:
                     )
                 ],
                 "reads": [
-                    learning_curve.reads(scorer),
-                    learning_curve.reads(Rows.accuracy),
-                    learning_curve.reads(
-                        sklearn.metrics.get_scorer("roc_auc_ovr")
-                    ),
+                    learning_curve.Scoring(
+                        scorer=scorer, classes=classes
+                    ).reads(),
+                    learning_curve.Scoring(
+                        scorer=Rows.accuracy, classes=classes
+                    ).reads(),
+                    learning_curve.Scoring(
+                        scorer=sklearn.metrics.get_scorer("roc_auc_ovr"),
+                        classes=classes,
+                    ).reads(),
                 ],
             },
         )
@@ -215,7 +234,9 @@ class TestLearningCurve:
         )
         classes = numpy.array([0, 1, 2])
         scorer = sklearn.metrics.get_scorer("neg_log_loss")
-        padded = learning_curve.adapt(fitted, classes, scorer)
+        padded = learning_curve.Scoring(scorer=scorer, classes=classes).adapt(
+            fitted
+        )
         golden.check(
             "learningpadded",
             {
@@ -224,16 +245,21 @@ class TestLearningCurve:
                 "proba": padded.predict_proba(features.head(5)),
                 "predict": padded.predict(features.head(5)),
                 "labels": type(
-                    learning_curve.adapt(fitted, classes, Rows.accuracy)
+                    learning_curve.Scoring(
+                        scorer=Rows.accuracy, classes=classes
+                    ).adapt(fitted)
                 ).__name__,
-                "decision": learning_curve.adapt(
-                    fitted, classes, sklearn.metrics.get_scorer("roc_auc_ovr")
-                )
+                "decision": learning_curve.Scoring(
+                    scorer=sklearn.metrics.get_scorer("roc_auc_ovr"),
+                    classes=classes,
+                ).adapt(fitted)
                 is None,
-                "relabelled": learning_curve.relabel(scorer, classes)(
-                    padded, features, target
-                ),
-                "same": learning_curve.relabel(Rows.accuracy, classes)
+                "relabelled": learning_curve.Scoring(
+                    scorer=scorer, classes=classes
+                ).relabel()(padded, features, target),
+                "same": learning_curve.Scoring(
+                    scorer=Rows.accuracy, classes=classes
+                ).relabel()
                 is Rows.accuracy,
             },
         )
@@ -256,7 +282,7 @@ class TestNested:
         golden.check(
             "nested",
             {
-                "searched": nested.nest(
+                "searched": nested.Scores.nest(
                     build,
                     space,
                     features,
@@ -266,10 +292,10 @@ class TestNested:
                     True,
                     configurations=3,
                 ),
-                "defaults": nested.nest(
+                "defaults": nested.Scores.nest(
                     build, None, features, target, folds, Rows.accuracy, True
                 ),
-                "stopped": nested.nest(
+                "stopped": nested.Scores.nest(
                     build,
                     space,
                     features,
@@ -277,9 +303,9 @@ class TestNested:
                     folds,
                     Rows.accuracy,
                     True,
-                    should_stop=lambda: True,
+                    stop=lambda: True,
                 ),
-                "tiny": nested.nest(
+                "tiny": nested.Scores.nest(
                     build,
                     space,
                     features,
@@ -288,7 +314,7 @@ class TestNested:
                     Rows.accuracy,
                     True,
                 ),
-                "average": nested.average(
+                "average": nested.Scores.average(
                     linear_model.LogisticRegression(),
                     features,
                     target,
@@ -307,50 +333,59 @@ class TestSensitivity:
         golden.check(
             "sensitivity",
             {
-                "analyze": sensitivity.analyze(
-                    lambda: tree.DecisionTreeRegressor(max_depth=3),
-                    features,
-                    target,
-                    Rows.negerror,
-                    repeats=3,
+                "analyze": sensitivity.Sensitivity.analyze(
+                    sensitivity.Trials(
+                        build=lambda: tree.DecisionTreeRegressor(max_depth=3),
+                        features=features,
+                        target=target,
+                        scorer=Rows.negerror,
+                        repeats=3,
+                    )
                 ),
-                "summarise": sensitivity.summarise([0.5, 0.7, 0.6, 0.9]),
-                "variability": sensitivity.variability(
-                    lambda: tree.DecisionTreeRegressor(max_depth=3),
-                    features,
-                    target,
-                    Rows.negerror,
-                    repeats=3,
-                    seed=1,
-                ),
-                "resplit": sensitivity.resplit(
-                    linear_model.Ridge,
-                    features,
-                    target,
-                    Rows.negerror,
+                "summarise": sensitivity.Spread.summarise([0.5, 0.7, 0.6, 0.9]),
+                "variability": sensitivity.Trials(
+                    build=lambda: tree.DecisionTreeRegressor(max_depth=3),
+                    features=features,
+                    target=target,
+                    scorer=Rows.negerror,
                     repeats=3,
                     seed=1,
-                ),
-                "jitter": sensitivity.jitter(
-                    model,
-                    features,
-                    target,
-                    Rows.negerror,
+                ).variability(),
+                "resplit": sensitivity.Trials(
+                    build=linear_model.Ridge,
+                    features=features,
+                    target=target,
+                    scorer=Rows.negerror,
+                    repeats=3,
+                    seed=1,
+                ).resplit(),
+                "jitter": sensitivity.Jitter(
+                    model=model,
+                    features=features,
+                    target=target,
+                    scorer=Rows.negerror,
                     levels=(0.0, 0.5),
                     repeats=2,
-                ),
-                "noisy": sensitivity.noisy(
+                ).curve(),
+                "noisy": sensitivity.Jitter.noisy(
                     features.head(4), 0.5, numpy.random.default_rng(0)
                 ),
-                "reseeded": sensitivity.reseeded(
-                    tree.DecisionTreeRegressor, 7
-                ).random_state,
+                "reseeded": sensitivity.Trials(
+                    build=tree.DecisionTreeRegressor,
+                    features=features,
+                    target=target,
+                    scorer=Rows.negerror,
+                )
+                .reseeded(7)
+                .random_state,
                 "short": golden.attempt(
-                    sensitivity.analyze,
-                    linear_model.Ridge,
-                    features.head(10),
-                    target.head(10),
-                    Rows.negerror,
+                    sensitivity.Sensitivity.analyze,
+                    sensitivity.Trials(
+                        build=linear_model.Ridge,
+                        features=features.head(10),
+                        target=target.head(10),
+                        scorer=Rows.negerror,
+                    ),
                 ),
             },
         )

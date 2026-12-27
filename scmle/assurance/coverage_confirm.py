@@ -158,7 +158,9 @@ def decide(
     floor = float(choice["level"]) - float(choice["tolerance"])
     p_value = shortfall(covered, rows, floor)
     lower = (
-        coverage.clopper_pearson(covered, rows, 1.0 - 2.0 * ALPHA)[0]
+        coverage.Binomial(covered=covered, rows=rows).interval(
+            level=1.0 - 2.0 * ALPHA
+        )[0]
         if rows
         else 0.0
     )
@@ -175,7 +177,7 @@ def decide(
 
 
 def capped(task: str, status: str) -> str:
-    """The status after the task type's gate (`task_gate.cap`).
+    """The status after the task type's gate (`task_gate.Gate.cap`).
 
     A task type that has not passed its measured gate cannot carry a
     `confirmed` status; the cap never raises a status.
@@ -191,7 +193,7 @@ def capped(task: str, status: str) -> str:
     """
     if status != CONFIRMED:
         return status
-    return task_gate.cap(tasks.Task(task), status)
+    return task_gate.Gate.load().cap(tasks.Task(task), status)
 
 
 def held(
@@ -279,7 +281,7 @@ def assess(
         **result,
         "task_gate": {
             "task": task,
-            "gate": task_gate.status(tasks.Task(task)),
+            "gate": task_gate.Gate.load().status(tasks.Task(task)),
             "capped": result["status"] != tested,
         },
         "rows_read": "once, by the ledger's opening of C",
@@ -287,9 +289,9 @@ def assess(
         "described_on_the_same_rows": {
             "note": "description only; these carry no status",
             "methods": others,
-            "exchangeability": exchangeability.describe(
-                bundle, features, target
-            ),
+            "exchangeability": exchangeability.Exchangeability(
+                bundle=bundle, features=features, target=target
+            ).describe(),
         },
     }
 

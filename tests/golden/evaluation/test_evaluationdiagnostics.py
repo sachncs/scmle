@@ -53,13 +53,13 @@ class Inputs:
             .fit(frame.iloc[:split], target.iloc[:split])
         )
         return diagnostics.Input(
-            model,
-            frame.iloc[split:],
-            target.iloc[split:],
-            task,
-            metrics.CATALOG.resolve(None, task),
-            PLAN,
-            0,
+            estimator=model,
+            features=frame.iloc[split:],
+            target=target.iloc[split:],
+            task=task,
+            metric=metrics.CATALOG.resolve(None, task),
+            plan=PLAN,
+            seed=0,
             reference=frame.iloc[:split],
             sensitive=("group",),
         )
@@ -90,7 +90,9 @@ class TestDiagnostics:
         inputs = Inputs.make(tasks.Task.BINARY)
         timed = dataclasses.replace(inputs, pace=0.5)
         late = dataclasses.replace(inputs, deadline=-1.0)
-        roomy = dataclasses.replace(inputs, deadline=diagnostics.clock() + 1e6)
+        roomy = dataclasses.replace(
+            inputs, deadline=diagnostics.Input.clock() + 1e6
+        )
         golden.check(
             "diagnosticsinput",
             {
@@ -112,9 +114,11 @@ class TestDiagnostics:
                     diagnostics.Errors().starts(inputs),
                     diagnostics.Errors().starts(late),
                 ],
-                "skipped": diagnostics.skipped("no time"),
-                "worst": diagnostics.worst([(1, "a"), (3, "b"), (2, "c")]),
-                "clock": isinstance(diagnostics.clock(), float),
+                "skipped": diagnostics.Diagnostic.skipped("no time"),
+                "worst": diagnostics.Errors.worst(
+                    [(1, "a"), (3, "b"), (2, "c")]
+                ),
+                "clock": isinstance(diagnostics.Input.clock(), float),
                 "names": {
                     kind.name: sorted(t.value for t in kind.tasks)
                     for kind in SIMPLE
@@ -132,14 +136,14 @@ class TestFairness:
         golden.check(
             "fairness",
             {
-                "binary": fairness.Fairness().compute(binary),
-                "regression": fairness.Fairness().compute(regression),
-                "bare": fairness.Fairness().compute(bare),
-                "groups": fairness.Fairness.groups(groups),
-                "numeric": fairness.Fairness.groups(
+                "binary": fairness.Selection().compute(binary),
+                "regression": fairness.Bias().compute(regression),
+                "bare": fairness.Selection().compute(bare),
+                "groups": fairness.Selection().groups(groups),
+                "numeric": fairness.Selection().groups(
                     pandas.Series(numpy.linspace(0, 1, 12))
                 ),
-                "exclude": fairness.Fairness().exclude(
+                "exclude": fairness.Selection().exclude(
                     pandas.Series(["a"] * 40 + ["b"] * 3)
                 ),
             },
@@ -188,9 +192,9 @@ class TestShift:
                 "verdict": [
                     shift.Adversary.verdict(a) for a in (0.5, 0.6, 0.75, 0.95)
                 ],
-                "odds": shift.Adversary.odds(
-                    numpy.array([0.1, 0.4, 0.5, 0.7, 0.99]), 3
-                ),
+                "odds": shift.Odds(
+                    scores=numpy.array([0.1, 0.4, 0.5, 0.7, 0.99]), reference=3
+                ).report(),
                 "encode": shift.Adversary.encode(
                     inputs.features.head(4), inputs
                 ),

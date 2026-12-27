@@ -2,7 +2,7 @@
 
 Three layers, all with a known truth:
 
-* a pre-specified paired comparison (`comparison.pair`, the
+* a pre-specified paired comparison (`comparison.Comparison.pair`, the
   correlated Bayesian t test) of two models with the same expected loss, scored
   on real cross-validation folds, must call one of them better with
   probability at most the stated 0.05;
@@ -62,7 +62,7 @@ def test_a_prespecified_comparison_of_equal_models_stays_within_its_level(
             rng.normal(size=(rows, features)) for ignored in range(2)
         )
         losses = cross_validated_losses(rng, [first, second], target, folds)
-        verdict = comparison.pair(
+        verdict = comparison.Comparison.pair(
             [-loss for loss in losses[0]], [-loss for loss in losses[1]]
         )
         claims += verdict.superior >= CONFIDENCE
@@ -105,7 +105,8 @@ def test_the_bayesian_selector_rarely_names_a_credible_winner_among_equals():
         ranked = policy.rank(trials, metric, registry)
         best, others = ranked[0], ranked[1:]
         claims += all(
-            not policy.equivalent(best, other, sign) for other in others
+            not policy.uncertainty.equivalent(best, other, sign)
+            for other in others
         )
     pairs = len(list(itertools.combinations(names, 2)))
     support_statistics.assert_rate_at_most(

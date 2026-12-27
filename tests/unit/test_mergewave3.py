@@ -28,7 +28,7 @@ class Clock:
 
 def test_slices_tolerate_the_dispatch_after_admission(monkeypatch):
     clock = Clock()
-    monkeypatch.setattr(diagnostics, "clock", clock)
+    monkeypatch.setattr(diagnostics.Input, "clock", clock)
     base = dataclasses.replace(
         test_diagnostics.make_inputs(tasks.Task.BINARY), pace=0.1
     )
@@ -44,7 +44,7 @@ def test_slices_tolerate_the_dispatch_after_admission(monkeypatch):
 
 def test_slices_are_skipped_without_time_for_the_overall_score(monkeypatch):
     clock = Clock()
-    monkeypatch.setattr(diagnostics, "clock", clock)
+    monkeypatch.setattr(diagnostics.Input, "clock", clock)
     base = dataclasses.replace(
         test_diagnostics.make_inputs(tasks.Task.BINARY), pace=1.0
     )

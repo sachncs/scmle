@@ -445,7 +445,7 @@ def test_l226_plugins_are_conformance_tested():
             return Broken()
 
     with pytest.raises(Exception):  # noqa: B017 - any contract violation
-        conformance.comply(Bad())
+        conformance.Audit(Bad()).comply()
 
 
 # ---------------------------------------------------------------- section 6
@@ -477,7 +477,7 @@ def test_l234_to_l264_flow_with_locked_test_and_single_final_evaluation(run):
         d.technique
         for d in result.plan.decisions
         if d.action == "include"
-        and d.technique in scmle.preparation.strategies.STRATEGIES
+        and d.technique in scmle.preparation.strategies.Strategy.registry
     }
     attempted = {t.strategy for t in result.trials} - {"default"}
     assert attempted <= planned  # nothing outside the execution plan was tried
@@ -714,11 +714,11 @@ def test_l374_l393_balancing_and_augmentation(frame):
         "calibrated",
     ):
         assert (
-            name in strategies.STRATEGIES
+            name in strategies.Strategy.registry
         )  # weighting, over/under, SMOTE, calibration
     assert (
-        "jitter_augment" in strategies.OPT_IN
-        and "copula_augment" in strategies.OPT_IN
+        "jitter_augment" in strategies.Strategy.optionals()
+        and "copula_augment" in strategies.Strategy.optionals()
     )  # research plugins
     import scmle.contracts.data
     from scmle.data.readers import tabular
@@ -736,7 +736,7 @@ def test_l374_l393_balancing_and_augmentation(frame):
         reg, tabular.Snapshot(frame=reg).manifest("y"), tasks.Task.REGRESSION
     )
     adapter = scmle.models.registry.Catalog.stock().get("ridge")
-    reason = strategies.STRATEGIES["random_oversample"].applicability(
+    reason = strategies.Strategy.lookup("random_oversample").applicability(
         profile, tasks.Task.REGRESSION, adapter
     )
     assert reason is not None and "classification" in reason
@@ -947,7 +947,7 @@ def test_l480_l496_inference_contract(run, frame, tmp_path):
         == 3
     )
     renamed = features.rename(columns={"a": "alpha"})
-    mapping = scmle.inference.mapping.Mapper({"alpha": "a"})
+    mapping = scmle.inference.mapping.Mapper(renames={"alpha": "a"})
     numpy.testing.assert_array_equal(
         result.bundle.predict(renamed, mapping),
         result.predict(features),
@@ -1196,7 +1196,7 @@ def test_l765_l778_future_expansion_commitments(frame, tmp_path):
 
     registry = scmle.models.registry.Catalog.stock()
     neural = registry.get("neural_network")  # deep learning: a plugin family
-    conformance.comply(neural)
+    conformance.Audit(neural).comply()
 
     series = pandas.DataFrame(
         {
@@ -1286,7 +1286,7 @@ def test_l786_l801_risks_have_mitigations_and_candidates_are_whole_pipelines(
     profile = scmle.api.project.Project(frame, "y")
     profile.plan()
     feature_plan = profile.profile.plan
-    candidate = strategies.STRATEGIES["default"].build(
+    candidate = strategies.Strategy.lookup("default").build(
         feature_plan,
         registry.get("random_forest"),
         tasks.Task.BINARY,
@@ -1297,7 +1297,7 @@ def test_l786_l801_risks_have_mitigations_and_candidates_are_whole_pipelines(
         candidate.named_steps
     )  # preprocessing + estimator
     assert candidate.named_steps["model"].max_depth == 4  # hyperparameters
-    resampled = strategies.STRATEGIES["random_undersample"].build(
+    resampled = strategies.Strategy.lookup("random_undersample").build(
         feature_plan, registry.get("random_forest"), tasks.Task.BINARY, 0
     )
     assert hasattr(

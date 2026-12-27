@@ -196,7 +196,7 @@ decision boundary, not merely rename a function call.
 | a validation protocol | `Partitioner` | `splitting.STRATEGIES` |
 | a model family | `Model` | `plugins.REGISTRY.enrol(plugins.Kind.ESTIMATORS, ...)`, `Catalog.register` or the `scmle.models` entry point |
 | a metric | `Metric` | `plugins.REGISTRY.enrol(plugins.Kind.METRICS, ...)` |
-| a data strategy | `Strategy` | `strategies.STRATEGIES` |
+| a data strategy | `Strategy` | subclass with a `name` (`Strategy.registry`) |
 | a planning policy | `Refiner` | `Planner(rules=...)` |
 | a search algorithm | `Optimizer` | `Optimizer.registry` |
 | a selection rule | `Selector` | `Orchestrator(policy=...)` |
@@ -219,9 +219,9 @@ join the metric catalog and enrolled stages the standard stage sequence. A
 `models.registry.adopt`, `extensions` and `deregister` were removed.
 
 An adapter from the `scmle.models` entry point, or an estimator added with
-`custom.register`, must pass `scmle.models.conformance.comply` or it is
-not registered. `Catalog.register` does not run the check; call `comply`
-yourself on an adapter you register that way.
+`custom.Registration.register`, must pass `scmle.models.conformance.Audit`
+or it is not registered. `Catalog.register` does not run the check; call
+`Audit(adapter).comply()` yourself on an adapter you register that way.
 
 ## Conventions
 
@@ -235,8 +235,8 @@ The public API can be called from several threads of one process, including
 on the free-threaded build (`tests/unit/test_thread_safety.py`).
 
 * **Registries.** `plugins.REGISTRY` holds one lock for every kind.
-  `custom.register` / `custom.unregister`
-  (`models.registry.USER_ADAPTERS`) and `register_metric`
+  `custom.Registration.register` / `plugins.REGISTRY.withdraw`
+  (the `estimators` shelf) and `register_metric`
   (`Repertoire`) check and change under a lock, so a duplicate name has
   exactly one winner. Readers take a snapshot: `Catalog.stock`
   copies the user adapters once, and `Repertoire` replaces its tables

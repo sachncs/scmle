@@ -16,8 +16,11 @@ from sklearn import linear_model
 from sklearn import tree
 
 from scmle.contracts import tasks
+from scmle.models import conformance
+from scmle.models import custom
 from scmle.models import registry
 from scmle.models import thresholds
+from scmle.models.deeplearning import training
 from scmle.runtime import plugins
 from tests.golden import extras
 
@@ -98,10 +101,9 @@ class TestConformance:
     """Toy problems and contract checks of `scmle.models.conformance`."""
 
     def test_toy(self, golden):
-        toy = golden.locate("scmle.models.conformance", "toy", "Audit")
         found = {}
         for task in tasks.Task:
-            features, target = toy(task, seed=1)
+            features, target = conformance.Toy.draw(task, seed=1)
             found[task.value] = {
                 "features": features.iloc[:4],
                 "target": target.iloc[:6],
@@ -113,30 +115,25 @@ class TestConformance:
     @staticmethod
     def audit(golden, names):
         """Contract check results for the named built-in adapters."""
-        module = "scmle.models.conformance"
-        toy = golden.locate(module, "toy", "Audit")
-        smoke = golden.locate(module, "smoke", "Audit")
-        searchable = golden.locate(module, "searchable", "Audit")
-        comply = golden.locate(module, "comply", "Audit")
-        catalog = registry.Catalog.stock(include_user=False)
+        catalog = registry.Catalog.stock(user=False)
         found = {}
         for name in names:
             adapter = catalog.get(name)
             task = min(adapter.capabilities.tasks, key=lambda t: t.value)
-            features, target = toy(task)
+            features, target = conformance.Toy.draw(task)
+            audit = conformance.Audit(adapter)
             found[name] = {
                 "task": task.value,
-                "smoke": golden.attempt(smoke, adapter, task, features, target),
+                "smoke": golden.attempt(audit.smoke, task, features, target),
                 "searchable": golden.attempt(
-                    searchable, adapter, task, features, target
+                    audit.searchable, task, features, target
                 ),
-                "comply": golden.attempt(comply, adapter),
+                "comply": golden.attempt(audit.comply),
             }
         return found
 
     def test_checks(self, golden):
         extras.Extras.need("boosting")
-        comply = golden.locate("scmle.models.conformance", "comply", "Audit")
         found = self.audit(
             golden,
             (
@@ -149,7 +146,7 @@ class TestConformance:
                 "uplift_linear_t_learner",
             ),
         )
-        source = registry.Catalog.stock(include_user=False).get("lightgbm")
+        source = registry.Catalog.stock(user=False).get("lightgbm")
 
         class Hollow(type(source)):
             """A lightgbm adapter that declares no tasks."""
@@ -157,7 +154,9 @@ class TestConformance:
         hollow = Hollow.__new__(Hollow)
         vars(hollow).update(vars(source))
         hollow.capabilities = type(source.capabilities)(tasks=frozenset())
-        found["no_tasks"] = {"comply": golden.attempt(comply, hollow)}
+        found["no_tasks"] = {
+            "comply": golden.attempt(conformance.Audit(hollow).comply)
+        }
         golden.check("models.conformance.checks", found)
 
     def test_classical(self, golden):
@@ -183,32 +182,28 @@ class TestCustom:
     """
 
     def test_register(self, golden):
-        module = "scmle.models.custom"
-        register = golden.locate(module, "register", "Registration")
-        unregister = golden.locate(module, "unregister", "Registration")
-        rebuild = golden.locate(module, "rebuild", "Registration")
+        kind = plugins.Kind.ESTIMATORS
         name = "golden_custom_tree"
-        unregister(name)
+        plugins.REGISTRY.withdraw(kind, name)
         try:
-            adapter = register(
-                name,
+            adapter = custom.Registration(
+                name=name,
                 classifier=tree.DecisionTreeClassifier,
                 regressor=tree.DecisionTreeRegressor,
                 cost=2,
-            )
+            ).register()
             duplicate = golden.attempt(
-                register, name, classifier=tree.DecisionTreeClassifier
+                custom.Registration(
+                    name=name, classifier=tree.DecisionTreeClassifier
+                ).register
             )
-            replaced = register(
-                name,
-                regressor=linear_model.Ridge,
-                replace=True,
-                family="linear",
-            )
-            listed = name in plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS)
-            again = rebuild(replaced.spec)
+            replaced = custom.Registration(
+                name=name, regressor=linear_model.Ridge, family="linear"
+            ).register(replace=True)
+            listed = name in plugins.REGISTRY.entries(kind)
+            again = replaced.spec.adapter()
         finally:
-            unregister(name)
+            plugins.REGISTRY.withdraw(kind, name)
         features, target = Samples.frame()
         fitted = adapter.build(tasks.Task.BINARY, 0).fit(features, target)
         golden.check(
@@ -233,10 +228,16 @@ class TestCustom:
                 "removed": name
                 not in plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS),
                 "builtin": golden.attempt(
-                    register, "ridge", regressor=linear_model.Ridge
+                    custom.Registration(
+                        name="ridge", regressor=linear_model.Ridge
+                    ).register
                 ),
-                "neither": golden.attempt(register, "golden_empty"),
-                "unregister_unknown": golden.attempt(unregister, "golden_none"),
+                "neither": golden.attempt(
+                    custom.Registration(name="golden_empty").register
+                ),
+                "unregister_unknown": golden.attempt(
+                    plugins.REGISTRY.withdraw, kind, "golden_none"
+                ),
                 "predict": fitted.predict(features.iloc[:10]),
             },
         )
@@ -257,15 +258,24 @@ class TestDeepLearning:
             },
         )
 
+    @staticmethod
+    def batching(setting, rows):
+        """Rows per step for a batch-size setting and a row count."""
+        return training.Batching(setting=setting).size(rows)
+
+    @staticmethod
+    def anneal(step, total, base, warmup, kind):
+        """The learning rate of a step under a named schedule."""
+        return training.Schedule.pick(
+            kind=kind, base=base, warmup=warmup, total=total
+        ).rate(step)
+
     def test_training(self, golden):
-        module = "scmle.models.deeplearning.training"
-        batching = golden.locate(module, "batching", "Descent")
-        anneal = golden.locate(module, "anneal", "Schedule")
         golden.check(
             "models.deeplearning.training",
             {
                 "batching": [
-                    golden.attempt(batching, setting, rows)
+                    golden.attempt(self.batching, setting, rows)
                     for setting, rows in (
                         ("auto", 0),
                         ("auto", 10),
@@ -281,7 +291,7 @@ class TestDeepLearning:
                     )
                 ],
                 "anneal": [
-                    golden.attempt(anneal, step, 10, 0.1, warmup, kind)
+                    golden.attempt(self.anneal, step, 10, 0.1, warmup, kind)
                     for step, warmup, kind in (
                         (0, 0, "constant"),
                         (0, 2, "constant"),
@@ -300,7 +310,7 @@ class TestDeepLearning:
     def optional(golden, monkeypatch):
         """Embeddings and Keras as the visible extras leave them."""
         embeddings = "scmle.models.deeplearning.embeddings"
-        embed = golden.locate(embeddings, "embed", "Embedder")
+        shared = golden.locate(embeddings, "shared", "Embedder")
         available = golden.locate(embeddings, "available", "Embedder")
         describe = golden.locate(embeddings, "describe", "Embedder")
         load = golden.locate(
@@ -313,7 +323,7 @@ class TestDeepLearning:
             "describe": describe(),
             "embed": None
             if present
-            else type(golden.attempt(embed, "absent-model", ["a"])).__name__,
+            else type(golden.attempt(shared, "absent-model")).__name__,
             "keras": type(golden.attempt(load)).__name__,
             "backend": os.environ["KERAS_BACKEND"],
         }
@@ -444,7 +454,7 @@ class TestRegistry:
             "scmle.models.registry", "inventory", "Catalog"
         )
         kind = plugins.Kind.ESTIMATORS
-        adapter = registry.Catalog.stock(include_user=False).get("ridge")
+        adapter = registry.Catalog.stock(user=False).get("ridge")
         clone = type(adapter).__new__(type(adapter))
         vars(clone).update(vars(adapter))
         clone.name = "golden_adopted"
@@ -634,24 +644,21 @@ class TestThresholds:
     """Threshold search and wrappers of `scmle.models.thresholds`."""
 
     def test_search(self, golden):
-        module = "scmle.models.thresholds"
-        argmax = golden.locate(module, "argmax", "Objective")
-        heldout = golden.locate(module, "heldout", "Folds")
-        rewrap = golden.locate(module, "rewrap", "Wrapper")
+        rewrap = thresholds.Wrapper.transplant
         rng = numpy.random.default_rng(6)
         actual = rng.integers(0, 2, 200)
         probabilities = numpy.clip(actual * 0.3 + rng.random(200) * 0.7, 0, 1)
         objectives = {
-            name: maker() if name != "cost" else maker(1.0, 5.0)
-            for name, maker in thresholds.OBJECTIVES.items()
+            name: thresholds.Objective.named(name, alarm=1.0, miss=5.0)
+            for name in thresholds.Objective.kinds
         }
         features, target = Samples.frame(rows=60)
         folds = [
             (range(40), range(40, 60)),
             (range(20, 60), range(20)),
         ]
-        probs, positions = heldout(
-            linear_model.LogisticRegression, features, target, folds
+        probs, positions = thresholds.Folds(pairs=folds).heldout(
+            linear_model.LogisticRegression, features, target
         )
         fitted = linear_model.LogisticRegression().fit(features, target)
         other = linear_model.LogisticRegression(C=0.1).fit(features, target)
@@ -663,18 +670,15 @@ class TestThresholds:
         golden.check(
             "models.thresholds.search",
             {
-                "objectives": sorted(thresholds.OBJECTIVES),
+                "objectives": sorted(thresholds.Objective.kinds),
                 "argmax": {
                     name: golden.attempt(
-                        argmax, probabilities, actual, objective
+                        objective.argmax, probabilities, actual
                     )
                     for name, objective in objectives.items()
                 },
-                "argmax_grid": argmax(
-                    probabilities,
-                    actual,
-                    objectives["f1"],
-                    grid=(0.2, 0.5, 0.8),
+                "argmax_grid": objectives["f1"].argmax(
+                    probabilities, actual, grid=(0.2, 0.5, 0.8)
                 ),
                 "heldout": [probs, positions],
                 "rewrap_plain": rewrap(fitted, other) is other,

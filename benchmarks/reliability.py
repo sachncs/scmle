@@ -47,6 +47,7 @@ from scmle.contracts import tasks
 from scmle.evaluation import coverage
 import scmle.models.custom
 from scmle.monitoring import monitor
+from scmle.runtime import plugins
 
 LOGGER = logging.getLogger(__name__)
 
@@ -456,7 +457,7 @@ def check_interval_coverage(directory: pathlib.Path) -> CheckRecord:
     inside = (fresh.y >= intervals["lower"]) & (fresh.y <= intervals["upper"])
     hits = int(inside.sum())
     covered = hits / len(inside)
-    low, high = coverage.clopper_pearson(hits, len(inside))
+    low, high = coverage.Binomial(covered=hits, rows=len(inside)).interval()
     record.measured = {
         "coverage": covered,
         "clopper_pearson_95": [low, high],
@@ -513,13 +514,13 @@ def check_failure_isolation(directory: pathlib.Path) -> CheckRecord:
         "A crashing candidate is recorded as failed; the run still completes.",
         threshold="run COMPLETED, crashing trial not ok, another trial ok",
     )
-    scmle.models.custom.register(
-        "crashing_probe", classifier=CrashingClassifier, cost=1, replace=True
-    )
+    scmle.models.custom.Registration(
+        name="crashing_probe", classifier=CrashingClassifier, cost=1
+    ).register(replace=True)
     try:
         result = fast_project(binary_data(), "y", directory / "run").run()
     finally:
-        scmle.models.custom.unregister("crashing_probe")
+        plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, "crashing_probe")
     board = result.leaderboard()
     crashed = board[board.model == "crashing_probe"]
     others_ok = bool((board.status == "ok").any())

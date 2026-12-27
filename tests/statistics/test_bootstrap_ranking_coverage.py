@@ -4,7 +4,7 @@ The C3 ranking world (`targets`: 15 queries of 20 documents, the queries
 given as groups) recorded the percentile interval of NDCG, MAP and
 precision and recall at 10 at 0.908 to 0.917, the method's own
 `P(|t_14| < 1.96 sqrt(14 / 15)) = 0.921`. The bootstrap-t interval over
-whole queries (`resampling.Queries`) must cover at the nominal 0.95.
+whole queries (`influence.Queries`) must cover at the nominal 0.95.
 """
 
 import numpy
@@ -54,13 +54,13 @@ class TestRankingCoverage:
                     task, rng, coverage.TEST_ROWS
                 )
                 inputs = diagnostics.Input(
-                    targets.Predictor(task),
-                    features,
-                    target,
-                    task,
-                    catalog[name],
-                    targets.plan(task),
-                    trial,
+                    estimator=targets.Predictor(task),
+                    features=features,
+                    target=target,
+                    task=task,
+                    metric=catalog[name],
+                    plan=targets.plan(task),
+                    seed=trial,
                     groups=features[targets.QUERY],
                 )
                 low, high = uncertainty.compute(inputs)["ci_95"]

@@ -179,16 +179,16 @@ next_batch = connector.read(batch.checkpoint, limit=10_000)`}</code></pre>
     <li><code>from scmle.artifacts.bundle import Bundle</code></li>
     <li><code>from scmle.data.catalog import Catalog</code></li>
     <li><code>from scmle.evaluation.longitudinal import Config, Estimand, Estimation, Estimator, Period</code></li>
-    <li><code>from scmle.evaluation.metrics import register</code></li>
+    <li><code>from scmle.evaluation.metrics import Repertoire</code></li>
     <li><code>from scmle.models.forecast import Boosted, Forecaster, Panel, Seasonal, Smoothing</code></li>
-    <li><code>from scmle.evaluation.forecasting import Backtest, Score, backtest, contenders, origins, run, spacing</code></li>
+    <li><code>from scmle.evaluation.forecasting import Backtest, Rolling, Score, Spec</code></li>
     <li><code>from scmle.data.splitting.splitters.temporal import Succession</code></li>
     <li><code>from scmle.data.splitting.splitters.spatial import Tiling</code></li>
     <li><code>from scmle.evaluation.calibration import Check, Claim, Group, Interval, Platt, area, bernoulli, bootstrap, chance, crossfit, deviation, effects, gain, horizon, meier, multilabel, ordinal, partition, probable, quartiles, ranking, spread, survival, uplift, vector</code></li>
     <li><code>from scmle.evaluation.parameter_estimation import Config, Estimand, Estimate, Estimation, Prior, infer</code></li>
     <li><code>from scmle.evaluation.sequential import Config, Diagnostics, Estimand, Estimate, Estimation, Estimator</code></li>
     <li><code>from scmle.serving.modality import Decoder, Scorer, Service</code></li>
-    <li><code>from scmle.models.custom import register, unregister</code></li>
+    <li><code>from scmle.models.custom import Registration</code></li>
     <li><code>from scmle.pipeline.kinds.prepared import Batch, Partitions, Preparer</code></li>
     <li><code>from scmle.pipeline.kinds.package import Model</code></li>
     <li><code>from scmle.pipeline.kinds.preparers.audio import Audio</code></li>
@@ -530,6 +530,6 @@ print(projected.report.encode())`}</code></pre>
   <p>Dataset identity includes the canonical CRS and a sorted feature identity set. Reordering equivalent features therefore does not create a new snapshot, while changing the CRS always does.</p>
 
   <h2>Extending without forking</h2>
-  <p>Register an estimator or metric at application startup, give it a stable name, and cover the registration with a contract test. Keep extensions deterministic and record their package versions in the run evidence. Do not silently replace a metric used by an existing release. Estimators registered with <code>custom.register</code> default to <code>cost=3</code>, and budgets under 300 s search only cheap models, so pass <code>cost=1</code> for a fast one or raise <code>budget</code>.</p>
+  <p>Register an estimator or metric at application startup, give it a stable name, and cover the registration with a contract test. Keep extensions deterministic and record their package versions in the run evidence. Do not silently replace a metric used by an existing release. Estimators registered with <code>custom.Registration</code> default to <code>cost=3</code>, and budgets under 300 s search only cheap models, so pass <code>cost=1</code> for a fast one or raise <code>budget</code>.</p>
   <div class="callout"><p><strong>Bundle compatibility:</strong> format 10 authenticates <code>schema.json</code>. A bundle of an earlier format is refused; retrain and save it again.</p></div>
 </DocsLayout>

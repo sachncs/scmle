@@ -55,6 +55,7 @@ from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.evaluation import bootstrap
+from scmle.evaluation import caching
 from scmle.evaluation import diagnostics
 from scmle.evaluation import metrics
 import scmle.evaluation.coverage
@@ -180,7 +181,14 @@ def run(family: str, trial: int) -> dict[str, Any]:
     features, target, entities = simulate(family, rng, rows)
     metric = metrics.CATALOG.resolve(None, task)
     inputs = diagnostics.Input(
-        model, features, target, task, metric, PLAN, trial, groups=entities
+        estimator=model,
+        features=features,
+        target=target,
+        task=task,
+        metric=metric,
+        plan=PLAN,
+        seed=trial,
+        groups=entities,
     )
     report = bootstrap.Uncertainty().compute(inputs)
     interval = report[f"ci_{bootstrap.Uncertainty.confidence}"]
@@ -238,9 +246,9 @@ def bound(hits: int, trials: int, alpha: float) -> float | None:
     if trials == 0:
         return None
     return float(
-        scmle.evaluation.coverage.clopper_pearson(hits, trials, 1 - 2 * alpha)[
-            0
-        ]
+        scmle.evaluation.coverage.Binomial(covered=hits, rows=trials).interval(
+            level=1 - 2 * alpha
+        )[0]
     )
 
 
@@ -288,9 +296,11 @@ def digest() -> str:
     """
     own = certificates.fingerprint(
         bootstrap.Uncertainty,
-        bootstrap.redraw,
-        bootstrap.Cache,
-        scmle.evaluation.coverage.clopper_pearson,
+        bootstrap.Resampler,
+        bootstrap.Sample,
+        bootstrap.Cost,
+        caching.Cache,
+        scmle.evaluation.coverage.Binomial.interval,
         simulate,
         run,
         tally,

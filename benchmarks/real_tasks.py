@@ -290,7 +290,7 @@ def survival_case(
         frame[duration].iloc[train].to_numpy(),
         frame[event].iloc[train].to_numpy(),
     )
-    base = concordance.harrell(
+    base = concordance.Cindex.harrell(
         frame[duration].iloc[test].to_numpy(),
         frame[event].iloc[test].to_numpy(),
         cox.predict(matrix.iloc[test].to_numpy()),
@@ -332,7 +332,7 @@ def ordinal_case(
         features.iloc[train], ranks[train]
     )
     guess = classifier.predict(features.iloc[test])
-    base = ordinal.kappa(ranks[test], guess)
+    base = ordinal.Kappa.measure(ranks[test], guess)
     return Row(
         name,
         "ordinal",
@@ -345,7 +345,7 @@ def ordinal_case(
         selected=result.model,
         note=f"{len(order)} ordered levels; MAE in levels "
         f"{result.evaluation['metrics']['mace']:.3f} vs "
-        f"{ordinal.distance(ranks[test], guess):.3f}",
+        f"{ordinal.Distance.measure(ranks[test], guess):.3f}",
     )
 
 
@@ -377,9 +377,7 @@ def multilabel_case(
         ensemble.HistGradientBoostingClassifier(random_state=0)
     ).fit(features.iloc[train], frame[labels].iloc[train])
     guess = model.predict(features.iloc[test])
-    base = multitarget.f1_macro_labels(
-        frame[labels].iloc[test].to_numpy(), guess
-    )
+    base = multitarget.Macro.measure(frame[labels].iloc[test].to_numpy(), guess)
     return Row(
         name,
         "multilabel",
@@ -415,7 +413,7 @@ def multioutput_case(
     model = multioutput.MultiOutputRegressor(
         ensemble.HistGradientBoostingRegressor(random_state=0)
     ).fit(features.iloc[train], frame[targets].iloc[train])
-    base = multitarget.r2(
+    base = multitarget.Rsquared.measure(
         frame[targets].iloc[test].to_numpy(), model.predict(features.iloc[test])
     )
     return Row(
@@ -463,7 +461,11 @@ def uplift_case(
     chance = float(
         numpy.mean(
             [
-                uplift.qini(y, arm, generator.normal(size=len(y)))
+                uplift.Trial(
+                    outcome=y,
+                    treatment=arm,
+                    score=generator.normal(size=len(y)),
+                ).qini()
                 for ignored in range(50)
             ]
         )
@@ -529,10 +531,12 @@ def ranking_case(root: pathlib.Path) -> Row:
     model = ensemble.HistGradientBoostingRegressor(random_state=0).fit(
         features.iloc[train], frame["relevance"].iloc[train]
     )
-    base = ranking.ndcg(
-        frame["relevance"].iloc[test].to_numpy(),
-        model.predict(features.iloc[test]),
-        frame["query"].iloc[test],
+    base = ranking.Ndcg.measure(
+        ranking.Queries(
+            relevance=frame["relevance"].iloc[test].to_numpy(),
+            scores=model.predict(features.iloc[test]),
+            labels=frame["query"].iloc[test],
+        )
     )
     return Row(
         "mslr-web10k (700 queries)",

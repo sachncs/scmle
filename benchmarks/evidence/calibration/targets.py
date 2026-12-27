@@ -17,10 +17,10 @@ failure as the report's `error`):
   `signal` plus Gaussian noise at `GRADES`; the product is given the
   queries as groups, so it resamples whole queries. Most relevant
   documents are ranked first there, so MRR sits at its bound of 1 in most
-  trials and `resampling.edge` gives its conservative exact interval: that
-  check promises only a bound. MRR is also measured on a sparse world, the
-  same draw cut at `SPARSE`, where the top document is often irrelevant and
-  the bootstrap itself is calibrated.
+  trials and `resampling.Blocks.edge` gives its conservative exact
+  interval: that check promises only a bound. MRR is also measured on a
+  sparse world, the same draw cut at `SPARSE`, where the top document is
+  often irrelevant and the bootstrap itself is calibrated.
 * uplift: a randomized treatment of chance one half, a binary outcome with
   logit `signal + treated * EFFECT * x0`; the predictor's uplift is its
   score.
@@ -86,7 +86,7 @@ GRADES = numpy.array([-0.5, 1.5])
 # `DOCUMENTS` then has no relevant document with chance 0.85^20 = 0.04 (MRR
 # skips it), its true MRR is about 0.82 (0.8168 on 100,000 rows) and a
 # 300-row sample sits at MRR 1 in about 1 percent of trials (5 of 400), so
-# the bound interval of `resampling.edge` hardly enters the coverage.
+# the bound interval of `resampling.Blocks.edge` hardly enters the coverage.
 SPARSE = numpy.array([1.85, 2.95])
 # The uplift slope on x0: a treatment effect of about 0.1 on the chance
 # scale per unit of x0, zero on average, so the predictor's ranking (its
@@ -391,13 +391,13 @@ def measure(
     metric = metrics.CATALOG.resolve(name, task)
     features, target = simulate(task, rng, coverage.TEST_ROWS, cuts)
     inputs = diagnostics.Input(
-        Predictor(task),
-        features,
-        target,
-        task,
-        metric,
-        plan(task),
-        seed,
+        estimator=Predictor(task),
+        features=features,
+        target=target,
+        task=task,
+        metric=metric,
+        plan=plan(task),
+        seed=seed,
         groups=features[QUERY] if task is tasks.Task.RANKING else None,
         temporal=task is tasks.Task.FORECAST,
     )

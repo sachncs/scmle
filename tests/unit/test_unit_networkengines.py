@@ -267,7 +267,9 @@ def torch(monkeypatch):
 @pytest.fixture
 def linear(monkeypatch):
     architecture = Linear()
-    monkeypatch.setitem(architectures.ARCHITECTURES, "linear", architecture)
+    monkeypatch.setitem(
+        architectures.Architecture.registry, "linear", architecture
+    )
     return architecture
 
 
@@ -285,7 +287,9 @@ def test_the_network_constants_are_fixed():
 
 
 def test_a_plan_is_frozen():
-    plan = network.Plan(8, False, 2, 3, 30, 3)
+    plan = network.Plan(
+        rows=8, order=False, accumulate=2, updates=3, steps=30, warmup=3
+    )
 
     assert dataclasses.asdict(plan) == {
         "rows": 8,
@@ -446,9 +450,15 @@ def test_an_apportion_cuts_epochs_into_accumulated_updates():
         batch_size=10, accumulation_steps=2, epochs=3, warmup_epochs=2
     )
 
-    assert engine.apportion(25) == network.Plan(10, False, 2, 2, 6, 4)
-    assert engine.apportion(20) == network.Plan(10, False, 2, 1, 3, 2)
-    assert engine.apportion(21) == network.Plan(10, False, 2, 2, 6, 4)
+    assert engine.apportion(25) == network.Plan(
+        rows=10, order=False, accumulate=2, updates=2, steps=6, warmup=4
+    )
+    assert engine.apportion(20) == network.Plan(
+        rows=10, order=False, accumulate=2, updates=1, steps=3, warmup=2
+    )
+    assert engine.apportion(21) == network.Plan(
+        rows=10, order=False, accumulate=2, updates=2, steps=6, warmup=4
+    )
 
 
 def test_an_apportion_uses_one_full_batch_for_lbfgs():
@@ -460,13 +470,17 @@ def test_an_apportion_uses_one_full_batch_for_lbfgs():
         warmup_epochs=0,
     )
 
-    assert engine.apportion(25) == network.Plan(25, True, 1, 1, 7, 0)
+    assert engine.apportion(25) == network.Plan(
+        rows=25, order=True, accumulate=1, updates=1, steps=7, warmup=0
+    )
 
 
 def test_an_apportion_of_no_rows_still_plans_one_update():
     engine = heads.Regressor(batch_size=10, epochs=2)
 
-    assert engine.apportion(0) == network.Plan(1, False, 1, 1, 2, 1)
+    assert engine.apportion(0) == network.Plan(
+        rows=1, order=False, accumulate=1, updates=1, steps=2, warmup=1
+    )
 
 
 def test_an_apportion_sizes_auto_batches_from_the_rows():
@@ -476,7 +490,9 @@ def test_an_apportion_sizes_auto_batches_from_the_rows():
 
     assert (
         plan.rows
-        == scmle.models.deeplearning.training.batching("auto", 4096)
+        == scmle.models.deeplearning.training.Batching(setting="auto").size(
+            4096
+        )
         == 128
     )
     assert plan.updates == 32
@@ -499,7 +515,9 @@ def test_prepare_multiplies_class_and_sample_weights():
 def test_adjust_sets_the_scheduled_rate_on_every_group():
     engine = heads.Regressor(learning_rate=0.1, schedule="cosine")
     optimizer = Optimizer("Adam", [])
-    plan = network.Plan(8, False, 1, 5, 10, 2)
+    plan = network.Plan(
+        rows=8, order=False, accumulate=1, updates=5, steps=10, warmup=2
+    )
 
     engine.adjust(optimizer, 0, plan)
     assert [g["lr"] for g in optimizer.param_groups] == pytest.approx(
@@ -516,15 +534,13 @@ def test_vet_accepts_known_settings():
         optimizer="lbfgs", loss="focal", accumulation_steps=1
     ).vet()
     heads.Regressor(optimizer="rmsprop", loss="huber").vet()
-    assert descent.Descent.OPTIMIZERS == (
+    assert tuple(descent.Optimizer.registry) == (
         "adam",
         "adamw",
         "sgd",
         "rmsprop",
         "lbfgs",
     )
-    assert descent.Descent.CLASSIFIER_LOSSES == ("default", "focal")
-    assert descent.Descent.REGRESSOR_LOSSES == ("default", "huber")
     assert descent.Descent.losses == ("default",)
 
 
@@ -636,7 +652,9 @@ def test_an_epoch_accumulates_batches_and_steps_on_the_last_partial_one(torch):
     )
     optimizer = Optimizer("Adam", [])
     monitor = scmle.models.deeplearning.training.Monitor()
-    plan = network.Plan(2, False, 2, 2, 20, 0)
+    plan = network.Plan(
+        rows=2, order=False, accumulate=2, updates=2, steps=20, warmup=0
+    )
     tensors, rows = epoch_inputs(5)
 
     loss, alive, step = engine.train(
@@ -666,7 +684,9 @@ def test_an_epoch_without_clipping_uses_an_infinite_limit(torch):
         Optimizer("Adam", []),
         tensors,
         monitor,
-        network.Plan(2, False, 1, 1, 1, 0),
+        network.Plan(
+            rows=2, order=False, accumulate=1, updates=1, steps=1, warmup=0
+        ),
         (rows, 0),
     )
 
@@ -688,7 +708,9 @@ def test_an_epoch_stops_at_a_non_finite_gradient(torch):
         optimizer,
         tensors,
         monitor,
-        network.Plan(1, False, 1, 3, 3, 0),
+        network.Plan(
+            rows=1, order=False, accumulate=1, updates=3, steps=3, warmup=0
+        ),
         (rows, 0),
     )
 
@@ -712,7 +734,9 @@ def test_a_second_order_epoch_takes_one_lbfgs_step_per_batch(torch):
         optimizer,
         tensors,
         monitor,
-        network.Plan(3, True, 1, 1, 1, 0),
+        network.Plan(
+            rows=3, order=True, accumulate=1, updates=1, steps=1, warmup=0
+        ),
         (rows, 4),
     )
 
@@ -734,7 +758,9 @@ def test_a_second_order_epoch_stops_when_the_loss_diverges(torch):
         Optimizer("LBFGS", []),
         tensors,
         scmle.models.deeplearning.training.Monitor(),
-        network.Plan(1, True, 1, 2, 2, 0),
+        network.Plan(
+            rows=1, order=True, accumulate=1, updates=2, steps=2, warmup=0
+        ),
         (rows, 0),
     )
 

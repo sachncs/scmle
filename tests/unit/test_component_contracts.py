@@ -93,7 +93,7 @@ def test_every_concrete_component_implements_its_abstract_interface(
 
 
 def test_every_model_adapter_declares_complete_metadata():
-    adapters = registry.Catalog.stock(include_user=False).adapters
+    adapters = registry.Catalog.stock(user=False).adapters
     assert len(adapters) >= 40
     names = set()
     for adapter in adapters.values():
@@ -104,11 +104,12 @@ def test_every_model_adapter_declares_complete_metadata():
 
 
 def test_strategy_registry_entries_are_self_describing():
-    for name, strategy in strategies.STRATEGIES.items():
+    registered = strategies.Strategy.registry
+    for name, strategy in registered.items():
         assert strategy.name == name and strategy.description
-    assert set(strategies.DEFAULT_NAMES) | strategies.OPT_IN | {
-        scmle.contracts.experiments.DEFAULT_STRATEGY
-    } == set(strategies.STRATEGIES)
+    assert set(strategies.Strategy.defaults()) | (
+        strategies.Strategy.optionals()
+    ) | {scmle.contracts.experiments.DEFAULT_STRATEGY} == set(registered)
 
 
 def test_the_stages_cover_the_lifecycle_states_in_order():

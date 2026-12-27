@@ -33,7 +33,7 @@ def chart(scorer, estimator=None, features=None, target=None):
     if features is None:
         features, target = uneven()
     cut = int(len(target) * 0.8)
-    return learning_curve.compute(
+    return learning_curve.Curve.compute(
         estimator or linear_model.LogisticRegression(max_iter=300),
         features,
         target,
@@ -189,7 +189,7 @@ def test_a_fraction_outside_the_unit_interval_is_an_input_error(fraction):
 def test_an_early_stopped_booster_charts_a_many_class_table():
     lightgbm = pytest.importorskip("lightgbm")
     features, target = uneven(classes=30, largest=120)
-    booster = early_stopping.wrap(
+    booster = early_stopping.Holdout.wrap(
         lightgbm.LGBMClassifier(n_estimators=40, verbose=-1)
     )
 
@@ -217,7 +217,7 @@ def test_a_decision_function_metric_charts_a_curve():
         method="decision_function",
     )
 
-    curve = learning_curve.compute(
+    curve = learning_curve.Curve.compute(
         linear_model.LogisticRegression(max_iter=300),
         features,
         target,
@@ -256,7 +256,7 @@ def test_a_decision_metric_skips_points_whose_model_misses_classes():
     )
     cut = int(len(target) * 0.8)
 
-    curve = learning_curve.compute(
+    curve = learning_curve.Curve.compute(
         linear_model.LogisticRegression(max_iter=300),
         features,
         target,

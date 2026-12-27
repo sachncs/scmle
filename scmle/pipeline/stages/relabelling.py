@@ -55,7 +55,7 @@ class Relabelling(remedy.Remedy):
         split = partition.split
         task = partition.task
         metric = partition.metric
-        template = strategies.lookup(selected.strategy).build(
+        template = strategies.Strategy.lookup(selected.strategy).build(
             partition.profile.plan,
             board.services.registry.get(selected.model),
             task,
@@ -81,7 +81,7 @@ class Relabelling(remedy.Remedy):
             split.manifest.folds,
             labeller,
             metric.scorer(
-                scmle.evaluation.metrics.positive(split.target, task)
+                scmle.evaluation.metrics.Repertoire.positive(split.target, task)
             ),
             lambda: bool(
                 board.services.governor.overdue(fold, cost.hold(board))

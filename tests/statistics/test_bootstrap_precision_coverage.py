@@ -3,7 +3,7 @@
 The C3 `binary_groups` world (60 entities of 5 rows, each shifting the
 logit by its own Gaussian intercept) recorded the percentile interval of
 PR AUC at 0.918. The bootstrap-t interval with the group-clustered
-influence of average precision (`resampling.Precision`) must cover at the
+influence of average precision (`influence.Precision`) must cover at the
 nominal 0.95.
 """
 
@@ -64,13 +64,13 @@ class TestPrecisionCoverage:
                     "binary_groups", rng, coverage.TEST_ROWS
                 )
                 inputs = diagnostics.Input(
-                    model,
-                    features,
-                    target,
-                    task,
-                    metric,
-                    coverage.PLAN,
-                    trial,
+                    estimator=model,
+                    features=features,
+                    target=target,
+                    task=task,
+                    metric=metric,
+                    plan=coverage.PLAN,
+                    seed=trial,
                     groups=groups,
                 )
                 low, high = uncertainty.compute(inputs)["ci_95"]

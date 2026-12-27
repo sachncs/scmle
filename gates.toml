@@ -520,7 +520,7 @@ override = "none; fix the data or the declaration (for missing values, declare p
 variables = ["--estimation", "--treatment", "policy.missing", "policy.estimator"]
 
 [export.onnx.divergence]
-site = "scmle.inference.onnx_export:verify"
+site = "scmle.inference.export:Gate.verify"
 error = "BlockedError"
 claim = "C1"
 passes = "At least ROWS (299) held-out rows; the largest probability difference (regression: scaled difference) is at most the tolerance (gamma_1024 for float32, about 6.1e-5); no label differs on a row whose native margin exceeds twice the tolerance."
@@ -529,7 +529,7 @@ override = "Pass a larger tolerance (Bundle.export(path, check=rows, tolerance=.
 variables = ["tolerance", "check", "unverified", "OPERATIONS", "RATE", "CONFIDENCE"]
 
 [export.onnx.rows]
-site = "scmle.inference.onnx_export:enough"
+site = "scmle.inference.export:Gate.enough"
 error = "BlockedError"
 claim = "C1"
 passes = "At least ROWS held-out rows are given to check the graph against: ROWS = ceil(log(1 - CONFIDENCE) / log(1 - RATE)) = 299, the fewest rows with which no divergence among them rules out a divergence rate of RATE (1%) at CONFIDENCE (95%) by the exact one-sided binomial bound."
@@ -538,7 +538,7 @@ override = "Skip the check with unverified=True (--unverified), which the export
 variables = ["check", "unverified", "ROWS", "RATE", "CONFIDENCE"]
 
 [forecast.origins]
-site = "scmle.evaluation.forecasting:origins"
+site = "scmle.evaluation.forecasting:Rolling.origins"
 error = "BlockedError"
 claim = "C5"
 passes = "The panel has at least horizon + (count - 1) * stride + HISTORY time points, so every origin has HISTORY (2) earlier points for a naive scale and horizon later points to score."
@@ -547,7 +547,7 @@ override = "none; use fewer origins (validation.folds), a shorter horizon or a l
 variables = ["data.horizon", "validation.folds", "validation.horizon", "HISTORY"]
 
 [forecast.gather]
-site = "scmle.evaluation.forecasting:gather"
+site = "scmle.evaluation.forecasting:Rolling.gather"
 error = "BlockedError"
 claim = "C5"
 passes = "Every forecast family fits on the history before every origin."

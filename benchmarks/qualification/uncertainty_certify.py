@@ -38,8 +38,8 @@ function named in brackets and is filed under the key in `GATES`:
 * Slice flag with a margin fixed in advance (`gate_g5b`; registered
   2026-11-06, before its first run; the redesign that the miss of the plain
   slice flag called for, which is neither changed nor re-run).
-  `coverage.undercovered` tests, for each slice of at least 30 rows, the
-  one-sided exact binomial hypothesis "coverage `>= nominal - 0.05`"
+  `coverage.Coverage.undercovered` tests, for each slice of at least 30
+  rows, the one-sided exact binomial hypothesis "coverage `>= nominal - 0.05`"
   (`SLICE_MARGIN = 0.05`, about 3.7 standard deviations of the
   calibration-conditional coverage at `n_cal = 500`, `Beta(451, 50)` sd
   0.0134) and flags by Holm at familywise 0.05 over all slices of at least 30
@@ -196,7 +196,7 @@ def gate_g1(replicates: int, base: int = 0) -> dict[str, Any]:
     for index in range(replicates):
         rng = numpy.random.default_rng(base + index)
         score = numpy.abs(rng.standard_normal(n_cal))
-        quantile_value = conformal.cutoff(score, LEVEL)
+        quantile_value = conformal.Calibrator.cutoff(score, LEVEL)
         values[index] = 2 * stats.norm.cdf(quantile_value) - 1
     se = float(beta.std() / math.sqrt(replicates))
     mean = float(values.mean())
@@ -252,10 +252,12 @@ def cv_plus_replicate(
         models.append(model)
         residuals[held] = numpy.abs(y[held] - model.predict(x[held]))
     preds = numpy.column_stack([m.predict(xt) for m in models])
-    low, high = conformal.cvplus(preds, fold_of, residuals, LEVEL)
+    low, high = conformal.Plus(folds=fold_of, residuals=residuals).bounds(
+        predictions=preds, coverage=LEVEL
+    )
     cv = float(numpy.mean((yt >= low) & (yt <= high)))
     refit = make().fit(x, y).predict(xt)
-    margin = conformal.cutoff(residuals, LEVEL)
+    margin = conformal.Calibrator.cutoff(residuals, LEVEL)
     pooled = float(numpy.mean(numpy.abs(yt - refit) <= margin))
     return cv, pooled
 
@@ -347,7 +349,9 @@ def gate_g3(replicates: int, base: int = 0) -> dict[str, Any]:
         cqr_in = (yt >= numpy.minimum(a, b) - margin) & (
             yt <= numpy.maximum(a, b) + margin
         )
-        resid = conformal.cutoff(numpy.abs(yc - mean.predict(xc)), LEVEL)
+        resid = conformal.Calibrator.cutoff(
+            numpy.abs(yc - mean.predict(xc)), LEVEL
+        )
         const_in = numpy.abs(yt - mean.predict(xt)) <= resid
         top = sdt >= numpy.quantile(sdt, 0.9)
         rows.append(
@@ -414,7 +418,7 @@ def gate_g4(replicates: int, base: int = 0) -> dict[str, Any]:
         rng = numpy.random.default_rng(base + index)
         cl, cp = class_world(rng, 2500)
         tl, tp = class_world(rng, 5000)
-        calibrator = conformal.Calibrator.classify(
+        calibrator = conformal.Classification.classify(
             cl.tolist(), cp, list(range(5))
         )
         for mode, store in (("class", hit), (None, pooled)):
@@ -456,10 +460,12 @@ def gate_g5(replicates: int, base: int = 0) -> dict[str, Any]:
     flagged = 0
     for index in range(replicates):
         rng = numpy.random.default_rng(base + index)
-        q = conformal.cutoff(numpy.abs(rng.standard_normal(1000)), LEVEL)
+        q = conformal.Calibrator.cutoff(
+            numpy.abs(rng.standard_normal(1000)), LEVEL
+        )
         err = numpy.abs(rng.standard_normal(8 * size))
-        report = coverage.stratify(
-            err <= q, numpy.repeat(numpy.arange(8), size).tolist(), LEVEL
+        report = coverage.Coverage(covered=err <= q, nominal=LEVEL).stratify(
+            labels=numpy.repeat(numpy.arange(8), size).tolist()
         )
         flagged += bool(report["flagged"])
     bound = 0.05 + 2 * math.sqrt(0.05 * 0.95 / replicates)
@@ -468,12 +474,14 @@ def gate_g5(replicates: int, base: int = 0) -> dict[str, Any]:
         hits = 0
         for index in range(replicates):
             rng = numpy.random.default_rng(base + index)
-            q = conformal.cutoff(numpy.abs(rng.standard_normal(1000)), LEVEL)
+            q = conformal.Calibrator.cutoff(
+                numpy.abs(rng.standard_normal(1000)), LEVEL
+            )
             err = numpy.abs(rng.standard_normal(8 * rows))
             err[:rows] *= 3.0
-            report = coverage.stratify(
-                err <= q, numpy.repeat(numpy.arange(8), rows).tolist(), LEVEL
-            )
+            report = coverage.Coverage(
+                covered=err <= q, nominal=LEVEL
+            ).stratify(labels=numpy.repeat(numpy.arange(8), rows).tolist())
             hits += "0" in report["flagged"]
         recall[str(rows)] = {
             "recall": hits / replicates,
@@ -522,12 +530,14 @@ def gate_g5b(replicates: int, base: int = 0) -> dict[str, Any]:
             The names of the flagged slices.
         """
         rng = numpy.random.default_rng(base + index)
-        q = conformal.cutoff(numpy.abs(rng.standard_normal(calibration)), LEVEL)
+        q = conformal.Calibrator.cutoff(
+            numpy.abs(rng.standard_normal(calibration)), LEVEL
+        )
         err = numpy.abs(rng.standard_normal(8 * rows))
         err[:rows] *= noise
-        report = coverage.undercovered(
-            err <= q, numpy.repeat(numpy.arange(8), rows).tolist(), LEVEL
-        )
+        report = coverage.Coverage(
+            covered=err <= q, nominal=LEVEL
+        ).undercovered(labels=numpy.repeat(numpy.arange(8), rows).tolist())
         return {str(name) for name in report["flagged"]}
 
     false_flags = sum(
@@ -614,17 +624,21 @@ def gate_g6(replicates: int, base: int = 0) -> dict[str, Any]:
             score = numpy.abs(ec)
             if estimated:
                 unlabeled, ignored = world(rng, 1000, shift=True)
-                est = shift_weights.weigh(xc, unlabeled)
+                est = shift_weights.Ratios.weigh(xc, unlabeled)
                 wc = est.calibration
                 wt = est.ratio(xt)
                 sizes.append(est.effective)
             else:
                 wc = numpy.exp(xc @ mu - mu @ mu / 2)
                 wt = numpy.exp(xt @ mu - mu @ mu / 2)
-            margins = conformal.quantiles(score, wc, wt, LEVEL)
+            margins = conformal.Weighted(
+                scores=score, weights=wc, coverage=LEVEL
+            ).quantiles(ratios=wt)
             weighted.append(numpy.mean(numpy.abs(et) <= margins))
             plain.append(
-                numpy.mean(numpy.abs(et) <= conformal.cutoff(score, LEVEL))
+                numpy.mean(
+                    numpy.abs(et) <= conformal.Calibrator.cutoff(score, LEVEL)
+                )
             )
         out = {
             "replicates": runs,
@@ -680,13 +694,14 @@ def gate_g9(replicates: int, base: int = 0) -> dict[str, Any]:
     for index in range(replicates):
         rng = numpy.random.default_rng(base + index)
         train = rng.standard_normal((150, 7)) @ chol.T
-        w = reconcile.shrunk_covariance(train)
+        w = reconcile.Hierarchy.shrink(train)
+        hierarchy = reconcile.Hierarchy(summing=summing)
         bottom = rng.standard_normal((20, 4)) * 3
         truth = bottom @ summing.T
         base_f = truth + rng.standard_normal((20, 7)) @ chol.T
-        mint = reconcile.mint(base_f, summing, w)
-        bu = reconcile.aggregate(base_f[:, 3:], summing)
-        worst = max(worst, reconcile.measure(mint, summing))
+        mint = hierarchy.mint(base_f, w)
+        bu = hierarchy.aggregate(base_f[:, 3:])
+        worst = max(worst, hierarchy.incoherence(mint))
         diffs[index] = ((mint - truth) ** 2).mean() - ((bu - truth) ** 2).mean()
     upper = float(
         diffs.mean() + 1.645 * diffs.std(ddof=1) / math.sqrt(replicates)
@@ -747,16 +762,18 @@ def gate_g11i(replicates: int, base: int = 0) -> dict[str, Any]:
         rng, 6000, censor=False
     )
     tau = float(numpy.quantile(full, 0.7))
-    flat = ipcw.Censoring(numpy.ones(len(full)), 0.05, 0, dependent=False)
-    truth = ipcw.uno(full, numpy.ones(len(full)), risk, tau, flat)
+    flat = ipcw.Censoring(
+        weights=numpy.ones(len(full)), floor=0.05, floored=0, dependent=False
+    )
+    truth = flat.uno(full, numpy.ones(len(full)), risk, tau)
     cox, marginal, share = [], [], []
     for index in range(replicates):
         rng = numpy.random.default_rng(base + index)
         x, risk, ignored, time, event = survival_world(rng, 1500, censor=True)
-        wc = ipcw.reweight(time, event, x)
-        wm = ipcw.reweight(time, event, None)
-        cox.append(ipcw.uno(time, event, risk, tau, wc))
-        marginal.append(ipcw.uno(time, event, risk, tau, wm))
+        wc = ipcw.Censoring.reweight(time, event, x)
+        wm = ipcw.Censoring.reweight(time, event, None)
+        cox.append(wc.uno(time, event, risk, tau))
+        marginal.append(wm.uno(time, event, risk, tau))
         share.append(wc.floored / len(time))
     cox_a, marginal_a = numpy.array(cox), numpy.array(marginal)
     se_cox = float(cox_a.std(ddof=1) / math.sqrt(replicates))
@@ -794,9 +811,9 @@ def gate_g13(replicates: int, base: int = 0) -> dict[str, Any]:
         rng = numpy.random.default_rng(base + index)
         u = rng.standard_normal(entities)
         resid = numpy.abs(u[:, None] + rng.standard_normal((entities, per)))
-        row_margin = conformal.cutoff(resid.ravel(), LEVEL)
+        row_margin = conformal.Calibrator.cutoff(resid.ravel(), LEVEL)
         pick = rng.integers(0, per, entities)
-        entity_margin = conformal.cutoff(
+        entity_margin = conformal.Calibrator.cutoff(
             resid[numpy.arange(entities), pick], LEVEL
         )
         new = numpy.abs(rng.standard_normal() + rng.standard_normal(4000))
@@ -834,26 +851,31 @@ def sources() -> dict[str, list[Any]]:
         Mapping of gate key to the functions its certificate covers.
     """
     return {
-        "G1": [conformal.cutoff, gate_g1],
-        "G2": [conformal.cvplus, gate_g2, cv_plus_replicate],
+        "G1": [conformal.Calibrator.cutoff, gate_g1],
+        "G2": [conformal.Plus.bounds, gate_g2, cv_plus_replicate],
         "G3": [quantile.Band, gate_g3],
-        "G4": [conformal.Calibrator, gate_g4, class_world],
-        "G5": [coverage.stratify, coverage.stepdown, gate_g5],
+        "G4": [
+            conformal.Calibrator,
+            conformal.Classification,
+            gate_g4,
+            class_world,
+        ],
+        "G5": [coverage.Coverage.stratify, coverage.Holm.rejected, gate_g5],
         "G5b": [
-            coverage.undercovered,
-            coverage.stepdown,
-            coverage.deficit,
+            coverage.Coverage.undercovered,
+            coverage.Holm.rejected,
+            coverage.Binomial.deficit,
             gate_g5b,
         ],
         "G6": [
-            conformal.quantiles,
-            conformal.quantile,
-            shift_weights.weigh,
+            conformal.Weighted.quantiles,
+            conformal.Weighted.quantile,
+            shift_weights.Ratios.weigh,
             gate_g6,
         ],
-        "G9": [reconcile.mint, reconcile.shrunk_covariance, gate_g9],
-        "G11i": [ipcw.reweight, ipcw.uno, gate_g11i],
-        "G13": [conformal.cutoff, gate_g13],
+        "G9": [reconcile.Hierarchy.mint, reconcile.Hierarchy.shrink, gate_g9],
+        "G11i": [ipcw.Censoring.reweight, ipcw.Censoring.uno, gate_g11i],
+        "G13": [conformal.Calibrator.cutoff, gate_g13],
     }
 
 

@@ -32,8 +32,8 @@ def test_unknown_experimental_model_fails_closed():
     ):
         registry.candidates(
             tasks.Task.BINARY,
-            row_count=100,
-            experimental_models=("torch_jepa",),
+            rows=100,
+            experimental=("torch_jepa",),
         )
 
 
@@ -51,8 +51,8 @@ def test_unavailable_explicit_experimental_model_fails_closed(monkeypatch):
     ):
         registry.candidates(
             tasks.Task.BINARY,
-            row_count=100,
-            experimental_models=("torch_jepa",),
+            rows=100,
+            experimental=("torch_jepa",),
         )
 
 
@@ -141,7 +141,7 @@ def test_jepa_ignores_supervised_labels(monkeypatch):
         received_targets.append(numpy.asarray(target))
         return instance
 
-    monkeypatch.setattr(estimators.NetworkEstimator, "fit", capture_fit)
+    monkeypatch.setattr(estimators.Estimator, "fit", capture_fit)
     features = numpy.ones((8, 2))
     labels = numpy.arange(8)
 

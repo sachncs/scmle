@@ -127,7 +127,7 @@ def test_binary_metrics_work_with_string_labels(name):
     features, labels = string_problem()
     model = linear_model.LogisticRegression().fit(features, labels)
     metric = metrics.CATALOG.metrics[name]
-    positive = metrics.positive(labels, tasks.Task.BINARY)
+    positive = metrics.Repertoire.positive(labels, tasks.Task.BINARY)
     assert positive == "true"
     score = metric.score(model, features, labels, positive)
     assert 0.6 < score <= 1.0
@@ -157,8 +157,11 @@ def test_evaluate_reports_f1_for_string_labels_instead_of_nan():
 
 def test_positive_label_is_none_outside_binary_tasks():
     labels = pandas.Series([0, 1, 2])
-    assert metrics.positive(labels, tasks.Task.MULTICLASS) is None
-    assert metrics.positive(pandas.Series([3, 7, 3]), tasks.Task.BINARY) == 7
+    assert metrics.Repertoire.positive(labels, tasks.Task.MULTICLASS) is None
+    assert (
+        metrics.Repertoire.positive(pandas.Series([3, 7, 3]), tasks.Task.BINARY)
+        == 7
+    )
 
 
 def scored_trial(name, score, std, folds=5):
@@ -228,12 +231,12 @@ def test_maximize_sets_the_metric_and_conflicts_are_rejected():
 def test_latency_safety_factor_scales_the_measured_latency():
     from scmle.evaluation import resources
 
-    usage = resources.Usage(1.0, 10.0, 30, "test machine")
-    plain = resources.Constraints(max_p95_latency_ms=15.0)
-    assert plain.violations(usage) == []
-    slower = resources.Constraints(
-        max_p95_latency_ms=15.0, latency_safety_factor=2.0
+    usage = resources.Usage(
+        size=1.0, latency=10.0, timed=30, machine="test machine"
     )
+    plain = resources.Constraints(latency=15.0)
+    assert plain.violations(usage) == []
+    slower = resources.Constraints(latency=15.0, headroom=2.0)
     assert "safety factor 2" in slower.violations(usage)[0]
 
 
@@ -320,4 +323,4 @@ def test_a_lower_is_better_positive_label_metric_scores_sign_adjusted():
 
 def test_positive_label_needs_two_distinct_labels():
     with pytest.raises(ValueError, match="two distinct labels"):
-        metrics.positive(pandas.Series([1, 1, 1]), tasks.Task.BINARY)
+        metrics.Repertoire.positive(pandas.Series([1, 1, 1]), tasks.Task.BINARY)

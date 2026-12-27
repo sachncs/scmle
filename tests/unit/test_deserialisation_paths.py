@@ -39,8 +39,8 @@ from scmle.contracts import tasks
 from scmle.models import conformance
 from scmle.models import documents
 from scmle.models import images
-from scmle.models.deeplearning import estimators
 from scmle.models.deeplearning import jepa
+from scmle.models.deeplearning import torch
 import scmle.models.registry
 from scmle.pipeline.stages import training
 from scmle.preparation import preprocessing
@@ -138,7 +138,7 @@ def bundled(tmp_path: pathlib.Path, key: str | None) -> Callable[[], object]:
 def checkpointed(kind):
     def plant(tmp_path: pathlib.Path, key: str | None) -> Callable[[], object]:
         path = tmp_path / "checkpoint.envelope"
-        meta = {"schema_version": kind.CHECKPOINT_SCHEMA_VERSION}
+        meta = {"schema_version": kind.VERSION}
         if hasattr(kind, "CHECKPOINT_FORMAT"):
             meta["format"] = kind.CHECKPOINT_FORMAT
         envelope.Envelope(meta=meta, payload=tripwire()).seal(path, key)
@@ -201,7 +201,7 @@ def roundtrip(tmp_path: pathlib.Path, key: str | None) -> Callable[[], object]:
     returns None when it ran without opening a file.
     """
     adapter = scmle.models.registry.Catalog.stock().get("logistic_regression")
-    features, target = conformance.toy(tasks.Task.BINARY)
+    features, target = conformance.Toy.draw(tasks.Task.BINARY)
 
     def load() -> None:
         real = builtins.open
@@ -211,7 +211,9 @@ def roundtrip(tmp_path: pathlib.Path, key: str | None) -> Callable[[], object]:
 
         builtins.open = refuse
         try:
-            conformance.smoke(adapter, tasks.Task.BINARY, features, target)
+            conformance.Audit(adapter).smoke(
+                tasks.Task.BINARY, features, target
+            )
         finally:
             builtins.open = real
 
@@ -220,9 +222,9 @@ def roundtrip(tmp_path: pathlib.Path, key: str | None) -> Callable[[], object]:
 
 ATTACKS = {
     "scmle.artifacts.bundle.archive:unpickle": Attack(bundled),
-    "scmle.models.conformance:smoke": Attack(roundtrip, None),
-    "scmle.models.deeplearning.estimators:NetworkEstimator.restore": Attack(
-        checkpointed(estimators.TorchClassifier)
+    "scmle.models.conformance:Audit.smoke": Attack(roundtrip, None),
+    "scmle.models.deeplearning.estimators:Estimator.restore": Attack(
+        checkpointed(torch.Classifier)
     ),
     "scmle.models.deeplearning.jepa:Embedder.restore": Attack(
         checkpointed(jepa.Embedder)
@@ -231,7 +233,7 @@ ATTACKS = {
     "scmle.pipeline.products:Kept.load": Attack(kept, None),
 }
 # Sites that read no input: one attack each, and no positive control.
-ROUNDTRIP = {"scmle.models.conformance:smoke"}
+ROUNDTRIP = {"scmle.models.conformance:Audit.smoke"}
 CASES = [
     pytest.param(site, key, id=f"{site}-{label}")
     for site in sorted(ATTACKS)

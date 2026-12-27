@@ -13,7 +13,7 @@ The pinned names, by module, are:
 * `scmle.api.clustering` (`Segmentation`, `cluster`, `evaluate`) for
   clustering, and `scmle.api.erasure` (`Forgetting`, `Retirement`,
   `Deletion`, `Subject`, `Receipt`, `RetiredError`) for erasure;
-* `register` and `unregister` in `scmle.models.custom` and `register` in
+* `Registration` in `scmle.models.custom` and `register` in
   `scmle.evaluation.metrics`, for extension.
 
 `tests/fixtures/public_api.json` (schema version 2) lists every pinned name
@@ -108,7 +108,7 @@ Charter format 11 adds the optional `coverage_on_confirmation` field (stored
 as `confirmatory` since Stage B) of the `uncertainty` block (an extension
 surface, `scmle.assurance.charter.uncertainty.Uncertainty`; a format 10 charter
 keeps its hash and signature, both pinned). `scmle.assurance.coverage_confirm`,
-`coverage.undercovered`, `coverage_slices.flag` and `FlagGate` are additions (extension
+`coverage.Coverage.undercovered`, `coverage_slices.flag` and `FlagGate` are additions (extension
 surfaces); the per-slice records of `coverage_report.json` gained `flag`,
 `flag_p_value` and `flag_certified`, and the slice summary `flagged`,
 `flag_margin` and `flag_gate`. `claims verify` gained the step "coverage claim
@@ -146,7 +146,7 @@ load and answer pooled queries, and `conditional="class"` raises for them. `Fore
 `scale` and the kinds `mase_same_rows` and `mase_insample`. The metric named
 `mase` is unchanged and is the same-rows score (the model's error divided by
 the no-change error on the evaluation rows); it is not the usual MASE and is
-not comparable with published values. Use `proper_scores.mase` or
+not comparable with published values. Use `proper_scores.Observed.mase` or
 `mase_insample` for that: they match the M4 MASE when `season` is the series' M4 frequency (12 monthly, 4 quarterly, 24 hourly, 1 otherwise; docs/LITERATURE_CHECK.md), and the M5 competition published the RMSSE, not MASE. The `interval_coverage` reliability check now
 requires coverage of at least 0.88 instead of 0.85.
 
@@ -251,8 +251,8 @@ Phase 6 lane `models` renamed these pinned names, with no alias:
 | `sequential.PeriodDiagnostics` | `sequential.Diagnostics` |
 | `sequential.RegimeEstimate` | `sequential.Estimate` |
 | `metrics.register_metric` | `metrics.register` |
-| `custom.register_estimator` | `custom.register` |
-| `custom.unregister_estimator` | `custom.unregister` |
+| `custom.register_estimator` | `custom.Registration.register` |
+| `custom.unregister_estimator` | `plugins.REGISTRY.withdraw` |
 | `modality.ModalitySampleDecoder` | `modality.Decoder` |
 
 Phase 6 lane `pipeline` renamed these pinned names, with no alias:

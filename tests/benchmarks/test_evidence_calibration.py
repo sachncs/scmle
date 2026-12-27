@@ -76,18 +76,18 @@ def test_the_named_product_surfaces_are_all_calibrated() -> None:
     )
     for part in (
         "evaluation/bootstrap.py:Uncertainty.compute",
-        "evaluation/conformal.py:Calibrator.interval",
-        "evaluation/conformal.py:Calibrator.sets",
-        "evaluation/conformal.py:Calibrator.reweight",
+        "evaluation/conformal.py:Regression.interval",
+        "evaluation/conformal.py:Classification.sets",
+        "evaluation/conformal.py:Regression.reweight",
         "evaluation/cv_plus.py:Ensemble.interval",
-        "evaluation/confidence.py:bound",
+        "evaluation/confidence.py:Folds.bound",
         "causal/identification/rd.py:estimate",
         "causal/identification/did.py:estimate",
         "causal/identification/run/adjustment.py:Experiment",
         "causal/identification/run/strata.py:stratify",
         "parameter_estimation/estimate.py:infer",
-        "evaluation/coverage.py:stratify",
-        "evaluation/coverage.py:undercovered",
+        "evaluation/coverage.py:Coverage.stratify",
+        "evaluation/coverage.py:Coverage.undercovered",
         "admissibility/leakage/__init__.py:probe",
         "admissibility/leakage/missingness.py:missingness_test",
         "admissibility/screen/__init__.py:screen",
@@ -161,7 +161,9 @@ def test_the_exact_power_matches_a_direct_sum() -> None:
     trials, null, truth, level = 50, 0.9, 0.85, 0.05
     total = 0.0
     for k in range(trials + 1):
-        low, high = coverage.clopper_pearson(k, trials, 1 - level)
+        low, high = coverage.Binomial(covered=k, rows=trials).interval(
+            level=1 - level
+        )
         if high < null or low > null:
             total += stats.binom.pmf(k, trials, truth)
     assert checks.chance(null, truth, trials, level) == pytest.approx(total)
@@ -728,8 +730,12 @@ class TestReciprocal:
             tasks.Task.RANKING, rng, self.ROWS, cuts
         )
         model = targets.Predictor(tasks.Task.RANKING)
-        return ranking.mrr(
-            target.to_numpy(), model.score(features), features[targets.QUERY]
+        return ranking.Reciprocal.measure(
+            ranking.Queries(
+                relevance=target.to_numpy(),
+                scores=model.score(features),
+                labels=features[targets.QUERY],
+            )
         )
 
     def test_the_saturated_world_promises_a_bound_the_sparse_one_exact(self):

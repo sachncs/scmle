@@ -5,8 +5,8 @@ import pytest
 from scmle.contracts import data
 from scmle.contracts import models
 from scmle.contracts import tasks
-from scmle.models.deeplearning import estimators
 from scmle.models.deeplearning import networks
+from scmle.models.deeplearning import torch
 from scmle.runtime import worker
 
 TOO_MANY = 10**9
@@ -51,7 +51,7 @@ def probe(monkeypatch, installed):
 
 def test_network_keeps_the_given_declaration() -> None:
     network = networks.Network(
-        name="custom", architecture="mlp", capability_family="transformer"
+        name="custom", architecture="mlp", boundary="transformer"
     )
     assert (network.name, network.architecture) == ("custom", "mlp")
     assert network.boundary == "transformer"
@@ -96,8 +96,8 @@ def test_tabpfn_is_extension_only(installed) -> None:
 @pytest.mark.parametrize(
     ("task", "head"),
     [
-        (tasks.Task.BINARY, estimators.TorchClassifier),
-        (tasks.Task.REGRESSION, estimators.TorchRegressor),
+        (tasks.Task.BINARY, torch.Classifier),
+        (tasks.Task.REGRESSION, torch.Regressor),
     ],
 )
 def test_jepa_shares_its_settings_between_steps(installed, task, head) -> None:

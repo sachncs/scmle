@@ -67,7 +67,17 @@ def refused(kind, old):
 
 def test_a_decomposition_writes_confounded_and_share():
     record = bias_variance.Decomposition(
-        "squared_error", 10, 50, 0.3, 0.1, 0.2, 0.4, 0.7, 0.6, "balanced", "x"
+        kind="squared_error",
+        replicates=10,
+        rows=50,
+        confounded=0.3,
+        noise=0.1,
+        bias=0.2,
+        variance=0.4,
+        total=0.7,
+        share=0.6,
+        verdict="balanced",
+        advice="x",
     )
     common = {
         "kind": "squared_error",
@@ -91,7 +101,9 @@ def test_a_decomposition_writes_confounded_and_share():
     ("higher", "word"), [(True, "higher"), (False, "lower")]
 )
 def test_a_criterion_names_its_direction(higher, word):
-    record = criteria.Criterion("roc_auc", 0.8, 0.9, higher, True)
+    record = criteria.Criterion(
+        metric="roc_auc", required=0.8, achieved=0.9, direction=higher, met=True
+    )
     common = {"metric": "roc_auc", "required": 0.8, "achieved": 0.9}
     writes(
         record,
@@ -101,7 +113,14 @@ def test_a_criterion_names_its_direction(higher, word):
 
 
 def test_a_health_writes_gains_and_noise():
-    record = fit_health.Health("healthy", 0.3, 0.2, 0.66, 0.1, "fine")
+    record = fit_health.Health(
+        verdict="healthy",
+        training=0.3,
+        validation=0.2,
+        retained=0.66,
+        noise=0.1,
+        note="fine",
+    )
     writes(
         record,
         {
@@ -123,7 +142,13 @@ def test_a_health_writes_gains_and_noise():
 
 
 def test_a_curve_writes_its_gains():
-    record = learning_curve.Curve((10, 20), (0.5, 0.6), "plateau", 0.1, 0.2)
+    record = learning_curve.Curve(
+        sizes=(10, 20),
+        scores=(0.5, 0.6),
+        verdict="plateau",
+        last=0.1,
+        total=0.2,
+    )
     common = {"sizes": [10, 20], "scores": [0.5, 0.6], "verdict": "plateau"}
     writes(
         record,
@@ -134,15 +159,15 @@ def test_a_curve_writes_its_gains():
 
 def test_a_mitigation_writes_gap_and_accuracy():
     record = mitigation.Mitigation(
-        "group",
-        "demographic_parity",
-        {"a": 0.5},
-        0.3,
-        0.1,
-        0.8,
-        0.79,
-        True,
-        "r",
+        column="group",
+        criterion="demographic_parity",
+        thresholds={"a": 0.5},
+        gap_before=0.3,
+        gap_after=0.1,
+        accuracy_before=0.8,
+        accuracy_after=0.79,
+        applied=True,
+        reason="r",
     )
     common = {
         "column": "group",
@@ -169,7 +194,14 @@ def test_a_mitigation_writes_gap_and_accuracy():
 
 
 def test_nested_scores_write_outer_and_inner():
-    record = nested.Scores((0.7, 0.8), (0.9, 0.85), 0.75, 0.125, 2, 4)
+    record = nested.Scores(
+        outer=(0.7, 0.8),
+        inner=(0.9, 0.85),
+        mean=0.75,
+        optimism=0.125,
+        folds=2,
+        configurations=4,
+    )
     common = {"mean": 0.75, "optimism": 0.125, "folds": 2, "configurations": 4}
     writes(
         record,
@@ -180,7 +212,7 @@ def test_nested_scores_write_outer_and_inner():
 
 def test_a_usage_writes_size_latency_and_timed():
     writes(
-        resources.Usage(1.5, 2.5, 30, "m"),
+        resources.Usage(size=1.5, latency=2.5, timed=30, machine="m"),
         {
             "model_mb": 1.5,
             "p95_latency_ms": 2.5,
@@ -192,7 +224,9 @@ def test_a_usage_writes_size_latency_and_timed():
 
 
 def test_a_propensity_writes_treated_and_balance():
-    record = uplift.Propensity(0.5, 0.52, True, "n", 0.4)
+    record = uplift.Propensity(
+        treated=0.5, auc=0.52, randomized=True, note="n", balance_p_value=0.4
+    )
     common = {"auc": 0.52, "randomized": True, "note": "n"}
     writes(
         record,
@@ -342,7 +376,9 @@ def test_a_deep_learning_boundary_writes_single_words():
 
 
 def test_a_contribution_writes_features():
-    record = contracts.Contribution(numpy.zeros((1, 2)), "m", "t", 2)
+    record = contracts.Contribution(
+        values=numpy.zeros((1, 2)), method="m", target="t", features=2
+    )
     common = {"method": "m", "target": "t", "row_count": 1, "values": [[0, 0]]}
     writes(record, {**common, "feature_count": 2}, {**common, "features": 2})
 

@@ -211,9 +211,9 @@ class Selection(interface.Stage):
         """
         spec = board.services.spec.selection
         return resources.Constraints(
-            spec.size,
-            spec.latency,
-            spec.headroom,
+            size=spec.size,
+            latency=spec.latency,
+            headroom=spec.headroom,
         )
 
     def balance(
@@ -252,7 +252,7 @@ class Selection(interface.Stage):
         for trial in checked:
             if cost.late(board, trial):
                 continue
-            candidate = strategies.lookup(trial.strategy).build(
+            candidate = strategies.Strategy.lookup(trial.strategy).build(
                 plan,
                 board.services.registry.get(trial.model),
                 task,
@@ -261,7 +261,7 @@ class Selection(interface.Stage):
                 featurise=board.get(ingestion.Intake).kind.featurise,
             )
             candidate.fit(split.features, split.target)
-            usage = resources.measure(candidate, split.features)
+            usage = resources.Usage.measure(candidate, split.features)
             rows.append(
                 Candidate(trial, candidate, usage, limits.violations(usage))
             )
@@ -412,7 +412,7 @@ class Selection(interface.Stage):
         split = partition.split
         task = partition.task
         plan = partition.profile.plan
-        candidate = strategies.lookup(trial.strategy).build(
+        candidate = strategies.Strategy.lookup(trial.strategy).build(
             plan,
             board.services.registry.get(trial.model),
             task,
@@ -421,7 +421,7 @@ class Selection(interface.Stage):
             featurise=board.get(ingestion.Intake).kind.featurise,
         )
         candidate.fit(split.features, split.target)
-        usage = resources.measure(candidate, split.features)
+        usage = resources.Usage.measure(candidate, split.features)
         broken = limits.violations(usage)
         label = f"{trial.model}/{trial.strategy}"
         if broken:
@@ -530,7 +530,7 @@ def codify(
     pipeline = refits.get(selected.identifier)
     partition = board.get(profiling.Partition)
     if pipeline is None:
-        pipeline = strategies.lookup(selected.strategy).build(
+        pipeline = strategies.Strategy.lookup(selected.strategy).build(
             partition.profile.plan,
             board.services.registry.get(selected.model),
             partition.task,

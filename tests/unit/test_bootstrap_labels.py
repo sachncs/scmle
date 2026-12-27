@@ -15,6 +15,8 @@ import sklearn.metrics
 
 from scmle.contracts import tasks
 from scmle.evaluation import bootstrap
+from scmle.evaluation import caching
+from scmle.evaluation import influence
 from scmle.evaluation import metrics
 from scmle.evaluation import resampling
 from tests.unit import test_diagnostics
@@ -56,7 +58,7 @@ def test_label_metric_matches_scikit_learn_and_the_delta_method(name):
     predicted = numpy.where(rng.uniform(size=150) < 0.6, truth, 2 - truth)
     units = numpy.arange(150)
 
-    value, error = bootstrap.studentize(name, predicted, truth, units)
+    value, error = bootstrap.Sample.studentize(name, predicted, truth, units)
 
     expected, spread = jackknife(SCORERS[name], predicted, truth)
     assert numpy.isclose(value, SCORERS[name](truth, predicted))
@@ -69,7 +71,7 @@ def test_binary_f1_reads_positive_flags():
     truth = rng.uniform(size=200) < 0.4
     predicted = numpy.where(rng.uniform(size=200) < 0.7, truth, ~truth)
 
-    value, error = bootstrap.studentize(
+    value, error = bootstrap.Sample.studentize(
         "f1", predicted, truth, numpy.arange(200)
     )
 
@@ -84,7 +86,7 @@ def test_binary_f1_reads_positive_flags():
 
 def test_label_metrics_decline_rows_they_cannot_score():
     empty = numpy.zeros(4, bool)
-    assert resampling.harmonize(empty, empty) is None
+    assert influence.Harmonize().measure(empty, empty) is None
 
 
 @pytest.mark.parametrize(
@@ -96,9 +98,8 @@ def test_binary_label_metric_interval_is_studentized(name):
         groups=None,
         metric=metrics.CATALOG.resolve(name, tasks.Task.BINARY),
     )
-    cache, ignored, target, groups = bootstrap.align(inputs)
-
-    exposed, centre = bootstrap.pivot(inputs, cache, target, groups)
+    sample = bootstrap.Sample.align(inputs)
+    exposed, centre = sample.anchor()
     report = bootstrap.Uncertainty().compute(inputs)
 
     assert exposed is not None and centre is not None
@@ -113,21 +114,20 @@ def test_smooth_probability_metrics_keep_the_percentile_interval():
         groups=None,
         metric=metrics.CATALOG.resolve("log_loss", tasks.Task.BINARY),
     )
-    cache, ignored, target, groups = bootstrap.align(inputs)
-
-    exposed, centre = bootstrap.pivot(inputs, cache, target, groups)
+    sample = bootstrap.Sample.align(inputs)
+    exposed, centre = sample.anchor()
 
     assert exposed is None and centre is None
 
 
 def test_positive_class_names_the_f1_flags():
-    cache = bootstrap.Cache.__new__(bootstrap.Replay)
+    cache = caching.Cache.__new__(caching.Replay)
     cache.classes_ = numpy.array(["no", "yes"])
     cache.predictions = pandas.Series(["yes", "no", "yes"])
     cache.probabilities = None
     target = pandas.Series(["yes", "yes", "no"])
 
-    found = bootstrap.expose(cache, target, "f1", "yes")
+    found = bootstrap.Sample.expose(cache, target, "f1", "yes")
 
     assert found is not None
     assert numpy.array_equal(found[0], [True, False, True])
@@ -141,25 +141,39 @@ def test_a_sample_at_the_ceiling_gets_the_exact_zero_failure_bound():
     share below it is `1 - 0.025^(1/K)`, and each such unit lowers a mean
     of unit values in [0, 1] by at most 1/K of that share's weight.
     """
-    found = resampling.edge([1.0, 1.0], 1.0, (15, None), 95, "mrr")
+    found = resampling.Blocks(rows=15, block=None).edge(
+        [1.0, 1.0], 1.0, 95, "mrr"
+    )
 
     assert numpy.isclose(found[0], 0.025 ** (1 / 15))
     assert found[1] == 1.0
 
 
 def test_edge_leaves_a_varying_or_unbounded_interval_alone():
-    assert resampling.edge([0.9, 1.0], 1.0, (15, None), 95, "mrr") == [0.9, 1.0]
-    assert resampling.edge([0.5, 0.5], 0.5, (15, None), 95, "mrr") == [0.5, 0.5]
-    assert resampling.edge([0.0, 0.0], 0.0, (15, None), 95, "qini") == [
+    assert resampling.Blocks(rows=15, block=None).edge(
+        [0.9, 1.0], 1.0, 95, "mrr"
+    ) == [0.9, 1.0]
+    assert resampling.Blocks(rows=15, block=None).edge(
+        [0.5, 0.5], 0.5, 95, "mrr"
+    ) == [0.5, 0.5]
+    assert resampling.Blocks(rows=15, block=None).edge(
+        [0.0, 0.0], 0.0, 95, "qini"
+    ) == [
         0.0,
         0.0,
     ]
-    low, high = resampling.edge([0.0, 0.0], 0.0, (20, None), 95, "mae")
+    low, high = resampling.Blocks(rows=20, block=None).edge(
+        [0.0, 0.0], 0.0, 95, "mae"
+    )
     assert low == 0.0 and high == 0.0
-    low, high = resampling.edge([0.0, 0.0], 0.0, (20, None), 95, "hamming")
+    low, high = resampling.Blocks(rows=20, block=None).edge(
+        [0.0, 0.0], 0.0, 95, "hamming"
+    )
     assert low == 0.0 and numpy.isclose(high, 1 - 0.025 ** (1 / 20))
 
 
 def test_edge_counts_the_blocks_of_a_series():
-    low, high = resampling.edge([1.0, 1.0], 1.0, (300, 20), 95, "accuracy")
+    low, high = resampling.Blocks(rows=300, block=20).edge(
+        [1.0, 1.0], 1.0, 95, "accuracy"
+    )
     assert numpy.isclose(low, 0.025 ** (1 / 15)) and high == 1.0

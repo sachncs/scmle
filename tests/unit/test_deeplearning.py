@@ -18,7 +18,7 @@ import scmle.api.predict
 from scmle.contracts import tasks
 from scmle.models import conformance
 from scmle.models import registry
-from scmle.models.deeplearning import estimators
+from scmle.models.deeplearning import torch
 from scmle.runtime import worker
 
 pytestmark = pytest.mark.skipif(
@@ -38,7 +38,7 @@ def separable(rows=400, seed=0):
 
 def test_classifier_learns_and_keeps_string_labels():
     features, labels = separable()
-    model = estimators.TorchClassifier(**FAST).fit(features, labels)
+    model = torch.Classifier(**FAST).fit(features, labels)
 
     assert set(model.classes_) == {"no", "yes"}
     assert (model.predict(features) == labels).mean() > 0.9
@@ -51,7 +51,7 @@ def test_regressor_recovers_a_linear_signal_in_original_units():
     features = rng.normal(size=(400, 3)).astype(numpy.float32)
     target = 50 + 10 * features[:, 0] - 4 * features[:, 1]
 
-    model = estimators.TorchRegressor(**FAST).fit(features, target)
+    model = torch.Regressor(**FAST).fit(features, target)
 
     residual = target - model.predict(features)
     assert 1 - residual.var() / target.var() > 0.9
@@ -59,7 +59,7 @@ def test_regressor_recovers_a_linear_signal_in_original_units():
 
 def test_residual_architecture_learns_too():
     features, labels = separable()
-    model = estimators.TorchClassifier(
+    model = torch.Classifier(
         architecture="residual", hidden_sizes=(32, 32), **FAST
     ).fit(features, labels)
 
@@ -68,12 +68,8 @@ def test_residual_architecture_learns_too():
 
 def test_same_seed_gives_the_same_network():
     features, labels = separable()
-    first = estimators.TorchClassifier(random_state=3, **FAST).fit(
-        features, labels
-    )
-    second = estimators.TorchClassifier(random_state=3, **FAST).fit(
-        features, labels
-    )
+    first = torch.Classifier(random_state=3, **FAST).fit(features, labels)
+    second = torch.Classifier(random_state=3, **FAST).fit(features, labels)
 
     numpy.testing.assert_allclose(
         first.predict_proba(features), second.predict_proba(features)
@@ -82,7 +78,7 @@ def test_same_seed_gives_the_same_network():
 
 def test_pickling_keeps_predictions_and_leaves_the_live_model_intact():
     features, labels = separable()
-    model = estimators.TorchClassifier(**FAST).fit(features, labels)
+    model = torch.Classifier(**FAST).fit(features, labels)
     before = model.predict_proba(features)
 
     buffer = io.BytesIO()
@@ -96,9 +92,9 @@ def test_pickling_keeps_predictions_and_leaves_the_live_model_intact():
 
 def test_early_stopping_ends_training_before_the_epoch_limit():
     features, labels = separable()
-    model = estimators.TorchClassifier(
-        epochs=300, patience=3, learning_rate=1e-2
-    ).fit(features, labels)
+    model = torch.Classifier(epochs=300, patience=3, learning_rate=1e-2).fit(
+        features, labels
+    )
 
     assert model.n_iter_ < 300
 
@@ -107,8 +103,8 @@ def test_balanced_class_weight_raises_minority_probability():
     rng = numpy.random.default_rng(2)
     features = rng.normal(size=(600, 3)).astype(numpy.float32)
     labels = (features[:, 0] + rng.normal(0, 1.5, 600) > 1.8).astype(int)
-    plain = estimators.TorchClassifier(**FAST).fit(features, labels)
-    balanced = estimators.TorchClassifier(class_weight="balanced", **FAST).fit(
+    plain = torch.Classifier(**FAST).fit(features, labels)
+    balanced = torch.Classifier(class_weight="balanced", **FAST).fit(
         features, labels
     )
 
@@ -122,7 +118,7 @@ def test_sparse_input_and_sample_weights_are_accepted():
     features, labels = separable()
     weights = numpy.where(labels == "yes", 2.0, 1.0)
 
-    model = estimators.TorchClassifier(**FAST).fit(
+    model = torch.Classifier(**FAST).fit(
         sparse.csr_matrix(features), labels, sample_weight=weights
     )
 
@@ -132,16 +128,14 @@ def test_sparse_input_and_sample_weights_are_accepted():
 def test_unknown_architecture_is_a_configuration_error():
     features, labels = separable()
     with pytest.raises(worker.WorkerError, match="unknown architecture"):
-        estimators.TorchClassifier(architecture="transformer").fit(
-            features, labels
-        )
+        torch.Classifier(architecture="transformer").fit(features, labels)
 
 
 @pytest.mark.parametrize("name", ["torch_mlp", "torch_residual"])
 def test_adapters_pass_conformance_and_support_every_task(name):
     adapter = REGISTRY.get(name)
 
-    conformance.comply(adapter)
+    conformance.Audit(adapter).comply()
 
     assert adapter.capabilities.tasks == tasks.STANDARD_TASKS
     assert adapter.objection(tasks.Task.BINARY) is None
@@ -202,10 +196,10 @@ def test_the_framework_process_never_imports_torch():
         """
         import sys
         import numpy as np
-        from scmle.models.deeplearning import estimators
+        from scmle.models.deeplearning import torch
         features = np.random.rand(120, 3).astype("float32")
         target = (features[:, 0] > 0.5).astype(int)
-        model = estimators.TorchClassifier(epochs=5).fit(features, target)
+        model = torch.Classifier(epochs=5).fit(features, target)
         model.predict_proba(features)
         assert "torch" not in sys.modules
         """
@@ -259,7 +253,7 @@ def test_torch_shares_a_process_with_xgboost_and_lightgbm():
     features, labels = separable()
     numeric = (labels == "yes").astype(int)
 
-    network = estimators.TorchClassifier(**FAST).fit(features, labels)
+    network = torch.Classifier(**FAST).fit(features, labels)
     xgboost.XGBClassifier(n_estimators=10).fit(features, numeric)
     lightgbm.LGBMClassifier(n_estimators=10, verbose=-1).fit(features, numeric)
 
@@ -268,7 +262,7 @@ def test_torch_shares_a_process_with_xgboost_and_lightgbm():
 
 def test_a_killed_worker_is_restarted_on_the_next_request():
     features, labels = separable()
-    model = estimators.TorchClassifier(**FAST).fit(features, labels)
+    model = torch.Classifier(**FAST).fit(features, labels)
     before = model.predict_proba(features)
 
     worker.Client.shared().process.kill()
@@ -280,7 +274,7 @@ def test_a_killed_worker_is_restarted_on_the_next_request():
 def test_training_reports_its_health_and_clips_gradients():
     features, labels = separable()
 
-    model = estimators.TorchClassifier(**FAST).fit(features, labels)
+    model = torch.Classifier(**FAST).fit(features, labels)
 
     report = model.training_report_
     assert report["verdict"] in {"ok", "stalled"} and report["steps"] > 0
@@ -289,7 +283,7 @@ def test_training_reports_its_health_and_clips_gradients():
 
 def test_a_huge_learning_rate_is_caught_instead_of_silently_accepted():
     features, labels = separable()
-    unstable = estimators.TorchClassifier(
+    unstable = torch.Classifier(
         learning_rate=1e6, max_grad_norm=None, epochs=20, hidden_sizes=(256,)
     ).fit(features * 1e3, labels)
 
@@ -305,7 +299,7 @@ def test_auto_batch_size_and_both_schedules_train():
     features, labels = separable()
 
     for schedule in ("cosine", "constant"):
-        model = estimators.TorchClassifier(
+        model = torch.Classifier(
             batch_size="auto", schedule=schedule, **FAST
         ).fit(features, labels)
         assert (model.predict(features) == labels).mean() > 0.85
@@ -321,7 +315,7 @@ def test_auto_batch_size_and_both_schedules_train():
 )
 def test_modern_architectures_learn_classification(architecture, sizes):
     features, labels = separable()
-    model = estimators.TorchClassifier(
+    model = torch.Classifier(
         architecture=architecture, hidden_sizes=sizes, **FAST
     ).fit(features, labels)
 
@@ -338,7 +332,7 @@ def test_modern_architectures_learn_regression(architecture):
     features = rng.normal(size=(400, 4)).astype(numpy.float32)
     target = 20 + 5 * features[:, 0] - 3 * features[:, 2]
 
-    model = estimators.TorchRegressor(
+    model = torch.Regressor(
         architecture=architecture,
         hidden_sizes=(32,) if architecture == "ft_transformer" else (64,),
         **FAST,
@@ -350,9 +344,7 @@ def test_modern_architectures_learn_regression(architecture):
 
 def test_the_ensemble_architecture_averages_several_members():
     features, labels = separable()
-    model = estimators.TorchClassifier(architecture="tabm", **FAST).fit(
-        features, labels
-    )
+    model = torch.Classifier(architecture="tabm", **FAST).fit(features, labels)
 
     raw = worker.Client.shared().request(
         "call",

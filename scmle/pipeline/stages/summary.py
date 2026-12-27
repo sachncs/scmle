@@ -125,7 +125,7 @@ class Remote:
             return self.diagnostic.compute(inputs)
         due = self.end
         if inputs.deadline is not None:
-            now = diagnostics.clock()
+            now = diagnostics.Input.clock()
             share = max(inputs.deadline - now, 0.0)
             stuck = now + diagnostics.MARGIN * share + STALL_SECONDS
             due = stuck if due is None else min(due, stuck)
@@ -141,7 +141,7 @@ class Remote:
             )
         except deadline.CutError as error:
             # handled: the report says it was cut off; `examine` records it
-            return diagnostics.skipped(str(error))
+            return diagnostics.Diagnostic.skipped(str(error))
 
 
 def sweep(
@@ -177,7 +177,7 @@ def sweep(
     ends = [
         bound
         for bound in (
-            None if total is None else diagnostics.clock() + total,
+            None if total is None else diagnostics.Input.clock() + total,
             finish,
         )
         if bound is not None
@@ -185,7 +185,7 @@ def sweep(
     end = min(ends) if ends else None
     server = deadline.Server(inputs, lineup, resources.memory, resources.cpu)
     try:
-        if (end is None or diagnostics.clock() < end) and server.ready(
+        if (end is None or diagnostics.Input.clock() < end) and server.ready(
             end
         ) is not None:
             forgo(
@@ -277,13 +277,13 @@ class Summary(reporting.Reporting):
         governor = board.services.governor
         reports = sweep(
             diagnostics.Input(
-                pipeline,
-                features,
-                target,
-                task,
-                partition.metric,
-                partition.profile.plan,
-                board.services.spec.validation.seed,
+                estimator=pipeline,
+                features=features,
+                target=target,
+                task=task,
+                metric=partition.metric,
+                plan=partition.profile.plan,
+                seed=board.services.spec.validation.seed,
                 groups=(
                     features[data.group]
                     if (split.manifest.strategy == "group" or clustered)
@@ -381,7 +381,7 @@ class Summary(reporting.Reporting):
             },
             "success_criteria": [
                 r.encode()
-                for r in criteria.check(
+                for r in criteria.Criterion.check(
                     board.services.spec.problem.criteria,
                     test_metrics,
                     board.services.catalog,
@@ -424,7 +424,7 @@ class Summary(reporting.Reporting):
             board: The run's board, holding the split, trials and selection.
 
         Returns:
-            The interval record of `confidence.bound`.
+            The interval record of `confidence.Folds.bound`.
         """
         partition = board.get(profiling.Partition)
         split = partition.split
@@ -432,18 +432,22 @@ class Summary(reporting.Reporting):
             board.get(selecting.Choice).selected, "selected"
         )
         metric = partition.metric
-        return confidence.bound(
-            selected.folds,
-            float(numpy.mean([len(fold[0]) for fold in split.manifest.folds])),
-            float(numpy.mean([len(fold[1]) for fold in split.manifest.folds])),
-            split.manifest.strategy,
-            [
+        return confidence.Folds(
+            scores=selected.folds,
+            training=float(
+                numpy.mean([len(fold[0]) for fold in split.manifest.folds])
+            ),
+            validation=float(
+                numpy.mean([len(fold[1]) for fold in split.manifest.folds])
+            ),
+            strategy=split.manifest.strategy,
+            candidates=[
                 trial.folds
                 for trial in board.journal.trials
                 if trial.status is experiments.Termination.OK
             ],
-            metric.maximize,
-        )
+            greater=metric.maximize,
+        ).bound()
 
     def weigh(
         self,

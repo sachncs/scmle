@@ -229,8 +229,8 @@ def test_every_site_in_the_package_is_authenticated():
     assert [s for s in found if s.verdict == "unauthenticated"] == []
     assert {s.key: s.verdict for s in found} == {
         "scmle.artifacts.bundle.archive:unpickle": "forwarded",
-        "scmle.models.conformance:smoke": "roundtrip",
-        "scmle.models.deeplearning.estimators:NetworkEstimator.restore": (
+        "scmle.models.conformance:Audit.smoke": "roundtrip",
+        "scmle.models.deeplearning.estimators:Estimator.restore": (
             "authenticated"
         ),
         "scmle.models.deeplearning.jepa:Embedder.restore": "authenticated",

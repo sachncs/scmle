@@ -617,7 +617,7 @@ def quarantined(attest: bool) -> str | None:
 
 
 # Rows held out from the model for the ONNX gates: at least the row floor
-# (`onnx_export.ROWS`, 299), the rest trains the model.
+# (`export.ROWS`, 299), the rest trains the model.
 HELD_OUT = 300
 # Shift planted in the first numeric feature for the divergence fault: at
 # 1e9 the float32 spacing is 64, wider than the feature's spread (a few
@@ -739,7 +739,7 @@ def exported(fault: str, part: str = "simulated") -> Any:
 def backtest(fault: str) -> Any:
     """Backtests the forecast families on a simulated panel of three stores.
 
-    `scmle.evaluation.forecasting.run` is the backtest's public entry
+    `scmle.evaluation.forecasting.Backtest.run` is the backtest's public entry
     point; the simulated part calls it directly; the real part goes through
     `scmle backtest` (`public.backtested`).
 
@@ -776,4 +776,4 @@ def backtest(fault: str) -> Any:
         ),
         task="forecast",
     )
-    return forecasting.run(spec, panel).best()
+    return forecasting.Backtest.run(spec, panel).best()

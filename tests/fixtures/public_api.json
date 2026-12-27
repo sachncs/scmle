@@ -491,31 +491,19 @@
     "scmle.evaluation.forecasting": {
       "Backtest": {
         "kind": "class",
-        "signature_sha256": "48f4b2d956969e85b63766dee418d1ae2527c17838a3eb982145c18b15aa3e81"
+        "signature_sha256": "0c506a928acb8007a5635daaa3050ce1cfd8af94ab7d7a6a4b15c62177f57316"
+      },
+      "Rolling": {
+        "kind": "class",
+        "signature_sha256": "09ae63283ccd18139c3e1c9d297abee17d86e367516e329af35ed6cbd80bba0f"
       },
       "Score": {
         "kind": "class",
-        "signature_sha256": "4a1095639090ab9d8570b1c7d9ea6e234367481a597ce0b8ad7fd0f2ece31556"
+        "signature_sha256": "04e2adf8604145c1e4909e271e705aa57cde7d9e3c0c760791cf6f441b6df310"
       },
-      "backtest": {
-        "kind": "callable",
-        "signature_sha256": "c9183823b1a4c83a455d6f4281e1d59c02b378cf7ab9abde8b6d1d80e98a5378"
-      },
-      "contenders": {
-        "kind": "callable",
-        "signature_sha256": "b5566bcc437ef70518e26a846104526369aec8aa2db2f400c03d15ad52144223"
-      },
-      "origins": {
-        "kind": "callable",
-        "signature_sha256": "0f9747a1c89f94478e3a5f49f27469c85aafad365c5c855d34dcff8291945ca8"
-      },
-      "run": {
-        "kind": "callable",
-        "signature_sha256": "ac5b912cc15bd007316d31a102492a823054d3942792ca5ab0dcc0fc645c0e61"
-      },
-      "spacing": {
-        "kind": "callable",
-        "signature_sha256": "a7ad6598132fd0f2459aa6671d487c7a2c999769c1793010705f3cd9d3376ac3"
+      "Spec": {
+        "kind": "class",
+        "signature_sha256": "0379005633a9cb18f254722b0e7e5460eede8700d544642229000bf650ca245b"
       }
     },
     "scmle.evaluation.longitudinal": {
@@ -541,9 +529,9 @@
       }
     },
     "scmle.evaluation.metrics": {
-      "register": {
-        "kind": "callable",
-        "signature_sha256": "96564cb3b0e8249e2f4102cefdd27c3d50a32b9f65b13255c1cd816282fa596d"
+      "Repertoire": {
+        "kind": "class",
+        "signature_sha256": "ed6fa9beb8050d6da415d5d5a76d09381f2a913750752eda5cb350b7bac20d61"
       }
     },
     "scmle.evaluation.parameter_estimation": {
@@ -599,13 +587,9 @@
       }
     },
     "scmle.models.custom": {
-      "register": {
-        "kind": "callable",
-        "signature_sha256": "2b756b6ae3a21b3c03a172a4a05a9f3a8d80b836bc20f0c9c8aad5d93d4f988a"
-      },
-      "unregister": {
-        "kind": "callable",
-        "signature_sha256": "fe0fd9428b7396a18a2f9240650f0dc4c56f5371ac4b9f56163fae9135fe6b8e"
+      "Registration": {
+        "kind": "class",
+        "signature_sha256": "3794c3e11dcb53b20f02938b3945934ec4dacb60bfa5b3a52e670901e3bdc5d0"
       }
     },
     "scmle.models.forecast": {

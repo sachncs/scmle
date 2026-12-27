@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 import pathlib
 from typing import Any
+from typing import TypeVar
 
 import numpy
 import pandas
@@ -13,6 +14,8 @@ from scmle.evaluation import cv_plus
 from scmle.evaluation import shift_weights
 import scmle.evaluation.conformal
 import scmle.inference.mapping
+
+Kind = TypeVar("Kind", bound=scmle.evaluation.conformal.Calibrator)
 
 
 class Intervals(core.Core):
@@ -81,7 +84,7 @@ class Intervals(core.Core):
                 f"unknown interval method '{method}'; use 'residual', "
                 "'quantile' or 'cv_plus'"
             )
-        calibrator = self.require("regression")
+        calibrator = self.require(scmle.evaluation.conformal.Regression)
         if shift:
             return self.reweight(calibrator, data, coverage, mapping)
         predictions = numpy.asarray(self.predict(data, mapping), dtype=float)
@@ -154,7 +157,7 @@ class Intervals(core.Core):
                 count that differs from the stored scores, or on columns that
                 are not numeric features of the schema.
         """
-        calibrator = self.require("regression")
+        calibrator = self.require(scmle.evaluation.conformal.Regression)
         if len(calibration_rows) != len(calibrator.scores):
             raise errors.ArtifactError(
                 f"{len(calibration_rows)} calibration rows given but "
@@ -177,17 +180,17 @@ class Intervals(core.Core):
             raise errors.ArtifactError(
                 "shift weights need numeric feature columns of the schema"
             )
-        found = shift_weights.weigh(
+        found = shift_weights.Ratios.weigh(
             calibration_rows[list(chosen)].to_numpy(float),
             target_rows[list(chosen)].to_numpy(float),
             clip,
         )
-        self.weights = shift_weights.Weights(found, chosen)
+        self.weights = shift_weights.Weights(weights=found, columns=chosen)
         return self.weights
 
     def reweight(
         self,
-        calibrator: scmle.evaluation.conformal.Calibrator,
+        calibrator: scmle.evaluation.conformal.Regression,
         data: str | pathlib.Path | pandas.DataFrame,
         coverage: float,
         mapping: scmle.inference.mapping.Mapper | None,
@@ -247,16 +250,16 @@ class Intervals(core.Core):
         Returns:
             For each row the labels that cannot be ruled out.
         """
-        calibrator = self.require("classification")
+        calibrator = self.require(scmle.evaluation.conformal.Classification)
         return calibrator.sets(
             self.predict_proba(data, mapping), coverage, conditional
         )
 
-    def require(self, kind: str) -> scmle.evaluation.conformal.Calibrator:
+    def require(self, kind: type[Kind]) -> Kind:
         """Returns the calibrator of the right kind or explains its absence.
 
         Args:
-            kind: `regression` or `classification`.
+            kind: `conformal.Regression` or `conformal.Classification`.
 
         Returns:
             The conformal calibrator.
@@ -266,10 +269,11 @@ class Intervals(core.Core):
                 skips it when the time budget is spent or too few held-out rows
                 exist).
         """
-        if self.conformal is None or self.conformal.kind != kind:
+        if not isinstance(self.conformal, kind):
             raise errors.ArtifactError(
-                f"this bundle has no {kind} conformal calibration; the run "
-                "skips it when the time budget is spent or too few held-out "
-                "rows exist (see the conformal.skipped event in events.jsonl)"
+                f"this bundle has no {kind.kind} conformal calibration; the "
+                "run skips it when the time budget is spent or too few "
+                "held-out rows exist (see the conformal.skipped event in "
+                "events.jsonl)"
             )
         return self.conformal

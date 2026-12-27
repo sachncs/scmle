@@ -25,7 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 PAGES = ROOT / "website" / "src" / "pages" / "docs"
 OBSERVATIONAL = "Lalonde NSW vs PSID (observational, 614)"
 # Largest Qini coefficient, as a share of the overall effect, still read as
-# close to zero. `uplift.qini` is the area between the Qini
+# close to zero. `uplift.Trial.qini` is the area between the Qini
 # curve and the random line over n squared. A ranking that puts the whole
 # effect in the top share q of rows lifts the curve to its end value
 # n_t * effect by row q * n and keeps it there, so the area is
@@ -69,7 +69,7 @@ def test_a_fairness_flag_comes_with_counts_and_prevalence_and_decides_nothing():
     groups = pandas.Series(["a"] * 100 + ["b"] * 100 + ["c"] * 10)
     truth = numpy.array([1, 0] * 50 + [1] * 20 + [0] * 80 + [1] * 10)
     predicted = numpy.array([1] * 100 + [0] * 100 + [1] * 10)
-    report = fairness.Fairness().binary(groups, truth, predicted, 1)
+    report = fairness.Selection().rates(groups, truth, predicted, 1)
     assert {name: g["rows"] for name, g in report["groups"].items()} == {
         "a": 100,
         "b": 100,

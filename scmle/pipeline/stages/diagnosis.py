@@ -48,7 +48,7 @@ def recipe(
     """
     partition = board.get(profiling.Partition)
     return functools.partial(
-        strategies.lookup(selected.strategy).build,
+        strategies.Strategy.lookup(selected.strategy).build,
         partition.profile.plan,
         board.services.registry.get(selected.model),
         partition.task,
@@ -182,14 +182,14 @@ class Diagnosis(calibration.Calibration):
         template = recipe(board, selected)(selected.params)
         metric = partition.metric
         fit_positions, evaluate_positions = split.manifest.folds[0]
-        curve = learning_curve.compute(
+        curve = learning_curve.Curve.compute(
             template,
             split.features,
             split.target,
             fit_positions,
             evaluate_positions,
             metric.scorer(
-                scmle.evaluation.metrics.positive(
+                scmle.evaluation.metrics.Repertoire.positive(
                     split.target,
                     partition.task,
                 )
@@ -228,15 +228,17 @@ class Diagnosis(calibration.Calibration):
             return {"skipped": f"not defined for {task.value}"}
         split = partition.split
         build = recipe(board, selected)
-        found = bias_variance.decompose(
-            lambda: build(selected.params),
-            split.features,
-            split.target,
-            task.classification,
-            replicates,
-            board.services.spec.validation.seed,
-            lambda: bool(cost.halt(board, selected, "bias-variance estimate")),
-        )
+        found = bias_variance.Refits(
+            build=lambda: build(selected.params),
+            features=split.features,
+            target=split.target,
+            classification=task.classification,
+            replicates=replicates,
+            seed=board.services.spec.validation.seed,
+            stop=lambda: bool(
+                cost.halt(board, selected, "bias-variance estimate")
+            ),
+        ).decompose()
         if found is None:
             return {"skipped": "time budget spent or too few predictions"}
         return found.encode()
@@ -250,7 +252,8 @@ class Diagnosis(calibration.Calibration):
 
         The sources are the training seed, the resample and the split, and
         added noise. Fewer rows than the analysis minimum
-        (`sensitivity.MIN_ROWS`) raise `ValueError` from `sensitivity.analyze`.
+        (`sensitivity.MIN_ROWS`) raise `ValueError` from
+        `sensitivity.Sensitivity.analyze`.
 
         Args:
             board: The run's board, holding the split and settings.
@@ -280,15 +283,17 @@ class Diagnosis(calibration.Calibration):
         build = recipe(board, selected)
         metric = partition.metric
         scorer = metric.scorer(
-            scmle.evaluation.metrics.positive(split.target, task)
+            scmle.evaluation.metrics.Repertoire.positive(split.target, task)
         )
-        report = sensitivity.analyze(
-            lambda: build(selected.params),
-            split.features,
-            split.target,
-            scorer,
-            repeats,
-            board.services.spec.validation.seed,
+        report = sensitivity.Sensitivity.analyze(
+            sensitivity.Trials(
+                build=lambda: build(selected.params),
+                features=split.features,
+                target=split.target,
+                scorer=scorer,
+                repeats=repeats,
+                seed=board.services.spec.validation.seed,
+            )
         )
         return {**report.encode(), "dominant": report.dominant()}
 
@@ -325,8 +330,10 @@ class Diagnosis(calibration.Calibration):
         adapter = board.services.registry.get(selected.model)
         build = recipe(board, selected)
         metric = partition.metric
-        positive = scmle.evaluation.metrics.positive(split.target, task)
-        result = nested.nest(
+        positive = scmle.evaluation.metrics.Repertoire.positive(
+            split.target, task
+        )
+        result = nested.Scores.nest(
             build,
             adapter.space,
             split.features,
@@ -335,9 +342,7 @@ class Diagnosis(calibration.Calibration):
             metric.scorer(positive),
             task.classification,
             board.services.spec.validation.seed,
-            should_stop=lambda: bool(
-                cost.halt(board, selected, "nested validation")
-            ),
+            stop=lambda: bool(cost.halt(board, selected, "nested validation")),
         )
         if result is None:
             return {"skipped": "time budget spent or too few rows"}
@@ -393,14 +398,13 @@ class Diagnosis(calibration.Calibration):
         exam = board.get(assessment.Exam)
         if exam.rows is not None:
             features, target = exam.rows
-            headline = backtest.report(
-                exam.pipeline,
-                features,
-                target,
-                partition.seasonal,
-            )
+            headline = backtest.Origin(
+                estimator=exam.pipeline,
+                features=features,
+                primary=target,
+            ).report(partition.seasonal)
         return {
             "steps": headline,
-            "origins": backtest.origins(fitted),
+            "origins": backtest.Origin.table(fitted),
             "seasonal_period": data.period,
         }

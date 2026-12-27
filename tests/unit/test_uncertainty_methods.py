@@ -15,29 +15,44 @@ from scmle.evaluation import ranking
 from scmle.evaluation import reconcile
 from scmle.evaluation import shift_weights
 from scmle.evaluation import task_gate
-from scmle.evaluation.concordance import harrell
+from scmle.evaluation.concordance import Cindex
 
 
 def test_unit_weights_reduce_to_split_conformal() -> None:
     scores = numpy.random.default_rng(0).random(99)
-    expected = conformal.cutoff(scores, 0.9)
-    assert conformal.quantile(scores, numpy.ones(99), 1.0, 0.9) == expected
+    expected = conformal.Calibrator.cutoff(scores, 0.9)
+    assert (
+        conformal.Weighted(
+            scores=scores, weights=numpy.ones(99), coverage=0.9
+        ).quantile(ratio=1.0)
+        == expected
+    )
 
 
 def test_vectorised_weighted_margins_match_scalar() -> None:
     rng = numpy.random.default_rng(1)
     scores, weights = rng.random(80), rng.random(80) * 3
     tests = rng.random(12) * 5
-    margins = conformal.quantiles(scores, weights, tests, 0.8)
+    margins = conformal.Weighted(
+        scores=scores, weights=weights, coverage=0.8
+    ).quantiles(ratios=tests)
     for margin, weight in zip(margins, tests, strict=True):
-        assert margin == conformal.quantile(scores, weights, weight, 0.8)
+        assert margin == conformal.Weighted(
+            scores=scores, weights=weights, coverage=0.8
+        ).quantile(ratio=weight)
 
 
 def test_weighted_quantile_is_infinite_when_test_mass_dominates() -> None:
     scores = numpy.arange(10.0)
-    assert math.isinf(conformal.quantile(scores, numpy.ones(10), 1000.0, 0.9))
+    assert math.isinf(
+        conformal.Weighted(
+            scores=scores, weights=numpy.ones(10), coverage=0.9
+        ).quantile(ratio=1000.0)
+    )
     with pytest.raises(ValueError):
-        conformal.quantile(scores, -numpy.ones(10), 1.0, 0.9)
+        conformal.Weighted(
+            scores=scores, weights=-numpy.ones(10), coverage=0.9
+        ).quantile(ratio=1.0)
 
 
 def brute_force_cv_plus(
@@ -65,26 +80,32 @@ def test_cv_plus_matches_the_definition() -> None:
     folds = rng.permutation(n) % k
     residuals = numpy.abs(rng.standard_normal(n))
     predictions = rng.standard_normal((5, k))
-    lower, upper = conformal.cvplus(predictions, folds, residuals, 0.8)
+    lower, upper = conformal.Plus(folds=folds, residuals=residuals).bounds(
+        predictions=predictions, coverage=0.8
+    )
     for row in range(5):
         expected = brute_force_cv_plus(predictions[row], folds, residuals, 0.8)
         assert (lower[row], upper[row]) == pytest.approx(expected, abs=1e-9)
 
 
 def test_cv_plus_is_unbounded_with_too_few_rows() -> None:
-    lower, upper = conformal.cvplus(
-        numpy.zeros((1, 2)), numpy.array([0, 1, 0]), numpy.ones(3), 0.95
-    )
+    lower, upper = conformal.Plus(
+        folds=numpy.array([0, 1, 0]), residuals=numpy.ones(3)
+    ).bounds(predictions=numpy.zeros((1, 2)), coverage=0.95)
     assert math.isinf(lower[0]) and math.isinf(upper[0])
     with pytest.raises(ValueError):
-        conformal.cvplus(numpy.zeros((1, 2)), numpy.array([5]), numpy.ones(1))
+        conformal.Plus(folds=numpy.array([5]), residuals=numpy.ones(1)).bounds(
+            predictions=numpy.zeros((1, 2))
+        )
 
 
 def class_calibrator() -> conformal.Calibrator:
     rng = numpy.random.default_rng(3)
     labels = numpy.array([0] * 60 + [1] * 5)
     probabilities = rng.dirichlet([2, 2], size=65)
-    return conformal.Calibrator.classify(labels.tolist(), probabilities, [0, 1])
+    return conformal.Classification.classify(
+        labels.tolist(), probabilities, [0, 1]
+    )
 
 
 def test_class_conditional_sets_keep_thin_classes_whole() -> None:
@@ -96,23 +117,21 @@ def test_class_conditional_sets_keep_thin_classes_whole() -> None:
         calibrator.sets(numpy.array([[0.5, 0.5]]), 0.9, "other")
 
 
-def test_class_scores_survive_a_round_trip_and_old_records_load() -> None:
+def test_class_scores_survive_a_round_trip_and_old_records_are_refused() -> (
+    None
+):
     calibrator = class_calibrator()
     again = conformal.Calibrator.decode(calibrator.encode())
     assert again == calibrator
     old = calibrator.encode()
     del old["conditional"]
-    legacy = conformal.Calibrator.decode(old)
-    assert legacy.sets(numpy.array([[0.5, 0.5]]), 0.9) == calibrator.sets(
-        numpy.array([[0.5, 0.5]]), 0.9
-    )
-    with pytest.raises(ValueError):
-        legacy.sets(numpy.array([[0.5, 0.5]]), 0.9, "class")
+    with pytest.raises(KeyError):
+        conformal.Calibrator.decode(old)
 
 
 def test_weighted_interval_widens_where_weights_are_large() -> None:
     rng = numpy.random.default_rng(4)
-    calibrator = conformal.Calibrator.calibrate(
+    calibrator = conformal.Regression.calibrate(
         rng.standard_normal(200), numpy.zeros(200)
     )
     lower, upper = calibrator.reweight(
@@ -123,22 +142,25 @@ def test_weighted_interval_widens_where_weights_are_large() -> None:
 
 
 def test_clopper_pearson_closed_forms() -> None:
-    low, high = coverage.clopper_pearson(0, 10, 0.95)
+    low, high = coverage.Binomial(covered=0, rows=10).interval(level=0.95)
     assert low == 0.0 and high == pytest.approx(1 - 0.025 ** (1 / 10))
-    low, high = coverage.clopper_pearson(10, 10, 0.95)
+    low, high = coverage.Binomial(covered=10, rows=10).interval(level=0.95)
     assert high == 1.0 and low == pytest.approx(0.025 ** (1 / 10))
-    assert coverage.clopper_pearson(0, 0) == (0.0, 1.0)
+    assert coverage.Binomial(covered=0, rows=0).interval() == (0.0, 1.0)
     with pytest.raises(ValueError):
-        coverage.clopper_pearson(11, 10)
+        coverage.Binomial(covered=11, rows=10).interval()
 
 
 def test_holm_matches_the_textbook() -> None:
-    assert coverage.stepdown([0.001, 0.04, 0.03], 0.05) == [
+    assert coverage.Holm(pvalues=[0.001, 0.04, 0.03]).rejected(alpha=0.05) == [
         True,
         False,
         False,
     ]
-    assert coverage.stepdown([0.01, 0.02, 0.03], 0.05) == [True] * 3
+    assert (
+        coverage.Holm(pvalues=[0.01, 0.02, 0.03]).rejected(alpha=0.05)
+        == [True] * 3
+    )
 
 
 def test_slice_flag_names_the_undercovered_slice_only() -> None:
@@ -147,46 +169,64 @@ def test_slice_flag_names_the_undercovered_slice_only() -> None:
     covered = numpy.r_[
         rng.random(300) < 0.9, rng.random(300) < 0.6, numpy.zeros(5, dtype=bool)
     ]
-    report = coverage.stratify(covered, labels, 0.9)
+    report = coverage.Coverage(covered=covered, nominal=0.9).stratify(
+        labels=labels
+    )
     assert report["flagged"] == ["b"]
     assert report["skipped"] == 1 and report["tests"] == 2
 
 
 def test_coverage_tier_follows_the_measurement_not_the_attestation() -> None:
-    good = coverage.summarise(numpy.ones(500, dtype=bool), None, 0.9)
-    bad = coverage.summarise(numpy.zeros(500, dtype=bool), None, 0.9)
-    assert coverage.grade(good) == coverage.CONFIRMED
-    assert coverage.grade(bad, attested_exchangeable=True) == "unverified"
-    assert coverage.grade(good, True, clean_holdout=False) == coverage.ATTESTED
-    assert coverage.grade(good, False, False) == "unverified"
-    report = coverage.report(
-        numpy.ones(100, dtype=bool),
-        numpy.ones(100),
-        0.9,
-        ["x"] * 100,
-        ["c"] * 100,
+    good = coverage.Coverage(
+        covered=numpy.ones(500, dtype=bool), nominal=0.9
+    ).summarise(widths=None)
+    bad = coverage.Coverage(
+        covered=numpy.zeros(500, dtype=bool), nominal=0.9
+    ).summarise(widths=None)
+    assert coverage.Coverage.grade(summary=good) == coverage.CONFIRMED
+    assert coverage.Coverage.grade(summary=bad, attested=True) == "unverified"
+    assert (
+        coverage.Coverage.grade(
+            summary=good,
+            attested=True,
+            clean=False,
+        )
+        == coverage.ATTESTED
     )
+    assert (
+        coverage.Coverage.grade(
+            summary=good,
+            attested=False,
+            clean=False,
+        )
+        == "unverified"
+    )
+    report = coverage.Coverage(
+        covered=numpy.ones(100, dtype=bool), nominal=0.9
+    ).report(widths=numpy.ones(100), labels=["x"] * 100, classes=["c"] * 100)
     assert report["tier"] == "confirmed" and "by_class" in report
 
 
 def test_proper_scores_closed_forms() -> None:
     y = numpy.array([1.0, 3.0])
-    assert proper_scores.pinball(y, numpy.array([2.0, 2.0]), 0.5) == 0.5
-    assert proper_scores.pinball(
-        y, numpy.array([0.0, 0.0]), 0.9
+    assert (
+        proper_scores.Observed(truth=y).pinball(numpy.array([2.0, 2.0]), 0.5)
+        == 0.5
+    )
+    assert proper_scores.Observed(truth=y).pinball(
+        numpy.array([0.0, 0.0]), 0.9
     ) == pytest.approx(0.9 * 2.0)
-    score = proper_scores.winkler(
-        numpy.array([5.0]), numpy.array([0.0]), numpy.array([4.0]), 0.1
+    score = proper_scores.Observed(truth=numpy.array([5.0])).winkler(
+        numpy.array([0.0]), numpy.array([4.0]), 0.1
     )
     assert score == pytest.approx(4.0 + 20.0 * 1.0)
-    wis = proper_scores.weighted_interval_score(
-        numpy.array([2.0]),
+    wis = proper_scores.Observed(truth=numpy.array([2.0])).interval(
         numpy.array([2.0]),
         {0.5: (numpy.array([1.0]), numpy.array([3.0]))},
     )
     assert wis == pytest.approx((0.0 + 0.25 * 2.0) / 1.5)
     with pytest.raises(ValueError):
-        proper_scores.weighted_interval_score(y, y, {})
+        proper_scores.Observed(truth=y).interval(y, {})
 
 
 def test_crps_from_quantiles_approaches_the_normal_crps() -> None:
@@ -194,34 +234,37 @@ def test_crps_from_quantiles_approaches_the_normal_crps() -> None:
 
     levels = numpy.linspace(0.01, 0.99, 99)
     quantiles = numpy.tile(stats.norm.ppf(levels), (1, 1))
-    got = proper_scores.crps(numpy.array([0.0]), quantiles, levels)
+    got = proper_scores.Observed(truth=numpy.array([0.0])).crps(
+        quantiles, levels
+    )
     closed_form = 2 / math.sqrt(2 * math.pi) - 1 / math.sqrt(math.pi)
     assert got == pytest.approx(closed_form, abs=0.01)
 
 
 def test_mase_uses_the_training_history_scale() -> None:
     history = numpy.array([1.0, 3.0, 5.0, 7.0])
-    assert proper_scores.naivescale(history) == 2.0
-    assert proper_scores.mase(
-        numpy.array([9.0]), numpy.array([8.0]), history
+    assert proper_scores.Observed.scale(history) == 2.0
+    assert proper_scores.Observed(truth=numpy.array([9.0])).mase(
+        numpy.array([8.0]), history
     ) == pytest.approx(0.5)
     seasonal = numpy.array([1.0, 2.0, 1.0, 2.0, 1.0])
-    assert proper_scores.naivescale(seasonal, 2) == 0.0 or True
+    assert proper_scores.Observed.scale(seasonal, 2) == 0.0 or True
     with pytest.raises(ValueError):
-        proper_scores.naivescale(history, 4)
+        proper_scores.Observed.scale(history, 4)
 
 
 def test_same_rows_mase_differs_from_the_standard_one() -> None:
     truth = numpy.array([[10.0], [10.0]])
     guess = numpy.array([[11.0], [9.0]])
     naive = numpy.array([[12.0], [8.0]])
-    assert forecast.mase(truth, guess, naive) == pytest.approx(0.5)
-    metric = forecast.Metric(
+    assert forecast.Misses(truth=truth, guess=guess).mase(
+        naive
+    ) == pytest.approx(0.5)
+    metric = forecast.Insample(
         name="x",
         scoring="",
         maximize=False,
         tasks=frozenset(),
-        kind="mase_insample",
     )
     with pytest.raises(ValueError):
         metric.scorer()
@@ -231,11 +274,11 @@ def test_uncensored_ipcw_concordance_equals_harrell() -> None:
     rng = numpy.random.default_rng(6)
     time = rng.exponential(size=150)
     risk = -time + rng.normal(size=150)
-    weights = ipcw.reweight(time, numpy.ones(150))
+    weights = ipcw.Censoring.reweight(time, numpy.ones(150))
     assert weights.floored == 0
-    assert ipcw.uno(
-        time, numpy.ones(150), risk, math.inf, weights
-    ) == pytest.approx(harrell(time, numpy.ones(150), risk))
+    assert weights.uno(time, numpy.ones(150), risk, math.inf) == pytest.approx(
+        Cindex.harrell(time, numpy.ones(150), risk)
+    )
 
 
 def test_floor_is_counted_and_covariates_change_the_weights() -> None:
@@ -243,12 +286,12 @@ def test_floor_is_counted_and_covariates_change_the_weights() -> None:
     x = rng.standard_normal((300, 1))
     time = rng.exponential(size=300)
     event = (rng.random(300) < 0.4).astype(float)
-    marginal = ipcw.reweight(time, event, None, floor=0.5)
-    covariate = ipcw.reweight(time, event, x)
+    marginal = ipcw.Censoring.reweight(time, event, None, floor=0.5)
+    covariate = ipcw.Censoring.reweight(time, event, x)
     assert marginal.floored > 0
     assert not numpy.allclose(marginal.weights, covariate.weights)
     with pytest.raises(ValueError):
-        ipcw.reweight(time, event, None, floor=0.0)
+        ipcw.Censoring.reweight(time, event, None, floor=0.0)
 
 
 def test_mint_is_coherent_and_equals_bottom_up_for_a_bottom_only_covariance() -> (
@@ -257,13 +300,13 @@ def test_mint_is_coherent_and_equals_bottom_up_for_a_bottom_only_covariance() ->
     summing = numpy.array([[1, 1], [1, 0], [0, 1]], dtype=float)
     rng = numpy.random.default_rng(8)
     base = rng.standard_normal((6, 3))
-    reconciled = reconcile.mint(base, summing, numpy.eye(3))
-    assert reconcile.measure(reconciled, summing) < 1e-12
+    reconciled = reconcile.Hierarchy(summing=summing).mint(base, numpy.eye(3))
+    assert reconcile.Hierarchy(summing=summing).incoherence(reconciled) < 1e-12
     huge = numpy.diag([1e9, 1.0, 1.0])
-    near = reconcile.mint(base, summing, huge)
-    bottom = reconcile.aggregate(base[:, 1:], summing)
+    near = reconcile.Hierarchy(summing=summing).mint(base, huge)
+    bottom = reconcile.Hierarchy(summing=summing).aggregate(base[:, 1:])
     assert numpy.allclose(near, bottom, atol=1e-6)
-    covariance = reconcile.shrunk_covariance(rng.standard_normal((50, 3)))
+    covariance = reconcile.Hierarchy.shrink(rng.standard_normal((50, 3)))
     assert numpy.all(numpy.linalg.eigvalsh(covariance) > 0)
 
 
@@ -273,7 +316,9 @@ def test_query_bootstrap_counts_excluded_queries() -> None:
     relevance = rng.integers(0, 3, 180)
     relevance[queries == 0] = 0
     scores = relevance + rng.normal(size=180)
-    result = ranking.cumulate(relevance, scores, queries, replicates=200)
+    result = ranking.Queries(
+        relevance=relevance, scores=scores, labels=queries
+    ).cumulate(replicates=200)
     assert result["excluded"] >= 1 and result["queries"] <= 29
     assert result["lower"] <= result["mean"] <= result["upper"]
 
@@ -281,20 +326,20 @@ def test_query_bootstrap_counts_excluded_queries() -> None:
 def test_shift_weights_estimate_and_refuse() -> None:
     rng = numpy.random.default_rng(10)
     first = rng.standard_normal((600, 2))
-    same = shift_weights.weigh(first, rng.standard_normal((600, 2)))
+    same = shift_weights.Ratios.weigh(first, rng.standard_normal((600, 2)))
     assert same.effective > 400
     assert same.ratio(first[:3]).shape == (3,)
     small = rng.standard_normal((60, 2))
     far = rng.standard_normal((600, 2)) + numpy.array([2.5, 0.0])
     with pytest.raises(shift_weights.RefusedError):
-        shift_weights.weigh(small, far)
+        shift_weights.Ratios.weigh(small, far)
 
 
 def test_every_task_type_has_a_gate_status() -> None:
-    listed = task_gate.load()
-    assert set(listed) == {t.value for t in tasks.Task}
+    gate = task_gate.Gate.load()
+    assert set(gate.records) == {t.value for t in tasks.Task}
     for task in tasks.Task:
-        assert task_gate.status(task) in task_gate.STATUSES
-        if task_gate.status(task) != task_gate.PASSED:
-            assert task_gate.cap(task, "confirmed") == "unverified"
-    assert task_gate.cap(tasks.Task.REGRESSION, "confirmed") == "confirmed"
+        assert gate.status(task) in task_gate.STATUSES
+        if gate.status(task) != task_gate.PASSED:
+            assert gate.cap(task, "confirmed") == "unverified"
+    assert gate.cap(tasks.Task.REGRESSION, "confirmed") == "confirmed"

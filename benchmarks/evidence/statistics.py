@@ -78,7 +78,7 @@ from scmle.evaluation import metrics
 from scmle.evaluation import resources
 from scmle.evaluation import survival
 from scmle.evaluation import uplift
-from scmle.inference import onnx_export
+from scmle.inference import export
 from scmle.runtime import randomness
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -2214,15 +2214,15 @@ def gate(case: Case) -> Values:
         InputError: If the case's parameters are not the product's.
     """
     own = {
-        "operations": onnx_export.OPERATIONS,
-        "rate": onnx_export.RATE,
-        "confidence": onnx_export.CONFIDENCE,
+        "operations": export.OPERATIONS,
+        "rate": export.RATE,
+        "confidence": export.CONFIDENCE,
     }
     if dict(case.data) != own:
         raise errors.InputError("the onnx case is not at the gate's parameters")
     return {
-        "tolerance": onnx_export.DEFAULT_TOLERANCE,
-        "rows": float(onnx_export.ROWS),
+        "tolerance": export.DEFAULT_TOLERANCE,
+        "rows": float(export.ROWS),
     }
 
 
@@ -2279,7 +2279,7 @@ def timed(
     estimator: Any = None,
     features: pandas.DataFrame | None = None,
 ) -> resources.Usage:
-    """Runs the product's `resources.measure` with `clock` as its timer.
+    """Runs the product's `resources.Usage.measure` with `clock` as its timer.
 
     Args:
         clock: The timer `measure` reads; only `resources` sees it.
@@ -2292,7 +2292,7 @@ def timed(
         pandas.DataFrame(index=range(rows)) if features is None else features
     )
     with mock.patch.object(resources, "time", clock):
-        return resources.measure(model, frame, rows)
+        return resources.Usage.measure(model, frame, rows)
 
 
 def ticks(spans: Sequence[float]) -> list[float]:
@@ -2412,7 +2412,11 @@ STATISTICS = (
     statistic(
         "clopper",
         counts,
-        bounds(coverage.clopper_pearson),
+        bounds(
+            lambda covered, rows, level: coverage.Binomial(
+                covered=covered, rows=rows
+            ).interval(level)
+        ),
         {"scratch": bounds(exact), "scipy": bounds(binomial)},
     ),
     statistic(
@@ -2463,9 +2467,9 @@ STATISTICS = (
                 "float32",
                 "derivation",
                 {
-                    "operations": onnx_export.OPERATIONS,
-                    "rate": onnx_export.RATE,
-                    "confidence": onnx_export.CONFIDENCE,
+                    "operations": export.OPERATIONS,
+                    "rate": export.RATE,
+                    "confidence": export.CONFIDENCE,
                 },
             )
         ],

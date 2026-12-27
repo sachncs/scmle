@@ -74,7 +74,7 @@ class Remedy(examination.Examination):
             split.features[column].iloc[positions]
         ).reset_index(drop=True)
         base_cut = decision["threshold"] if decision else 0.5
-        result = mitigation.judge(
+        result = mitigation.Mitigation.judge(
             probabilities,
             groups,
             actual,
@@ -116,11 +116,11 @@ class Remedy(examination.Examination):
         partition = board.get(profiling.Partition)
         split = partition.split
         task = partition.task
-        strategy = strategies.lookup(selected.strategy)
+        strategy = strategies.Strategy.lookup(selected.strategy)
         adapter = board.services.registry.get(selected.model)
         plan = partition.profile.plan
         seed = board.services.spec.validation.seed
-        return thresholds.heldout(
+        return thresholds.Folds(pairs=split.manifest.folds).heldout(
             lambda: strategy.build(
                 plan,
                 adapter,
@@ -131,7 +131,6 @@ class Remedy(examination.Examination):
             ),
             split.features,
             split.target,
-            split.manifest.folds,
         )
 
     def relearn(

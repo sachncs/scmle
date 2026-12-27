@@ -97,7 +97,9 @@ def test_binomial_p_values_match_scipy_exact_tests():
         two = stats.binomtest(covered, rows, rate).pvalue
         found = {
             "escalation": escalation.binomial(covered, rows, rate),
-            "undercoverage": coverage.deficit(covered, rows, rate),
+            "undercoverage": coverage.Binomial(
+                covered=covered, rows=rows
+            ).deficit(nominal=rate),
         }
         for name, value in found.items():
             assert abs(value - float(less)) <= AGREEMENT, name
@@ -111,7 +113,9 @@ def test_exact_binomial_tests_never_exceed_their_level_at_the_boundary():
     rows, rate = 400, 0.88
     counts = rng.binomial(rows, rate, RUNS)
     tests = {
-        "undercoverage": lambda c: coverage.deficit(c, rows, rate),
+        "undercoverage": lambda c: coverage.Binomial(
+            covered=c, rows=rows
+        ).deficit(nominal=rate),
         "escalation": lambda c: escalation.binomial(c, rows, rate),
         "floor": lambda c: coverage_confirm.shortfall(c, rows, rate),
         "srm": lambda c: design.mismatch(c, rows, rate),
@@ -184,7 +188,7 @@ def test_the_exchangeability_flag_is_raised_at_most_alpha_of_the_time():
     for ignored in range(runs):
         first = rng.normal(size=300)
         second = rng.normal(size=300)
-        report = exchangeability.compare(first, second)
+        report = exchangeability.Exchangeability.compare(first, second)
         flagged += report["flag"]
         assert report["ks_p_value"] == stats.ks_2samp(first, second).pvalue
         assert (
@@ -205,7 +209,9 @@ def test_the_balance_test_has_the_nominal_size_under_random_assignment():
             rng.normal(size=(100, 3)), columns=["a", "b", "c"]
         )
         arm = rng.permutation(numpy.r_[numpy.ones(50), numpy.zeros(50)])
-        outcome = balance.randomisation(features, arm.astype(int), seed=run)
+        outcome = balance.Balance(
+            features=features, treatment=arm.astype(int), seed=run
+        ).test()
         rejected += outcome["p_value"] <= ALPHA
     support_statistics.assert_rate_at_most(
         rejected / runs, ALPHA, runs, "balance test"

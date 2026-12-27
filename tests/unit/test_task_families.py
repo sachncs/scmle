@@ -43,11 +43,17 @@ def test_the_pairwise_ranker_beats_a_constant_order_on_fresh_queries():
     model = scmle.models.ranking.estimators.Pairwise().fit(
         x, grade, group=sizes
     )
-    learnt = ranking.ndcg(truth, model.predict(fresh), labels)
-    flat = ranking.ndcg(
-        truth,
-        scmle.models.ranking.estimators.Constant().predict(fresh),
-        labels,
+    learnt = ranking.Ndcg.measure(
+        ranking.Queries(
+            relevance=truth, scores=model.predict(fresh), labels=labels
+        )
+    )
+    flat = ranking.Ndcg.measure(
+        ranking.Queries(
+            relevance=truth,
+            scores=scmle.models.ranking.estimators.Constant().predict(fresh),
+            labels=labels,
+        )
     )
 
     assert learnt > flat + 0.1
@@ -101,7 +107,7 @@ def test_group_sizes_must_cover_the_rows():
 def test_the_linear_ranker_adapter_is_registered_and_conforms():
     adapter = scmle.models.ranking.adapters.PAIRWISE
 
-    conformance.comply(adapter)
+    conformance.Audit(adapter).comply()
 
     assert adapter.name == "pairwise_linear_ranker"
     assert adapter.family == "linear"
@@ -194,7 +200,7 @@ def test_a_linear_s_learner_predicts_the_mean_effect_for_every_row():
 def test_the_linear_uplift_adapter_is_registered_and_conforms():
     adapter = scmle.models.uplift.adapters.LINEAR
 
-    conformance.comply(adapter)
+    conformance.Audit(adapter).comply()
 
     assert adapter.name == "uplift_linear_t_learner"
     assert adapter.family == "linear"

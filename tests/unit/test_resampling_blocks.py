@@ -43,30 +43,30 @@ def theory(phi: float, rows: int) -> float:
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_length_tracks_the_ar1_optimum(seed: int) -> None:
     rows = 20_000
-    found = resampling.length(series(0.5, rows, seed))
+    found = resampling.Series(values=series(0.5, rows, seed)).length()
     assert 0.6 * theory(0.5, rows) <= found <= 1.5 * theory(0.5, rows)
 
 
 def test_length_is_short_for_independent_rows() -> None:
     noise = numpy.random.default_rng(3).standard_normal(2000)
-    assert resampling.length(noise) <= 2
+    assert resampling.Series(values=noise).length() <= 2
 
 
 def test_length_is_capped_and_floored() -> None:
     walk = numpy.cumsum(numpy.random.default_rng(4).standard_normal(300))
-    assert resampling.length(walk) <= min(
+    assert resampling.Series(values=walk).length() <= min(
         resampling.CAP * math.sqrt(300), 300 / resampling.SHARE
     )
-    assert resampling.length(numpy.ones(50)) == 1
+    assert resampling.Series(values=numpy.ones(50)).length() == 1
     with pytest.raises(errors.InputError):
-        resampling.length(numpy.ones(1))
+        resampling.Series(values=numpy.ones(1)).length()
 
 
 def test_circular_blocks_draw_every_row_equally() -> None:
     rng = numpy.random.default_rng(5)
     counts = numpy.zeros(60)
     for draw in range(4000):  # noqa: B007
-        rows, units = resampling.circle(60, 12, rng)
+        rows, units = resampling.Blocks(rows=60, block=12).circle(rng)
         assert len(rows) == 60 and len(units) == 60
         numpy.add.at(counts, rows, 1)
     share = counts / counts.mean()
@@ -76,7 +76,9 @@ def test_circular_blocks_draw_every_row_equally() -> None:
 
 
 def test_circular_blocks_wrap_and_run() -> None:
-    rows, units = resampling.circle(10, 4, numpy.random.default_rng(6))
+    rows, units = resampling.Blocks(rows=10, block=4).circle(
+        numpy.random.default_rng(6)
+    )
     for unit in numpy.unique(units):
         run = rows[units == unit]
         assert numpy.all(numpy.diff(run) % 10 == 1)
@@ -90,11 +92,16 @@ def test_variance_correction_undoes_the_block_shrinkage() -> None:
     for trial in range(300):  # noqa: B007
         values = rng.standard_normal(rows)
         means = [
-            values[resampling.circle(rows, block, rng)[0]].mean()
+            values[
+                resampling.Blocks(rows=rows, block=block).circle(rng)[0]
+            ].mean()
             for draw in range(200)
         ]
         ratios.append(numpy.var(means) * rows)
-    corrected = numpy.mean(ratios) * resampling.widen(rows, block) ** 2
+    corrected = (
+        numpy.mean(ratios)
+        * resampling.Blocks(rows=rows, block=block).widen() ** 2
+    )
     assert numpy.mean(ratios) == pytest.approx(1 - block / rows, abs=0.04)
     assert corrected == pytest.approx(1.0, abs=0.05)
 
@@ -102,13 +109,13 @@ def test_variance_correction_undoes_the_block_shrinkage() -> None:
 def test_temporal_report_states_its_block_length() -> None:
     inputs = test_diagnostics.make_inputs(tasks.Task.BINARY)
     temporal = diagnostics.Input(
-        inputs.estimator,
-        inputs.features,
-        inputs.target,
-        inputs.task,
-        metrics.CATALOG.resolve("f1_macro", tasks.Task.BINARY),
-        inputs.plan,
-        0,
+        estimator=inputs.estimator,
+        features=inputs.features,
+        target=inputs.target,
+        task=inputs.task,
+        metric=metrics.CATALOG.resolve("f1_macro", tasks.Task.BINARY),
+        plan=inputs.plan,
+        seed=0,
         temporal=True,
     )
     report = bootstrap.Uncertainty().compute(temporal)
@@ -123,22 +130,24 @@ def test_temporal_report_states_its_block_length() -> None:
 def test_influence_is_the_jackknife_pseudo_value() -> None:
     inputs = test_diagnostics.make_inputs(tasks.Task.BINARY)
     metric = metrics.CATALOG.resolve("accuracy", tasks.Task.BINARY)
-    cache, features, target, ignored = bootstrap.align(
-        diagnostics.Input(
-            inputs.estimator,
-            inputs.features,
-            inputs.target,
-            inputs.task,
-            metric,
-            inputs.plan,
-            0,
-        )
+    evaluation = diagnostics.Input(
+        estimator=inputs.estimator,
+        features=inputs.features,
+        target=inputs.target,
+        task=inputs.task,
+        metric=metric,
+        plan=inputs.plan,
+        seed=0,
     )
-    found = resampling.influence(
-        lambda rows: metric.score(
-            cache, features.iloc[rows], target.iloc[rows], None
-        ),
-        len(target),
+    sample = bootstrap.Sample.align(evaluation)
+    cache, features, target, ignored = (
+        sample.cache,
+        sample.features,
+        sample.target,
+        sample.groups,
+    )
+    found = resampling.Block(inputs=evaluation, replay=cache).influence(
+        features, target
     )
     hits = pandas.Series(cache.predict(features) == target.to_numpy())
     # Accuracy is a mean, so its pseudo-values are the row hits.
@@ -147,25 +156,33 @@ def test_influence_is_the_jackknife_pseudo_value() -> None:
 
 def test_length_scales_a_stretch_to_the_whole_series() -> None:
     values = series(0.5, 2000, 8)
-    alone = resampling.length(values)
-    scaled = resampling.length(values, 16_000)
+    alone = resampling.Series(values=values).length()
+    scaled = resampling.Series(values=values, total=16_000).length()
     # The optimum grows as n^(1/3): eight times the rows, twice the length.
     assert scaled == pytest.approx(2 * alone, abs=1)
 
 
 def test_student_counts_the_blocks_as_degrees_of_freedom() -> None:
     # 300 rows in blocks of 17: 18 blocks, 17 degrees of freedom.
-    assert resampling.student(18, 95) == pytest.approx(2.1098 / 1.95996, 1e-4)
-    assert resampling.student(10_000, 95) == pytest.approx(1.0, abs=1e-3)
-    assert resampling.student(1, 95) == 1.0
+    assert resampling.Blocks.student(18, 95) == pytest.approx(
+        2.1098 / 1.95996, 1e-4
+    )
+    assert resampling.Blocks.student(10_000, 95) == pytest.approx(1.0, abs=1e-3)
+    assert resampling.Blocks.student(1, 95) == 1.0
 
 
 def test_expand_scales_each_side_about_the_estimate() -> None:
-    scale = resampling.widen(300, 17) * resampling.student(18, 95)
-    low, high = resampling.expand([0.6, 0.9], 0.7, 300, 17, 95, "accuracy")
+    scale = resampling.Blocks(
+        rows=300, block=17
+    ).widen() * resampling.Blocks.student(18, 95)
+    low, high = resampling.Blocks(rows=300, block=17).expand(
+        [0.6, 0.9], 0.7, 95, "accuracy"
+    )
     assert low == pytest.approx(0.7 - scale * 0.1)
     assert high == pytest.approx(0.7 + scale * 0.2)
-    unchanged = resampling.expand([0.6, 0.9], 0.7, 300, None, 95, "accuracy")
+    unchanged = resampling.Blocks(rows=300, block=None).expand(
+        [0.6, 0.9], 0.7, 95, "accuracy"
+    )
     assert unchanged == [0.6, 0.9]
 
 
@@ -192,7 +209,9 @@ def test_expand_stays_inside_the_metric_range(
     estimate: float,
     expected: tuple[float | None, float | None],
 ) -> None:
-    low, high = resampling.expand(interval, estimate, 300, 17, 95, name)
+    low, high = resampling.Blocks(rows=300, block=17).expand(
+        interval, estimate, 95, name
+    )
     floor, ceiling = resampling.RANGES[name]
     assert floor <= low <= high <= ceiling
     if expected[0] is not None:
@@ -203,9 +222,13 @@ def test_expand_stays_inside_the_metric_range(
 
 def test_expand_leaves_unbounded_metrics_unclipped() -> None:
     # Qini and a plug-in metric have no fixed range: only the widening.
-    scale = resampling.widen(300, 17) * resampling.student(18, 95)
+    scale = resampling.Blocks(
+        rows=300, block=17
+    ).widen() * resampling.Blocks.student(18, 95)
     for name in ("qini", "plugin_metric"):
-        low, high = resampling.expand([-0.1, 0.0], -0.05, 300, 17, 95, name)
+        low, high = resampling.Blocks(rows=300, block=17).expand(
+            [-0.1, 0.0], -0.05, 95, name
+        )
         assert low == pytest.approx(-0.05 - scale * 0.05)
         assert high == pytest.approx(-0.05 + scale * 0.05)
 

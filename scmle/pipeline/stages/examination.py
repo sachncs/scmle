@@ -62,8 +62,8 @@ def pace(
             backtest.
 
     Returns:
-        The check `forecasting.run` asks before each origin: why the next
-        origin must not start (`limits.Governor.overdue`), or None.
+        The check `forecasting.Backtest.run` asks before each origin: why the
+        next origin must not start (`limits.Governor.overdue`), or None.
     """
 
     def check(seconds: Sequence[float]) -> str | None:
@@ -196,7 +196,7 @@ class Examination(interface.Stage):
             training scores or fold scores, or the run has no baseline trial
             to compare with.
         """
-        health = fit_health.sanity(
+        health = fit_health.Health.sanity(
             selected,
             board.journal.trials,
             board.get(profiling.Partition).metric.maximize,
@@ -270,8 +270,9 @@ class Examination(interface.Stage):
         """The rolling-origin backtest of the forecast families of a run.
 
         The same comparison `scmle backtest` makes
-        (`forecasting.run`): every family of `forecasting.contenders` is
-        refitted at `validation.folds` origins and scored on the
+        (`forecasting.Backtest.run`): every family of
+        `forecasting.Spec.contenders` is refitted at `validation.folds` origins
+        and scored on the
         `data.horizon` rows after each. It runs on the raw rows, before the
         future-value targets cut the last horizon off: the frame given in
         memory, else the source read again through the data's kind. It is
@@ -311,7 +312,7 @@ class Examination(interface.Stage):
         keep = cost.refitcost(board, selected) + governor.reserve.parts.get(
             "package", 0.0
         )
-        found = forecasting.run(spec, frame, pace(governor, keep))
+        found = forecasting.Backtest.run(spec, frame, pace(governor, keep))
         if found.halted is not None:
             board.journal.forgo(
                 "forecast backtest",
@@ -348,12 +349,15 @@ class Examination(interface.Stage):
             return None
         arm = features[board.services.spec.data.treatment].to_numpy(dtype=int)
         predicted = numpy.asarray(fitted.predict(features), dtype=float)
-        rows, curve = uplift.gains(outcome.to_numpy(float), arm, predicted)
+        trial = uplift.Trial(
+            outcome=outcome.to_numpy(float), treatment=arm, score=predicted
+        )
+        rows, curve = trial.gains()
         keep = numpy.unique(numpy.linspace(0, len(rows) - 1, 50).astype(int))
         return {
             "assumption": uplift.ASSUMPTION,
             "propensity": partition.propensity,
-            "average_effect": uplift.average(outcome.to_numpy(float), arm),
+            "average_effect": trial.average(),
             "mean_predicted_effect": float(predicted.mean()),
             "qini_curve": {
                 "rows": rows[keep].tolist(),
@@ -398,17 +402,13 @@ class Examination(interface.Stage):
             name: numpy.asarray(model.predict(features)) == positive
             for name, model in (("before", before), ("after", after))
         }
-        criterion = record["criterion"]
+        rate = mitigation.Rate.of(record["criterion"], groups, actual)
         return Remedy(
             record
             | {
                 "locked_rows": {
-                    "gap_before": mitigation.gap(
-                        groups, flags["before"], actual, criterion
-                    ),
-                    "gap_after": mitigation.gap(
-                        groups, flags["after"], actual, criterion
-                    ),
+                    "gap_before": rate.gap(flags["before"]),
+                    "gap_after": rate.gap(flags["after"]),
                     "accuracy_before": float(
                         (flags["before"] == actual).mean()
                     ),

@@ -233,7 +233,7 @@ class Assessment(summary.Summary):
         partition = board.get(profiling.Partition)
         if pipeline is None:
             split = partition.split
-            pipeline = strategies.lookup(selected.strategy).build(
+            pipeline = strategies.Strategy.lookup(selected.strategy).build(
                 partition.profile.plan,
                 board.services.registry.get(selected.model),
                 task,
@@ -306,7 +306,7 @@ class Assessment(summary.Summary):
             f"selected model refit on all {count} rows to serve",
             data={"rows": count},
         )
-        return thresholds.rewrap(evaluated, fitted), {
+        return thresholds.Wrapper.transplant(evaluated, fitted), {
             "refit": True,
             "rows": count,
             "reason": "",
@@ -486,7 +486,7 @@ def prepare(
         board.get(selecting.Choice).selected, "selected"
     )
     features, target = pool(partition.split, rows)
-    model = strategies.lookup(selected.strategy).build(
+    model = strategies.Strategy.lookup(selected.strategy).build(
         partition.profile.plan,
         board.services.registry.get(selected.model),
         partition.task,

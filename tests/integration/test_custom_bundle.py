@@ -20,6 +20,7 @@ from scmle.contracts import tasks
 from scmle.evaluation import metrics
 from scmle.models import registry
 import scmle.models.custom
+from scmle.runtime import plugins
 
 TESTS = pathlib.Path(__file__).resolve().parents[1]
 
@@ -45,17 +46,17 @@ print(json.dumps({
 
 @pytest.fixture
 def registered():
-    scmle.models.custom.register(
-        "centroid", classifier=support_components.Centroid
-    )
-    metrics.register(
+    scmle.models.custom.Registration(
+        name="centroid", classifier=support_components.Centroid
+    ).register()
+    metrics.CATALOG.enrol(
         "business_cost",
         metric_functions.business_cost,
-        greater_is_better=False,
-        task_types=(tasks.Task.BINARY,),
+        maximize=False,
+        kinds=(tasks.Task.BINARY,),
     )
     yield
-    scmle.models.custom.unregister("centroid")
+    plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, "centroid")
     metrics.CATALOG.unregister("business_cost")
 
 
@@ -66,7 +67,7 @@ def test_custom_components_round_trip_through_a_saved_bundle(
         binary_frame,
         "y",
         metric="business_cost",
-        models=tasks.Candidates(models=sorted(registry.inventory())),
+        models=tasks.Candidates(models=sorted(registry.Catalog.inventory())),
         budget=300,
         directory=tmp_path / "runs",
     ).run()

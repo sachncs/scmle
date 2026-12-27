@@ -51,12 +51,14 @@ class TestComparison:
         golden.check(
             "comparison",
             {
-                "plain": comparison.pair(first, second),
-                "rope": comparison.pair(first, second, rope=0.01),
-                "correlated": comparison.pair(first, second, correlation=0.5),
-                "equal": comparison.pair(first, first),
+                "plain": comparison.Comparison.pair(first, second),
+                "rope": comparison.Comparison.pair(first, second, rope=0.01),
+                "correlated": comparison.Comparison.pair(
+                    first, second, correlation=0.5
+                ),
+                "equal": comparison.Comparison.pair(first, first),
                 "short": golden.attempt(
-                    comparison.pair, [0.1, 0.2], [0.1, 0.3]
+                    comparison.Comparison.pair, [0.1, 0.2], [0.1, 0.3]
                 ),
             },
         )
@@ -72,11 +74,16 @@ class TestReweighing:
         golden.check(
             "reweighing",
             {
-                "bins": [reweighing.bins(r) for r in (1, 10, 50, 200, 5000)],
-                "discretise": reweighing.discretise(
+                "bins": [
+                    reweighing.Reweighing.bins(r)
+                    for r in (1, 10, 50, 200, 5000)
+                ],
+                "discretise": reweighing.Reweighing.discretise(
                     pandas.Series(rng.normal(size=40))
                 ),
-                "weigh": reweighing.weigh(groups, labels),
+                "weigh": reweighing.Reweighing(
+                    groups=groups, labels=labels
+                ).weigh(),
             },
         )
 
@@ -93,12 +100,16 @@ class TestMitigation:
         found = {}
         for criterion in mitigation.CRITERIA:
             found[criterion] = {
-                "rates": mitigation.rates(groups, flagged, actual, criterion),
-                "gap": mitigation.gap(groups, flagged, actual, criterion),
-                "cutoffs": mitigation.cutoffs(
-                    probabilities, groups, actual, criterion, 0.5
+                "rates": mitigation.Rate.of(criterion, groups, actual).rates(
+                    flagged
                 ),
-                "judge": mitigation.judge(
+                "gap": mitigation.Rate.of(criterion, groups, actual).gap(
+                    flagged
+                ),
+                "cutoffs": mitigation.Rate.of(
+                    criterion, groups, actual
+                ).cutoffs(probabilities, 0.5),
+                "judge": mitigation.Mitigation.judge(
                     probabilities,
                     groups,
                     actual,
@@ -109,7 +120,7 @@ class TestMitigation:
                     0.5,
                     0.05,
                 ),
-                "untriggered": mitigation.judge(
+                "untriggered": mitigation.Mitigation.judge(
                     probabilities,
                     groups,
                     actual,
@@ -140,19 +151,25 @@ class TestBalance:
         golden.check(
             "balance",
             {
-                "impute": balance.impute(features),
-                "contrast": balance.contrast(fair, balance.impute(features)),
-                "random": balance.randomisation(
-                    features, fair, permutations=99
-                ),
-                "biased": balance.randomisation(
-                    features, biased, seed=1, permutations=99
-                ),
-                "empty": golden.attempt(
-                    balance.randomisation,
-                    features[["c"]],
+                "impute": balance.Balance(
+                    features=features, treatment=fair
+                ).impute(),
+                "contrast": balance.Balance.contrast(
                     fair,
-                    permutations=19,
+                    balance.Balance(features=features, treatment=fair).impute(),
+                ),
+                "random": balance.Balance(
+                    features=features, treatment=fair, permutations=99
+                ).test(),
+                "biased": balance.Balance(
+                    features=features, treatment=biased, seed=1, permutations=99
+                ).test(),
+                "empty": golden.attempt(
+                    balance.Balance(
+                        features=features[["c"]],
+                        treatment=fair,
+                        permutations=19,
+                    ).test
                 ),
             },
         )
@@ -163,16 +180,16 @@ class TestHealth:
         golden.check(
             "fithealth",
             {
-                "healthy": fit_health.assess(
+                "healthy": fit_health.Health.assess(
                     [0.82, 0.83, 0.81], [0.80, 0.81, 0.79], 0.5
                 ),
-                "overfit": fit_health.assess(
+                "overfit": fit_health.Health.assess(
                     [0.99, 0.99, 0.99], [0.70, 0.72, 0.69], 0.5
                 ),
-                "underfit": fit_health.assess(
+                "underfit": fit_health.Health.assess(
                     [0.51, 0.52, 0.50], [0.50, 0.51, 0.50], 0.5
                 ),
-                "unstable": fit_health.assess(
+                "unstable": fit_health.Health.assess(
                     [0.9, 0.8, 0.95], [0.9, 0.4, 0.85], 0.5
                 ),
             },
@@ -187,10 +204,16 @@ class TestHealth:
         golden.check(
             "fitsanity",
             {
-                "greater": fit_health.sanity(good, [baseline, good], True),
-                "lower": fit_health.sanity(good, [baseline, good], False),
-                "nobaseline": fit_health.sanity(good, [good], True),
-                "noscores": fit_health.sanity(bare, [baseline, bare], True),
+                "greater": fit_health.Health.sanity(
+                    good, [baseline, good], True
+                ),
+                "lower": fit_health.Health.sanity(
+                    good, [baseline, good], False
+                ),
+                "nobaseline": fit_health.Health.sanity(good, [good], True),
+                "noscores": fit_health.Health.sanity(
+                    bare, [baseline, bare], True
+                ),
             },
         )
 
@@ -198,7 +221,7 @@ class TestHealth:
 class TestCriteria:
     def test_check(self, golden):
         achieved = {"roc_auc": 0.81, "log_loss": 0.45, "accuracy": 0.7}
-        results = criteria.check(
+        results = criteria.Criterion.check(
             {"roc_auc": 0.8, "log_loss": 0.4, "accuracy": 0.75}, achieved
         )
         golden.check(
@@ -210,7 +233,7 @@ class TestCriteria:
                     for r in results
                 ],
                 "unknown": golden.attempt(
-                    criteria.check, {"rmse": 1.0}, achieved
+                    criteria.Criterion.check, {"rmse": 1.0}, achieved
                 ),
             },
         )
@@ -218,28 +241,37 @@ class TestCriteria:
 
 class TestPolicies:
     def test_derive(self, golden):
-        policy = policies.derive(
-            tasks.Task.BINARY, "roc_auc", True, {"roc_auc": 0.8}
-        )
+        policy = policies.Policy(
+            task=tasks.Task.BINARY,
+            metric="roc_auc",
+            greater=True,
+            criteria={"roc_auc": 0.8},
+        ).derive()
         golden.check(
             "policies",
             {
                 "derived": policy,
-                "regression": policies.derive(
-                    tasks.Task.REGRESSION,
-                    "rmse",
-                    False,
-                    {"rmse": 2.0, "mae": 1.5},
-                ),
-                "none": policies.derive(tasks.Task.BINARY, "roc_auc", True, {}),
+                "regression": policies.Policy(
+                    task=tasks.Task.REGRESSION,
+                    metric="rmse",
+                    greater=False,
+                    criteria={"rmse": 2.0, "mae": 1.5},
+                ).derive(),
+                "none": policies.Policy(
+                    task=tasks.Task.BINARY,
+                    metric="roc_auc",
+                    greater=True,
+                    criteria={},
+                ).derive(),
                 "unknown": golden.attempt(
-                    policies.derive,
-                    tasks.Task.BINARY,
-                    "roc_auc",
-                    True,
-                    {"goldennothing": 1.0},
+                    policies.Policy(
+                        task=tasks.Task.BINARY,
+                        metric="roc_auc",
+                        greater=True,
+                        criteria={"goldennothing": 1.0},
+                    ).derive
                 ),
-                "release": policies.release(
+                "release": policies.Policy.release(
                     [
                         evaluation.Hurdle(
                             metric="rmse",
@@ -254,14 +286,15 @@ class TestPolicies:
 
 class TestTaskGate:
     def test_functions(self, golden):
+        gate = task_gate.Gate.load()
         golden.check(
             "taskgate",
             {
-                "load": task_gate.load(),
-                "status": {t.value: task_gate.status(t) for t in tasks.Task},
+                "load": gate.records,
+                "status": {t.value: gate.status(t) for t in tasks.Task},
                 "cap": {
                     t.value: {
-                        tier: task_gate.cap(t, tier)
+                        tier: gate.cap(t, tier)
                         for tier in ("confirmed", "provisional", "unverified")
                     }
                     for t in tasks.Task
@@ -275,12 +308,8 @@ class TestResources:
         usage = resources.Usage(
             size=12.5, latency=8.0, timed=50, machine="test"
         )
-        strict = resources.Constraints(
-            max_model_mb=10.0,
-            max_p95_latency_ms=10.0,
-            latency_safety_factor=2.0,
-        )
-        loose = resources.Constraints(max_model_mb=100.0)
+        strict = resources.Constraints(size=10.0, latency=10.0, headroom=2.0)
+        loose = resources.Constraints(size=100.0)
         golden.check(
             "resources",
             {
@@ -297,7 +326,7 @@ class TestResources:
         rng = numpy.random.default_rng(23)
         features = pandas.DataFrame({"a": rng.normal(size=30)})
         model = linear_model.LinearRegression().fit(features, features.a * 2)
-        usage = resources.measure(model, features, rows=5)
+        usage = resources.Usage.measure(model, features, rows=5)
         golden.check(
             "resourcesmeasure",
             {
@@ -336,6 +365,8 @@ class TestSelection:
                 "description": policy.description,
                 "rank": [t.model for t in policy.rank(trials, auc, registry)],
                 "select": policy.select(trials, auc, registry).model,
-                "equivalent": policy.equivalent(trials[0], trials[1], 1),
+                "equivalent": policy.uncertainty.equivalent(
+                    trials[0], trials[1], 1
+                ),
             }
         golden.check("selection", found)

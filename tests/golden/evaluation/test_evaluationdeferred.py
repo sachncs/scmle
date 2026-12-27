@@ -62,13 +62,13 @@ class Deferred:
             .fit(frame.iloc[:split], target.iloc[:split])
         )
         return diagnostics.Input(
-            model,
-            frame.iloc[split:],
-            target.iloc[split:],
-            task,
-            metrics.CATALOG.resolve(None, task),
-            PLAN,
-            0,
+            estimator=model,
+            features=frame.iloc[split:],
+            target=target.iloc[split:],
+            task=task,
+            metric=metrics.CATALOG.resolve(None, task),
+            plan=PLAN,
+            seed=0,
             temporal=temporal,
         )
 
@@ -81,14 +81,14 @@ class TestConformal:
         rng = numpy.random.default_rng(50)
         predicted = rng.normal(size=200)
         observed = predicted + rng.normal(size=200)
-        regression = conformal.Calibrator.calibrate(observed, predicted)
+        regression = conformal.Regression.calibrate(observed, predicted)
         classes = ["a", "b", "c"]
         labels = rng.choice(classes, 200)
         logits = rng.normal(size=(200, 3))
         probabilities = numpy.exp(logits) / numpy.exp(logits).sum(
             axis=1, keepdims=True
         )
-        classification = conformal.Calibrator.classify(
+        classification = conformal.Classification.classify(
             labels, probabilities, classes
         )
         new = numpy.linspace(-1, 1, 5)
@@ -96,27 +96,27 @@ class TestConformal:
             "conformal",
             {
                 "cutoff": [
-                    conformal.cutoff(observed, c) for c in (0.5, 0.9, 0.999)
+                    conformal.Calibrator.cutoff(observed, c)
+                    for c in (0.5, 0.9, 0.999)
                 ],
-                "quantile": conformal.quantile(
-                    numpy.arange(1.0, 9.0),
-                    numpy.array([1, 2] * 4, float),
-                    1.5,
-                    0.7,
+                "quantile": conformal.Weighted(
+                    scores=numpy.arange(1.0, 9.0),
+                    weights=numpy.array([1, 2] * 4, float),
+                    coverage=0.7,
+                ).quantile(ratio=1.5),
+                "quantiles": conformal.Weighted(
+                    scores=numpy.arange(1.0, 9.0),
+                    weights=numpy.array([1, 2] * 4, float),
+                    coverage=0.7,
+                ).quantiles(ratios=numpy.array([0.5, 1.5, 3.0])),
+                "cvplus": conformal.Plus(
+                    folds=numpy.array([0, 1, 2, 3, 0, 1, 2, 3, 0, 1]),
+                    residuals=numpy.arange(1.0, 11.0),
+                ).bounds(
+                    predictions=numpy.arange(12.0).reshape(3, 4),
+                    coverage=0.8,
                 ),
-                "quantiles": conformal.quantiles(
-                    numpy.arange(1.0, 9.0),
-                    numpy.array([1, 2] * 4, float),
-                    numpy.array([0.5, 1.5, 3.0]),
-                    0.7,
-                ),
-                "cvplus": conformal.cvplus(
-                    numpy.arange(12.0).reshape(3, 4),
-                    numpy.array([0, 1, 2, 3, 0, 1, 2, 3, 0, 1]),
-                    numpy.arange(1.0, 11.0),
-                    0.8,
-                ),
-                "representatives": conformal.representatives(
+                "representatives": conformal.Calibrator.representatives(
                     ["a", "b", "a", "c", "b"], numpy.random.default_rng(1)
                 ),
                 "margin": [regression.margin(c) for c in (0.5, 0.9)],
@@ -149,24 +149,42 @@ class TestCoverage:
             "coverage",
             {
                 "clopper": [
-                    coverage.clopper_pearson(c, 100, 0.9) for c in (0, 57, 100)
+                    coverage.Binomial(covered=c, rows=100).interval(level=0.9)
+                    for c in (0, 57, 100)
                 ],
-                "stepdown": coverage.stepdown([0.001, 0.02, 0.04, 0.5], 0.05),
+                "stepdown": coverage.Holm(
+                    pvalues=[0.001, 0.02, 0.04, 0.5]
+                ).rejected(alpha=0.05),
                 "deficit": [
-                    coverage.deficit(c, 100, 0.9) for c in (70, 85, 95)
+                    coverage.Binomial(covered=c, rows=100).deficit(nominal=0.9)
+                    for c in (70, 85, 95)
                 ],
-                "summarise": coverage.summarise(covered, widths, 0.9),
-                "stratify": coverage.stratify(covered, labels, 0.9),
-                "undercovered": coverage.undercovered(covered, labels, 0.9),
-                "classwise": coverage.classwise(covered, labels, 0.9),
+                "summarise": coverage.Coverage(
+                    covered=covered, nominal=0.9
+                ).summarise(widths=widths),
+                "stratify": coverage.Coverage(
+                    covered=covered, nominal=0.9
+                ).stratify(labels=labels),
+                "undercovered": coverage.Coverage(
+                    covered=covered, nominal=0.9
+                ).undercovered(labels=labels),
+                "classwise": coverage.Coverage(
+                    covered=covered, nominal=0.9
+                ).classwise(classes=labels),
                 "grade": [
-                    coverage.grade(
-                        coverage.summarise(covered, widths, 0.85), flag, clean
+                    coverage.Coverage.grade(
+                        summary=coverage.Coverage(
+                            covered=covered, nominal=0.85
+                        ).summarise(widths=widths),
+                        attested=flag,
+                        clean=clean,
                     )
                     for flag in (False, True)
                     for clean in (False, True)
                 ],
-                "report": coverage.report(covered, widths, 0.9, labels, labels),
+                "report": coverage.Coverage(
+                    covered=covered, nominal=0.9
+                ).report(widths=widths, labels=labels, classes=labels),
             },
         )
 
@@ -183,17 +201,42 @@ class TestConfidence:
             "confidence",
             {
                 "inflation": [
-                    confidence.inflation(folds, candidates, True),
-                    confidence.inflation(folds, candidates, False),
-                    confidence.inflation(folds, [folds], True),
+                    confidence.Folds(
+                        scores=folds,
+                        training=400.0,
+                        validation=100.0,
+                        strategy="stratified",
+                        candidates=candidates,
+                        greater=greater,
+                    ).inflation()
+                    for greater in (True, False)
+                ]
+                + [
+                    confidence.Folds(
+                        scores=folds,
+                        training=400.0,
+                        validation=100.0,
+                        strategy="stratified",
+                        candidates=[folds],
+                    ).inflation(),
                 ],
                 "bound": {
-                    strategy: confidence.bound(folds, 400.0, 100.0, strategy)
+                    strategy: confidence.Folds(
+                        scores=folds,
+                        training=400.0,
+                        validation=100.0,
+                        strategy=strategy,
+                    ).bound()
                     for strategy in ("stratified", "group", "temporal")
                 },
-                "selected": confidence.bound(
-                    folds, 400.0, 100.0, "stratified", candidates, True
-                ),
+                "selected": confidence.Folds(
+                    scores=folds,
+                    training=400.0,
+                    validation=100.0,
+                    strategy="stratified",
+                    candidates=candidates,
+                    greater=True,
+                ).bound(),
             },
         )
 
@@ -215,17 +258,24 @@ class TestCvPlus:
             models.append(model)
             guess = model.predict(features.iloc[positions])
             residuals.extend(numpy.abs(target.iloc[positions] - guess))
-        folds = cv_plus.holdouts(held, rows)
+        folds = cv_plus.Plan.holdouts(held, rows)
         ensemble = cv_plus.Ensemble(
-            tuple(models), folds, numpy.asarray(residuals)
+            models=tuple(models),
+            folds=folds,
+            residuals=numpy.asarray(residuals),
         )
         golden.check(
             "cvplus",
             {
                 "holdouts": folds,
-                "twice": cv_plus.holdouts([[0, 1], [1]], 3),
-                "strategize": cv_plus.strategize(held, rows, rows, models),
-                "measure": cv_plus.measure(models) > 0,
+                "twice": cv_plus.Plan.holdouts([[0, 1], [1]], 3),
+                "strategize": cv_plus.Plan.strategize(
+                    held=held,
+                    rows=rows,
+                    observed=rows,
+                    models=models,
+                ),
+                "measure": cv_plus.Plan.measure(models) > 0,
                 "interval": ensemble.interval(features.head(5), 0.8),
             },
         )
@@ -242,16 +292,18 @@ class TestQuantile:
         upper = linear_model.QuantileRegressor(quantile=0.9, alpha=0.0).fit(
             features[:80], target[:80]
         )
-        low, high = quantile.corridor(lower, upper, features[80:])
+        low, high = quantile.Quantiles(lower=lower, upper=upper).corridor(
+            features[80:]
+        )
         band = quantile.Band.calibrate(target[80:], low, high)
-        intervals = quantile.Intervals(lower, upper, band)
+        intervals = quantile.Intervals(lower=lower, upper=upper, band=band)
         golden.check(
             "quantile",
             {
                 "corridor": [low[:5], high[:5]],
                 "margin": [band.margin(c) for c in (0.5, 0.8, 0.99)],
                 "interval": intervals.interval(features.head(5), 0.8),
-                "native": intervals.native(features.head(5)),
+                "native": intervals.corridor(features.head(5)),
                 "covering": intervals.covering(
                     features[80:], target[80:], [0.5, 0.8]
                 ),
@@ -264,19 +316,19 @@ class TestShiftWeights:
         rng = numpy.random.default_rng(54)
         calibration = rng.normal(size=(150, 2))
         target = rng.normal(loc=0.3, size=(100, 2))
-        ratios = shift_weights.weigh(calibration, target)
-        kept = shift_weights.Weights(ratios, ("a", "b"))
+        ratios = shift_weights.Ratios.weigh(calibration, target)
+        kept = shift_weights.Weights(weights=ratios, columns=("a", "b"))
         golden.check(
             "shiftweights",
             {
                 "ratios": ratios,
-                "kish": shift_weights.kish(numpy.array([1.0, 2.0, 3.0])),
+                "kish": shift_weights.Ratios.kish(numpy.array([1.0, 2.0, 3.0])),
                 "ratio": ratios.ratio(target[:5]),
                 "test": kept.test(
                     pandas.DataFrame(target[:5], columns=["a", "b"])
                 ),
                 "refused": golden.attempt(
-                    shift_weights.weigh,
+                    shift_weights.Ratios.weigh,
                     calibration,
                     rng.normal(loc=4.0, size=(100, 2)),
                 ),
@@ -289,7 +341,7 @@ class TestExchangeability:
         rng = numpy.random.default_rng(55)
         probabilities = numpy.array([[0.7, 0.3], [0.2, 0.8], [0.6, 0.4]] * 20)
         labels = numpy.array(["n", "y", "n"] * 20)
-        calibrator = conformal.Calibrator.classify(
+        calibrator = conformal.Classification.classify(
             labels, probabilities, ["n", "y"]
         )
         bundle = types.SimpleNamespace(
@@ -300,16 +352,18 @@ class TestExchangeability:
         golden.check(
             "exchangeability",
             {
-                "same": exchangeability.compare(rng.random(80), rng.random(80)),
-                "moved": exchangeability.compare(
+                "same": exchangeability.Exchangeability.compare(
+                    rng.random(80), rng.random(80)
+                ),
+                "moved": exchangeability.Exchangeability.compare(
                     rng.random(80), rng.random(80) + 0.5
                 ),
-                "conformity": exchangeability.conformity(
-                    bundle, released, labels[:30]
-                ),
-                "describe": exchangeability.describe(
-                    bundle, released, labels[:30]
-                ),
+                "conformity": exchangeability.Exchangeability(
+                    bundle=bundle, features=released, target=labels[:30]
+                ).conformity(),
+                "describe": exchangeability.Exchangeability(
+                    bundle=bundle, features=released, target=labels[:30]
+                ).describe(),
             },
         )
 
@@ -324,14 +378,21 @@ class TestBootstrap:
         temporal = dataclasses.replace(inputs, temporal=True)
         found["temporal"] = bootstrap.Uncertainty().compute(temporal)
         rng = numpy.random.default_rng(0)
-        found["draw"] = bootstrap.draw(10, None, False, rng)
-        found["block"] = bootstrap.draw(10, None, True, rng, block=3)
-        found["redraw"] = bootstrap.redraw(
-            6, pandas.Series(list("aabbcc")), False, rng
-        )
+        found["draw"] = bootstrap.Resampler(
+            rows=10, groups=None, temporal=False, rng=rng
+        ).draw()
+        found["block"] = bootstrap.Resampler(
+            rows=10, groups=None, temporal=True, rng=rng, block=3
+        ).draw()
+        found["redraw"] = bootstrap.Resampler(
+            rows=6,
+            groups=pandas.Series(list("aabbcc")),
+            temporal=False,
+            rng=rng,
+        ).draw()[0]
         found["divide"] = [
-            bootstrap.divide(1.0, 0.5),
-            bootstrap.divide(1.0, 0.0),
+            bootstrap.Sample.divide(1.0, 0.5),
+            bootstrap.Sample.divide(1.0, 0.0),
         ]
         golden.check("bootstrap", found)
 
@@ -346,14 +407,16 @@ class TestResampling:
         golden.check(
             "resampling",
             {
-                "length": resampling.length(series),
-                "fixed": [resampling.fixed(r) for r in (10, 100, 1000)],
-                "circle": resampling.circle(10, 3, numpy.random.default_rng(1)),
-                "widen": resampling.widen(100, 5),
-                "student": resampling.student(10, 0.95),
-                "choose": resampling.choose(
-                    inputs, inputs.estimator, features, target
+                "length": resampling.Series(values=series).length(),
+                "fixed": [resampling.Block.fixed(r) for r in (10, 100, 1000)],
+                "circle": resampling.Blocks(rows=10, block=3).circle(
+                    numpy.random.default_rng(1)
                 ),
+                "widen": resampling.Blocks(rows=100, block=5).widen(),
+                "student": resampling.Blocks.student(10, 0.95),
+                "choose": resampling.Block(
+                    inputs=inputs, replay=inputs.estimator
+                ).choose(features, target),
             },
         )
 

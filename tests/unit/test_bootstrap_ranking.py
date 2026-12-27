@@ -3,7 +3,7 @@
 NDCG, MAP, MRR and precision and recall at 10 are means of per-query
 scores, so over whole resampled queries their influence is closed-form,
 `(score_q - mean) / K` per query, and the bootstrap gets the bootstrap-t
-interval (`resampling.Queries`).
+interval (`influence.Queries`).
 """
 
 import dataclasses
@@ -17,9 +17,9 @@ from benchmarks.evidence.calibration import targets
 from scmle.contracts import tasks
 from scmle.evaluation import bootstrap
 from scmle.evaluation import diagnostics
+from scmle.evaluation import influence
 from scmle.evaluation import metrics
 from scmle.evaluation import ranking
-from scmle.evaluation import resampling
 
 
 class TestQueries:
@@ -39,17 +39,17 @@ class TestQueries:
         task = tasks.Task.RANKING
         features, target = targets.simulate(task, rng, coverage.TEST_ROWS)
         return diagnostics.Input(
-            targets.Predictor(task),
-            features,
-            target,
-            task,
-            metrics.CATALOG.resolve(name, task),
-            targets.plan(task),
-            seed,
+            estimator=targets.Predictor(task),
+            features=features,
+            target=target,
+            task=task,
+            metric=metrics.CATALOG.resolve(name, task),
+            plan=targets.plan(task),
+            seed=seed,
             groups=features[targets.QUERY],
         )
 
-    @pytest.mark.parametrize("name", sorted(ranking.FUNCTIONS))
+    @pytest.mark.parametrize("name", sorted(ranking.Metric.registry))
     def test_pool_is_the_metric_and_the_query_influence(self, name):
         rng = numpy.random.default_rng(3)
         queries = numpy.repeat(numpy.arange(12), 8)
@@ -57,19 +57,27 @@ class TestQueries:
         relevance[queries == 0] = 0  # one query nothing relevant: excluded
         predictions = relevance + rng.normal(size=len(queries))
 
-        scores, weights = resampling.Queries.spread(
+        scores, weights = influence.Queries.spread(
             name, relevance, predictions, queries
         )
-        value, effects = resampling.Queries.pool(scores, weights)
+        value, effects = influence.Queries().measure(scores, weights)
 
-        function = ranking.FUNCTIONS[name]
-        assert value == pytest.approx(function(relevance, predictions, queries))
+        metric = ranking.Metric.registry[name]
+        assert value == pytest.approx(
+            metric.measure(
+                ranking.Queries(
+                    relevance=relevance, scores=predictions, labels=queries
+                )
+            )
+        )
         each = numpy.array(
             [
-                function(
-                    relevance[queries == q],
-                    predictions[queries == q],
-                    queries[queries == q],
+                metric.measure(
+                    ranking.Queries(
+                        relevance=relevance[queries == q],
+                        scores=predictions[queries == q],
+                        labels=queries[queries == q],
+                    )
                 )
                 for q in range(1, 12)
             ]
@@ -84,20 +92,21 @@ class TestQueries:
         weights = numpy.full(8, 0.25)
         twice = numpy.concatenate([numpy.arange(4), numpy.arange(8)])
 
-        value, ignored = resampling.Queries.pool(scores[twice], weights[twice])
+        value, ignored = influence.Queries().measure(
+            scores[twice], weights[twice]
+        )
 
         assert value == pytest.approx((0.2 + 0.2 + 0.8) / 3)
-        assert resampling.Queries.nested(queries, queries // 2)
+        assert influence.Queries.nested(queries, queries // 2)
 
     def test_a_query_split_across_groups_is_not_nested(self):
         queries = numpy.array([0, 0, 1, 1])
-        assert not resampling.Queries.nested(queries, numpy.array([0, 1, 1, 1]))
+        assert not influence.Queries.nested(queries, numpy.array([0, 1, 1, 1]))
 
     def test_grouped_queries_get_the_bootstrap_t_interval(self):
         inputs = self.build("ndcg")
-        cache, ignored, target, groups = bootstrap.align(inputs)
-
-        exposed, centre = bootstrap.pivot(inputs, cache, target, groups)
+        sample = bootstrap.Sample.align(inputs)
+        exposed, centre = sample.anchor()
         report = bootstrap.Uncertainty().compute(inputs)
 
         assert exposed is not None and centre is not None
@@ -116,6 +125,6 @@ class TestQueries:
             ),
         )
         for case in (dataclasses.replace(inputs, groups=None), split):
-            cache, ignored, target, groups = bootstrap.align(case)
-            exposed, centre = bootstrap.pivot(case, cache, target, groups)
+            sample = bootstrap.Sample.align(case)
+            exposed, centre = sample.anchor()
             assert exposed is None and centre is None
