@@ -46,6 +46,17 @@ TOLERANCE = 1e-6
 # hour bounds a hung process, not a slow one.
 SECONDS = 3600.0
 RUNS = "runs"
+# uv's names for the operating system and the machine that `platform.platform`
+# records in the manifest (for example `macOS-26.7.6-arm64-arm-64bit-Mach-O`),
+# so the rebuilt interpreter has the architecture the bundle was trained on
+# and not merely its version.
+SYSTEMS = {"macos": "macos", "linux": "linux", "windows": "windows"}
+MACHINES = {
+    "arm64": "aarch64",
+    "aarch64": "aarch64",
+    "x86_64": "x86_64",
+    "amd64": "x86_64",
+}
 # Thread variables set from the manifest's thread counts, by library.
 THREADS = {
     "openmp": "OMP_NUM_THREADS",
@@ -189,6 +200,11 @@ def provision(
 ) -> Path:
     """Builds a fresh environment from the manifest alone.
 
+    The interpreter is asked for by version, and by operating system and
+    architecture when the manifest's platform names them (`SYSTEMS`,
+    `MACHINES`), so a machine holding interpreters of two architectures
+    rebuilds with the one the bundle was trained on.
+
     Args:
         manifest: The parsed bundle manifest.
         directory: A new directory for the environment, the pins and the
@@ -204,9 +220,15 @@ def provision(
     uv = shutil.which("uv")
     if uv is None:
         raise errors.ArtifactError("uv is not installed; cannot rebuild")
+    parts = str(manifest.get("platform", "")).lower().split("-")
+    system = SYSTEMS.get(parts[0])
+    machine = next((MACHINES[p] for p in parts if p in MACHINES), None)
+    wanted = str(manifest["python"])
+    if system is not None and machine is not None:
+        wanted = f"cpython-{wanted}-{system}-{machine}"
     environment = directory / "environment"
     execute(
-        [uv, "venv", "--python", str(manifest["python"]), str(environment)],
+        [uv, "venv", "--python", wanted, str(environment)],
         "creating the environment",
     )
     python = interpreter(environment)

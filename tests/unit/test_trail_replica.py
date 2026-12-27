@@ -73,6 +73,41 @@ def rebuilt(**changes):
     return replica.Rebuilt(**{**fields, **changes})
 
 
+@pytest.mark.parametrize(
+    ("platform", "wanted"),
+    [
+        ("macOS-26.7.6-arm64-arm-64bit-Mach-O", "cpython-3.14.8-macos-aarch64"),
+        ("Linux-6.8.0-x86_64-with-glibc2.39", "cpython-3.14.8-linux-x86_64"),
+        ("", "3.14.8"),
+        ("Plan9-4-mips", "3.14.8"),
+    ],
+)
+def test_the_environment_has_the_recorded_architecture(
+    monkeypatch, tmp_path, platform, wanted
+):
+    """A machine with interpreters of two architectures rebuilds on the
+    one the bundle was trained on, not whichever uv finds first."""
+    commands = []
+    monkeypatch.setattr(
+        replica,
+        "execute",
+        lambda command, what, **options: commands.append(command),
+    )
+    monkeypatch.setattr(
+        replica, "checkout", lambda *arguments: tmp_path / "source"
+    )
+    manifest = {
+        "python": "3.14.8",
+        "platform": platform,
+        "environment": {"numpy": "2.5.4"},
+        "commit": "c" * 40,
+    }
+    replica.provision(manifest, tmp_path, tmp_path)
+    venv = commands[0]
+    assert venv[1:3] == ["venv", "--python"]
+    assert venv[3] == wanted
+
+
 def test_requirements_pin_everything_but_scmle_sorted():
     manifest = {
         "environment": {"scmle": "0.1.0", "pandas": "3.0.6", "numpy": "2.5.4"}
