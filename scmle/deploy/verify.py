@@ -131,7 +131,7 @@ def inspect(folder: str | pathlib.Path, environ: Mapping[str, str]) -> Verified:
         )
     root = pathlib.Path(folder)
     model_directory = root / "model"
-    key = signing.lookup(environ)
+    key = signing.Signer.lookup(environ)
     refuse(key, production, environ.get(ALLOW_PUBLISHED_KEY) == "1")
     digest = provenance.digest(model_directory)
     signed = bundle.verify(model_directory, key)

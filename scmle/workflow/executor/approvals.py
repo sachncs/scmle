@@ -112,7 +112,7 @@ class Approvals(steps.Steps):
         """
         moment = self.clock() if at is None else at
         payload = self.compose(run_id, step, approver, decision, moment)
-        return {**payload, "signature": signing.mac(payload, key)}
+        return {**payload, "signature": signing.Signer(key=key).mac(payload)}
 
     def ratify(self, decision: Mapping[str, Any]) -> None:
         """Records a signed decision after checking it.
@@ -152,7 +152,7 @@ class Approvals(steps.Steps):
             float(decision["at"]),
         )
         if key is None or not hmac.compare_digest(
-            signing.mac(payload, key),
+            signing.Signer(key=key).mac(payload),
             str(decision.get("signature", "")),
         ):
             raise failures.ApprovalError(

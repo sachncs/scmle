@@ -260,7 +260,7 @@ class Documentation(releasing.Releasing):
             required evidence and does not claim that the scenarios ran.
         """
         del board
-        record = reliability.Registry.prerelease().to_dict()
+        record = reliability.Registry.prerelease().encode()
         record["execution_status"] = "planned"
         record["release_blocked"] = True
         record["limitation"] = (

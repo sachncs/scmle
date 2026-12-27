@@ -63,7 +63,9 @@ def sign(
         for key, value in record.items()
     }
     for role in SECTIONS:
-        signed[role]["signature"] = signing.mac(cover(signed, role), keys[role])
+        signed[role]["signature"] = signing.Signer(key=keys[role]).mac(
+            cover(signed, role)
+        )
     return signed
 
 
@@ -89,7 +91,7 @@ def diagnose(
         return f"the {role} section is unsigned"
     if key is None:
         return f"no {role} key was supplied to check the signature"
-    expected = signing.mac(cover(record, role), key)
+    expected = signing.Signer(key=key).mac(cover(record, role))
     if not hmac.compare_digest(str(signature), expected):
         return f"the {role} signature does not verify"
     return None

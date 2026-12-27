@@ -30,7 +30,9 @@ def test_a_rejected_or_dependent_approval_is_an_unapproved_step(folder, change):
     record = test_trail.promotion_row(rows)["approval_record"]
     record.update(change)
     record.pop("signature")
-    record["signature"] = signing.mac(record, test_trail.KEYS["reviewer"])
+    record["signature"] = signing.Signer(key=test_trail.KEYS["reviewer"]).mac(
+        record
+    )
     test_trail.write_rows(path, rows)
     report = test_trail.reseal(folder)
     assert trace.UNAPPROVED in test_trail.kinds(report)

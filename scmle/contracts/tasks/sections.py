@@ -3,148 +3,105 @@
 Each section is a `records.Spelled` part. A field takes the last word of its
 stored key; a dotted key (`rolling.horizon`) nests the field under a shared
 object, and `spelling` is the step to that stored layout. A section's
-`vocabulary` maps each old (version-1) field name to its stored key, and
-`former` each old name to its field: a configuration, keyword or attribute
-in the old spelling still works for one release, with a DeprecationWarning.
+`vocabulary` maps each version-1 field name to its stored key: the stored
+layout is the file format, and `Config.anchor` hashes the version-1 layout,
+so renaming a key never changes the hash a run is known by.
 """
 
 from collections.abc import Mapping
+import dataclasses
 import datetime
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Literal
-from typing import TYPE_CHECKING
-import warnings
 
 import pydantic
 
 from scmle.contracts import records
 from scmle.contracts.tasks import kinds
 
-
-def succeed(
-    vocabulary: Mapping[str, str], exceptions: Mapping[str, str] | None = None
-) -> dict[str, str]:
-    """Returns the field that replaced each old field name.
-
-    Args:
-        vocabulary: Old field name to stored key.
-        exceptions: Old field name to a field that is not the last word of
-            its stored key.
-
-    Returns:
-        Old field name to field name: the last word of the stored key
-        (`rolling.horizon` is `horizon`) unless `exceptions` names another.
-    """
-    fields = {old: key.rpartition(".")[2] for old, key in vocabulary.items()}
-    return fields | dict(exceptions or {})
+logger = logging.getLogger(__name__)
 
 
-def spell(
-    vocabulary: Mapping[str, str], former: Mapping[str, str] | None = None
-) -> records.Migration:
-    """Builds the step from a section's field layout to its stored layout.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Vocabulary:
+    """The renamed fields of one section.
 
-    Args:
-        vocabulary: Old field name to stored key; a dotted key nests the
+    Attributes:
+        words: Version-1 field name to stored key; a dotted key nests the
             field under the object named before the dot.
-        former: Old field name to field name, or None for the step from the
-            old (version-1) field layout, which `Config.anchor` hashes.
-
-    Returns:
-        The step to the stored layout; the fields stored under their own
-        name are left alone.
+        exceptions: Version-1 field name to a field that is not the last
+            word of its stored key.
     """
-    keys = {
-        (former or {}).get(old, old): key for old, key in vocabulary.items()
-    }
-    keys = {name: key for name, key in keys.items() if name != key}
-    flat = {name: key for name, key in keys.items() if "." not in key}
-    groups: dict[str, dict[str, str]] = {}
-    for name, key in keys.items():
-        if "." in key:
-            group, leaf = key.split(".")
-            groups.setdefault(group, {})[name] = leaf
-    return records.nest(flat, groups=groups)
 
+    words: Mapping[str, str]
+    exceptions: Mapping[str, str] = dataclasses.field(default_factory=dict)
 
-def warn(kind: type[pydantic.BaseModel], names: Mapping[str, str]) -> None:
-    """Warns that old names were used.
+    def keys(self) -> dict[str, str]:
+        """Returns the stored key of each renamed field.
 
-    Args:
-        kind: The section or configuration class.
-        names: Each old name used to its replacement.
-    """
-    listed = ", ".join(f"{old} -> {new}" for old, new in sorted(names.items()))
-    warnings.warn(
-        f"{kind.__name__}: old names are deprecated and will be removed in "
-        f"the next release ({listed})",
-        DeprecationWarning,
-        stacklevel=3,
-    )
+        Returns:
+            Field name to stored key: a field is the last word of its stored
+            key (`rolling.horizon` is `horizon`) unless `exceptions` names
+            another.
+        """
+        return {
+            self.exceptions.get(old, key.rpartition(".")[2]): key
+            for old, key in self.words.items()
+        }
 
+    def spell(self) -> records.Migration:
+        """Builds the step from a section's field layout to its stored layout.
 
-def normalize(kind: type["Section"], raw: Any) -> records.Layout:
-    """Returns a section, given in any spelling, keyed by field name.
+        Returns:
+            The step to the stored layout; the fields stored under their own
+            name are left alone.
+        """
+        return self.step(self.keys())
 
-    The stored layout, the field names and the old field names (with a
-    DeprecationWarning) are all read. Code that edits a dumped section
-    writes a name next to the stored key it dumped (`resources.budget`
-    beside `limits.memory`, or an old `resources.budget`
-    beside `budget`); the edit is the value meant, so an old name wins over
-    its field and a field over its nested stored key.
+    def origin(self) -> records.Migration:
+        """Builds the step from the version-1 layout to the stored layout.
 
-    Args:
-        kind: The section's class.
-        raw: The section, a mapping in any spelling, or None.
+        Returns:
+            The step `Config.anchor` undoes to reach the hashed layout.
+        """
+        return self.step(dict(self.words))
 
-    Returns:
-        The section's fields as a dict keyed by field name.
-    """
-    layout = (
-        raw.model_dump()
-        if isinstance(raw, pydantic.BaseModel)
-        else dict(raw or {})
-    )
-    used = {old: new for old, new in kind.former.items() if old in layout}
-    if used:
-        warn(kind, used)
-    for old, new in used.items():
-        layout[new] = layout.pop(old)
-    for old, key in kind.vocabulary.items():
-        name = kind.former[old]
-        group, dot, leaf = key.partition(".")
-        if name in layout and dot and isinstance(layout.get(group), Mapping):
-            rest = {k: v for k, v in layout[group].items() if k != leaf}
-            layout[group] = rest
-            if not rest:
-                layout.pop(group)
-    if set(layout) - set(kind.model_fields):
-        layout = kind.spelling.downgrade(layout)
-    return layout
+    @staticmethod
+    def step(keys: Mapping[str, str]) -> records.Migration:
+        """Builds the step that moves each name to its stored key.
+
+        Args:
+            keys: Name to stored key; a dotted key nests the name.
+
+        Returns:
+            The step; a name equal to its key is left alone.
+        """
+        moved = {name: key for name, key in keys.items() if name != key}
+        flat = {name: key for name, key in moved.items() if "." not in key}
+        groups: dict[str, dict[str, str]] = {}
+        for name, key in moved.items():
+            if "." in key:
+                group, leaf = key.split(".")
+                groups.setdefault(group, {})[name] = leaf
+        return records.Nested(flat, groups=groups)
 
 
 class Section(records.Spelled):
     """A configuration section stored with single-word keys.
 
     Attributes:
-        vocabulary: Old (version-1) field name to stored key, for each
-            field renamed; the hash is taken on the old layout.
-        former: Old field name to the field that replaced it. The old names
-            are read, as keys, keywords and attributes, with a
-            DeprecationWarning for one release.
-        retired: Old member name to the member that replaced it, read as
-            an attribute with a DeprecationWarning for one release.
+        vocabulary: Version-1 field name to stored key, for each field
+            renamed; the hash is taken on the version-1 layout.
     """
 
     vocabulary: ClassVar[dict[str, str]] = {}
-    former: ClassVar[dict[str, str]] = {}
-    retired: ClassVar[dict[str, str]] = {}
 
     @pydantic.model_validator(mode="before")
     @classmethod
     def migrate(cls, raw: Any) -> Any:
-        """Reads any spelling (see `normalize`).
+        """Reads the stored layout or the field names (see `normalize`).
 
         Args:
             raw: The section, keyword arguments, or a value pydantic will
@@ -156,25 +113,45 @@ class Section(records.Spelled):
         """
         if not isinstance(raw, Mapping):
             return raw
-        return normalize(cls, raw)
+        return cls.normalize(raw)
 
-    if not TYPE_CHECKING:
+    @classmethod
+    def normalize(cls, raw: Any) -> records.Layout:
+        """Returns the section, in the stored layout or by field, by field.
 
-        def __getattr__(self, name: str) -> Any:
-            """Reads an old field or member name, with a warning.
+        Code that edits a dumped section writes a field next to the nested
+        stored key it dumped (`alarm` beside `costs.fp`); the edit is the
+        value meant, so a field wins over its nested stored key.
 
-            Args:
-                name: The attribute name.
+        Args:
+            raw: The section, a mapping in either layout, or None.
 
-            Returns:
-                The value of the field or member that replaced it.
-            """
-            kind = type(self)
-            new = kind.former.get(name) or kind.retired.get(name)
-            if new is None:
-                return super().__getattr__(name)
-            warn(kind, {name: new})
-            return getattr(self, new)
+        Returns:
+            The section's fields as a dict keyed by field name.
+        """
+        layout = (
+            raw.model_dump()
+            if isinstance(raw, pydantic.BaseModel)
+            else dict(raw or {})
+        )
+        groups = (
+            cls.spelling.groups
+            if isinstance(cls.spelling, records.Nested)
+            else {}
+        )
+        for group, leaves in groups.items():
+            nested = layout.get(group)
+            if not isinstance(nested, Mapping):
+                continue
+            edited = {leaf for name, leaf in leaves.items() if name in layout}
+            if edited:
+                rest = {k: v for k, v in nested.items() if k not in edited}
+                layout[group] = rest
+                if not rest:
+                    layout.pop(group)
+        if set(layout) - set(cls.model_fields):
+            layout = cls.spelling.downgrade(layout)
+        return layout
 
 
 class Dataset(Section):
@@ -337,8 +314,7 @@ class Dataset(Section):
         "logged_action_column": "action",
         "ingest_plan": "ingest",
     }
-    former: ClassVar[dict[str, str]] = succeed(vocabulary)
-    spelling: ClassVar[records.Migration] = spell(vocabulary, former)
+    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
 
     uri: str
     target: str
@@ -435,8 +411,7 @@ class Validation(Section):
         "horizon_rows": "rolling.horizon",
         "window_rows": "rolling.window",
     }
-    former: ClassVar[dict[str, str]] = succeed(vocabulary)
-    spelling: ClassVar[records.Migration] = spell(vocabulary, former)
+    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
 
     strategy: Literal[
         "auto",
@@ -469,8 +444,7 @@ class Resources(Section):
         "cpu_limit": "limits.cpu",
         "cluster_address": "cluster",
     }
-    former: ClassVar[dict[str, str]] = succeed(vocabulary)
-    spelling: ClassVar[records.Migration] = spell(vocabulary, former)
+    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
 
     budget: int = pydantic.Field(default=1800, gt=0)
     memory: float = pydantic.Field(default=8.0, gt=0)
@@ -490,8 +464,7 @@ class Search(Section):
         "configs_per_model": "configurations",
         "prune_fraction": "discard",
     }
-    former: ClassVar[dict[str, str]] = succeed(vocabulary)
-    spelling: ClassVar[records.Migration] = spell(vocabulary, former)
+    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
 
     leaders: int = pydantic.Field(default=2, ge=0)
     configurations: int = pydantic.Field(default=6, ge=1)
@@ -505,8 +478,7 @@ class Strategies(Section):
     """Which data strategies to evaluate (imbalance and feature variants)."""
 
     vocabulary: ClassVar[dict[str, str]] = {"top_models": "leaders"}
-    former: ClassVar[dict[str, str]] = succeed(vocabulary)
-    spelling: ClassVar[records.Migration] = spell(vocabulary, former)
+    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
 
     names: list[str] = pydantic.Field(
         default_factory=lambda: [
@@ -596,8 +568,7 @@ class Selection(Section):
         "sensitivity_repeats": "repeats",
         "pareto_tolerance": "slack",
     }
-    former: ClassVar[dict[str, str]] = succeed(vocabulary)
-    spelling: ClassVar[records.Migration] = spell(vocabulary, former)
+    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
 
     maximize: str | None = None
     size: float | None = pydantic.Field(default=None, gt=0)
@@ -637,8 +608,7 @@ class Candidates(Section):
         "exclude_families": "exclude.families",
         "experimental_models": "experimental",
     }
-    former: ClassVar[dict[str, str]] = succeed(vocabulary)
-    spelling: ClassVar[records.Migration] = spell(vocabulary, former)
+    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
 
     models: list[str] = pydantic.Field(default_factory=list)
     families: list[str] = pydantic.Field(default_factory=list)
@@ -653,11 +623,13 @@ class Threshold(Section):
         "false_positive_cost": "costs.fp",
         "false_negative_cost": "costs.fn",
     }
-    former: ClassVar[dict[str, str]] = succeed(
-        vocabulary,
-        {"false_positive_cost": "alarm", "false_negative_cost": "miss"},
-    )
-    spelling: ClassVar[records.Migration] = spell(vocabulary, former)
+    spelling: ClassVar[records.Migration] = Vocabulary(
+        words=vocabulary,
+        exceptions={
+            "false_positive_cost": "alarm",
+            "false_negative_cost": "miss",
+        },
+    ).spell()
 
     objective: Literal[
         "none", "f1", "accuracy", "balanced_accuracy", "cost"
@@ -693,8 +665,7 @@ class Parity(Section):
         "min_reduction": "reduction",
         "max_accuracy_cost": "cost",
     }
-    former: ClassVar[dict[str, str]] = succeed(vocabulary)
-    spelling: ClassVar[records.Migration] = spell(vocabulary, former)
+    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
 
     mitigation: Literal["none", "group_thresholds", "reweighing"] = "none"
     criterion: Literal["demographic_parity", "equal_opportunity"] = (
@@ -718,8 +689,7 @@ class Problem(Section):
     """
 
     vocabulary: ClassVar[dict[str, str]] = {"success_criteria": "criteria"}
-    former: ClassVar[dict[str, str]] = succeed(vocabulary)
-    spelling: ClassVar[records.Migration] = spell(vocabulary, former)
+    spelling: ClassVar[records.Migration] = Vocabulary(words=vocabulary).spell()
 
     decision: str = ""
     population: str = ""

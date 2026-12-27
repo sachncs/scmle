@@ -47,7 +47,7 @@ def test_local_executor_returns_declared_evidence_only(tmp_path, scenario):
     executor = local_faults.Executor(tmp_path / scenario.value)
     artifacts = executor.execute(scenario)
     plan = next(
-        plan for plan in reliability.drills() if plan.scenario is scenario
+        plan for plan in reliability.Plan.drills() if plan.scenario is scenario
     )
 
     assert tuple(item.kind for item in artifacts) == (plan.requirements)

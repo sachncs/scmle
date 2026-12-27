@@ -53,7 +53,7 @@ def test_default_plan_declares_every_required_scenario_without_claiming_executio
 
 
 def test_default_plan_has_explicit_safe_outcome_recovery_and_evidence_requirements():
-    plans = reliability.drills()
+    plans = reliability.Plan.drills()
 
     assert len(plans) == len(reliability.Contingency)
     assert all(plan.outcome for plan in plans)
@@ -139,36 +139,36 @@ def test_registry_rejects_incomplete_plan_before_serialization():
     registry.register(make_plan())
 
     with pytest.raises(ValueError, match="plan is incomplete"):
-        registry.to_json()
+        registry.canonize()
 
 
 def test_registry_serialization_is_deterministic_and_round_trips():
     registry = reliability.Registry.prerelease()
 
-    first = registry.to_json()
-    second = reliability.Registry.prerelease().to_json()
+    first = registry.canonize()
+    second = reliability.Registry.prerelease().canonize()
     restored = reliability.Registry.parse(first)
 
     assert first == second
     assert json.loads(first) == json.loads(second)
-    assert restored.to_json() == first
+    assert restored.canonize() == first
     assert first.index('"scenario":"changed_snapshot"') < first.index(
         '"scenario":"process_death"'
     )
 
 
 def test_registry_rejects_missing_scenario_in_serialized_plan():
-    record = reliability.Registry.prerelease().to_dict()
+    record = reliability.Registry.prerelease().encode()
     record["scenarios"] = record["scenarios"][:-1]
 
     with pytest.raises(ValueError, match="plan is incomplete"):
-        reliability.Registry.from_dict(record)
+        reliability.Registry.decode(record)
 
 
 def test_evidence_round_trip_preserves_observed_result():
     evidence = make_evidence("checkpoint_resume")
 
-    restored = reliability.Evidence.from_dict(evidence.to_dict())
+    restored = reliability.Evidence.decode(evidence.encode())
 
     assert restored == evidence
 

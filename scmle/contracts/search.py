@@ -6,9 +6,12 @@ composed polymorphically instead of branching on parameter type.
 
 import abc
 import dataclasses
+import logging
 import math
 import random
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

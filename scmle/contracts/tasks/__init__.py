@@ -5,14 +5,14 @@ feature graph, `sections` the other configuration sections and `config` the
 configuration itself with the rules that span sections.
 """
 
+import logging
+
 from scmle.contracts.tasks.config import Config
 from scmle.contracts.tasks.config import CONFIG_VERSION
 from scmle.contracts.tasks.config import FAIRNESS_WEIGHT
 from scmle.contracts.tasks.config import FAST_BUDGET_SECONDS
-from scmle.contracts.tasks.config import renamed
 from scmle.contracts.tasks.graph import Derivation
 from scmle.contracts.tasks.graph import GRAPH_VERSION
-from scmle.contracts.tasks.graph import horizons
 from scmle.contracts.tasks.graph import Node
 from scmle.contracts.tasks.kinds import DatasetModality
 from scmle.contracts.tasks.kinds import STANDARD_TASKS
@@ -30,6 +30,8 @@ from scmle.contracts.tasks.sections import Stacking
 from scmle.contracts.tasks.sections import Strategies
 from scmle.contracts.tasks.sections import Threshold
 from scmle.contracts.tasks.sections import Validation
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "CONFIG_VERSION",
@@ -55,6 +57,4 @@ __all__ = [
     "TaskRequest",
     "Threshold",
     "Validation",
-    "horizons",
-    "renamed",
 ]

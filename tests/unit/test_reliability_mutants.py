@@ -104,7 +104,7 @@ DECLARED = (
 
 
 def test_the_declared_fault_plan_is_exactly_the_reviewed_table():
-    plans = reliability.drills()
+    plans = reliability.Plan.drills()
 
     assert (
         tuple(
@@ -144,14 +144,14 @@ def test_plan_enum_fields_are_type_checked_under_their_own_names():
 
 def test_blank_or_non_text_requirements_are_rejected_individually():
     with pytest.raises(ValueError, match="must contain text"):
-        reliability.require(("ok", " "))
+        reliability.Plan.require(("ok", " "))
     with pytest.raises(ValueError, match="must contain text"):
-        reliability.require(("ok", 3))
+        reliability.Plan.require(("ok", 3))
     with pytest.raises(ValueError, match="must be unique"):
-        reliability.require(("ok", "ok"))
+        reliability.Plan.require(("ok", "ok"))
     with pytest.raises(ValueError, match="must not be empty"):
-        reliability.require(())
-    reliability.require(("ok", "also"))
+        reliability.Plan.require(())
+    reliability.Plan.require(("ok", "also"))
 
 
 def test_plan_error_messages_name_the_gap():
@@ -191,7 +191,7 @@ def test_plan_round_trip_keeps_status_and_evidence():
     )
     plan = make_plan(status=reliability.Verification.PASSED, evidence=evidence)
 
-    restored = reliability.Plan.from_dict(plan.to_dict())
+    restored = reliability.Plan.decode(plan.encode())
 
     assert restored == plan
     assert restored.verification is reliability.Verification.PASSED
@@ -240,7 +240,7 @@ def test_incomplete_registry_names_missing_scenarios_in_value_order():
     assert len(names) == len(reliability.Contingency) - 1
 
 
-def test_to_json_escapes_non_ascii_evidence_text():
+def test_canonize_escapes_non_ascii_evidence_text():
     registry = reliability.Registry.prerelease()
     scenario = reliability.Contingency.PROCESS_DEATH
     evidence = dataclasses.replace(
@@ -248,20 +248,20 @@ def test_to_json_escapes_non_ascii_evidence_text():
     )
     registry.log(scenario, (evidence,))
 
-    text = registry.to_json()
+    text = registry.canonize()
 
     assert text.isascii()
     assert "r\\u00e9sum\\u00e9" in text
 
 
-def test_to_json_is_compact_sorted_ascii():
+def test_canonize_is_compact_sorted_ascii():
     registry = reliability.Registry.prerelease()
-    text = registry.to_json()
+    text = registry.canonize()
 
     assert ", " not in text and ": " not in text
     record = json.loads(text)
     assert text == json.dumps(
         record, ensure_ascii=True, separators=(",", ":"), sort_keys=True
     )
-    unsorted_dump = json.dumps(registry.to_dict(), separators=(",", ":"))
+    unsorted_dump = json.dumps(registry.encode(), separators=(",", ":"))
     assert text != unsorted_dump

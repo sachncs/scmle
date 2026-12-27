@@ -54,7 +54,7 @@ def verify(
             unsupported algorithm or does not verify.
     """
     signature_path = root / SIGNATURE_FILE
-    key = signing.keying(signing_key)
+    key = signing.Signer.keying(signing_key)
     if not signature_path.exists() or key is None:
         return False
     try:

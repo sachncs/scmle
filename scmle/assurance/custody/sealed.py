@@ -47,7 +47,7 @@ def digest(claims_hash: str, ledger_hash: str) -> str:
         The SHA-256 hex digest of the canonical JSON of both hashes.
     """
     return hashlib.sha256(
-        signing.canonicalise(
+        signing.Signer.canonicalise(
             {"claims_hash": claims_hash, "ledger_hash": ledger_hash}
         )
     ).hexdigest()
@@ -62,7 +62,7 @@ def hashed(body: Mapping[str, Any]) -> str:
     Returns:
         The SHA-256 hex digest of the canonical JSON of `body`.
     """
-    return hashlib.sha256(signing.canonicalise(body)).hexdigest()
+    return hashlib.sha256(signing.Signer.canonicalise(body)).hexdigest()
 
 
 def authenticate(entry_hash_value: str, key: bytes) -> str:
@@ -108,7 +108,7 @@ class Journal:
                 a WARNING says so (ERR-3).
         """
         self.path = Path(path) if path is not None else None
-        self.key = signing.keying(signing_key)
+        self.key = signing.Signer.keying(signing_key)
         if self.key is None:
             LOGGER.warning(
                 "WARNING custody log %s is not signed: set %s to MAC it",

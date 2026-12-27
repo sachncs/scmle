@@ -88,11 +88,11 @@ def envelope(
         A dict with the `statement`, the signature `algorithm` and the
         `signature`, which is None when no key could be resolved.
     """
-    key = signing.keying(signing_key)
+    key = signing.Signer.keying(signing_key)
     return {
         "statement": dict(body),
         "algorithm": signing.SIGNATURE_ALGORITHM,
-        "signature": None if key is None else signing.mac(body, key),
+        "signature": None if key is None else signing.Signer(key=key).mac(body),
     }
 
 
@@ -124,10 +124,10 @@ def authenticate(
     if document.get("algorithm") != signing.SIGNATURE_ALGORITHM:
         raise errors.ArtifactError("unsupported attestation algorithm")
     recorded = document.get("signature")
-    key = signing.keying(signing_key)
+    key = signing.Signer.keying(signing_key)
     if recorded is None or key is None:
         return body, False
-    expected = signing.mac(body, key)
+    expected = signing.Signer(key=key).mac(body)
     if not isinstance(recorded, str) or not hmac.compare_digest(
         recorded, expected
     ):
@@ -344,7 +344,9 @@ def main(arguments: list[str] | None = None) -> int:
         metadata = json.loads(options.metadata.read_text(encoding="utf-8"))
         digest = metadata["containerimage.digest"]
         lock = json.loads(options.lock.read_text(encoding="utf-8"))
-        document = bind(options.folder, digest, lock, signing.keying(None))
+        document = bind(
+            options.folder, digest, lock, signing.Signer.keying(None)
+        )
     except (OSError, KeyError, ValueError, errors.ScmleError) as error:
         # handled: error printed to stderr, exit code 1, documented
         print(f"error: {error}", file=sys.stderr)  # noqa: T201 -- command-line output

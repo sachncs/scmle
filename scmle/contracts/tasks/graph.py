@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 from typing import Any
 from typing import Self
 
@@ -10,74 +11,13 @@ import pydantic
 from scmle.contracts import errors
 from scmle.contracts import records
 
+logger = logging.getLogger(__name__)
+
 GRAPH_VERSION = 1
 DELAYED_SUFFIX = "__available"
 HORIZON_SEPARATOR = "__h"
 DEFAULT_LAGS = (1, 2, 3, 7)
 DEFAULT_WINDOWS = (3, 7)
-
-
-def horizons(value: str, horizon: int) -> list[str]:
-    """Returns the future-value target names `<value>__h1 .. <value>__h<H>`.
-
-    Args:
-        value: The series value column.
-        horizon: The number of future steps.
-
-    Returns:
-        One name for each step from 1 to `horizon`, in step order.
-    """
-    return [f"{value}{HORIZON_SEPARATOR}{k}" for k in range(1, horizon + 1)]
-
-
-def derive(name: str, op: str, source: str, **params: Any) -> dict[str, Any]:
-    """Returns a feature-node record over one source column.
-
-    Args:
-        name: The node's name.
-        op: The operation.
-        source: The source column.
-        **params: The operation's parameters.
-
-    Returns:
-        The node record, with the source as its only input.
-    """
-    return {"name": name, "op": op, "inputs": [source], "params": params}
-
-
-def featurize(record: dict[str, Any], value: str) -> list[dict[str, Any]]:
-    """Returns lag, rolling and calendar nodes for a forecasting data record.
-
-    Args:
-        record: The data record (a dict of `Dataset` fields), giving the
-            lags, windows, seasonal period, time column and calendar parts;
-            an empty lags or windows list means the defaults.
-        value: The series value column.
-
-    Returns:
-        Lag nodes (plus one for the seasonal period if it is not already a
-        lag), a rolling mean and a rolling standard deviation node for each
-        window, and one date-part node per calendar part when a time column
-        is set.
-    """
-    period = record.get("period")
-    lags: list[int] = list(record.get("lags") or DEFAULT_LAGS)
-    if period and period not in lags:
-        lags.append(int(period))
-    windows = list(record.get("windows") or DEFAULT_WINDOWS)
-    nodes = [derive(f"{value}__lag{k}", "lag", value, k=k) for k in lags]
-    for w in windows:
-        nodes.append(
-            derive(f"{value}__mean{w}", "rolling_mean", value, window=w)
-        )
-        nodes.append(derive(f"{value}__std{w}", "rolling_std", value, window=w))
-    clock = record.get("time")
-    if clock:
-        nodes += [
-            derive(f"{clock}__{part}", "datepart", clock, part=part)
-            for part in record.get("calendar") or []
-        ]
-    return nodes
 
 
 class Node(records.Schema):
@@ -95,6 +35,69 @@ class Node(records.Schema):
     op: str
     inputs: list[str]
     params: dict[str, Any] = pydantic.Field(default_factory=dict)
+
+    @staticmethod
+    def derive(
+        name: str, op: str, source: str, **params: Any
+    ) -> dict[str, Any]:
+        """Returns a feature-node record over one source column.
+
+        Args:
+            name: The node's name.
+            op: The operation.
+            source: The source column.
+            **params: The operation's parameters.
+
+        Returns:
+            The node record, with the source as its only input.
+        """
+        return {"name": name, "op": op, "inputs": [source], "params": params}
+
+    @classmethod
+    def featurize(
+        cls, record: dict[str, Any], value: str
+    ) -> list[dict[str, Any]]:
+        """Returns lag, rolling and calendar nodes for a forecasting record.
+
+        Args:
+            record: The data record (a dict of `Dataset` fields), giving the
+                lags, windows, seasonal period, time column and calendar
+                parts; an empty lags or windows list means the defaults.
+            value: The series value column.
+
+        Returns:
+            Lag nodes (plus one for the seasonal period if it is not already
+            a lag), a rolling mean and a rolling standard deviation node for
+            each window, and one date-part node per calendar part when a time
+            column is set.
+        """
+        period = record.get("period")
+        lags: list[int] = list(record.get("lags") or DEFAULT_LAGS)
+        if period and period not in lags:
+            lags.append(int(period))
+        windows = list(record.get("windows") or DEFAULT_WINDOWS)
+        nodes = [
+            cls.derive(f"{value}__lag{k}", "lag", value, k=k) for k in lags
+        ]
+        for width in windows:
+            nodes.append(
+                cls.derive(
+                    f"{value}__mean{width}", "rolling_mean", value, window=width
+                )
+            )
+            nodes.append(
+                cls.derive(
+                    f"{value}__std{width}", "rolling_std", value, window=width
+                )
+            )
+        clock = record.get("time")
+        if clock:
+            nodes += [
+                cls.derive(f"{clock}__{part}", "datepart", clock, part=part)
+                for part in record.get("calendar") or []
+            ]
+        logger.debug("derived %d forecast feature nodes", len(nodes))
+        return nodes
 
 
 class Derivation(records.Schema):

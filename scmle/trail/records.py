@@ -83,7 +83,7 @@ def digest(value: Any) -> str:
     Returns:
         The hex SHA-256 digest.
     """
-    return hashlib.sha256(signing.canonicalise(value)).hexdigest()
+    return hashlib.sha256(signing.Signer.canonicalise(value)).hexdigest()
 
 
 def read(path: Path) -> Any:

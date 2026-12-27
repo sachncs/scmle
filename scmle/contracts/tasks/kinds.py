@@ -1,7 +1,10 @@
 """Task kinds and the literal choices the configuration accepts."""
 
 import enum
+import logging
 from typing import Literal
+
+logger = logging.getLogger(__name__)
 
 
 class Task(enum.StrEnum):

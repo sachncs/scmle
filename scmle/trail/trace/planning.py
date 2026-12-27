@@ -72,7 +72,7 @@ class Planning(reader.Reader):
                 "no analyst key supplied to check the charter",
             )
         else:
-            expected = signing.mac(charter, key)
+            expected = signing.Signer(key=key).mac(charter)
             if not hmac.compare_digest(str(signature), expected):
                 self.problem(
                     finding.UNSIGNED,

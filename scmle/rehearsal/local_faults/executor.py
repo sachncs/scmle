@@ -69,7 +69,7 @@ class Executor(
             ) from error
         expected = next(
             plan.requirements
-            for plan in reliability.drills()
+            for plan in reliability.Plan.drills()
             if plan.scenario is scenario
         )
         names = tuple(item.kind for item in artifacts)

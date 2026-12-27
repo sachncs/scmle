@@ -548,7 +548,7 @@ def test_a_decision_is_signed_over_its_payload(store, clock):
     }
     assert signed == {
         **payload,
-        "signature": signing.mac(payload, KEYS["boss"]),
+        "signature": signing.Signer(key=KEYS["boss"]).mac(payload),
     }
     assert (
         executor.decide("r1", "ok", "boss", "reject", "k", at=5.0)["at"] == 5.0

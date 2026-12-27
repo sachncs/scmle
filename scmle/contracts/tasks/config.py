@@ -1,12 +1,14 @@
 """The project configuration and the rules that span its sections.
 
 A configuration is stored with single-word keys (see `sections`) and read in
-any spelling. Its hash is taken on the old, version-1 layout, so renaming a
-key or a field never changes the hash a run is known by.
+that layout or by field name. Its hash is taken on the old, version-1
+layout, so renaming a key or a field never changes the hash a run is known
+by.
 """
 
 import hashlib
 import json
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Literal
@@ -19,6 +21,8 @@ from scmle.contracts import records
 from scmle.contracts.tasks import graph
 from scmle.contracts.tasks import kinds
 from scmle.contracts.tasks import sections
+
+logger = logging.getLogger(__name__)
 
 CONFIG_VERSION = 1
 FAST_BUDGET_SECONDS = 300
@@ -62,11 +66,6 @@ class Config(sections.Section):
         "confirmation_rule": "confirmation",
         "confirmation_failure_policy": "failure",
         "leakage_attestations": "attestations",
-    }
-    former: ClassVar[dict[str, str]] = sections.succeed(vocabulary)
-    retired: ClassVar[dict[str, str]] = {
-        "config_hash": "digest",
-        "primary_metric": "primary",
     }
 
     version: int = CONFIG_VERSION
@@ -152,18 +151,18 @@ class Config(sections.Section):
         """
         if not isinstance(values, dict):
             return values
-        values = sections.normalize(cls, values)
-        data_record = sections.normalize(sections.Dataset, values.get("data"))
-        delays = data_record.get("delays") or {}
+        values = cls.normalize(values)
+        record = sections.Dataset.normalize(values.get("data"))
+        delays = record.get("delays") or {}
         if not delays:
             return values
         declared = values.get("derivation")
-        graph_record = (
+        layout = (
             declared.model_dump()
             if isinstance(declared, graph.Derivation)
             else dict(declared or {})
         )
-        nodes = list(graph_record.get("nodes", []))
+        nodes = list(layout.get("nodes", []))
         present = {node["name"] for node in nodes}
         for column, delay in delays.items():
             name = f"{column}{graph.DELAYED_SUFFIX}"
@@ -176,12 +175,13 @@ class Config(sections.Section):
                         "params": {"k": delay},
                     }
                 )
-        excluded = list(data_record.get("excluded", []))
+        excluded = list(record.get("excluded", []))
         excluded += [c for c in delays if c not in excluded]
+        logger.debug("lagged %d delayed columns", len(delays))
         return {
             **values,
-            "data": {**data_record, "excluded": excluded},
-            "derivation": {**graph_record, "nodes": nodes},
+            "data": {**record, "excluded": excluded},
+            "derivation": {**layout, "nodes": nodes},
         }
 
     @pydantic.model_validator(mode="before")
@@ -204,25 +204,30 @@ class Config(sections.Section):
         """
         if not isinstance(values, dict) or values.get("task") != "forecast":
             return values
-        values = sections.normalize(cls, values)
-        record = sections.normalize(sections.Dataset, values.get("data"))
+        values = cls.normalize(values)
+        record = sections.Dataset.normalize(values.get("data"))
         if record.get("value") or not record.get("horizon"):
             return values
         value, horizon = record["target"], int(record["horizon"])
-        names = graph.horizons(value, horizon)
+        names = cls.horizons(value, horizon)
         declared = values.get("derivation")
-        graph_record = (
+        layout = (
             declared.model_dump()
             if isinstance(declared, graph.Derivation)
             else dict(declared or {})
         )
-        known = list(graph_record.get("nodes", []))
+        known = list(layout.get("nodes", []))
         present = {node["name"] for node in known}
         added = [
             node
-            for node in graph.featurize(record, value)
+            for node in graph.Node.featurize(record, value)
             if node["name"] not in present
         ]
+        logger.debug(
+            "expanded a forecast of horizon %d with %d feature nodes",
+            horizon,
+            len(added),
+        )
         return {
             **values,
             "data": {
@@ -231,7 +236,7 @@ class Config(sections.Section):
                 "target": names[0],
                 "targets": names,
             },
-            "derivation": {**graph_record, "nodes": known + added},
+            "derivation": {**layout, "nodes": known + added},
         }
 
     @pydantic.model_validator(mode="after")
@@ -248,10 +253,10 @@ class Config(sections.Section):
                 data columns.
         """
         data, validation = self.data, self.validation
-        validate(self)
-        ordered(self)
-        streamed(self)
-        targeted(self)
+        self.partitioned()
+        self.ordered()
+        self.streamed()
+        self.targeted()
         if (self.task == "uplift") != (data.treatment is not None):
             raise errors.InputError(
                 "uplift tasks need data.treatment, and only uplift "
@@ -262,7 +267,7 @@ class Config(sections.Section):
                 "ranking tasks need data.query, and only ranking "
                 "tasks may set it"
             )
-        exclusive(self)
+        self.exclusive()
         wanted = self.selection.maximize
         if wanted and self.metric and wanted != self.metric:
             raise errors.InputError(
@@ -330,10 +335,16 @@ class Config(sections.Section):
             `digest` is taken on.
         """
         stored = self.model_dump(mode="json")
-        layout = sections.spell(self.vocabulary).downgrade(stored)
-        for name, kind in parts().items():
-            layout[name] = sections.spell(kind.vocabulary).downgrade(
-                layout[name]
+        layout = (
+            sections.Vocabulary(words=self.vocabulary)
+            .origin()
+            .downgrade(stored)
+        )
+        for name, kind in self.parts().items():
+            layout[name] = (
+                sections.Vocabulary(words=kind.vocabulary)
+                .origin()
+                .downgrade(layout[name])
             )
         for name, fields in ADDED.items():
             for field, implied in fields.items():
@@ -351,232 +362,245 @@ class Config(sections.Section):
         text = json.dumps(self.anchor(), sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(text.encode()).hexdigest()[:16]
 
+    @staticmethod
+    def horizons(value: str, horizon: int) -> list[str]:
+        """Returns the future-value target names `<value>__h1 .. <value>__h<H>`.
 
-def parts() -> dict[str, type[sections.Section]]:
-    """Returns each configuration field that holds a spelled section."""
-    found = {}
-    for name, field in Config.model_fields.items():
-        kind = field.annotation
-        if isinstance(kind, type) and issubclass(kind, sections.Section):
-            found[name] = kind
-    return found
+        Args:
+            value: The series value column.
+            horizon: The number of future steps.
 
+        Returns:
+            One name for each step from 1 to `horizon`, in step order.
+        """
+        return [
+            f"{value}{graph.HORIZON_SEPARATOR}{k}"
+            for k in range(1, horizon + 1)
+        ]
 
-def renamed() -> dict[str, str]:
-    """Returns every renamed configuration key as old to new dotted paths.
+    @classmethod
+    def parts(cls) -> dict[str, type[sections.Section]]:
+        """Returns each configuration field that holds a spelled section.
 
-    Returns:
-        For example `data.group_column` to `data.group` and
-        `validation.horizon_rows` to `validation.rolling.horizon`.
-    """
-    found = dict(Config.vocabulary)
-    for name, kind in parts().items():
-        found |= {
-            f"{name}.{old}": f"{name}.{new}"
-            for old, new in kind.vocabulary.items()
-        }
-    return found
+        Returns:
+            Field name to the section class it holds.
+        """
+        found = {}
+        for name, field in cls.model_fields.items():
+            kind = field.annotation
+            if isinstance(kind, type) and issubclass(kind, sections.Section):
+                found[name] = kind
+        return found
 
+    @classmethod
+    def renamed(cls) -> dict[str, str]:
+        """Returns every renamed configuration key as old to new dotted paths.
 
-def validate(config: Config) -> None:
-    """Checks the validation strategy against the columns it needs.
+        Returns:
+            For example `data.group_column` to `data.group` and
+            `validation.horizon_rows` to `validation.rolling.horizon`.
+        """
+        found = dict(cls.vocabulary)
+        for name, kind in cls.parts().items():
+            found |= {
+                f"{name}.{old}": f"{name}.{new}"
+                for old, new in kind.vocabulary.items()
+            }
+        return found
 
-    Args:
-        config: The configuration being validated.
+    def partitioned(self) -> None:
+        """Checks the validation strategy against the columns it needs.
 
-    Raises:
-        ValueError: If a strategy lacks its column, the row options do not fit
-            the strategy, feature delays are inconsistent, or stratified
-            validation is used with a task that has no classes.
-    """
-    data, validation = config.data, config.validation
-    if validation.strategy == "group" and not (data.group or data.query):
-        raise errors.InputError(
-            "strategy 'group' requires data.group (or data.query for ranking)"
-        )
-    if validation.strategy in TIMED and not data.time:
-        raise errors.InputError(
-            f"strategy '{validation.strategy}' requires data.time"
-        )
-    if validation.strategy == "grouped_temporal" and not data.group:
-        raise errors.InputError(
-            "strategy 'grouped_temporal' requires data.group and data.time"
-        )
-    if (
-        validation.horizon or validation.window
-    ) and validation.strategy not in ("rolling", "auto"):
-        raise errors.InputError(
-            "validation.horizon and validation.window apply to the rolling "
-            "strategy"
-        )
-    if validation.entities == "unseen" and not data.group:
-        raise errors.InputError(
-            "validation.entities 'unseen' requires data.group"
-        )
-    if data.delays and not data.time:
-        raise errors.InputError("data.delays requires data.time")
-    if any(delay < 1 for delay in data.delays.values()):
-        raise errors.InputError("feature delays must be at least 1 row")
-    stale = [
-        node.name
-        for node in config.derivation.nodes
-        if set(node.inputs) & set(data.delays)
-        and not node.name.endswith(graph.DELAYED_SUFFIX)
-    ]
-    if stale:
-        raise errors.InputError(
-            f"feature nodes {stale} read a delayed column directly; "
-            f"read '<column>{graph.DELAYED_SUFFIX}' instead"
-        )
-    if validation.strategy == "stratified" and config.task in (
-        "regression",
-        "survival",
-        "ordinal",
-        "ranking",
-        "multilabel",
-        "multioutput",
-        "forecast",
-        "uplift",
-    ):
-        raise errors.InputError(
-            f"stratified validation is undefined for {config.task}"
-        )
-
-
-def ordered(config: Config) -> None:
-    """Checks that survival and ordinal tasks have their columns.
-
-    Args:
-        config: The configuration being validated.
-
-    Raises:
-        ValueError: If the event column or the ordinal order does not match the
-            task, the order repeats a label, or an ordinal task has fewer than
-            three levels.
-    """
-    data = config.data
-    if (config.task == "survival") != (data.event is not None):
-        raise errors.InputError(
-            "survival tasks need data.event, and only survival tasks may set it"
-        )
-    if (config.task == "ordinal") != bool(data.order):
-        raise errors.InputError(
-            "ordinal tasks need data.order, and only ordinal tasks may set it"
-        )
-    if len(set(data.order)) != len(data.order):
-        raise errors.InputError("data.order must not repeat a label")
-    if config.task == "ordinal" and len(data.order) < MIN_ORDINAL_LEVELS:
-        raise errors.InputError("ordinal tasks need at least three levels")
-
-
-def streamed(config: Config) -> None:
-    """Checks streaming training and fairness mitigation settings.
-
-    Args:
-        config: The configuration being validated.
-
-    Raises:
-        ValueError: If streaming is combined with an unsupported option, or the
-            training mode lacks its memory budget, or fairness reweighing
-            conflicts with a weight column, or a mitigation has no sensitive
-            column to act on.
-    """
-    data = config.data
-    if data.memory is not None and (
-        data.time
-        or data.group
-        or data.query
-        or data.horizon
-        or data.delays
-        or config.derivation.nodes
-        or data.unlabeled != "block"
-    ):
-        raise errors.InputError(
-            "streaming a file larger than memory supports random or "
-            "stratified validation only (no time, group, query, "
-            "feature graph, forecast or unlabeled-row options)"
-        )
-    if data.training == "stream" and data.memory is None:
-        raise errors.InputError("training='stream' needs data.memory")
-    if config.fairness.mitigation == "reweighing" and data.weight not in (
-        None,
-        FAIRNESS_WEIGHT,
-    ):
-        raise errors.InputError(
-            "fairness reweighing cannot be combined with data.weight"
-        )
-    if config.fairness.mitigation != "none":
-        chosen = config.fairness.column or next(iter(data.sensitive), None)
-        if chosen is None or chosen not in data.sensitive:
+        Raises:
+            ValueError: If a strategy lacks its column, the row options do
+                not fit the strategy, feature delays are inconsistent, or
+                stratified validation is used with a task that has no classes.
+        """
+        data, validation = self.data, self.validation
+        if validation.strategy == "group" and not (data.group or data.query):
             raise errors.InputError(
-                "fairness mitigation needs a column listed in data.sensitive"
+                "strategy 'group' requires data.group "
+                "(or data.query for ranking)"
             )
-
-
-def targeted(config: Config) -> None:
-    """Checks that forecast and multi-target tasks have their columns.
-
-    Args:
-        config: The configuration being validated.
-
-    Raises:
-        ValueError: If a forecast lacks its horizon or time column, another
-            task sets a horizon, or the targets do not match the task, repeat,
-            number fewer than two, or do not start with the target.
-    """
-    data = config.data
-    if config.task == "forecast":
-        if not (data.horizon and data.time):
+        if validation.strategy in TIMED and not data.time:
             raise errors.InputError(
-                "forecast tasks need data.horizon and data.time"
+                f"strategy '{validation.strategy}' requires data.time"
             )
-    elif data.horizon is not None:
-        raise errors.InputError("data.horizon applies to forecast tasks only")
-    multi = config.task in ("multilabel", "multioutput", "forecast")
-    if multi != bool(data.targets):
-        raise errors.InputError(
-            "multilabel and multioutput tasks need data.targets, and "
-            "only they may set it"
-        )
-    if multi:
-        if len(set(data.targets)) != len(data.targets) or (
-            len(data.targets) < MIN_TARGETS
+        if validation.strategy == "grouped_temporal" and not data.group:
+            raise errors.InputError(
+                "strategy 'grouped_temporal' requires data.group and data.time"
+            )
+        if (
+            validation.horizon or validation.window
+        ) and validation.strategy not in ("rolling", "auto"):
+            raise errors.InputError(
+                "validation.horizon and validation.window apply to the rolling "
+                "strategy"
+            )
+        if validation.entities == "unseen" and not data.group:
+            raise errors.InputError(
+                "validation.entities 'unseen' requires data.group"
+            )
+        if data.delays and not data.time:
+            raise errors.InputError("data.delays requires data.time")
+        if any(delay < 1 for delay in data.delays.values()):
+            raise errors.InputError("feature delays must be at least 1 row")
+        stale = [
+            node.name
+            for node in self.derivation.nodes
+            if set(node.inputs) & set(data.delays)
+            and not node.name.endswith(graph.DELAYED_SUFFIX)
+        ]
+        if stale:
+            raise errors.InputError(
+                f"feature nodes {stale} read a delayed column directly; "
+                f"read '<column>{graph.DELAYED_SUFFIX}' instead"
+            )
+        if validation.strategy == "stratified" and self.task in (
+            "regression",
+            "survival",
+            "ordinal",
+            "ranking",
+            "multilabel",
+            "multioutput",
+            "forecast",
+            "uplift",
         ):
             raise errors.InputError(
-                "data.targets needs at least two distinct columns"
+                f"stratified validation is undefined for {self.task}"
             )
-        if data.targets[0] != data.target:
-            raise errors.InputError("data.targets must start with data.target")
 
+    def ordered(self) -> None:
+        """Checks that survival and ordinal tasks have their columns.
 
-def exclusive(config: Config) -> None:
-    """Checks that the target column is not reused for another role.
+        Raises:
+            ValueError: If the event column or the ordinal order does not
+                match the task, the order repeats a label, or an ordinal task
+                has fewer than three levels.
+        """
+        data = self.data
+        if (self.task == "survival") != (data.event is not None):
+            raise errors.InputError(
+                "survival tasks need data.event, and only survival tasks "
+                "may set it"
+            )
+        if (self.task == "ordinal") != bool(data.order):
+            raise errors.InputError(
+                "ordinal tasks need data.order, and only ordinal tasks "
+                "may set it"
+            )
+        if len(set(data.order)) != len(data.order):
+            raise errors.InputError("data.order must not repeat a label")
+        if self.task == "ordinal" and len(data.order) < MIN_ORDINAL_LEVELS:
+            raise errors.InputError("ordinal tasks need at least three levels")
 
-    Args:
-        config: The configuration being validated.
+    def streamed(self) -> None:
+        """Checks streaming training and fairness mitigation settings.
 
-    Raises:
-        ValueError: If the event, group or time column equals the target, the
-            target is an id, excluded, constrained, sensitive or unavailable
-            column, or a monotonic constraint is not +1 or -1.
-    """
-    data = config.data
-    if data.event == data.target:
-        raise errors.InputError("data.event must differ from the target")
-    for name in ("group", "time"):
-        if getattr(data, name) == data.target:
-            raise errors.InputError(f"data.{name} must differ from the target")
-    if data.target in data.identifiers:
-        raise errors.InputError("the target cannot be an id column")
-    if data.target in data.excluded:
-        raise errors.InputError("the target cannot be excluded")
-    if any(sign not in (-1, 1) for sign in data.monotonic.values()):
-        raise errors.InputError("monotonic constraints must be +1 or -1")
-    if data.target in data.monotonic:
-        raise errors.InputError("the target cannot have a monotonic constraint")
-    if data.target in data.sensitive:
-        raise errors.InputError("the target cannot be a sensitive column")
-    if data.target in data.unavailable:
-        raise errors.InputError(
-            "the target cannot be unavailable at prediction"
-        )
+        Raises:
+            ValueError: If streaming is combined with an unsupported option,
+                or the training mode lacks its memory budget, or fairness
+                reweighing conflicts with a weight column, or a mitigation has
+                no sensitive column to act on.
+        """
+        data = self.data
+        if data.memory is not None and (
+            data.time
+            or data.group
+            or data.query
+            or data.horizon
+            or data.delays
+            or self.derivation.nodes
+            or data.unlabeled != "block"
+        ):
+            raise errors.InputError(
+                "streaming a file larger than memory supports random or "
+                "stratified validation only (no time, group, query, "
+                "feature graph, forecast or unlabeled-row options)"
+            )
+        if data.training == "stream" and data.memory is None:
+            raise errors.InputError("training='stream' needs data.memory")
+        if self.fairness.mitigation == "reweighing" and data.weight not in (
+            None,
+            FAIRNESS_WEIGHT,
+        ):
+            raise errors.InputError(
+                "fairness reweighing cannot be combined with data.weight"
+            )
+        if self.fairness.mitigation != "none":
+            chosen = self.fairness.column or next(iter(data.sensitive), None)
+            if chosen is None or chosen not in data.sensitive:
+                raise errors.InputError(
+                    "fairness mitigation needs a column listed in "
+                    "data.sensitive"
+                )
+
+    def targeted(self) -> None:
+        """Checks that forecast and multi-target tasks have their columns.
+
+        Raises:
+            ValueError: If a forecast lacks its horizon or time column,
+                another task sets a horizon, or the targets do not match the
+                task, repeat, number fewer than two, or do not start with the
+                target.
+        """
+        data = self.data
+        if self.task == "forecast":
+            if not (data.horizon and data.time):
+                raise errors.InputError(
+                    "forecast tasks need data.horizon and data.time"
+                )
+        elif data.horizon is not None:
+            raise errors.InputError(
+                "data.horizon applies to forecast tasks only"
+            )
+        multi = self.task in ("multilabel", "multioutput", "forecast")
+        if multi != bool(data.targets):
+            raise errors.InputError(
+                "multilabel and multioutput tasks need data.targets, and "
+                "only they may set it"
+            )
+        if multi:
+            if len(set(data.targets)) != len(data.targets) or (
+                len(data.targets) < MIN_TARGETS
+            ):
+                raise errors.InputError(
+                    "data.targets needs at least two distinct columns"
+                )
+            if data.targets[0] != data.target:
+                raise errors.InputError(
+                    "data.targets must start with data.target"
+                )
+
+    def exclusive(self) -> None:
+        """Checks that the target column is not reused for another role.
+
+        Raises:
+            ValueError: If the event, group or time column equals the target,
+                the target is an id, excluded, constrained, sensitive or
+                unavailable column, or a monotonic constraint is not +1 or -1.
+        """
+        data = self.data
+        if data.event == data.target:
+            raise errors.InputError("data.event must differ from the target")
+        for name in ("group", "time"):
+            if getattr(data, name) == data.target:
+                raise errors.InputError(
+                    f"data.{name} must differ from the target"
+                )
+        if data.target in data.identifiers:
+            raise errors.InputError("the target cannot be an id column")
+        if data.target in data.excluded:
+            raise errors.InputError("the target cannot be excluded")
+        if any(sign not in (-1, 1) for sign in data.monotonic.values()):
+            raise errors.InputError("monotonic constraints must be +1 or -1")
+        if data.target in data.monotonic:
+            raise errors.InputError(
+                "the target cannot have a monotonic constraint"
+            )
+        if data.target in data.sensitive:
+            raise errors.InputError("the target cannot be a sensitive column")
+        if data.target in data.unavailable:
+            raise errors.InputError(
+                "the target cannot be unavailable at prediction"
+            )

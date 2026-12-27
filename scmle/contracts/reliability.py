@@ -5,12 +5,15 @@ from collections.abc import Mapping
 import dataclasses
 import enum
 import json
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
 
 from scmle.contracts import errors
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 
 class Contingency(enum.StrEnum):
@@ -77,7 +80,7 @@ class Outcome(enum.StrEnum):
     INCONCLUSIVE = "inconclusive"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Evidence:
     """Evidence produced by an actual fault-injection execution.
 
@@ -103,7 +106,7 @@ class Evidence:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "evidence_type": "kind",
                 "execution_id": "execution",
@@ -147,8 +150,12 @@ class Evidence:
         if not isinstance(self.outcome, Outcome):
             raise errors.KindError("outcome must be Outcome")
 
-    def to_dict(self) -> records.Layout:
-        """Returns a deterministic JSON-compatible evidence record."""
+    def encode(self) -> records.Layout:
+        """Returns a deterministic JSON-compatible evidence record.
+
+        Returns:
+            The evidence fields, with the digests sorted by name.
+        """
         return {
             "kind": self.kind,
             "execution": self.execution,
@@ -161,11 +168,11 @@ class Evidence:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds evidence from its JSON-compatible representation.
 
         Args:
-            record: A mapping as produced by `to_dict`.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The evidence.
@@ -185,29 +192,7 @@ class Evidence:
         )
 
 
-def require(requirements: tuple[str, ...]) -> None:
-    """Checks the evidence types a fault scenario requires.
-
-    Args:
-        requirements: The required evidence types.
-
-    Raises:
-        ValueError: If there are none, one is blank or not text, or one is
-            repeated.
-    """
-    if not requirements:
-        raise errors.InputError("requirements must not be empty")
-    supplied: Iterable[object] = requirements  # may hold non-strings
-    if any(
-        not isinstance(requirement, str) or not requirement.strip()
-        for requirement in supplied
-    ):
-        raise errors.InputError("requirements must contain text")
-    if len(set(requirements)) != len(requirements):
-        raise errors.InputError("requirements must be unique")
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Plan:
     """Declaration and verification state for one fault scenario.
 
@@ -228,7 +213,7 @@ class Plan:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.nest(
+        records.Nested(
             renames={
                 "expected_safe_outcome": "outcome",
                 "evidence_requirements": "requirements",
@@ -259,20 +244,20 @@ class Plan:
                 or has any evidence whose outcome is not
                 ``safe_outcome_observed``.
         """
-        enum_fields = (
+        declared = (
             ("scenario", self.scenario, Contingency),
             ("outcome", self.outcome, Expectation),
             ("recoverability", self.recoverability, Recoverability),
             ("verification", self.verification, Verification),
         )
-        for name, value, expected in enum_fields:
+        for name, value, expected in declared:
             if not isinstance(value, expected):
                 raise errors.KindError(f"{name} must be {expected.__name__}")
-        require(self.requirements)
+        self.require(self.requirements)
         if not isinstance(self.blocking, bool):
             raise errors.KindError("blocking must be bool")
-        evidence_types = [item.kind for item in self.evidence]
-        if len(set(evidence_types)) != len(evidence_types):
+        kinds = [item.kind for item in self.evidence]
+        if len(set(kinds)) != len(kinds):
             raise errors.InputError(
                 "evidence types must be unique per scenario"
             )
@@ -281,12 +266,12 @@ class Plan:
                 "verification status requires execution evidence"
             )
         if self.verification is Verification.PASSED:
-            missing = set(self.requirements) - set(evidence_types)
+            missing = set(self.requirements) - set(kinds)
             if missing:
-                missing_text = ", ".join(sorted(missing))
+                listed = ", ".join(sorted(missing))
                 raise errors.InputError(
                     "passed scenario is missing evidence requirements: "
-                    f"{missing_text}"
+                    f"{listed}"
                 )
             if any(
                 item.outcome is not Outcome.SAFE_OUTCOME_OBSERVED
@@ -296,8 +281,61 @@ class Plan:
                     "passed scenario requires safe outcome evidence only"
                 )
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a deterministic JSON-compatible scenario record."""
+    @staticmethod
+    def require(requirements: tuple[str, ...]) -> None:
+        """Checks the evidence types a fault scenario requires.
+
+        Args:
+            requirements: The required evidence types.
+
+        Raises:
+            ValueError: If there are none, one is blank or not text, or one
+                is repeated.
+        """
+        if not requirements:
+            raise errors.InputError("requirements must not be empty")
+        supplied: Iterable[object] = requirements  # may hold non-strings
+        if any(
+            not isinstance(requirement, str) or not requirement.strip()
+            for requirement in supplied
+        ):
+            raise errors.InputError("requirements must contain text")
+        if len(set(requirements)) != len(requirements):
+            raise errors.InputError("requirements must be unique")
+
+    @classmethod
+    def drills(cls) -> tuple[Self, ...]:
+        """Returns the complete, unexecuted production-beta fault plan.
+
+        These declarations describe what must be injected and what evidence
+        a release needs. They intentionally remain ``PLANNED`` until an
+        external execution harness supplies real evidence records.
+
+        Returns:
+            One blocking, planned scenario plan per entry of `SCENARIOS`.
+        """
+        return tuple(
+            cls(
+                scenario=scenario,
+                outcome=outcome,
+                recoverability=recoverability,
+                requirements=requirements,
+                blocking=True,
+            )
+            for (
+                scenario,
+                outcome,
+                recoverability,
+                requirements,
+            ) in SCENARIOS
+        )
+
+    def encode(self) -> dict[str, Any]:
+        """Returns a deterministic JSON-compatible scenario record.
+
+        Returns:
+            The plan fields, with its evidence records encoded.
+        """
         return {
             "scenario": self.scenario.value,
             "outcome": self.outcome.value,
@@ -305,15 +343,15 @@ class Plan:
             "requirements": list(self.requirements),
             "blocking": self.blocking,
             "verification": self.verification.value,
-            "evidence": [item.to_dict() for item in self.evidence],
+            "evidence": [item.encode() for item in self.evidence],
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a scenario plan from its JSON-compatible representation.
 
         Args:
-            record: A mapping as produced by `to_dict`.
+            record: A mapping as produced by `encode`.
 
         Returns:
             The scenario plan.
@@ -326,7 +364,7 @@ class Plan:
             blocking=bool(record["blocking"]),
             verification=Verification(record["verification"]),
             evidence=tuple(
-                Evidence.from_dict(item) for item in record["evidence"]
+                Evidence.decode(item) for item in record["evidence"]
             ),
         )
 
@@ -367,9 +405,12 @@ class Registry:
             A registry holding a plan for every required scenario.
         """
         registry = cls()
-        for plan in drills():
+        for plan in Plan.drills():
             registry.register(plan)
         registry.insist()
+        logger.info(
+            "built the prerelease plan of %d scenarios", len(registry.plans)
+        )
         return registry
 
     def register(self, plan: Plan) -> None:
@@ -436,18 +477,18 @@ class Registry:
                 "evidence for one scenario must share an execution"
             )
         plan = self.plans[scenario]
-        evidence_types = {item.kind for item in evidence}
-        unexpected = evidence_types - set(plan.requirements)
+        kinds = {item.kind for item in evidence}
+        unexpected = kinds - set(plan.requirements)
         if unexpected:
             names = ", ".join(sorted(unexpected))
             raise errors.InputError(
                 f"evidence has unexpected requirements: {names}"
             )
-        missing = set(plan.requirements) - evidence_types
-        has_unsafe = any(
+        missing = set(plan.requirements) - kinds
+        unsafe = any(
             item.outcome is Outcome.UNSAFE_OUTCOME_OBSERVED for item in evidence
         )
-        if has_unsafe:
+        if unsafe:
             status = Verification.FAILED
         elif missing:
             status = Verification.INCONCLUSIVE
@@ -459,6 +500,7 @@ class Registry:
             evidence=evidence,
         )
         self.plans[scenario] = updated
+        logger.info("scenario %s verified as %s", scenario.value, status.value)
         return updated
 
     def insist(self) -> None:
@@ -469,15 +511,15 @@ class Registry:
         """
         missing = set(Contingency) - set(self.plans)
         if missing:
-            missing_text = ", ".join(
+            listed = ", ".join(
                 item.value
                 for item in sorted(missing, key=lambda value: value.value)
             )
             raise errors.InputError(
-                f"fault-injection plan is incomplete: {missing_text}"
+                f"fault-injection plan is incomplete: {listed}"
             )
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Returns the complete plan in deterministic dictionary form.
 
         Returns:
@@ -487,15 +529,15 @@ class Registry:
             required scenario has no plan.
         """
         self.insist()
-        ordered_plans = sorted(
+        ordered = sorted(
             self.plans.values(), key=lambda plan: plan.scenario.value
         )
         return {
             "schema_version": VERSION,
-            "scenarios": [plan.to_dict() for plan in ordered_plans],
+            "scenarios": [plan.encode() for plan in ordered],
         }
 
-    def to_json(self) -> str:
+    def canonize(self) -> str:
         """Serializes the complete plan using canonical JSON ordering.
 
         Returns:
@@ -503,14 +545,14 @@ class Registry:
             `ValueError` if a required scenario has no plan.
         """
         return json.dumps(
-            self.to_dict(),
+            self.encode(),
             ensure_ascii=True,
             separators=(",", ":"),
             sort_keys=True,
         )
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds and validates a complete registry from a mapping.
 
         A registry stored at an older schema version has its scenarios
@@ -546,8 +588,10 @@ class Registry:
             if not isinstance(item, Mapping):
                 raise errors.KindError("each scenario must be a mapping")
             registry.register(
-                Plan.from_dict(
-                    records.upgrade(Plan.migrations, dict(item), version)
+                Plan.decode(
+                    records.History(Plan.migrations).upgrade(
+                        dict(item), version
+                    )
                 )
             )
         registry.insist()
@@ -565,12 +609,12 @@ class Registry:
 
         Raises:
             TypeError: If the JSON does not hold an object.
-            ValueError: If the text is not valid JSON, or as `from_dict`.
+            ValueError: If the text is not valid JSON, or as `decode`.
         """
         record = json.loads(serialized)
         if not isinstance(record, Mapping):
             raise errors.KindError("serialized plan must contain a JSON object")
-        return cls.from_dict(record)
+        return cls.decode(record)
 
 
 SCENARIOS: tuple[
@@ -677,27 +721,3 @@ SCENARIOS: tuple[
 )
 """The production-beta fault plan: scenario, safe outcome, recoverability
 and the evidence each drill must record."""
-
-
-def drills() -> tuple[Plan, ...]:
-    """Returns the complete, unexecuted production-beta fault plan.
-
-    These declarations describe what must be injected and what evidence a
-    release needs. They intentionally remain ``PLANNED`` until an external
-    execution harness supplies real evidence records.
-    """
-    return tuple(
-        Plan(
-            scenario=scenario,
-            outcome=outcome,
-            recoverability=recoverability,
-            requirements=requirements,
-            blocking=True,
-        )
-        for (
-            scenario,
-            outcome,
-            recoverability,
-            requirements,
-        ) in SCENARIOS
-    )
