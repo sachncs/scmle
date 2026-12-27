@@ -131,7 +131,7 @@ def randomisation(
             "balanced": None,
         }
     standard = (matrix[:, keep] - matrix[:, keep].mean(0)) / spread[keep]
-    rng = randomness.spawn(seed, COMPONENT, 0)
+    rng = randomness.Stream(seed=seed, component=COMPONENT, index=0).spawn()
     observed = float(contrast(arm.astype(float)[None, :], standard)[0])
     draws = numpy.stack(
         list(

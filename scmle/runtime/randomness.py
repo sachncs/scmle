@@ -7,122 +7,98 @@ interpreter builds. Because a stream depends only on its own key, adding or
 reordering a check never changes another check's draws.
 """
 
+import dataclasses
 import hashlib
+import logging
 
 import numpy
 
 from scmle.contracts import errors
 from scmle.contracts import qualification
 
+logger = logging.getLogger(__name__)
+
 NAME_WORDS = 4
 UINT32_BYTES = 4
 
 
-def vet(run_seed: int, component: str, index: int) -> str:
-    """Checks a stream key and returns the trimmed component name.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Stream:
+    """The key of one random stream: run seed, component name and index.
 
-    Args:
-        run_seed: The run's seed; must be a non-negative integer (a bool is
-            rejected).
-        component: Name of the check or detector; surrounding whitespace is
-            removed.
-        index: Repeat counter; must be a non-negative integer.
-
-    Returns:
-        The component name with surrounding whitespace removed.
-
-    Raises:
-        ValueError: If the seed or index is not a non-negative integer or the
-            component name is blank.
+    Attributes:
+        seed: The run's seed; a non-negative integer (a bool is rejected).
+        component: Stable name of the check or detector, with surrounding
+            whitespace removed.
+        index: Repeat counter for components that draw several streams; a
+            non-negative integer.
     """
-    qualification.count(run_seed, "run_seed")
-    qualification.count(index, "index")
-    name = component.strip()
-    if not name:
-        raise errors.InputError("component must not be empty")
-    return name
 
+    seed: int
+    component: str
+    index: int = 0
 
-def derive(component: str) -> tuple[int, ...]:
-    """Returns stable 32-bit words derived from a component name.
+    def __post_init__(self) -> None:
+        """Checks the key and trims the component name.
 
-    Args:
-        component: The component name, hashed with SHA-256.
+        Raises:
+            InputError: If the seed or index is not a non-negative integer
+                or the component name is blank.
+        """
+        qualification.Field("run_seed").count(self.seed)
+        qualification.Field("index").count(self.index)
+        name = self.component.strip()
+        if not name:
+            raise errors.InputError("component must not be empty")
+        object.__setattr__(self, "component", name)
 
-    Returns:
-        The first four words of the digest, each read as a big-endian unsigned
-        32-bit integer.
-    """
-    digest = hashlib.sha256(component.encode("utf-8")).digest()
-    return tuple(
-        int.from_bytes(digest[i : i + UINT32_BYTES], "big")
-        for i in range(0, NAME_WORDS * UINT32_BYTES, UINT32_BYTES)
-    )
+    def words(self) -> tuple[int, ...]:
+        """Returns stable 32-bit words derived from the component name.
 
+        Returns:
+            The first four words of the name's SHA-256 digest, each read as
+            a big-endian unsigned 32-bit integer.
+        """
+        digest = hashlib.sha256(self.component.encode("utf-8")).digest()
+        return tuple(
+            int.from_bytes(digest[i : i + UINT32_BYTES], "big")
+            for i in range(0, NAME_WORDS * UINT32_BYTES, UINT32_BYTES)
+        )
 
-def sequence(
-    run_seed: int, component: str, index: int = 0
-) -> numpy.random.SeedSequence:
-    """Returns the seed sequence for one component of one run.
+    def sequence(self) -> numpy.random.SeedSequence:
+        """Returns the seed sequence of this stream.
 
-    Args:
-        run_seed: The run's seed.
-        component: Stable name of the check or detector.
-        index: Repeat counter for components that draw several streams.
+        Returns:
+            A sequence that depends only on the seed, component and index.
+        """
+        return numpy.random.SeedSequence(
+            entropy=self.seed, spawn_key=(*self.words(), self.index)
+        )
 
-    Returns:
-        A sequence that depends only on the three arguments.
-    """
-    name = vet(run_seed, component, index)
-    return numpy.random.SeedSequence(
-        entropy=run_seed, spawn_key=(*derive(name), index)
-    )
+    def spawn(self) -> numpy.random.Generator:
+        """Returns the random generator of this stream.
 
+        Returns:
+            A NumPy generator that depends only on the seed, component and
+            index.
+        """
+        return numpy.random.default_rng(self.sequence())
 
-def spawn(
-    run_seed: int, component: str, index: int = 0
-) -> numpy.random.Generator:
-    """Returns the random generator for one component of one run.
+    def narrow(self) -> int:
+        """Returns a 32-bit integer seed for libraries that take `random_state`.
 
-    Args:
-        run_seed: The run's seed.
-        component: Stable name of the check or detector.
-        index: Repeat counter for components that draw several streams.
+        Returns:
+            An integer derived from the stream's seed sequence, the same for
+            the same key.
+        """
+        state = self.sequence().generate_state(1)
+        return int(state[0])
 
-    Returns:
-        A NumPy generator that depends only on the three arguments.
-    """
-    return numpy.random.default_rng(sequence(run_seed, component, index))
+    def path(self) -> qualification.SeedPath:
+        """Returns the key to record on a `Check` or `Certificate`.
 
-
-def narrow(run_seed: int, component: str, index: int = 0) -> int:
-    """Returns a 32-bit integer seed for libraries that take `random_state`.
-
-    Args:
-        run_seed: The run's seed.
-        component: Stable name of the check or detector.
-        index: Repeat counter for components that draw several streams.
-
-    Returns:
-        An integer derived from the component's seed sequence, the same for
-        the same three arguments.
-    """
-    state = sequence(run_seed, component, index).generate_state(1)
-    return int(state[0])
-
-
-def seed(
-    run_seed: int, component: str, index: int = 0
-) -> qualification.SeedPath:
-    """Returns the key to record on a `Check` or `Certificate`.
-
-    Args:
-        run_seed: The run's seed.
-        component: Stable name of the check or detector.
-        index: Repeat counter for components that draw several streams.
-
-    Returns:
-        The triple (run seed, trimmed component name, index) that identifies
-        the random stream.
-    """
-    return (run_seed, vet(run_seed, component, index), index)
+        Returns:
+            The triple (run seed, trimmed component name, index) that
+            identifies the random stream.
+        """
+        return (self.seed, self.component, self.index)

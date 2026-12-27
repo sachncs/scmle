@@ -88,31 +88,33 @@ def make_spec() -> tasks.Config:
 def test_observation_captures_bounded_facts_and_unknowns(monkeypatch, tmp_path):
     """The probe serializes CPU, memory, disk, extras, and null unknowns."""
     monkeypatch.setattr(
-        resource_observation,
+        resource_observation.Observation,
         "processors",
-        lambda: (4, "test.cpu"),
+        staticmethod(lambda: (4, "test.cpu")),
     )
     monkeypatch.setattr(
-        resource_observation,
+        resource_observation.Observation,
         "memory",
-        lambda: (8.0, "test.memory"),
+        staticmethod(lambda: (8.0, "test.memory")),
     )
     monkeypatch.setattr(
-        resource_observation,
+        resource_observation.Observation,
         "freespace",
-        lambda path: (12.0, f"test.disk:{path}"),
+        staticmethod(lambda path: (12.0, f"test.disk:{path}")),
     )
     monkeypatch.setattr(
-        resource_observation,
+        resource_observation.Observation,
         "optionals",
-        lambda: (
-            frozenset({"core", "deeplearning"}),
-            {"core": True, "deeplearning": True},
-            {"extra:core": "test", "extra:deeplearning": "test"},
+        staticmethod(
+            lambda: (
+                frozenset({"core", "deeplearning"}),
+                {"core": True, "deeplearning": True},
+                {"extra:core": "test", "extra:deeplearning": "test"},
+            )
         ),
     )
 
-    record = resource_observation.observe(tmp_path).to_dict()
+    record = resource_observation.Observation.observe(tmp_path).encode()
 
     assert record["environment"] == {
         "available_extras": ["core", "deeplearning"],
@@ -137,12 +139,14 @@ def test_bound_observation_is_used_by_the_capability_gate(monkeypatch):
     )
     registry = capabilities.Registry((record,))
     monkeypatch.setattr(
-        resource_observation,
+        resource_observation.Observation,
         "observe",
-        lambda path=None: observation(
-            cpu_cores=2,
-            memory_gb=4.0,
-            disk_gb=1.0,
+        classmethod(
+            lambda cls, disk=None: observation(
+                cpu_cores=2,
+                memory_gb=4.0,
+                disk_gb=1.0,
+            )
         ),
     )
     project = orchestrator.Orchestrator(
@@ -173,12 +177,14 @@ def test_unknown_declared_facts_fail_closed_and_are_persisted(
     )
     registry = capabilities.Registry((record,))
     monkeypatch.setattr(
-        resource_observation,
+        resource_observation.Observation,
         "observe",
-        lambda path=None: observation(
-            cpu_cores=None,
-            memory_gb=None,
-            disk_gb=None,
+        classmethod(
+            lambda cls, disk=None: observation(
+                cpu_cores=None,
+                memory_gb=None,
+                disk_gb=None,
+            )
         ),
     )
     project = orchestrator.Orchestrator(

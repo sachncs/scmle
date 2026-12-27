@@ -153,7 +153,7 @@ def test_an_enrolled_stage_still_sees_the_size_of_the_set(enrolled, tmp_path):
 
 def test_the_enrolled_stage_keeps_its_name_and_its_dependents(enrolled):
     stage = enrolled("peek", Peek)
-    assert engine.recorded(type(stage)) == "Peek"
+    assert engine.CLASSES.recorded(type(stage)) == "Peek"
     assert isinstance(stage, Peek)
     assert stage.state is Peek.state
     assert stage.requires == Peek.requires

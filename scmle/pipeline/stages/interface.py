@@ -14,7 +14,7 @@ class Stage(abc.ABC):
     Attributes:
         state: Lifecycle state the run is in while the stage executes.
         requires: Stages that must run before this one (the workflow is
-            ordered by `engine.order`).
+            ordered by `engine.CLASSES.order`).
         makes: What the stage makes (`products.Product`): returned by the
             stage, kept with the stage record, and applied instead of
             running the stage again when a run resumes. None

@@ -20,11 +20,10 @@ from importlib import metadata
 import logging
 import threading
 from typing import Any
-import warnings
 
 from scmle.contracts import errors
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class Kind(enum.StrEnum):
@@ -70,27 +69,7 @@ GROUPS = {
 """The entry-point group each kind is advertised through."""
 
 
-def resolve(name: Kind | str) -> Kind:
-    """Reads a kind, accepting the plain strings of the previous release.
-
-    Args:
-        name: A `Kind`, or its value as a string (deprecated).
-
-    Returns:
-        The kind.
-    """
-    if isinstance(name, Kind):
-        return name
-    warnings.warn(
-        f"plugins.REGISTRY takes a plugins.Kind; the string '{name}' is "
-        "deprecated and will be refused in the next release",
-        DeprecationWarning,
-        stacklevel=3,
-    )
-    return Kind(name)
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Discovery:
     """What one entry-point group yielded.
 
@@ -117,7 +96,7 @@ class Registry:
         self.shelves: dict[Kind, Shelf] = {kind: {} for kind in Kind}
 
     def enrol(
-        self, kind: Kind | str, name: str, item: Any, replace: bool = False
+        self, kind: Kind, name: str, item: Any, replace: bool = False
     ) -> None:
         """Adds an item under a name, atomically.
 
@@ -130,7 +109,6 @@ class Registry:
         Raises:
             ConfigError: If the name is taken and `replace` is False.
         """
-        kind = resolve(kind)
         with self.lock:
             shelf = self.shelves[kind]
             if name in shelf and not replace:
@@ -139,18 +117,17 @@ class Registry:
                 )
             shelf[name] = item
 
-    def withdraw(self, kind: Kind | str, name: str) -> None:
+    def withdraw(self, kind: Kind, name: str) -> None:
         """Removes an item (no-op if it is not enrolled).
 
         Args:
             kind: What the item is.
             name: Its name.
         """
-        kind = resolve(kind)
         with self.lock:
             self.shelves[kind].pop(name, None)
 
-    def entries(self, kind: Kind | str) -> Shelf:
+    def entries(self, kind: Kind) -> Shelf:
         """A consistent copy of the items of one kind.
 
         Args:
@@ -159,11 +136,10 @@ class Registry:
         Returns:
             A new mapping of name to item; changing it changes nothing here.
         """
-        kind = resolve(kind)
         with self.lock:
             return dict(self.shelves[kind])
 
-    def find(self, kind: Kind | str, name: str) -> Any:
+    def find(self, kind: Kind, name: str) -> Any:
         """Returns the item enrolled under a name.
 
         Args:
@@ -176,7 +152,6 @@ class Registry:
         Raises:
             ConfigError: If nothing of that kind is enrolled under the name.
         """
-        kind = resolve(kind)
         with self.lock:
             shelf = self.shelves[kind]
             if name not in shelf:
@@ -186,7 +161,7 @@ class Registry:
             return shelf[name]
 
     def discover(
-        self, kind: Kind | str, vet: Callable[[Any], object] | None = None
+        self, kind: Kind, vet: Callable[[Any], object] | None = None
     ) -> Discovery:
         """Loads the items advertised through the kind's entry-point group.
 
@@ -202,7 +177,6 @@ class Registry:
             The items that loaded and conformed, and the reason each failing
             entry point was dropped.
         """
-        kind = resolve(kind)
         items: list[Any] = []
         failures: dict[str, str] = {}
         for entry in metadata.entry_points(group=GROUPS[kind]):
@@ -216,14 +190,14 @@ class Registry:
                 items.extend(batch)
             except Exception as error:  # plugin boundary
                 # handled: a broken plugin is reported, never raised
-                LOGGER.warning(
+                logger.warning(
                     "%s plugin %s failed to load",
                     kind.noun,
                     entry.name,
                     exc_info=True,
                 )
                 failures[entry.name] = errors.Failure.of(error).text
-        return Discovery(tuple(items), failures)
+        return Discovery(items=tuple(items), failures=failures)
 
 
 REGISTRY = Registry()

@@ -146,7 +146,9 @@ def certify_detector(
                 detected=detected,
                 clean=len(frame),
                 alarms=int(clean_flags.sum()),
-                seeds=randomness.seed(seeds[0], f"certify.{detector_id}", 0),
+                seeds=randomness.Stream(
+                    seed=seeds[0], component=f"certify.{detector_id}", index=0
+                ).path(),
             )
         )
     return certificates.certify(

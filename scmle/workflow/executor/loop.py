@@ -91,10 +91,10 @@ class Loop(approvals.Approvals):
     ) -> bool:
         """Starts, skips or settles every pending step that is ready.
 
-        The engine's ready set (`scmle.runtime.engine.ready`, by step name)
-        names the pending steps whose every dependency succeeded, in the
-        workflow's order; a step with a dependency that did not succeed is
-        skipped first.
+        The engine's ready set (`scmle.runtime.engine.Dependency.ready`, by
+        step name) names the pending steps whose every dependency succeeded,
+        in the workflow's order; a step with a dependency that did not
+        succeed is skipped first.
 
         Args:
             run_id: The run.
@@ -127,7 +127,7 @@ class Loop(approvals.Approvals):
             for step in steps
             if states[step.name] == status.Phase.PENDING.value
         ]
-        for step in engine.ready(succeeded, pending, engine.NAMES):
+        for step in engine.NAMES.ready(succeeded, pending):
             if not self.admit(step, states, group_use):
                 continue
             if step.kind is definition.Kind.APPROVAL:

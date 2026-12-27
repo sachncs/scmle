@@ -14,6 +14,7 @@ killed, or died, is started again with the state for the next call.
 """
 
 import dataclasses
+import logging
 from multiprocessing import connection
 import pickle  # nosec B403 -- only dumps: the state is pickled here, never loaded
 import threading
@@ -24,12 +25,15 @@ import threadpoolctl
 
 from scmle.contracts import errors
 from scmle.contracts import records
+from scmle.runtime import launcher
 from scmle.runtime import limits
 
 CUT = "cut off at its hard deadline"
 """How the reason of a call killed at its deadline begins."""
 PING = "ping"
 """The request a served process answers once its state is loaded."""
+
+logger = logging.getLogger(__name__)
 
 
 class CutError(errors.ScmleError):
@@ -40,85 +44,89 @@ class CallError(errors.ScmleError):
     """Raised when a served call raised; `details["failure"]` holds it."""
 
 
-def serve(channel: connection.Connection, threads: int | None) -> None:
-    """Answers calls on the state until the channel closes.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Host:
+    """The served process's side: the state and the targets it calls.
 
-    The first message is the pickled `(state, targets)`, loaded before the
-    first request, so the modules they need are imported then. Like every
-    request, it is read by `channel.recv`, which unpickles what only the
-    parent can write: the channel is an anonymous pipe the parent made and
-    handed to this process alone, the same trust `multiprocessing` gives
-    the arguments of any process it starts. No byte from disk or the
-    network reaches it, so there is no deserialisation site (SEC-1) here.
-    It comes over the channel, not with the process, because a process's arguments
-    are written before it starts and the writer waits while the new process
-    imports the main module: about 3 s under load, during which no deadline
-    could be read (semeion, 24 busy processes on 12 cores). Each request is
-    `PING`, answered with None, or `(index, name, changes)`, answered with
-    `getattr(targets[index], name)` applied to the state with `changes`
-    (`dataclasses.replace` for a dataclass state, else the attributes set on
-    it). A reply is `(True, value)`, or `(False, failure)` when the call
-    raised, `failure` being `errors.Failure.dump()`.
-
-    Args:
-        channel: This process's end of the duplex pipe.
-        threads: Math-library threads this process may use (None = no cap).
-    """
-    with threadpoolctl.threadpool_limits(limits=threads):
-        try:
-            state, targets = channel.recv()
-        except EOFError:
-            # handled: the parent closed the channel before sending the state
-            return
-        while True:
-            try:
-                request = channel.recv()
-            except EOFError:
-                # handled: the parent closed the channel; the server stops
-                return
-            try:
-                channel.send((True, answer(state, targets, request)))
-            except BaseException as error:  # noqa: BLE001 -- reported to the parent
-                # handled: sent to the parent with its traceback (Failure)
-                channel.send((False, dict(errors.Failure.of(error).dump())))
-
-
-def deliver(channel: connection.Connection, payload: bytes) -> None:
-    """Sends the pickled state to a served process (in its own thread).
-
-    Args:
-        channel: The parent's end of the pipe.
-        payload: The pickled state and targets.
-    """
-    try:
-        channel.send_bytes(payload)
-    except OSError:
-        # handled: the process was killed before it read the state; the
-        # caller that killed it has already reported why
-        return
-
-
-def answer(state: Any, targets: tuple[Any, ...], request: Any) -> Any:
-    """The reply to one request (see `serve`).
-
-    Args:
-        state: The served state.
+    Attributes:
+        state: What every call reads.
         targets: The objects whose methods are called.
-        request: `PING` or `(index, name, changes)`.
-
-    Returns:
-        None for `PING`, else what the named method returned.
     """
-    if request == PING:
-        return None
-    index, name, changes = request
-    if dataclasses.is_dataclass(state) and not isinstance(state, type):
-        changed = dataclasses.replace(state, **changes)
-    else:
-        changed = state
-        for key, value in changes.items():
-            setattr(changed, key, value)
-    return getattr(targets[index], name)(changed)
+
+    state: Any
+    targets: tuple[Any, ...] = ()
+
+    @classmethod
+    def serve(cls, channel: connection.Connection, threads: int | None) -> None:
+        """Answers calls on the state until the channel closes.
+
+        The first message is the pickled `(state, targets)`, loaded before
+        the first request, so the modules they need are imported then. Like
+        every request, it is read by `channel.recv`, which unpickles what
+        only the parent can write: the channel is an anonymous pipe the
+        parent made and handed to this process alone, the same trust
+        `multiprocessing` gives the arguments of any process it starts. No
+        byte from disk or the network reaches it, so there is no
+        deserialisation site (SEC-1) here. It comes over the channel, not
+        with the process, because a process's arguments are written before
+        it starts and the writer waits while the new process imports the
+        main module: about 3 s under load, during which no deadline could be
+        read (semeion, 24 busy processes on 12 cores). Each request is
+        `PING`, answered with None, or `(index, name, changes)`, answered
+        with `getattr(targets[index], name)` applied to the state with
+        `changes` (`dataclasses.replace` for a dataclass state, else the
+        attributes set on it). A reply is `(True, value)`, or
+        `(False, failure)` when the call raised, `failure` being
+        `errors.Failure.encode()`.
+
+        Args:
+            channel: This process's end of the duplex pipe.
+            threads: Math-library threads this process may use (None = no
+                cap).
+        """
+        with threadpoolctl.threadpool_limits(limits=threads):
+            try:
+                state, targets = channel.recv()
+            except EOFError:
+                # handled: the parent closed the channel before sending the
+                # state
+                return
+            host = cls(state=state, targets=targets)
+            while True:
+                try:
+                    request = channel.recv()
+                except EOFError:
+                    # handled: the parent closed the channel; the server
+                    # stops
+                    return
+                try:
+                    channel.send((True, host.answer(request)))
+                except BaseException as error:  # noqa: BLE001 -- reported to the parent
+                    # handled: sent to the parent with its traceback (Failure)
+                    channel.send(
+                        (False, dict(errors.Failure.of(error).encode()))
+                    )
+
+    def answer(self, request: Any) -> Any:
+        """The reply to one request (see `serve`).
+
+        Args:
+            request: `PING` or `(index, name, changes)`.
+
+        Returns:
+            None for `PING`, else what the named method returned.
+        """
+        if request == PING:
+            return None
+        index, name, changes = request
+        state = self.state
+        if dataclasses.is_dataclass(state) and not isinstance(state, type):
+            changed = dataclasses.replace(state, **changes)
+        else:
+            changed = state
+            for key, value in changes.items():
+                setattr(changed, key, value)
+        return getattr(self.targets[index], name)(changed)
 
 
 @dataclasses.dataclass
@@ -201,7 +209,7 @@ class Server:
         try:
             self.channel.send(request)
         except OSError as error:
-            self.kill()
+            self.stop()
             raise CutError(f"the served process was lost: {error}") from error
         succeeded, value = self.receive(due)
         if not succeeded:
@@ -227,7 +235,7 @@ class Server:
             None if due is None else max(due - time.monotonic(), 0.0)
         )
         if self.courier.is_alive():
-            self.kill()
+            self.stop()
             raise CutError(
                 f"{CUT}: the served process was still receiving its "
                 "state at the call's deadline and was killed"
@@ -260,12 +268,12 @@ class Server:
                     reply: tuple[bool, Any] = self.channel.recv()
                 except EOFError as error:
                     reason = self.lost()
-                    self.kill()
+                    self.stop()
                     raise CutError(reason) from error
                 return reply
             found = self.violation(due)
             if found:
-                self.kill()
+                self.stop()
                 raise CutError(found)
 
     def start(self) -> None:
@@ -282,18 +290,34 @@ class Server:
                 raise CutError(
                     f"the state cannot be sent to another process: {error}"
                 ) from error
-        context = limits.prepare()
+        context = launcher.Launcher.prepare().context
         self.channel, far = context.Pipe(duplex=True)
         self.process = context.Process(
-            target=serve, args=(far, self.threads), daemon=True
+            target=Host.serve, args=(far, self.threads), daemon=True
         )
-        with limits.preforked():
+        with launcher.Launcher.preforked():
             self.process.start()
         far.close()
+        logger.debug("served process %s started", self.process.pid)
         self.courier = threading.Thread(
-            target=deliver, args=(self.channel, self.payload), daemon=True
+            target=self.deliver, args=(self.channel,), daemon=True
         )
         self.courier.start()
+
+    def deliver(self, channel: connection.Connection) -> None:
+        """Sends the pickled state to the served process (in its own thread).
+
+        Args:
+            channel: The parent's end of the pipe this process was started
+                with, bound when the thread starts so a restart cannot
+                redirect the send.
+        """
+        try:
+            channel.send_bytes(self.payload)
+        except OSError:
+            # handled: the process was killed before it read the state; the
+            # caller that killed it has already reported why
+            return
 
     def violation(self, due: float | None) -> str | None:
         """Why the running call must be killed, or None.
@@ -309,7 +333,7 @@ class Server:
             return f"{CUT}: the call ran past its deadline and was killed"
         pid = self.process.pid
         if self.memory is not None and pid is not None:
-            used = limits.residency(pid) / limits.BYTES_PER_GB
+            used = limits.Table.current().residency(pid) / limits.BYTES_PER_GB
             if used > self.memory:
                 return (
                     f"{CUT}: the call used {used:.2f} GB, above the "
@@ -328,13 +352,16 @@ class Server:
         self.process.join(limits.KILL_SECONDS)
         return f"the served process died (exit code {self.process.exitcode})"
 
-    def kill(self) -> None:
-        """Kills the process and every process it started."""
+    def stop(self) -> None:
+        """Kills the process and every process it started.
+
+        A server never started has nothing to stop.
+        """
         if self.process is None:
             return
         if self.process.is_alive():
             if self.process.pid is not None:
-                limits.Supervisor.reap(self.process.pid)
+                limits.Table.current().reap(self.process.pid)
             self.process.kill()
         self.process.join()
         self.channel.close()
@@ -344,7 +371,3 @@ class Server:
         self.process = None
         self.channel = None
         self.courier = None
-
-    def stop(self) -> None:
-        """Ends the process; a server never started has nothing to stop."""
-        self.kill()

@@ -240,7 +240,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     tokens = sys.argv[1:] if argv is None else list(argv)
     args = build(select(tokens)).parse_args(tokens)
     level = logging.DEBUG if args.debug else args.log_level
-    logs.configure(level, structured=args.log_json)
+    logs.Handler.configure(level, structured=args.log_json)
     if args.trace or os.environ.get(tracing.SWITCH):
         tracing.TRACING.enable()
     command = instance(args.command)

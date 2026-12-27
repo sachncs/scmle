@@ -67,7 +67,7 @@ def test_the_package_constants_match_the_stage():
 
 def test_the_package_reservation_holds_the_work_per_column():
     rows, columns, classes, seconds = 1500, 10000, 50, 240.0
-    full = budget.reservation(rows, columns, classes, seconds)["package"]
+    full = budget.Shape(rows=rows, columns=columns, classes=classes).reservation(seconds)["package"]
     sealed = cost.TAIL_SECONDS + (cost.SEAL_COLUMN + cost.BUILD_COLUMN) * (
         columns
     )
@@ -80,6 +80,6 @@ def test_the_package_reservation_holds_the_work_per_column():
 
 
 def test_the_package_floor_leaves_admission_unchanged():
-    least = budget.floor(1500, 10000, 50, 240.0)["package"]
+    least = budget.Shape(rows=1500, columns=10000, classes=50).floor(240.0)["package"]
 
     assert least == budget.PACKAGE_SHARE * 240.0

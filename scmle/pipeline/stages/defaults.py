@@ -279,7 +279,7 @@ class Confined:
         Returns:
             The enrolled stage's reason.
         """
-        with seal(board, engine.recorded(type(self))):
+        with seal(board, engine.CLASSES.recorded(type(self))):
             reason: str = super().describe(board)  # type: ignore[misc]
         return reason
 
@@ -295,7 +295,7 @@ class Confined:
             What the enrolled stage made, of its sealed class, so that
             applying it is sealed too.
         """
-        name = engine.recorded(type(self))
+        name = engine.CLASSES.recorded(type(self))
         with seal(board, name):
             made: products.Product | None = super().execute(board)  # type: ignore[misc]
         if made is None:
@@ -318,7 +318,7 @@ def confine(item: Any) -> interface.Stage:
     kind: type[interface.Stage] = item if isinstance(item, type) else type(item)
     if issubclass(kind, Confined):
         return kind() if isinstance(item, type) else item
-    name = engine.recorded(kind)
+    name = engine.CLASSES.recorded(kind)
     # The declared product and its sealed class (`sealing`), when declared.
     declared = (
         {}
@@ -369,13 +369,13 @@ def sequence() -> tuple[interface.Stage, ...]:
     so that it cannot mint, bind or open the locked test set.
 
     Returns:
-        The stages, ordered by `engine.order`.
+        The stages, ordered by `engine.CLASSES.order`.
     """
     enrolled = tuple(
         confine(item)
         for item in plugins.REGISTRY.entries(plugins.Kind.STAGES).values()
     )
-    return engine.order(
+    return engine.CLASSES.order(
         (
             ingestion.Ingest(),
             reservation.Reservation(),

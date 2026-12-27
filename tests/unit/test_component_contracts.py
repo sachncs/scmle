@@ -187,11 +187,11 @@ def test_the_workflow_is_a_compiled_dag_of_declared_dependencies():
     kinds = [type(s) for s in default]
     assert kinds[0] is stages.Ingest and kinds[-1] is stages.Packaging
     shuffled = list(reversed(default))
-    assert [type(s) for s in engine.order(shuffled)] == kinds
+    assert [type(s) for s in engine.CLASSES.order(shuffled)] == kinds
     with pytest.raises(errors.ConfigError, match="requires"):
-        engine.order(default[1:])
+        engine.CLASSES.order(default[1:])
     with pytest.raises(errors.ConfigError, match="more than once"):
-        engine.order([*default, default[0]])
+        engine.CLASSES.order([*default, default[0]])
 
     class Left:
         requires = ()
@@ -201,7 +201,7 @@ def test_the_workflow_is_a_compiled_dag_of_declared_dependencies():
 
     Left.requires = (Right,)
     with pytest.raises(errors.ConfigError, match="cycle"):
-        engine.order([Left(), Right()])
+        engine.CLASSES.order([Left(), Right()])
 
 
 def test_a_replacement_stage_subclass_satisfies_dependencies():
@@ -214,5 +214,5 @@ def test_a_replacement_stage_subclass_satisfies_dependencies():
         Custom() if isinstance(s, stages.Training) else s
         for s in stages.sequence()
     ]
-    ordered = engine.order(swapped)
+    ordered = engine.CLASSES.order(swapped)
     assert [type(s) for s in ordered].count(Custom) == 1

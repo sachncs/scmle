@@ -273,7 +273,9 @@ def certify_missingness(
             detected=rejected[mechanism],
             clean=len(seeds),
             alarms=rejected["mcar"],
-            seeds=randomness.seed(seeds[0], "certify.f5-missingness", 0),
+            seeds=randomness.Stream(
+                seed=seeds[0], component="certify.f5-missingness", index=0
+            ).path(),
         )
         for mechanism in ("mar", "mnar")
     ]

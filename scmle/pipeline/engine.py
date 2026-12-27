@@ -324,7 +324,7 @@ class Pipeline(Generic[HolderT]):
             records: The run's stage records, or None.
             dependency: How the stages name and meet their needs.
         """
-        self.stages = engine.order(stages, dependency)
+        self.stages = dependency.order(stages)
         self.records = records
         self.dependency = dependency
         self.timings: dict[str, Lap] = {}
@@ -427,7 +427,9 @@ class Pipeline(Generic[HolderT]):
                     )
                 if made is not None:
                     made.apply(board)
-                lap = Lap(time.perf_counter() - started, limits.watermark())
+                lap = Lap(
+                    time.perf_counter() - started, limits.Table.watermark()
+                )
                 self.timings[name] = lap
             following = stages[index + 1] if index + 1 < len(stages) else None
             if review is not None and (

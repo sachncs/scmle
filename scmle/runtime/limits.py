@@ -29,17 +29,14 @@ Supervision applies when `Resources.enforcement` is `hard` (the default);
 `cooperative` only stops new trials from starting.
 """
 
+import abc
 from collections.abc import Callable
-from collections.abc import Generator
 from collections.abc import Mapping
-import ast
 import contextlib
 import dataclasses
 import importlib
-import inspect
 import logging
 import mmap
-import multiprocessing
 from multiprocessing import connection
 import multiprocessing.process
 import os
@@ -47,7 +44,6 @@ import pathlib
 import signal
 import subprocess  # nosec B404
 import sys
-import threading
 import time
 from typing import Any
 from typing import cast
@@ -57,9 +53,10 @@ import threadpoolctl
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.runtime import budget
+from scmle.runtime import launcher
 from scmle.runtime import logs
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 resource: Any  # the `resource` module, or None where it is missing
 try:
@@ -67,8 +64,8 @@ try:
 except ImportError:  # Windows has no `resource` module.
     # handled: optional module absent; None checked by callers (Windows)
     resource = None
-    logs.degrade(
-        LOGGER,
+    logs.Degraded.warn(
+        logger,
         "no `resource` module: peak memory is read through psutil and "
         "excludes finished child processes",
     )
@@ -91,331 +88,177 @@ KILL_SECONDS = 0.1
 SLACK_SECONDS = POLL_SECONDS + KILL_SECONDS
 PHASES = ("trials", "finish")
 PS_FIELDS = 3
-PRELOAD_MODULES = ["numpy", "pandas", "sklearn"]
-ACCELERATE_THREADS = "VECLIB_MAXIMUM_THREADS"
 
 
 class TrialError(errors.ScmleError):
     """Raised when a supervised trial was stopped or lost."""
 
 
-# A plain constant, so type checkers on Linux do not treat the macOS branch
-# below as unreachable.
-ON_MACOS = sys.platform == "darwin"
-ENVIRONMENT_LOCK = threading.Lock()
-ENVIRONMENT_USERS = [0]
-"""How many threads are inside `preforked` (one-item list)."""
-ENVIRONMENT_SAVED: list[str | None] = [None]
-"""The variable's value before the first of them changed it."""
+class Table(abc.ABC):
+    """A process table: every live pid's parent and resident bytes.
 
-
-@contextlib.contextmanager
-def preforked() -> Generator[None, None, None]:
-    """Starts the forkserver with a fork-safe BLAS configuration.
-
-    On macOS the Accelerate library parallelises large matrix products with
-    Grand Central Dispatch, whose thread pool does not survive `fork()`: a
-    trial process forked from the warmed-up server crashes on its first big
-    product. Accelerate reads `VECLIB_MAXIMUM_THREADS` when it loads, so the
-    server (which loads numpy) is started with it set to 1. Trials are
-    already single-threaded; parallelism comes from running several. The
-    variable is restored afterwards so this process is unaffected. Threads
-    share one change: the first in saves the original value and the last
-    out restores it, so overlapping uses cannot leave the "1" behind.
+    Each subclass reads the table from one source (`/proc`, `ps` or
+    `psutil`); `current` picks the one suited to the platform.
     """
-    if not ON_MACOS:
-        yield
-        return
-    with ENVIRONMENT_LOCK:
-        if ENVIRONMENT_USERS[0] == 0:
-            ENVIRONMENT_SAVED[0] = os.environ.get(ACCELERATE_THREADS)
-            os.environ[ACCELERATE_THREADS] = "1"
-        ENVIRONMENT_USERS[0] += 1
-    try:
-        yield
-    finally:
-        with ENVIRONMENT_LOCK:
-            ENVIRONMENT_USERS[0] -= 1
-            if ENVIRONMENT_USERS[0] == 0:
-                previous = ENVIRONMENT_SAVED[0]
-                if previous is None:
-                    os.environ.pop(ACCELERATE_THREADS, None)
-                else:
-                    os.environ[ACCELERATE_THREADS] = previous
+
+    @abc.abstractmethod
+    def rows(self) -> dict[int, tuple[int, int]]:
+        """Maps every live pid to its (parent pid, resident bytes).
+
+        Returns:
+            A mapping from pid to (parent pid, resident bytes).
+        """
+
+    @classmethod
+    def current(cls) -> "Table":
+        """Returns the process table suited to this platform.
+
+        Returns:
+            `Psutil` on Windows, `Proc` where `/proc` exists, else `Ps`.
+        """
+        if WINDOWS:
+            return Psutil()
+        if pathlib.Path("/proc/self").is_dir():
+            return Proc()
+        return Ps()
+
+    def footprint(self, root: int) -> dict[int, int]:
+        """Resident bytes of a process and all its descendants, by pid.
+
+        Args:
+            root: Pid of the process whose subtree is measured.
+
+        Returns:
+            A mapping from pid to resident bytes for the root and every
+            descendant found in the process table; a root missing from the
+            table is left out, so a vanished root yields an empty mapping.
+        """
+        table = self.rows()
+        members = {root}
+        grew = True
+        while grew:
+            grew = False
+            for pid, entry in table.items():
+                if entry[0] in members and pid not in members:
+                    members.add(pid)
+                    grew = True
+        return {pid: table[pid][1] for pid in members if pid in table}
+
+    def residency(self, pid: int) -> int:
+        """Resident memory of a process and its descendants, 0 if it is gone.
+
+        Args:
+            pid: Pid of the root of the process subtree.
+
+        Returns:
+            The summed resident memory, in bytes.
+        """
+        return sum(self.footprint(pid).values())
+
+    def reap(self, root: int) -> None:
+        """Kills the processes a process started, so none outlive it.
+
+        Args:
+            root: Pid of the process; it is not itself signalled.
+        """
+        for pid in self.footprint(root):
+            if pid != root:
+                try:
+                    os.kill(pid, KILL_SIGNAL)
+                except ProcessLookupError:
+                    # handled: process already dead on kill
+                    continue
+                except PermissionError:
+                    # Windows reports a process that has just exited (or one
+                    # that is exiting) as access denied. A descendant we
+                    # cannot signal because it is already gone is not an
+                    # error; one that is alive and protected is left alone.
+                    # handled: process already exiting on kill; documented in
+                    # comment
+                    continue
+
+    @staticmethod
+    def watermark() -> float:
+        """Peak resident memory of this process and its finished children.
+
+        Windows does not report finished children, so only this process
+        counts.
+
+        Returns:
+            The larger of this process's and its finished children's peak
+            resident memory, in gigabytes (the resident set on Windows,
+            where children are not counted).
+        """
+        if resource is None:
+            import psutil  # noqa: PLC0415 -- Windows-only dependency  # pyright: ignore[reportMissingModuleSource]  # psutil is a Windows-only dependency and ships no stub source here
+
+            wset: float = psutil.Process().memory_info().peak_wset
+            return wset / BYTES_PER_GB
+        scale = 1 if sys.platform == "darwin" else KILOBYTES  # macOS: bytes
+        own = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * scale
+        children = (
+            resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * scale
+        )
+        peak: float = max(own, children) / BYTES_PER_GB
+        return peak
 
 
-def watermark() -> float:
-    """Peak resident memory of this process and its finished children.
+class Proc(Table):
+    """The process table from `/proc` (Linux), without needing `ps`."""
 
-    Windows does not report finished children, so only this process counts.
+    def rows(self) -> dict[int, tuple[int, int]]:
+        """Reads the table from `/proc`.
 
-    Returns:
-        The larger of this process's and its finished children's peak resident
-        memory, in gigabytes (the resident set on Windows, where children are
-        not counted).
-    """
-    if resource is None:
+        Returns:
+            A mapping from pid to (parent pid, resident bytes). Processes
+            that vanish or cannot be read while scanning are omitted.
+        """
+        table: dict[int, tuple[int, int]] = {}
+        page = mmap.PAGESIZE  # the kernel page size, on every platform
+        for entry in pathlib.Path("/proc").iterdir():
+            name = entry.name
+            if not name.isdigit():
+                continue
+            try:
+                # The command name in parentheses may hold any bytes; only
+                # the fields after the last ")" are read, so undecodable
+                # bytes in the name are replaced rather than skipping the
+                # process.
+                with (entry / "stat").open(
+                    encoding="utf-8", errors="replace"
+                ) as handle:
+                    fields = handle.read().rsplit(")", 1)[1].split()
+                with (entry / "statm").open(encoding="ascii") as handle:
+                    resident = int(handle.read().split()[1]) * page
+            except (OSError, IndexError, ValueError):
+                # handled: process vanished mid-scan; expected race, entry
+                # skipped
+                continue
+            table[int(name)] = (int(fields[1]), resident)
+        return table
+
+
+class Psutil(Table):
+    """The process table from `psutil` (Windows)."""
+
+    def rows(self) -> dict[int, tuple[int, int]]:
+        """Reads the table from `psutil`.
+
+        Returns:
+            A mapping from pid to (parent pid, resident bytes). Processes
+            whose memory information is unavailable are omitted.
+        """
         import psutil  # noqa: PLC0415 -- Windows-only dependency  # pyright: ignore[reportMissingModuleSource]  # psutil is a Windows-only dependency and ships no stub source here
 
-        peak_wset: float = psutil.Process().memory_info().peak_wset
-        return peak_wset / BYTES_PER_GB
-    scale = 1 if sys.platform == "darwin" else KILOBYTES  # macOS reports bytes
-    own = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * scale
-    children = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * scale
-    peak: float = max(own, children) / BYTES_PER_GB
-    return peak
+        table: dict[int, tuple[int, int]] = {}
+        for process in psutil.process_iter(["pid", "ppid", "memory_info"]):
+            info = process.info
+            if info["memory_info"] is not None:
+                table[info["pid"]] = (info["ppid"], info["memory_info"].rss)
+        return table
 
 
-def tabulate() -> dict[int, tuple[int, int]]:
-    """Process table from `/proc` (Linux), without needing `ps`.
-
-    Returns:
-        A mapping from pid to (parent pid, resident bytes). Processes that
-        vanish or cannot be read while scanning are omitted.
-    """
-    table: dict[int, tuple[int, int]] = {}
-    page = mmap.PAGESIZE  # the kernel page size, on every platform
-    for entry in pathlib.Path("/proc").iterdir():
-        name = entry.name
-        if not name.isdigit():
-            continue
-        try:
-            # The command name in parentheses may hold any bytes; only the
-            # fields after the last ")" are read, so undecodable bytes in the
-            # name are replaced rather than skipping the process.
-            with (entry / "stat").open(
-                encoding="utf-8", errors="replace"
-            ) as handle:
-                after_name = handle.read().rsplit(")", 1)[1].split()
-            with (entry / "statm").open(encoding="ascii") as handle:
-                resident = int(handle.read().split()[1]) * page
-        except (OSError, IndexError, ValueError):
-            # handled: process vanished mid-scan; expected race, entry skipped
-            continue
-        table[int(name)] = (int(after_name[1]), resident)
-    return table
-
-
-def ps_table() -> dict[int, tuple[int, int]]:
-    """Process table from `ps` (macOS and other Unix systems).
-
-    Returns:
-        A mapping from pid to (parent pid, resident bytes). Lines of the `ps`
-        output that are not three integer fields are ignored.
-    """
-    completed = subprocess.run(  # nosec B603 B607
-        ["ps", "-A", "-o", "pid=,ppid=,rss="],  # noqa: S607 -- `ps` is found on PATH by design
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    table: dict[int, tuple[int, int]] = {}
-    for line in completed.stdout.splitlines():
-        fields = line.split()
-        if len(fields) == PS_FIELDS and all(f.isdigit() for f in fields):
-            table[int(fields[0])] = (int(fields[1]), int(fields[2]) * KILOBYTES)
-    return table
-
-
-def psutil_table() -> dict[int, tuple[int, int]]:
-    """Process table from `psutil` (Windows).
-
-    Returns:
-        A mapping from pid to (parent pid, resident bytes). Processes whose
-        memory information is unavailable are omitted.
-    """
-    import psutil  # noqa: PLC0415 -- Windows-only dependency  # pyright: ignore[reportMissingModuleSource]  # psutil is a Windows-only dependency and ships no stub source here
-
-    table: dict[int, tuple[int, int]] = {}
-    for process in psutil.process_iter(["pid", "ppid", "memory_info"]):
-        info = process.info
-        if info["memory_info"] is not None:
-            table[info["pid"]] = (info["ppid"], info["memory_info"].rss)
-    return table
-
-
-def pids() -> dict[int, tuple[int, int]]:
-    """Maps every live pid to its (parent pid, resident bytes).
-
-    Returns:
-        A mapping from pid to (parent pid, resident bytes), read from the
-        source suited to the platform.
-    """
-    if WINDOWS:
-        return psutil_table()
-    if pathlib.Path("/proc/self").is_dir():
-        return tabulate()
-    return ps_table()
-
-
-def footprint(root: int) -> dict[int, int]:
-    """Resident bytes of a process and all its descendants, by pid.
-
-    Args:
-        root: Pid of the process whose subtree is measured.
-
-    Returns:
-        A mapping from pid to resident bytes for the root and every descendant
-        found in the process table; a root missing from the table is left
-        out, so a vanished root yields an empty mapping.
-    """
-    table = pids()
-    members = {root}
-    grew = True
-    while grew:
-        grew = False
-        for pid, entry in table.items():
-            if entry[0] in members and pid not in members:
-                members.add(pid)
-                grew = True
-    return {pid: table[pid][1] for pid in members if pid in table}
-
-
-def residency(pid: int) -> int:
-    """Resident memory of a process and its descendants, 0 if it is gone.
-
-    Args:
-        pid: Pid of the root of the process subtree.
-
-    Returns:
-        The summed resident memory, in bytes.
-    """
-    return sum(footprint(pid).values())
-
-
-def execute(
-    channel: connection.Connection,
-    function: Callable[[Any], Any],
-    argument: Any,
-) -> None:
-    """Runs `function(argument)` in the supervised process.
-
-    The outcome is sent over the channel as `(True, value)` on success or
-    `(False, failure)` if the function raised any exception, where `failure`
-    is `errors.Failure.dump()` with the child's traceback, and
-    the channel is then closed.
-
-    Args:
-        channel: Sending end of the pipe back to the supervisor.
-        function: Picklable module-level function to call.
-        argument: Picklable argument passed to the function.
-    """
-    try:
-        channel.send((True, function(argument)))
-    except BaseException as error:  # noqa: BLE001 -- reported to the supervisor
-        # handled: sent to the supervisor with its traceback (Failure)
-        channel.send((False, dict(errors.Failure.of(error).dump())))
-    finally:
-        channel.close()
-
-
-def guarded(path: str, line: int) -> bool:
-    """Whether `line` of the script at `path` sits under the main guard.
-
-    The guard is any `if` whose test reads `__name__`: `==`, `!=` with the
-    call under `else`, `in`, and compound tests all count. The check errs
-    toward not refusing, so a script that cannot be read or parsed also
-    counts as guarded and the check never refuses on a guess.
-
-    Args:
-        path: The main script's file.
-        line: The line its module-level code is executing.
-
-    Returns:
-        True if the line is inside a guard, or the source is unavailable.
-    """
-    try:
-        tree = ast.parse(pathlib.Path(path).read_text(encoding="utf-8"))
-    except (OSError, SyntaxError, UnicodeDecodeError):
-        # handled: unreadable source; no refusal without evidence
-        return True
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.If):
-            continue
-        named = any(
-            isinstance(part, ast.Name) and part.id == "__name__"
-            for part in ast.walk(node.test)
-        )
-        end = node.end_lineno or node.lineno
-        if named and node.lineno <= line <= end:
-            return True
-    return False
-
-
-def guard(method: str) -> None:
-    """Refuses to start processes that would re-run an unguarded script.
-
-    With `spawn` or `forkserver`, multiprocessing re-imports the main
-    script (as `__mp_main__`) in every child, unless it has no file or is
-    a package's `__main__` run with `python -m`. A script that starts the
-    training at module level, outside `if __name__ == "__main__":`, would
-    start it again in each child, which dies while bootstrapping and leaves
-    only "trial process died". The refusal holds only when the call is
-    being made from the main script's own module-level code (found on the
-    frame stack, compiled from the script's file) on a line outside a
-    guard, so `python -m` packages, `-c`, notebooks, interactive input and
-    test runners are never refused.
-
-    Args:
-        method: The start method the processes will use.
-
-    Raises:
-        errors.InputError: If the main script would re-run the training.
-    """
-    main = sys.modules.get("__main__")
-    path = getattr(main, "__file__", None)
-    if method not in ("spawn", "forkserver") or main is None or not path:
-        return
-    spec = getattr(main, "__spec__", None)
-    name = getattr(spec, "name", None) or ""
-    if name == "__main__" or name.endswith(".__main__"):
-        return
-    frame = inspect.currentframe()
-    namespace = vars(main)
-    while frame is not None and not (
-        frame.f_globals is namespace and frame.f_code.co_name == "<module>"
-    ):
-        frame = frame.f_back
-    if frame is None:
-        return
-    script = os.path.realpath(path)
-    if os.path.realpath(frame.f_code.co_filename) != script:
-        return
-    if guarded(script, frame.f_lineno):
-        return
-    raise errors.InputError(
-        f"{path} starts the training at module level (line "
-        f"{frame.f_lineno}); trial processes start with `{method}`, which "
-        "re-imports the script in each and would start the training again "
-        "there. Put the call in a function and run it under "
-        '`if __name__ == "__main__":`'
-    )
-
-
-def prepare() -> Any:
-    """The multiprocessing context every supervised process starts from.
-
-    `spawn` on Windows; elsewhere the forkserver, preloading
-    `PRELOAD_MODULES` so a process starts without importing them again.
-    An unguarded main script that would re-run in each process is refused
-    first (`guard`).
-
-    Returns:
-        The context.
-
-    Raises:
-        errors.InputError: If the main script would re-run the training.
-    """
-    if WINDOWS:
-        context = multiprocessing.get_context("spawn")
-    else:
-        context = multiprocessing.get_context("forkserver")
-        context.set_forkserver_preload(PRELOAD_MODULES)
-    guard(context.get_start_method())
-    return context
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True)
 class Supervisor:
     """Runs one call in a separate process under hard limits.
 
@@ -426,6 +269,34 @@ class Supervisor:
 
     ceiling: float | None = None
     memory: float | None = None
+
+    @staticmethod
+    def execute(
+        channel: connection.Connection,
+        function: Callable[[Any], Any],
+        argument: Any,
+    ) -> None:
+        """Runs `function(argument)` in the supervised process.
+
+        The outcome is sent over the channel as `(True, value)` on success
+        or `(False, failure)` if the function raised any exception, where
+        `failure` is `errors.Failure.encode()` with the child's traceback,
+        and the channel is then closed.
+
+        Args:
+            channel: Sending end of the pipe back to the supervisor.
+            function: Picklable module-level function to call.
+            argument: Picklable argument passed to the function.
+        """
+        try:
+            channel.send((True, function(argument)))
+        except BaseException as error:  # noqa: BLE001 -- reported to the supervisor
+            # handled: sent to the supervisor with its traceback (Failure)
+            # The golden trace of engines.TestLimits.test_supervisor names
+            # the line of the call above (304): keep it there.
+            channel.send((False, dict(errors.Failure.of(error).encode())))
+        finally:
+            channel.close()
 
     def run(self, function: Callable[[Any], Any], argument: Any) -> Any:
         """Calls `function(argument)` in a child process and returns its value.
@@ -442,18 +313,18 @@ class Supervisor:
 
         Raises:
             errors.InputError: If the main script would re-run the
-                training in the child (`guard`).
+                training in the child (`launcher.Launcher.guard`).
             TrialError: If the child exceeded a limit, died without
                 sending a result, or raised (the message is then
                 `ErrorType: message` of the child's exception).
         """
-        context = prepare()
+        context = launcher.Launcher.prepare().context
         receiver, sender = context.Pipe(duplex=False)
         process = context.Process(
-            target=execute, args=(sender, function, argument)
+            target=self.execute, args=(sender, function, argument)
         )
         started = time.monotonic()
-        with preforked():
+        with launcher.Launcher.preforked():
             process.start()
         sender.close()
         try:
@@ -476,7 +347,7 @@ class Supervisor:
         finally:
             if process.is_alive():
                 if process.pid is not None:
-                    self.reap(process.pid)
+                    Table.current().reap(process.pid)
                 process.kill()
             process.join()
             receiver.close()
@@ -488,29 +359,6 @@ class Supervisor:
                 )
             raise TrialError(str(value))
         return value
-
-    @staticmethod
-    def reap(root: int) -> None:
-        """Kills processes the trial started, so none outlive it.
-
-        Args:
-            root: Pid of the trial process; it is not itself signalled.
-        """
-        for pid in footprint(root):
-            if pid != root:
-                try:
-                    os.kill(pid, KILL_SIGNAL)
-                except ProcessLookupError:
-                    # handled: process already dead on kill
-                    continue
-                except PermissionError:
-                    # Windows reports a process that has just exited (or one
-                    # that is exiting) as access denied. A descendant we
-                    # cannot signal because it is already gone is not an
-                    # error; one that is alive and protected is left alone.
-                    # handled: process already exiting on kill; documented in
-                    # comment
-                    continue
 
     def violation(
         self, process: multiprocessing.process.BaseProcess, elapsed: float
@@ -531,13 +379,40 @@ class Supervisor:
                 "and was killed"
             )
         if self.memory is not None and process.pid is not None:
-            used = residency(process.pid) / BYTES_PER_GB
+            used = Table.current().residency(process.pid) / BYTES_PER_GB
             if used > self.memory:
                 return (
                     f"trial used {used:.2f} GB, above the "
                     f"{self.memory:.2f} GB memory limit, and was killed"
                 )
         return None
+
+
+class Ps(Table):
+    """The process table from `ps` (macOS and other Unix systems)."""
+
+    def rows(self) -> dict[int, tuple[int, int]]:
+        """Reads the table from `ps`.
+
+        Returns:
+            A mapping from pid to (parent pid, resident bytes). Lines of the
+            `ps` output that are not three integer fields are ignored.
+        """
+        completed = subprocess.run(  # nosec B603 B607
+            ["ps", "-A", "-o", "pid=,ppid=,rss="],  # noqa: S607 -- `ps` is found on PATH by design
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        table: dict[int, tuple[int, int]] = {}
+        for line in completed.stdout.splitlines():
+            fields = line.split()
+            if len(fields) == PS_FIELDS and all(f.isdigit() for f in fields):
+                table[int(fields[0])] = (
+                    int(fields[1]),
+                    int(fields[2]) * KILOBYTES,
+                )
+        return table
 
 
 @dataclasses.dataclass
@@ -649,7 +524,7 @@ class Governor:
             True if the larger of this process's and its finished children's
             peak resident memory exceeds `resources.memory`.
         """
-        return watermark() > self.spec.memory
+        return Table.watermark() > self.spec.memory
 
     @property
     def hard(self) -> bool:
@@ -687,7 +562,7 @@ class Governor:
 
         Before the first trial the reserve is refitted to the seconds
         preparation actually took (`budget.Reserve.settle`), so an overrun
-        shrinks its elastic parts, never below `budget.floor`, instead of
+        shrinks its elastic parts, never below `budget.Shape.floor`, instead of
         closing the trial window.
 
         Args:
@@ -724,7 +599,7 @@ class Governor:
             and enforcement.
         """
         elapsed = time.monotonic() - self.started
-        peak = watermark()
+        peak = Table.watermark()
         return {
             "time_budget": {
                 "limit_seconds": self.spec.budget,

@@ -98,6 +98,6 @@ def summarize(
         n=n,
         decision=decision,
         subset=set_id,
-        seeds=randomness.seed(cfg.seed, path, 1),
+        seeds=randomness.Stream(seed=cfg.seed, component=path, index=1).path(),
         tier=qualification.Tier.UNVERIFIED,
     )

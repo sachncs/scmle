@@ -8,6 +8,8 @@ from typing import Any
 from scmle.contracts import errors
 from scmle.runtime import scheduler
 
+logger = logging.getLogger(__name__)
+
 DEFAULT_RETRIES = 1
 
 
@@ -60,6 +62,7 @@ class Remote(scheduler.Executor):
             else:
                 settings["num_cpus"] = self.workers
             ray.init(**settings)
+            logger.info("ray runtime started (address %s)", address)
 
     def map(
         self,
@@ -90,5 +93,6 @@ class Remote(scheduler.Executor):
             except self.ray.exceptions.RayError as error:
                 if on_failure is None:
                     raise
+                logger.warning("ray task failed; recorded as a failure")
                 outputs.append(on_failure(item, error))
         return outputs

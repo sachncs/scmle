@@ -323,7 +323,9 @@ def toll(
         """
         return (m[..., 0] - w * m[..., 1]) - (m[..., 2] - w * m[..., 3])
 
-    rng = randomness.spawn(seed, "decision.constraints.price", 0)
+    rng = randomness.Stream(
+        seed=seed, component="decision.constraints.price", index=0
+    ).spawn()
     boot = price(
         netbenefit.redraw(
             stats_matrix, netbenefit.factorize(clusters), replicates, rng

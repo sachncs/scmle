@@ -452,7 +452,7 @@ def forgo() -> None:
     Without it (Windows) peak memory reads 0 and CPU time is the process
     time (ERR-22); the reduction is logged and warned once, not per request.
     """
-    logs.degrade(
+    logs.Degraded.warn(
         LOGGER,
         "the resource module is missing; peak memory reads 0 and CPU time "
         "is the process time",

@@ -226,7 +226,7 @@ class Generator(resampling.Resampler):
             if missing <= 0:
                 continue
             if len(members) < MIN_FIT_ROWS:
-                logs.degrade(
+                logs.Degraded.warn(
                     LOGGER,
                     "class %r has %d rows, fewer than %d; not oversampled",
                     label,
@@ -242,7 +242,7 @@ class Generator(resampling.Resampler):
                 if cast[column].dtype != features[column].dtype
             ]
             if kept:
-                logs.degrade(
+                logs.Degraded.warn(
                     LOGGER,
                     "synthetic columns %s of class %r kept their sampled "
                     "types; the original types did not fit",

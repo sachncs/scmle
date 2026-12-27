@@ -46,7 +46,7 @@ def test_cpu_limit_caps_the_worker_pool(binary_frame, tmp_path):
 def test_memory_limit_stops_new_trials_but_keeps_the_first(
     binary_frame, tmp_path, monkeypatch
 ):
-    monkeypatch.setattr(limits, "watermark", lambda: 50.0)
+    monkeypatch.setattr(limits.Table, "watermark", staticmethod(lambda: 50.0))
     result = run_with(binary_frame, tmp_path, budget=600, memory=1.0)
     assert result.trials[0].status == "ok"
     skipped = [t for t in result.trials[1:] if t.status == "skipped"]
@@ -145,9 +145,11 @@ def test_memory_of_subprocesses_a_trial_starts_counts_and_is_cleaned_up(
 
     child = int(marker.read_text())
     deadline = time.monotonic() + 5
-    while child in limits.pids() and time.monotonic() < deadline:
+    while (
+        child in limits.Table.current().rows() and time.monotonic() < deadline
+    ):
         time.sleep(0.1)
-    assert child not in limits.pids()
+    assert child not in limits.Table.current().rows()
 
 
 def test_process_tree_includes_descendants():
@@ -155,7 +157,7 @@ def test_process_tree_includes_descendants():
         [sys.executable, "-c", "import time; time.sleep(30)"]
     )
     try:
-        tree = limits.footprint(os.getpid())
+        tree = limits.Table.current().footprint(os.getpid())
         assert child.pid in tree and os.getpid() in tree
     finally:
         child.kill()

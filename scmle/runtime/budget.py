@@ -4,17 +4,17 @@ Before training, the post-training work (final refit, diagnostics,
 packaging) is estimated from measured cost models and held back as a
 `Reserve`, so trials run in a window that closes that many seconds before
 the run's end (`limits.Governor.until`). A run whose minimum (preparation,
-the first honest trial and the reserve's `floor`) cannot fit, even at the
+the first honest trial and the reserve's `Shape.floor`) cannot fit, even at the
 point estimate of preparation when one is given, is refused before any work
 (`Reserve.admit`).
 
 Elastic and fixed parts. The bootstrap above its `RESAMPLES_MIN` draws and
 the explanations stop at their deadline, so the seconds held for them are
 an allotment, not a cost: a run without them still completes, with the
-cut recorded. The `floor` is the rest (the refit, the least bootstrap, the
+cut recorded. The `Shape.floor` is the rest (the refit, the least bootstrap, the
 other diagnostics and packaging). When the budget is tight the elastic
 parts shrink first, in proportion, to what preparation and the first trial
-leave (`shrink`); the minimum run needs only the floor.
+leave (`Shape.shrink`); the minimum run needs only the floor.
 """
 
 from collections.abc import Callable
@@ -34,7 +34,7 @@ START_SECONDS = 1.0
 # tasks at a 60 s budget, OMP_NUM_THREADS=1, two runs at a time). n is the
 # row count, p the feature columns, C' the classes when more than two, else
 # 1. Each constant is the fitted coefficient of its model. Preparation has
-# its own estimate (`scmle.pipeline.profiler.estimate`), which the
+# its own estimate (`scmle.pipeline.pricing.Price.estimate`), which the
 # caller passes to `Reserve.provision`.
 # The first trial of the run on the cheapest model: 1.86 s on 52,035 rows,
 # 0.6-1.4 s on 702-2,949 rows; START_SECONDS plus 2e-5 s per row covers
@@ -139,7 +139,7 @@ BINARY_CLASSES = 2
 # A refusal after preparation (`scmle.pipeline.stages.training`) suggests a
 # budget from the seconds that preparation took; a retry prepares again, a
 # second draw of the same time. On the 35
-# measured tables of `scmle.pipeline.profiler.rest`
+# measured tables of `scmle.pipeline.pricing.Price.rest`
 # (`tests/unit/test_refusal.py` holds them), the log of measured to fitted
 # preparation has standard deviation s = 0.192; the log ratio of two
 # independent preparations of one table then has standard deviation
@@ -150,215 +150,209 @@ BINARY_CLASSES = 2
 # only the suggestion (`Reserve.smallest` given measured seconds), never
 # admission. A suggestion from the estimate gets none: the estimate is
 # already a 1 - REST_ALPHA prediction bound for a single new run
-# (`profiler.REST_MARGIN`), and the retry is that run.
+# (`pricing.REST_MARGIN`), and the retry is that run.
 RETRY_ALPHA = 0.05
 RETRY_MARGIN = 1.58
 
 
-def factor(classes: int) -> int:
-    """Returns C', the class factor of the cost models.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Shape:
+    """The shape a cost model reads: rows, feature columns and classes.
 
-    Args:
-        classes: Number of target classes (0 for regression).
-
-    Returns:
-        The class count when above two, else 1.
-    """
-    return classes if classes > BINARY_CLASSES else 1
-
-
-def cheapest(rows: int, columns: int = 0) -> float:
-    """Estimates the seconds of the run's first honest trial.
-
-    The baseline runs first, then the cheapest learner that is not one; the
-    planner puts that learner first when the boosted one would outlast the
-    trial window (`scmle.pipeline.rules.Budget`), so a wide table gets a
-    model in the window this cost bounds.
-
-    Args:
-        rows: Training rows.
-        columns: Feature columns.
-
-    Returns:
-        The process start and per-row cost of the baseline trial plus the
-        per-cell cost of the linear trial.
-    """
-    return START_SECONDS + CHEAPEST_RATE * rows + LINEAR_CELL * rows * columns
-
-
-def grow(rows: float, columns: int, classes: int) -> float:
-    """Estimates the seconds of one default boosted fit, an upper bound.
-
-    Args:
-        rows: The fit's training rows.
+    Attributes:
+        rows: Rows the work runs on (training, fit or test rows, as each
+            method says).
         columns: Feature columns.
         classes: Target classes (0 for regression).
-
-    Returns:
-        `BOOSTED_ROUNDS` rounds of `factor(classes)` trees at the largest
-        measured `BOOSTED_CELL` seconds per row and column.
     """
-    return BOOSTED_CELL * BOOSTED_ROUNDS * factor(classes) * rows * columns
 
+    rows: float
+    columns: int = 0
+    classes: int = 0
 
-def boosted(rows: int, columns: int, classes: int, members: int = 1) -> float:
-    """Estimates the seconds of a default boosted trial.
+    def factor(self) -> int:
+        """Returns C', the class factor of the cost models.
 
-    Args:
-        rows: Training rows.
-        columns: Feature columns.
-        classes: Target classes (0 for regression).
-        members: Fits per model: a committee's size
-            (`scmle.pipeline.rules.committee`), 1 for a single fit.
+        Returns:
+            The class count when above two, else 1.
+        """
+        return self.classes if self.classes > BINARY_CLASSES else 1
 
-    Returns:
-        `FOLDS` models on the rows outside one fold, each `members` fits
-        (`grow`).
-    """
-    fold = rows * (FOLDS - 1) / FOLDS
-    return FOLDS * members * grow(fold, columns, classes)
+    def cheapest(self) -> float:
+        """Estimates the seconds of the run's first honest trial.
 
+        The baseline runs first, then the cheapest learner that is not one;
+        the planner puts that learner first when the boosted one would
+        outlast the trial window (`scmle.pipeline.rules.Budget`), so a wide
+        table gets a model in the window this cost bounds. `rows` are the
+        training rows.
 
-def predict(tested: int, columns: int, classes: int) -> float:
-    """Estimates the seconds of the bootstrap's two cached predictions.
-
-    Args:
-        tested: Test rows.
-        columns: Feature columns.
-        classes: Target classes (0 for regression).
-
-    Returns:
-        `RESAMPLE_MARGIN` times the larger of the linear model's per-cell
-        and the default boosted model's per-round prediction cost.
-    """
-    linear = PREDICT_CELL * tested * columns
-    tree = PREDICT_ROUND + PREDICT_TREE * factor(classes)
-    boosted = tree * BOOSTED_ROUNDS * tested
-    return RESAMPLE_MARGIN * max(linear, boosted)
-
-
-def bootstrap(
-    tested: int, columns: int, classes: int, draws: float | None = None
-) -> float:
-    """Estimates the seconds of the metric-uncertainty bootstrap.
-
-    Args:
-        tested: Test rows.
-        columns: Feature columns.
-        classes: Target classes (0 for regression).
-        draws: Resamples, or None for the number the diagnostic plans.
-
-    Returns:
-        The two cached predictions (`predict`) plus `RESAMPLE_MARGIN`
-        times the fitted cost of the resamples, which does not depend on
-        the columns.
-    """
-    if draws is None:
-        draws = min(
-            RESAMPLES_MAX, max(RESAMPLES_MIN, RESAMPLE_WORK / max(tested, 1))
+        Returns:
+            The process start and per-row cost of the baseline trial plus
+            the per-cell cost of the linear trial.
+        """
+        return (
+            START_SECONDS
+            + CHEAPEST_RATE * self.rows
+            + LINEAR_CELL * self.rows * self.columns
         )
-    if classes:
-        resample = (
-            RESAMPLE_SECONDS
-            + RESAMPLE_ROW * tested
-            + RESAMPLE_CLASS * tested * max(classes - BINARY_CLASSES, 0)
+
+    def grow(self) -> float:
+        """Estimates the seconds of one default boosted fit, an upper bound.
+
+        `rows` are the fit's training rows.
+
+        Returns:
+            `BOOSTED_ROUNDS` rounds of `factor` trees at the largest
+            measured `BOOSTED_CELL` seconds per row and column.
+        """
+        return (
+            BOOSTED_CELL
+            * BOOSTED_ROUNDS
+            * self.factor()
+            * self.rows
+            * self.columns
         )
-    else:
-        resample = RESAMPLE_REGRESSION + RESAMPLE_REGRESSION_ROW * tested
-    return (
-        predict(tested, columns, classes) + RESAMPLE_MARGIN * draws * resample
-    )
 
+    def boosted(self, members: int = 1) -> float:
+        """Estimates the seconds of a default boosted trial.
 
-def reservation(
-    rows: int, columns: int, classes: int, budget: float
-) -> dict[str, float]:
-    """Estimates the post-training work held back from the trial window.
+        `rows` are the training rows.
 
-    Args:
-        rows: Training rows.
-        columns: Feature columns.
-        classes: Target classes (0 for regression).
-        budget: The time budget in seconds.
+        Args:
+            members: Fits per model: a committee's size
+                (`scmle.pipeline.rules.committee`), 1 for a single fit.
 
-    Returns:
-        Seconds for `refit` (final refit, threshold and measurement),
-        `diagnostics` (the bootstrap's share, the other diagnostics and an
-        explanation share) and `package` (learning curve and conformal fold
-        fits, plus `BUILD_COLUMN` and `SEAL_COLUMN` per column).
-    """
-    tested = round(TEST_SHARE * rows)
-    least = bootstrap(tested, columns, classes, RESAMPLES_MIN)
-    full = bootstrap(tested, columns, classes)
-    return {
-        "refit": REFIT_SHARE * budget,
-        "diagnostics": min(full, max(least, BOOTSTRAP_SHARE * budget))
-        + OTHER_DIAGNOSTIC_SECONDS
-        + EXPLAIN_SHARE * budget,
-        "package": PACKAGE_SHARE * budget
-        + (BUILD_COLUMN + SEAL_COLUMN) * columns,
-    }
+        Returns:
+            `FOLDS` models on the rows outside one fold, each `members` fits
+            (`grow`).
+        """
+        fold = dataclasses.replace(self, rows=self.rows * (FOLDS - 1) / FOLDS)
+        return FOLDS * members * fold.grow()
 
+    def predict(self) -> float:
+        """Estimates the seconds of the bootstrap's two cached predictions.
 
-def floor(
-    rows: int, columns: int, classes: int, budget: float
-) -> dict[str, float]:
-    """Estimates the post-training work that cannot stop at a deadline.
+        `rows` are the test rows.
 
-    Args:
-        rows: Training rows.
-        columns: Feature columns.
-        classes: Target classes (0 for regression).
-        budget: The time budget in seconds.
+        Returns:
+            `RESAMPLE_MARGIN` times the larger of the linear model's per-cell
+            and the default boosted model's per-round prediction cost.
+        """
+        linear = PREDICT_CELL * self.rows * self.columns
+        tree = PREDICT_ROUND + PREDICT_TREE * self.factor()
+        boosted = tree * BOOSTED_ROUNDS * self.rows
+        return RESAMPLE_MARGIN * max(linear, boosted)
 
-    Returns:
-        Seconds by part, as `reservation` names them: the refit share, the
-        `RESAMPLES_MIN` bootstrap and the other diagnostics, the package
-        share; the explanation share, the bootstrap's draws above its least
-        and packaging's work per column are left out.
-    """
-    tested = round(TEST_SHARE * rows)
-    return {
-        "refit": REFIT_SHARE * budget,
-        "diagnostics": bootstrap(tested, columns, classes, RESAMPLES_MIN)
-        + OTHER_DIAGNOSTIC_SECONDS,
-        "package": PACKAGE_SHARE * budget,
-    }
+    def bootstrap(self, draws: float | None = None) -> float:
+        """Estimates the seconds of the metric-uncertainty bootstrap.
 
+        `rows` are the test rows.
 
-def shrink(
-    full: dict[str, float], least: dict[str, float], room: float
-) -> dict[str, float]:
-    """Fits the reserve into the seconds left, cutting elastic parts first.
+        Args:
+            draws: Resamples, or None for the number the diagnostic plans.
 
-    Args:
-        full: The reserve by part (`reservation`).
-        least: Its floor by part (`floor`).
-        room: Seconds the budget leaves after preparation and the first
-            honest trial.
+        Returns:
+            The two cached predictions (`predict`) plus `RESAMPLE_MARGIN`
+            times the fitted cost of the resamples, which does not depend on
+            the columns.
+        """
+        tested = self.rows
+        if draws is None:
+            draws = min(
+                RESAMPLES_MAX,
+                max(RESAMPLES_MIN, RESAMPLE_WORK / max(tested, 1)),
+            )
+        if self.classes:
+            resample = (
+                RESAMPLE_SECONDS
+                + RESAMPLE_ROW * tested
+                + RESAMPLE_CLASS
+                * tested
+                * max(self.classes - BINARY_CLASSES, 0)
+            )
+        else:
+            resample = RESAMPLE_REGRESSION + RESAMPLE_REGRESSION_ROW * tested
+        return self.predict() + RESAMPLE_MARGIN * draws * resample
 
-    Returns:
-        Each part at its floor plus the same fraction of its elastic
-        seconds: all of them when the full reserve fits in `room`, none
-        when not even the floor does.
-    """
-    elastic = sum(full.values()) - sum(least.values())
-    spare = room - sum(least.values())
-    kept = 1.0 if elastic <= 0 else min(max(spare / elastic, 0.0), 1.0)
-    return {
-        part: least[part] + kept * max(full[part] - least[part], 0.0)
-        for part in full
-    }
+    def tested(self) -> "Shape":
+        """Returns the shape of the test rows held out of these rows.
 
+        Returns:
+            The same columns and classes on `TEST_SHARE` of the rows,
+            rounded.
+        """
+        return dataclasses.replace(self, rows=round(TEST_SHARE * self.rows))
 
-def refuse(rows: int, columns: int, classes: int, budget: float) -> float:
-    """The preparation estimate of a reserve not yet provisioned.
+    def reservation(self, budget: float) -> dict[str, float]:
+        """Estimates the post-training work held back from the trial window.
 
-    Raises:
-        InputError: Always; `Reserve.provision` sets the real estimate.
-    """
-    del rows, columns, classes, budget
-    raise errors.InputError("provision the reserve before using it")
+        `rows` are the training rows.
+
+        Args:
+            budget: The time budget in seconds.
+
+        Returns:
+            Seconds for `refit` (final refit, threshold and measurement),
+            `diagnostics` (the bootstrap's share, the other diagnostics and
+            an explanation share) and `package` (learning curve and conformal
+            fold fits, plus `BUILD_COLUMN` and `SEAL_COLUMN` per column).
+        """
+        tested = self.tested()
+        least = tested.bootstrap(RESAMPLES_MIN)
+        full = tested.bootstrap()
+        return {
+            "refit": REFIT_SHARE * budget,
+            "diagnostics": min(full, max(least, BOOTSTRAP_SHARE * budget))
+            + OTHER_DIAGNOSTIC_SECONDS
+            + EXPLAIN_SHARE * budget,
+            "package": PACKAGE_SHARE * budget
+            + (BUILD_COLUMN + SEAL_COLUMN) * self.columns,
+        }
+
+    def floor(self, budget: float) -> dict[str, float]:
+        """Estimates the post-training work that cannot stop at a deadline.
+
+        `rows` are the training rows.
+
+        Args:
+            budget: The time budget in seconds.
+
+        Returns:
+            Seconds by part, as `reservation` names them: the refit share,
+            the `RESAMPLES_MIN` bootstrap and the other diagnostics, the
+            package share; the explanation share, the bootstrap's draws above
+            its least and packaging's work per column are left out.
+        """
+        return {
+            "refit": REFIT_SHARE * budget,
+            "diagnostics": self.tested().bootstrap(RESAMPLES_MIN)
+            + OTHER_DIAGNOSTIC_SECONDS,
+            "package": PACKAGE_SHARE * budget,
+        }
+
+    def shrink(self, budget: float, room: float) -> dict[str, float]:
+        """Fits the reserve into the seconds left, cutting elastic parts first.
+
+        Args:
+            budget: The time budget in seconds.
+            room: Seconds the budget leaves after preparation and the first
+                honest trial.
+
+        Returns:
+            Each part at its `floor` plus the same fraction of its elastic
+            seconds (`reservation` less `floor`): all of them when the full
+            reserve fits in `room`, none when not even the floor does.
+        """
+        full = self.reservation(budget)
+        least = self.floor(budget)
+        elastic = sum(full.values()) - sum(least.values())
+        spare = room - sum(least.values())
+        kept = 1.0 if elastic <= 0 else min(max(spare / elastic, 0.0), 1.0)
+        return {
+            part: least[part] + kept * max(full[part] - least[part], 0.0)
+            for part in full
+        }
 
 
 @dataclasses.dataclass
@@ -369,18 +363,18 @@ class Reserve:
         budget: The time budget in seconds.
         parts: Seconds held back by part (`refit`, `diagnostics`,
             `package`), the elastic ones shrunk to what the estimated
-            preparation leaves (`shrink`); empty until `provision`.
+            preparation leaves (`Shape.shrink`); empty until `provision`.
         shape: Rows, feature columns and classes the reserve was estimated
             for, or None before `provision`.
         estimate: The preparation cost model, seconds from rows, columns,
-            classes and budget (`profiler.estimate`); it refuses until
-            `provision`.
+            classes and budget (`pricing.Price.estimate`); None until
+            `provision`, read through `prepared`.
     """
 
     budget: float
     parts: dict[str, float] = dataclasses.field(default_factory=dict)
     shape: tuple[int, int, int] | None = None
-    estimate: Callable[[int, int, int, float], float] = refuse
+    estimate: Callable[[int, int, int, float], float] | None = None
 
     @property
     def total(self) -> float:
@@ -400,13 +394,13 @@ class Reserve:
             rows: Training rows.
             columns: Feature columns.
             classes: Target classes (0 for regression).
-            estimate: The preparation cost model (`profiler.estimate`),
+            estimate: The preparation cost model (`pricing.Price.estimate`),
                 used by `minimum` and `smallest`.
 
         Returns:
-            The reserve by part (see `reservation`), its elastic parts
+            The reserve by part (see `Shape.reservation`), its elastic parts
             shrunk to what the estimated preparation and the first honest
-            trial leave of the budget (`shrink`).
+            trial leave of the budget (`Shape.shrink`).
         """
         self.shape = (rows, columns, classes)
         self.estimate = estimate
@@ -425,13 +419,9 @@ class Reserve:
         Raises:
             InputError: If `provision` has not run.
         """
-        rows, columns, classes = self.measured()
-        room = self.budget - prepared - cheapest(rows, columns)
-        self.parts = shrink(
-            reservation(rows, columns, classes, self.budget),
-            floor(rows, columns, classes, self.budget),
-            room,
-        )
+        shape = self.form()
+        room = self.budget - prepared - shape.cheapest()
+        self.parts = shape.shrink(self.budget, room)
         return dict(self.parts)
 
     def minimum(self, prepared: float | None = None) -> float:
@@ -448,11 +438,11 @@ class Reserve:
         Raises:
             InputError: If `provision` has not run.
         """
-        rows, columns, classes = self.measured()
+        shape = self.form()
         if prepared is None:
-            prepared = self.estimate(rows, columns, classes, self.budget)
-        least = floor(rows, columns, classes, self.budget)
-        return prepared + cheapest(rows, columns) + sum(least.values())
+            prepared = self.prepared(self.budget)
+        least = shape.floor(self.budget)
+        return prepared + shape.cheapest() + sum(least.values())
 
     def smallest(self, prepared: float | None = None) -> int:
         """Estimates the smallest budget the minimum run fits in.
@@ -479,29 +469,70 @@ class Reserve:
         Returns:
             The budget in whole seconds.
         """
-        rows, columns, classes = self.measured()
-        base = self.estimate(rows, columns, classes, self.budget)
-
-        def fits(budget: int) -> bool:
-            estimated = self.estimate(rows, columns, classes, budget)
-            if prepared is None:
-                done = estimated
-            else:
-                done = RETRY_MARGIN * (prepared + max(estimated - base, 0.0))
-            reserve = sum(floor(rows, columns, classes, budget).values())
-            return done + cheapest(rows, columns) + reserve <= budget
-
+        base = self.prepared(self.budget)
         high = 1
-        while not fits(high):
+        while not self.fits(high, prepared, base):
             high *= 2
         low = high // 2
         while high - low > 1:
             middle = (low + high) // 2
-            if fits(middle):
+            if self.fits(middle, prepared, base):
                 high = middle
             else:
                 low = middle
         return high
+
+    def fits(self, budget: int, prepared: float | None, base: float) -> bool:
+        """Whether the minimum run fits in a budget tried by `smallest`.
+
+        Args:
+            budget: The budget tried, in whole seconds.
+            prepared: Seconds preparation actually took, or None to use the
+                estimate at `budget`.
+            base: The estimate at this reserve's own budget.
+
+        Returns:
+            True if preparation, the first honest trial and the floor at
+            `budget` fit in it.
+        """
+        estimated = self.prepared(budget)
+        if prepared is None:
+            done = estimated
+        else:
+            done = RETRY_MARGIN * (prepared + max(estimated - base, 0.0))
+        shape = self.form()
+        reserve = sum(shape.floor(budget).values())
+        return done + shape.cheapest() + reserve <= budget
+
+    def prepared(self, budget: float) -> float:
+        """Estimates the seconds of preparation at a budget.
+
+        Args:
+            budget: The time budget in seconds.
+
+        Returns:
+            What the preparation cost model gives for the provisioned shape.
+
+        Raises:
+            InputError: If `provision` has not run.
+        """
+        rows, columns, classes = self.measured()
+        if self.estimate is None:
+            logger.debug("reserve used before provision")
+            raise errors.InputError("provision the reserve before using it")
+        return self.estimate(rows, columns, classes, budget)
+
+    def form(self) -> Shape:
+        """Returns the shape the reserve was estimated for, as a `Shape`.
+
+        Returns:
+            Training rows, feature columns and classes.
+
+        Raises:
+            InputError: If `provision` has not run.
+        """
+        rows, columns, classes = self.measured()
+        return Shape(rows=rows, columns=columns, classes=classes)
 
     def measured(self) -> tuple[int, int, int]:
         """Returns the shape the reserve was estimated for.
@@ -513,6 +544,7 @@ class Reserve:
             InputError: If `provision` has not run.
         """
         if self.shape is None:
+            logger.debug("reserve used before provision")
             raise errors.InputError("provision the reserve before using it")
         return self.shape
 
@@ -558,7 +590,7 @@ class Reserve:
                 return
             estimate = point
         smallest = self.smallest(prepared)
-        least = sum(floor(*self.measured(), self.budget).values())
+        least = sum(self.form().floor(self.budget).values())
         raise errors.BlockedError(
             f"the {self.budget} s time budget cannot fit the minimum run "
             f"(preparation, the first honest trial and {least:.1f} s "

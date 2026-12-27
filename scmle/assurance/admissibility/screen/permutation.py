@@ -68,7 +68,9 @@ def draw(
     batch = 0
     while done < total and any(h.active for h in live):
         count = min(BATCH, total - done)
-        rng = randomness.spawn(seed, "leakage.screen.batch", batch)
+        rng = randomness.Stream(
+            seed=seed, component="leakage.screen.batch", index=batch
+        ).spawn()
         index = permute(strata, count, rng)
         permuted = labels[index]
         permuted_bins = binned[index]

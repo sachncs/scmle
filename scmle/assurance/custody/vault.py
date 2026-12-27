@@ -81,7 +81,7 @@ def main() -> None:
     The parent passes the channel address as the first argument and the key
     on standard input, then sends one message with the token and the rows.
     """
-    channel = ipc.attach()
+    channel = ipc.Helper.attach()
     token, rows = channel.recv()
     serve(channel, token, rows)
 
@@ -110,7 +110,8 @@ class Vault(splitters.Lockbox):
         self.ids = tuple(ids)
         self.token = secrets.token_hex(16)
         self.opened = False
-        self.process, parent = ipc.launch("scmle.governance")
+        helper = ipc.Helper.launch("scmle.governance")
+        self.process, parent = helper.process, helper.channel
         self.channel = parent
         parent.send((self.token, (features, target)))
 

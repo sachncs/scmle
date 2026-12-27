@@ -619,7 +619,9 @@ def tested(
     """
     listed = {str(n) for n in names}
     return tuple(
-        dict.fromkeys(h.feature for h in members(pending) if h.feature in listed)
+        dict.fromkeys(
+            h.feature for h in members(pending) if h.feature in listed
+        )
     )
 
 
@@ -738,7 +740,7 @@ def floor(
     if h.bound is not None:
         return h.bound
     path = f"leakage.screen.{h.mechanism}.{h.feature}"
-    rng = randomness.spawn(cfg.seed, path, 0)
+    rng = randomness.Stream(seed=cfg.seed, component=path, index=0).spawn()
     if h.mechanism == SKILL and h.data is not None:
         return temper(problem, h.data, cfg, groups, rng)
     if h.mechanism == ECHO and h.data is not None:

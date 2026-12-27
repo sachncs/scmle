@@ -192,7 +192,9 @@ def plant(
         KeyError: For an unknown leak type.
     """
     method = DEFECTS[defect]
-    rng = randomness.spawn(seed, "plants", list(DEFECTS).index(defect))
+    rng = randomness.Stream(
+        seed=seed, component="plants", index=list(DEFECTS).index(defect)
+    ).spawn()
     kind = (Numbers if continuous else Classes)(target, rng)
     column: pandas.Series = getattr(kind, method)()
     return column
@@ -209,7 +211,9 @@ def copy(frame: pandas.DataFrame, seed: int) -> pandas.DataFrame:
         The rows and their copies, in a seeded random order, with a fresh
         index.
     """
-    rng = randomness.spawn(seed, "plants", len(DEFECTS))
+    rng = randomness.Stream(
+        seed=seed, component="plants", index=len(DEFECTS)
+    ).spawn()
     picked = rng.choice(len(frame), round(COPIES * len(frame)), replace=False)
     # Positions, not `pandas.concat`: concat compares the frames' `attrs`,
     # which fails when they hold a Series (an uplift task's treatment).

@@ -431,9 +431,9 @@ def measure(
         The observed skill, its out-of-fold predictions, and the skill of
         each of `cfg.permutations` permuted fits.
     """
-    seed = randomness.narrow(cfg.seed, path, 0)
+    seed = randomness.Stream(seed=cfg.seed, component=path, index=0).narrow()
     skill, pred = crossfit(x, y, task, cfg, groups, block_size, seed)
-    rng = randomness.spawn(cfg.seed, path, 1)
+    rng = randomness.Stream(seed=cfg.seed, component=path, index=1).spawn()
     null = list(
         map(
             operator.call,

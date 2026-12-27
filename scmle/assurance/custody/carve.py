@@ -470,7 +470,9 @@ def divide(
         times=times,
         duplicates=duplicates,
     )
-    rng = randomness.spawn(derive(charter_hash, data_hash, seed), COMPONENT)
+    rng = randomness.Stream(
+        seed=derive(charter_hash, data_hash, seed), component=COMPONENT
+    ).spawn()
     units = unitize(size, groups, duplicates)
     notes: list[str] = []
     if times is not None:

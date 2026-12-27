@@ -317,7 +317,9 @@ def examine(
             else qualification.Decision.PASS
         ),
         subset=qualification.Subset.CONFIRMATION,
-        seeds=randomness.seed(ledger.seed, f"confirm.{spec.statistic}", index),
+        seeds=randomness.Stream(
+            seed=ledger.seed, component=f"confirm.{spec.statistic}", index=index
+        ).path(),
         tier=(
             qualification.Tier.CONFIRMED
             if passed
