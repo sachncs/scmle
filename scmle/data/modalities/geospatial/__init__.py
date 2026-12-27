@@ -14,14 +14,14 @@ from scmle.data.modalities.geospatial.evidence import Partition
 from scmle.data.modalities.geospatial.evidence import Profile
 from scmle.data.modalities.geospatial.evidence import Provenance
 from scmle.data.modalities.geospatial.geometry import GEOMETRY_TYPES
-from scmle.data.modalities.geospatial.geometry import GeometryError
 from scmle.data.modalities.geospatial.geometry import MIN_COORDINATE_VALUES
 from scmle.data.modalities.geospatial.geometry import MIN_OBSERVATIONS
 from scmle.data.modalities.geospatial.geometry import Placemark
 from scmle.data.modalities.geospatial.geometry import Predicate
-from scmle.data.modalities.geospatial.geometry import SHA256_HEX_LENGTH
-from scmle.data.modalities.geospatial.geometry import TemporalError
 from scmle.data.modalities.geospatial.geometry import Transformer
+from scmle.data.modalities.geospatial.identity import GeometryError
+from scmle.data.modalities.geospatial.identity import SHA256_HEX_LENGTH
+from scmle.data.modalities.geospatial.identity import TemporalError
 from scmle.data.modalities.geospatial.linkage import Matcher
 from scmle.data.modalities.geospatial.linkage import Projection
 from scmle.data.modalities.geospatial.raster import AFFINE_TRANSFORM_LENGTH

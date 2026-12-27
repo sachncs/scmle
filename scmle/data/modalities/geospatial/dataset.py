@@ -10,10 +10,10 @@ from typing import Self
 from scmle.contracts import errors
 from scmle.data.modalities.geospatial.evidence import Join
 from scmle.data.modalities.geospatial.evidence import Provenance
-from scmle.data.modalities.geospatial.geometry import GeometryError
 from scmle.data.modalities.geospatial.geometry import Placemark
 from scmle.data.modalities.geospatial.geometry import Predicate
 from scmle.data.modalities.geospatial.geometry import Transformer
+from scmle.data.modalities.geospatial.identity import GeometryError
 from scmle.data.modalities.geospatial.linkage import Matcher
 from scmle.data.modalities.geospatial.linkage import Projection
 from scmle.data.modalities.geospatial.splits import Splits

@@ -11,27 +11,23 @@ from scipy import spatial
 from scmle.contracts import errors
 from scmle.data.modalities.geospatial.evidence import Autocorrelation
 from scmle.data.modalities.geospatial.evidence import Features
-from scmle.data.modalities.geospatial.geometry import GeometryError
 from scmle.data.modalities.geospatial.geometry import MIN_OBSERVATIONS
 from scmle.data.modalities.geospatial.geometry import Placemark
+from scmle.data.modalities.geospatial.identity import GeometryError
 
 logger = logging.getLogger(__name__)
 
 MAX_PERMUTATIONS = 10_000
 
 
-class Topology:
-    """Neighbour topology and numeric features of a vector dataset.
+class Moran:
+    """Global Moran's I and its permutation test, which `Topology` runs.
 
-    Attributes:
-        features: The features of the dataset.
-        crs: Declared CRS; may be empty.
+    A base without fields, so the dataset that extends `Topology` keeps
+    its slots.
     """
 
     __slots__ = ()
-
-    features: tuple[Placemark, ...]
-    crs: str
 
     @staticmethod
     def moran(values: numpy.ndarray, edges: Sequence[tuple[int, int]]) -> float:
@@ -109,6 +105,20 @@ class Topology:
                 exceedances += 1
             drawn += 1
         return (exceedances + 1) / (permutations + 1)
+
+
+class Topology(Moran):
+    """Neighbour topology and numeric features of a vector dataset.
+
+    Attributes:
+        features: The features of the dataset.
+        crs: Declared CRS; may be empty.
+    """
+
+    __slots__ = ()
+
+    features: tuple[Placemark, ...]
+    crs: str
 
     def connect(self, neighbor_count: int = 4) -> tuple[tuple[int, int], ...]:
         """Builds deterministic symmetric k-nearest-neighbor edges.

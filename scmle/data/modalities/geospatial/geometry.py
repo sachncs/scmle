@@ -13,12 +13,10 @@ from collections.abc import Iterator
 from collections.abc import Mapping
 import dataclasses
 from datetime import datetime
-from datetime import UTC
 import hashlib
 import json
 import logging
 import math
-import pathlib
 from types import MappingProxyType
 from typing import Any
 from typing import ClassVar
@@ -27,22 +25,13 @@ from typing import Self
 import numpy
 
 from scmle.contracts import errors
+from scmle.data.modalities.geospatial.identity import GeometryError
+from scmle.data.modalities.geospatial.identity import Stamp
 
 logger = logging.getLogger(__name__)
 
-SHA256_HEX_LENGTH = 64
 MIN_COORDINATE_VALUES = 2
 MIN_OBSERVATIONS = 3
-
-
-class GeometryError(errors.DataError):
-    """A vector or raster sample violates a geospatial invariant."""
-
-    category = "geospatial_validation"
-
-
-class TemporalError(GeometryError):
-    """Temporal geospatial evidence is incomplete or invalid."""
 
 
 class Geometry(abc.ABC):
@@ -536,7 +525,7 @@ GEOMETRY_TYPES = frozenset(Geometry.kinds)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Placemark:
+class Placemark(Stamp):
     """Validated GeoJSON feature with stable serialized identity.
 
     Attributes:
@@ -707,83 +696,6 @@ class Placemark:
             parts,
             self.kind,
         )
-
-    @staticmethod
-    def verify(name: str, value: str) -> None:
-        """Checks that a value is a lowercase SHA-256 hex digest.
-
-        Args:
-            name: Field name, for the message.
-            value: The text to check.
-
-        Raises:
-            ValueError: If the value is not 64 lowercase hexadecimal
-                characters.
-        """
-        if len(value) != SHA256_HEX_LENGTH or any(
-            character not in "0123456789abcdef" for character in value
-        ):
-            raise errors.InputError(f"{name} must be a SHA-256 hex digest")
-
-    @staticmethod
-    def identify(source: str | pathlib.Path) -> str:
-        """Returns a stable source identifier for a path or URI-like value.
-
-        Args:
-            source: A filesystem path or a URI-like string.
-
-        Returns:
-            ``"memory://"`` when the stripped value is empty, the stripped
-            value unchanged when it contains ``"://"``, and otherwise the
-            absolute ``file://`` URI of the user-expanded, resolved path.
-        """
-        value = str(source).strip()
-        if not value:
-            return "memory://"
-        if "://" in value:
-            return value
-        return pathlib.Path(value).expanduser().resolve(strict=False).as_uri()
-
-    @staticmethod
-    def timestamp(value: datetime | str) -> datetime:
-        """Parses and normalizes a timezone-aware observation time to UTC.
-
-        Args:
-            value: A timezone-aware datetime or an ISO 8601 string. A
-                trailing ``Z`` or ``z`` is read as UTC.
-
-        Returns:
-            The observation time converted to UTC.
-
-        Raises:
-            TemporalError: If the text is not a valid ISO 8601 timestamp, if
-                the value is neither a datetime nor text, or if the parsed
-                time has no timezone offset.
-        """
-        if isinstance(value, str):
-            normalized = value.strip()
-            if normalized.endswith(("Z", "z")):
-                normalized = normalized[:-1] + "+00:00"
-            try:
-                parsed = datetime.fromisoformat(normalized)
-            except ValueError as error:
-                raise TemporalError(
-                    f"invalid observation time: {value!r}",
-                    {"code": "invalid_observation_time"},
-                ) from error
-        elif isinstance(value, datetime):
-            parsed = value
-        else:
-            raise TemporalError(
-                "observation time must be datetime or text",
-                {"code": "invalid_observation_time"},
-            )
-        if parsed.tzinfo is None or parsed.utcoffset() is None:
-            raise TemporalError(
-                "observation time must be timezone-aware",
-                {"code": "timezone_required"},
-            )
-        return parsed.astimezone(UTC)
 
     @classmethod
     def parse(cls, document: Mapping[str, Any]) -> tuple[Self, ...]:

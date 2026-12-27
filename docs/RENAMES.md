@@ -5884,3 +5884,5 @@ when it moved to another module.
 - `scmle.assurance.charter.contracts.parts.texts(values, name)` -> `scmle.contracts.qualification.Field(name=name).texts(values)`
 - `scmle.assurance.charter.contracts.parts.positive(value, name)` -> `scmle.contracts.qualification.Field(name=name).positive(value)`
 - `scmle.cli.command.validators` -> `Command.validators`
+- `scmle.data.modalities.geospatial.geometry.GeometryError`, `TemporalError`, `SHA256_HEX_LENGTH` -> `scmle.data.modalities.geospatial.identity.GeometryError`, `TemporalError`, `SHA256_HEX_LENGTH` (`Placemark.verify`, `identify` and `timestamp` are inherited from `identity.Stamp`)
+- `scmle.data.modalities.geospatial.raster.Picture`, `Scan`, `STRIP`, `GRID`, `NOISE`, `RADIUS` -> `scmle.data.modalities.geospatial.picture.Picture`, `Scan`, `STRIP`, `GRID`, `NOISE`, `RADIUS`

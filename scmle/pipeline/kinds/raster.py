@@ -6,7 +6,7 @@ the target and any other columns, or a directory of label-named
 subdirectories. A manifest may declare each tile's `nodata` value, its
 `crs` and its bounds (`west`, `south`, `east`, `north`); a GeoTIFF's own
 are used where the manifest declares none. `Raster.read` describes every
-tile in bounded strips (`raster.Picture.describe`) into numeric feature
+tile in bounded strips (`picture.Picture.describe`) into numeric feature
 columns.
 
 Tiles that are copies or near-copies, or lie in one spatial block, form
@@ -24,7 +24,7 @@ import numpy
 import pandas
 
 from scmle.contracts import tasks
-from scmle.data.modalities.geospatial import raster
+from scmle.data.modalities.geospatial import picture
 from scmle.pipeline.kinds import media
 
 SIDES = ("west", "south", "east", "north")
@@ -62,7 +62,7 @@ def span(fraction: float) -> int:
     return max(1, math.ceil(2.0 * fraction * (1.0 - fraction) / CROSSING))
 
 
-def blocks(pictures: list[raster.Picture], fraction: float) -> list[object]:
+def blocks(pictures: list[picture.Picture], fraction: float) -> list[object]:
     """The spatial block of each tile with bounds.
 
     A block is a square of `span` tiles a side, the tile size being the
@@ -76,24 +76,24 @@ def blocks(pictures: list[raster.Picture], fraction: float) -> list[object]:
         `crs:column:row` per tile with bounds, None for one without.
     """
     widths: dict[str, list[float]] = {}
-    for picture in pictures:
-        if picture.bounds is not None:
-            widths.setdefault(picture.crs, []).append(
-                abs(picture.bounds[2] - picture.bounds[0])
+    for tile in pictures:
+        if tile.bounds is not None:
+            widths.setdefault(tile.crs, []).append(
+                abs(tile.bounds[2] - tile.bounds[0])
             )
     sizes = {
         crs: span(fraction) * float(numpy.median(values))
         for crs, values in widths.items()
     }
     made: list[object] = []
-    for picture in pictures:
-        size = sizes.get(picture.crs, 0.0)
-        if picture.bounds is None or size <= 0.0:
+    for tile in pictures:
+        size = sizes.get(tile.crs, 0.0)
+        if tile.bounds is None or size <= 0.0:
             made.append(None)
             continue
-        west, south, east, north = picture.bounds
+        west, south, east, north = tile.bounds
         made.append(
-            f"{picture.crs}:{math.floor((west + east) / 2.0 / size)}:"
+            f"{tile.crs}:{math.floor((west + east) / 2.0 / size)}:"
             f"{math.floor((south + north) / 2.0 / size)}"
         )
     return made
@@ -119,11 +119,11 @@ PAIR = 2e-8
 
 
 class Raster(media.Media):
-    """Labelled raster tiles, described by `raster.Picture.describe`."""
+    """Labelled raster tiles, described by `picture.Picture.describe`."""
 
     name = "raster"
     suffixes = frozenset({".npy", ".tif", ".tiff"})
-    radius = raster.RADIUS
+    radius = picture.RADIUS
     seconds = SECONDS
     pair = PAIR
     consumed = frozenset({*SIDES, NODATA, CRS})
@@ -144,7 +144,7 @@ class Raster(media.Media):
             "a served model predicts from described rows (`describe`)",
         )
 
-    def trace(self, path: pathlib.Path, row: pandas.Series) -> raster.Picture:
+    def trace(self, path: pathlib.Path, row: pandas.Series) -> picture.Picture:
         """Describes one tile in bounded strips.
 
         Args:
@@ -157,7 +157,7 @@ class Raster(media.Media):
         """
         sides = [declared(row, side) for side in SIDES]
         nodata = declared(row, NODATA)
-        return raster.Picture.describe(
+        return picture.Picture.describe(
             path,
             None if nodata is None else float(str(nodata)),
             None

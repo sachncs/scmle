@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 from scmle.contracts import data
 from scmle.data.modalities.curation import Curation
 from scmle.data.modalities.geospatial.evidence import Profile
-from scmle.data.modalities.geospatial.geometry import GeometryError
 from scmle.data.modalities.geospatial.geometry import MIN_OBSERVATIONS
+from scmle.data.modalities.geospatial.identity import GeometryError
 from scmle.data.modalities.geospatial.topology import Topology
 
 if TYPE_CHECKING:

@@ -157,11 +157,11 @@ def test_describing_a_large_tile_holds_a_bounded_working_set(tmp_path):
     rng = numpy.random.default_rng(1)
     path = tmp_path / "large.npy"
     numpy.save(path, rng.standard_normal((1_500, 1_500, 2)).astype("float32"))
-    bound = 16 * geospatial.raster.STRIP
+    bound = 16 * geospatial.picture.STRIP
 
     tracemalloc.start()
     try:
-        picture = geospatial.raster.Picture.describe(path)
+        picture = geospatial.picture.Picture.describe(path)
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()
@@ -177,7 +177,7 @@ def test_nan_and_declared_nodata_are_left_out(tmp_path):
     values[7, 7] = -9999.0
     numpy.save(tmp_path / "tile.npy", values)
 
-    picture = geospatial.raster.Picture.describe(
+    picture = geospatial.picture.Picture.describe(
         tmp_path / "tile.npy", nodata=-9999.0
     )
 
@@ -191,7 +191,7 @@ def test_nan_and_declared_nodata_are_left_out(tmp_path):
 def test_an_all_nodata_tile_is_a_geometry_error(tmp_path):
     numpy.save(tmp_path / "void.npy", numpy.full((4, 4), numpy.nan))
     with pytest.raises(geospatial.GeometryError) as caught:
-        geospatial.raster.Picture.describe(tmp_path / "void.npy")
+        geospatial.picture.Picture.describe(tmp_path / "void.npy")
     assert caught.value.details["code"] == "all_nodata"
 
 
@@ -201,7 +201,7 @@ def test_a_geotiff_without_rasterio_names_the_library(tmp_path):
     path = tmp_path / "tile.tif"
     path.write_bytes(b"II*\0" + bytes(64))
     with pytest.raises(geospatial.GeometryError, match="rasterio"):
-        geospatial.raster.Picture.describe(path)
+        geospatial.picture.Picture.describe(path)
 
 
 def test_the_block_side_follows_the_locked_share():
@@ -268,7 +268,7 @@ def test_copies_and_near_copies_share_a_cohort(tmp_path):
         "copy.npy": source.copy(),
         "scaled.npy": 3.0 * source + 10.0,
         "noisy.npy": source
-        + rng.normal(0.0, spread * geospatial.raster.RADIUS, source.shape),
+        + rng.normal(0.0, spread * geospatial.picture.RADIUS, source.shape),
     }
     entries = []
     for name, values in copies.items():
@@ -374,7 +374,7 @@ def test_a_geotiff_brings_its_own_bounds_crs_and_nodata(tmp_path):
     ) as opened:
         opened.write(numpy.moveaxis(values, -1, 0))
 
-    picture = geospatial.raster.Picture.describe(tmp_path / "tile.tif")
+    picture = geospatial.picture.Picture.describe(tmp_path / "tile.tif")
 
     assert picture.bounds == (500.0, 740.0, 660.0, 900.0)
     assert "32633" in picture.crs

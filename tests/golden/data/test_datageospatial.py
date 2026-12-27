@@ -11,6 +11,7 @@ from scmle.data.modalities.geospatial import blocks
 from scmle.data.modalities.geospatial import dataset
 from scmle.data.modalities.geospatial import geometry
 from scmle.data.modalities.geospatial import linkage
+from scmle.data.modalities.geospatial import picture
 from scmle.data.modalities.geospatial import raster
 from scmle.data.modalities.geospatial import tables
 from scmle.data.modalities.geospatial import topology
@@ -206,8 +207,8 @@ class TestSpatial:
             "opener": [type(raster.Raster.open(path)).__name__, golden.capture(raster.Raster.open, tmp_path / "bad.npy"),
                        golden.capture(raster.Raster.open, tmp_path / "x.tif")],
             "shape": raster.Raster.open(path).shape(),
-            "describe": raster.Picture.describe(path, nodata=-9999, bounds=(0.0, 0.0, 30.0, 20.0), crs="EPSG:3857"),
-            "describecube": raster.Picture.describe(cube),
+            "describe": picture.Picture.describe(path, nodata=-9999, bounds=(0.0, 0.0, 30.0, 20.0), crs="EPSG:3857"),
+            "describecube": picture.Picture.describe(cube),
             "tile": tile,
             "status": tile.status,
             "extent": [golden.capture(tile.extent, 0, 2, 0, 1), golden.capture(tile.extent, 0, 9, 0, 1)],
@@ -218,7 +219,7 @@ class TestSpatial:
             "badtile": golden.capture(raster.Tile, source="m", encoded=b"x", digest="0" * 64, width=0, height=1, bands=1,
                                       dtype="uint8", crs="X", transform=(1, 0, 0, 0, -1, 0)),
         }
-        scan = raster.Scan(raster.Raster.open(path).shape())
+        scan = picture.Scan(raster.Raster.open(path).shape())
         for strip in raster.Raster.open(path).strips(7):
             scan.add(strip)
         observed["thumbnail"] = scan.thumbnail()

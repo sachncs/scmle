@@ -27,8 +27,8 @@ import pandas
 
 from scmle.contracts import capabilities
 from scmle.contracts import errors
-from scmle.data.modalities.geospatial.geometry import GeometryError
 from scmle.data.modalities.geospatial.geometry import Placemark
+from scmle.data.modalities.geospatial.identity import GeometryError
 
 logger = logging.getLogger(__name__)
 

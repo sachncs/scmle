@@ -25,6 +25,7 @@ import scmle.contracts.data
 from scmle.data.modalities.geospatial import blocks
 from scmle.data.modalities.geospatial import dataset
 from scmle.data.modalities.geospatial import geometry
+from scmle.data.modalities.geospatial import identity
 from scmle.data.modalities.geospatial import tables
 from scmle.data.readers import tabular
 from scmle.data.splitting import splitters
@@ -149,7 +150,7 @@ def test_three_dimensional_positions_measure_only_x_and_y():
 
 def test_a_property_named_like_a_geometry_column_is_refused():
     point = {"type": "Point", "coordinates": [0, 0]}
-    with pytest.raises(geometry.GeometryError, match="geo_area"):
+    with pytest.raises(identity.GeometryError, match="geo_area"):
         tables.Layer(
             document=collection([feature(point, geo_area=3, y=1)])
         ).tabulate()
@@ -194,7 +195,7 @@ def test_malformed_files_raise_typed_errors(tmp_path):
         tables.Layer.load(tmp_path / "absent.geojson")
     wrong = tmp_path / "wrong.geojson"
     wrong.write_text(json.dumps({"type": "Point", "coordinates": [0, 0]}))
-    with pytest.raises(geometry.GeometryError):
+    with pytest.raises(identity.GeometryError):
         tables.Layer.load(wrong)
 
 

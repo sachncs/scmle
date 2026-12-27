@@ -15,6 +15,7 @@ import pytest
 from scmle.contracts import errors
 from scmle.data.modalities.geospatial import dataset
 from scmle.data.modalities.geospatial import geometry
+from scmle.data.modalities.geospatial import identity
 from scmle.data.modalities.geospatial import linkage
 from scmle.data.modalities.geospatial import raster
 from scmle.data.modalities.geospatial import splits
@@ -79,7 +80,7 @@ def test_observation_times_are_normalised_to_utc():
     ],
 )
 def test_bad_observation_times_are_rejected(value, code):
-    with pytest.raises(geometry.TemporalError) as raised:
+    with pytest.raises(identity.TemporalError) as raised:
         geometry.Placemark.timestamp(value)
     assert raised.value.details["code"] == code
 
@@ -101,7 +102,7 @@ def test_flatten_reads_nested_positions():
     ],
 )
 def test_flatten_rejects_bad_coordinates(value, code):
-    with pytest.raises(geometry.GeometryError) as raised:
+    with pytest.raises(identity.GeometryError) as raised:
         geometry.Geometry.flatten(value)
     assert raised.value.details["code"] == code
 
@@ -124,7 +125,7 @@ def test_unpack_handles_collections_and_rejects_bad_types():
             "invalid_geometry_collection",
         ),
     ):
-        with pytest.raises(geometry.GeometryError) as raised:
+        with pytest.raises(identity.GeometryError) as raised:
             geometry.Geometry.read(bad).leaves()
         assert raised.value.details["code"] == code
     assert len(geometry.GEOMETRY_TYPES) == 7
@@ -169,11 +170,11 @@ def test_substitute_replaces_one_axis_and_keeps_structure():
         geometry.Geometry.read(line).substitute(2, 0)
     with pytest.raises(errors.InputError, match="baseline"):
         geometry.Geometry.read(line).substitute(0, float("nan"))
-    with pytest.raises(geometry.GeometryError, match="non-empty"):
+    with pytest.raises(identity.GeometryError, match="non-empty"):
         geometry.Geometry.read({"type": "Point", "coordinates": []}).substitute(
             0, 0
         )
-    with pytest.raises(geometry.GeometryError, match="must contain"):
+    with pytest.raises(identity.GeometryError, match="must contain"):
         geometry.Geometry.read({"type": "GeometryCollection"}).substitute(0, 0)
 
 
@@ -241,13 +242,13 @@ def test_a_collection_of_mixed_dimensions_bounds_only_x_and_y():
 def test_a_placemark_rejects_bad_metadata():
     with pytest.raises(errors.InputError, match="feature_id"):
         mark(" ", 0, 0)
-    with pytest.raises(geometry.GeometryError, match="must be an object"):
+    with pytest.raises(identity.GeometryError, match="must be an object"):
         geometry.Placemark(identifier="a", geometry=[0, 0])
-    with pytest.raises(geometry.GeometryError, match="property names"):
+    with pytest.raises(identity.GeometryError, match="property names"):
         mark("a", 0, 0, properties={1: 2})
-    with pytest.raises(geometry.GeometryError, match="JSON-native"):
+    with pytest.raises(identity.GeometryError, match="JSON-native"):
         mark("a", 0, 0, properties={"k": object()})
-    with pytest.raises(geometry.GeometryError, match="JSON-native"):
+    with pytest.raises(identity.GeometryError, match="JSON-native"):
         mark("a", 0, 0, label=float("nan"))
 
 
@@ -287,7 +288,7 @@ def test_placemarks_read_a_feature_collection():
     ],
 )
 def test_placemarks_reject_malformed_documents(document, code):
-    with pytest.raises(geometry.GeometryError) as raised:
+    with pytest.raises(identity.GeometryError) as raised:
         geometry.Placemark.parse(document)
     assert raised.value.details["code"] == code
 
@@ -305,10 +306,10 @@ def test_probe_checks_the_predicate_result():
     ).probe(first, second)
     assert isinstance(falsy, numpy.bool_)
     assert not falsy
-    with pytest.raises(geometry.GeometryError) as raised:
+    with pytest.raises(identity.GeometryError) as raised:
         linkage.Matcher(predicate=lambda a, b: 1, name="p").probe(first, second)
     assert raised.value.details["result_type"] == "int"
-    with pytest.raises(geometry.GeometryError) as raised:
+    with pytest.raises(identity.GeometryError) as raised:
         linkage.Matcher(predicate=lambda a, b: 1 / 0, name="p").probe(
             first, second
         )
@@ -325,7 +326,7 @@ def test_pairs_enforces_the_match_limit():
         ("a", "c"),
         ("b", "c"),
     ]
-    with pytest.raises(geometry.GeometryError, match="match limit"):
+    with pytest.raises(identity.GeometryError, match="match limit"):
         linkage.Matcher(predicate=lambda a, b: True, name="p").pairs(
             left, right, 1
         )
@@ -364,7 +365,7 @@ def test_transform_guards_feature_metadata():
         (failing, "transformer_failure"),
         (lambda f, s, t: "x", "invalid_transformer_result"),
     ):
-        with pytest.raises(geometry.GeometryError) as raised:
+        with pytest.raises(identity.GeometryError) as raised:
             linkage.Projection(
                 transformer=bad, source="A", target="B", name="t"
             ).transform(features)
@@ -380,9 +381,9 @@ def test_a_dataset_hash_binds_crs_and_ignores_order():
         features=(second, first), crs="EPSG:4326"
     ).digest == (forward.digest)
     assert dataset.Dataset(features=(first, second)).digest != forward.digest
-    with pytest.raises(geometry.GeometryError, match="at least one"):
+    with pytest.raises(identity.GeometryError, match="at least one"):
         dataset.Dataset(features=())
-    with pytest.raises(geometry.GeometryError, match="duplicate"):
+    with pytest.raises(identity.GeometryError, match="duplicate"):
         dataset.Dataset(features=(first, first))
     with pytest.raises(errors.KindError, match="crs"):
         dataset.Dataset(features=(first,), crs=None)
@@ -412,7 +413,7 @@ def test_spatial_join_reports_matches_and_unmatched_counts():
     assert report.unmatched_right_count == 0
     assert report.matches[0].left == "0"
     left.join(right, lambda a, b: False, "p", limit=4)
-    with pytest.raises(geometry.GeometryError, match="comparison limit"):
+    with pytest.raises(identity.GeometryError, match="comparison limit"):
         left.join(right, lambda a, b: False, "p", limit=3)
 
 
@@ -428,9 +429,9 @@ def test_vet_rejects_bad_join_arguments():
         left.vet(left, lambda a, b: True, "p", 0, 1)
     with pytest.raises(errors.InputError, match="join limits"):
         left.vet(left, lambda a, b: True, "p", 1, 0)
-    with pytest.raises(geometry.GeometryError, match="declared CRS"):
+    with pytest.raises(identity.GeometryError, match="declared CRS"):
         left.vet(grid(crs=""), lambda a, b: True, "p", 1, 1)
-    with pytest.raises(geometry.GeometryError, match="matching CRS"):
+    with pytest.raises(identity.GeometryError, match="matching CRS"):
         left.vet(grid(crs="EPSG:4326"), lambda a, b: True, "p", 1, 1)
 
 
@@ -452,7 +453,7 @@ def test_reproject_binds_source_and_target():
         source.reproject("X", None, "t")
     with pytest.raises(errors.InputError, match="transformer_name"):
         source.reproject("X", lambda f, s, t: f, " ")
-    with pytest.raises(geometry.GeometryError, match="source CRS"):
+    with pytest.raises(identity.GeometryError, match="source CRS"):
         grid(crs="").reproject("X", lambda f, s, t: f, "t")
 
 
@@ -546,7 +547,7 @@ def test_connect_builds_symmetric_nearest_neighbour_edges():
         data.connect(3)
     with pytest.raises(errors.InputError, match="neighbor_count"):
         data.connect(0)
-    with pytest.raises(geometry.GeometryError, match="CRS"):
+    with pytest.raises(identity.GeometryError, match="CRS"):
         dataset.Dataset(features=data.features).connect(1)
 
 
@@ -554,10 +555,10 @@ def test_collect_checks_value_count_and_type():
     data = grid(labels=[1, 2, 3, 4])
     assert data.collect(None).tolist() == [1.0, 2.0, 3.0, 4.0]
     assert data.collect([4, 3, 2, 1]).tolist() == [4.0, 3.0, 2.0, 1.0]
-    with pytest.raises(geometry.GeometryError) as raised:
+    with pytest.raises(identity.GeometryError) as raised:
         data.collect([1])
     assert raised.value.details["value_count"] == 1
-    with pytest.raises(geometry.GeometryError, match="numeric"):
+    with pytest.raises(identity.GeometryError, match="numeric"):
         data.collect([1, 2, 3, True])
 
 
@@ -577,11 +578,11 @@ def test_spatial_autocorrelation_validates_and_is_seeded():
         data.autocorrelate(values, permutations=10_001)
     with pytest.raises(errors.InputError, match="neighbor_count"):
         data.autocorrelate(values, neighbor_count=0)
-    with pytest.raises(geometry.GeometryError) as raised:
+    with pytest.raises(identity.GeometryError) as raised:
         data.autocorrelate([1, 1, 1, 1])
     assert raised.value.details["code"] == "statistic_not_estimable"
     two = dataset.Dataset(features=(mark("a", 0, 0), mark("b", 1, 1)), crs="X")
-    with pytest.raises(geometry.GeometryError, match="three features"):
+    with pytest.raises(identity.GeometryError, match="three features"):
         two.autocorrelate([1, 2])
     assert topology.MAX_PERMUTATIONS == 10_000
 
@@ -603,7 +604,7 @@ def test_prepare_features_lists_bounds_and_centroids():
     assert prepared.values == ((0.0, 0.0, 2.0, 4.0, 2.0, 4.0, 1.0, 2.0, 4.0),)
     assert prepared.names[-1] == "coordinate_value_count"
     assert prepared.crs == "X"
-    with pytest.raises(geometry.GeometryError, match="CRS"):
+    with pytest.raises(identity.GeometryError, match="CRS"):
         dataset.Dataset(features=(line,)).prepare()
 
 
@@ -626,7 +627,7 @@ def test_envelop_and_straddle_count_blocks():
         data.envelop(0.0)
     with pytest.raises(errors.InputError, match="block_size"):
         data.envelop(float("inf"))
-    with pytest.raises(geometry.GeometryError, match="CRS"):
+    with pytest.raises(identity.GeometryError, match="CRS"):
         dataset.Dataset(features=(line,)).envelop(1.0)
 
 
@@ -657,7 +658,7 @@ def test_cutover_puts_the_cutoff_in_training():
     assert [f.identifier for f in chronology.train] == ["a"]
     assert [f.identifier for f in chronology.future] == ["b"]
     assert chronology.cutoff == datetime(2020, 1, 1, tzinfo=UTC)
-    with pytest.raises(geometry.TemporalError, match="every feature"):
+    with pytest.raises(identity.TemporalError, match="every feature"):
         dataset.Dataset(features=(early, mark("c", 0, 0))).cutover(
             "2020-01-01T00:00Z"
         )
@@ -715,7 +716,7 @@ def test_a_tile_rejects_invalid_metadata(kwargs, message):
 
 
 def test_an_empty_tile_payload_is_rejected():
-    with pytest.raises(geometry.GeometryError, match="empty"):
+    with pytest.raises(identity.GeometryError, match="empty"):
         payload_tile(encoded=b"", digest="0" * 64)
 
 
@@ -734,7 +735,7 @@ def test_a_homogeneous_projector_divides_and_detects_singularity():
     assert project.project(3, 4) == (3.0, 4.0)
     singular = raster.Projector.read((1, 0, 0, 0, 1, 0, 1, 0, 0))
     assert singular.project(1, 0) == (1.0, 0.0)
-    with pytest.raises(geometry.GeometryError, match="singular"):
+    with pytest.raises(identity.GeometryError, match="singular"):
         singular.project(0, 5)
     tile = payload_tile(transform=(1, 0, 0, 0, 1, 0, 0, 0, 1))
     assert tile.extent(0, 1, 0, 1) == (0.0, 0.0, 1.0, 1.0)
@@ -763,21 +764,21 @@ def test_decode_returns_read_only_float_pixels():
     ],
 )
 def test_decode_rejects_bad_pixels(pixels, code):
-    with pytest.raises(geometry.GeometryError) as raised:
+    with pytest.raises(identity.GeometryError) as raised:
         payload_tile().decode(lambda raw: pixels)
     assert raised.value.details["code"] == code
 
 
 def test_decode_enforces_its_arguments():
     tile = payload_tile()
-    with pytest.raises(geometry.GeometryError) as raised:
+    with pytest.raises(identity.GeometryError) as raised:
         tile.decode(lambda raw: numpy.zeros((3, 2)), max_pixels=5)
     assert raised.value.details["code"] == "pixel_limit"
     with pytest.raises(errors.KindError, match="callable"):
         tile.decode(None)
     with pytest.raises(errors.InputError, match="max_pixels"):
         tile.decode(lambda raw: numpy.zeros((3, 2)), max_pixels=0)
-    with pytest.raises(geometry.GeometryError, match="decoding failed"):
+    with pytest.raises(identity.GeometryError, match="decoding failed"):
         tile.decode(lambda raw: 1 / 0)
 
 

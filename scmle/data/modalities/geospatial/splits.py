@@ -9,9 +9,9 @@ from scmle.data.modalities.curation import Holdout
 from scmle.data.modalities.geospatial.evidence import Chronology
 from scmle.data.modalities.geospatial.evidence import Leakage
 from scmle.data.modalities.geospatial.evidence import Partition
-from scmle.data.modalities.geospatial.geometry import GeometryError
 from scmle.data.modalities.geospatial.geometry import Placemark
-from scmle.data.modalities.geospatial.geometry import TemporalError
+from scmle.data.modalities.geospatial.identity import GeometryError
+from scmle.data.modalities.geospatial.identity import TemporalError
 from scmle.data.modalities.geospatial.survey import Survey
 
 logger = logging.getLogger(__name__)

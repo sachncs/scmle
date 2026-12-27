@@ -19,7 +19,7 @@ from scmle.contracts import capabilities
 from scmle.contracts import errors
 from scmle.contracts import tasks
 from scmle.data.modalities.geospatial import blocks
-import scmle.data.modalities.geospatial.raster
+import scmle.data.modalities.geospatial.picture
 from scmle.data.splitting.splitters import spatial
 from scmle.data.splitting.splitters import temporal
 from scmle.pipeline import suite
@@ -306,7 +306,7 @@ def test_a_raster_tile_is_read_in_bounded_strips(tmp_path):
         finally:
             tracemalloc.stop()
     # Sixteen times the pixels hold no more memory, beyond one strip.
-    assert peaks[1] < peaks[0] + scmle.data.modalities.geospatial.raster.STRIP
+    assert peaks[1] < peaks[0] + scmle.data.modalities.geospatial.picture.STRIP
     assert peaks[1] < path.stat().st_size / 4
 
 

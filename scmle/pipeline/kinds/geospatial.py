@@ -21,7 +21,7 @@ import pandas
 from scmle.contracts import capabilities
 from scmle.contracts import tasks
 from scmle.data.modalities.geospatial import blocks
-from scmle.data.modalities.geospatial import geometry
+from scmle.data.modalities.geospatial import identity
 from scmle.data.modalities.geospatial import tables
 from scmle.data.readers import streaming
 from scmle.pipeline import pricing
@@ -180,7 +180,7 @@ class Geospatial(rows.Rows):
             )
         missing = {"geo_x", "geo_y"} - set(frame.columns)
         if missing:
-            raise geometry.GeometryError(
+            raise identity.GeometryError(
                 f"spatial blocks need the centre columns {sorted(missing)}",
                 {"code": "missing_centres", "columns": sorted(missing)},
             )
