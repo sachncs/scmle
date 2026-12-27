@@ -6,10 +6,10 @@ import numpy
 import pandas
 import pytest
 
-from scmle.evaluation.longitudinal import Config
-from scmle.evaluation.longitudinal import Estimand
-from scmle.evaluation.longitudinal import Estimation
-from scmle.evaluation.longitudinal import Estimator
+from scmle.evaluation.longitudinal.declaration import Config
+from scmle.evaluation.longitudinal.declaration import Estimand
+from scmle.evaluation.longitudinal.estimator import Estimator
+from scmle.evaluation.longitudinal.report import Estimation
 
 
 def make_estimand() -> Estimand:

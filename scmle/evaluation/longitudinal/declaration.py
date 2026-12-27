@@ -1,6 +1,8 @@
 """The declared estimand, the estimation policy and one period's estimate."""
 
+from collections.abc import Mapping
 import dataclasses
+import logging
 import math
 from typing import Any
 from typing import ClassVar
@@ -8,10 +10,9 @@ from typing import ClassVar
 from scmle.contracts import errors
 from scmle.contracts import records
 
+logger = logging.getLogger(__name__)
+
 PROPENSITY_CLIP_CEILING = 0.5
-
-
-SHA256_HEX_LENGTH = 64
 
 
 MATRIX_NDIM = 2
@@ -28,7 +29,7 @@ REQUIRED_ASSUMPTIONS = frozenset(
 )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimand:
     """Declaration of the period-specific longitudinal causal quantity.
 
@@ -47,8 +48,6 @@ class Estimand:
     """
 
     current: ClassVar[int] = 2
-
-    __module__ = "scmle.evaluation.longitudinal"
 
     name: str
     subject: str
@@ -104,7 +103,7 @@ class Estimand:
         return dataclasses.asdict(self)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Config:
     """Bounded numerical and missingness policy for longitudinal IPW.
 
@@ -142,8 +141,6 @@ class Config:
             }
         }
     )
-
-    __module__ = "scmle.evaluation.longitudinal"
 
     confidence: float = 0.95
     clip: float = 0.01
@@ -230,7 +227,7 @@ class Config:
         return self.spelling.write(dataclasses.asdict(self))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Period:
     """A period-specific Hájek IPW treatment-effect estimate.
 
@@ -268,8 +265,6 @@ class Period:
             },
         },
     )
-
-    __module__ = "scmle.evaluation.longitudinal"
 
     period: str
     estimate: float
@@ -350,3 +345,46 @@ class Period:
             The period fields keyed by field name.
         """
         return self.spelling.write(dataclasses.asdict(self))
+
+    @classmethod
+    def assemble(
+        cls, fitted: Mapping[str, Any], variance: float, critical: float
+    ) -> "Period":
+        """Builds a serializable period result once covariance is available.
+
+        Args:
+            fitted: The `Estimator.wave` record of the period.
+            variance: Variance of the period estimate; negative values are
+                treated as zero.
+            critical: Normal quantile that scales the standard error into
+                the interval half-width.
+
+        Returns:
+            The period estimate with its standard error, interval, and fit
+            diagnostics, marked as converged.
+        """
+        deviation = math.sqrt(max(float(variance), 0.0))
+        estimate = float(fitted["estimate"])
+        return cls(
+            period=str(fitted["period"]),
+            estimate=estimate,
+            standard_error=deviation,
+            interval=(
+                estimate - critical * deviation,
+                estimate + critical * deviation,
+            ),
+            rows=int(fitted["rows"]),
+            treated=int(fitted["treated_rows"]),
+            control=int(fitted["control_rows"]),
+            propensity_min=float(fitted["propensity_min"]),
+            propensity_max=float(fitted["propensity_max"]),
+            clipped=float(fitted["fraction_clipped"]),
+            effective_sample_size_treated=float(
+                fitted["effective_sample_size_treated"]
+            ),
+            effective_sample_size_control=float(
+                fitted["effective_sample_size_control"]
+            ),
+            converged=True,
+            iterations=int(fitted["iterations"]),
+        )

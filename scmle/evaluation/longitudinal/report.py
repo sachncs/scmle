@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 
 import numpy
@@ -13,8 +14,10 @@ from scmle.evaluation.longitudinal.declaration import Config
 from scmle.evaluation.longitudinal.declaration import Estimand
 from scmle.evaluation.longitudinal.declaration import Period
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimation(Envelope):
     """Complete serializable evidence for one longitudinal estimation run.
 
@@ -34,7 +37,6 @@ class Estimation(Envelope):
             `frame`.
     """
 
-    __module__ = "scmle.evaluation.longitudinal"
     label = "longitudinal"
 
     estimand: Estimand
@@ -161,16 +163,18 @@ class Estimation(Envelope):
         )
         policy = Config(**Config.spelling.read(dict(record["policy"])))
         return cls(
-            Estimand(**estimand_values),
-            policy,
-            periods,
-            tuple(
+            estimand=Estimand(**estimand_values),
+            policy=policy,
+            periods=periods,
+            covariance=tuple(
                 tuple(float(value) for value in row)
                 for row in record["covariance"]
             ),
-            Counts(**record["rows"]),
-            dict(record["diagnostics"]),
-            dict(record["limitations"]),
-            dict(record["reference"]),
-            {key: str(value) for key, value in record["digests"].items()},
+            rows=Counts(**record["rows"]),
+            diagnostics=dict(record["diagnostics"]),
+            limitations=dict(record["limitations"]),
+            reference=dict(record["reference"]),
+            digests={
+                key: str(value) for key, value in record["digests"].items()
+            },
         )

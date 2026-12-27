@@ -49,7 +49,6 @@ def period(**changes):
 
 def test_the_declaration_constants_are_fixed():
     assert declaration.PROPENSITY_CLIP_CEILING == 0.5
-    assert declaration.SHA256_HEX_LENGTH == 64
     assert declaration.MATRIX_NDIM == 2
     assert {
         "consistency",
@@ -231,7 +230,7 @@ def frame():
 
 
 def test_a_conformance_lists_the_declared_columns():
-    assert panel.conform(frame(), make_estimand()) == [
+    assert panel.Panel(frame=frame(), estimand=make_estimand()).conform() == [
         "subject_id",
         "time",
         "treatment",
@@ -242,9 +241,10 @@ def test_a_conformance_lists_the_declared_columns():
         errors.InputError,
         match=r"missing columns: \['outcome', 'baseline_score'\]",
     ):
-        panel.conform(
-            frame().drop(columns=["outcome", "baseline_score"]), make_estimand()
-        )
+        panel.Panel(
+            frame=frame().drop(columns=["outcome", "baseline_score"]),
+            estimand=make_estimand(),
+        ).conform()
 
 
 @pytest.mark.parametrize(
@@ -288,15 +288,15 @@ def test_a_conformance_lists_the_declared_columns():
 )
 def test_a_situation_rejects_bad_identities_and_times(edit, message):
     with pytest.raises(errors.InputError, match=message):
-        panel.situate(edit(frame()), make_estimand())
+        panel.Panel(frame=edit(frame()), estimand=make_estimand()).situate()
 
 
 def test_a_monotone_check_rejects_decreasing_or_repeated_times():
-    panel.monotone(pandas.Series([1, 2, 5]))
+    panel.Panel.monotone(pandas.Series([1, 2, 5]))
     with pytest.raises(errors.InputError, match="strictly increasing"):
-        panel.monotone(pandas.Series([2, 1]))
+        panel.Panel.monotone(pandas.Series([2, 1]))
     with pytest.raises(errors.InputError, match="strictly increasing"):
-        panel.monotone(pandas.Series([1, 1]))
+        panel.Panel.monotone(pandas.Series([1, 1]))
 
 
 def test_a_chronology_turns_a_comparison_error_into_invalid_ordering(
@@ -305,11 +305,11 @@ def test_a_chronology_turns_a_comparison_error_into_invalid_ordering(
     def fail(times):
         raise TypeError("cannot compare")
 
-    monkeypatch.setattr(panel, "monotone", fail)
+    monkeypatch.setattr(panel.Panel, "monotone", staticmethod(fail))
     with pytest.raises(
         errors.InputError, match="time values have invalid ordering"
     ):
-        panel.chronologize(make_frame(), make_estimand())
+        panel.Panel(frame=make_frame(), estimand=make_estimand()).chronologize()
 
 
 def test_a_chronology_reports_the_first_unordered_subject():
@@ -317,19 +317,23 @@ def test_a_chronology_reports_the_first_unordered_subject():
     with pytest.raises(
         errors.InputError, match=r"^time values must be strictly"
     ):
-        panel.chronologize(rows, make_estimand())
+        panel.Panel(frame=rows, estimand=make_estimand()).chronologize()
 
 
 def test_a_numericisation_converts_in_place_and_rejects_bad_values():
     prepared = pandas.DataFrame({"a": ["1", "2.5"]})
-    panel.numericize(prepared, ["a"])
+    panel.Panel(frame=prepared, estimand=make_estimand()).numericize(["a"])
     assert list(prepared["a"]) == [1.0, 2.5]
     with pytest.raises(errors.InputError, match="column 'a' must be numeric"):
-        panel.numericize(pandas.DataFrame({"a": ["x"]}), ["a"])
+        panel.Panel(
+            frame=pandas.DataFrame({"a": ["x"]}), estimand=make_estimand()
+        ).numericize(["a"])
     with pytest.raises(
         errors.InputError, match="column 'a' contains non-finite"
     ):
-        panel.numericize(pandas.DataFrame({"a": [numpy.inf]}), ["a"])
+        panel.Panel(
+            frame=pandas.DataFrame({"a": [numpy.inf]}), estimand=make_estimand()
+        ).numericize(["a"])
 
 
 def test_a_pretreatment_check_rejects_time_varying_covariates():
@@ -338,18 +342,20 @@ def test_a_pretreatment_check_rejects_time_varying_covariates():
     with pytest.raises(
         errors.InputError, match="covariate 'baseline_score' varies"
     ):
-        panel.pretreat(varying, make_estimand())
+        panel.Panel(frame=varying, estimand=make_estimand()).pretreat()
     bare = dataclasses.replace(make_estimand(), covariates=())
-    assert panel.pretreat(varying, bare) is None
+    assert panel.Panel(frame=varying, estimand=bare).pretreat() is None
 
 
 def test_a_preparation_keeps_only_declared_numeric_columns():
     raw = frame().assign(extra="x")
-    prepared, dropped = panel.prepare(
-        raw, make_estimand(), declaration.Config()
-    )
+    prepared, dropped = panel.Panel(
+        frame=raw, estimand=make_estimand()
+    ).prepare(declaration.Config())
     assert dropped == 0
-    assert list(prepared.columns) == panel.conform(raw, make_estimand())
+    assert list(prepared.columns) == (
+        panel.Panel(frame=raw, estimand=make_estimand()).conform()
+    )
     assert len(prepared) == 180
 
 
@@ -357,10 +363,12 @@ def test_a_preparation_drops_or_rejects_missing_values():
     raw = frame()
     raw.loc[[0, 1], "outcome"] = numpy.nan
     with pytest.raises(errors.InputError, match="missing treatment, outcome"):
-        panel.prepare(raw, make_estimand(), declaration.Config())
-    prepared, dropped = panel.prepare(
-        raw, make_estimand(), declaration.Config(missingness="complete_case")
-    )
+        panel.Panel(frame=raw, estimand=make_estimand()).prepare(
+            declaration.Config()
+        )
+    prepared, dropped = panel.Panel(
+        frame=raw, estimand=make_estimand()
+    ).prepare(declaration.Config(missingness="complete_case"))
     assert dropped == 2
     assert len(prepared) == 178
 
@@ -376,22 +384,26 @@ def test_a_preparation_rejects_non_frames_and_empty_frames(
     value, error, message
 ):
     with pytest.raises(error, match=message):
-        panel.prepare(value, make_estimand(), declaration.Config())
+        panel.Panel(frame=value, estimand=make_estimand()).prepare(
+            declaration.Config()
+        )
 
 
 def test_a_preparation_rejects_non_binary_treatment_and_thin_frames():
     raw = frame()
     raw.loc[0, "treatment"] = 2
     with pytest.raises(errors.InputError, match="treatment must be binary"):
-        panel.prepare(raw, make_estimand(), declaration.Config())
+        panel.Panel(frame=raw, estimand=make_estimand()).prepare(
+            declaration.Config()
+        )
     with pytest.raises(errors.InputError, match="insufficient rows"):
-        panel.prepare(frame().iloc[:7], make_estimand(), declaration.Config())
+        panel.Panel(frame=frame().iloc[:7], estimand=make_estimand()).prepare(
+            declaration.Config()
+        )
     all_missing = frame().assign(outcome=numpy.nan)
     with pytest.raises(errors.InputError, match="left no rows"):
-        panel.prepare(
-            all_missing,
-            make_estimand(),
-            declaration.Config(missingness="complete_case"),
+        panel.Panel(frame=all_missing, estimand=make_estimand()).prepare(
+            declaration.Config(missingness="complete_case")
         )
 
 
@@ -402,7 +414,9 @@ def test_a_regression_matches_an_unpenalised_logistic_fit():
     rng = numpy.random.default_rng(0)
     x = rng.normal(size=(300, 1))
     t = (rng.random(300) < special.expit(0.5 + x[:, 0])).astype(float)
-    probabilities, iterations = weighting.regress(x, t, declaration.Config())
+    probabilities, iterations = weighting.Weighting(
+        policy=declaration.Config()
+    ).regress(x, t)
     assert 1 < iterations <= 100
     design = numpy.column_stack([numpy.ones(300), x])
     gradient = design.T @ (probabilities - t)
@@ -411,17 +425,21 @@ def test_a_regression_matches_an_unpenalised_logistic_fit():
 
 def test_a_regression_rejects_a_vector_and_a_slow_fit():
     with pytest.raises(errors.InputError, match="two-dimensional matrix"):
-        weighting.regress(numpy.zeros(4), numpy.zeros(4), declaration.Config())
+        weighting.Weighting(policy=declaration.Config()).regress(
+            numpy.zeros(4), numpy.zeros(4)
+        )
     rng = numpy.random.default_rng(0)
     x = rng.normal(size=(50, 1))
     t = (x[:, 0] > 0).astype(float)
     with pytest.raises(errors.InputError, match="did not converge"):
-        weighting.regress(x, t, declaration.Config(iterations=2))
+        weighting.Weighting(policy=declaration.Config(iterations=2)).regress(
+            x, t
+        )
 
 
 def test_an_effective_sample_size_is_kish():
-    assert weighting.kish(numpy.array([1.0, 1.0, 2.0])) == 16 / 6
-    assert weighting.kish(numpy.zeros(3)) == 0.0
+    assert weighting.Weighting.kish(numpy.array([1.0, 1.0, 2.0])) == 16 / 6
+    assert weighting.Weighting.kish(numpy.zeros(3)) == 0.0
 
 
 def test_a_weighing_is_the_hajek_contrast():
@@ -429,7 +447,7 @@ def test_a_weighing_is_the_hajek_contrast():
     t = numpy.array([1.0, 1.0, 1.0, 0.0, 0.0, 0.0])
     y = numpy.array([3.0, 2.0, 4.0, 1.0, 0.0, 2.0])
     policy = declaration.Config(minimum_effective_sample_size=1.0)
-    out = weighting.weigh(p, p, t, y, policy, 0)
+    out = weighting.Weighting(policy=policy).weigh(p, p, t, y, 0)
     wt = t / p
     wc = (1 - t) / (1 - p)
     treated = (wt * y).sum() / wt.sum()
@@ -440,7 +458,7 @@ def test_a_weighing_is_the_hajek_contrast():
     assert out["common_support_lower"] == 0.3
     assert out["common_support_upper"] == 0.6
     assert out["effective_sample_size_treated"] == pytest.approx(
-        weighting.kish(wt)
+        weighting.Weighting.kish(wt)
     )
     expected = wt * (y - treated) / (wt.sum() / 6) - wc * (y - control) / (
         wc.sum() / 6
@@ -455,22 +473,21 @@ def test_a_weighing_rejects_no_overlap_and_low_effective_size():
     with pytest.raises(
         errors.InputError, match="period 3 has insufficient propensity overlap"
     ):
-        weighting.weigh(apart, apart, t, y, declaration.Config(), 3)
+        weighting.Weighting(policy=declaration.Config()).weigh(
+            apart, apart, t, y, 3
+        )
     touching = numpy.array([0.5, 0.9, 0.1, 0.5])
     with pytest.raises(errors.InputError, match="overlap"):
-        weighting.weigh(touching, touching, t, y, declaration.Config(), 3)
+        weighting.Weighting(policy=declaration.Config()).weigh(
+            touching, touching, t, y, 3
+        )
     mixed = numpy.array([0.3, 0.6, 0.4, 0.5])
     with pytest.raises(
         errors.InputError, match="insufficient effective sample size"
     ):
-        weighting.weigh(
-            mixed,
-            mixed,
-            t,
-            y,
-            declaration.Config(minimum_effective_sample_size=2.5),
-            "x",
-        )
+        weighting.Weighting(
+            policy=declaration.Config(minimum_effective_sample_size=2.5)
+        ).weigh(mixed, mixed, t, y, "x")
 
 
 def test_a_sandwich_aligns_influence_by_subject():
@@ -479,7 +496,7 @@ def test_a_sandwich_aligns_influence_by_subject():
         {"subjects": ["b", "c"], "influence": [4.0, 0.0], "rows": 2},
         {"subjects": ["z"], "influence": [1.0], "rows": 1},
     ]
-    cov = weighting.sandwich(fitted)
+    cov = weighting.Periods(fitted=fitted).sandwich()
     # period 0 centred: a 1, b -1; period 1 centred: b 1, c -1
     assert cov[0, 0] == pytest.approx(2.0 * 2 / 1)
     assert cov[1, 1] == pytest.approx(2.0 * 2 / 1)
@@ -510,13 +527,13 @@ def wave():
 
 
 def test_a_periodisation_builds_the_interval_from_the_variance():
-    found = weighting.periodise(wave(), 0.25, 2.0)
+    found = declaration.Period.assemble(wave(), 0.25, 2.0)
     assert found.period == "2"
     assert found.standard_error == 0.5
     assert found.interval == (0.5, 2.5)
     assert found.converged is True
     assert found.iterations == 4
-    assert weighting.periodise(wave(), -1.0, 2.0).standard_error == 0.0
+    assert declaration.Period.assemble(wave(), -1.0, 2.0).standard_error == 0.0
 
 
 def test_a_referee_recomputes_and_compares_each_period():
@@ -526,7 +543,7 @@ def test_a_referee_recomputes_and_compares_each_period():
     wc = numpy.where(t == 0, 1 / (1 - p), 0)
     direct = (wt * y).sum() / wt.sum() - (wc * y).sum() / wc.sum()
     item["estimate"] = direct
-    out = weighting.referee([item], 1e-9)
+    out = weighting.Periods(fitted=[item]).referee(1e-9)
     assert out["method"] == "independent_direct_hajek_recalculation"
     assert out["tolerance"] == 1e-9
     assert out["passed"] is True
@@ -536,31 +553,54 @@ def test_a_referee_recomputes_and_compares_each_period():
     assert record["propensity_range"] == [0.2, 0.8]
     assert record["independent_method"] == "direct_normalized_weighted_means"
     item["estimate"] = direct + 0.1
-    off = weighting.referee([item], 0.1 - 1e-9)
+    off = weighting.Periods(fitted=[item]).referee(0.1 - 1e-9)
     assert off["passed"] is False
     assert off["periods"][0]["absolute_difference"] == pytest.approx(0.1)
 
 
 def test_a_period_label_is_stable_text():
     assert (
-        weighting.periodize(pandas.Timestamp("2026-01-02"))
+        panel.Panel.label(pandas.Timestamp("2026-01-02"))
         == "2026-01-02T00:00:00"
     )
-    assert weighting.periodize(datetime.date(2026, 1, 2)) == "2026-01-02"
-    assert weighting.periodize(numpy.int64(3)) == "3"
-    assert weighting.periodize(numpy.float64(1.5)) == "1.5"
-    assert weighting.periodize("q1") == "q1"
+    assert panel.Panel.label(datetime.date(2026, 1, 2)) == "2026-01-02"
+    assert panel.Panel.label(numpy.int64(3)) == "3"
+    assert panel.Panel.label(numpy.float64(1.5)) == "1.5"
+    assert panel.Panel.label("q1") == "q1"
 
 
 def test_an_imprint_changes_with_values_columns_and_index():
     base = pandas.DataFrame({"a": [1, 2]})
-    digest = weighting.imprint(base)
+    digest = panel.Panel(frame=base, estimand=make_estimand()).imprint()
     assert len(digest) == 64
-    assert digest == weighting.imprint(base.copy())
-    assert digest != weighting.imprint(pandas.DataFrame({"a": [1, 3]}))
-    assert digest != weighting.imprint(pandas.DataFrame({"b": [1, 2]}))
-    assert digest != weighting.imprint(base.set_axis([5, 6]))
-    assert digest != weighting.imprint(base.astype(float))
+    assert (
+        digest
+        == panel.Panel(frame=base.copy(), estimand=make_estimand()).imprint()
+    )
+    assert (
+        digest
+        != panel.Panel(
+            frame=pandas.DataFrame({"a": [1, 3]}), estimand=make_estimand()
+        ).imprint()
+    )
+    assert (
+        digest
+        != panel.Panel(
+            frame=pandas.DataFrame({"b": [1, 2]}), estimand=make_estimand()
+        ).imprint()
+    )
+    assert (
+        digest
+        != panel.Panel(
+            frame=base.set_axis([5, 6]), estimand=make_estimand()
+        ).imprint()
+    )
+    assert (
+        digest
+        != panel.Panel(
+            frame=base.astype(float), estimand=make_estimand()
+        ).imprint()
+    )
     descriptor = json.dumps(
         {"columns": ["a"], "dtypes": ["int64"], "shape": [2, 1]},
         sort_keys=True,
@@ -577,7 +617,9 @@ def test_an_imprint_changes_with_values_columns_and_index():
 
 def test_an_imprint_of_unhashable_values_is_an_input_error():
     with pytest.raises(errors.InputError, match="must be hashable"):
-        weighting.imprint(pandas.DataFrame({"a": [[1], [2]]}))
+        panel.Panel(
+            frame=pandas.DataFrame({"a": [[1], [2]]}), estimand=make_estimand()
+        ).imprint()
 
 
 # estimator
@@ -607,12 +649,18 @@ def test_a_fit_reports_each_period_with_covariance_and_reference():
     assert result.diagnostics["subject_count"] == 60
     assert set(result.diagnostics["overlap"]) == {"0", "1", "2"}
     assert result.limitations["missingness"]["rows_dropped"] == 0
-    assert result.digests == {"frame": weighting.imprint(make_frame())}
+    assert result.digests == {
+        "frame": panel.Panel(
+            frame=make_frame(), estimand=make_estimand()
+        ).imprint()
+    }
 
 
 def test_a_wave_rejects_thin_periods_and_arms():
     fitter = estimator.Estimator(make_estimand())
-    rows = panel.prepare(make_frame(), make_estimand(), declaration.Config())[0]
+    rows = panel.Panel(frame=make_frame(), estimand=make_estimand()).prepare(
+        declaration.Config()
+    )[0]
     first = rows[rows.time == 0]
     with pytest.raises(
         errors.InputError, match="period 0 has insufficient rows: 7 < 8"
@@ -628,7 +676,9 @@ def test_a_wave_rejects_thin_periods_and_arms():
 
 def test_a_wave_records_clipping_and_the_subjects():
     fitter = estimator.Estimator(make_estimand(), declaration.Config(clip=0.3))
-    rows = panel.prepare(make_frame(), make_estimand(), declaration.Config())[0]
+    rows = panel.Panel(frame=make_frame(), estimand=make_estimand()).prepare(
+        declaration.Config()
+    )[0]
     first = rows[rows.time == 0]
     found = fitter.wave(first, numpy.int64(0))
     assert found["period"] == "0"
@@ -642,9 +692,9 @@ def test_a_wave_records_clipping_and_the_subjects():
 
 
 def test_the_summary_and_limitations_name_the_method():
-    limits = estimator.qualify(
-        declaration.Config(missingness="complete_case"), 4
-    )
+    limits = estimator.Estimator(
+        make_estimand(), declaration.Config(missingness="complete_case")
+    ).qualify(4)
     assert limits["missingness"] == {
         "policy": "complete_case",
         "rows_dropped": 4,
