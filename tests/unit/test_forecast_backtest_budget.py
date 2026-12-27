@@ -66,7 +66,6 @@ def test_the_check_runs_before_every_origin_with_the_seconds_so_far():
 
     def check(seconds):
         seen.append(tuple(seconds))
-        return None
 
     forecasting.backtest(line(), 2, [families.Seasonal()], count=3, check=check)
     assert [len(entry) for entry in seen] == [0, 1, 2]

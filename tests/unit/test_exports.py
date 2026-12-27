@@ -33,8 +33,7 @@ def listed() -> list[tuple[str, str]]:
     """Return every (module, name) pair the exports list names, in order."""
     pairs = []
     for module, names in STATEMENT.findall(section()):
-        for name in names.split(","):
-            pairs.append((module, name.strip()))
+        pairs.extend((module, name.strip()) for name in names.split(","))
     return pairs
 
 

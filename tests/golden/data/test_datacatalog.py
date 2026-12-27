@@ -64,7 +64,8 @@ class TestCanon:
             "moment": datetime.datetime(
                 2024, 1, 2, 3, 4, 5, tzinfo=datetime.UTC
             ),
-            "naive": datetime.datetime(2024, 1, 2, 3, 4, 5),
+            # The codec's naive case is the one under test.
+            "naive": datetime.datetime(2024, 1, 2, 3, 4, 5),  # noqa: DTZ001
             "numpy": numpy.int64(7),
             "float": numpy.float32(0.5),
             "bool": numpy.bool_(True),

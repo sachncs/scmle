@@ -51,9 +51,7 @@ class Golden:
         """Replaces a time within a day of now (a wall-clock stamp) with `<now>`."""
         text = match.group(0)
         try:
-            moment = datetime.datetime.fromisoformat(
-                text.replace("Z", "+00:00")
-            )
+            moment = datetime.datetime.fromisoformat(text)
         except ValueError:
             return text
         if moment.tzinfo is None:
@@ -151,14 +149,14 @@ class Golden:
                 for field in dataclasses.fields(value)
             }
             return {"class": type(value).__name__, "fields": content}
-        if (
-            isinstance(value, dict)
-            or hasattr(value, "keys")
-            and hasattr(value, "__getitem__")
+        if isinstance(value, dict) or (
+            hasattr(value, "keys") and hasattr(value, "__getitem__")
         ):
             return {
                 str(self.plain(key)): self.plain(value[key])
-                for key in value.keys()
+                # A duck-typed mapping need not iterate its keys (an object
+                # with only `__getitem__` iterates it over 0, 1, ...).
+                for key in value.keys()  # noqa: SIM118 - see above
             }
         if isinstance(value, (set, frozenset)):
             items = [self.plain(item) for item in value]

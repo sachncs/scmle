@@ -248,8 +248,8 @@ class TestWindows:
                     ),
                     text,
                 )
-                for text in WINDOWS
-                + [
+                for text in [
+                    *WINDOWS,
                     "a.b.c:count:1h",
                     "bad",
                     "a.:count:1h",
@@ -277,7 +277,9 @@ class TestStore:
                     policy,
                 )
                 arrivals = [
-                    golden.capture(lambda item: found.add(item).value, item)
+                    golden.capture(
+                        lambda item, found=found: found.add(item).value, item
+                    )
                     for item in parsed
                 ]
                 queries = pandas.read_csv(io.StringIO(QUERIES))
@@ -325,7 +327,7 @@ class TestSources:
     """`sources`: file, stream and tail readers."""
 
     def testsources(self, golden, tmp_path):
-        log, clean, queries = Log.files(tmp_path)
+        log, clean = Log.files(tmp_path)[:2]
         observed = {
             "decode": [
                 sources.Source.decode(line)
@@ -366,7 +368,7 @@ class TestCommand:
     """`__main__`: the event command line and its helpers."""
 
     def testhelpers(self, golden, tmp_path, capsys):
-        log, clean, queries = Log.files(tmp_path)
+        clean = Log.files(tmp_path)[1]
         parsed = [
             event.Event.parse(record, event.Columns()) for record in RECORDS
         ]
@@ -554,7 +556,7 @@ class TestCommand:
         golden.check("main", observed)
 
     def testactions(self, golden, tmp_path, capsys):
-        log, clean, queries = Log.files(tmp_path)
+        clean, queries = Log.files(tmp_path)[1:]
         namespace = argparse.Namespace(
             events=[clean],
             entity="entity",

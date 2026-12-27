@@ -72,14 +72,17 @@ def bindings(tree: ast.Module) -> dict[str, object]:
                     head = alias.name.split(".")[0]
                     importlib.import_module(alias.name)
                     found[head] = importlib.import_module(head)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            if node.module.startswith("scmle"):
-                module = importlib.import_module(node.module)
-                for alias in node.names:
-                    if not hasattr(module, alias.name):
-                        # `from package import submodule` loads it.
-                        importlib.import_module(f"{node.module}.{alias.name}")
-                    found[alias.name] = getattr(module, alias.name)
+        elif (
+            isinstance(node, ast.ImportFrom)
+            and node.module
+            and node.module.startswith("scmle")
+        ):
+            module = importlib.import_module(node.module)
+            for alias in node.names:
+                if not hasattr(module, alias.name):
+                    # `from package import submodule` loads it.
+                    importlib.import_module(f"{node.module}.{alias.name}")
+                found[alias.name] = getattr(module, alias.name)
     return found
 
 

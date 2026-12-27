@@ -55,4 +55,4 @@ def test_stored_runs_on_sealed_tables_are_reported():
 def test_the_queued_passes_can_reach_the_floor():
     variables = acceptance.load()
     least = variables[budget.VARIABLE].rule.minimum(variables["alpha"].value)
-    assert budget.PASSES >= math.ceil(least / len(budget.tables()))
+    assert math.ceil(least / len(budget.tables())) <= budget.PASSES

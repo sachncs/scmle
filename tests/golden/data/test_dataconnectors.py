@@ -66,7 +66,7 @@ class TestLocator:
                 uri: golden.capture(
                     lambda uri=uri: locator.Locator.canonicalize(uri).uri
                 )
-                for uri in uris + [""]
+                for uri in [*uris, ""]
             },
             "identify": {
                 uri: golden.capture(

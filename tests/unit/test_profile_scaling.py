@@ -152,9 +152,9 @@ def test_preparation_estimate_grows_at_most_its_shares_of_the_budget(shape):
     fixed = pricing.Price.rest(rows, width) + pricing.Price.dismiss(
         width, classes
     )
-    for budget in numpy.geomspace(1, 1e7, 60):
-        estimated = pricing.Price.estimate(rows, width, classes, float(budget))
-        assert estimated <= fixed + shares * budget + 1e-6
+    for allowed in numpy.geomspace(1, 1e7, 60):
+        estimated = pricing.Price.estimate(rows, width, classes, float(allowed))
+        assert estimated <= fixed + shares * allowed + 1e-6
 
 
 def test_christines_suggested_budget_stays_near_its_preparation():

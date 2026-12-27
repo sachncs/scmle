@@ -258,7 +258,7 @@ class TestGeometry:
             "tabulate": tables.Layer(document=document).tabulate(),
             "dtype": {
                 name: golden.capture(tables.Layer.dtype, name)
-                for name in tables.COLUMNS + ("nope",)
+                for name in (*tables.COLUMNS, "nope")
             }
             if hasattr(tables, "COLUMNS")
             else None,

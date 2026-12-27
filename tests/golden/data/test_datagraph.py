@@ -157,11 +157,15 @@ class TestElements:
             ],
             "identify": [Graphs.plain().identity, Graphs.timed().identity],
             "load": golden.capture(
-                lambda: (lambda g: [g.nodes, g.edges, g.directed])(
-                    dataset.Dataset.load(
-                        tmp_path / "edges.jsonl", time_column="when"
-                    )
-                )
+                lambda: [
+                    (
+                        graph := dataset.Dataset.load(
+                            tmp_path / "edges.jsonl", time_column="when"
+                        )
+                    ).nodes,
+                    graph.edges,
+                    graph.directed,
+                ]
             ),
         }
         golden.check("elements", observed)

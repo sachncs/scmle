@@ -323,7 +323,7 @@ class TestCuration:
             "f1",
             data.Severity.WARNING
             if hasattr(data.Severity, "WARNING")
-            else list(data.Severity)[0],
+            else next(iter(data.Severity)),
             {"column": "x"},
             {"count": 1},
             "fix it",

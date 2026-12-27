@@ -225,12 +225,12 @@ class TestDocuments:
             "badsplit": golden.capture(corpus.split, 0.7, 0.5),
             "empty": golden.capture(dataset.Dataset, samples=()),
             "flaw": review.Review.flaw(
-                "x", list(data.Severity)[0], {"a": 1}, {"b": 2}, "fix", True
+                "x", next(iter(data.Severity)), {"a": 1}, {"b": 2}, "fix", True
             ),
             "legibility": corpus.legibility(),
             "traceability": dataset.Dataset(
-                samples=samples
-                + (
+                samples=(
+                    *samples,
                     sample.Sample(identifier="t", content="x", uri="s3://b/t"),
                     sample.Sample(identifier="u", content="y", digest=DIGEST),
                 )

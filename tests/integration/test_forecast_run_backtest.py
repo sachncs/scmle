@@ -106,8 +106,10 @@ def opened(directory):
     """The custody entries under a folder that record the test set opened."""
     kinds = []
     for path in directory.rglob(f"{journal.FOLDER}/*.jsonl"):
-        for line in path.read_text(encoding="utf-8").splitlines():
-            kinds.append(json.loads(line)["kind"])
+        kinds.extend(
+            json.loads(line)["kind"]
+            for line in path.read_text(encoding="utf-8").splitlines()
+        )
     return [kind for kind in kinds if kind == "opened"]
 
 
@@ -123,7 +125,7 @@ def test_a_panel_too_short_for_the_origins_blocks_the_run(tmp_path):
 def test_a_family_that_cannot_learn_before_an_origin_blocks_the_run(tmp_path):
     # 14 origins need 58 of the 60 time points, so the oldest leaves the
     # boosted family 3 rows, below the 40 of two leaves.
-    with pytest.raises(errors.BlockedError, match="at origin .*lag_boosting"):
+    with pytest.raises(errors.BlockedError, match=r"at origin .*lag_boosting"):
         project(tmp_path, series(60), folds=14).run()
 
     assert opened(tmp_path) == []

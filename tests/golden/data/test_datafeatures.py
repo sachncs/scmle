@@ -248,7 +248,7 @@ class TestEmbedding:
 
         class Fixed:
             def request(self, name, arguments):
-                model, unique = arguments
+                unique = arguments[1]
                 return [
                     [float(len(text)), float(index)]
                     for index, text in enumerate(unique)

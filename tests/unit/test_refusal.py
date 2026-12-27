@@ -29,7 +29,7 @@ from scmle.runtime import budget
 
 # Uncapped preparation (`pricing.Price.rest`) of 35 real tables of C14: the 30
 # of custody's `development` split and the five wide ones of `validation`
-# (fabert, Bioresponse, isolet, gina, Internet-Advertisements), measured
+# (tables fabert, Bioresponse, isolet, gina, Internet-Advertisements), measured
 # 2026-12-02: wall seconds from `Project(...)` to the training stage less
 # the leakage screen, the difficulty baselines and the label-noise check
 # (each timed by wrapping it), at a 120 s budget, OMP_NUM_THREADS=1, four
@@ -208,7 +208,7 @@ def test_the_rest_bounds_four_of_the_five_wide_validation_tables():
 
 def test_kept_is_the_least_share_of_columns_inspection_kept():
     shares = [row[5] / row[2] for row in MEASURED]
-    assert pricing.KEPT <= min(shares)
+    assert min(shares) >= pricing.KEPT
     assert min(shares) - pricing.KEPT < 0.01
     assert 1 / (len(shares) + 1) <= pricing.REST_ALPHA
 

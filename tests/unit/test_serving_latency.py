@@ -225,8 +225,10 @@ def test_idle_connections_cannot_starve_a_health_probe(forest):
     host, port = adapter.address.removeprefix("http://").rsplit(":", 1)
     idle = []
     try:
-        for ignored in range(IDLE):
-            idle.append(socket.create_connection((host, int(port)), 10))
+        idle.extend(
+            socket.create_connection((host, int(port)), 10)
+            for ignored in range(IDLE)
+        )
         time.sleep(0.2)
         started = time.perf_counter()
         with urllib.request.urlopen(

@@ -112,7 +112,7 @@ class TestSnapshot:
             "trace": [
                 item.identifier == expected.identifier
                 for item, expected in zip(
-                    log.trace(clean.identifier), (clean, raw)
+                    log.trace(clean.identifier), (clean, raw), strict=True
                 )
             ],
             "traceunknown": golden.capture(log.trace, "snap-unknown"),
