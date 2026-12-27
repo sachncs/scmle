@@ -2,8 +2,11 @@
 
 from collections.abc import Callable
 from collections.abc import Mapping
+import dataclasses
+import logging
 import math
 from typing import Any
+from typing import ClassVar
 
 import numpy
 from scipy import linalg
@@ -12,524 +15,388 @@ from scipy import optimize
 from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation.config import Config
 from scmle.evaluation.parameter_estimation.declaration import INTERCEPT_LIMITS
-from scmle.evaluation.parameter_estimation.mixed import assemble
-from scmle.evaluation.parameter_estimation.mixed import columns
-from scmle.evaluation.parameter_estimation.mixed import gls
-from scmle.evaluation.parameter_estimation.mixed import intercept
-from scmle.evaluation.parameter_estimation.mixed import marginal
-from scmle.evaluation.parameter_estimation.mixed import profile
-from scmle.evaluation.parameter_estimation.mixed import settle
-from scmle.evaluation.parameter_estimation.mixed import slope
+from scmle.evaluation.parameter_estimation.mixed import Effects
+from scmle.evaluation.parameter_estimation.mixed import Mixed
+
+logger = logging.getLogger(__name__)
 
 
-def optimise(
-    design: numpy.ndarray,
-    values: numpy.ndarray,
-    clusters: numpy.ndarray,
-    labels: tuple[Any, ...],
-    random_slope_position: int,
-    initial_residual_variance: float,
-    initial_random_effect_covariance: numpy.ndarray,
-    cluster_sizes: list[int],
-    policy: Config,
-) -> tuple[
-    numpy.ndarray,
-    numpy.ndarray,
-    dict[str, Any],
-    float,
-    float,
-    numpy.ndarray,
-]:
-    """Fits the one-random-slope model with bounded profile REML.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Search:
+    """A bounded L-BFGS-B search over log variance components.
 
-    Args:
-        design: Design matrix including the intercept column.
-        values: Outcome vector.
-        clusters: Cluster label of every row.
-        labels: Distinct cluster labels.
-        random_slope_position: Feature index carrying the random slope.
-        initial_residual_variance: Moment estimate of the residual variance,
-            the starting point of the search.
-        initial_random_effect_covariance: Moment estimate of the 2x2
-            random-effect covariance, the starting point of the search.
-        cluster_sizes: Number of rows in each cluster.
+    Attributes:
         policy: Supplies the variance bounds, iteration limit and tolerance.
-
-    Returns:
-        The fixed-effect coefficients, their covariance, a diagnostics
-        dictionary, the residual variance, the random-intercept variance,
-        and the 2x2 random-effect covariance matrix at the REML optimum.
-
-    Raises:
-        ValueError: If the optimizer result is rejected (see
-            `vet`), the GLS system is not
-            identifiable, or the objective rejects a covariance block that
-            is not positive definite.
     """
-    lower_bound, upper_bound = policy.bounds
-    initial_parameters, log_bounds = begin(
-        initial_residual_variance,
-        initial_random_effect_covariance,
-        policy.bounds,
-    )
-    optimizer_result = search(
-        score,
-        initial_parameters,
-        (design, values, clusters, labels, random_slope_position),
-        log_bounds,
-        policy,
-    )
-    point = numpy.asarray(optimizer_result.x, dtype=float)
-    variance_components = numpy.exp(point[:3])
-    residual_variance = float(variance_components[0])
-    random_effect_covariance = decode(variance_components, float(point[3]))
-    return slope(
-        design,
-        values,
-        clusters,
-        (labels, random_slope_position, cluster_sizes),
-        (residual_variance, random_effect_covariance),
-        "bounded_reml_gls",
-        {
-            "reml_objective": float(optimizer_result.fun),
-            "optimizer": {
-                **record(optimizer_result, lower_bound, upper_bound),
-                "correlation_bounds": [-0.999999, 0.999999],
+
+    policy: Config
+
+    def begin(
+        self, effects: Effects
+    ) -> tuple[numpy.ndarray, tuple[tuple[float, float], ...]]:
+        """Places the random-slope REML search's start inside its bounds.
+
+        Args:
+            effects: Moment estimates of the residual variance and the 2x2
+                random-effect covariance.
+
+        Returns:
+            The starting point (the logs of the three variances and the
+            correlation parameter) and the bounds of each parameter.  A
+            variance at or below zero starts at the residual variance.
+        """
+        lower, upper = self.policy.bounds
+        residual = effects.variance
+        covariance = effects.covariance
+        intercept = max(float(covariance[0, 0]), 0.0)
+        slope = max(float(covariance[1, 1]), 0.0)
+        if intercept <= 0.0:
+            intercept = residual
+        if slope <= 0.0:
+            slope = residual
+        variances = numpy.clip(
+            numpy.asarray([residual, intercept, slope], dtype=float),
+            lower,
+            upper,
+        )
+        scale = math.sqrt(intercept * slope)
+        correlation = float(covariance[0, 1]) / scale if scale > 0.0 else 0.0
+        correlation = float(numpy.clip(correlation, -0.999, 0.999))
+        start = numpy.concatenate(
+            (numpy.log(variances), [numpy.arctanh(correlation)])
+        )
+        bounds = (
+            (math.log(lower), math.log(upper)),
+            (math.log(lower), math.log(upper)),
+            (math.log(lower), math.log(upper)),
+            (-8.0, 8.0),
+        )
+        return start, bounds
+
+    def run(
+        self,
+        objective: Callable[..., float],
+        start: numpy.ndarray,
+        arguments: tuple[Any, ...],
+        bounds: tuple[tuple[float, float], ...],
+    ) -> optimize.OptimizeResult:
+        """Minimizes a REML objective with bounded L-BFGS-B and checks it.
+
+        Args:
+            objective: Negative profile REML objective.
+            start: Starting point inside the bounds.
+            arguments: Further arguments of the objective.
+            bounds: Lower and upper bound of each parameter.
+
+        Returns:
+            The optimizer result.  A result that cannot support a release
+            artifact raises the ValueError of `vet`.
+        """
+        result = optimize.minimize(
+            objective,
+            start,
+            args=arguments,
+            method="L-BFGS-B",
+            bounds=bounds,
+            options={
+                "maxiter": self.policy.iterations,
+                "ftol": self.policy.tolerance,
+                "gtol": self.policy.tolerance,
             },
-        },
-    )
-
-
-def begin(
-    initial_residual_variance: float,
-    initial_random_effect_covariance: numpy.ndarray,
-    bounds: tuple[float, float],
-) -> tuple[numpy.ndarray, tuple[tuple[float, float], ...]]:
-    """Places the random-slope REML search's start inside its bounds.
-
-    Args:
-        initial_residual_variance: Moment estimate of the residual variance.
-        initial_random_effect_covariance: Moment estimate of the 2x2
-            random-effect covariance.
-        bounds: Lower and upper bound of the variance components.
-
-    Returns:
-        The starting point (the logs of the three variances and the
-        correlation parameter) and the bounds of each parameter.  A
-        variance at or below zero starts at the residual variance.
-    """
-    lower_bound, upper_bound = bounds
-    intercept_variance = max(float(initial_random_effect_covariance[0, 0]), 0.0)
-    slope_variance = max(float(initial_random_effect_covariance[1, 1]), 0.0)
-    if intercept_variance <= 0.0:
-        intercept_variance = initial_residual_variance
-    if slope_variance <= 0.0:
-        slope_variance = initial_residual_variance
-    initial_variances = numpy.clip(
-        numpy.asarray(
-            [
-                initial_residual_variance,
-                intercept_variance,
-                slope_variance,
-            ],
-            dtype=float,
-        ),
-        lower_bound,
-        upper_bound,
-    )
-    scale = math.sqrt(intercept_variance * slope_variance)
-    initial_correlation = (
-        float(initial_random_effect_covariance[0, 1]) / scale
-        if scale > 0.0
-        else 0.0
-    )
-    initial_correlation = float(numpy.clip(initial_correlation, -0.999, 0.999))
-    initial_parameters = numpy.concatenate(
-        (numpy.log(initial_variances), [numpy.arctanh(initial_correlation)])
-    )
-    log_bounds = (
-        (math.log(lower_bound), math.log(upper_bound)),
-        (math.log(lower_bound), math.log(upper_bound)),
-        (math.log(lower_bound), math.log(upper_bound)),
-        (-8.0, 8.0),
-    )
-    return initial_parameters, log_bounds
-
-
-def search(
-    objective: Callable[..., float],
-    start: numpy.ndarray,
-    arguments: tuple[Any, ...],
-    log_bounds: tuple[tuple[float, float], ...],
-    policy: Config,
-) -> optimize.OptimizeResult:
-    """Minimizes a REML objective with bounded L-BFGS-B and checks the result.
-
-    Args:
-        objective: Negative profile REML objective.
-        start: Starting point inside the bounds.
-        arguments: Further arguments of the objective.
-        log_bounds: Lower and upper bound of each parameter.
-        policy: Supplies the iteration limit and tolerance.
-
-    Returns:
-        The optimizer result.  A result that cannot support a release
-        artifact raises the ValueError of `vet`.
-    """
-    optimizer_result = optimize.minimize(
-        objective,
-        start,
-        args=arguments,
-        method="L-BFGS-B",
-        bounds=log_bounds,
-        options={
-            "maxiter": policy.iterations,
-            "ftol": policy.tolerance,
-            "gtol": policy.tolerance,
-        },
-    )
-    vet(optimizer_result, log_bounds, dimension=len(log_bounds))
-    return optimizer_result
-
-
-def record(
-    optimizer_result: optimize.OptimizeResult,
-    lower_bound: float,
-    upper_bound: float,
-) -> Mapping[str, Any]:
-    """Returns the auditable record of a REML optimizer run.
-
-    Args:
-        optimizer_result: Result returned by the optimizer.
-        lower_bound: Lower bound of the variance components.
-        upper_bound: Upper bound of the variance components.
-
-    Returns:
-        The method, success, status, message, function evaluations,
-        gradient norm and variance bounds.
-    """
-    jacobian = numpy.asarray(optimizer_result.jac, dtype=float)
-    return {
-        "method": "L-BFGS-B",
-        "success": bool(optimizer_result.success),
-        "status": int(optimizer_result.status),
-        "message": str(optimizer_result.message),
-        "function_evaluations": int(optimizer_result.nfev),
-        "gradient_norm": float(numpy.linalg.norm(jacobian)),
-        "variance_bounds": [lower_bound, upper_bound],
-    }
-
-
-def decode(
-    variance_components: numpy.ndarray,
-    correlation_parameter: float,
-) -> numpy.ndarray:
-    """Constructs a random-effect covariance from a REML parameter point.
-
-    Args:
-        variance_components: Array of the residual, random-intercept and
-            random-slope variances, in that order.
-        correlation_parameter: Unbounded parameter whose scaled hyperbolic
-            tangent gives the intercept-slope correlation (at most 0.999999
-            in absolute value).
-
-    Returns:
-        The 2x2 covariance matrix of the random intercept and slope.
-    """
-    correlation = 0.999999 * math.tanh(correlation_parameter)
-    intercept_variance, slope_variance = variance_components[1:]
-    covariance = correlation * math.sqrt(intercept_variance * slope_variance)
-    return numpy.asarray(
-        [
-            [intercept_variance, covariance],
-            [covariance, slope_variance],
-        ],
-        dtype=float,
-    )
-
-
-def score(
-    parameters: numpy.ndarray,
-    design: numpy.ndarray,
-    values: numpy.ndarray,
-    clusters: numpy.ndarray,
-    labels: tuple[Any, ...],
-    random_slope_position: int,
-) -> float:
-    """Returns the negative profile REML objective for one random slope.
-
-    Args:
-        parameters: Four values: the logs of the residual, random-intercept
-            and random-slope variances, then the correlation parameter.
-        design: Design matrix including the intercept column.
-        values: Outcome vector.
-        clusters: Cluster label of every row.
-        labels: Distinct cluster labels.
-        random_slope_position: Feature index carrying the random slope.
-
-    Returns:
-        The objective value to minimize, or infinity when the parameters
-        give a variance that is not positive and finite, the information
-        matrix or a cluster covariance has a non-positive determinant, or the
-        GLS system is singular.
-
-    Raises:
-        ValueError: If `parameters` does not have exactly four values, or if
-            the GLS system building rejects a covariance block (see
-            `precisions`).
-    """
-    point = numpy.asarray(parameters, dtype=float)
-    if point.shape != (4,):
-        raise errors.InputError(
-            "random-slope REML needs four bounded covariance parameters"
         )
-    variance_components = numpy.exp(point[:3])
-    if not numpy.isfinite(variance_components).all() or numpy.any(
-        variance_components <= 0.0
-    ):
-        return float("inf")
-    random_effect_covariance = decode(variance_components, float(point[3]))
-    residual_variance = float(variance_components[0])
-    information, right_hand_side = assemble(
-        design,
-        values,
-        clusters,
-        labels,
-        random_slope_position,
-        residual_variance,
-        random_effect_covariance,
-    )
-    settled = settle(information, right_hand_side)
-    if settled is None:
-        return float("inf")
-    logdet_information, coefficients = settled
-    residuals = values - design @ coefficients
-    quadratic = 0.0
-    logdet_covariance = 0.0
-    for label in labels:
-        group = clusters == label
-        covariance = marginal(
-            columns(design[group], random_slope_position),
-            residual_variance,
-            random_effect_covariance,
+        self.vet(result, bounds, dimension=len(bounds))
+        logger.debug(
+            "REML search converged after %d evaluations", int(result.nfev)
         )
-        sign_covariance, logdet = numpy.linalg.slogdet(covariance)
-        if sign_covariance <= 0.0:
-            return float("inf")
-        precision = linalg.solve(covariance, numpy.eye(covariance.shape[0]))
-        group_residuals = residuals[group]
-        quadratic += float(group_residuals @ precision @ group_residuals)
-        logdet_covariance += float(logdet)
-    return profile(
-        design, values, logdet_covariance, logdet_information, quadratic
-    )
+        return result
 
+    def record(self, result: optimize.OptimizeResult) -> Mapping[str, Any]:
+        """Returns the auditable record of a REML optimizer run.
 
-def fit(
-    design: numpy.ndarray,
-    values: numpy.ndarray,
-    clusters: numpy.ndarray,
-    labels: tuple[Any, ...],
-    initial_residual_variance: float,
-    initial_random_intercept_variance: float,
-    policy: Config,
-) -> tuple[
-    numpy.ndarray,
-    numpy.ndarray,
-    dict[str, Any],
-    float,
-    float,
-    numpy.ndarray,
-]:
-    """Fits a bounded random-intercept model with profile REML.
+        Args:
+            result: Result returned by the optimizer.
 
-    Args:
-        design: Design matrix including the intercept column.
-        values: Outcome vector.
-        clusters: Cluster label of every row.
-        labels: Distinct cluster labels.
-        initial_residual_variance: Moment estimate of the residual variance,
-            the starting point of the search.
-        initial_random_intercept_variance: Moment estimate of the
-            random-intercept variance, the starting point of the search.
-        policy: Supplies the variance bounds, iteration limit and tolerance.
+        Returns:
+            The method, success, status, message, function evaluations,
+            gradient norm and variance bounds.
+        """
+        lower, upper = self.policy.bounds
+        jacobian = numpy.asarray(result.jac, dtype=float)
+        return {
+            "method": "L-BFGS-B",
+            "success": bool(result.success),
+            "status": int(result.status),
+            "message": str(result.message),
+            "function_evaluations": int(result.nfev),
+            "gradient_norm": float(numpy.linalg.norm(jacobian)),
+            "variance_bounds": [lower, upper],
+        }
 
-    Returns:
-        The fixed-effect coefficients, their covariance, a diagnostics
-        dictionary including the optimizer record, the residual variance, the
-        random-intercept variance, and the 2x2 random-effect covariance
-        (random intercept only; other entries zero).
+    @staticmethod
+    def vet(
+        result: optimize.OptimizeResult,
+        bounds: tuple[tuple[float, float], ...],
+        dimension: int = 2,
+    ) -> None:
+        """Rejects an optimizer result that cannot support a release artifact.
 
-    Raises:
-        ValueError: If the optimizer result is rejected (see
-            `vet`) or the GLS system is not
-            identifiable.
-    """
-    lower_bound, upper_bound = policy.bounds
-    initial_variances = numpy.clip(
-        numpy.asarray(
-            [initial_residual_variance, initial_random_intercept_variance],
-            dtype=float,
-        ),
-        lower_bound,
-        upper_bound,
-    )
-    log_bounds = ((math.log(lower_bound), math.log(upper_bound)),) * 2
-    optimizer_result = search(
-        deviance,
-        numpy.log(initial_variances),
-        (design, values, clusters, labels),
-        log_bounds,
-        policy,
-    )
-    variance_components = numpy.exp(
-        numpy.asarray(optimizer_result.x, dtype=float)
-    )
-    return intercept(
-        design,
-        values,
-        clusters,
-        labels,
-        (float(variance_components[0]), float(variance_components[1])),
-        (
-            int(optimizer_result.nit),
-            "bounded_reml_gls",
-            "profile_reml_with_l_bfgs_b",
-        ),
-        {
-            "variance_component_uncertainty": "not_propagated",
-            "limitations": list(INTERCEPT_LIMITS),
-            "reml_objective": float(optimizer_result.fun),
-            "optimizer": record(optimizer_result, lower_bound, upper_bound),
-        },
-    )
+        Args:
+            result: Result returned by the optimizer.
+            bounds: Lower and upper bound of each optimized parameter.
+            dimension: Expected number of optimized parameters.
 
-
-def deviance(
-    log_variances: numpy.ndarray,
-    design: numpy.ndarray,
-    values: numpy.ndarray,
-    clusters: numpy.ndarray,
-    labels: tuple[Any, ...],
-) -> float:
-    """Returns the negative profile REML objective in log-variance space.
-
-    Args:
-        log_variances: The logs of the residual and random-intercept
-            variances.
-        design: Design matrix including the intercept column.
-        values: Outcome vector.
-        clusters: Cluster label of every row.
-        labels: Distinct cluster labels.
-
-    Returns:
-        The objective value to minimize, or infinity when a variance is not
-        positive and finite, the information matrix has a non-positive
-        determinant, or the GLS system is singular.
-
-    Raises:
-        ValueError: If `log_variances` does not have exactly two values.
-    """
-    if numpy.asarray(log_variances).shape != (2,):
-        raise errors.InputError(
-            "REML needs residual and random-intercept variances"
-        )
-    variances = numpy.exp(numpy.asarray(log_variances, dtype=float))
-    if not numpy.isfinite(variances).all() or numpy.any(variances <= 0.0):
-        return float("inf")
-    residual_variance, random_intercept_variance = variances
-    information, right_hand_side = gls(
-        design,
-        values,
-        clusters,
-        labels,
-        float(residual_variance),
-        float(random_intercept_variance),
-    )
-    settled = settle(information, right_hand_side)
-    if settled is None:
-        return float("inf")
-    logdet_information, coefficients = settled
-    residuals = values - design @ coefficients
-    quadratic = 0.0
-    logdet_covariance = 0.0
-    for label in labels:
-        group = clusters == label
-        count = int(numpy.sum(group))
-        group_residuals = residuals[group]
-        group_sum = float(numpy.sum(group_residuals))
-        quadratic += float(
-            numpy.sum(group_residuals**2) / residual_variance
-            - random_intercept_variance
-            * group_sum**2
-            / (
-                residual_variance
-                * (residual_variance + count * random_intercept_variance)
-            )
-        )
-        logdet_covariance += (count - 1) * math.log(
-            residual_variance
-        ) + math.log(residual_variance + count * random_intercept_variance)
-    return profile(
-        design, values, logdet_covariance, logdet_information, quadratic
-    )
-
-
-def vet(
-    optimizer_result: optimize.OptimizeResult,
-    log_bounds: tuple[tuple[float, float], ...],
-    dimension: int = 2,
-) -> None:
-    """Rejects an optimizer result that cannot support a release artifact.
-
-    Args:
-        optimizer_result: Result returned by the optimizer.
-        log_bounds: Lower and upper bound of each optimized parameter.
-        dimension: Expected number of optimized parameters.
-
-    Raises:
-        ValueError: If the optimizer did not report success; the status,
-            iteration count or evaluation count is invalid; the solution is
-            not finite, has the wrong length or lies outside the bounds; the
-            objective is not finite; or the gradient is not finite or has
-            the wrong length.
-    """
-    if not bool(getattr(optimizer_result, "success", False)):
-        raise errors.InputError(
-            "REML optimizer did not converge: "
-            f"{getattr(optimizer_result, 'message', 'unknown failure')}"
-        )
-    status = getattr(optimizer_result, "status", None)
-    if isinstance(status, bool) or not isinstance(status, (int, numpy.integer)):
-        raise errors.InputError("REML optimizer returned an invalid status")
-    iterations = getattr(optimizer_result, "nit", None)
-    evaluations = getattr(optimizer_result, "nfev", None)
-    if (
-        isinstance(iterations, bool)
-        or not isinstance(iterations, (int, numpy.integer))
-        or iterations < 0
-        or isinstance(evaluations, bool)
-        or not isinstance(evaluations, (int, numpy.integer))
-        or evaluations < 0
-    ):
-        raise errors.InputError(
-            "REML optimizer returned invalid iteration diagnostics"
-        )
-    point = numpy.asarray(getattr(optimizer_result, "x", ()), dtype=float)
-    if point.shape != (dimension,) or not numpy.isfinite(point).all():
-        raise errors.InputError(
-            "REML optimizer returned invalid variance components"
-        )
-    for value, bounds in zip(point, log_bounds, strict=True):
-        if value < bounds[0] or value > bounds[1]:
+        Raises:
+            ValueError: If the optimizer did not report success; the status,
+                iteration count or evaluation count is invalid; the solution
+                is not finite, has the wrong length or lies outside the
+                bounds; the objective is not finite; or the gradient is not
+                finite or has the wrong length.
+        """
+        if not bool(getattr(result, "success", False)):
             raise errors.InputError(
-                "REML optimizer returned out-of-bounds components"
+                "REML optimizer did not converge: "
+                f"{getattr(result, 'message', 'unknown failure')}"
             )
-    objective = float(getattr(optimizer_result, "fun", float("nan")))
-    if not math.isfinite(objective):
-        raise errors.InputError("REML optimizer returned an invalid objective")
-    gradient = numpy.asarray(getattr(optimizer_result, "jac", ()), dtype=float)
-    if gradient.shape != (dimension,) or not numpy.isfinite(gradient).all():
-        raise errors.InputError(
-            "REML optimizer returned invalid gradient diagnostics"
+        status = getattr(result, "status", None)
+        if isinstance(status, bool) or not isinstance(
+            status, (int, numpy.integer)
+        ):
+            raise errors.InputError("REML optimizer returned an invalid status")
+        iterations = getattr(result, "nit", None)
+        evaluations = getattr(result, "nfev", None)
+        if (
+            isinstance(iterations, bool)
+            or not isinstance(iterations, (int, numpy.integer))
+            or iterations < 0
+            or isinstance(evaluations, bool)
+            or not isinstance(evaluations, (int, numpy.integer))
+            or evaluations < 0
+        ):
+            raise errors.InputError(
+                "REML optimizer returned invalid iteration diagnostics"
+            )
+        point = numpy.asarray(getattr(result, "x", ()), dtype=float)
+        if point.shape != (dimension,) or not numpy.isfinite(point).all():
+            raise errors.InputError(
+                "REML optimizer returned invalid variance components"
+            )
+        for value, limits in zip(point, bounds, strict=True):
+            if value < limits[0] or value > limits[1]:
+                raise errors.InputError(
+                    "REML optimizer returned out-of-bounds components"
+                )
+        objective = float(getattr(result, "fun", float("nan")))
+        if not math.isfinite(objective):
+            raise errors.InputError(
+                "REML optimizer returned an invalid objective"
+            )
+        gradient = numpy.asarray(getattr(result, "jac", ()), dtype=float)
+        if gradient.shape != (dimension,) or not numpy.isfinite(gradient).all():
+            raise errors.InputError(
+                "REML optimizer returned invalid gradient diagnostics"
+            )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Reml(Mixed):
+    """A clustered linear model whose variance components are profile REML.
+
+    Attributes:
+        policy: Supplies the variance bounds, iteration limit and tolerance.
+    """
+
+    method: ClassVar[str] = "bounded_reml_gls"
+    message: ClassVar[str] = "hierarchical REML GLS system is not identifiable"
+    component: ClassVar[str] = "profile_reml_with_l_bfgs_b"
+    effect: ClassVar[str] = "profile_reml_with_l_bfgs_b"
+
+    policy: Config
+
+    def optimise(
+        self, position: int, effects: Effects, sizes: list[int]
+    ) -> tuple[
+        numpy.ndarray,
+        numpy.ndarray,
+        dict[str, Any],
+        float,
+        float,
+        numpy.ndarray,
+    ]:
+        """Fits the one-random-slope model with bounded profile REML.
+
+        Args:
+            position: Feature index carrying the random slope.
+            effects: Moment estimates of the residual variance and the 2x2
+                random-effect covariance, the starting point of the search.
+            sizes: Number of rows in each cluster.
+
+        Returns:
+            The fixed-effect coefficients, their covariance, a diagnostics
+            dictionary, the residual variance, the random-intercept variance,
+            and the 2x2 random-effect covariance matrix at the REML optimum.
+
+        Raises:
+            ValueError: If the optimizer result is rejected (see
+                `Search.vet`), the GLS system is not identifiable, or the
+                objective rejects a covariance block that is not positive
+                definite.
+        """
+        search = Search(policy=self.policy)
+        start, bounds = search.begin(effects)
+        result = search.run(self.score, start, (position,), bounds)
+        point = numpy.asarray(result.x, dtype=float)
+        optimum = Effects.decode(numpy.exp(point[:3]), float(point[3]))
+        return self.slope(
+            position,
+            sizes,
+            optimum,
+            {
+                "reml_objective": float(result.fun),
+                "optimizer": {
+                    **search.record(result),
+                    "correlation_bounds": [-0.999999, 0.999999],
+                },
+            },
         )
+
+    def score(self, parameters: numpy.ndarray, position: int) -> float:
+        """Returns the negative profile REML objective for one random slope.
+
+        Args:
+            parameters: Four values: the logs of the residual,
+                random-intercept and random-slope variances, then the
+                correlation parameter.
+            position: Feature index carrying the random slope.
+
+        Returns:
+            The objective value to minimize, or infinity when the parameters
+            give a variance that is not positive and finite, the information
+            matrix or a cluster covariance has a non-positive determinant, or
+            the GLS system is singular.
+
+        Raises:
+            ValueError: If `parameters` does not have exactly four values, or
+                if the GLS system building rejects a covariance block (see
+                `Effects.precision`).
+        """
+        point = numpy.asarray(parameters, dtype=float)
+        if point.shape != (4,):
+            raise errors.InputError(
+                "random-slope REML needs four bounded covariance parameters"
+            )
+        components = numpy.exp(point[:3])
+        if not numpy.isfinite(components).all() or numpy.any(components <= 0.0):
+            return float("inf")
+        effects = Effects.decode(components, float(point[3]))
+        settled = self.assemble(position, effects).settle()
+        if settled is None:
+            return float("inf")
+        information, coefficients = settled
+        residuals = self.values - self.design @ coefficients
+        quadratic = 0.0
+        determinant = 0.0
+        for label in self.labels:
+            group = self.clusters == label
+            covariance = effects.marginal(
+                Effects.columns(self.design[group], position)
+            )
+            sign, logdet = numpy.linalg.slogdet(covariance)
+            if sign <= 0.0:
+                return float("inf")
+            precision = linalg.solve(covariance, numpy.eye(covariance.shape[0]))
+            rows = residuals[group]
+            quadratic += float(rows @ precision @ rows)
+            determinant += float(logdet)
+        return self.profile(determinant, information, quadratic)
+
+    def fit(
+        self, variance: float, intercept: float
+    ) -> tuple[
+        numpy.ndarray,
+        numpy.ndarray,
+        dict[str, Any],
+        float,
+        float,
+        numpy.ndarray,
+    ]:
+        """Fits a bounded random-intercept model with profile REML.
+
+        Args:
+            variance: Moment estimate of the residual variance, the starting
+                point of the search.
+            intercept: Moment estimate of the random-intercept variance, the
+                starting point of the search.
+
+        Returns:
+            The fixed-effect coefficients, their covariance, a diagnostics
+            dictionary including the optimizer record, the residual variance,
+            the random-intercept variance, and the 2x2 random-effect
+            covariance (random intercept only; other entries zero).
+
+        Raises:
+            ValueError: If the optimizer result is rejected (see
+                `Search.vet`) or the GLS system is not identifiable.
+        """
+        lower, upper = self.policy.bounds
+        start = numpy.clip(
+            numpy.asarray([variance, intercept], dtype=float), lower, upper
+        )
+        bounds = ((math.log(lower), math.log(upper)),) * 2
+        search = Search(policy=self.policy)
+        result = search.run(self.deviance, numpy.log(start), (), bounds)
+        components = numpy.exp(numpy.asarray(result.x, dtype=float))
+        return self.intercept(
+            (float(components[0]), float(components[1])),
+            int(result.nit),
+            {
+                "variance_component_uncertainty": "not_propagated",
+                "limitations": list(INTERCEPT_LIMITS),
+                "reml_objective": float(result.fun),
+                "optimizer": search.record(result),
+            },
+        )
+
+    def deviance(self, logs: numpy.ndarray) -> float:
+        """Returns the negative profile REML objective in log-variance space.
+
+        Args:
+            logs: The logs of the residual and random-intercept variances.
+
+        Returns:
+            The objective value to minimize, or infinity when a variance is
+            not positive and finite, the information matrix has a
+            non-positive determinant, or the GLS system is singular.
+
+        Raises:
+            ValueError: If `logs` does not have exactly two values.
+        """
+        if numpy.asarray(logs).shape != (2,):
+            raise errors.InputError(
+                "REML needs residual and random-intercept variances"
+            )
+        variances = numpy.exp(numpy.asarray(logs, dtype=float))
+        if not numpy.isfinite(variances).all() or numpy.any(variances <= 0.0):
+            return float("inf")
+        variance, intercept = variances
+        settled = self.gls(float(variance), float(intercept)).settle()
+        if settled is None:
+            return float("inf")
+        information, coefficients = settled
+        residuals = self.values - self.design @ coefficients
+        quadratic = 0.0
+        determinant = 0.0
+        for label in self.labels:
+            group = self.clusters == label
+            count = int(numpy.sum(group))
+            rows = residuals[group]
+            total = float(numpy.sum(rows))
+            quadratic += float(
+                numpy.sum(rows**2) / variance
+                - intercept
+                * total**2
+                / (variance * (variance + count * intercept))
+            )
+            determinant += (count - 1) * math.log(variance) + math.log(
+                variance + count * intercept
+            )
+        return self.profile(determinant, information, quadratic)

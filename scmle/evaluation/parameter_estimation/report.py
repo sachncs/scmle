@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 
 import numpy
@@ -14,8 +15,10 @@ from scmle.evaluation.parameter_estimation.declaration import Estimand
 from scmle.evaluation.parameter_estimation.declaration import Estimate
 from scmle.evaluation.parameter_estimation.declaration import Prior
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimation(Envelope):
     """Complete, serializable evidence for one parameter-estimation run.
 
@@ -34,7 +37,6 @@ class Estimation(Envelope):
             `frame`.
     """
 
-    __module__ = "scmle.evaluation.parameter_estimation"
     label = "estimation"
     estimand: Estimand
     policy: Config
@@ -136,11 +138,14 @@ class Estimation(Envelope):
         policy_record = record["policy"]
         parameters = tuple(
             Estimate(
-                item["name"],
-                float(item["estimate"]),
-                float(item["se"]),
-                (float(item["interval"][0]), float(item["interval"][1])),
-                float(item["p_value"]),
+                name=item["name"],
+                estimate=float(item["estimate"]),
+                standard_error=float(item["se"]),
+                interval=(
+                    float(item["interval"][0]),
+                    float(item["interval"][1]),
+                ),
+                p_value=float(item["p_value"]),
             )
             for item in record["parameters"]
         )
@@ -167,22 +172,24 @@ class Estimation(Envelope):
             )
             policy_values["prior"] = Prior(**prior_values)
         return cls(
-            Estimand(**estimand_values),
-            Config(**policy_values),
-            parameters,
-            tuple(
+            estimand=Estimand(**estimand_values),
+            policy=Config(**policy_values),
+            parameters=parameters,
+            covariance=tuple(
                 tuple(float(value) for value in row)
                 for row in record["covariance"]
             ),
-            Counts(**record["rows"]),
-            dict(record["diagnostics"]),
-            dict(record["sensitivity"]),
-            dict(record["reference"]),
-            {key: str(value) for key, value in record["digests"].items()},
+            rows=Counts(**record["rows"]),
+            diagnostics=dict(record["diagnostics"]),
+            sensitivity=dict(record["sensitivity"]),
+            reference=dict(record["reference"]),
+            digests={
+                key: str(value) for key, value in record["digests"].items()
+            },
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Fit:
     """The fitted quantities of one estimator, before they are reported.
 
@@ -201,8 +208,6 @@ class Fit:
         interval_errors: Scales of the interval half-widths when the
             estimator sets them, else None to use the standard errors.
     """
-
-    __module__ = "scmle.evaluation.parameter_estimation"
 
     names: tuple[str, ...]
     coefficients: numpy.ndarray

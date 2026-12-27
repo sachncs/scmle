@@ -428,24 +428,28 @@ class TestReplicas:
         matrix = rng.normal(size=(12, 2))
         values = rng.normal(size=12)
         clusters = numpy.repeat(numpy.arange(4), 3)
+        resampling = scmle.evaluation.parameter_estimation.resampling
+        sample = {
+            "matrix": matrix,
+            "values": values,
+            "clusters": clusters,
+            "design": None,
+            "estimand": None,
+            "policy": None,
+            "coefficients": None,
+        }
         golden.check(
             "parametersresampling",
             {
-                "intervals": scmle.evaluation.parameter_estimation.resampling.intervals(
-                    estimates, 0.9
-                ),
-                "checks": scmle.evaluation.parameter_estimation.resampling.checks(
-                    estimates, []
-                ),
+                "intervals": resampling.Bootstrap.intervals(estimates, 0.9),
+                "checks": resampling.Resampled.checks(estimates, []),
                 "digest": "hash:"
-                + scmle.evaluation.parameter_estimation.resampling.digest(
-                    numpy.arange(5)
+                + resampling.Bootstrap.digest(numpy.arange(5)),
+                "draw": resampling.Plain(**sample).draw(
+                    numpy.random.default_rng(2)
                 ),
-                "draw": scmle.evaluation.parameter_estimation.resampling.draw(
-                    matrix, values, clusters, numpy.random.default_rng(2)
-                ),
-                "clone": scmle.evaluation.parameter_estimation.resampling.clone(
-                    matrix, values, clusters, numpy.random.default_rng(2)
+                "clone": resampling.Grouped(**sample).draw(
+                    numpy.random.default_rng(2)
                 ),
             },
         )

@@ -8,7 +8,9 @@ from scmle.evaluation.parameter_estimation import weighting
 
 
 def test_a_centering_subtracts_the_mean():
-    assert weighting.center(numpy.array([1.0, 2.0, 6.0])).tolist() == [
+    assert weighting.Dispersion.center(
+        numpy.array([1.0, 2.0, 6.0])
+    ).tolist() == [
         -2.0,
         -1.0,
         3.0,
@@ -25,11 +27,11 @@ def test_a_centering_subtracts_the_mean():
 )
 def test_a_centering_rejects_bad_scores(values, message):
     with pytest.raises(errors.InputError, match=message):
-        weighting.center(values)
+        weighting.Dispersion.center(values)
 
 
 def test_an_iid_dispersion_is_the_variance_of_the_mean():
-    variance, about = weighting.dispersion(
+    variance, about = weighting.Dispersion.measure(
         numpy.array([1.0, 2.0, 6.0]), "iid", None
     )
     assert variance == pytest.approx(14.0 / 2 / 3)
@@ -42,7 +44,9 @@ def test_an_iid_dispersion_is_the_variance_of_the_mean():
 def test_a_clustered_dispersion_sums_within_clusters():
     influence = numpy.array([1.0, 2.0, 6.0, 3.0])
     clusters = numpy.array(["a", "a", "b", "b"], dtype=object)
-    variance, about = weighting.dispersion(influence, "clustered", clusters)
+    variance, about = weighting.Dispersion.measure(
+        influence, "clustered", clusters
+    )
     centered = influence - 3.0
     sums = numpy.array([centered[:2].sum(), centered[2:].sum()])
     expected = (2 / 1) * (3 / 4) * (sums**2).sum() / 16
@@ -59,20 +63,24 @@ def test_a_dispersion_rejects_hc3():
     with pytest.raises(
         errors.InputError, match="supports only iid or clustered"
     ):
-        weighting.dispersion(numpy.array([1.0, 2.0]), "hc3", None)
+        weighting.Dispersion.measure(numpy.array([1.0, 2.0]), "hc3", None)
 
 
 def test_a_tally_needs_two_hashable_labelled_clusters():
     centered = numpy.array([1.0, -1.0])
     with pytest.raises(errors.InputError, match="needs cluster labels"):
-        weighting.tally(centered, None)
+        weighting.Clustered(influence=centered).tally()
     with pytest.raises(errors.InputError, match="at least two clusters"):
-        weighting.tally(centered, numpy.array([1, 1]))
+        weighting.Clustered(
+            influence=centered, clusters=numpy.array([1, 1])
+        ).tally()
     with pytest.raises(errors.InputError, match="same row count"):
-        weighting.tally(centered, numpy.array([1, 2, 3]))
-    variance, count, sizes = weighting.tally(
-        numpy.array([1.0, -1.0, 2.0]), numpy.array([9, 9, 4])
-    )
+        weighting.Clustered(
+            influence=centered, clusters=numpy.array([1, 2, 3])
+        ).tally()
+    variance, count, sizes = weighting.Clustered(
+        influence=numpy.array([1.0, -1.0, 2.0]), clusters=numpy.array([9, 9, 4])
+    ).tally()
     assert (count, sizes) == (2, [2, 1])
     assert variance == pytest.approx(2 * (2 / 3) * (0 + 4) / 9)
 
@@ -82,7 +90,9 @@ def test_a_hajek_estimate_is_the_normalised_contrast():
     y = numpy.array([3.0, 5.0, 1.0, 2.0, 4.0, 0.0])
     p = numpy.array([0.5, 0.25, 0.5, 0.75, 0.5, 0.2])
     design = numpy.column_stack([numpy.ones(6), numpy.arange(6.0)])
-    ate, variance, about = weighting.hajek(t, y, p, (design, p))
+    ate, variance, about = weighting.Weighting(
+        treatment=t, values=y, propensity=p
+    ).hajek((design, p))
     wt = t / p
     wc = (1 - t) / (1 - p)
     mt = (wt * y).sum() / wt.sum()
@@ -111,11 +121,17 @@ def test_a_hajek_estimate_is_the_normalised_contrast():
 def test_a_hajek_estimate_needs_both_arms():
     model = (numpy.ones((3, 1)), numpy.full(3, 0.5))
     with pytest.raises(errors.InputError, match="must have positive support"):
-        weighting.hajek(numpy.ones(3), numpy.ones(3), numpy.full(3, 0.5), model)
+        weighting.Weighting(
+            treatment=numpy.ones(3),
+            values=numpy.ones(3),
+            propensity=numpy.full(3, 0.5),
+        ).hajek(model)
     with pytest.raises(errors.InputError, match="must have positive support"):
-        weighting.hajek(
-            numpy.zeros(3), numpy.ones(3), numpy.full(3, 0.5), model
-        )
+        weighting.Weighting(
+            treatment=numpy.zeros(3),
+            values=numpy.ones(3),
+            propensity=numpy.full(3, 0.5),
+        ).hajek(model)
 
 
 def test_outcome_models_are_fitted_per_arm():
@@ -124,9 +140,9 @@ def test_outcome_models_are_fitted_per_arm():
     y = numpy.where(
         treated, 1.0 + 2.0 * numpy.arange(8.0), 3.0 - numpy.arange(8.0)
     )
-    control, effect = weighting.outcomes(
-        design, y, (treated, ~treated), numpy.array([[1.0, 10.0]]), "rank"
-    )
+    control, effect = weighting.Arms(
+        design=design, values=y, treated=treated, control=~treated
+    ).predict(numpy.array([[1.0, 10.0]]), "rank")
     assert control.tolist() == pytest.approx([3.0 - 10.0])
     assert effect.tolist() == pytest.approx([21.0])
 
@@ -135,23 +151,20 @@ def test_outcome_models_reject_a_rank_deficient_arm():
     design = numpy.column_stack([numpy.ones(4), [1.0, 1.0, 2.0, 3.0]])
     treated = numpy.array([True, True, False, False])
     with pytest.raises(errors.InputError, match=r"^custom message$"):
-        weighting.outcomes(
-            design,
-            numpy.zeros(4),
-            (treated, ~treated),
-            design,
-            "custom message",
-        )
+        weighting.Arms(
+            design=design,
+            values=numpy.zeros(4),
+            treated=treated,
+            control=~treated,
+        ).predict(design, "custom message")
 
 
 def test_an_aipw_score_adds_weighted_residuals():
-    score = weighting.aipw(
-        numpy.array([5.0, 5.0]),
-        numpy.array([2.0, 2.0]),
-        numpy.array([1.0, 0.0]),
-        numpy.array([6.0, 1.0]),
-        numpy.array([0.5, 0.75]),
-    )
+    score = weighting.Weighting(
+        treatment=numpy.array([1.0, 0.0]),
+        values=numpy.array([6.0, 1.0]),
+        propensity=numpy.array([0.5, 0.75]),
+    ).aipw(numpy.array([5.0, 5.0]), numpy.array([2.0, 2.0]))
     assert score.tolist() == pytest.approx(
         [3.0 + 1.0 / 0.5, 3.0 - (-1.0) / 0.25]
     )

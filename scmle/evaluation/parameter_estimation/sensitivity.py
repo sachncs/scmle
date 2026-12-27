@@ -1,253 +1,203 @@
 """Prior, missingness, shift and sampling sensitivity records."""
 
-from collections.abc import MutableMapping
+import dataclasses
+import logging
 from typing import Any
 
 import numpy
 
 from scmle.contracts import errors
-from scmle.evaluation.parameter_estimation.bayesian import conform
 from scmle.evaluation.parameter_estimation.config import Config
-from scmle.evaluation.parameter_estimation.declaration import CAUSAL_ESTIMATORS
 from scmle.evaluation.parameter_estimation.declaration import Estimand
 from scmle.evaluation.parameter_estimation.declaration import Prior
-from scmle.evaluation.parameter_estimation.inputs import check
-from scmle.evaluation.parameter_estimation.linear import logit
-from scmle.evaluation.parameter_estimation.linear import regress
-from scmle.evaluation.parameter_estimation.resampling import (
-    causal_bootstrap_sensitivity,
-)
-from scmle.evaluation.parameter_estimation.resampling import (
-    hierarchical_bootstrap_sensitivity,
-)
-from scmle.evaluation.parameter_estimation.resampling import intervals
+from scmle.evaluation.parameter_estimation.inputs import Sample
+from scmle.evaluation.parameter_estimation.resampling import Bootstrap
+
+logger = logging.getLogger(__name__)
 
 
-def reprior(
-    prior: Prior,
-    design: numpy.ndarray,
-    values: numpy.ndarray,
-    coefficients: numpy.ndarray,
-    policy: Config,
-) -> dict[str, Any]:
-    """Refits a Bayesian model under weaker and stronger prior precision.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Perturbation:
+    """The sensitivity evidence of one fitted model.
 
-    Args:
-        prior: Bayesian prior of the fit.
+    Attributes:
+        matrix: Complete feature rows used by the fit.
+        values: Complete outcomes used by the fit.
         design: Design matrix including the intercept column.
-        values: Complete outcomes used by the fit.
         coefficients: Point-estimate coefficient vector.
-        policy: Supplies the estimator and treatment position.
-
-    Returns:
-        The evaluated prior section with the coefficient change under each
-        alternative precision.
-
-    Raises:
-        ValueError: If the Bayesian causal estimator has no treatment
-            position.
-    """
-    conform(prior, design.shape[1])
-    baseline = numpy.asarray(coefficients, dtype=float)
-    alternatives = []
-    prior_mean = numpy.asarray(prior.mean, dtype=float)
-    prior_precision = numpy.asarray(prior.precision, dtype=float)
-    for label, precision_factor in (
-        ("weakened_precision", 0.01),
-        ("strengthened_precision", 100.0),
-    ):
-        alternative_precision = prior_precision * precision_factor
-        alternative = numpy.linalg.solve(
-            alternative_precision + design.T @ design,
-            alternative_precision @ prior_mean + design.T @ values,
-        )
-        alternative_record = {
-            "name": label,
-            "max_absolute_coefficient_change": float(
-                numpy.max(numpy.abs(alternative - baseline))
-            ),
-        }
-        if policy.estimator == "bayesian_ate":
-            if policy.treatment is None:
-                raise errors.InputError(
-                    "bayesian_ate requires treatment_position"
-                )
-            target_index = policy.treatment + 1
-            alternative_record["treatment_coefficient_change"] = float(
-                alternative[target_index] - baseline[target_index]
-            )
-        alternatives.append(alternative_record)
-    return {
-        "status": "evaluated",
-        "method": "precision_scale_sensitivity",
-        "alternatives": alternatives,
-    }
-
-
-def transport(matrix: numpy.ndarray, shift_reference: Any) -> dict[str, Any]:
-    """Compares the fitted rows with a target-population feature matrix.
-
-    Args:
-        matrix: Complete feature rows used by the fit.
-        shift_reference: Feature matrix from the target population.
-
-    Returns:
-        The evaluated distribution-shift section with standardized mean
-        differences.
-
-    Raises:
-        ValueError: If `shift_reference` has the wrong shape or holds
-            non-finite values.
-    """
-    reference = numpy.asarray(shift_reference, dtype=float)
-    check(reference, matrix.shape[1], "shift_reference")
-    if not numpy.isfinite(reference).all():
-        raise errors.InputError(
-            "shift_reference must contain only finite values"
-        )
-    pooled = numpy.sqrt((matrix.var(axis=0) + reference.var(axis=0)) / 2.0)
-    difference = numpy.abs(reference.mean(axis=0) - matrix.mean(axis=0)) / (
-        numpy.maximum(pooled, 1e-12)
-    )
-    return {
-        "status": "evaluated",
-        "standardized_mean_difference": [float(item) for item in difference],
-        "max_standardized_mean_difference": float(numpy.max(difference)),
-    }
-
-
-def perturb(
-    matrix: numpy.ndarray,
-    values: numpy.ndarray,
-    policy: Config,
-    design: numpy.ndarray,
-    coefficients: numpy.ndarray,
-    shift_reference: Any | None,
-    estimand: Estimand,
-    clusters: numpy.ndarray | None,
-    prior: Prior | None = None,
-) -> dict[str, Any]:
-    """Records declared sensitivity coverage without inventing causal claims.
-
-    Args:
-        matrix: Complete feature rows used by the fit.
-        values: Complete outcomes used by the fit.
         policy: Supplies the estimator, missing policy, seed, confidence
             level, bootstrap replicate count and treatment position.
-        design: Design matrix including the intercept column.
-        coefficients: Point-estimate coefficient vector.
-        shift_reference: Optional feature matrix from a target population.
         estimand: Scientific definition of the estimand.
         clusters: Optional cluster labels of the rows used.
-        prior: Bayesian prior, when the estimator is Bayesian.
-
-    Returns:
-        A dictionary with the sections ``prior``, ``missingness``,
-        ``sampling`` and ``distribution_shift``, each recording whether it
-        was evaluated and its evidence.
-
-    Raises:
-        ValueError: If the Bayesian causal estimator has no treatment
-            position, if `shift_reference` has the wrong shape or holds
-            non-finite values, if a hierarchical bootstrap is requested
-            without cluster labels, or if a causal or hierarchical bootstrap
-            yields fewer than two valid replicates.
     """
-    report: dict[str, Any] = {
-        "prior": {
-            "status": "not_applicable",
-            "reason": "current estimators are frequentist and use no prior",
-        },
-        "missingness": {
+
+    matrix: numpy.ndarray
+    values: numpy.ndarray
+    design: numpy.ndarray
+    coefficients: numpy.ndarray
+    policy: Config
+    estimand: Estimand
+    clusters: numpy.ndarray | None = None
+
+    def reprior(self, prior: Prior) -> dict[str, Any]:
+        """Refits a Bayesian model under weaker and stronger prior precision.
+
+        Args:
+            prior: Bayesian prior of the fit.
+
+        Returns:
+            The evaluated prior section with the coefficient change under
+            each alternative precision.
+
+        Raises:
+            ValueError: If the Bayesian causal estimator has no treatment
+                position.
+        """
+        design = self.design
+        policy = self.policy
+        prior.conform(design.shape[1])
+        baseline = numpy.asarray(self.coefficients, dtype=float)
+        alternatives = []
+        mean = numpy.asarray(prior.mean, dtype=float)
+        precision = numpy.asarray(prior.precision, dtype=float)
+        for label, factor in (
+            ("weakened_precision", 0.01),
+            ("strengthened_precision", 100.0),
+        ):
+            scaled = precision * factor
+            alternative = numpy.linalg.solve(
+                scaled + design.T @ design,
+                scaled @ mean + design.T @ self.values,
+            )
+            record = {
+                "name": label,
+                "max_absolute_coefficient_change": float(
+                    numpy.max(numpy.abs(alternative - baseline))
+                ),
+            }
+            if policy.estimator == "bayesian_ate":
+                if policy.treatment is None:
+                    raise errors.InputError(
+                        "bayesian_ate requires treatment_position"
+                    )
+                target = policy.treatment + 1
+                record["treatment_coefficient_change"] = float(
+                    alternative[target] - baseline[target]
+                )
+            alternatives.append(record)
+        return {
             "status": "evaluated",
-            "policy": policy.missing,
-            "rows": len(values),
-        },
-        "sampling": {
-            "status": ("available" if policy.replicates else "not_requested"),
-            "bootstrap_replicates": policy.replicates,
-        },
-        "distribution_shift": {
-            "status": (
-                "not_available" if shift_reference is None else "evaluated"
-            )
-        },
-    }
-    if prior is not None:
-        report["prior"] = reprior(prior, design, values, coefficients, policy)
-    if shift_reference is not None:
-        report["distribution_shift"] = transport(matrix, shift_reference)
-    sample(
-        report,
-        (matrix, values, design, coefficients),
-        estimand,
-        policy,
-        clusters,
-    )
-    return report
+            "method": "precision_scale_sensitivity",
+            "alternatives": alternatives,
+        }
 
+    def transport(self, shift: Any) -> dict[str, Any]:
+        """Compares the fitted rows with a target-population feature matrix.
 
-def sample(
-    report: MutableMapping[str, Any],
-    data: tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray],
-    estimand: Estimand,
-    policy: Config,
-    clusters: numpy.ndarray | None,
-) -> None:
-    """Fills the sampling section of a sensitivity report.
+        Args:
+            shift: Feature matrix from the target population.
 
-    Causal and hierarchical estimators get their reference-checked
-    bootstraps; the linear and logistic estimators get a row bootstrap.
+        Returns:
+            The evaluated distribution-shift section with standardized mean
+            differences.
 
-    Args:
-        report: The sensitivity report; its ``sampling`` section is set.
-        data: The rows, outcomes, design matrix and point-estimate
-            coefficients of the fit.
-        estimand: Scientific definition of the estimand.
-        policy: Supplies the estimator, seed, confidence level, replicate
-            count and iteration settings.
-        clusters: Optional cluster labels of the rows used.
-
-    Raises:
-        ValueError: If a hierarchical bootstrap is requested without cluster
-            labels, or a causal or hierarchical bootstrap yields fewer than
-            two valid replicates.
-    """
-    matrix, values, design, coefficients = data
-    if not policy.replicates:
-        return
-    if policy.estimator in CAUSAL_ESTIMATORS - {"bayesian_ate"}:
-        report["sampling"] = causal_bootstrap_sensitivity(
-            matrix, values, estimand, policy, coefficients, clusters
-        )
-        return
-    if policy.estimator == "hierarchical_linear":
-        if clusters is None:
+        Raises:
+            ValueError: If `shift` has the wrong shape or holds non-finite
+                values.
+        """
+        matrix = self.matrix
+        reference = numpy.asarray(shift, dtype=float)
+        Sample.check(reference, matrix.shape[1], "shift_reference")
+        if not numpy.isfinite(reference).all():
             raise errors.InputError(
-                "hierarchical_linear requires cluster labels"
+                "shift_reference must contain only finite values"
             )
-        report["sampling"] = hierarchical_bootstrap_sensitivity(
-            matrix, values, estimand, policy, coefficients, clusters
+        pooled = numpy.sqrt((matrix.var(axis=0) + reference.var(axis=0)) / 2.0)
+        difference = numpy.abs(reference.mean(axis=0) - matrix.mean(axis=0)) / (
+            numpy.maximum(pooled, 1e-12)
         )
-        return
-    rng = numpy.random.default_rng(policy.seed)
-    estimates: list[numpy.ndarray] = []
-    bootstrap_replicate = 0
-    while bootstrap_replicate < policy.replicates:
-        rows = rng.integers(0, len(values), size=len(values))
-        if policy.estimator == "linear":
-            linear_fit = regress(design[rows], values[rows], 1, 1e-8)
-            estimate = linear_fit[0]
-        else:
-            logistic_fit = logit(
-                design[rows],
-                values[rows],
-                policy.iterations,
-                policy.tolerance,
-            )
-            estimate = logistic_fit[0]
-        estimates.append(estimate)
-        bootstrap_replicate += 1
-    report["sampling"]["bootstrap_intervals"] = intervals(
-        estimates, policy.confidence
-    )
+        return {
+            "status": "evaluated",
+            "standardized_mean_difference": [
+                float(item) for item in difference
+            ],
+            "max_standardized_mean_difference": float(numpy.max(difference)),
+        }
+
+    def perturb(
+        self, shift: Any | None, prior: Prior | None = None
+    ) -> dict[str, Any]:
+        """Records declared sensitivity coverage without causal claims.
+
+        Args:
+            shift: Optional feature matrix from a target population.
+            prior: Bayesian prior, when the estimator is Bayesian.
+
+        Returns:
+            A dictionary with the sections ``prior``, ``missingness``,
+            ``sampling`` and ``distribution_shift``, each recording whether
+            it was evaluated and its evidence.
+
+        Raises:
+            ValueError: If the Bayesian causal estimator has no treatment
+                position, if `shift` has the wrong shape or holds non-finite
+                values, if a hierarchical bootstrap is requested without
+                cluster labels, or if a causal or hierarchical bootstrap
+                yields fewer than two valid replicates.
+        """
+        policy = self.policy
+        report: dict[str, Any] = {
+            "prior": {
+                "status": "not_applicable",
+                "reason": "current estimators are frequentist and use no prior",
+            },
+            "missingness": {
+                "status": "evaluated",
+                "policy": policy.missing,
+                "rows": len(self.values),
+            },
+            "sampling": {
+                "status": (
+                    "available" if policy.replicates else "not_requested"
+                ),
+                "bootstrap_replicates": policy.replicates,
+            },
+            "distribution_shift": {
+                "status": "not_available" if shift is None else "evaluated"
+            },
+        }
+        if prior is not None:
+            report["prior"] = self.reprior(prior)
+        if shift is not None:
+            report["distribution_shift"] = self.transport(shift)
+        report["sampling"] = self.sample(report["sampling"])
+        return report
+
+    def sample(self, section: dict[str, Any]) -> dict[str, Any]:
+        """Runs the estimator's bootstrap for the sampling section.
+
+        Causal and hierarchical estimators get their reference-checked
+        bootstraps; the linear and logistic estimators get a row bootstrap.
+
+        Args:
+            section: The sampling section recorded before the bootstrap.
+
+        Returns:
+            The sampling section, unchanged when no replicates are requested.
+
+        Raises:
+            ValueError: If a hierarchical bootstrap is requested without
+                cluster labels, or a causal or hierarchical bootstrap yields
+                fewer than two valid replicates.
+        """
+        if not self.policy.replicates:
+            return section
+        return Bootstrap.build(
+            matrix=self.matrix,
+            values=self.values,
+            design=self.design,
+            estimand=self.estimand,
+            policy=self.policy,
+            coefficients=self.coefficients,
+            clusters=self.clusters,
+        ).sensitivity(section)

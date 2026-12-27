@@ -1,5 +1,6 @@
 """Range and applicability checks shared by every estimation policy."""
 
+import logging
 import math
 
 from scmle.contracts import errors
@@ -30,6 +31,8 @@ from scmle.evaluation.parameter_estimation.declaration import (
 from scmle.evaluation.parameter_estimation.declaration import (
     PROPENSITY_ESTIMATORS,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class Rules:

@@ -20,7 +20,7 @@ variance below are this module's own derivation, checked by simulation and
 against leave-one-out refits, not results of the paper.
 
 Nuisance models: `pi` is the Gaussian linear treatment model of
-`continuous.density`, `mu` an ordinary least-squares regression of the
+`continuous.Density`, `mu` an ordinary least-squares regression of the
 outcome on the treatment and the confounders.
 
 Uncertainty. The covariance is the sandwich of the stacked estimating
@@ -49,6 +49,7 @@ confounders they have fewer than three finite moments at this ratio (see
 """
 
 from collections.abc import Iterator
+import dataclasses
 import logging
 import math
 from typing import Any
@@ -59,7 +60,7 @@ from scipy import stats
 
 from scmle.contracts import errors
 from scmle.evaluation.parameter_estimation.config import Config
-from scmle.evaluation.parameter_estimation.continuous import density
+from scmle.evaluation.parameter_estimation.continuous import Density
 from scmle.evaluation.parameter_estimation.continuous import Equations
 from scmle.evaluation.parameter_estimation.continuous import TAIL
 from scmle.evaluation.parameter_estimation.declaration import Estimand
@@ -70,7 +71,7 @@ from scmle.evaluation.parameter_estimation.declaration import (
     MIN_TREATMENT_LEVELS,
 )
 from scmle.evaluation.parameter_estimation.declaration import SCALE_FLOOR
-from scmle.evaluation.parameter_estimation.inputs import clustering
+from scmle.evaluation.parameter_estimation.inputs import Sample
 from scmle.evaluation.parameter_estimation.report import Fit
 
 logger = logging.getLogger(__name__)
@@ -97,6 +98,7 @@ LIMITS = (
 )
 
 
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Kernel:
     """Sums of the Gaussian treatment density over pairs of rows.
 
@@ -111,25 +113,10 @@ class Kernel:
         variance: The treatment model's residual variance.
     """
 
-    def __init__(
-        self,
-        treatment: numpy.ndarray,
-        design: numpy.ndarray,
-        coefficients: numpy.ndarray,
-        variance: float,
-    ) -> None:
-        """Keeps the treatment model.
-
-        Args:
-            treatment: The treatment of every row.
-            design: The treatment model's design.
-            coefficients: The treatment model's coefficients.
-            variance: The treatment model's residual variance.
-        """
-        self.treatment = treatment
-        self.design = design
-        self.coefficients = coefficients
-        self.variance = variance
+    treatment: numpy.ndarray
+    design: numpy.ndarray
+    coefficients: numpy.ndarray
+    variance: float
 
     def blocks(
         self,
@@ -187,6 +174,283 @@ class Kernel:
         return result / len(self.treatment)
 
 
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Nuisance:
+    """Both fitted nuisance models and the pseudo-outcome they build.
+
+    Attributes:
+        treatment: The continuous treatment of every row.
+        confounders: The confounder columns.
+        design: The treatment model's design, an intercept and the confounders.
+        outcome: The outcome model's design: intercept, treatment, confounders.
+        gamma: The outcome model's coefficients.
+        error: The outcome model's residual of every row.
+        residuals: The treatment model's residual of every row.
+        variance: The treatment model's residual variance.
+        kernel: The pair sums of the treatment density.
+        scores: Rows by treatment-model parameters, the marginal density's
+            log score.
+        own: The conditional density of every row's own treatment.
+        marginal: The covariate-averaged density of every row's treatment.
+        raw: The uncapped density-ratio weights.
+        weights: The weights capped at the policy's cap.
+        live: Whether each row's weight is below the cap.
+        effective: The effective sample size of the capped weights.
+        ratio: The treatment variance ratio of `Robust.tail`.
+        pseudo: The pseudo-outcome of every row.
+    """
+
+    treatment: numpy.ndarray
+    confounders: numpy.ndarray
+    design: numpy.ndarray
+    outcome: numpy.ndarray
+    gamma: numpy.ndarray
+    error: numpy.ndarray
+    residuals: numpy.ndarray
+    variance: float
+    kernel: Kernel
+    scores: numpy.ndarray
+    own: numpy.ndarray
+    marginal: numpy.ndarray
+    raw: numpy.ndarray
+    weights: numpy.ndarray
+    live: numpy.ndarray
+    effective: float
+    ratio: float
+    pseudo: numpy.ndarray
+
+    @classmethod
+    def fit(
+        cls, matrix: numpy.ndarray, values: numpy.ndarray, policy: Config
+    ) -> "Nuisance":
+        """Fits both nuisance models and builds the pseudo-outcome.
+
+        Args:
+            matrix: Complete numeric feature matrix.
+            values: Complete numeric outcomes.
+            policy: Supplies the treatment position and the weight cap.
+
+        Returns:
+            The fitted nuisance models and the pseudo-outcome.
+
+        Raises:
+            InputError: If the treatment is not varied enough (`spread`),
+                the variance ratio reaches `TAIL` (`tail`), the
+                outcome design is rank deficient, or the capped weights
+                leave fewer than two effective rows. Errors of
+                `continuous.Density.fit` propagate.
+        """
+        position = int(policy.treatment)  # type: ignore[arg-type]
+        treatment = matrix[:, position]
+        spread = Robust.spread(treatment)
+        confounders = numpy.delete(matrix, position, axis=1)
+        ignored, residuals, scale = Density(
+            treatment=treatment, confounders=confounders
+        ).fit()
+        del ignored
+        ratio = Robust.tail(spread, scale)
+        rows = len(treatment)
+        design = numpy.column_stack((numpy.ones(rows), confounders))
+        alpha = numpy.linalg.lstsq(design, treatment, rcond=None)[0]
+        kernel = Kernel(
+            treatment=treatment,
+            design=design,
+            coefficients=alpha,
+            variance=scale**2,
+        )
+        marginal, scores = kernel.marginal()
+        own = stats.norm.pdf(residuals / scale) / scale
+        raw = marginal / own
+        weights = numpy.minimum(raw, policy.cap)
+        effective = float(weights.sum() ** 2 / (weights**2).sum())
+        if effective < MIN_EFFECTIVE_SAMPLE_SIZE:
+            raise errors.InputError(
+                "continuous_aipw_ate weights leave fewer than two effective "
+                "observations"
+            )
+        outcome = numpy.column_stack((numpy.ones(rows), treatment, confounders))
+        if numpy.linalg.matrix_rank(outcome) != outcome.shape[1]:
+            raise errors.InputError(
+                "continuous_aipw_ate outcome design is rank deficient"
+            )
+        gamma = numpy.linalg.lstsq(outcome, values, rcond=None)[0]
+        error = values - outcome @ gamma
+        centre = confounders.mean(axis=0)
+        curve = gamma[0] + gamma[1] * treatment + float(centre @ gamma[2:])
+        return cls(
+            treatment=treatment,
+            confounders=confounders,
+            design=design,
+            outcome=outcome,
+            gamma=gamma,
+            error=error,
+            residuals=residuals,
+            variance=scale**2,
+            kernel=kernel,
+            scores=scores,
+            own=own,
+            marginal=marginal,
+            raw=raw,
+            weights=weights,
+            live=raw <= policy.cap,
+            effective=effective,
+            ratio=ratio,
+            pseudo=weights * error + curve,
+        )
+
+    def regress(self) -> numpy.ndarray:
+        """Regresses the pseudo-outcome on an intercept and the treatment.
+
+        Returns:
+            The intercept and the slope.
+        """
+        dose = numpy.column_stack(
+            (numpy.ones(len(self.treatment)), self.treatment)
+        )
+        result: numpy.ndarray = numpy.linalg.solve(
+            dose.T @ dose, dose.T @ self.pseudo
+        )
+        return result
+
+    def influence(self, coefficients: numpy.ndarray) -> numpy.ndarray:
+        """Builds the per-row influence of the intercept and slope.
+
+        With ``h = (1, a)``, ``H = mean(h h')`` and the score
+        ``s_i = h_i (xi_i - h_i' b)``, the influence of row `i` is
+        ``H^-1 [s_i + u_i + v_i + G_gamma phi_i + G_eta chi_i]``: `u` and
+        `v` project the covariate averages of `mu` and `pi` onto row `i`,
+        and the `G` terms are the derivatives of the mean score in the
+        outcome coefficients `gamma` and the treatment-model parameters
+        `eta`, times their own influences `phi` and `chi`.
+
+        Args:
+            coefficients: The fitted intercept and slope.
+
+        Returns:
+            Rows by two influence values, scaled so that their mean square
+            over the row count is the covariance.
+        """
+        treatment = self.treatment
+        rows = len(treatment)
+        dose = numpy.column_stack((numpy.ones(rows), treatment))
+        bread = numpy.linalg.inv(dose.T @ dose / rows)
+        score = dose * (self.pseudo - dose @ coefficients)[:, None]
+        gamma = self.gamma
+        centred = self.confounders - self.confounders.mean(axis=0)
+        averaged = dose.mean(axis=0)[None, :] * (centred @ gamma[2:])[:, None]
+        moving = self.weights * self.live
+        carried = dose * (self.error * self.live / self.own)[:, None]
+        mixed = self.kernel.project(carried) - (
+            carried * self.marginal[:, None]
+        ).mean(axis=0)
+        outcome = self.outcome
+        plug = numpy.column_stack(
+            (
+                numpy.ones(rows),
+                treatment,
+                numpy.repeat(
+                    self.confounders.mean(axis=0)[None, :], rows, axis=0
+                ),
+            )
+        )
+        slope = dose.T @ (plug - self.weights[:, None] * outcome) / rows
+        phi = (outcome * self.error[:, None]) @ numpy.linalg.inv(
+            outcome.T @ outcome / rows
+        )
+        design = self.design
+        residuals = self.residuals
+        variance = self.variance
+        local = numpy.column_stack(
+            (
+                design * (residuals / variance)[:, None],
+                (residuals**2 / variance - 1.0) / (2.0 * variance),
+            )
+        )
+        lean = (
+            dose.T
+            @ ((self.error * moving)[:, None] * (self.scores - local))
+            / rows
+        )
+        chi = numpy.column_stack(
+            (
+                (design * residuals[:, None])
+                @ numpy.linalg.inv(design.T @ design / rows),
+                residuals**2 - variance,
+            )
+        )
+        total = score + averaged + mixed + phi @ slope.T + chi @ lean.T
+        result: numpy.ndarray = total @ bread.T
+        return result
+
+    def describe(self, policy: Config, dof: float) -> dict[str, Any]:
+        """Builds the diagnostics record of a fit.
+
+        Args:
+            policy: Supplies the cap, the covariance kind and the declared
+                assumptions.
+            dof: The Satterthwaite degrees of freedom.
+
+        Returns:
+            The diagnostics dictionary.
+        """
+        weights = self.weights
+        treatment = self.treatment
+        return {
+            "converged": True,
+            "iterations": 1,
+            "likelihood": "gaussian",
+            "estimator_family": "causal_continuous_aipw",
+            "method": "kennedy_2017_pseudo_outcome_linear_projection",
+            "uncertainty_method": (
+                "stacked_estimating_equation_sandwich"
+                if policy.covariance == "iid"
+                else "clustered_stacked_estimating_equation_sandwich"
+            ),
+            "nuisance_model_uncertainty": "propagated",
+            "degrees_of_freedom": dof,
+            "treatment_position": policy.treatment,
+            "treatment_density_model": {
+                "method": "ordinary_least_squares_gaussian_density",
+                "marginal_density": "covariate_average_of_conditional_density",
+                "residual_scale": math.sqrt(self.variance),
+            },
+            "outcome_model": {
+                "method": "ordinary_least_squares_additive",
+                "treatment_coefficient": float(self.gamma[1]),
+            },
+            "overlap": {
+                "status": "diagnosed_not_proven",
+                "treatment_min": float(numpy.min(treatment)),
+                "treatment_max": float(numpy.max(treatment)),
+                "variance_ratio": self.ratio,
+            },
+            "weights": {
+                "raw_max": float(numpy.max(self.raw)),
+                "capped_max": float(numpy.max(weights)),
+                "cap": policy.cap,
+                "fraction_capped": float(numpy.mean(~self.live)),
+                "effective_sample_size": self.effective,
+                "effective_sample_fraction": self.effective / len(weights),
+                "normalization": "covariate_averaged_over_conditional_density",
+            },
+            "estimand_interpretation": (
+                "the slope of the least-squares line through the average "
+                "dose-response curve under the observed treatment "
+                "distribution; it is the one-unit marginal effect when the "
+                "curve is linear"
+            ),
+            "capability": {
+                "status": "experimental",
+                "name": "continuous_treatment_effect",
+                "contract": "linear_projection_of_dose_response",
+                "assumptions": list(policy.continuous_treatment_assumptions),
+                "evidence": list(EVIDENCE),
+                "limitations": list(LIMITS),
+            },
+            "limitations": list(LIMITS),
+        }
+
+
 class Robust:
     """Kennedy et al.'s pseudo-outcome regressed on `(1, a)`."""
 
@@ -215,15 +479,15 @@ class Robust:
 
         Raises:
             InputError: If the policy has no treatment position, or a model
-                is not identifiable (see `nuisances`).
+                is not identifiable (see `Nuisance.fit`).
         """
         if policy.treatment is None:
             raise errors.InputError(
                 "continuous_aipw_ate requires treatment_position"
             )
-        state = cls.nuisances(matrix, values, policy)
-        coefficients = cls.regress(state["treatment"], state["pseudo"])
-        influence = cls.influence(state, coefficients)
+        nuisance = Nuisance.fit(matrix, values, policy)
+        coefficients = nuisance.regress()
+        influence = nuisance.influence(coefficients)
         covariance = Equations.covariance(
             influence, policy.covariance, clusters
         )
@@ -235,95 +499,22 @@ class Robust:
             dof,
         )
         name = estimand.features[policy.treatment]
-        diagnostics = Record.describe(state, policy, dof)
+        diagnostics = nuisance.describe(policy, dof)
         diagnostics["treatment_name"] = name
         if policy.covariance == "clustered":
-            diagnostics["cluster_uncertainty"] = clustering(clusters)
+            diagnostics["cluster_uncertainty"] = Sample.clustering(clusters)
         return Fit(
-            ("intercept", f"{name}_dose_response_slope"),
-            coefficients,
-            covariance,
-            diagnostics,
-            Reference.check(
+            names=("intercept", f"{name}_dose_response_slope"),
+            coefficients=coefficients,
+            covariance=covariance,
+            diagnostics=diagnostics,
+            reference=Reference.check(
                 matrix, values, policy, coefficients, clusters is not None
             ),
-            "gaussian",
-            pivot,
-            p_values,
+            likelihood="gaussian",
+            pivot=pivot,
+            p_values=p_values,
         )
-
-    @classmethod
-    def nuisances(
-        cls, matrix: numpy.ndarray, values: numpy.ndarray, policy: Config
-    ) -> dict[str, Any]:
-        """Fits both nuisance models and builds the pseudo-outcome.
-
-        Args:
-            matrix: Complete numeric feature matrix.
-            values: Complete numeric outcomes.
-            policy: Supplies the treatment position and the weight cap.
-
-        Returns:
-            The fitted quantities `Robust.influence` and `Record.describe`
-            read.
-
-        Raises:
-            InputError: If the treatment is not varied enough (`spread`),
-                the variance ratio reaches `TAIL` (`tail`), the
-                outcome design is rank deficient, or the capped weights
-                leave fewer than two effective rows. Errors of
-                `continuous.density` propagate.
-        """
-        position = int(policy.treatment)  # type: ignore[arg-type]
-        treatment = matrix[:, position]
-        spread = cls.spread(treatment)
-        confounders = numpy.delete(matrix, position, axis=1)
-        ignored, residuals, scale = density(treatment, confounders)
-        del ignored
-        ratio = cls.tail(spread, scale)
-        rows = len(treatment)
-        design = numpy.column_stack((numpy.ones(rows), confounders))
-        alpha = numpy.linalg.lstsq(design, treatment, rcond=None)[0]
-        kernel = Kernel(treatment, design, alpha, scale**2)
-        marginal, scores = kernel.marginal()
-        own = stats.norm.pdf(residuals / scale) / scale
-        raw = marginal / own
-        weights = numpy.minimum(raw, policy.cap)
-        effective = float(weights.sum() ** 2 / (weights**2).sum())
-        if effective < MIN_EFFECTIVE_SAMPLE_SIZE:
-            raise errors.InputError(
-                "continuous_aipw_ate weights leave fewer than two effective "
-                "observations"
-            )
-        outcome = numpy.column_stack((numpy.ones(rows), treatment, confounders))
-        if numpy.linalg.matrix_rank(outcome) != outcome.shape[1]:
-            raise errors.InputError(
-                "continuous_aipw_ate outcome design is rank deficient"
-            )
-        gamma = numpy.linalg.lstsq(outcome, values, rcond=None)[0]
-        error = values - outcome @ gamma
-        centre = confounders.mean(axis=0)
-        curve = gamma[0] + gamma[1] * treatment + float(centre @ gamma[2:])
-        return {
-            "treatment": treatment,
-            "confounders": confounders,
-            "design": design,
-            "outcome": outcome,
-            "gamma": gamma,
-            "error": error,
-            "residuals": residuals,
-            "variance": scale**2,
-            "kernel": kernel,
-            "scores": scores,
-            "own": own,
-            "marginal": marginal,
-            "raw": raw,
-            "weights": weights,
-            "live": raw <= policy.cap,
-            "effective": effective,
-            "ratio": ratio,
-            "pseudo": weights * error + curve,
-        }
 
     @staticmethod
     def spread(treatment: numpy.ndarray) -> float:
@@ -378,179 +569,6 @@ class Robust:
                 f"the treatment variance ratio {ratio:.3f} reaches {TAIL:.3f}"
             )
         return ratio
-
-    @classmethod
-    def regress(
-        cls, treatment: numpy.ndarray, pseudo: numpy.ndarray
-    ) -> numpy.ndarray:
-        """Regresses the pseudo-outcome on an intercept and the treatment.
-
-        Args:
-            treatment: The continuous treatment values.
-            pseudo: The pseudo-outcome of every row.
-
-        Returns:
-            The intercept and the slope.
-        """
-        dose = numpy.column_stack((numpy.ones(len(treatment)), treatment))
-        result: numpy.ndarray = numpy.linalg.solve(
-            dose.T @ dose, dose.T @ pseudo
-        )
-        return result
-
-    @classmethod
-    def influence(
-        cls,
-        state: dict[str, Any],
-        coefficients: numpy.ndarray,
-    ) -> numpy.ndarray:
-        """Builds the per-row influence of the intercept and slope.
-
-        With ``h = (1, a)``, ``H = mean(h h')`` and the score
-        ``s_i = h_i (xi_i - h_i' b)``, the influence of row `i` is
-        ``H^-1 [s_i + u_i + v_i + G_gamma phi_i + G_eta chi_i]``: `u` and
-        `v` project the covariate averages of `mu` and `pi` onto row `i`,
-        and the `G` terms are the derivatives of the mean score in the
-        outcome coefficients `gamma` and the treatment-model parameters
-        `eta`, times their own influences `phi` and `chi`.
-
-        Args:
-            state: The output of `nuisances`.
-            coefficients: The fitted intercept and slope.
-
-        Returns:
-            Rows by two influence values, scaled so that their mean square
-            over the row count is the covariance.
-        """
-        treatment = state["treatment"]
-        rows = len(treatment)
-        dose = numpy.column_stack((numpy.ones(rows), treatment))
-        bread = numpy.linalg.inv(dose.T @ dose / rows)
-        score = dose * (state["pseudo"] - dose @ coefficients)[:, None]
-        gamma = state["gamma"]
-        centred = state["confounders"] - state["confounders"].mean(axis=0)
-        averaged = dose.mean(axis=0)[None, :] * (centred @ gamma[2:])[:, None]
-        moving = state["weights"] * state["live"]
-        carried = (
-            dose * (state["error"] * state["live"] / state["own"])[:, None]
-        )
-        mixed = state["kernel"].project(carried) - (
-            carried * state["marginal"][:, None]
-        ).mean(axis=0)
-        outcome = state["outcome"]
-        plug = numpy.column_stack(
-            (
-                numpy.ones(rows),
-                treatment,
-                numpy.repeat(
-                    state["confounders"].mean(axis=0)[None, :], rows, axis=0
-                ),
-            )
-        )
-        slope = dose.T @ (plug - state["weights"][:, None] * outcome) / rows
-        phi = (outcome * state["error"][:, None]) @ numpy.linalg.inv(
-            outcome.T @ outcome / rows
-        )
-        design = state["design"]
-        residuals = state["residuals"]
-        variance = state["variance"]
-        local = numpy.column_stack(
-            (
-                design * (residuals / variance)[:, None],
-                (residuals**2 / variance - 1.0) / (2.0 * variance),
-            )
-        )
-        lean = (
-            dose.T
-            @ ((state["error"] * moving)[:, None] * (state["scores"] - local))
-            / rows
-        )
-        chi = numpy.column_stack(
-            (
-                (design * residuals[:, None])
-                @ numpy.linalg.inv(design.T @ design / rows),
-                residuals**2 - variance,
-            )
-        )
-        total = score + averaged + mixed + phi @ slope.T + chi @ lean.T
-        result: numpy.ndarray = total @ bread.T
-        return result
-
-
-class Record:
-    """The diagnostics record of a doubly robust fit."""
-
-    @classmethod
-    def describe(
-        cls, state: dict[str, Any], policy: Config, dof: float
-    ) -> dict[str, Any]:
-        """Builds the diagnostics record of a fit.
-
-        Args:
-            state: The output of `Robust.nuisances`.
-            policy: Supplies the cap, the covariance kind and the declared
-                assumptions.
-            dof: The Satterthwaite degrees of freedom.
-
-        Returns:
-            The diagnostics dictionary.
-        """
-        weights = state["weights"]
-        treatment = state["treatment"]
-        return {
-            "converged": True,
-            "iterations": 1,
-            "likelihood": "gaussian",
-            "estimator_family": "causal_continuous_aipw",
-            "method": "kennedy_2017_pseudo_outcome_linear_projection",
-            "uncertainty_method": (
-                "stacked_estimating_equation_sandwich"
-                if policy.covariance == "iid"
-                else "clustered_stacked_estimating_equation_sandwich"
-            ),
-            "nuisance_model_uncertainty": "propagated",
-            "degrees_of_freedom": dof,
-            "treatment_position": policy.treatment,
-            "treatment_density_model": {
-                "method": "ordinary_least_squares_gaussian_density",
-                "marginal_density": "covariate_average_of_conditional_density",
-                "residual_scale": math.sqrt(state["variance"]),
-            },
-            "outcome_model": {
-                "method": "ordinary_least_squares_additive",
-                "treatment_coefficient": float(state["gamma"][1]),
-            },
-            "overlap": {
-                "status": "diagnosed_not_proven",
-                "treatment_min": float(numpy.min(treatment)),
-                "treatment_max": float(numpy.max(treatment)),
-                "variance_ratio": state["ratio"],
-            },
-            "weights": {
-                "raw_max": float(numpy.max(state["raw"])),
-                "capped_max": float(numpy.max(weights)),
-                "cap": policy.cap,
-                "fraction_capped": float(numpy.mean(~state["live"])),
-                "effective_sample_size": state["effective"],
-                "effective_sample_fraction": state["effective"] / len(weights),
-                "normalization": "covariate_averaged_over_conditional_density",
-            },
-            "estimand_interpretation": (
-                "the slope of the least-squares line through the average "
-                "dose-response curve under the observed treatment "
-                "distribution; it is the one-unit marginal effect when the "
-                "curve is linear"
-            ),
-            "capability": {
-                "status": "experimental",
-                "name": "continuous_treatment_effect",
-                "contract": "linear_projection_of_dose_response",
-                "assumptions": list(policy.continuous_treatment_assumptions),
-                "evidence": list(EVIDENCE),
-                "limitations": list(LIMITS),
-            },
-            "limitations": list(LIMITS),
-        }
 
 
 class Reference:
