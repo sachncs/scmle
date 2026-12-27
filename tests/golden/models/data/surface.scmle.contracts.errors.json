@@ -81,11 +81,17 @@
   "kind": "class",
   "members": {
    "causes": {
-    "kind": "tuple"
+    "kind": "member_descriptor"
    },
-   "dump": {
+   "encode": {
     "kind": "method",
     "signature": "(self) -> collections.abc.Mapping[str, object]"
+   },
+   "kind": {
+    "kind": "member_descriptor"
+   },
+   "message": {
+    "kind": "member_descriptor"
    },
    "of": {
     "kind": "classmethod",
@@ -95,11 +101,10 @@
     "kind": "property"
    },
    "trace": {
-    "kind": "constant",
-    "value": ""
+    "kind": "member_descriptor"
    }
   },
-  "signature": "(kind: str, message: str, trace: str = '', causes: tuple[str, ...] = ()) -> None"
+  "signature": "(*, kind: str, message: str, trace: str = '', causes: tuple[str, ...] = ()) -> None"
  },
  "InputError": {
   "bases": [

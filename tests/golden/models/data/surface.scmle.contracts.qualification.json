@@ -24,6 +24,10 @@
    "clean": {
     "kind": "member_descriptor"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "defect": {
     "kind": "member_descriptor"
    },
@@ -33,12 +37,12 @@
    "detector": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "fallout": {
     "kind": "property"
-   },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
    },
    "migrations": {
     "kind": "tuple"
@@ -51,10 +55,6 @@
    },
    "seeds": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(detector: str, defect: str, planted: int, detected: int, clean: int, alarms: int, seeds: tuple[str | int, ...]) -> None"
@@ -81,12 +81,16 @@
    "decision": {
     "kind": "member_descriptor"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "effect": {
     "kind": "member_descriptor"
    },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "identifier": {
     "kind": "member_descriptor"
@@ -117,10 +121,6 @@
    },
    "tier": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(identifier: str, null: str, statistic: float, p_value: float | None, interval: tuple[float, float] | None, effect: float, n: int, decision: scmle.contracts.qualification.Decision, subset: scmle.contracts.qualification.Subset, seeds: tuple[str | int, ...], tier: scmle.contracts.qualification.Tier) -> None"
@@ -149,12 +149,16 @@
    "checks": {
     "kind": "member_descriptor"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "effect": {
     "kind": "member_descriptor"
    },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "identifier": {
     "kind": "member_descriptor"
@@ -167,10 +171,6 @@
    },
    "tier": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(identifier: str, statement: str, checks: tuple[str, ...], adjusted_p_value: float | None, effect: float, tier: scmle.contracts.qualification.Tier, assumptions: tuple[str, ...]) -> None"
@@ -203,9 +203,83 @@
    }
   }
  },
+ "Field": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "name"
+  ],
+  "kind": "class",
+  "members": {
+   "blanks": {
+    "kind": "method",
+    "signature": "(self, values: tuple[str, ...]) -> None"
+   },
+   "count": {
+    "kind": "method",
+    "signature": "(self, value: Any, minimum: int = 0) -> int"
+   },
+   "fail": {
+    "kind": "method",
+    "signature": "(self, error: scmle.contracts.errors.ScmleError) -> NoReturn"
+   },
+   "finite": {
+    "kind": "method",
+    "signature": "(self, value: Any) -> float"
+   },
+   "instant": {
+    "kind": "method",
+    "signature": "(self, value: str) -> str"
+   },
+   "moment": {
+    "kind": "method",
+    "signature": "(self, value: str) -> datetime.datetime"
+   },
+   "name": {
+    "kind": "member_descriptor"
+   },
+   "native": {
+    "kind": "method",
+    "signature": "(self, value: Any) -> object"
+   },
+   "probability": {
+    "kind": "method",
+    "signature": "(self, value: Any) -> float"
+   },
+   "require": {
+    "kind": "method",
+    "signature": "(self, value: str) -> str"
+   },
+   "tupled": {
+    "kind": "method",
+    "signature": "(self, value: Any) -> None"
+   }
+  },
+  "signature": "(name: str) -> None"
+ },
  "INTERVAL_LENGTH": {
   "kind": "constant",
   "value": 2
+ },
+ "Stored": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "kind"
+  ],
+  "kind": "class",
+  "members": {
+   "kind": {
+    "kind": "member_descriptor"
+   },
+   "require": {
+    "kind": "method",
+    "signature": "(self, record: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]"
+   }
+  },
+  "signature": "(kind: type) -> None"
  },
  "Subset": {
   "bases": [
@@ -250,25 +324,5 @@
     "value": "unverified"
    }
   }
- },
- "count": {
-  "kind": "function",
-  "signature": "(value: Any, name: str, minimum: int = 0) -> int"
- },
- "finite": {
-  "kind": "function",
-  "signature": "(value: Any, name: str) -> float"
- },
- "probability": {
-  "kind": "function",
-  "signature": "(value: Any, name: str) -> float"
- },
- "require": {
-  "kind": "function",
-  "signature": "(cls: Any, record: collections.abc.Mapping[str, typing.Any]) -> dict[str, typing.Any]"
- },
- "tupled": {
-  "kind": "function",
-  "signature": "(value: Any, name: str) -> None"
  }
 }

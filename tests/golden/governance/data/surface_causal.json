@@ -58,7 +58,7 @@
      "df"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(estimate: float, se: float, low: float, high: float, level: float, n: int, df: float) -> None"
    },
@@ -80,7 +80,7 @@
      "nuisance_digest"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(estimand: str, estimate: float, se: float, low: float, high: float, level: float, n: int, received: int, overlap: dict[str, typing.Any], population: str, nuisance_digest: str) -> None"
    },
@@ -140,7 +140,7 @@
      "evaluated"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(accepted: collections.abc.Mapping[str, str], records: tuple[scmle.causal.identification.attest.Attestation, ...], rejected: collections.abc.Mapping[str, str], evaluated: str) -> None"
    },
@@ -159,10 +159,10 @@
      "signature"
     ],
     "methods": {
-     "from_dict": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "decode": "classmethod (cls, record: collections.abc.Mapping[str, typing.Any]) -> Self",
+     "encode": "method (self) -> dict[str, typing.Any]",
      "payload": "method (self) -> dict[str, typing.Any]",
      "signed": "method (self, key: str | bytes) -> Self",
-     "to_dict": "method (self) -> dict[str, typing.Any]",
      "verify": "method (self, key: str | bytes | None) -> bool"
     },
     "signature": "(assumption: str, attestor: str, statement: str, evidence: str, date: str, expires: str, scope: str, signature: str = '') -> None"
@@ -191,7 +191,7 @@
      "ran"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(alpha: float, tests: tuple[scmle.causal.identification.battery.Test, ...], rejected: tuple[str, ...], passed: bool, ran: bool) -> None"
    },
@@ -209,7 +209,7 @@
      "passed"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(strata: dict[str, tuple[float, float]], sign: int, agreeing: bool, q: float, heterogeneity: float, alpha: float, passed: bool) -> None"
    },
@@ -225,7 +225,7 @@
      "se"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(name: str, kind: str, p_value: float, estimate: float | None = None, se: float | None = None) -> None"
    }
@@ -252,7 +252,7 @@
      "rows"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(status: str, reason: str, rows: int | None = None) -> None"
    }
@@ -299,9 +299,9 @@
     ],
     "methods": {
      "breakdown": "method (self) -> float | None",
+     "encode": "method (self) -> dict[str, typing.Any]",
      "joint": "method (self, truth: collections.abc.Sequence[float], events: collections.abc.Sequence[int]) -> float | None",
-     "sensitivity": "method (self, m: float) -> tuple[float, float]",
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "sensitivity": "method (self, m: float) -> tuple[float, float]"
     },
     "signature": "(estimate: float, se: float, low: float, high: float, level: float, groups: dict[str, int], untreated: int, events: tuple[int, ...], coefficients: tuple[float, ...], ses: tuple[float, ...], covariance: tuple[tuple[float, ...], ...], pretrend: float | None, drift: float | None, horizon: float, blocks: tuple[tuple[float, tuple[tuple[float, ...], ...]], ...]) -> None"
    },
@@ -361,8 +361,8 @@
      "n"
     ],
     "methods": {
-     "excludes": "method (self, value: float) -> bool",
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]",
+     "excludes": "method (self, value: float) -> bool"
     },
     "signature": "(estimate: float, se: float, wald_low: float, wald_high: float, stage: float, fstat: float, weak: bool, ar_kind: str, ar_low: float, ar_high: float, low: float, high: float, headline: str, level: float, n: int) -> None"
    }
@@ -417,7 +417,7 @@
      "sensitivity"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(estimate: float, corrected: float, se: float, low: float, high: float, level: float, bandwidth: float, n_left: int, n_right: int, density: float, placebos: dict[str, dict[str, float]], balance: dict[str, dict[str, float]], sensitivity: dict[str, dict[str, float]]) -> None"
    },
@@ -775,7 +775,7 @@
      "chartered"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]",
+     "encode": "method (self) -> dict[str, typing.Any]",
      "verdict": "method (self, name: str) -> scmle.causal.identification.select.Verdict"
     },
     "signature": "(status: str, primary: str | None, multiverse: tuple[str, ...], verdicts: tuple[scmle.causal.identification.select.Verdict, ...], order: tuple[str, ...], chartered: bool) -> None"
@@ -793,7 +793,7 @@
      "checked"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(strategy: str, eligible: bool, assumptions: tuple[str, ...] = (), design: tuple[str, ...] = (), reasons: tuple[str, ...] = (), checked: bool = False) -> None"
    }
@@ -846,7 +846,7 @@
      "covariate"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(estimate: float, rv: float, rvalpha: float, benchmark: str, r2yz: float, r2dz: float, bias: float, low: float, high: float, holds: bool, covariate: str | None) -> None"
    }
@@ -890,7 +890,7 @@
      "alpha"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(effect: float, gaps: tuple[float, ...], weights: dict[str, float], pre_rmspe: float, post_rmspe: float, ratio: float, p_value: float, donors: int, floor: float, placebos: dict[str, float], alpha: float) -> None"
    }
@@ -922,7 +922,7 @@
      "action"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(tier: scmle.contracts.qualification.Tier | None, status: str, conditions: dict[str, bool], reasons: tuple[str, ...], action: str) -> None"
    },

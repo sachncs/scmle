@@ -1,4 +1,8 @@
 {
+ "BINS": {
+  "kind": "constant",
+  "value": 12
+ },
  "Boosting": {
   "bases": [
    "scmle.models.survival.estimators.Survival"
@@ -41,9 +45,36 @@
   },
   "signature": "(bins: int = 12, learning_rate: float = 0.1, max_leaf_nodes: int = 15, random_state: int = 0) -> None"
  },
- "DEFAULT_BINS": {
+ "CAP": {
   "kind": "constant",
-  "value": 12
+  "value": 300000
+ },
+ "Curve": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "moments",
+   "levels"
+  ],
+  "kind": "class",
+  "members": {
+   "at": {
+    "kind": "method",
+    "signature": "(self, times: Any, before: float) -> numpy.ndarray"
+   },
+   "estimate": {
+    "kind": "classmethod",
+    "signature": "(cls, duration: Any, event: Any) -> Self"
+   },
+   "levels": {
+    "kind": "member_descriptor"
+   },
+   "moments": {
+    "kind": "member_descriptor"
+   }
+  },
+  "signature": "(*, moments: numpy.ndarray, levels: numpy.ndarray) -> None"
  },
  "Hazards": {
   "bases": [
@@ -54,6 +85,10 @@
    "fit": {
     "kind": "method",
     "signature": "(self, features: Any, duration: Any, event: Any = None) -> Self"
+   },
+   "objective": {
+    "kind": "method",
+    "signature": "(self, beta: numpy.ndarray, matrix: numpy.ndarray, seen: numpy.ndarray, first: numpy.ndarray) -> tuple[float, numpy.ndarray]"
    },
    "predict": {
     "kind": "method",
@@ -74,14 +109,6 @@
    }
   },
   "signature": "(penalty: float = 1.0) -> None"
- },
- "MAX_EXPANDED_ROWS": {
-  "kind": "constant",
-  "value": 300000
- },
- "MIN_BIN_EVENTS": {
-  "kind": "constant",
-  "value": 1
  },
  "Marginal": {
   "bases": [
@@ -125,6 +152,10 @@
     "kind": "method",
     "signature": "(self, features: Any, duration: Any, event: Any = None) -> Self"
    },
+   "observed": {
+    "kind": "staticmethod",
+    "signature": "(duration: numpy.ndarray, event: Any) -> numpy.ndarray"
+   },
    "predict": {
     "kind": "method",
     "signature": "(self, features: Any) -> numpy.ndarray"
@@ -144,13 +175,5 @@
    }
   },
   "signature": "()"
- },
- "kaplan_meier": {
-  "kind": "function",
-  "signature": "(duration: numpy.ndarray, event: numpy.ndarray) -> tuple[numpy.ndarray, numpy.ndarray]"
- },
- "stair": {
-  "kind": "function",
-  "signature": "(moments: numpy.ndarray, values: numpy.ndarray, times: numpy.ndarray, before: float) -> numpy.ndarray"
  }
 }

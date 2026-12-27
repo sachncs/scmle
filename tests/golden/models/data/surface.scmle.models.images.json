@@ -38,6 +38,10 @@
   ],
   "kind": "class",
   "members": {
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "max_iter": {
     "kind": "member_descriptor"
    },
@@ -58,10 +62,6 @@
    },
    "size": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(size: tuple[int, int] = (16, 16), mode: str = 'RGB', normalize: bool = True, regularization: float = 1.0, max_iter: int = 500, random_state: int = 0) -> None"

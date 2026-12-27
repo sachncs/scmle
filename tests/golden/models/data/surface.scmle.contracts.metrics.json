@@ -77,7 +77,7 @@
    },
    "naturalise": {
     "kind": "method",
-    "signature": "(self, scorer_value: float) -> float"
+    "signature": "(self, value: float) -> float"
    },
    "score": {
     "kind": "method",

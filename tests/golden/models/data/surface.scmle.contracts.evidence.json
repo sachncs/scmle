@@ -29,9 +29,13 @@
     "kind": "method",
     "signature": "(self) -> str"
    },
-   "from_dict": {
+   "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "ordered": {
     "kind": "method",
@@ -56,10 +60,6 @@
    "sign": {
     "kind": "method",
     "signature": "(self, signing_key: str | bytes) -> str"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    },
    "verify": {
     "kind": "method",
@@ -122,9 +122,13 @@
    "decision": {
     "kind": "member_descriptor"
    },
-   "from_dict": {
+   "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "inputs": {
     "kind": "member_descriptor"
@@ -146,10 +150,6 @@
    },
    "scope": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(criterion: str, claim: str, scope: collections.abc.Mapping[str, str], inputs: collections.abc.Mapping[str, str], command: str, artifact: collections.abc.Mapping[str, str], result: scmle.contracts.evidence.Outcome, reviewer: str, observed: str, limitations: tuple[str, ...], decision: scmle.contracts.evidence.Disposition) -> None"
@@ -157,9 +157,5 @@
  "VERSION": {
   "kind": "constant",
   "value": 2
- },
- "require": {
-  "kind": "function",
-  "signature": "(value: str, field_name: str) -> str"
  }
 }

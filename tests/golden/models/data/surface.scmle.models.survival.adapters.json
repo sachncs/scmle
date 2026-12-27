@@ -1,4 +1,7 @@
 {
+ "ADAPTERS": {
+  "kind": "tuple"
+ },
  "Cox": {
   "bases": [
    "scmle.contracts.models.Model"
@@ -58,8 +61,5 @@
   "value": [
    "survival"
   ]
- },
- "SURVIVAL_ADAPTERS": {
-  "kind": "tuple"
  }
 }

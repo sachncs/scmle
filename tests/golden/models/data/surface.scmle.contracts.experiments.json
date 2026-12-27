@@ -17,15 +17,15 @@
    "action": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, str]"
+   },
    "reason": {
     "kind": "member_descriptor"
    },
    "technique": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, str]"
    }
   },
   "signature": "(technique: str, action: scmle.contracts.experiments.Edict, reason: str) -> None"
@@ -75,9 +75,13 @@
    "decisions": {
     "kind": "member_descriptor"
    },
-   "from_dict": {
+   "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: dict[str, typing.Any]) -> Self"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "identifier": {
     "kind": "member_descriptor"
@@ -94,10 +98,6 @@
    },
    "task": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    },
    "validation": {
     "kind": "member_descriptor"
@@ -206,8 +206,16 @@
    "access": {
     "kind": "member_descriptor"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "deviation": {
     "kind": "member_descriptor"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "error": {
     "kind": "member_descriptor"
@@ -223,10 +231,6 @@
    },
    "identifier": {
     "kind": "member_descriptor"
-   },
-   "load": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
    },
    "metric": {
     "kind": "member_descriptor"
@@ -254,10 +258,6 @@
    },
    "strategy": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    },
    "training": {
     "kind": "member_descriptor"

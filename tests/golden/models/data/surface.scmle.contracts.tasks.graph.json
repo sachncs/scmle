@@ -63,22 +63,18 @@
   ],
   "kind": "class",
   "members": {
+   "derive": {
+    "kind": "staticmethod",
+    "signature": "(name: str, op: str, source: str, **params: Any) -> dict[str, typing.Any]"
+   },
+   "featurize": {
+    "kind": "classmethod",
+    "signature": "(cls, record: dict[str, typing.Any], value: str) -> list[dict[str, typing.Any]]"
+   },
    "model_config": {
     "kind": "dict"
    }
   },
   "signature": "(*, name: str, op: str, inputs: list[str], params: dict[str, typing.Any] = <factory>) -> None"
- },
- "derive": {
-  "kind": "function",
-  "signature": "(name: str, op: str, source: str, **params: Any) -> dict[str, typing.Any]"
- },
- "featurize": {
-  "kind": "function",
-  "signature": "(record: dict[str, typing.Any], value: str) -> list[dict[str, typing.Any]]"
- },
- "horizons": {
-  "kind": "function",
-  "signature": "(value: str, horizon: int) -> list[str]"
  }
 }

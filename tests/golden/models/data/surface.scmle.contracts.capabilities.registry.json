@@ -1,8 +1,4 @@
 {
- "CAPABILITY_SCHEMA_VERSION": {
-  "kind": "constant",
-  "value": 2
- },
  "MIGRATIONS": {
   "kind": "tuple"
  },
@@ -18,7 +14,11 @@
    },
    "diagnose": {
     "kind": "method",
-    "signature": "(self, key: scmle.contracts.capabilities.declarations.Coordinate, allowed_statuses: collections.abc.Collection[scmle.contracts.capabilities.axes.Status] | None = None, *, environment: scmle.contracts.capabilities.declarations.Environment | None = None, row_count: int | None = None) -> tuple[scmle.contracts.capabilities.declarations.Reason, ...]"
+    "signature": "(self, key: scmle.contracts.capabilities.declarations.Coordinate, statuses: collections.abc.Collection[scmle.contracts.capabilities.axes.Status] | None = None, *, environment: scmle.contracts.capabilities.declarations.Environment | None = None, rows: int | None = None) -> tuple[scmle.contracts.capabilities.declarations.Reason, ...]"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
    },
    "refuse": {
     "kind": "method",
@@ -30,21 +30,17 @@
    },
    "require": {
     "kind": "method",
-    "signature": "(self, key: scmle.contracts.capabilities.declarations.Coordinate, allowed_statuses: collections.abc.Collection[scmle.contracts.capabilities.axes.Status] | None = None, *, environment: scmle.contracts.capabilities.declarations.Environment | None = None, row_count: int | None = None) -> scmle.contracts.capabilities.declarations.Capability"
+    "signature": "(self, key: scmle.contracts.capabilities.declarations.Coordinate, statuses: collections.abc.Collection[scmle.contracts.capabilities.axes.Status] | None = None, *, environment: scmle.contracts.capabilities.declarations.Environment | None = None, rows: int | None = None) -> scmle.contracts.capabilities.declarations.Capability"
    },
    "seed": {
     "kind": "classmethod",
     "signature": "(cls, capabilities: collections.abc.Iterable[scmle.contracts.capabilities.declarations.Capability] = ()) -> 'Registry'"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
-   },
-   "to_json": {
-    "kind": "method",
-    "signature": "(self) -> str"
    }
   },
   "signature": "(capabilities: collections.abc.Iterable[scmle.contracts.capabilities.declarations.Capability] = (), families: collections.abc.Iterable[scmle.contracts.capabilities.declarations.Declaration] = ()) -> None"
+ },
+ "VERSION": {
+  "kind": "constant",
+  "value": 2
  }
 }

@@ -70,10 +70,6 @@
   ],
   "kind": "class",
   "members": {
-   "anchor": {
-    "kind": "classmethod",
-    "signature": "(cls, value: datetime.datetime) -> datetime.datetime"
-   },
    "canonize": {
     "kind": "method",
     "signature": "(self) -> str"
@@ -85,6 +81,10 @@
    "identify": {
     "kind": "classmethod",
     "signature": "(cls, value: str, info: Any) -> str"
+   },
+   "instant": {
+    "kind": "classmethod",
+    "signature": "(cls, value: datetime.datetime) -> datetime.datetime"
    },
    "linked": {
     "kind": "classmethod",
@@ -109,7 +109,7 @@
     "signature": "(cls, value: dict[str, object], info: Any) -> dict[str, object]"
    },
    "spelling": {
-    "kind": "Migration"
+    "kind": "Nested"
    }
   },
   "signature": "(*, schema_version: Annotated[int, Ge(ge=1)] = 1, model_fingerprint: str, bundle_digest: str, input_fingerprint: str, snapshot: scmle.contracts.explanations.Snapshot, lineage: scmle.contracts.explanations.Lineage, method: scmle.contracts.explanations.Method, output: Any, timestamp: datetime.datetime, software: str, uncertainty: dict[str, typing.Any], stability: dict[str, typing.Any], limitations: tuple[str, ...], caveat: str, clearance: scmle.contracts.explanations.Clearance, links: tuple[scmle.contracts.explanations.Link, ...]) -> None"
@@ -210,13 +210,5 @@
    }
   },
   "signature": "(*, identifier: str, version: str, digest: str) -> None"
- },
- "require": {
-  "kind": "function",
-  "signature": "(value: str, field_name: str) -> str"
- },
- "sanitise": {
-  "kind": "function",
-  "signature": "(value: Any, field_name: str = 'value') -> object"
  }
 }

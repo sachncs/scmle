@@ -14,6 +14,10 @@
   ],
   "kind": "class",
   "members": {
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
    "extras": {
     "kind": "member_descriptor"
    },
@@ -37,13 +41,9 @@
    },
    "status": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
    }
   },
-  "signature": "(key: scmle.contracts.capabilities.declarations.Coordinate, status: scmle.contracts.capabilities.axes.Status, extras: tuple[str, ...], resources: scmle.contracts.capabilities.declarations.Resources, modes: tuple[str, ...], links: tuple[str, ...] = (), limitations: tuple[str, ...] = ()) -> None"
+  "signature": "(*, key: scmle.contracts.capabilities.declarations.Coordinate, status: scmle.contracts.capabilities.axes.Status, extras: tuple[str, ...], resources: scmle.contracts.capabilities.declarations.Resources, modes: tuple[str, ...], links: tuple[str, ...] = (), limitations: tuple[str, ...] = ()) -> None"
  },
  "Coordinate": {
   "bases": [
@@ -61,6 +61,10 @@
   ],
   "kind": "class",
   "members": {
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, str]"
+   },
    "evaluation": {
     "kind": "member_descriptor"
    },
@@ -85,18 +89,11 @@
    "task": {
     "kind": "member_descriptor"
    },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, str]"
-   },
    "uncertainty": {
     "kind": "member_descriptor"
    }
   },
-  "signature": "(modality: scmle.contracts.capabilities.axes.Modality, task: scmle.contracts.tasks.kinds.Task, family: str, evaluation: scmle.contracts.capabilities.axes.Evaluation, uncertainty: scmle.contracts.capabilities.axes.Uncertainty, fairness: scmle.contracts.capabilities.axes.Fairness, explainability: scmle.contracts.capabilities.axes.Explainability, inference: scmle.contracts.capabilities.axes.Inference) -> None"
- },
- "DEFAULT_MODEL_FAMILY_DECLARATIONS": {
-  "kind": "tuple"
+  "signature": "(*, modality: scmle.contracts.capabilities.axes.Modality, task: scmle.contracts.tasks.kinds.Task, family: str, evaluation: scmle.contracts.capabilities.axes.Evaluation, uncertainty: scmle.contracts.capabilities.axes.Uncertainty, fairness: scmle.contracts.capabilities.axes.Fairness, explainability: scmle.contracts.capabilities.axes.Explainability, inference: scmle.contracts.capabilities.axes.Inference) -> None"
  },
  "Declaration": {
   "bases": [
@@ -117,6 +114,10 @@
    "accommodates": {
     "kind": "method",
     "signature": "(self, modality: scmle.contracts.capabilities.axes.Modality) -> bool"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
    },
    "extras": {
     "kind": "member_descriptor"
@@ -144,13 +145,9 @@
    },
    "status": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
    }
   },
-  "signature": "(family: str, status: scmle.contracts.capabilities.axes.Status, modalities: tuple[scmle.contracts.capabilities.axes.Modality, ...], extras: tuple[str, ...], resources: 'Resources', modes: tuple[str, ...], links: tuple[str, ...] = (), limitations: tuple[str, ...] = ()) -> None"
+  "signature": "(*, family: str, status: scmle.contracts.capabilities.axes.Status, modalities: tuple[scmle.contracts.capabilities.axes.Modality, ...], extras: tuple[str, ...], resources: 'Resources', modes: tuple[str, ...], links: tuple[str, ...] = (), limitations: tuple[str, ...] = ()) -> None"
  },
  "Environment": {
   "bases": [
@@ -185,7 +182,10 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(extras: frozenset[str] = frozenset(), cores: int | None = None, memory: float | None = None, disk: float | None = None, available: bool | None = None, online: bool | None = None) -> None"
+  "signature": "(*, extras: frozenset[str] = frozenset(), cores: int | None = None, memory: float | None = None, disk: float | None = None, available: bool | None = None, online: bool | None = None) -> None"
+ },
+ "FAMILIES": {
+  "kind": "tuple"
  },
  "RESOURCES": {
   "kind": "Migration"
@@ -205,6 +205,10 @@
    "code": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
    "expected": {
     "kind": "member_descriptor"
    },
@@ -213,13 +217,9 @@
    },
    "observed": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
    }
   },
-  "signature": "(code: str, message: str, expected: object | None = None, observed: object | None = None) -> None"
+  "signature": "(*, code: str, message: str, expected: object | None = None, observed: object | None = None) -> None"
  },
  "Resources": {
   "bases": [
@@ -242,6 +242,10 @@
    "disk": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
    "memory": {
     "kind": "member_descriptor"
    },
@@ -259,13 +263,9 @@
    },
    "rows": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
    }
   },
-  "signature": "(cores: int = 1, memory: float = 1.0, disk: float = 0.0, required: bool = False, network: bool = False, rows: int | None = None, notes: tuple[str, ...] = ()) -> None"
+  "signature": "(*, cores: int = 1, memory: float = 1.0, disk: float = 0.0, required: bool = False, network: bool = False, rows: int | None = None, notes: tuple[str, ...] = ()) -> None"
  },
  "TYPE_CHECKING": {
   "kind": "constant",

@@ -1,4 +1,31 @@
 {
+ "Cloak": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "key"
+  ],
+  "kind": "class",
+  "members": {
+   "conceal": {
+    "kind": "method",
+    "signature": "(self, counts: collections.abc.Mapping[str, int], floor: int = 5) -> dict[str, str]"
+   },
+   "derive": {
+    "kind": "classmethod",
+    "signature": "(cls, levels: collections.abc.Mapping[str, collections.abc.Mapping[str, int]]) -> Self"
+   },
+   "key": {
+    "kind": "member_descriptor"
+   },
+   "token": {
+    "kind": "method",
+    "signature": "(self, value: str) -> str"
+   }
+  },
+  "signature": "(*, key: str) -> None"
+ },
  "Conformance": {
   "bases": [
    "builtins.object"
@@ -27,7 +54,7 @@
     "kind": "property"
    }
   },
-  "signature": "(missing: tuple[str, ...], extra: tuple[str, ...], gaps: dict[str, int], unseen: dict[str, list[str]]) -> None"
+  "signature": "(*, missing: tuple[str, ...], extra: tuple[str, ...], gaps: dict[str, int], unseen: dict[str, list[str]]) -> None"
  },
  "DIGEST": {
   "kind": "constant",
@@ -84,6 +111,10 @@
    "consumed": {
     "kind": "property"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: dict[str, typing.Any]) -> Self"
+   },
    "derived": {
     "kind": "member_descriptor"
    },
@@ -93,15 +124,15 @@
    "dtypes": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "extras": {
     "kind": "member_descriptor"
    },
    "features": {
     "kind": "property"
-   },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: dict[str, typing.Any]) -> Self"
    },
    "group": {
     "kind": "member_descriptor"
@@ -132,13 +163,9 @@
    },
    "time": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
-  "signature": "(target: str, task: str, numeric: tuple[str, ...], categorical: tuple[str, ...], dtypes: dict[str, str], categories: dict[str, list[str]], classes: tuple[Any, ...] | None, extras: tuple[str, ...] = (), series: tuple[dict[str, typing.Any], ...] = (), derived: tuple[str, ...] = (), digests: dict[str, str] = <factory>, group: str | None = None, time: str | None = None, optional: tuple[str, ...] = (), targets: tuple[str, ...] = (), salt: str = '') -> None"
+  "signature": "(*, target: str, task: str, numeric: tuple[str, ...], categorical: tuple[str, ...], dtypes: dict[str, str], categories: dict[str, list[str]], classes: tuple[Any, ...] | None, extras: tuple[str, ...] = (), series: tuple[dict[str, typing.Any], ...] = (), derived: tuple[str, ...] = (), digests: dict[str, str] = <factory>, group: str | None = None, time: str | None = None, optional: tuple[str, ...] = (), targets: tuple[str, ...] = (), salt: str = '') -> None"
  },
  "KEY": {
   "kind": "constant",
@@ -147,17 +174,5 @@
  "MARK": {
   "kind": "constant",
   "value": "~"
- },
- "conceal": {
-  "kind": "function",
-  "signature": "(counts: collections.abc.Mapping[str, int], key: str, floor: int = 5) -> dict[str, str]"
- },
- "derive": {
-  "kind": "function",
-  "signature": "(levels: collections.abc.Mapping[str, collections.abc.Mapping[str, int]]) -> str"
- },
- "token": {
-  "kind": "function",
-  "signature": "(value: str, key: str) -> str"
  }
 }

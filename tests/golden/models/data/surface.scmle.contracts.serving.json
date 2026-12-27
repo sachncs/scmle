@@ -13,6 +13,14 @@
   ],
   "kind": "class",
   "members": {
+   "digest": {
+    "kind": "staticmethod",
+    "signature": "(schema: collections.abc.Mapping[str, typing.Any]) -> str"
+   },
+   "parse": {
+    "kind": "classmethod",
+    "signature": "(cls, payload: object, limit: int) -> Self"
+   },
    "records": {
     "kind": "member_descriptor"
    },
@@ -23,7 +31,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(records: list[dict[str, typing.Any]], schema_version: str = '1', schema: str | None = None) -> None"
+  "signature": "(*, records: list[dict[str, typing.Any]], schema_version: str = '1', schema: str | None = None) -> None"
  },
  "MismatchError": {
   "bases": [
@@ -102,13 +110,5 @@
    "report",
    "reject"
   ]
- },
- "digest": {
-  "kind": "function",
-  "signature": "(schema: collections.abc.Mapping[str, typing.Any]) -> str"
- },
- "parse": {
-  "kind": "function",
-  "signature": "(payload: object, max_records: int) -> scmle.contracts.serving.Inquiry"
  }
 }

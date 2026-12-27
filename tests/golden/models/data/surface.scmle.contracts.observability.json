@@ -67,6 +67,10 @@
    "category": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "fields": {
     "kind": "member_descriptor"
    },
@@ -93,10 +97,6 @@
    },
    "timestamp": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(request: str, run: str, model_fingerprint: str, outcome: str, latency: float, timestamp: str, fingerprint: str | None = None, category: str | None = None, fields: tuple[str, ...] = ()) -> None"
@@ -113,6 +113,14 @@
   ],
   "kind": "class",
   "members": {
+   "canonize": {
+    "kind": "method",
+    "signature": "(self, metrics: collections.abc.Sequence[scmle.contracts.observability.Sample], events: collections.abc.Sequence[scmle.contracts.observability.Inference]) -> str"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "fields": {
     "kind": "member_descriptor"
    },
@@ -127,10 +135,6 @@
    },
    "thresholds": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(retention: int, signals: tuple[scmle.contracts.observability.Indicator, ...], fields: tuple[str, ...], thresholds: collections.abc.Mapping[str, float]) -> None"
@@ -149,9 +153,13 @@
   ],
   "kind": "class",
   "members": {
-   "from_dict": {
+   "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "kind": {
     "kind": "member_descriptor"
@@ -165,10 +173,6 @@
    "timestamp": {
     "kind": "member_descriptor"
    },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
-   },
    "unit": {
     "kind": "member_descriptor"
    },
@@ -177,17 +181,5 @@
    }
   },
   "signature": "(name: str, kind: scmle.contracts.observability.Indicator, value: float, unit: str, timestamp: str, labels: collections.abc.Mapping[str, str] = <factory>) -> None"
- },
- "canonize": {
-  "kind": "function",
-  "signature": "(metrics: collections.abc.Sequence[scmle.contracts.observability.Sample], events: collections.abc.Sequence[scmle.contracts.observability.Inference], policy: scmle.contracts.observability.Requirements) -> str"
- },
- "require": {
-  "kind": "function",
-  "signature": "(value: str, field_name: str) -> str"
- },
- "validate": {
-  "kind": "function",
-  "signature": "(value: str, field_name: str) -> str"
  }
 }

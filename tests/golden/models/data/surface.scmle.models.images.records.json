@@ -19,6 +19,10 @@
    "duplicates": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "migrations": {
     "kind": "tuple"
    },
@@ -36,10 +40,6 @@
    },
    "threshold": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(reference_hash: str, observed_hash: str, pixels: float, duplicates: float, threshold: float) -> None"
@@ -60,6 +60,10 @@
    "accuracy": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "labels": {
     "kind": "member_descriptor"
    },
@@ -74,10 +78,6 @@
    },
    "samples": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(samples: int, accuracy: float, macro_f1: float, log_loss: float, labels: tuple[str, ...]) -> None"
@@ -98,6 +98,10 @@
    "digest": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "input_hash": {
     "kind": "member_descriptor"
    },
@@ -112,10 +116,6 @@
    },
    "terms": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(digest: str, input_hash: str | None, method: str, terms: tuple[tuple[str, float], ...], limitations: tuple[str, ...]) -> None"
@@ -142,15 +142,15 @@
    "digest": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "path": {
     "kind": "member_descriptor"
    },
    "schema_version": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(path: str, digest: str, schema_version: int = 1) -> None"

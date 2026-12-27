@@ -22,7 +22,7 @@
      "response"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(verdict: scmle.operations.classify.Verdict, categories: tuple[scmle.operations.signals.Category, ...], breached: tuple[str, ...], unobserved: tuple[str, ...], caveats: tuple[str, ...], severity: str, response: str) -> None"
    },
@@ -89,7 +89,7 @@
      "retrain"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(action: str, reasons: tuple[str, ...], withheld: str | None, escalation: str | None, challenger: str | None, retrain: bool) -> None"
    },
@@ -151,7 +151,7 @@
      "outcome"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(done: bool, reasons: tuple[str, ...], outcome: scmle.deploy.release_state.Outcome | None = None) -> None"
    }
@@ -332,7 +332,7 @@
      "escalations"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(status: str, observed: int, matured: int, rejected: tuple[str, ...], events: tuple[tuple[str, str], ...], escalations: tuple[str, ...]) -> None"
    }
@@ -634,7 +634,7 @@
      "idempotency"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(kind: str, delivered: bool, attempts: int, code: int | None, reason: str, idempotency: str) -> None"
    },
@@ -727,8 +727,8 @@
      "method"
     ],
     "methods": {
-     "problems": "method (self) -> list[str]",
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]",
+     "problems": "method (self) -> list[str]"
     },
     "signature": "(component: str, rto: float | None, lost: int | None, method: str) -> None"
    },
@@ -761,8 +761,8 @@
      "seconds"
     ],
     "methods": {
-     "judge": "method (self) -> None",
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]",
+     "judge": "method (self) -> None"
     },
     "signature": "(fault: str, status: str = 'passed', environment: str = '', checks: dict[str, bool] = <factory>, measurements: list[scmle.operations.recovery.Measurement] = <factory>, detail: dict[str, typing.Any] = <factory>, problems: list[str] = <factory>, seconds: float = 0.0) -> None"
    },
@@ -833,7 +833,7 @@
      "head"
     ],
     "methods": {
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(incident: str | None, classification: scmle.operations.classify.Classification, deliveries: tuple[scmle.operations.notify.Delivery, ...], digest: str, head: str) -> None"
    }
@@ -926,7 +926,7 @@
     ],
     "methods": {
      "breached": "property",
-     "to_dict": "method (self) -> dict[str, typing.Any]"
+     "encode": "method (self) -> dict[str, typing.Any]"
     },
     "signature": "(name: str, category: scmle.operations.signals.Category, status: scmle.operations.signals.Status, value: float | None, threshold: float, direction: str, samples: int, detail: dict[str, typing.Any] = <factory>) -> None"
    },

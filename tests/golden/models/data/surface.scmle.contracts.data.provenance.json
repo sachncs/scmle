@@ -23,15 +23,19 @@
    "annotator": {
     "kind": "member_descriptor"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "digests": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "evolution": {
     "kind": "member_descriptor"
-   },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
    },
    "generator": {
     "kind": "member_descriptor"
@@ -51,15 +55,11 @@
    "snapshot": {
     "kind": "member_descriptor"
    },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
-   },
    "transformations": {
     "kind": "member_descriptor"
    }
   },
-  "signature": "(snapshot: str = '', parents: tuple[str, ...] = (), transformations: tuple[str, ...] = (), labelling: str = '', generator: str = '', annotator: str = '', adjudication: str = '', partitions: tuple[str, ...] = (), digests: collections.abc.Mapping[str, str] = <factory>, evolution: str = '') -> None"
+  "signature": "(*, snapshot: str = '', parents: tuple[str, ...] = (), transformations: tuple[str, ...] = (), labelling: str = '', generator: str = '', annotator: str = '', adjudication: str = '', partitions: tuple[str, ...] = (), digests: collections.abc.Mapping[str, str] = <factory>, evolution: str = '') -> None"
  },
  "Confidentiality": {
   "bases": [
@@ -86,12 +86,16 @@
    "consent": {
     "kind": "member_descriptor"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "deletion": {
     "kind": "member_descriptor"
    },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "identifying": {
     "kind": "member_descriptor"
@@ -107,13 +111,13 @@
    },
    "sensitive": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
-  "signature": "(classification: str = 'unclassified', identifying: bool = False, sensitive: tuple[str, ...] = (), consent: str = '', retention: str = '', deletion: str = '', access: str = '', redaction: bool = False) -> None"
+  "signature": "(*, classification: str = 'unclassified', identifying: bool = False, sensitive: tuple[str, ...] = (), consent: str = '', retention: str = '', deletion: str = '', access: str = '', redaction: bool = False) -> None"
+ },
+ "DIGEST": {
+  "kind": "constant",
+  "value": 64
  },
  "Manifest": {
   "bases": [
@@ -144,15 +148,19 @@
    "columns": {
     "kind": "member_descriptor"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "digests": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "findings": {
     "kind": "member_descriptor"
-   },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
    },
    "identifier": {
     "kind": "member_descriptor"
@@ -187,15 +195,11 @@
    "task": {
     "kind": "member_descriptor"
    },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
-   },
    "uri": {
     "kind": "member_descriptor"
    }
   },
-  "signature": "(identifier: str, digests: collections.abc.Mapping[str, str], rows: int, columns: int, target: str, uri: str = '', snapshot: str = '', modality: str = 'tabular', task: str = '', schema_version: int = 2, source: scmle.contracts.data.provenance.Origin = <factory>, lineage: scmle.contracts.data.provenance.Ancestry = <factory>, privacy: scmle.contracts.data.provenance.Confidentiality = <factory>, findings: 'tuple[findings.Finding, ...]' = ()) -> None"
+  "signature": "(*, identifier: str, digests: collections.abc.Mapping[str, str], rows: int, columns: int, target: str, uri: str = '', snapshot: str = '', modality: str = 'tabular', task: str = '', schema_version: int = 2, source: scmle.contracts.data.provenance.Origin = <factory>, lineage: scmle.contracts.data.provenance.Ancestry = <factory>, privacy: scmle.contracts.data.provenance.Confidentiality = <factory>, findings: 'tuple[findings.Finding, ...]' = ()) -> None"
  },
  "Origin": {
   "bases": [
@@ -225,12 +229,16 @@
    "captured": {
     "kind": "member_descriptor"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "definitions": {
     "kind": "member_descriptor"
    },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "license": {
     "kind": "member_descriptor"
@@ -253,15 +261,11 @@
    "timezone": {
     "kind": "member_descriptor"
    },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
-   },
    "units": {
     "kind": "member_descriptor"
    }
   },
-  "signature": "(owner: str = '', acquisition: str = '', captured: str = '', timezone: str = '', sampling: str = '', units: collections.abc.Mapping[str, str] = <factory>, definitions: collections.abc.Mapping[str, str] = <factory>, query: str = '', prefix: str = '', license: str = '', access: str = '') -> None"
+  "signature": "(*, owner: str = '', acquisition: str = '', captured: str = '', timezone: str = '', sampling: str = '', units: collections.abc.Mapping[str, str] = <factory>, definitions: collections.abc.Mapping[str, str] = <factory>, query: str = '', prefix: str = '', license: str = '', access: str = '') -> None"
  },
  "PARTS": {
   "kind": "dict"
@@ -289,15 +293,19 @@
     "kind": "method",
     "signature": "(self) -> dict[str, typing.Any]"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "digests": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "findings": {
     "kind": "member_descriptor"
-   },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
    },
    "identifier": {
     "kind": "member_descriptor"
@@ -328,17 +336,9 @@
    },
    "task": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
-  "signature": "(identifier: str, snapshot: str, modality: str, task: str, samples: int, digests: collections.abc.Mapping[str, str], schema_version: int = 2, source: scmle.contracts.data.provenance.Origin = <factory>, lineage: scmle.contracts.data.provenance.Ancestry = <factory>, privacy: scmle.contracts.data.provenance.Confidentiality = <factory>, findings: 'tuple[findings.Finding, ...]' = ()) -> None"
- },
- "SHA256_HEX_LENGTH": {
-  "kind": "constant",
-  "value": 64
+  "signature": "(*, identifier: str, snapshot: str, modality: str, task: str, samples: int, digests: collections.abc.Mapping[str, str], schema_version: int = 2, source: scmle.contracts.data.provenance.Origin = <factory>, lineage: scmle.contracts.data.provenance.Ancestry = <factory>, privacy: scmle.contracts.data.provenance.Confidentiality = <factory>, findings: 'tuple[findings.Finding, ...]' = ()) -> None"
  },
  "VERSION": {
   "kind": "constant",

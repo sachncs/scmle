@@ -11,20 +11,35 @@
   "kind": "constant",
   "value": "SCMLE_SIGNING_KEY_FILE"
  },
- "canonicalise": {
-  "kind": "function",
-  "signature": "(payload: collections.abc.Mapping[str, typing.Any]) -> bytes"
- },
- "keying": {
-  "kind": "function",
-  "signature": "(signing_key: str | bytes | None) -> bytes | None"
- },
- "lookup": {
-  "kind": "function",
-  "signature": "(environ: collections.abc.Mapping[str, str]) -> str | None"
- },
- "mac": {
-  "kind": "function",
-  "signature": "(payload: collections.abc.Mapping[str, typing.Any], key: str | bytes) -> str"
+ "Signer": {
+  "bases": [
+   "builtins.object"
+  ],
+  "fields": [
+   "key"
+  ],
+  "kind": "class",
+  "members": {
+   "canonicalise": {
+    "kind": "staticmethod",
+    "signature": "(payload: collections.abc.Mapping[str, typing.Any]) -> bytes"
+   },
+   "key": {
+    "kind": "member_descriptor"
+   },
+   "keying": {
+    "kind": "classmethod",
+    "signature": "(cls, key: str | bytes | None) -> bytes | None"
+   },
+   "lookup": {
+    "kind": "staticmethod",
+    "signature": "(environ: collections.abc.Mapping[str, str]) -> str | None"
+   },
+   "mac": {
+    "kind": "method",
+    "signature": "(self, payload: collections.abc.Mapping[str, typing.Any]) -> str"
+   }
+  },
+  "signature": "(*, key: str | bytes) -> None"
  }
 }

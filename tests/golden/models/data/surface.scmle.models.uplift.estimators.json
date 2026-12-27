@@ -1,7 +1,24 @@
 {
+ "Boosted": {
+  "bases": [
+   "scmle.models.uplift.estimators.Family"
+  ],
+  "kind": "class",
+  "members": {
+   "fresh": {
+    "kind": "method",
+    "signature": "(self) -> sklearn.ensemble._hist_gradient_boosting.gradient_boosting.HistGradientBoostingClassifier | sklearn.ensemble._hist_gradient_boosting.gradient_boosting.HistGradientBoostingRegressor"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "boosting"
+   }
+  },
+  "signature": "(*, classify: bool, seed: int) -> None"
+ },
  "Cross": {
   "bases": [
-   "sklearn.base.BaseEstimator"
+   "scmle.models.uplift.estimators.Learner"
   ],
   "kind": "class",
   "members": {
@@ -21,6 +38,26 @@
    }
   },
   "signature": "(classify: bool = True, random_state: int = 0, kind: str = 'boosting') -> None"
+ },
+ "Family": {
+  "bases": [
+   "abc.ABC"
+  ],
+  "kind": "class",
+  "members": {
+   "fresh": {
+    "kind": "method",
+    "signature": "(self) -> Any"
+   },
+   "kinds": {
+    "kind": "dict"
+   },
+   "named": {
+    "kind": "classmethod",
+    "signature": "(cls, kind: str, *, classify: bool, seed: int) -> 'Family'"
+   }
+  },
+  "signature": "(*, classify: bool, seed: int) -> None"
  },
  "Inert": {
   "bases": [
@@ -45,16 +82,47 @@
   },
   "signature": "()"
  },
- "KINDS": {
-  "kind": "dict"
+ "Learner": {
+  "bases": [
+   "sklearn.base.BaseEstimator"
+  ],
+  "kind": "class",
+  "members": {
+   "expected": {
+    "kind": "method",
+    "signature": "(self, model: Any, features: Any) -> numpy.ndarray"
+   },
+   "split": {
+    "kind": "staticmethod",
+    "signature": "(treatment: Any) -> tuple[numpy.ndarray, numpy.ndarray]"
+   },
+   "train": {
+    "kind": "method",
+    "signature": "(self, features: Any, values: Any) -> Any"
+   }
+  },
+  "signature": "(classify: bool = True, random_state: int = 0, kind: str = 'boosting') -> None"
  },
- "MIN_ARM_ROWS": {
-  "kind": "constant",
-  "value": 20
+ "Linear": {
+  "bases": [
+   "scmle.models.uplift.estimators.Family"
+  ],
+  "kind": "class",
+  "members": {
+   "fresh": {
+    "kind": "method",
+    "signature": "(self) -> sklearn.linear_model._logistic.LogisticRegression | sklearn.linear_model._ridge.Ridge"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "linear"
+   }
+  },
+  "signature": "(*, classify: bool, seed: int) -> None"
  },
  "Pair": {
   "bases": [
-   "sklearn.base.BaseEstimator"
+   "scmle.models.uplift.estimators.Learner"
   ],
   "kind": "class",
   "members": {
@@ -77,7 +145,7 @@
  },
  "Pool": {
   "bases": [
-   "sklearn.base.BaseEstimator"
+   "scmle.models.uplift.estimators.Learner"
   ],
   "kind": "class",
   "members": {
@@ -101,29 +169,5 @@
    }
   },
   "signature": "(classify: bool = True, random_state: int = 0, kind: str = 'boosting') -> None"
- },
- "booster": {
-  "kind": "function",
-  "signature": "(classify: bool, seed: int) -> sklearn.ensemble._hist_gradient_boosting.gradient_boosting.HistGradientBoostingClassifier | sklearn.ensemble._hist_gradient_boosting.gradient_boosting.HistGradientBoostingRegressor"
- },
- "expected": {
-  "kind": "function",
-  "signature": "(model: Any, features: Any, classify: bool) -> numpy.ndarray"
- },
- "linear": {
-  "kind": "function",
-  "signature": "(classify: bool, seed: int) -> sklearn.linear_model._logistic.LogisticRegression | sklearn.linear_model._ridge.Ridge"
- },
- "model": {
-  "kind": "function",
-  "signature": "(kind: str, classify: bool, seed: int) -> Any"
- },
- "split": {
-  "kind": "function",
-  "signature": "(treatment: Any) -> tuple[numpy.ndarray, numpy.ndarray]"
- },
- "train": {
-  "kind": "function",
-  "signature": "(kind: str, classify: bool, seed: int, features: Any, values: Any) -> Any"
  }
 }

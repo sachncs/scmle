@@ -26,6 +26,10 @@
    "checkpoint": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
    "explanation": {
     "kind": "member_descriptor"
    },
@@ -50,10 +54,6 @@
    "status": {
     "kind": "member_descriptor"
    },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
-   },
    "validate": {
     "kind": "method",
     "signature": "(self, features: Any, expected_width: int | None = None) -> numpy.ndarray"
@@ -73,6 +73,10 @@
   ],
   "kind": "class",
   "members": {
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
    "format": {
     "kind": "member_descriptor"
    },
@@ -84,10 +88,6 @@
    },
    "schema_version": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
    },
    "trusted": {
     "kind": "member_descriptor"
@@ -115,6 +115,10 @@
    "dtype": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
    "methods": {
     "kind": "member_descriptor"
    },
@@ -129,10 +133,6 @@
    },
    "rank": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
    }
   },
   "signature": "(modality: scmle.contracts.capabilities.axes.Modality, rank: int, dtype: str, methods: tuple[str, ...], output: str, deterministic: bool) -> None"
@@ -149,6 +149,10 @@
   ],
   "kind": "class",
   "members": {
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
    "features": {
     "kind": "member_descriptor"
    },
@@ -160,10 +164,6 @@
    },
    "target": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
    },
    "values": {
     "kind": "member_descriptor"
@@ -183,6 +183,10 @@
   ],
   "kind": "class",
   "members": {
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
    "limitations": {
     "kind": "member_descriptor"
    },
@@ -194,10 +198,6 @@
    },
    "scope": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
    }
   },
   "signature": "(method: str, scope: str, output: str, limitations: tuple[str, ...]) -> None"

@@ -85,15 +85,14 @@
     "kind": "constant",
     "value": "boosting"
    },
-   "library": {
-    "kind": "constant",
-    "value": ""
+   "learner": {
+    "kind": "class"
    },
    "space": {
     "kind": "Space"
    }
   },
-  "signature": "(*, name: str | None = None, library: str | None = None, requires: tuple[str, ...] | None = None) -> None"
+  "signature": "(*, name: str | None = None, learner: type[scmle.models.ranking.estimators.Library] | None = None, requires: tuple[str, ...] | None = None) -> None"
  },
  "XGBOOST_RANKER": {
   "kind": "Ranker"

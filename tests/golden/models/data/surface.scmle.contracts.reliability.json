@@ -83,15 +83,19 @@
   ],
   "kind": "class",
   "members": {
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "digests": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "execution": {
     "kind": "member_descriptor"
-   },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
    },
    "kind": {
     "kind": "member_descriptor"
@@ -111,15 +115,11 @@
    "reviewer": {
     "kind": "member_descriptor"
    },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
-   },
    "uri": {
     "kind": "member_descriptor"
    }
   },
-  "signature": "(kind: str, execution: str, uri: str, digests: collections.abc.Mapping[str, str], outcome: scmle.contracts.reliability.Outcome, recorded: str, reviewer: str, observation: str) -> None"
+  "signature": "(*, kind: str, execution: str, uri: str, digests: collections.abc.Mapping[str, str], outcome: scmle.contracts.reliability.Outcome, recorded: str, reviewer: str, observation: str) -> None"
  },
  "Expectation": {
   "bases": [
@@ -223,12 +223,20 @@
    "blocking": {
     "kind": "member_descriptor"
    },
-   "evidence": {
-    "kind": "member_descriptor"
-   },
-   "from_dict": {
+   "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "drills": {
+    "kind": "classmethod",
+    "signature": "(cls) -> tuple[typing.Self, ...]"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
+   "evidence": {
+    "kind": "member_descriptor"
    },
    "migrations": {
     "kind": "tuple"
@@ -239,21 +247,21 @@
    "recoverability": {
     "kind": "member_descriptor"
    },
+   "require": {
+    "kind": "staticmethod",
+    "signature": "(requirements: tuple[str, ...]) -> None"
+   },
    "requirements": {
     "kind": "member_descriptor"
    },
    "scenario": {
     "kind": "member_descriptor"
    },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
-   },
    "verification": {
     "kind": "member_descriptor"
    }
   },
-  "signature": "(scenario: scmle.contracts.reliability.Contingency, outcome: scmle.contracts.reliability.Expectation, recoverability: scmle.contracts.reliability.Recoverability, requirements: tuple[str, ...], blocking: bool, verification: scmle.contracts.reliability.Verification = <Verification.PLANNED: 'planned'>, evidence: tuple[scmle.contracts.reliability.Evidence, ...] = ()) -> None"
+  "signature": "(*, scenario: scmle.contracts.reliability.Contingency, outcome: scmle.contracts.reliability.Expectation, recoverability: scmle.contracts.reliability.Recoverability, requirements: tuple[str, ...], blocking: bool, verification: scmle.contracts.reliability.Verification = <Verification.PLANNED: 'planned'>, evidence: tuple[scmle.contracts.reliability.Evidence, ...] = ()) -> None"
  },
  "Recoverability": {
   "bases": [
@@ -284,9 +292,17 @@
   ],
   "kind": "class",
   "members": {
-   "from_dict": {
+   "canonize": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
+   "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "insist": {
     "kind": "method",
@@ -307,14 +323,6 @@
    "register": {
     "kind": "method",
     "signature": "(self, plan: scmle.contracts.reliability.Plan) -> None"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
-   },
-   "to_json": {
-    "kind": "method",
-    "signature": "(self) -> str"
    }
   },
   "signature": "(plans: dict[scmle.contracts.reliability.Contingency, scmle.contracts.reliability.Plan] = <factory>) -> None"
@@ -349,13 +357,5 @@
     "value": "planned"
    }
   }
- },
- "drills": {
-  "kind": "function",
-  "signature": "() -> tuple[scmle.contracts.reliability.Plan, ...]"
- },
- "require": {
-  "kind": "function",
-  "signature": "(requirements: tuple[str, ...]) -> None"
  }
 }

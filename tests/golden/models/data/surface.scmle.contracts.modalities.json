@@ -11,6 +11,14 @@
    "name": {
     "kind": "member_descriptor"
    },
+   "restore": {
+    "kind": "classmethod",
+    "signature": "(cls, value: str) -> 'Modality | Bespoke'"
+   },
+   "serialise": {
+    "kind": "staticmethod",
+    "signature": "(modality: 'Modality | Bespoke') -> str"
+   },
    "value": {
     "kind": "property"
    }
@@ -34,6 +42,10 @@
   "members": {
    "complete": {
     "kind": "property"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
    },
    "evidence": {
     "kind": "member_descriptor"
@@ -61,10 +73,6 @@
    },
    "status": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
    }
   },
   "signature": "(modality: scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke, status: scmle.contracts.modalities.Status, evidence: tuple[scmle.contracts.modalities.Proof, ...], extras: tuple[str, ...] = (), resources: scmle.contracts.capabilities.declarations.Resources = <factory>, modes: tuple[str, ...] = (), limitations: tuple[str, ...] = ()) -> None"
@@ -193,6 +201,10 @@
   ],
   "kind": "class",
   "members": {
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
+   },
    "evidence": {
     "kind": "member_descriptor"
    },
@@ -210,10 +222,6 @@
    },
    "stage": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
    }
   },
   "signature": "(stage: scmle.contracts.modalities.Phase, links: tuple[str, ...] = (), evidence: collections.abc.Mapping[str, object] = <factory>, notes: tuple[str, ...] = ()) -> None"
@@ -244,9 +252,17 @@
   ],
   "kind": "class",
   "members": {
+   "canonize": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
    "catalog": {
     "kind": "method",
     "signature": "(self) -> tuple[scmle.contracts.modalities.Declaration, ...]"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, object]"
    },
    "find": {
     "kind": "method",
@@ -262,15 +278,7 @@
    },
    "require": {
     "kind": "method",
-    "signature": "(self, modality: scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke, allowed_statuses: collections.abc.Collection[scmle.contracts.modalities.Status] | None = None) -> scmle.contracts.modalities.Declaration"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, object]"
-   },
-   "to_json": {
-    "kind": "method",
-    "signature": "(self) -> str"
+    "signature": "(self, modality: scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke, statuses: collections.abc.Collection[scmle.contracts.modalities.Status] | None = None) -> scmle.contracts.modalities.Declaration"
    }
   },
   "signature": "(declarations: collections.abc.Iterable[scmle.contracts.modalities.Declaration] = ()) -> None"
@@ -307,17 +315,5 @@
    }
   },
   "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
- },
- "blanks": {
-  "kind": "function",
-  "signature": "(fields: tuple[tuple[str, tuple[str, ...]], ...]) -> None"
- },
- "restore": {
-  "kind": "function",
-  "signature": "(value: str) -> scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke"
- },
- "serialise": {
-  "kind": "function",
-  "signature": "(modality: scmle.contracts.modalities.Modality | scmle.contracts.modalities.Bespoke) -> str"
  }
 }

@@ -23,6 +23,10 @@
    "data": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> str"
+   },
    "kind": {
     "kind": "member_descriptor"
    },
@@ -32,18 +36,15 @@
    "run_id": {
     "kind": "member_descriptor"
    },
+   "stamp": {
+    "kind": "staticmethod",
+    "signature": "() -> str"
+   },
    "timestamp": {
     "kind": "member_descriptor"
-   },
-   "to_json": {
-    "kind": "method",
-    "signature": "(self) -> str"
    }
   },
   "signature": "(run_id: str, kind: str, reason: str = '', config_hash: str = '', artifacts: tuple[str, ...] = (), data: dict[str, typing.Any] = <factory>, timestamp: str = <factory>) -> None"
- },
- "LOGGER": {
-  "kind": "Logger"
  },
  "Log": {
   "bases": [
@@ -61,9 +62,5 @@
    }
   },
   "signature": "(path: pathlib.Path | None = None) -> None"
- },
- "stamp": {
-  "kind": "function",
-  "signature": "() -> str"
  }
 }

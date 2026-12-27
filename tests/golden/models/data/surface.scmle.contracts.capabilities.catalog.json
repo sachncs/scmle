@@ -7,7 +7,7 @@
   "members": {
    "audit": {
     "kind": "method",
-    "signature": "(self, capability: scmle.contracts.capabilities.declarations.Capability, environment: scmle.contracts.capabilities.declarations.Environment | None, row_count: int | None = None) -> tuple[scmle.contracts.capabilities.declarations.Reason, ...]"
+    "signature": "(self, capability: scmle.contracts.capabilities.declarations.Capability, environment: scmle.contracts.capabilities.declarations.Environment | None, rows: int | None = None) -> tuple[scmle.contracts.capabilities.declarations.Reason, ...]"
    },
    "bind": {
     "kind": "method",
@@ -23,7 +23,7 @@
    },
    "find": {
     "kind": "method",
-    "signature": "(self, model_family: str) -> scmle.contracts.capabilities.declarations.Declaration | None"
+    "signature": "(self, family: str) -> scmle.contracts.capabilities.declarations.Declaration | None"
    },
    "inventory": {
     "kind": "method",

@@ -28,6 +28,10 @@
     "kind": "method",
     "signature": "(self) -> dict[collections.abc.Hashable, numpy.ndarray]"
    },
+   "scale": {
+    "kind": "staticmethod",
+    "signature": "(values: numpy.ndarray) -> float"
+   },
    "season": {
     "kind": "method",
     "signature": "(self, values: numpy.ndarray, unit: float, step: int) -> numpy.ndarray"
@@ -52,6 +56,9 @@
    "predict": {
     "kind": "method",
     "signature": "(self) -> dict[collections.abc.Hashable, numpy.ndarray]"
+   },
+   "registry": {
+    "kind": "dict"
    },
    "steps": {
     "kind": "constant",
@@ -104,6 +111,10 @@
     "kind": "method",
     "signature": "(self, panel: scmle.models.forecast.panel.Panel, steps: int) -> Self"
    },
+   "loss": {
+    "kind": "staticmethod",
+    "signature": "(alpha: float, values: numpy.ndarray) -> float"
+   },
    "name": {
     "kind": "constant",
     "value": "exponential_smoothing"
@@ -121,13 +132,5 @@
    3,
    7
   ]
- },
- "loss": {
-  "kind": "function",
-  "signature": "(alpha: float, values: numpy.ndarray) -> float"
- },
- "scale": {
-  "kind": "function",
-  "signature": "(values: numpy.ndarray) -> float"
  }
 }

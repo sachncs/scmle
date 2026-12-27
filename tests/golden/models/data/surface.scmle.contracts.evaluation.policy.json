@@ -61,6 +61,10 @@
     "kind": "method",
     "signature": "(self) -> str"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "register": {
     "kind": "method",
     "signature": "(self, policy: scmle.contracts.evaluation.policy.Criteria) -> None"
@@ -72,10 +76,6 @@
    "tabulate": {
     "kind": "method",
     "signature": "(self) -> tuple[scmle.contracts.evaluation.policy.Criteria, ...]"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(policies: collections.abc.Iterable[scmle.contracts.evaluation.policy.Criteria] = ()) -> None"

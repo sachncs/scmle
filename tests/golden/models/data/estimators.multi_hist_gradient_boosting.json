@@ -24,7 +24,7 @@
    "multioutput"
   ]
  },
- "class": "scmle.models.multitarget.adapters.Multitarget",
+ "class": "scmle.models.multitarget.adapters.Boosting",
  "family": "boosting",
  "fits": {
   "forecast": {

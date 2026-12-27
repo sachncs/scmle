@@ -10,9 +10,13 @@
   ],
   "kind": "class",
   "members": {
-   "from_dict": {
+   "decode": {
     "kind": "classmethod",
     "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, str]"
    },
    "migrations": {
     "kind": "tuple"
@@ -25,10 +29,6 @@
    },
    "target": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, str]"
    }
   },
   "signature": "(source: str, target: str, relationship: str) -> None"
@@ -55,13 +55,17 @@
     "kind": "method",
     "signature": "(self, edge: scmle.contracts.lineage.Edge) -> None"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "digest": {
     "kind": "method",
     "signature": "(self) -> str"
    },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "linearise": {
     "kind": "method",
@@ -77,15 +81,11 @@
    },
    "reachable": {
     "kind": "method",
-    "signature": "(self, source_id: str, target_id: str) -> bool"
+    "signature": "(self, source: str, target: str) -> bool"
    },
    "schema_version": {
     "kind": "constant",
     "value": 2
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    },
    "validate": {
     "kind": "method",
@@ -161,12 +161,16 @@
    "attributes": {
     "kind": "member_descriptor"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "digest": {
     "kind": "member_descriptor"
    },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
    },
    "identifier": {
     "kind": "member_descriptor"
@@ -176,16 +180,8 @@
    },
    "migrations": {
     "kind": "tuple"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(identifier: str, kind: scmle.contracts.lineage.Kind, digest: str, attributes: collections.abc.Mapping[str, str] = <factory>) -> None"
- },
- "require": {
-  "kind": "function",
-  "signature": "(value: str, name: str) -> str"
  }
 }

@@ -53,15 +53,19 @@
    "confidence": {
     "kind": "member_descriptor"
    },
+   "decode": {
+    "kind": "classmethod",
+    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
+   },
    "disposition": {
     "kind": "member_descriptor"
    },
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "evidence": {
     "kind": "member_descriptor"
-   },
-   "from_dict": {
-    "kind": "classmethod",
-    "signature": "(cls, record: collections.abc.Mapping[str, typing.Any]) -> Self"
    },
    "glean": {
     "kind": "classmethod",
@@ -94,12 +98,12 @@
    "timestamp": {
     "kind": "member_descriptor"
    },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
+   "vet": {
+    "kind": "classmethod",
+    "signature": "(cls, findings: tuple[typing.Any, ...]) -> None"
    }
   },
-  "signature": "(identifier: str, rule: str, severity: scmle.contracts.data.findings.Severity, confidence: float, scope: collections.abc.Mapping[str, typing.Any], evidence: collections.abc.Mapping[str, typing.Any], remediation: str, owner: str, reviewer: str | None, disposition: scmle.contracts.data.findings.Disposition, blocking: bool, timestamp: str = <factory>) -> None"
+  "signature": "(*, identifier: str, rule: str, severity: scmle.contracts.data.findings.Severity, confidence: float, scope: collections.abc.Mapping[str, typing.Any], evidence: collections.abc.Mapping[str, typing.Any], remediation: str, owner: str, reviewer: str | None, disposition: scmle.contracts.data.findings.Disposition, blocking: bool, timestamp: str = <factory>) -> None"
  },
  "Observation": {
   "bases": [
@@ -114,11 +118,15 @@
    "evidence": {
     "kind": "member_descriptor"
    },
+   "normalise": {
+    "kind": "staticmethod",
+    "signature": "(evidence: collections.abc.Mapping[str, typing.Any], name: str = 'quality_evidence') -> dict[str, object]"
+   },
    "note": {
     "kind": "member_descriptor"
    }
   },
-  "signature": "(note: str | None, evidence: dict[str, object]) -> None"
+  "signature": "(*, note: str | None, evidence: dict[str, object]) -> None"
  },
  "Severity": {
   "bases": [
@@ -143,13 +151,5 @@
     "value": "warning"
    }
   }
- },
- "normalise": {
-  "kind": "function",
-  "signature": "(evidence: collections.abc.Mapping[str, typing.Any], field_name: str = 'quality_evidence') -> dict[str, object]"
- },
- "vet": {
-  "kind": "function",
-  "signature": "(findings: tuple[typing.Any, ...]) -> None"
  }
 }

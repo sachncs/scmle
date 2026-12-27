@@ -26,7 +26,7 @@
  "family": "boosting",
  "fits": {
   "ranking": {
-   "class": "Library",
+   "class": "Xgboost",
    "mean": -1.46038577757,
    "predict": [
     -2.10059905052,

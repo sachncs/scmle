@@ -1,4 +1,36 @@
 {
+ "ADAPTERS": {
+  "kind": "tuple"
+ },
+ "Boosting": {
+  "bases": [
+   "scmle.models.multitarget.adapters.Multitarget"
+  ],
+  "kind": "class",
+  "members": {
+   "capabilities": {
+    "kind": "Capabilities"
+   },
+   "classifier": {
+    "kind": "class"
+   },
+   "family": {
+    "kind": "constant",
+    "value": "boosting"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "multi_hist_gradient_boosting"
+   },
+   "regressor": {
+    "kind": "class"
+   },
+   "space": {
+    "kind": "Space"
+   }
+  },
+  "signature": "()"
+ },
  "Forest": {
   "bases": [
    "scmle.contracts.models.Model"
@@ -48,7 +80,7 @@
     "kind": "Space"
    }
   },
-  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, search_space: scmle.contracts.search.Space | None = None) -> None"
+  "signature": "()"
  },
  "MULTI": {
   "kind": "frozenset",
@@ -57,12 +89,6 @@
    "multilabel",
    "multioutput"
   ]
- },
- "MULTITARGET_ADAPTERS": {
-  "kind": "tuple"
- },
- "MULTI_BOOSTING": {
-  "kind": "Multitarget"
  },
  "Multitarget": {
   "bases": [
@@ -83,9 +109,9 @@
     "value": null
    }
   },
-  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, search_space: scmle.contracts.search.Space | None = None) -> None"
+  "signature": "()"
  },
- "REGRESSION_LIKE": {
+ "QUANTITIES": {
   "kind": "frozenset",
   "value": [
    "forecast",
@@ -117,6 +143,6 @@
     "kind": "Space"
    }
   },
-  "signature": "(*, name: str | None = None, family: str | None = None, capabilities: scmle.contracts.models.Capabilities | None = None, classifier: type | None = None, regressor: type | None = None, search_space: scmle.contracts.search.Space | None = None) -> None"
+  "signature": "()"
  }
 }

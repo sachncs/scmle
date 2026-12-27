@@ -38,6 +38,10 @@
   ],
   "kind": "class",
   "members": {
+   "encode": {
+    "kind": "method",
+    "signature": "(self) -> dict[str, typing.Any]"
+   },
    "max_features": {
     "kind": "member_descriptor"
    },
@@ -55,10 +59,6 @@
    },
    "regularization": {
     "kind": "member_descriptor"
-   },
-   "to_dict": {
-    "kind": "method",
-    "signature": "(self) -> dict[str, typing.Any]"
    }
   },
   "signature": "(max_features: int = 10000, ngram_range: tuple[int, int] = (1, 2), min_df: int = 1, regularization: float = 1.0, max_iter: int = 500, random_state: int = 0) -> None"
