@@ -17,6 +17,7 @@ from typing import ClassVar
 import numpy
 import pandas
 
+from scmle.evaluation import caching
 from scmle.evaluation import diagnostics
 from scmle.evaluation import ranking
 
@@ -74,13 +75,107 @@ class Influence(abc.ABC):
         """The metric and each row's share of its sampling error.
 
         Args:
-            values: The first array of `bootstrap.Sample.expose`.
+            values: The first array of `expose`.
             truth: Its second.
 
         Returns:
             The metric and each row's influence; None when the rows cannot
             be scored.
         """
+
+    def responses(
+        self,
+        replay: caching.Cache,
+        target: pandas.Series,
+        positive: Any,  # noqa: ARG002 -- Influence.responses interface
+    ) -> tuple[numpy.ndarray, numpy.ndarray] | None:
+        """The cached responses and the truth `measure` reads.
+
+        The label metrics read a classifier's predicted and true labels;
+        a subclass that reads other arrays overrides this.
+
+        Args:
+            replay: Cached predictions of the evaluation rows.
+            target: Their labels, in the same order.
+            positive: The positive class; None for `classes_[1]`. Only
+                `Harmonize` and `Precision` read it.
+
+        Returns:
+            The predicted and true labels; None without classes or with
+            more than one prediction column.
+        """
+        if replay.classes_ is None or replay.predictions.ndim > 1:
+            logger.debug("no labels to studentize: not a one-column classifier")
+            return None
+        return replay.predictions.to_numpy(), target.to_numpy()
+
+    def expose(
+        self,
+        inputs: diagnostics.Input,
+        replay: caching.Cache,
+        target: pandas.Series,
+        groups: pandas.Series | None,  # noqa: ARG002 -- Queries reads them
+    ) -> tuple[numpy.ndarray, numpy.ndarray] | None:
+        """The arrays `measure` reads for the evaluation rows.
+
+        Args:
+            inputs: The evaluation data, with the metric's positive class.
+            replay: Cached predictions of the evaluation rows.
+            target: Their truth, indexed from zero.
+            groups: The evaluation groups, indexed from zero, if any; only
+                `Queries` reads them.
+
+        Returns:
+            `responses` of the rows; None when the rows have no closed form.
+        """
+        return self.responses(replay, target, inputs.positive)
+
+    @staticmethod
+    def pair(replay: caching.Cache) -> list[Any] | None:
+        """The two classes of a binary cache with one prediction column.
+
+        Args:
+            replay: Cached predictions of the evaluation rows.
+
+        Returns:
+            The class labels, in probability-column order; None unless the
+            cache holds one prediction column of two classes.
+        """
+        classes = replay.classes_
+        if (
+            classes is None
+            or len(classes) != 2  # noqa: PLR2004 -- two classes
+            or replay.predictions.ndim != 1
+        ):
+            return None
+        return list(classes)
+
+    @staticmethod
+    def column(
+        replay: caching.Cache,
+        target: pandas.Series,
+        classes: list[Any],
+        chosen: Any,
+    ) -> tuple[numpy.ndarray, numpy.ndarray] | None:
+        """One class's cached probabilities and the rows of that class.
+
+        Args:
+            replay: Cached predictions of a binary classifier.
+            target: Their labels, in the same order.
+            classes: The cache's classes, from `pair`.
+            chosen: The class whose probabilities are read.
+
+        Returns:
+            The probabilities of `chosen` and whether each row is `chosen`;
+            None without cached probabilities.
+        """
+        if replay.probabilities is None:
+            logger.debug("no probabilities to studentize")
+            return None
+        return (
+            replay.probabilities.to_numpy()[:, classes.index(chosen)],
+            (target == chosen).to_numpy(),
+        )
 
     @staticmethod
     def apportion(
@@ -133,6 +228,29 @@ class Rank(Influence):
 
     names = frozenset({"roc_auc"})
 
+    def responses(
+        self,
+        replay: caching.Cache,
+        target: pandas.Series,
+        positive: Any,  # noqa: ARG002 -- Influence.responses interface
+    ) -> tuple[numpy.ndarray, numpy.ndarray] | None:
+        """Probabilities of `classes_[1]` and the positive flags.
+
+        Args:
+            replay: Cached predictions of the evaluation rows.
+            target: Their labels, in the same order.
+            positive: Not read: ROC AUC is the same for either class.
+
+        Returns:
+            `column` of `classes_[1]`; None unless the cache is binary (`pair`)
+            with probabilities.
+        """
+        classes = self.pair(replay)
+        if classes is None:
+            logger.debug("roc_auc not studentized: not binary")
+            return None
+        return self.column(replay, target, classes, classes[1])
+
     def measure(
         self, values: numpy.ndarray, truth: numpy.ndarray
     ) -> tuple[float, numpy.ndarray] | None:
@@ -175,6 +293,24 @@ class Square(Influence):
 
     names = frozenset({"rmse"})
 
+    def responses(
+        self,
+        replay: caching.Cache,
+        target: pandas.Series,
+        positive: Any,  # noqa: ARG002 -- Influence.responses interface
+    ) -> tuple[numpy.ndarray, numpy.ndarray] | None:
+        """Predictions and observed values.
+
+        Args:
+            replay: Cached predictions of the evaluation rows.
+            target: Their observed values, in the same order.
+            positive: Not read.
+
+        Returns:
+            The predictions and the observed values, as floats.
+        """
+        return replay.predictions.to_numpy(float), target.to_numpy(float)
+
     def measure(
         self, values: numpy.ndarray, truth: numpy.ndarray
     ) -> tuple[float, numpy.ndarray] | None:
@@ -202,6 +338,29 @@ class Harmonize(Influence):
     __slots__ = ()
 
     names = frozenset({"f1"})
+
+    def responses(
+        self, replay: caching.Cache, target: pandas.Series, positive: Any
+    ) -> tuple[numpy.ndarray, numpy.ndarray] | None:
+        """Predicted and true positive flags of a binary classifier.
+
+        Args:
+            replay: Cached predictions of the evaluation rows.
+            target: Their labels, in the same order.
+            positive: The positive class; None for `classes_[1]`.
+
+        Returns:
+            The predicted and true flags of the positive class when the
+            cache is binary; otherwise the labels (`Influence.responses`).
+        """
+        classes = self.pair(replay)
+        if classes is None:
+            return super().responses(replay, target, positive)
+        chosen = classes[1] if positive is None else positive
+        return (
+            (replay.predictions == chosen).to_numpy(),
+            (target == chosen).to_numpy(),
+        )
 
     def measure(
         self, values: numpy.ndarray, truth: numpy.ndarray
@@ -347,6 +506,27 @@ class Precision(Influence):
 
     names = frozenset({"pr_auc"})
 
+    def responses(
+        self, replay: caching.Cache, target: pandas.Series, positive: Any
+    ) -> tuple[numpy.ndarray, numpy.ndarray] | None:
+        """Probabilities of the positive class and the positive flags.
+
+        Args:
+            replay: Cached predictions of the evaluation rows.
+            target: Their labels, in the same order.
+            positive: The positive class; None for `classes_[1]`.
+
+        Returns:
+            `column` of the positive class; None unless the cache is binary
+            with probabilities.
+        """
+        classes = self.pair(replay)
+        if classes is None:
+            logger.debug("pr_auc not studentized: not binary")
+            return None
+        chosen = classes[1] if positive is None else positive
+        return self.column(replay, target, classes, chosen)
+
     def measure(
         self, values: numpy.ndarray, truth: numpy.ndarray
     ) -> tuple[float, numpy.ndarray] | None:
@@ -420,6 +600,45 @@ class Queries(Influence):
     __slots__ = ()
 
     names = frozenset(ranking.Metric.registry)
+
+    def responses(
+        self,
+        replay: caching.Cache,  # noqa: ARG002 -- Influence.responses interface
+        target: pandas.Series,  # noqa: ARG002 -- Influence.responses interface
+        positive: Any,  # noqa: ARG002 -- Influence.responses interface
+    ) -> tuple[numpy.ndarray, numpy.ndarray] | None:
+        """No row arrays: a query's score needs the query column (`expose`).
+
+        Args:
+            replay: Cached predictions of the evaluation rows.
+            target: Their relevance grades.
+            positive: Not read.
+
+        Returns:
+            None.
+        """
+        logger.debug("ranking responses need the query column and groups")
+        return None
+
+    def expose(
+        self,
+        inputs: diagnostics.Input,
+        replay: caching.Cache,
+        target: pandas.Series,
+        groups: pandas.Series | None,
+    ) -> tuple[numpy.ndarray, numpy.ndarray] | None:
+        """The query scores and row weights of the evaluation rows.
+
+        Args:
+            inputs: The evaluation data, with the metric and query column.
+            replay: Cached predictions of the evaluation rows.
+            target: Their relevance grades, indexed from zero.
+            groups: The evaluation groups, indexed from zero, if any.
+
+        Returns:
+            `gather` of the rows.
+        """
+        return self.gather(inputs, replay.predictions, target, groups)
 
     def measure(
         self, values: numpy.ndarray, truth: numpy.ndarray

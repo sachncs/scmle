@@ -127,7 +127,7 @@ def test_positive_class_names_the_f1_flags():
     cache.probabilities = None
     target = pandas.Series(["yes", "yes", "no"])
 
-    found = bootstrap.Sample.expose(cache, target, "f1", "yes")
+    found = influence.Harmonize().responses(cache, target, "yes")
 
     assert found is not None
     assert numpy.array_equal(found[0], [True, False, True])

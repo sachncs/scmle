@@ -85,7 +85,7 @@ class TestPrecision:
         )
         target = pandas.Series(["yes", "no", "no"])
 
-        found = bootstrap.Sample.expose(cache, target, "pr_auc", "no")
+        found = influence.Precision().responses(cache, target, "no")
 
         assert found is not None
         assert numpy.allclose(found[0], [0.2, 0.7, 0.4])

@@ -156,14 +156,9 @@ class Sample:
         ]
         kept = list(dict.fromkeys([*inputs.plan.sourced, *present]))
         features = inputs.features[kept].reset_index(drop=True)
-        replay = (
-            caching.Regressor
-            if inputs.task is tasks.Task.REGRESSION
-            else caching.Replay
-        )
         return cls(
             inputs=inputs,
-            cache=replay(inputs.estimator, features),
+            cache=caching.Cache.of(inputs.task)(inputs.estimator, features),
             features=features,
             target=inputs.target.reset_index(drop=True),
             groups=None
@@ -191,7 +186,8 @@ class Sample:
         Args:
             name: Metric name; only those in `influence.Influence.registry`
                 are supported.
-            values: The first array of `expose`: positive-class scores (ROC
+            values: The first array of `influence.Influence.expose`:
+                positive-class scores (ROC
                 AUC), predictions (RMSE, the label metrics) or query scores
                 (ranking).
             truth: Its second: positive flags (ROC AUC), observed values or
@@ -232,61 +228,6 @@ class Sample:
             return 0.0
         return float(numpy.copysign(numpy.inf, difference))
 
-    @staticmethod
-    def expose(
-        replay: caching.Cache,
-        target: pandas.Series,
-        name: str,
-        positive: Any = None,
-    ) -> tuple[numpy.ndarray, numpy.ndarray] | None:
-        """The cached responses and truth a studentized metric reads.
-
-        Args:
-            replay: Cached predictions of the evaluation rows.
-            target: Their labels, in the same order.
-            name: Metric name.
-            positive: The positive class of `f1` and `pr_auc`; None for
-                `classes_[1]`.
-
-        Returns:
-            Predictions and values for `rmse`; a classifier's predicted and
-            true labels for `f1_macro`, `accuracy` and `balanced_accuracy`,
-            and its predicted and true positive flags for a binary `f1`;
-            positive-class probabilities and positive flags for binary
-            `roc_auc` and `pr_auc`; None otherwise (a ranking metric's
-            arrays come from `influence.Queries.gather`).
-        """
-        if name == "rmse":
-            return replay.predictions.to_numpy(float), target.to_numpy(float)
-        classes = replay.classes_
-        binary = classes is not None and len(classes) == 2  # noqa: PLR2004 -- two classes
-        if (
-            classes is None
-            or replay.predictions.ndim > 1
-            or name not in influence.Influence.registry
-        ):
-            return None
-        if name in ("roc_auc", "pr_auc"):
-            if replay.probabilities is None or not binary:
-                return None
-            chosen = (
-                classes[1]
-                if positive is None or name == "roc_auc"
-                else positive
-            )
-            column = list(classes).index(chosen)
-            return (
-                replay.probabilities.to_numpy()[:, column],
-                (target == chosen).to_numpy(),
-            )
-        if name == "f1" and binary:
-            chosen = classes[1] if positive is None else positive
-            return (
-                (replay.predictions == chosen).to_numpy(),
-                (target == chosen).to_numpy(),
-            )
-        return replay.predictions.to_numpy(), target.to_numpy()
-
     def anchor(
         self,
     ) -> tuple[
@@ -301,20 +242,17 @@ class Sample:
         that whole queries are drawn; a bootstrap of rows splits queries.
 
         Returns:
-            `expose`'s arrays (`influence.Queries.gather`'s for a ranking
-            metric; None when the metric has no closed form) and
+            The metric's `influence.Influence.expose` arrays (None when the
+            metric has no closed form) and
             `studentize`'s full-sample estimate and standard error.
         """
         inputs, target, groups = self.inputs, self.target, self.groups
         name = inputs.metric.name
+        kind = influence.Influence.registry.get(name)
         exposed = (
             None
-            if inputs.temporal
-            else influence.Queries.gather(
-                inputs, self.cache.predictions, target, groups
-            )
-            if name in influence.Queries.names
-            else self.expose(self.cache, target, name, inputs.positive)
+            if inputs.temporal or kind is None
+            else kind.expose(inputs, self.cache, target, groups)
         )
         units = (
             numpy.arange(len(target)) if groups is None else groups.to_numpy()

@@ -3,17 +3,19 @@
 `Cache` predicts the evaluation rows once and hands the stored predictions
 back by row label, so thousands of resamples are scored by lookups.
 `Replay` and `Regressor` are the cache as scikit-learn sees a classifier
-and a regressor.
+and a regressor; `Cache.of` picks the one registered for a task.
 """
 
 import logging
 from typing import Any
+from typing import ClassVar
 
 import numpy
 import pandas
 from sklearn import base
 
 from scmle.contracts import errors
+from scmle.contracts import tasks
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +55,36 @@ class Cache(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn is untype
     `probabilities` is None unless the wrapped model has both `classes_` and
     `predict_proba`. Each of the wrapped model's `ROLES` attributes is
     copied, so the scorers that read them score the replay as the model.
+
+    A subclass names the tasks it replays in `kinds`, and defining it
+    registers it under each of them in `registry`.
     """
+
+    kinds: ClassVar[tuple[tasks.Task, ...]] = ()
+    registry: ClassVar[dict[tasks.Task, type["Cache"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers the subclass under each of its tasks.
+
+        Args:
+            **kwargs: Passed on to scikit-learn's `__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        for task in cls.kinds:
+            Cache.registry[task] = cls
+
+    @classmethod
+    def of(cls, task: tasks.Task) -> type["Cache"]:
+        """The cache scikit-learn scores a task's model as.
+
+        Args:
+            task: The task of the cached model.
+
+        Returns:
+            The subclass registered for `task`, else `Replay`: every task
+            but regression is scored as a classifier.
+        """
+        return Cache.registry.get(task, Replay)
 
     def __init__(self, estimator: Any, features: pandas.DataFrame) -> None:
         """Predicts every row once.
@@ -164,3 +195,5 @@ class Replay(base.ClassifierMixin, Cache):  # type: ignore[misc]  # scikit-learn
 
 class Regressor(base.RegressorMixin, Cache):  # type: ignore[misc]  # scikit-learn is untyped
     """Cached predictions that scikit-learn treats as a regressor."""
+
+    kinds = (tasks.Task.REGRESSION,)
