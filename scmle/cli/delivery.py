@@ -76,7 +76,7 @@ class Prediction(command.Command):
             proba = model.predict_proba(args.data, mapping)
             for index, label in enumerate(model.classes):
                 frame[f"proba_{label}"] = proba[:, index]
-        durability.write(
+        durability.disk.write(
             pathlib.Path(args.output), frame.to_csv(index=False).encode("utf-8")
         )
         LOGGER.info("wrote %d predictions to %s", len(frame), args.output)

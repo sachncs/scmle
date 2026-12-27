@@ -229,7 +229,7 @@ class Batcher(contract.Server):
                     continue
                 rest = chunk.iloc[skipped:].reset_index(drop=True)
                 digest.update(self.append(out, self.infer(rest), state))
-                durability.write(journal, state.encode(mark))
+                durability.disk.write(journal, state.encode(mark))
                 # Scoring leaves reference cycles (scikit-learn routing,
                 # joblib) the generational collector frees only after many
                 # more allocations; collecting here holds memory at a chunk.
@@ -284,8 +284,8 @@ class Batcher(contract.Server):
             state, digest = self.drive(
                 origin, partial, journal, chunk_rows, self.fingerprint(origin)
             )
-        durability.swap(partial, target)
-        durability.flush(target.parent)
+        durability.disk.swap(partial, target)
+        durability.disk.flush(target.parent)
         manifest = {
             "schema_version": serving.SCHEMA_VERSION,
             "model_version": self.bundle.info.version,
@@ -295,7 +295,7 @@ class Batcher(contract.Server):
             "output_sha256": digest,
             **state.flagged,
         }
-        durability.write(
+        durability.disk.write(
             target.with_name(target.name + ".manifest.json"),
             json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8"),
         )

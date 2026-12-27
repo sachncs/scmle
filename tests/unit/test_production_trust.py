@@ -44,7 +44,9 @@ def pickled() -> bytes:
     [estimators.TorchClassifier.restore, jepa.Embedder.restore],
 )
 def test_production_refuses_a_trusted_checkpoint(tmp_path, restore):
-    path = envelope.seal(tmp_path / "unsigned.bin", {}, pickled())
+    path = envelope.Envelope(meta={}, payload=pickled()).seal(
+        tmp_path / "unsigned.bin"
+    )
     with pytest.raises(errors.ArtifactError, match="SCMLE_ENV=production"):
         restore(path, trusted=True)
 
@@ -66,11 +68,14 @@ def test_production_refuses_a_trusted_package(tmp_path, load):
 
 
 def test_every_envelope_read_and_check_refuses_trust_in_production(tmp_path):
-    path = envelope.seal(tmp_path / "unsigned.bin", {}, pickled())
+    path = envelope.Envelope(meta={}, payload=pickled()).seal(
+        tmp_path / "unsigned.bin"
+    )
     with pytest.raises(errors.ArtifactError, match="SCMLE_ENV=production"):
-        envelope.read(path, trusted=True)
+        envelope.Envelope.read(path, trusted=True)
+    unsigned = envelope.Manifest(content={}).sign()
     with pytest.raises(errors.ArtifactError, match="SCMLE_ENV=production"):
-        envelope.check(envelope.sign({}), tmp_path, trusted=True)
+        envelope.Manifest(content=unsigned).check(tmp_path, trusted=True)
 
 
 def test_the_production_check_lives_only_in_the_envelope():

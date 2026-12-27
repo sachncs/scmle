@@ -86,14 +86,13 @@ def test_a_package_payload_swapped_after_hashing_never_loads(
 ):
     model = tmp_path / "model.joblib"
     model.write_bytes(dumped({"not": "a classifier"}))
-    manifest = envelope.sign(
-        {
+    manifest = envelope.Manifest(
+        content={
             "schema_version": 1,
             "model_path": "model.joblib",
             "artifact_digest": module.digest(model),
-        },
-        KEY,
-    )
+        }
+    ).sign(KEY)
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
     swap(model)
     with pytest.raises(errors.KindError):

@@ -210,7 +210,7 @@ class Harness:
                 handle.flush()
                 os.fsync(handle.fileno())
             pathlib.Path(temporary_name).replace(path)
-            durability.flush(path.parent)
+            durability.disk.flush(path.parent)
         except Exception:
             with contextlib.suppress(FileNotFoundError):
                 pathlib.Path(temporary_name).unlink()

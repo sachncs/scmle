@@ -129,10 +129,10 @@ def test_transformer_checkpoint_metadata_tampering_is_rejected(tmp_path):
         random_state=7,
     ).fit(matrix, labels(len(matrix)))
     checkpoint = model.stash(tmp_path / "transformer.bin", KEY)
-    meta, payload = scmle.envelope.read(checkpoint, KEY)
-    scmle.envelope.seal(
-        checkpoint, {**meta, "model_family": "jepa"}, payload, KEY
-    )
+    meta, payload = scmle.envelope.Envelope.read(checkpoint, KEY)
+    scmle.envelope.Envelope(
+        meta={**meta, "model_family": "jepa"}, payload=payload
+    ).seal(checkpoint, KEY)
 
     with pytest.raises(ValueError, match="metadata does not match"):
         estimators.TorchClassifier.restore(checkpoint, KEY)

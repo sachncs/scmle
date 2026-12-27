@@ -1638,18 +1638,18 @@ class Custody(Journal):
         Link(
             "write",
             "scmle.assurance.custody.journal:Journal.append",
-            'durability.append(self.path, line + "\\n")',
+            'durability.disk.append(self.path, line + "\\n")',
         ),
-        Link("write", "scmle.durability:append", 'target.open("a"'),
+        Link("write", "scmle.durability:Disk.append", 'target.open("a"'),
         Link(
             "sync",
             "scmle.assurance.custody.journal:Journal.append",
-            "durability.sync(self.path)",
+            "durability.disk.sync(self.path)",
         ),
         Link(
             "sync",
             "scmle.assurance.custody.journal:Journal.append",
-            "durability.write(self.head, head.encode(",
+            "durability.disk.write(self.head, head.encode(",
         ),
         Link("ack", ENGINE, "for index, stage in enumerate(stages):"),
     )
@@ -1751,13 +1751,13 @@ class Erasure(Journal):
         Link(
             "write",
             "scmle.api.erasure.receipts:Journal.finish",
-            'durability.append(path, ("\\n" if torn else "") + line',
+            'durability.disk.append(path, ("\\n" if torn else "") + line',
         ),
-        Link("write", "scmle.durability:append", 'target.open("a"'),
+        Link("write", "scmle.durability:Disk.append", 'target.open("a"'),
         Link(
             "sync",
             "scmle.api.erasure.receipts:Journal.finish",
-            "durability.sync(path)",
+            "durability.disk.sync(path)",
         ),
         Link("ack", ERASURE, "ledger.finish(index, done[index])"),
     )

@@ -153,7 +153,7 @@ def test_an_unregistered_control_is_named_by_its_raising_site(tmp_path):
 
         def act():
             with bypass.environ(SCMLE_SIGNING_KEY=bypass.KEY):
-                envelope.read(path)
+                envelope.Envelope.read(path)
             return {}
 
         return act
@@ -174,7 +174,7 @@ def test_an_unregistered_control_is_named_by_its_raising_site(tmp_path):
         bypass.Attempt("probe", gate, "api", "p", other), lab(tmp_path), {}
     )
     assert (named["outcome"], named["stopped"]) == ("blocked", gate)
-    assert named["site"] == "scmle.envelope:read"
+    assert named["site"] == "scmle.envelope:Envelope.read"
     assert (unnamed["outcome"], unnamed["stopped"]) == (
         "blocked",
         "ArtifactError",
@@ -303,9 +303,8 @@ def test_a_forged_envelope_states_its_digest_and_metadata(tmp_path):
     path = tmp_path / "forged.envelope"
     bypass.forge(path, {"product": "Search"}, b"bytes", None)
     assert bypass.metadata(path) == {"product": "Search"}
-    assert envelope.read(path, trusted=True) == (
-        {"product": "Search"},
-        b"bytes",
+    assert envelope.Envelope.read(path, trusted=True) == envelope.Envelope(
+        meta={"product": "Search"}, payload=b"bytes"
     )
 
 
@@ -320,10 +319,10 @@ def test_observed_keeps_the_refusals_of_the_watched_files(tmp_path):
     ):
         for path in (watched, other):
             with pytest.raises(errors.ArtifactError):
-                envelope.read(path)
+                envelope.Envelope.read(path)
     assert len(seen) == 1
     assert str(watched) in str(seen[0])
-    assert envelope.read(other, trusted=True)[1] == b"bytes"
+    assert envelope.Envelope.read(other, trusted=True).payload == b"bytes"
 
 
 def test_a_journal_chain_recomputed_without_a_key_is_refused(tmp_path):

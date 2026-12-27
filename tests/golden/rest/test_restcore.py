@@ -28,21 +28,21 @@ class TestDurability:
 
     def test_files(self, golden, tmp_path):
         target = tmp_path / "deep" / "journal.txt"
-        durability.append(target, "one\n")
-        durability.append(target, "two\n")
-        durability.sync(target)
-        durability.flush(target.parent)
-        first = durability.latch(target)
-        again = durability.latch(str(target))
-        other = durability.latch(tmp_path / "elsewhere")
+        durability.disk.append(target, "one\n")
+        durability.disk.append(target, "two\n")
+        durability.disk.sync(target)
+        durability.disk.flush(target.parent)
+        first = durability.disk.latch(target)
+        again = durability.disk.latch(str(target))
+        other = durability.disk.latch(tmp_path / "elsewhere")
         written = tmp_path / "nested" / "blob.bin"
-        durability.write(written, b"payload-1")
-        durability.write(written, b"payload-2")
+        durability.disk.write(written, b"payload-1")
+        durability.disk.write(written, b"payload-2")
         source = tmp_path / "source.txt"
         source.write_text("swapped", encoding="utf-8")
         destination = tmp_path / "destination.txt"
         destination.write_text("old", encoding="utf-8")
-        durability.swap(source, destination)
+        durability.disk.swap(source, destination)
         golden.check(
             {
                 "journal": target.read_text(encoding="utf-8"),
@@ -54,10 +54,10 @@ class TestDurability:
                 "swapped": destination.read_text(encoding="utf-8"),
                 "source_exists": source.exists(),
                 "missing_sync": golden.attempt(
-                    durability.sync, tmp_path / "absent"
+                    durability.disk.sync, tmp_path / "absent"
                 ),
                 "missing_swap": golden.attempt(
-                    durability.swap, tmp_path / "absent", destination
+                    durability.disk.swap, tmp_path / "absent", destination
                 ),
                 "constants": [
                     durability.REPLACE_ATTEMPTS,
@@ -70,7 +70,7 @@ class TestDurability:
         target = tmp_path / "lines.txt"
         threads = [
             threading.Thread(
-                target=durability.append, args=(target, f"{n:02d}\n" * 50)
+                target=durability.disk.append, args=(target, f"{n:02d}\n" * 50)
             )
             for n in range(8)
         ]
@@ -83,7 +83,11 @@ class TestDurability:
 
 
 class TestEnvelope:
-    """vouch, admit, fetch, mac, seal, read, sign and check."""
+    """Trust, Envelope and Manifest."""
+
+    def open(self, *args, **kwargs):
+        """Reads an envelope as the `(meta, payload)` pair the goldens hold."""
+        return tuple(envelope.Envelope.read(*args, **kwargs))
 
     @pytest.fixture(autouse=True)
     def unkeyed(self, monkeypatch):
@@ -91,37 +95,41 @@ class TestEnvelope:
         monkeypatch.delenv(envelope.ENVIRONMENT, raising=False)
 
     def test_seal(self, golden, tmp_path):
-        signed = envelope.seal(
+        signed = envelope.Envelope(
+            meta={"kind": "model", "n": 3}, payload=b"abc"
+        ).seal(
             tmp_path / "a" / "signed.env",
-            {"kind": "model", "n": 3},
-            b"abc",
             signing_key=KEY,
         )
-        unsigned = envelope.seal(tmp_path / "unsigned.env", {"k": 1}, b"xyz")
+        unsigned = envelope.Envelope(meta={"k": 1}, payload=b"xyz").seal(
+            tmp_path / "unsigned.env"
+        )
         golden.check(
             {
                 "path": signed,
                 "signed": signed.read_bytes(),
                 "unsigned": unsigned.read_bytes(),
                 "read_signed": golden.attempt(
-                    envelope.read, signed, signing_key=KEY
+                    self.open, signed, signing_key=KEY
                 ),
                 "read_wrong_key": golden.attempt(
-                    envelope.read, signed, signing_key=OTHER
+                    self.open, signed, signing_key=OTHER
                 ),
-                "read_signed_no_key": golden.attempt(envelope.read, signed),
+                "read_signed_no_key": golden.attempt(self.open, signed),
                 "read_signed_trusted_no_key": golden.attempt(
-                    envelope.read, signed, trusted=True
+                    self.open, signed, trusted=True
                 ),
-                "read_unsigned": golden.attempt(envelope.read, unsigned),
+                "read_unsigned": golden.attempt(self.open, unsigned),
                 "read_unsigned_trusted": golden.attempt(
-                    envelope.read, unsigned, trusted=True
+                    self.open, unsigned, trusted=True
                 ),
                 "read_unsigned_keyed": golden.attempt(
-                    envelope.read, unsigned, signing_key=KEY
+                    self.open, unsigned, signing_key=KEY
                 ),
                 "empty_key": golden.attempt(
-                    envelope.seal, tmp_path / "e.env", {}, b"", signing_key=""
+                    envelope.Envelope(meta={}, payload=b"").seal,
+                    tmp_path / "e.env",
+                    signing_key="",
                 ),
             }
         )
@@ -140,30 +148,40 @@ class TestEnvelope:
         for name, content in cases.items():
             path = tmp_path / f"{name}.env"
             path.write_bytes(content)
-            outcomes[name] = golden.attempt(envelope.read, path, trusted=True)
-        sealed = envelope.seal(tmp_path / "t.env", {}, b"data", signing_key=KEY)
+            outcomes[name] = golden.attempt(self.open, path, trusted=True)
+        sealed = envelope.Envelope(meta={}, payload=b"data").seal(
+            tmp_path / "t.env", signing_key=KEY
+        )
         raw = sealed.read_bytes()
         tampered = tmp_path / "tampered.env"
         tampered.write_bytes(raw[:-1] + b"X")
         outcomes["tampered"] = golden.attempt(
-            envelope.read, tampered, signing_key=KEY
+            self.open, tampered, signing_key=KEY
         )
         golden.check(outcomes)
 
     def test_policy(self, golden, monkeypatch):
         results = {
-            "vouch_false": golden.attempt(envelope.vouch, False),
-            "vouch_true": golden.attempt(envelope.vouch, True),
-            "admit_signed": golden.attempt(envelope.admit, "f", True, True),
-            "admit_unsigned": golden.attempt(envelope.admit, "f", False, False),
-            "admit_trusted": golden.attempt(envelope.admit, "f", False, True),
-            "mac": envelope.mac({"a": 1, "mac": "ignored"}, b"k"),
-            "mac_same": envelope.mac({"a": 1}, b"k"),
+            "vouch_false": golden.attempt(envelope.Trust(trusted=False).vouch),
+            "vouch_true": golden.attempt(envelope.Trust(trusted=True).vouch),
+            "admit_signed": golden.attempt(
+                envelope.Trust(trusted=True).admit, "f", True
+            ),
+            "admit_unsigned": golden.attempt(
+                envelope.Trust(trusted=False).admit, "f", False
+            ),
+            "admit_trusted": golden.attempt(
+                envelope.Trust(trusted=True).admit, "f", False
+            ),
+            "mac": envelope.Trust(key=b"k").mac({"a": 1, "mac": "ignored"}),
+            "mac_same": envelope.Trust(key=b"k").mac({"a": 1}),
         }
         monkeypatch.setenv(envelope.ENVIRONMENT, " Production ")
-        results["vouch_production"] = golden.attempt(envelope.vouch, True)
+        results["vouch_production"] = golden.attempt(
+            envelope.Trust(trusted=True).vouch
+        )
         results["vouch_production_false"] = golden.attempt(
-            envelope.vouch, False
+            envelope.Trust(trusted=False).vouch
         )
         golden.check(results)
 
@@ -172,31 +190,41 @@ class TestEnvelope:
         payload.write_bytes(b"model-bytes")
         digest = hashlib.sha256(b"model-bytes").hexdigest()
         manifest = {"payload": digest, "name": "m", "signature": "old"}
-        signed = envelope.sign(manifest, signing_key=KEY)
-        unsigned = envelope.sign(manifest)
+        signed = envelope.Manifest(content=manifest).sign(signing_key=KEY)
+        unsigned = envelope.Manifest(content=manifest).sign()
         results = {
             "signed": signed,
             "unsigned": unsigned,
-            "fetch": golden.attempt(envelope.fetch, payload, digest),
-            "fetch_wrong": golden.attempt(envelope.fetch, payload, "00"),
-            "fetch_nonstring": golden.attempt(envelope.fetch, payload, 7),
+            "fetch": golden.attempt(envelope.Manifest.fetch, payload, digest),
+            "fetch_wrong": golden.attempt(
+                envelope.Manifest.fetch, payload, "00"
+            ),
+            "fetch_nonstring": golden.attempt(
+                envelope.Manifest.fetch, payload, 7
+            ),
             "check_signed": golden.attempt(
-                envelope.check, signed, "pkg", signing_key=KEY
+                envelope.Manifest(content=signed).check, "pkg", signing_key=KEY
             ),
             "check_wrong": golden.attempt(
-                envelope.check, signed, "pkg", signing_key=OTHER
+                envelope.Manifest(content=signed).check,
+                "pkg",
+                signing_key=OTHER,
             ),
             "check_no_key": golden.attempt(
-                envelope.check, signed, "pkg", trusted=True
+                envelope.Manifest(content=signed).check, "pkg", trusted=True
             ),
-            "check_unsigned": golden.attempt(envelope.check, unsigned, "pkg"),
+            "check_unsigned": golden.attempt(
+                envelope.Manifest(content=unsigned).check, "pkg"
+            ),
             "check_unsigned_trusted": golden.attempt(
-                envelope.check, unsigned, "pkg", trusted=True
+                envelope.Manifest(content=unsigned).check, "pkg", trusted=True
             ),
         }
         monkeypatch.setenv(signing.SIGNING_KEY_ENV, KEY)
-        results["sign_env"] = envelope.sign(manifest)
-        results["check_env"] = golden.attempt(envelope.check, signed, "pkg")
+        results["sign_env"] = envelope.Manifest(content=manifest).sign()
+        results["check_env"] = golden.attempt(
+            envelope.Manifest(content=signed).check, "pkg"
+        )
         golden.check(results)
 
 

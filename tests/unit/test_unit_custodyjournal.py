@@ -196,18 +196,18 @@ class TestPowerCrash:
         """Appends a verdict whose line loses power after `keep` characters.
 
         The write keeps a prefix of the line and the process dies before
-        `durability.sync`, so the head never moves to it.
+        `durability.disk.sync`, so the head never moves to it.
         """
-        real = journal.durability.append
+        real = journal.durability.disk.append
 
         def torn(path, text):
             real(path, text[:keep])
             raise KeyboardInterrupt  # the power cut: nothing runs after it
 
-        monkeypatch.setattr(journal.durability, "append", torn)
+        monkeypatch.setattr(journal.durability.disk, "append", torn)
         with pytest.raises(KeyboardInterrupt):
             book.decide("g2", approved=True, reviewer="r", reason="2")
-        monkeypatch.setattr(journal.durability, "append", real)
+        monkeypatch.setattr(journal.durability.disk, "append", real)
 
     def test_a_cut_last_line_is_ignored_and_the_run_resumes(
         self, tmp_path, monkeypatch, caplog

@@ -7,7 +7,7 @@ gives each call (`Site`) one verdict:
 
 * `authenticated`: the call reads an in-memory buffer (`io.BytesIO(x)`) of
   bytes `x` that the same function took from an authenticating reader
-  (`READERS`): `envelope.read` (HMAC over a digest), `envelope.fetch` and
+  (`READERS`): `Envelope.read` (HMAC over a digest), `Manifest.fetch` and
   `bundle.archive.resolve` (a digest the caller's signed manifest records).
   The bytes checked are the bytes loaded, so nothing is re-read from disk.
 * `forwarded`: the buffer wraps a parameter, and every call of the function
@@ -45,8 +45,8 @@ BUFFER = "io.BytesIO"
 # Authenticating readers, and which element of the result holds the bytes
 # (None: the result itself).
 READERS: dict[str, int | None] = {
-    "scmle.envelope.read": 1,
-    "scmle.envelope.fetch": None,
+    "scmle.envelope.Envelope.read": 1,
+    "scmle.envelope.Manifest.fetch": None,
     "scmle.artifacts.bundle.archive.resolve": None,
 }
 DUMPS = ("joblib.dump", "pickle.dump", "cloudpickle.dump", "dill.dump")

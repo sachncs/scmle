@@ -87,7 +87,7 @@ def test_checkpoint_payload_tampering_is_rejected(tmp_path):
 def test_checkpoint_metadata_mismatch_is_rejected(tmp_path):
     """Envelope metadata cannot silently describe another representation."""
     checkpoint = estimator().fit(features()).stash(tmp_path / "j.bin", KEY)
-    meta, payload = envelope.read(checkpoint, KEY)
+    meta, payload = envelope.Envelope.read(checkpoint, KEY)
     edited = {**meta, "input_width": meta["input_width"] + 1}
     magic, header, body = checkpoint.read_bytes().split(b"\n", 2)
     record = json.loads(header)
@@ -97,6 +97,6 @@ def test_checkpoint_metadata_mismatch_is_rejected(tmp_path):
     )
     with pytest.raises(errors.ArtifactError, match="not authentic"):
         Embedder.restore(checkpoint, KEY)
-    envelope.seal(checkpoint, edited, payload, KEY)
+    envelope.Envelope(meta=edited, payload=payload).seal(checkpoint, KEY)
     with pytest.raises(ValueError, match="metadata does not match"):
         Embedder.restore(checkpoint, KEY)

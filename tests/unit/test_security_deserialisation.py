@@ -100,15 +100,15 @@ def test_bytes_from_an_authenticating_reader_are_authenticated(tmp_path):
 
         class Store:
             def load(self, path):
-                meta, payload = envelope.read(path)
+                meta, payload = envelope.Envelope.read(path)
                 return joblib.load(io.BytesIO(payload))
 
         def package(path, digest):
-            data = envelope.fetch(path, digest)
+            data = envelope.Manifest.fetch(path, digest)
             return joblib.load(io.BytesIO(data))
 
         def wrong(path):
-            payload, meta = envelope.read(path)
+            payload, meta = envelope.Envelope.read(path)
             return joblib.load(io.BytesIO(payload))
         """,
     )
@@ -131,7 +131,7 @@ def test_a_helper_is_forwarded_only_when_every_caller_authenticates(
         return joblib.load(io.BytesIO(data))
 
     def good(path, digest):
-        data = envelope.fetch(path, digest)
+        data = envelope.Manifest.fetch(path, digest)
         return unpickle(data, "x")
     """
     root = package(tmp_path, helper=helper)

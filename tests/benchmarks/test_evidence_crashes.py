@@ -499,7 +499,7 @@ def test_the_hook_wraps_a_method_that_takes_no_argument(tmp_path: Path) -> None:
 def test_a_batch_killed_before_its_swap_leaves_an_orphaned_temporary(
     batch: Batches,
 ) -> None:
-    # Product finding: `durability.write` cleans its temporary
+    # Product finding: `durability.disk.write` cleans its temporary
     # file only on an exception, so SIGKILL between the write and the swap
     # leaves `.<name>.<random>.tmp` beside the output, and nothing removes it.
     scratch, subject, base = batch
@@ -623,7 +623,9 @@ def test_a_kept_product_compares_by_its_fields_without_timings(
     path = tmp_path / "03-planning.product"
     buffer = io.BytesIO()
     joblib.dump({"plan": Leaf("p", 2.0, Colour.RED), "count": 3}, buffer)
-    envelope.seal(path, {"product": "Blueprint"}, buffer.getvalue())
+    envelope.Envelope(
+        meta={"product": "Blueprint"}, payload=buffer.getvalue()
+    ).seal(path)
     assert json.loads(crashes.product(path, path.read_bytes())) == {
         "meta": {"product": "Blueprint"},
         "fields": {
@@ -674,7 +676,9 @@ def test_a_stage_record_compares_whether_its_digests_hold(
     tmp_path: Path,
 ) -> None:
     payload = b"pickled"
-    envelope.seal(tmp_path / "00-planning.product", {"product": "P"}, payload)
+    envelope.Envelope(meta={"product": "P"}, payload=payload).seal(
+        tmp_path / "00-planning.product"
+    )
     made = products.digest(payload)
     first = record(tmp_path, 0, "Planning", made, {})
     second = record(tmp_path, 1, "Train", None, {"Planning": made})
@@ -702,7 +706,9 @@ def test_a_stage_record_compares_whether_its_digests_hold(
     assert json.loads(crashes.attest(first, first.read_bytes()))["digest"] == {
         "holds": False
     }
-    envelope.seal(tmp_path / "00-planning.product", {"product": "P"}, b"other")
+    envelope.Envelope(meta={"product": "P"}, payload=b"other").seal(
+        tmp_path / "00-planning.product"
+    )
     assert json.loads(crashes.attest(first, first.read_bytes()))["product"] == {
         "holds": False
     }

@@ -22,7 +22,7 @@ from scmle import durability
 n = 0
 while True:
     body = json.dumps({"counter": n}).encode()
-    durability.write(sys.argv[1], body)
+    durability.disk.write(sys.argv[1], body)
     print(n, flush=True)
     n += 1
 """

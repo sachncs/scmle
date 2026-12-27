@@ -584,7 +584,7 @@ def export(bundle: Any, path: str | pathlib.Path) -> pathlib.Path:
         entry = model.metadata_props.add()
         entry.key, entry.value = CODES_KEY, "1"
     destination = pathlib.Path(path)
-    durability.write(destination, model.SerializeToString())
+    durability.disk.write(destination, model.SerializeToString())
     return destination
 
 
@@ -794,5 +794,5 @@ def record(
     }
     manifest = path.with_name(path.name + MANIFEST)
     content = json.dumps(document, indent=2, sort_keys=True) + "\n"
-    durability.write(manifest, content.encode("utf-8"))
+    durability.disk.write(manifest, content.encode("utf-8"))
     return manifest

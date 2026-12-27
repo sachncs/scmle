@@ -247,7 +247,7 @@ class Sqlite(Store):
         self.path = path
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with (
-            durability.latch(self.path),
+            durability.disk.latch(self.path),
             self.session(write=False) as connection,
         ):
             connection.executescript(SCHEMA)

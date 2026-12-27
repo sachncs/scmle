@@ -140,7 +140,7 @@ class Workspace:
                 handle.flush()
                 os.fsync(handle.fileno())
             temporary.replace(target)
-            durability.flush(target.parent)
+            durability.disk.flush(target.parent)
         except BaseException:
             temporary.unlink(missing_ok=True)
             raise
