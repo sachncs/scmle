@@ -16,7 +16,7 @@ import pandas
 
 from scmle.assurance.admissibility import leakage
 from scmle.assurance.admissibility import screen
-from scmle.assurance.admissibility.screen import planning
+from scmle.assurance.admissibility.screen import workload
 
 ROWS = 600
 COLUMNS = 40
@@ -52,7 +52,7 @@ def run(frame: pandas.DataFrame, share: float | None) -> screen.Screen:
     names = [c for c in frame.columns if c != TARGET]
     limit = None
     if share is not None:
-        demand = planning.measure(
+        demand = workload.measure(
             frame, TARGET, "classification", cfg, names, None, None
         )
         assert demand is not None

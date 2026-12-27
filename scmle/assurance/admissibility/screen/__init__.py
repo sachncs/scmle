@@ -186,7 +186,6 @@ from scmle.assurance.admissibility.screen.planning import disclose
 from scmle.assurance.admissibility.screen.planning import foresee
 from scmle.assurance.admissibility.screen.planning import forgo
 from scmle.assurance.admissibility.screen.planning import load
-from scmle.assurance.admissibility.screen.planning import measure
 from scmle.assurance.admissibility.screen.planning import ration
 from scmle.assurance.admissibility.screen.planning import ready
 from scmle.assurance.admissibility.screen.planning import reckon
@@ -255,6 +254,7 @@ from scmle.assurance.admissibility.screen.settings import undercut
 from scmle.assurance.admissibility.screen.settings import WAY_SECONDS
 from scmle.assurance.admissibility.screen.settings import WORD
 from scmle.assurance.admissibility.screen.settings import WORDS
+from scmle.assurance.admissibility.screen.workload import measure
 from scmle.assurance.detectors import certificates
 from scmle.assurance.detectors import trace
 from scmle.assurance.ledger import budget
