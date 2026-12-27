@@ -29,9 +29,13 @@ def auc(model, features, target):
 def test_a_deterministic_model_has_no_seed_sensitivity_but_does_resample():
     features, target = data()
 
-    by_seed, by_resample = sensitivity.variability(
-        linear_model.LogisticRegression, features, target, auc, repeats=6
-    )
+    by_seed, by_resample = sensitivity.Trials(
+        build=linear_model.LogisticRegression,
+        features=features,
+        target=target,
+        scorer=auc,
+        repeats=6,
+    ).variability()
 
     assert by_seed.std == pytest.approx(0.0, abs=1e-12)
     assert by_resample.std > 0.0
@@ -40,13 +44,13 @@ def test_a_deterministic_model_has_no_seed_sensitivity_but_does_resample():
 def test_a_random_model_moves_with_its_seed():
     features, target = data()
 
-    by_seed = sensitivity.variability(
-        lambda: ensemble.RandomForestClassifier(n_estimators=10),
-        features,
-        target,
-        auc,
+    by_seed = sensitivity.Trials(
+        build=lambda: ensemble.RandomForestClassifier(n_estimators=10),
+        features=features,
+        target=target,
+        scorer=auc,
         repeats=6,
-    )[0]
+    ).variability()[0]
 
     assert by_seed.std > 0.0
 
@@ -54,9 +58,13 @@ def test_a_random_model_moves_with_its_seed():
 def test_the_split_alone_moves_the_score():
     features, target = data(200)
 
-    spread = sensitivity.resplit(
-        linear_model.LogisticRegression, features, target, auc, repeats=8
-    )
+    spread = sensitivity.Trials(
+        build=linear_model.LogisticRegression,
+        features=features,
+        target=target,
+        scorer=auc,
+        repeats=8,
+    ).resplit()
 
     assert spread.range > 0.01 and len(spread.scores) == 8
 
@@ -65,7 +73,9 @@ def test_noise_lowers_performance_and_the_slope_says_so():
     features, target = data(600)
     model = linear_model.LogisticRegression().fit(features, target)
 
-    curve, slope = sensitivity.jitter(model, features, target, auc)
+    curve, slope = sensitivity.Jitter(
+        model=model, features=features, target=target, scorer=auc
+    ).curve()
 
     assert curve[0.0] > curve[1.0] and slope < 0
 
@@ -73,12 +83,14 @@ def test_noise_lowers_performance_and_the_slope_says_so():
 def test_the_report_names_the_dominant_source_and_serializes():
     features, target = data(300)
 
-    report = sensitivity.analyze(
-        lambda: tree.DecisionTreeClassifier(max_depth=4),
-        features,
-        target,
-        auc,
-        repeats=6,
+    report = sensitivity.Sensitivity.analyze(
+        sensitivity.Trials(
+            build=lambda: tree.DecisionTreeClassifier(max_depth=4),
+            features=features,
+            target=target,
+            scorer=auc,
+            repeats=6,
+        )
     )
 
     assert report.dominant() in {"seed", "resample", "split"}
@@ -94,12 +106,17 @@ def test_the_report_names_the_dominant_source_and_serializes():
 def test_too_few_rows_are_refused():
     features, target = data(20)
     with pytest.raises(ValueError, match="rows"):
-        sensitivity.analyze(
-            linear_model.LogisticRegression, features, target, auc
+        sensitivity.Sensitivity.analyze(
+            sensitivity.Trials(
+                build=linear_model.LogisticRegression,
+                features=features,
+                target=target,
+                scorer=auc,
+            )
         )
 
 
 def test_noise_on_a_single_row_column_leaves_it_finite():
     frame = pandas.DataFrame({"a": [1.0]})
-    out = sensitivity.noisy(frame, 0.5, numpy.random.default_rng(0))
+    out = sensitivity.Jitter.noisy(frame, 0.5, numpy.random.default_rng(0))
     assert numpy.isfinite(out["a"]).all()

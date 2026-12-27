@@ -106,7 +106,7 @@ class Surveying(labelling.Labelling):
         profile = self.annotate(spec, task, development, profile)
         if task is not tasks.Task.UPLIFT:
             return profile, development, None
-        propensity = uplift.randomised(
+        propensity = uplift.Propensity.randomised(
             split.features.drop(columns=[spec.data.treatment], errors="ignore"),
             split.features[spec.data.treatment].to_numpy(),
             spec.validation.seed,

@@ -50,7 +50,7 @@ def survey() -> dict[str, object]:
         ),
         "identification": sorted(certified.certificated()),
         "slices": str(coverage_slices.flag().status),
-        "tasks": task_gate.load(),
+        "tasks": task_gate.Gate.load().records,
     }
 
 

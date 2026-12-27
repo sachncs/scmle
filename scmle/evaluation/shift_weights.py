@@ -10,10 +10,13 @@ and it is reported that way.
 """
 
 import dataclasses
+import logging
 from typing import Any
 
 import numpy
 from sklearn import linear_model
+
+logger = logging.getLogger(__name__)
 
 MIN_EFFECTIVE_SIZE = 50.0
 DEFAULT_CLIP = 20.0
@@ -23,7 +26,7 @@ class RefusedError(ValueError):
     """The effective sample size is too small for weighted conformal."""
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Ratios:
     """Estimated likelihood ratios of calibration and target rows.
 
@@ -44,6 +47,79 @@ class Ratios:
     discriminator: Any = None
     scale: float = 1.0
 
+    @staticmethod
+    def kish(weights: numpy.ndarray) -> float:
+        """Returns the Kish effective sample size `(sum w)^2 / sum w^2`.
+
+        Args:
+            weights: Non-negative weights.
+
+        Returns:
+            The Kish effective sample size; 0.0 if all weights are zero.
+        """
+        values = numpy.asarray(weights, dtype=float)
+        squares = float((values**2).sum())
+        return float(values.sum() ** 2 / squares) if squares > 0 else 0.0
+
+    @classmethod
+    def weigh(
+        cls,
+        calibration: numpy.ndarray,
+        target: numpy.ndarray,
+        clip: float = DEFAULT_CLIP,
+        minimum: float = MIN_EFFECTIVE_SIZE,
+    ) -> "Ratios":
+        """Fits the discriminator and returns clipped, size-corrected odds.
+
+        Args:
+            calibration: Covariate matrix of the calibration rows.
+            target: Covariate matrix of the unlabeled target rows, with the
+                same columns.
+            clip: Upper bound applied to the size-corrected odds.
+            minimum: Smallest acceptable effective sample size.
+
+        Returns:
+            The weights of both groups, the effective size of the
+            calibration weights, the clip, the fitted discriminator and the
+            size correction.
+
+        Raises:
+            RefusedError: When the effective sample size of the
+                calibration weights is below `minimum`.
+        """
+        first = numpy.asarray(calibration, dtype=float)
+        second = numpy.asarray(target, dtype=float)
+        matrix = numpy.vstack([first, second])
+        labels = numpy.r_[numpy.zeros(len(first)), numpy.ones(len(second))]
+        model = linear_model.LogisticRegression(max_iter=1000).fit(
+            matrix, labels
+        )
+        probability = model.predict_proba(matrix)[:, 1]
+        odds = probability / numpy.maximum(1.0 - probability, 1e-12)
+        ratio = numpy.minimum(odds * len(first) / len(second), clip)
+        result = cls(
+            calibration=ratio[: len(first)],
+            target=ratio[len(first) :],
+            effective=cls.kish(ratio[: len(first)]),
+            clip=clip,
+            discriminator=model,
+            scale=len(first) / len(second),
+        )
+        if result.effective < minimum:
+            logger.debug(
+                "weighted conformal refused: effective size %.1f below %.0f",
+                result.effective,
+                minimum,
+            )
+            raise RefusedError(
+                f"effective sample size {result.effective:.1f} is below "
+                f"{minimum:.0f}; weighted conformal is refused"
+            )
+        logger.info(
+            "shift weights estimated, effective size %.1f", result.effective
+        )
+        return result
+
     def ratio(self, features: numpy.ndarray) -> numpy.ndarray:
         """Returns the clipped likelihood ratio at new rows.
 
@@ -62,68 +138,7 @@ class Ratios:
         return capped
 
 
-def kish(weights: numpy.ndarray) -> float:
-    """Returns the Kish effective sample size `(sum w)^2 / sum w^2`.
-
-    Args:
-        weights: Non-negative weights.
-
-    Returns:
-        The Kish effective sample size; 0.0 if all weights are zero.
-    """
-    values = numpy.asarray(weights, dtype=float)
-    squares = float((values**2).sum())
-    return float(values.sum() ** 2 / squares) if squares > 0 else 0.0
-
-
-def weigh(
-    calibration: numpy.ndarray,
-    target: numpy.ndarray,
-    clip: float = DEFAULT_CLIP,
-    minimum: float = MIN_EFFECTIVE_SIZE,
-) -> Ratios:
-    """Fits the discriminator and returns clipped, size-corrected odds.
-
-    Args:
-        calibration: Covariate matrix of the calibration rows.
-        target: Covariate matrix of the unlabeled target rows, with the same
-            columns.
-        clip: Upper bound applied to the size-corrected odds.
-        minimum: Smallest acceptable effective sample size.
-
-    Returns:
-        The weights of both groups, the effective size of the calibration
-        weights, the clip, the fitted discriminator and the size correction.
-
-    Raises:
-        RefusedError: When the effective sample size of the
-            calibration weights is below `minimum`.
-    """
-    first = numpy.asarray(calibration, dtype=float)
-    second = numpy.asarray(target, dtype=float)
-    matrix = numpy.vstack([first, second])
-    labels = numpy.r_[numpy.zeros(len(first)), numpy.ones(len(second))]
-    model = linear_model.LogisticRegression(max_iter=1000).fit(matrix, labels)
-    probability = model.predict_proba(matrix)[:, 1]
-    odds = probability / numpy.maximum(1.0 - probability, 1e-12)
-    ratio = numpy.minimum(odds * len(first) / len(second), clip)
-    result = Ratios(
-        ratio[: len(first)],
-        ratio[len(first) :],
-        kish(ratio[: len(first)]),
-        clip,
-        model,
-        len(first) / len(second),
-    )
-    if result.effective < minimum:
-        raise RefusedError(
-            f"effective sample size {result.effective:.1f} is below "
-            f"{minimum:.0f}; weighted conformal is refused"
-        )
-    return result
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Weights:
     """Shift weights as a bundle keeps them.
 

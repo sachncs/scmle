@@ -18,8 +18,7 @@ value where higher is better.
 
 from collections.abc import Callable
 import dataclasses
-import itertools
-import operator
+import logging
 from typing import Any
 from typing import cast
 
@@ -30,13 +29,16 @@ from sklearn import model_selection
 from scmle.contracts import errors
 from scmle.contracts import models
 
+logger = logging.getLogger(__name__)
+
 MIN_ROWS = 40
 NOISE_LEVELS = (0.0, 0.1, 0.25, 0.5, 1.0)
+HELD_OUT = 0.3
 
 Scorer = Callable[[Any, pandas.DataFrame, pandas.Series], float]
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Spread:
     """Distribution of a score over repeated runs.
 
@@ -52,6 +54,25 @@ class Spread:
     std: float
     range: float
 
+    @classmethod
+    def summarise(cls, scores: list[float]) -> "Spread":
+        """Summarizes repeated scores.
+
+        Args:
+            scores: The scores of the repeated runs; at least one.
+
+        Returns:
+            Their mean, sample standard deviation (0.0 for one score) and
+            range.
+        """
+        values = numpy.asarray(scores, dtype=float)
+        return cls(
+            scores=tuple(float(v) for v in values),
+            mean=float(values.mean()),
+            std=float(values.std(ddof=1)) if len(values) > 1 else 0.0,
+            range=float(values.max() - values.min()),
+        )
+
     def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
 
@@ -61,7 +82,197 @@ class Spread:
         return dataclasses.asdict(self)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
+class Trials:
+    """Repeated fits of one model on one dataset.
+
+    Attributes:
+        build: Creates an unfitted estimator.
+        features: All rows' features.
+        target: All rows' targets.
+        scorer: Scores a fitted estimator; higher is better.
+        repeats: Number of fits or splits in each repeated measure.
+        seed: Base seed.
+    """
+
+    build: Callable[[], models.Estimator]
+    features: pandas.DataFrame
+    target: pandas.Series
+    scorer: Scorer
+    repeats: int = 10
+    seed: int = 0
+
+    def reseeded(self, seed: int) -> Any:
+        """Builds a fresh estimator with its random seed set, when it has one.
+
+        Args:
+            seed: Value for its `random_state`, if it has that parameter.
+
+        Returns:
+            The new estimator.
+        """
+        model = self.build()
+        if "random_state" in model.get_params():
+            model.set_params(random_state=seed)
+        return model
+
+    def split(self, seed: int) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """Holds out `HELD_OUT` of the rows at random.
+
+        Args:
+            seed: Seed of the split.
+
+        Returns:
+            (training positions, held-out positions).
+        """
+        return cast(
+            "tuple[numpy.ndarray, numpy.ndarray]",
+            model_selection.train_test_split(
+                numpy.arange(len(self.target)),
+                test_size=HELD_OUT,
+                random_state=seed,
+            ),
+        )
+
+    def variability(self) -> tuple[Spread, Spread]:
+        """Computes the spread over training seeds and bootstrap resamples.
+
+        One fixed split (30% held out) is used so that only training varies.
+        The seed spread refits on the same rows with `random_state` 0 to
+        `repeats - 1`; the resample spread refits on bootstrap resamples of
+        the training rows with `random_state` fixed at `seed`.
+
+        Returns:
+            (seed spread, resample spread).
+        """
+        train, test = self.split(self.seed)
+        held = self.features.iloc[test], self.target.iloc[test]
+        seeds = []
+        resamples = []
+        generator = numpy.random.default_rng(self.seed)
+        for index in range(self.repeats):
+            model = self.reseeded(index).fit(
+                self.features.iloc[train], self.target.iloc[train]
+            )
+            seeds.append(self.scorer(model, *held))
+            rows = generator.choice(train, size=len(train), replace=True)
+            model = self.reseeded(self.seed).fit(
+                self.features.iloc[rows], self.target.iloc[rows]
+            )
+            resamples.append(self.scorer(model, *held))
+        return Spread.summarise(seeds), Spread.summarise(resamples)
+
+    def resplit(self) -> Spread:
+        """Computes the spread of the score over random train/test splits.
+
+        Each split holds out 30% of the rows and the estimator's
+        `random_state` is fixed at `seed`; split `i` uses `seed + i`.
+
+        Returns:
+            The spread of the held-out scores.
+        """
+        scores = []
+        for index in range(self.repeats):
+            train, test = self.split(self.seed + index)
+            model = self.reseeded(self.seed).fit(
+                self.features.iloc[train], self.target.iloc[train]
+            )
+            scores.append(
+                self.scorer(
+                    model, self.features.iloc[test], self.target.iloc[test]
+                )
+            )
+        return Spread.summarise(scores)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
+class Jitter:
+    """A fitted model scored as noise is added to its held-out features.
+
+    Attributes:
+        model: A fitted estimator.
+        features: Held-out features.
+        target: Held-out targets.
+        scorer: Scores a fitted estimator; higher is better.
+        levels: Noise levels, in standard deviations of each column.
+        repeats: Noise draws averaged at each nonzero level.
+        seed: Seed of the noise.
+    """
+
+    model: Any
+    features: pandas.DataFrame
+    target: pandas.Series
+    scorer: Scorer
+    levels: tuple[float, ...] = NOISE_LEVELS
+    repeats: int = 5
+    seed: int = 0
+
+    @staticmethod
+    def noisy(
+        features: pandas.DataFrame,
+        level: float,
+        generator: numpy.random.Generator,
+    ) -> pandas.DataFrame:
+        """Adds Gaussian noise of `level` deviations to numeric columns.
+
+        Args:
+            features: Rows to perturb.
+            level: Noise standard deviation, in units of each column's own
+                standard deviation.
+            generator: Source of the noise.
+
+        Returns:
+            A perturbed copy; non-numeric columns are unchanged.
+        """
+        result = features.copy()
+        for name in result.select_dtypes("number").columns:
+            scale = float(result[name].std())
+            if not numpy.isfinite(scale):
+                scale = 0.0
+            result[name] = result[name] + generator.normal(
+                0.0, level * scale, len(result)
+            )
+        return result
+
+    def collapse(
+        self, level: float, generator: numpy.random.Generator
+    ) -> float:
+        """Averages the scores of the noise draws at one level.
+
+        Args:
+            level: The noise level; zero is scored once.
+            generator: Source of the noise.
+
+        Returns:
+            The mean score over the draws.
+        """
+        draws = 1 if level == 0 else self.repeats
+        scores = [
+            self.scorer(
+                self.model,
+                self.noisy(self.features, level, generator),
+                self.target,
+            )
+            for draw in range(draws)
+        ]
+        return float(numpy.mean(scores))
+
+    def curve(self) -> tuple[dict[float, float], float]:
+        """Scores the model at every noise level.
+
+        Returns:
+            (mean score per noise level, least-squares slope of score on
+            level).
+        """
+        generator = numpy.random.default_rng(self.seed)
+        found = {
+            level: self.collapse(level, generator) for level in self.levels
+        }
+        slope = float(numpy.polyfit(list(found), list(found.values()), 1)[0])
+        return found, slope
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Sensitivity:
     """The three sensitivities of one model on one dataset.
 
@@ -79,6 +290,55 @@ class Sensitivity:
     split: Spread
     noise: dict[float, float]
     decay: float
+
+    @classmethod
+    def analyze(cls, trials: Trials) -> "Sensitivity":
+        """Computes training, evaluation and performance sensitivity of a model.
+
+        The noise curve is computed for a model fitted on the 70% training
+        part of the same split as `Trials.variability`, scored on the
+        held-out 30% with the default noise levels and draws.
+
+        Args:
+            trials: The model builder, the rows, the scorer, the repeats and
+                the base seed.
+
+        Returns:
+            The three spreads, the noise curve and its slope.
+
+        Raises:
+            InputError: With fewer than `MIN_ROWS` rows.
+        """
+        if len(trials.target) < MIN_ROWS:
+            logger.debug(
+                "sensitivity refused: %d rows, %d needed",
+                len(trials.target),
+                MIN_ROWS,
+            )
+            raise errors.InputError(
+                f"sensitivity analysis needs {MIN_ROWS}+ rows"
+            )
+        seeds, resamples = trials.variability()
+        splits = trials.resplit()
+        train, test = trials.split(trials.seed)
+        model = trials.reseeded(trials.seed).fit(
+            trials.features.iloc[train], trials.target.iloc[train]
+        )
+        curve, slope = Jitter(
+            model=model,
+            features=trials.features.iloc[test],
+            target=trials.target.iloc[test],
+            scorer=trials.scorer,
+            seed=trials.seed,
+        ).curve()
+        logger.info("sensitivity measured over %d repeats", trials.repeats)
+        return cls(
+            seed=seeds,
+            resample=resamples,
+            split=splits,
+            noise=curve,
+            decay=slope,
+        )
 
     def encode(self) -> dict[str, Any]:
         """Returns the JSON-ready record.
@@ -107,237 +367,3 @@ class Sensitivity:
             "split": self.split.std,
         }
         return max(spreads, key=lambda name: spreads[name])
-
-
-def summarise(scores: list[float]) -> Spread:
-    """Summarizes repeated scores.
-
-    Args:
-        scores: The scores of the repeated runs; at least one.
-
-    Returns:
-        Their mean, sample standard deviation (0.0 for one score) and range.
-    """
-    values = numpy.asarray(scores, dtype=float)
-    return Spread(
-        tuple(float(v) for v in values),
-        float(values.mean()),
-        float(values.std(ddof=1)) if len(values) > 1 else 0.0,
-        float(values.max() - values.min()),
-    )
-
-
-def reseeded(build: Callable[[], models.Estimator], seed: int) -> Any:
-    """Builds a fresh estimator with its random seed set, when it has one.
-
-    Args:
-        build: Creates an unfitted estimator.
-        seed: Value for its `random_state`, if it has that parameter.
-
-    Returns:
-        The new estimator.
-    """
-    model = build()
-    if "random_state" in model.get_params():
-        model.set_params(random_state=seed)
-    return model
-
-
-def variability(
-    build: Callable[[], models.Estimator],
-    features: pandas.DataFrame,
-    target: pandas.Series,
-    scorer: Scorer,
-    repeats: int = 10,
-    seed: int = 0,
-) -> tuple[Spread, Spread]:
-    """Computes the spread over training seeds and bootstrap resamples.
-
-    One fixed split (30% held out) is used so that only training varies. The
-    seed spread refits on the same rows with `random_state` 0 to
-    `repeats - 1`; the resample spread refits on bootstrap resamples of the
-    training rows with `random_state` fixed at `seed`.
-
-    Args:
-        build: Creates an unfitted estimator.
-        features: All rows' features.
-        target: All rows' targets.
-        scorer: Scores a fitted estimator; higher is better.
-        repeats: Number of fits of each kind.
-        seed: Seed of the split and of the resampling.
-
-    Returns:
-        (seed spread, resample spread).
-    """
-    train, test = cast(
-        "tuple[numpy.ndarray, numpy.ndarray]",
-        model_selection.train_test_split(
-            numpy.arange(len(target)), test_size=0.3, random_state=seed
-        ),
-    )
-    held = features.iloc[test], target.iloc[test]
-    by_seed = []
-    by_resample = []
-    generator = numpy.random.default_rng(seed)
-    for index in range(repeats):
-        model = reseeded(build, index).fit(
-            features.iloc[train], target.iloc[train]
-        )
-        by_seed.append(scorer(model, *held))
-        rows = generator.choice(train, size=len(train), replace=True)
-        model = reseeded(build, seed).fit(
-            features.iloc[rows], target.iloc[rows]
-        )
-        by_resample.append(scorer(model, *held))
-    return summarise(by_seed), summarise(by_resample)
-
-
-def resplit(
-    build: Callable[[], models.Estimator],
-    features: pandas.DataFrame,
-    target: pandas.Series,
-    scorer: Scorer,
-    repeats: int = 10,
-    seed: int = 0,
-) -> Spread:
-    """Computes the spread of the score over random train/test splits.
-
-    Each split holds out 30% of the rows and the estimator's `random_state`
-    is fixed at `seed`.
-
-    Args:
-        build: Creates an unfitted estimator.
-        features: All rows' features.
-        target: All rows' targets.
-        scorer: Scores a fitted estimator; higher is better.
-        repeats: Number of splits.
-        seed: Base seed; split `i` uses `seed + i`.
-
-    Returns:
-        The spread of the held-out scores.
-    """
-    scores = []
-    for index in range(repeats):
-        train, test = cast(
-            "tuple[numpy.ndarray, numpy.ndarray]",
-            model_selection.train_test_split(
-                numpy.arange(len(target)),
-                test_size=0.3,
-                random_state=seed + index,
-            ),
-        )
-        model = reseeded(build, seed).fit(
-            features.iloc[train], target.iloc[train]
-        )
-        scores.append(scorer(model, features.iloc[test], target.iloc[test]))
-    return summarise(scores)
-
-
-def noisy(
-    features: pandas.DataFrame, level: float, generator: numpy.random.Generator
-) -> pandas.DataFrame:
-    """Adds Gaussian noise of `level` standard deviations to numeric columns.
-
-    Args:
-        features: Rows to perturb.
-        level: Noise standard deviation, in units of each column's own
-            standard deviation.
-        generator: Source of the noise.
-
-    Returns:
-        A perturbed copy; non-numeric columns are unchanged.
-    """
-    result = features.copy()
-    for name in result.select_dtypes("number").columns:
-        scale = float(result[name].std())
-        if not numpy.isfinite(scale):
-            scale = 0.0
-        result[name] = result[name] + generator.normal(
-            0.0, level * scale, len(result)
-        )
-    return result
-
-
-def jitter(
-    model: Any,
-    features: pandas.DataFrame,
-    target: pandas.Series,
-    scorer: Scorer,
-    levels: tuple[float, ...] = NOISE_LEVELS,
-    repeats: int = 5,
-    seed: int = 0,
-) -> tuple[dict[float, float], float]:
-    """Scores a fitted model as noise is added to the features.
-
-    Args:
-        model: A fitted estimator.
-        features: Held-out features.
-        target: Held-out targets.
-        scorer: Scores a fitted estimator; higher is better.
-        levels: Noise levels, in standard deviations of each column.
-        repeats: Noise draws averaged at each nonzero level.
-        seed: Seed of the noise.
-
-    Returns:
-        (mean score per noise level, least-squares slope of score on level).
-    """
-    generator = numpy.random.default_rng(seed)
-
-    def collapse(level: float) -> float:
-        """Averages the scores of the noise draws at one level."""
-        draws = itertools.repeat(
-            lambda: scorer(model, noisy(features, level, generator), target),
-            1 if level == 0 else repeats,
-        )
-        return float(numpy.mean(list(map(operator.call, draws))))
-
-    curve = {level: collapse(level) for level in levels}
-    slope = float(numpy.polyfit(list(curve), list(curve.values()), 1)[0])
-    return curve, slope
-
-
-def analyze(
-    build: Callable[[], models.Estimator],
-    features: pandas.DataFrame,
-    target: pandas.Series,
-    scorer: Scorer,
-    repeats: int = 10,
-    seed: int = 0,
-) -> Sensitivity:
-    """Computes training, evaluation and performance sensitivity of a model.
-
-    The noise curve is computed for a model fitted on the 70% training part of
-    the same split as `variability`, scored on the held-out 30% with
-    the default noise levels and draws.
-
-    Args:
-        build: Creates an unfitted estimator.
-        features: All rows' features.
-        target: All rows' targets.
-        scorer: Scores a fitted estimator; higher is better.
-        repeats: Number of fits or splits in each repeated measure.
-        seed: Base seed.
-
-    Returns:
-        The three spreads, the noise curve and its slope.
-
-    Raises:
-        ValueError: With fewer than `MIN_ROWS` rows.
-    """
-    if len(target) < MIN_ROWS:
-        raise errors.InputError(f"sensitivity analysis needs {MIN_ROWS}+ rows")
-    by_seed, by_resample = variability(
-        build, features, target, scorer, repeats, seed
-    )
-    by_split = resplit(build, features, target, scorer, repeats, seed)
-    train, test = cast(
-        "tuple[numpy.ndarray, numpy.ndarray]",
-        model_selection.train_test_split(
-            numpy.arange(len(target)), test_size=0.3, random_state=seed
-        ),
-    )
-    model = reseeded(build, seed).fit(features.iloc[train], target.iloc[train])
-    curve, slope = jitter(
-        model, features.iloc[test], target.iloc[test], scorer, seed=seed
-    )
-    return Sensitivity(by_seed, by_resample, by_split, curve, slope)

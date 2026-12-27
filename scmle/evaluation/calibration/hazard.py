@@ -53,8 +53,8 @@ def meier(
 def quartiles(duration: Any, event: Any) -> numpy.ndarray:
     """Default horizons: the `QUARTILES` of the observed event times.
 
-    Not `scmle.evaluation.survival.horizons`, which spreads a grid over the
-    10-90% quantiles of every follow-up time.
+    Not `scmle.evaluation.survival.Censored.horizons`, which spreads a grid
+    over the 10-90% quantiles of every follow-up time.
 
     Args:
         duration: Follow-up time of each row.

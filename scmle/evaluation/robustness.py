@@ -1,12 +1,15 @@
 """Stress tests: how much does the score fall when the input degrades?"""
 
 import abc
+import logging
 from typing import Any
 
 import numpy
 import pandas
 
 from scmle.evaluation import diagnostics
+
+logger = logging.getLogger(__name__)
 
 UNSEEN_TOKEN = "__unseen_category__"  # nosec B105  # noqa: S105 -- a data value, not a password
 FRAGILE_DROP = 0.10
@@ -217,17 +220,17 @@ class Robustness(diagnostics.Diagnostic):
         """
         metric = inputs.metric
         if not inputs.affords(diagnostics.MARGIN * (inputs.pace or 0.0)):
-            return diagnostics.skipped(
+            return diagnostics.Diagnostic.skipped(
                 "the deadline leaves no time for the clean score"
             )
-        began = diagnostics.clock()
+        began = diagnostics.Input.clock()
         clean = metric.score(
             inputs.estimator,
             inputs.features,
             inputs.target,
             inputs.positive,
         )
-        longest = diagnostics.clock() - began
+        longest = diagnostics.Input.clock() - began
         rng = numpy.random.default_rng(inputs.seed)
         scenarios = {}
         late = []
@@ -235,7 +238,7 @@ class Robustness(diagnostics.Diagnostic):
             if not inputs.affords(diagnostics.MARGIN * longest):
                 late.append(stressor.name)
                 continue
-            began = diagnostics.clock()
+            began = diagnostics.Input.clock()
             stressed = stressor.corrupt(inputs.features, inputs, rng)
             score = metric.score(
                 inputs.estimator,
@@ -249,7 +252,7 @@ class Robustness(diagnostics.Diagnostic):
                 "loss": float(loss),
                 "relative_loss": float(loss / abs(clean)) if clean else 0.0,
             }
-            longest = max(longest, diagnostics.clock() - began)
+            longest = max(longest, diagnostics.Input.clock() - began)
         fragile = sorted(
             name
             for name, record in scenarios.items()
@@ -262,6 +265,11 @@ class Robustness(diagnostics.Diagnostic):
             "fragile_under": fragile,
             "skipped_for_time": late,
         }
+        logger.info(
+            "robustness: %d of %d scenarios fragile",
+            len(fragile),
+            len(self.stressors),
+        )
         if late:
             report["truncated"] = True
             report["reason"] = (

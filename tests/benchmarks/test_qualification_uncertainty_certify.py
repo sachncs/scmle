@@ -39,10 +39,11 @@ def test_certification_seeds_do_not_overlap_development_seeds() -> None:
 
 def test_gate_status_file_agrees_with_the_certificates() -> None:
     gates = stored()["gates"]
+    gate = task_gate.Gate.load()
     for task in tasks.Task:
-        if task_gate.status(task) != task_gate.PASSED:
+        if gate.status(task) != task_gate.PASSED:
             continue
-        needed = task_gate.load()[task.value]["gates"]
+        needed = gate.records[task.value]["gates"]
         assert needed and all(gates[g]["passed"] for g in needed), task
 
 

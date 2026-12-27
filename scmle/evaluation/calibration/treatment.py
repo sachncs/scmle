@@ -145,14 +145,16 @@ def bootstrap(
             )
         )
         values[draw] = (
-            scmle.evaluation.uplift.qini(
-                outcome[rows], flag[rows], score[rows]
-            ),
+            scmle.evaluation.uplift.Trial(
+                outcome=outcome[rows], treatment=flag[rows], score=score[rows]
+            ).qini(),
             area(outcome[rows], flag[rows], score[rows]),
         )
     tail = (1 - verdict.CONFIDENCE) / 2
     lower, upper = numpy.quantile(values, (tail, 1 - tail), axis=0)
-    qini = scmle.evaluation.uplift.qini(outcome, flag, score)
+    qini = scmle.evaluation.uplift.Trial(
+        outcome=outcome, treatment=flag, score=score
+    ).qini()
     return (
         verdict.Interval("qini", qini, float(lower[0]), float(upper[0]), 0.0),
         verdict.Interval(

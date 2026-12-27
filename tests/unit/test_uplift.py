@@ -27,8 +27,12 @@ def test_a_perfect_ranking_has_a_positive_qini_and_a_random_one_does_not():
     d = experiment()
     random_score = numpy.random.default_rng(1).normal(size=len(d.arm))
 
-    good = uplift.qini(d.outcome, d.arm, d.effect)
-    chance = uplift.qini(d.outcome, d.arm, random_score)
+    good = uplift.Trial(
+        outcome=d.outcome, treatment=d.arm, score=d.effect
+    ).qini()
+    chance = uplift.Trial(
+        outcome=d.outcome, treatment=d.arm, score=random_score
+    ).qini()
 
     assert good > 0.02
     assert abs(chance) < good / 3
@@ -37,8 +41,9 @@ def test_a_perfect_ranking_has_a_positive_qini_and_a_random_one_does_not():
 def test_uplift_at_k_compares_treated_and_control_in_the_top_share():
     d = experiment()
 
-    top = uplift.lift(d.outcome, d.arm, d.effect, share=0.25)
-    overall = uplift.average(d.outcome, d.arm)
+    trial = uplift.Trial(outcome=d.outcome, treatment=d.arm, score=d.effect)
+    top = trial.lift(share=0.25)
+    overall = trial.average()
 
     assert top > overall + 0.1
 
@@ -73,7 +78,7 @@ def test_the_zero_baseline_has_no_signal():
 def test_randomized_treatment_looks_randomized():
     d = experiment()
 
-    found = uplift.randomised(pandas.DataFrame(d.x), d.arm)
+    found = uplift.Propensity.randomised(pandas.DataFrame(d.x), d.arm)
 
     assert found.randomized and found.auc < 0.56
     assert found.balance_p_value is not None and found.balance_p_value > 0.05
@@ -85,7 +90,7 @@ def test_assignment_driven_by_covariates_is_flagged():
     noise = numpy.random.default_rng(2).normal(0, 0.3, len(d.arm))
     chosen = ((d.x[:, 1] + noise) > 0).astype(int)
 
-    found = uplift.randomised(pandas.DataFrame(d.x), chosen)
+    found = uplift.Propensity.randomised(pandas.DataFrame(d.x), chosen)
 
     assert not found.randomized and found.auc > 0.8
     assert found.balance_p_value is not None and found.balance_p_value <= 0.05
@@ -96,7 +101,7 @@ def test_a_tiny_arm_is_reported_not_modelled():
     d = experiment()
     sparse = (numpy.arange(len(d.arm)) < 20).astype(int)
 
-    found = uplift.randomised(pandas.DataFrame(d.x), sparse)
+    found = uplift.Propensity.randomised(pandas.DataFrame(d.x), sparse)
 
     assert not found.randomized and numpy.isnan(found.auc)
     assert found.balance_p_value is None
@@ -107,8 +112,11 @@ def test_average_effect_is_nan_without_warning_when_an_arm_is_empty():
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        assert numpy.isnan(uplift.average(numpy.ones(4), numpy.ones(4)))
-        assert numpy.isnan(uplift.average(numpy.ones(4), numpy.zeros(4)))
+        for arm in (numpy.ones(4), numpy.zeros(4)):
+            trial = uplift.Trial(
+                outcome=numpy.ones(4), treatment=arm, score=numpy.zeros(4)
+            )
+            assert numpy.isnan(trial.average())
 
 
 class ClassStyleUplift(adapters.Uplift):

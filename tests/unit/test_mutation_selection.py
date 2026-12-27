@@ -53,7 +53,7 @@ def test_ties_prefer_the_default_strategy(registry) -> None:
 def test_a_tolerance_and_one_standard_error_are_described_exactly() -> None:
     rule = tasks.Selection(tolerance=0.005, uncertainty="one_standard_error")
 
-    assert selection.Averager.describe(rule) == (
+    assert selection.Averager(rule).describe() == (
         "best mean CV score; 0.005 ties -> simpler_model; scores within one "
         "standard error of the best are ties; dummy baseline excluded when "
         "other models ran"
@@ -67,4 +67,4 @@ def test_three_equal_folds_are_enough_for_a_bayesian_tie() -> None:
     best.folds = [0.8, 0.8, 0.8]
     other.folds = [0.8, 0.8, 0.8]
 
-    assert policy.equivalent(best, other, 1) is True
+    assert policy.uncertainty.equivalent(best, other, 1) is True

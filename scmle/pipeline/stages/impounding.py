@@ -57,8 +57,8 @@ class Impounding(exploration.Exploration):
         nothing unless reweighing is the requested mitigation; for tasks other
         than binary, multiclass and regression it records a rejection
         instead. A regression outcome is balanced by its equal-count bins
-        (`reweighing.discretise`). The group is the fairness column, or the
-        first sensitive column if none is set.
+        (`reweighing.Reweighing.discretise`). The group is the fairness
+        column, or the first sensitive column if none is set.
 
         Args:
             board: The run's board; its specification gains the weight column.
@@ -84,11 +84,13 @@ class Impounding(exploration.Exploration):
             )
             return
         levels = (
-            reweighing.discretise(split.target)
+            reweighing.Reweighing.discretise(split.target)
             if task is tasks.Task.REGRESSION
             else split.target
         )
-        weights = reweighing.weigh(split.features[column].astype(str), levels)
+        weights = reweighing.Reweighing(
+            groups=split.features[column].astype(str), labels=levels
+        ).weigh()
         split.features[tasks.FAIRNESS_WEIGHT] = weights
         board.amend(
             board.services.spec.model_copy(

@@ -123,7 +123,9 @@ def test_a_task_type_that_has_not_passed_its_gate_is_capped_at_unverified(
 ):
     # Enforces website/src/pages/docs/artifacts.astro:62.
     # Enforces website/src/pages/docs/causal-decision.astro:41.
-    monkeypatch.setattr(task_gate, "status", lambda task: "no_referent")
+    monkeypatch.setattr(
+        task_gate.Gate, "status", lambda self, task: "no_referent"
+    )
     ran = run_band_rows()
     document = ran.documents[coverage_confirm.DOCUMENT]
     assert ran.statuses == {"coverage_nominal": "unverified"}

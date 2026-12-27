@@ -6,6 +6,8 @@ one says less about the other. The report also names the features that differ
 most so the cause can be inspected.
 """
 
+import dataclasses
+import logging
 from typing import Any
 
 import numpy
@@ -17,6 +19,8 @@ from sklearn import model_selection
 
 from scmle.evaluation import diagnostics
 from scmle.evaluation import shift_weights
+
+logger = logging.getLogger(__name__)
 
 FOLDS = 5
 MIN_PRESENT_ROWS = 2
@@ -31,6 +35,84 @@ TOP_FEATURES = 5
 # 0.60..1.46.
 ADVERSARY_SECONDS = 0.18
 ADVERSARY_CELL_SECONDS = 2.93e-6
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
+class Odds:
+    """The odds that weighted conformal would use, from out-of-fold scores.
+
+    The out-of-fold probability `p` that a row is an evaluation row gives
+    the odds `p / (1 - p)`, corrected for the sample sizes and clipped at
+    `shift_weights.DEFAULT_CLIP`, the ratio estimate of
+    `scmle.evaluation.shift_weights.Ratios.weigh` (which uses a logistic
+    discriminator fitted on all rows; this one is the boosted classifier of
+    the report, scored out of fold). Descriptive.
+
+    Attributes:
+        scores: Out-of-fold probability that each row is an evaluation row;
+            the reference rows come first, then the evaluation rows.
+        reference: Number of reference rows at the start of `scores`.
+    """
+
+    scores: numpy.ndarray
+    reference: int
+
+    def summary(
+        self, values: numpy.ndarray, unclipped: numpy.ndarray
+    ) -> dict[str, Any]:
+        """Summarizes the clipped odds of one set of rows.
+
+        Args:
+            values: The clipped odds.
+            unclipped: The same odds before clipping.
+
+        Returns:
+            The mean, 95th percentile, maximum, clipped share and Kish
+            effective size of the odds.
+        """
+        return {
+            "mean": float(values.mean()),
+            "p95": float(numpy.quantile(values, 0.95)),
+            "max": float(values.max()),
+            "clipped_share": float(
+                (unclipped > shift_weights.DEFAULT_CLIP).mean()
+            ),
+            "effective_size": shift_weights.Ratios.kish(values),
+        }
+
+    def report(self) -> dict[str, Any]:
+        """Returns the odds summaries and the weighted-conformal verdict.
+
+        Returns:
+            The clip, the size correction, summaries of the odds on the
+            reference and on the evaluation rows, whether weighted conformal
+            is `possible` or `refused` by the reference effective size, the
+            minimum effective size used for that decision, and a note.
+        """
+        rows = self.reference
+        fresh = len(self.scores) - rows
+        raw = (
+            self.scores / numpy.maximum(1.0 - self.scores, 1e-12) * rows / fresh
+        )
+        ratio = numpy.minimum(raw, shift_weights.DEFAULT_CLIP)
+        reference = self.summary(ratio[:rows], raw[:rows])
+        verdict = (
+            "possible"
+            if reference["effective_size"] >= shift_weights.MIN_EFFECTIVE_SIZE
+            else "refused"
+        )
+        logger.info("weighted conformal on the shifted rows: %s", verdict)
+        return {
+            "clip": shift_weights.DEFAULT_CLIP,
+            "size_correction": rows / fresh,
+            "reference": reference,
+            "evaluation": self.summary(ratio[rows:], raw[rows:]),
+            "weighted_conformal": verdict,
+            "minimum_effective_size": shift_weights.MIN_EFFECTIVE_SIZE,
+            "note": "odds of an out-of-fold discriminator, corrected for the "
+            "sample sizes and clipped; descriptive, on the capped sample; "
+            "weights for a bundle are estimated by tilt",
+        }
 
 
 class Adversary(diagnostics.Diagnostic):
@@ -101,7 +183,7 @@ class Adversary(diagnostics.Diagnostic):
         if reference is None:
             return {"available": False, "reason": "no reference rows"}
         if not inputs.affords(self.estimate(inputs) / FOLDS):
-            return diagnostics.skipped(
+            return diagnostics.Diagnostic.skipped(
                 "the deadline leaves no time for the first fold"
             )
         columns = list(inputs.plan.sourced)
@@ -121,86 +203,22 @@ class Adversary(diagnostics.Diagnostic):
         longest = self.estimate(inputs) / FOLDS
         for done, (train, test) in enumerate(splitter.split(encoded, labels)):
             if done and not inputs.affords(diagnostics.MARGIN * longest):
-                return diagnostics.skipped(
+                return diagnostics.Diagnostic.skipped(
                     f"{done} of {FOLDS} folds ran; the next takes up to "
                     f"{longest:.2f} s and the deadline came first"
                 )
-            began = diagnostics.clock()
+            began = diagnostics.Input.clock()
             scores[test] = self.fold(model, encoded, labels, train, test)
-            took = diagnostics.clock() - began
+            took = diagnostics.Input.clock() - began
             longest = took if done == 0 else max(longest, took)
         auc = float(metrics.roc_auc_score(labels, scores))
         return {
             "available": True,
             "auc": auc,
             "verdict": self.verdict(auc),
-            "odds": self.odds(scores, len(old)),
+            "odds": Odds(scores=scores, reference=len(old)).report(),
             "most_shifted": self.rank(old, new, inputs),
             "rows": {"reference": len(old), "evaluation": len(new)},
-        }
-
-    @staticmethod
-    def odds(scores: numpy.ndarray, reference_rows: int) -> dict[str, Any]:
-        """Returns the odds that weighted conformal would use.
-
-        The out-of-fold probability `p` that a row is an evaluation row
-        gives the odds `p / (1 - p)`, corrected for the sample sizes and
-        clipped at `shift_weights.DEFAULT_CLIP`, the ratio estimate of
-        `scmle.evaluation.shift_weights.weigh` (which uses a
-        logistic discriminator fitted on all rows; this one is the boosted
-        classifier of the report, scored out of fold). Descriptive.
-
-        Args:
-            scores: Out-of-fold probability that each row is an evaluation
-                row; the reference rows come first, then the evaluation rows.
-            reference_rows: Number of reference rows at the start of `scores`.
-
-        Returns:
-            The clip, the size correction, summaries (mean, 95th percentile,
-            maximum, clipped share, effective size) of the odds on the
-            reference and on the evaluation rows, whether weighted conformal
-            is `possible` or `refused` by the reference effective size, the
-            minimum effective size used for that decision, and a note.
-        """
-        new_rows = len(scores) - reference_rows
-        clip = shift_weights.DEFAULT_CLIP
-        raw = (
-            scores
-            / numpy.maximum(1.0 - scores, 1e-12)
-            * reference_rows
-            / new_rows
-        )
-        ratio = numpy.minimum(raw, clip)
-
-        def describe(
-            values: numpy.ndarray, unclipped: numpy.ndarray
-        ) -> dict[str, Any]:
-            return {
-                "mean": float(values.mean()),
-                "p95": float(numpy.quantile(values, 0.95)),
-                "max": float(values.max()),
-                "clipped_share": float((unclipped > clip).mean()),
-                "effective_size": shift_weights.kish(values),
-            }
-
-        reference = describe(ratio[:reference_rows], raw[:reference_rows])
-        verdict = (
-            "possible"
-            if reference["effective_size"] >= shift_weights.MIN_EFFECTIVE_SIZE
-            else "refused"
-        )
-        return {
-            "clip": clip,
-            "size_correction": reference_rows / new_rows,
-            "reference": reference,
-            "evaluation": describe(
-                ratio[reference_rows:], raw[reference_rows:]
-            ),
-            "weighted_conformal": verdict,
-            "minimum_effective_size": shift_weights.MIN_EFFECTIVE_SIZE,
-            "note": "odds of an out-of-fold discriminator, corrected for the "
-            "sample sizes and clipped; descriptive, on the capped sample; "
-            "weights for a bundle are estimated by tilt",
         }
 
     @staticmethod

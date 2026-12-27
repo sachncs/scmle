@@ -6,12 +6,15 @@ from quantile bands of numeric features;
 slices with too few rows to score reliably are skipped and reported.
 """
 
+import logging
 from typing import Any
 
 import numpy
 import pandas
 
 from scmle.evaluation import diagnostics
+
+logger = logging.getLogger(__name__)
 
 MAX_FEATURES = 4
 MAX_LEVELS = 12
@@ -66,17 +69,17 @@ class Slices(diagnostics.Diagnostic):
         """
         metric = inputs.metric
         if not self.starts(inputs):
-            return diagnostics.skipped(
+            return diagnostics.Diagnostic.skipped(
                 "the deadline leaves no time for the overall score"
             )
-        began = diagnostics.clock()
+        began = diagnostics.Input.clock()
         overall = metric.score(
             inputs.estimator,
             inputs.features,
             inputs.target,
             inputs.positive,
         )
-        longest = diagnostics.clock() - began
+        longest = diagnostics.Input.clock() - began
         scored: list[dict[str, Any]] = []
         skipped = 0
         late = 0
@@ -86,9 +89,9 @@ class Slices(diagnostics.Diagnostic):
                     late += 1
                     continue
                 rows = (labels == level).to_numpy()
-                began = diagnostics.clock()
+                began = diagnostics.Input.clock()
                 score = self.grade(inputs, rows)
-                longest = max(longest, diagnostics.clock() - began)
+                longest = max(longest, diagnostics.Input.clock() - began)
                 if score is None:
                     skipped += 1
                     continue
@@ -183,4 +186,5 @@ class Slices(diagnostics.Diagnostic):
             )
         except ValueError:
             # handled: documented: None when metric raises ValueError
+            logger.debug("slice not scored: the metric raised ValueError")
             return None
