@@ -45,7 +45,7 @@ class TestOptimizers:
     """Uniform, Grid, Parzen, suggest and instantiate."""
 
     def test_uniform(self, golden):
-        optimizer = optimizers.instantiate("random", SPACE, 7, True)
+        optimizer = optimizers.Optimizer.create("random", SPACE, 7, True)
         asked = [optimizer.ask() for count in range(4)]
         for index, params in enumerate(asked):
             optimizer.tell(params, float(index))
@@ -60,7 +60,7 @@ class TestOptimizers:
         )
 
     def test_grid(self, golden):
-        optimizer = optimizers.instantiate("grid", SPACE, 3, False)
+        optimizer = optimizers.Optimizer.create("grid", SPACE, 3, False)
         first = [optimizer.ask() for count in range(5)]
         optimizer.tell(first[0], 1.0)
         golden.check(
@@ -80,17 +80,21 @@ class TestOptimizers:
 
     def test_suggest(self, golden):
         trial = Trial()
-        values = [optimizers.suggest(p, trial) for p in SPACE.parameters]
+        values = [optimizers.Parzen.suggest(p, trial) for p in SPACE.parameters]
         golden.check(
             {
                 "values": values,
                 "asked": trial.asked,
                 "unknown": golden.attempt(
-                    optimizers.suggest, Unknown("u"), trial
+                    optimizers.Parzen.suggest, Unknown("u"), trial
                 ),
-                "draw": optimizers.draw(search.Real("r", 1.0, 3.0), Trial()),
-                "count": optimizers.count(search.Integer("i", 4, 9), Trial()),
-                "choose": optimizers.choose(
+                "draw": optimizers.Parzen.suggest(
+                    search.Real("r", 1.0, 3.0), Trial()
+                ),
+                "count": optimizers.Parzen.suggest(
+                    search.Integer("i", 4, 9), Trial()
+                ),
+                "choose": optimizers.Parzen.suggest(
                     search.Choice("c", ("p", "q")), Trial()
                 ),
             }
@@ -99,13 +103,13 @@ class TestOptimizers:
     def test_registry(self, golden):
         golden.check(
             {
-                "names": sorted(optimizers.OPTIMIZERS),
+                "names": sorted(optimizers.Optimizer.registry),
                 "requires": {
                     name: list(cls.requires)
-                    for name, cls in optimizers.OPTIMIZERS.items()
+                    for name, cls in optimizers.Optimizer.registry.items()
                 },
                 "unknown": golden.attempt(
-                    optimizers.instantiate, "nope", SPACE, 0, True
+                    optimizers.Optimizer.create, "nope", SPACE, 0, True
                 ),
             }
         )
@@ -117,7 +121,7 @@ class TestOptimizers:
             "instantiate": golden.attempt(
                 lambda: (
                     type(
-                        optimizers.instantiate("optuna", SPACE, 0, True)
+                        optimizers.Optimizer.create("optuna", SPACE, 0, True)
                     ).__name__
                 )
             ),

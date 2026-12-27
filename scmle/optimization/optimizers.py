@@ -6,9 +6,9 @@ Optuna never becomes the framework's architecture.
 """
 
 import abc
-import functools
 import importlib.util
 import itertools
+import logging
 import math
 import random
 from typing import Any
@@ -17,17 +17,33 @@ from typing import ClassVar
 from scmle.contracts import errors
 from scmle.contracts import search
 
+logger = logging.getLogger(__name__)
+
 
 class Optimizer(abc.ABC):
     """Proposes configurations from a search space.
 
+    Every concrete subclass registers itself under its `name`, so
+    `Optimizer.create` finds it without a table kept by hand.
+
     Attributes:
         name: Name used in `Search.optimizer`.
         requires: Importable modules the optimizer needs.
+        registry: Every registered optimizer class, keyed by name.
     """
 
     name: ClassVar[str]
     requires: ClassVar[tuple[str, ...]] = ()
+    registry: ClassVar[dict[str, type["Optimizer"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass under its name.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Optimizer.registry[cls.name] = cls
 
     def __init__(
         self,
@@ -45,6 +61,37 @@ class Optimizer(abc.ABC):
         self.space = space
         self.seed = seed
         self.maximize = maximize
+
+    @classmethod
+    def create(
+        cls,
+        name: str,
+        space: search.Space,
+        seed: int,
+        maximize: bool,
+    ) -> "Optimizer":
+        """Creates the optimizer registered under a name.
+
+        Args:
+            name: `random`, `grid` or `optuna`.
+            space: Parameters to tune.
+            seed: Random seed.
+            maximize: Orientation of the told scores.
+
+        Returns:
+            The optimizer registered under `name`.
+
+        Raises:
+            ConfigError: If the name is unknown, or if the optimizer's
+                constructor raises it because its dependency is missing.
+        """
+        if name not in cls.registry:
+            logger.debug("unknown optimizer %r", name)
+            raise errors.ConfigError(
+                f"unknown optimizer '{name}'; available: {sorted(cls.registry)}"
+            )
+        logger.debug("creating optimizer %s with seed %d", name, seed)
+        return cls.registry[name](space, seed, maximize)
 
     @classmethod
     def available(cls) -> bool:
@@ -84,16 +131,16 @@ class Uniform(Optimizer):
         self,
         space: search.Space,
         seed: int,
-        greater_is_better: bool = True,
+        maximize: bool = True,
     ) -> None:
         """Initializes the sampler and the observation history.
 
         Args:
             space: Parameters to tune.
             seed: Seed of the random generator.
-            greater_is_better: Orientation of the scores passed to `tell`.
+            maximize: Orientation of the scores passed to `tell`.
         """
-        super().__init__(space, seed, greater_is_better)
+        super().__init__(space, seed, maximize)
         self.rng = random.Random(seed)  # nosec B311  # noqa: S311 -- seeded search, not security
         self.history: list[tuple[dict[str, Any], float]] = []
 
@@ -115,80 +162,6 @@ class Uniform(Optimizer):
         self.history.append((params, score))
 
 
-@functools.singledispatch
-def suggest(
-    parameter: search.Parameter,
-    trial: Any,  # noqa: ARG001 -- dispatch signature shared by every type
-) -> Any:
-    """Asks an Optuna trial for a value of `parameter` (dispatch on type).
-
-    This is the fallback of a single-dispatch function; the registered
-    implementations below handle the supported parameter types.
-
-    Args:
-        parameter: The search-space parameter to suggest a value for.
-        trial: An Optuna trial.
-
-    Raises:
-        ConfigError: If the parameter's type has no registered implementation.
-    """
-    raise errors.ConfigError(
-        f"unsupported parameter type {type(parameter).__name__}"
-    )
-
-
-@suggest.register
-def draw(parameter: search.Real, trial: Any) -> float:
-    """Suggests a float.
-
-    Args:
-        parameter: The float parameter, with its bounds and log flag.
-        trial: An Optuna trial.
-
-    Returns:
-        A float within the parameter's bounds, on a log scale if the parameter
-        is logarithmic.
-    """
-    return float(
-        trial.suggest_float(
-            parameter.name, parameter.low, parameter.high, log=parameter.log
-        )
-    )
-
-
-@suggest.register
-def count(parameter: search.Integer, trial: Any) -> int:
-    """Suggests an integer.
-
-    Args:
-        parameter: The integer parameter, with its bounds and log flag.
-        trial: An Optuna trial.
-
-    Returns:
-        An integer within the parameter's bounds, on a log scale if the
-        parameter is logarithmic.
-    """
-    return int(
-        trial.suggest_int(
-            parameter.name, parameter.low, parameter.high, log=parameter.log
-        )
-    )
-
-
-@suggest.register
-def choose(parameter: search.Choice, trial: Any) -> Any:
-    """Suggests one of the choices.
-
-    Args:
-        parameter: The categorical parameter, with its allowed choices.
-        trial: An Optuna trial.
-
-    Returns:
-        One of the parameter's choices.
-    """
-    return trial.suggest_categorical(parameter.name, list(parameter.choices))
-
-
 class Grid(Optimizer):
     """Walks a coarse grid: low, middle and high of each numeric parameter.
 
@@ -205,7 +178,7 @@ class Grid(Optimizer):
         self,
         space: search.Space,
         seed: int,
-        greater_is_better: bool = True,
+        maximize: bool = True,
     ) -> None:
         """Builds and shuffles the grid.
 
@@ -213,9 +186,9 @@ class Grid(Optimizer):
             space: Parameters to tune.
             seed: Seed used to shuffle the grid and to draw once it is
                 exhausted.
-            greater_is_better: Orientation of the scores passed to `tell`.
+            maximize: Orientation of the scores passed to `tell`.
         """
-        super().__init__(space, seed, greater_is_better)
+        super().__init__(space, seed, maximize)
         axes = [self.levels(p) for p in space.parameters]
         points = [
             dict(zip(space.names(), combo, strict=True))
@@ -242,12 +215,12 @@ class Grid(Optimizer):
         if isinstance(parameter, search.Choice):
             return list(parameter.choices)[: cls.MAX_CHOICES]
         if isinstance(parameter, search.Integer):
-            whole_low, whole_high = parameter.low, parameter.high
+            bottom, top = parameter.low, parameter.high
             if parameter.log:
-                whole_mid = round(math.sqrt(whole_low * whole_high))
+                centre = round(math.sqrt(bottom * top))
             else:
-                whole_mid = (whole_low + whole_high) // 2
-            return sorted({whole_low, whole_mid, whole_high})
+                centre = (bottom + top) // 2
+            return sorted({bottom, centre, top})
         assert isinstance(parameter, search.Real)  # nosec B101  # noqa: S101 -- narrows the type for the last branch
         low, high = parameter.low, parameter.high
         middle = math.sqrt(low * high) if parameter.log else (low + high) / 2
@@ -285,21 +258,22 @@ class Parzen(Optimizer):
         self,
         space: search.Space,
         seed: int,
-        greater_is_better: bool = True,
+        maximize: bool = True,
     ) -> None:
         """Creates the study.
 
         Args:
             space: Parameters to tune.
             seed: Seed of the TPE sampler.
-            greater_is_better: Whether the study maximizes (True) or minimizes
+            maximize: Whether the study maximizes (True) or minimizes
                 (False) the told scores.
 
         Raises:
             ConfigError: If Optuna is not installed.
         """
-        super().__init__(space, seed, greater_is_better)
+        super().__init__(space, seed, maximize)
         if not self.available():
+            logger.debug("optimizer 'optuna' needs the 'optimization' extra")
             raise errors.ConfigError(
                 "optimizer 'optuna' needs the 'optimization' extra"
             )
@@ -307,10 +281,53 @@ class Parzen(Optimizer):
 
         optuna.logging.set_verbosity(optuna.logging.WARNING)
         self.study = optuna.create_study(
-            direction="maximize" if greater_is_better else "minimize",
+            direction="maximize" if maximize else "minimize",
             sampler=optuna.samplers.TPESampler(seed=seed),
         )
         self.pending: list[tuple[dict[str, Any], Any]] = []
+
+    @staticmethod
+    def suggest(parameter: search.Parameter, trial: Any) -> Any:
+        """Asks an Optuna trial for a value of one parameter.
+
+        Args:
+            parameter: The search-space parameter to suggest a value for.
+            trial: An Optuna trial.
+
+        Returns:
+            A float or integer within the parameter's bounds (on a log scale
+            if the parameter is logarithmic), or one of its choices.
+
+        Raises:
+            ConfigError: If the parameter's type is not Real, Integer or
+                Choice.
+        """
+        if isinstance(parameter, search.Real):
+            return float(
+                trial.suggest_float(
+                    parameter.name,
+                    parameter.low,
+                    parameter.high,
+                    log=parameter.log,
+                )
+            )
+        if isinstance(parameter, search.Integer):
+            return int(
+                trial.suggest_int(
+                    parameter.name,
+                    parameter.low,
+                    parameter.high,
+                    log=parameter.log,
+                )
+            )
+        if isinstance(parameter, search.Choice):
+            return trial.suggest_categorical(
+                parameter.name, list(parameter.choices)
+            )
+        logger.debug("unsupported parameter type %s", type(parameter).__name__)
+        raise errors.ConfigError(
+            f"unsupported parameter type {type(parameter).__name__}"
+        )
 
     def ask(self) -> dict[str, Any]:
         """Asks the study for the next configuration.
@@ -320,7 +337,7 @@ class Parzen(Optimizer):
             trial. The trial is held pending until `tell` receives its score.
         """
         trial = self.study.ask()
-        params = {p.name: suggest(p, trial) for p in self.space.parameters}
+        params = {p.name: self.suggest(p, trial) for p in self.space.parameters}
         self.pending.append((params, trial))
         return params
 
@@ -337,36 +354,3 @@ class Parzen(Optimizer):
                 self.study.tell(trial, score)
                 del self.pending[index]
                 return
-
-
-OPTIMIZERS: dict[str, type[Optimizer]] = {
-    optimizer.name: optimizer for optimizer in (Uniform, Grid, Parzen)
-}
-
-
-def instantiate(
-    name: str,
-    space: search.Space,
-    seed: int,
-    greater_is_better: bool,
-) -> Optimizer:
-    """Instantiates an optimizer by name.
-
-    Args:
-        name: `random`, `grid` or `optuna`.
-        space: Parameters to tune.
-        seed: Random seed.
-        greater_is_better: Orientation of the told scores.
-
-    Returns:
-        The optimizer registered under `name`.
-
-    Raises:
-        ConfigError: If the name is unknown, or if the optimizer's constructor
-            raises it because its dependency is missing.
-    """
-    if name not in OPTIMIZERS:
-        raise errors.ConfigError(
-            f"unknown optimizer '{name}'; available: {sorted(OPTIMIZERS)}"
-        )
-    return OPTIMIZERS[name](space, seed, greater_is_better)

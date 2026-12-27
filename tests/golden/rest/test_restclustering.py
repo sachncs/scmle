@@ -30,28 +30,30 @@ class TestClustering:
 
     def test_discover(self, golden):
         frame, group = Blobs.frame()
-        report = clustering.discover(frame, counts=(2, 3), rounds=3, seed=1)
+        report = clustering.Clustering.discover(
+            frame, counts=(2, 3), rounds=3, seed=1
+        )
         probe = pandas.DataFrame({"x": [0.1, 5.2, -0.2], "y": [0.0, 4.9, 6.1]})
         golden.check(
             {
-                "report": report.to_dict(),
+                "report": report.encode(),
                 "labels": report.labels,
                 "profile": report.profile,
                 "predict": report.model.predict(probe),
                 "steps": [name for name, ignored in report.model.steps],
-                "compare": clustering.compare(group, report.labels),
+                "compare": clustering.Clustering.compare(group, report.labels),
             }
         )
 
     def test_agglomerative(self, golden):
         frame = Blobs.frame(seed=2)[0]
-        report = clustering.discover(
+        report = clustering.Clustering.discover(
             frame, counts=(3,), methods=("agglomerative",), rounds=2, seed=0
         )
         centroids = report.model.named_steps["cluster"]
         golden.check(
             {
-                "report": report.to_dict(),
+                "report": report.encode(),
                 "centers": centroids.centers,
                 "clusters": centroids.clusters,
                 "fitted": centroids.__sklearn_is_fitted__(),
@@ -66,35 +68,43 @@ class TestClustering:
         golden.check(
             {
                 "build": [
-                    type(clustering.build(m, 2, 0)).__name__
+                    type(clustering.Method.create(m, 2, 0).build(0)).__name__
                     for m in clustering.METHODS
                 ],
-                "build_bad": golden.attempt(clustering.build, "nope", 2, 0),
-                "assign": clustering.assign("kmeans", 3, 0, matrix),
+                "build_bad": golden.attempt(
+                    clustering.Method.create, "nope", 2, 0
+                ),
+                "assign": clustering.Method.create("kmeans", 3, 0).assign(
+                    matrix, 0
+                ),
                 "assign_bad": golden.attempt(
-                    clustering.assign, "nope", 2, 0, matrix
+                    clustering.Method.create, "nope", 2, 0
                 ),
-                "stability": clustering.stability(
-                    "gaussian_mixture",
-                    3,
+                "stability": clustering.Method.create(
+                    "gaussian_mixture", 3, 0
+                ).stability(
                     matrix,
-                    clustering.assign("gaussian_mixture", 3, 0, matrix),
+                    clustering.Method.create("gaussian_mixture", 3, 0).assign(
+                        matrix, 0
+                    ),
                     2,
-                    0,
                 ),
-                "attempt": clustering.attempt("kmeans", 2, matrix, 2, 0)[0],
-                "attempt_single": clustering.attempt(
-                    "kmeans", 2, numpy.zeros((40, 2)), 2, 0
+                "attempt": clustering.Method.create("kmeans", 2, 0).attempt(
+                    matrix, 2
+                )[0],
+                "attempt_single": clustering.Method.create(
+                    "kmeans", 2, 0
+                ).attempt(numpy.zeros((40, 2)), 2),
+                "score": clustering.Candidate.score(matrix, group),
+                "score_single": clustering.Candidate.score(
+                    matrix, numpy.zeros(60)
                 ),
-                "score": clustering.score(matrix, group),
-                "score_single": clustering.score(matrix, numpy.zeros(60)),
-                "fit": clustering.fit(
-                    frame[["x", "y"]],
-                    clustering.Candidate("kmeans", 3, 0.0, 0.0, 0.0, 1.0),
-                    group,
-                    0,
-                ).predict(frame[["x", "y"]].head(4)),
-                "compare": clustering.compare([0, 0, 1, 1], [1, 1, 0, 0]),
+                "fit": clustering.Method.create("kmeans", 3, 0)
+                .fit(frame[["x", "y"]], group)
+                .predict(frame[["x", "y"]].head(4)),
+                "compare": clustering.Clustering.compare(
+                    [0, 0, 1, 1], [1, 1, 0, 0]
+                ),
             }
         )
 
@@ -104,17 +114,24 @@ class TestClustering:
         holes.loc[:40, "x"] = numpy.nan
         golden.check(
             {
-                "few": golden.attempt(clustering.discover, frame.head(10)),
-                "low": golden.attempt(
-                    clustering.discover, frame, counts=(1, 2)
+                "few": golden.attempt(
+                    clustering.Clustering.discover, frame.head(10)
                 ),
-                "text": golden.attempt(clustering.discover, frame[["name"]]),
-                "holes": golden.attempt(clustering.discover, holes),
+                "low": golden.attempt(
+                    clustering.Clustering.discover, frame, counts=(1, 2)
+                ),
+                "text": golden.attempt(
+                    clustering.Clustering.discover, frame[["name"]]
+                ),
+                "holes": golden.attempt(clustering.Clustering.discover, holes),
                 "many": golden.attempt(
-                    clustering.discover, frame, counts=(2, 60)
+                    clustering.Clustering.discover, frame, counts=(2, 60)
                 ),
                 "method": golden.attempt(
-                    clustering.discover, frame, counts=(2,), methods=("nope",)
+                    clustering.Clustering.discover,
+                    frame,
+                    counts=(2,),
+                    methods=("nope",),
                 ),
             }
         )

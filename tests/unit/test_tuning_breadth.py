@@ -19,7 +19,7 @@ SPACE = search.Space(
 
 
 def test_the_grid_covers_the_corners_and_the_middle_of_every_axis():
-    grid = optimizers.instantiate("grid", SPACE, 0, True)
+    grid = optimizers.Optimizer.create("grid", SPACE, 0, True)
 
     points = [grid.ask() for count in range(3 * 3 * 2)]
 
@@ -31,9 +31,9 @@ def test_the_grid_covers_the_corners_and_the_middle_of_every_axis():
 
 
 def test_the_grid_order_depends_only_on_the_seed():
-    first = optimizers.instantiate("grid", SPACE, 5, True)
-    again = optimizers.instantiate("grid", SPACE, 5, True)
-    other = optimizers.instantiate("grid", SPACE, 6, True)
+    first = optimizers.Optimizer.create("grid", SPACE, 5, True)
+    again = optimizers.Optimizer.create("grid", SPACE, 5, True)
+    other = optimizers.Optimizer.create("grid", SPACE, 6, True)
 
     a = [first.ask() for count in range(6)]
     b = [again.ask() for count in range(6)]
@@ -43,7 +43,7 @@ def test_the_grid_order_depends_only_on_the_seed():
 
 
 def test_after_the_grid_is_exhausted_random_draws_continue():
-    grid = optimizers.instantiate("grid", SPACE, 0, True)
+    grid = optimizers.Optimizer.create("grid", SPACE, 0, True)
     for point in range(18):
         assert grid.ask() is not None, point
 

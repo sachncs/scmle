@@ -110,7 +110,7 @@ class Tuner(hyperband.Hyperband):
             board.services.registry.get(name).space,
             f"{name}.search_space",
         )
-        optimizer = optimizers.instantiate(
+        optimizer = optimizers.Optimizer.create(
             search.optimizer,
             space,
             board.services.spec.validation.seed + index,

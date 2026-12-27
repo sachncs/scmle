@@ -17,9 +17,11 @@ has none, so `Centroids` assigns each new row to the nearest cluster mean of
 the training rows (the nearest-centroid rule).
 """
 
+import abc
 import dataclasses
+import logging
 from typing import Any
-from typing import cast
+from typing import ClassVar
 from typing import Self
 
 import numpy
@@ -34,6 +36,8 @@ from sklearn import preprocessing
 
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 MIN_ROWS = 30
 MIN_CLUSTER_COUNT = 2
 STABLE_ARI = 0.7
@@ -41,7 +45,7 @@ METHODS = ("kmeans", "gaussian_mixture", "agglomerative")
 TASK = "clustering"
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Candidate:
     """One method at one cluster count.
 
@@ -61,8 +65,38 @@ class Candidate:
     calinski_harabasz: float
     stability: float
 
+    @staticmethod
+    def score(matrix: numpy.ndarray, labels: Any) -> dict[str, float]:
+        """Computes the internal validity indices of a grouping.
 
-@dataclasses.dataclass(frozen=True)
+        Args:
+            matrix: Feature matrix, one row per observation.
+            labels: The cluster of each row.
+
+        Returns:
+            A dict with `silhouette`, `davies_bouldin` and
+            `calinski_harabasz`. Fewer than two distinct labels get the worst
+            values (-1, infinity and 0), since none of the indices is defined
+            for one group.
+        """
+        if len(set(numpy.asarray(labels).tolist())) < MIN_CLUSTER_COUNT:
+            return {
+                "silhouette": -1.0,
+                "davies_bouldin": float("inf"),
+                "calinski_harabasz": 0.0,
+            }
+        return {
+            "silhouette": float(metrics.silhouette_score(matrix, labels)),
+            "davies_bouldin": float(
+                metrics.davies_bouldin_score(matrix, labels)
+            ),
+            "calinski_harabasz": float(
+                metrics.calinski_harabasz_score(matrix, labels)
+            ),
+        }
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Clustering:
     """The candidates, the choice and a profile of the chosen clusters.
 
@@ -87,7 +121,7 @@ class Clustering:
     profile: pandas.DataFrame
     model: Any = None
 
-    def to_dict(self) -> dict[str, Any]:
+    def encode(self) -> dict[str, Any]:
         """Builds a JSON-ready record of the report.
 
         Returns:
@@ -101,6 +135,120 @@ class Clustering:
             "best": dataclasses.asdict(self.best),
             "stable": self.stable,
             "sizes": {str(k): v for k, v in self.sizes.items()},
+        }
+
+    @classmethod
+    def discover(
+        cls,
+        features: pandas.DataFrame,
+        counts: range | tuple[int, ...] = range(2, 9),
+        methods: tuple[str, ...] = METHODS,
+        rounds: int = 10,
+        seed: int = 0,
+    ) -> Self:
+        """Tries each method at each count and picks the best stable one.
+
+        Args:
+            features: Numeric feature frame. Non-numeric columns are dropped,
+                then rows with missing values; the rest is standardized.
+            counts: Cluster counts to try (each at least 2).
+            methods: Methods from `METHODS`.
+            rounds: Bootstrap refits per candidate for the stability score.
+            seed: Random seed.
+
+        Returns:
+            The report: every candidate, the best one (highest silhouette
+            among candidates whose stability reaches `STABLE_ARI`, or among
+            all if none does), its labels, sizes and per-cluster feature
+            means.
+
+        Raises:
+            InputError: If there are fewer than `MIN_ROWS` rows (or complete
+                numeric rows), no numeric column, a count below 2 or not below
+                the number of complete rows, or an unknown method.
+        """
+        if len(features) < MIN_ROWS:
+            logger.debug("clustering got %d rows", len(features))
+            raise errors.InputError(
+                f"clustering needs at least {MIN_ROWS} rows"
+            )
+        if min(counts) < MIN_CLUSTER_COUNT:
+            logger.debug("cluster counts start below %d", MIN_CLUSTER_COUNT)
+            raise errors.InputError("cluster counts start at 2")
+        numeric = features.select_dtypes("number")
+        if numeric.columns.empty:
+            logger.debug("clustering found no numeric column")
+            raise errors.InputError("clustering found no numeric column")
+        numeric = numeric.dropna()
+        if len(numeric) < MIN_ROWS:
+            logger.debug("clustering has %d complete rows", len(numeric))
+            raise errors.InputError(
+                f"clustering needs at least {MIN_ROWS} complete rows of the "
+                f"numeric columns; {len(numeric)} have no missing value"
+            )
+        if max(counts) >= len(numeric):
+            logger.debug(
+                "cluster count %d is not below %d rows",
+                max(counts),
+                len(numeric),
+            )
+            raise errors.InputError(
+                f"use fewer clusters than complete rows ({len(numeric)})"
+            )
+        matrix = preprocessing.StandardScaler().fit_transform(numeric)
+        scored = []
+        for name in methods:
+            for count in counts:
+                method = Method.create(name, count, seed)
+                candidate, labels = method.attempt(matrix, rounds)
+                scored.append((method, candidate, labels))
+        candidates = tuple(item[1] for item in scored)
+        stable = [c for c in candidates if c.stability >= STABLE_ARI]
+        pool = stable or list(candidates)
+        best = max(pool, key=lambda c: c.silhouette)
+        method, ignored, labels = next(
+            item for item in scored if item[1] is best
+        )
+        logger.info(
+            "clustering chose %s at %d clusters from %d candidates "
+            "(stable: %s)",
+            best.method,
+            best.clusters,
+            len(candidates),
+            bool(stable),
+        )
+        profile = numeric.assign(cluster=labels).groupby("cluster").mean()
+        sizes = {
+            int(str(k)): int(v)
+            for k, v in pandas.Series(labels).value_counts().items()
+        }
+        return cls(
+            candidates=candidates,
+            best=best,
+            stable=bool(stable),
+            labels=labels,
+            sizes=sizes,
+            profile=profile,
+            model=method.fit(numeric, labels),
+        )
+
+    @staticmethod
+    def compare(truth: Any, labels: Any) -> dict[str, float]:
+        """Compares labels with known groups.
+
+        Args:
+            truth: The known group of each row.
+            labels: The cluster label of each row, in the same order.
+
+        Returns:
+            A dict with `adjusted_rand` (adjusted Rand index) and
+            `normalized_mutual_info` (normalized mutual information).
+        """
+        return {
+            "adjusted_rand": float(metrics.adjusted_rand_score(truth, labels)),
+            "normalized_mutual_info": float(
+                metrics.normalized_mutual_info_score(truth, labels)
+            ),
         }
 
 
@@ -154,256 +302,234 @@ class Centroids(base.ClusterMixin, base.BaseEstimator):  # type: ignore[misc]  #
         return numpy.asarray(self.clusters[gaps.argmin(axis=1)])
 
 
-def build(method: str, count: int, seed: int) -> base.BaseEstimator:
-    """Creates a clusterer of the named kind.
+class Method(abc.ABC):
+    """One clustering method at one cluster count.
 
-    Args:
-        method: One of `METHODS`.
+    Every concrete subclass registers itself under its `name`, so
+    `Method.create` finds it from the name a caller gives.
+
+    Attributes:
+        name: The method name, one of `METHODS`.
+        registry: Every registered method class, keyed by name.
         count: Number of clusters.
-        seed: Random seed (not used by agglomerative clustering).
-
-    Returns:
-        An unfitted scikit-learn clusterer.
-
-    Raises:
-        ValueError: If `method` is not one of `METHODS`.
+        seed: Random seed of the full fit.
     """
-    if method == "kmeans":
-        return cluster.KMeans(count, n_init=5, random_state=seed)  # pyright: ignore[reportArgumentType]  # scikit-learn infers this parameter as str from its default
-    if method == "gaussian_mixture":
-        return mixture.GaussianMixture(count, random_state=seed)
-    if method == "agglomerative":
-        return cluster.AgglomerativeClustering(count)
-    raise errors.InputError(f"unknown method '{method}'; use one of {METHODS}")
 
+    name: ClassVar[str]
+    registry: ClassVar[dict[str, type["Method"]]] = {}
 
-def assign(method: str, count: int, seed: int, matrix: numpy.ndarray) -> Any:
-    """Fits a clusterer and labels the rows.
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass under its name.
 
-    Args:
-        method: One of `METHODS`.
-        count: Number of clusters.
-        seed: Random seed.
-        matrix: Feature matrix, one row per observation.
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Method.registry[cls.name] = cls
 
-    Returns:
-        The cluster label of each row, in row order. An unknown `method` makes
-        the underlying `build` raise errors.InputError.
-    """
-    # Every clusterer `build` returns defines fit_predict.
-    return cast("Any", build(method, count, seed)).fit_predict(matrix)
+    def __init__(self, count: int, seed: int) -> None:
+        """Initializes the method.
 
+        Args:
+            count: Number of clusters.
+            seed: Random seed of the full fit.
+        """
+        self.count = count
+        self.seed = seed
 
-def stability(
-    method: str,
-    count: int,
-    matrix: numpy.ndarray,
-    full: numpy.ndarray,
-    rounds: int,
-    seed: int,
-) -> float:
-    """Computes the mean adjusted Rand index of bootstrap refits.
+    @classmethod
+    def create(cls, name: str, count: int, seed: int) -> "Method":
+        """Creates the method registered under a name.
 
-    Each round resamples rows with replacement, refits, and compares the new
-    labels with the full-fit labels on the distinct rows drawn.
+        Args:
+            name: One of `METHODS`.
+            count: Number of clusters.
+            seed: Random seed of the full fit.
 
-    Args:
-        method: One of `METHODS`.
-        count: Number of clusters.
-        matrix: Feature matrix, one row per observation.
-        full: Labels from fitting all rows.
-        rounds: Number of bootstrap refits.
-        seed: Seed for the resampling; each refit uses a different offset.
+        Returns:
+            The method.
 
-    Returns:
-        The mean adjusted Rand index over the rounds (1.0 means identical
-        groupings).
-    """
-    generator = numpy.random.default_rng(seed)
-    scores = []
-    for round_index in range(rounds):
-        rows = numpy.unique(generator.choice(len(matrix), len(matrix)))
-        labels = assign(method, count, seed + round_index + 1, matrix[rows])
-        scores.append(metrics.adjusted_rand_score(full[rows], labels))
-    return float(numpy.mean(scores))
+        Raises:
+            InputError: If `name` is not one of `METHODS`.
+        """
+        if name not in cls.registry:
+            logger.debug("unknown clustering method %r", name)
+            raise errors.InputError(
+                f"unknown method '{name}'; use one of {METHODS}"
+            )
+        return cls.registry[name](count, seed)
 
+    @abc.abstractmethod
+    def build(self, seed: int) -> Any:
+        """Creates an unfitted clusterer.
 
-def attempt(
-    method: str,
-    count: int,
-    matrix: numpy.ndarray,
-    rounds: int,
-    seed: int,
-) -> tuple[Candidate, numpy.ndarray]:
-    """Fits and scores one method at one cluster count.
+        Args:
+            seed: Random seed (not used by agglomerative clustering).
 
-    Args:
-        method: One of `METHODS`.
-        count: Number of clusters.
-        matrix: Feature matrix, one row per observation.
-        rounds: Bootstrap refits for the stability score.
-        seed: Random seed.
+        Returns:
+            An unfitted scikit-learn clusterer with `fit_predict`.
+        """
 
-    Returns:
-        A pair of the scored candidate and the full-fit labels. If the fit
-        yields fewer than two distinct labels, the candidate carries the worst
-        scores (silhouette -1, Davies-Bouldin infinity, Calinski-Harabasz 0,
-        stability 0) and no indices are computed.
-    """
-    labels = assign(method, count, seed, matrix)
-    indices = score(matrix, labels)
-    if len(set(labels)) < MIN_CLUSTER_COUNT:
-        return Candidate(method, count, **indices, stability=0.0), labels
-    return (
-        Candidate(
-            method,
-            count,
+    def assign(self, matrix: numpy.ndarray, seed: int) -> Any:
+        """Fits a clusterer and labels the rows.
+
+        Args:
+            matrix: Feature matrix, one row per observation.
+            seed: Random seed of this fit.
+
+        Returns:
+            The cluster label of each row, in row order.
+        """
+        return self.build(seed).fit_predict(matrix)
+
+    def stability(
+        self, matrix: numpy.ndarray, full: numpy.ndarray, rounds: int
+    ) -> float:
+        """Computes the mean adjusted Rand index of bootstrap refits.
+
+        Each round resamples rows with replacement, refits with the seed
+        offset by the round number, and compares the new labels with the
+        full-fit labels on the distinct rows drawn.
+
+        Args:
+            matrix: Feature matrix, one row per observation.
+            full: Labels from fitting all rows.
+            rounds: Number of bootstrap refits.
+
+        Returns:
+            The mean adjusted Rand index over the rounds (1.0 means identical
+            groupings).
+        """
+        generator = numpy.random.default_rng(self.seed)
+        scores = []
+        for offset in range(1, rounds + 1):
+            rows = numpy.unique(generator.choice(len(matrix), len(matrix)))
+            labels = self.assign(matrix[rows], self.seed + offset)
+            scores.append(metrics.adjusted_rand_score(full[rows], labels))
+        return float(numpy.mean(scores))
+
+    def attempt(
+        self, matrix: numpy.ndarray, rounds: int
+    ) -> tuple[Candidate, numpy.ndarray]:
+        """Fits and scores the method on all rows.
+
+        Args:
+            matrix: Feature matrix, one row per observation.
+            rounds: Bootstrap refits for the stability score.
+
+        Returns:
+            A pair of the scored candidate and the full-fit labels. If the fit
+            yields fewer than two distinct labels, the candidate carries the
+            worst scores (silhouette -1, Davies-Bouldin infinity,
+            Calinski-Harabasz 0, stability 0) and no indices are computed.
+        """
+        labels = self.assign(matrix, self.seed)
+        indices = Candidate.score(matrix, labels)
+        if len(set(labels)) < MIN_CLUSTER_COUNT:
+            stability = 0.0
+        else:
+            stability = self.stability(matrix, labels, rounds)
+        logger.debug(
+            "%s at %d clusters has stability %.3f",
+            self.name,
+            self.count,
+            stability,
+        )
+        candidate = Candidate(
+            method=self.name,
+            clusters=self.count,
             **indices,
-            stability=stability(method, count, matrix, labels, rounds, seed),
-        ),
-        labels,
-    )
-
-
-def score(matrix: numpy.ndarray, labels: Any) -> dict[str, float]:
-    """Computes the internal validity indices of a grouping.
-
-    Args:
-        matrix: Feature matrix, one row per observation.
-        labels: The cluster of each row.
-
-    Returns:
-        A dict with `silhouette`, `davies_bouldin` and `calinski_harabasz`.
-        Fewer than two distinct labels get the worst values (-1, infinity
-        and 0), since none of the indices is defined for one group.
-    """
-    if len(set(numpy.asarray(labels).tolist())) < MIN_CLUSTER_COUNT:
-        return {
-            "silhouette": -1.0,
-            "davies_bouldin": float("inf"),
-            "calinski_harabasz": 0.0,
-        }
-    return {
-        "silhouette": float(metrics.silhouette_score(matrix, labels)),
-        "davies_bouldin": float(metrics.davies_bouldin_score(matrix, labels)),
-        "calinski_harabasz": float(
-            metrics.calinski_harabasz_score(matrix, labels)
-        ),
-    }
-
-
-def fit(
-    numeric: pandas.DataFrame, best: Candidate, labels: numpy.ndarray, seed: int
-) -> pipeline.Pipeline:
-    """Refits the chosen candidate as a pipeline that assigns new rows.
-
-    The clusterer is refitted with the seed `discover` used on the same
-    standardized rows, so it gives every training row the label `labels`
-    holds; agglomerative clustering gets `Centroids` of those labels.
-
-    Args:
-        numeric: The complete numeric rows the candidate was chosen on.
-        best: The chosen candidate.
-        labels: Its labels for those rows.
-        seed: The random seed of the search.
-
-    Returns:
-        A fitted pipeline of median imputation, standardization and the
-        clusterer.
-    """
-    final = (
-        Centroids()
-        if best.method == "agglomerative"
-        else build(best.method, best.clusters, seed)
-    )
-    steps = [
-        ("impute", impute.SimpleImputer(strategy="median")),
-        ("scale", preprocessing.StandardScaler()),
-        ("cluster", final),
-    ]
-    return pipeline.Pipeline(steps).fit(numeric, labels)
-
-
-def discover(
-    features: pandas.DataFrame,
-    counts: range | tuple[int, ...] = range(2, 9),
-    methods: tuple[str, ...] = METHODS,
-    rounds: int = 10,
-    seed: int = 0,
-) -> Clustering:
-    """Tries each method at each count and picks the best stable one.
-
-    Args:
-        features: Numeric feature frame. Non-numeric columns are dropped, then
-            rows with missing values; the rest is standardized.
-        counts: Cluster counts to try (each at least 2).
-        methods: Methods from `METHODS`.
-        rounds: Bootstrap refits per candidate for the stability score.
-        seed: Random seed.
-
-    Returns:
-        The report: every candidate, the best one (highest silhouette among
-        candidates whose stability reaches `STABLE_ARI`, or among all if none
-        does), its labels, sizes and per-cluster feature means.
-
-    Raises:
-        InputError: If there are fewer than `MIN_ROWS` rows (or complete
-            numeric rows), no numeric column, a count below 2 or not below the
-            number of complete rows, or an unknown method.
-    """
-    if len(features) < MIN_ROWS:
-        raise errors.InputError(f"clustering needs at least {MIN_ROWS} rows")
-    if min(counts) < MIN_CLUSTER_COUNT:
-        raise errors.InputError("cluster counts start at 2")
-    numeric = features.select_dtypes("number")
-    if numeric.columns.empty:
-        raise errors.InputError("clustering found no numeric column")
-    numeric = numeric.dropna()
-    if len(numeric) < MIN_ROWS:
-        raise errors.InputError(
-            f"clustering needs at least {MIN_ROWS} complete rows of the "
-            f"numeric columns; {len(numeric)} have no missing value"
+            stability=stability,
         )
-    if max(counts) >= len(numeric):
-        raise errors.InputError(
-            f"use fewer clusters than complete rows ({len(numeric)})"
-        )
-    matrix = preprocessing.StandardScaler().fit_transform(numeric)
-    scored = [
-        (attempt(method, count, matrix, rounds, seed), count)
-        for method in methods
-        for count in counts
-    ]
-    candidates = tuple(item[0][0] for item in scored)
-    stable = [c for c in candidates if c.stability >= STABLE_ARI]
-    pool = stable or list(candidates)
-    best = max(pool, key=lambda c: c.silhouette)
-    labels = next(item[0][1] for item in scored if item[0][0] is best)
-    profile = numeric.assign(cluster=labels).groupby("cluster").mean()
-    sizes = {
-        int(str(k)): int(v)
-        for k, v in pandas.Series(labels).value_counts().items()
-    }
-    model = fit(numeric, best, labels, seed)
-    return Clustering(
-        candidates, best, bool(stable), labels, sizes, profile, model
-    )
+        return candidate, labels
+
+    def final(self) -> Any:
+        """Creates the clusterer that assigns new rows after the search.
+
+        Returns:
+            An unfitted clusterer seeded as the full fit was.
+        """
+        return self.build(self.seed)
+
+    def fit(
+        self, numeric: pandas.DataFrame, labels: numpy.ndarray
+    ) -> pipeline.Pipeline:
+        """Refits the method as a pipeline that assigns new rows.
+
+        The clusterer is refitted with the seed of the full fit on the same
+        standardized rows, so it gives every training row the label `labels`
+        holds.
+
+        Args:
+            numeric: The complete numeric rows the method was chosen on.
+            labels: Its labels for those rows.
+
+        Returns:
+            A fitted pipeline of median imputation, standardization and the
+            clusterer.
+        """
+        steps = [
+            ("impute", impute.SimpleImputer(strategy="median")),
+            ("scale", preprocessing.StandardScaler()),
+            ("cluster", self.final()),
+        ]
+        return pipeline.Pipeline(steps).fit(numeric, labels)
 
 
-def compare(truth: Any, labels: Any) -> dict[str, float]:
-    """Compares labels with known groups.
+class Means(Method):
+    """k-means with five initializations."""
 
-    Args:
-        truth: The known group of each row.
-        labels: The cluster label of each row, in the same order.
+    name = "kmeans"
 
-    Returns:
-        A dict with `adjusted_rand` (adjusted Rand index) and
-        `normalized_mutual_info` (normalized mutual information).
-    """
-    return {
-        "adjusted_rand": float(metrics.adjusted_rand_score(truth, labels)),
-        "normalized_mutual_info": float(
-            metrics.normalized_mutual_info_score(truth, labels)
-        ),
-    }
+    def build(self, seed: int) -> Any:
+        """Creates an unfitted k-means clusterer.
+
+        Args:
+            seed: Random seed.
+
+        Returns:
+            The clusterer.
+        """
+        return cluster.KMeans(self.count, n_init=5, random_state=seed)  # pyright: ignore[reportArgumentType]  # scikit-learn infers this parameter as str from its default
+
+
+class Mixture(Method):
+    """A Gaussian mixture."""
+
+    name = "gaussian_mixture"
+
+    def build(self, seed: int) -> Any:
+        """Creates an unfitted Gaussian mixture.
+
+        Args:
+            seed: Random seed.
+
+        Returns:
+            The clusterer.
+        """
+        return mixture.GaussianMixture(self.count, random_state=seed)
+
+
+class Agglomerative(Method):
+    """Agglomerative clustering, assigning new rows with `Centroids`."""
+
+    name = "agglomerative"
+
+    def build(self, seed: int) -> Any:  # noqa: ARG002 -- agglomerative clustering is deterministic
+        """Creates an unfitted agglomerative clusterer.
+
+        Args:
+            seed: Unused; agglomerative clustering is deterministic.
+
+        Returns:
+            The clusterer.
+        """
+        return cluster.AgglomerativeClustering(self.count)
+
+    def final(self) -> Any:
+        """Creates the nearest-centroid assigner, since this has no predict.
+
+        Returns:
+            An unfitted `Centroids`.
+        """
+        return Centroids()
