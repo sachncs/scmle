@@ -15,6 +15,7 @@ from scmle.contracts import tasks
 from scmle.evaluation import bootstrap
 from scmle.evaluation import concordance
 from scmle.evaluation import metrics
+from scmle.pipeline import suite
 
 # Rows of the Monte Carlo checks of the world shares below. A share near
 # 0.25 to 0.4 has standard error under 0.005 at this many rows; each
@@ -103,7 +104,7 @@ def test_a_product_failure_in_the_suite_is_recorded_as_a_refusal(
 
     monkeypatch.setattr(bootstrap.Uncertainty, "compute", compute)
     found = calibration.run("bootstrap.survival.c_index", 0)
-    assert found == {"error": "AttributeError: no event column"}
+    assert found == {"error": f"AttributeError: {suite.WITHHELD}"}
 
 
 @pytest.mark.parametrize(

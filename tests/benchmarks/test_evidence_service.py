@@ -19,6 +19,7 @@ from benchmarks.evidence import service
 from benchmarks.evidence import traffic
 import scmle.artifacts.bundle
 from scmle.deploy import parity
+from scmle.serving import runtime
 from scmle.serving import server
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -210,7 +211,7 @@ def test_the_summary_decides_on_every_measured_part():
         "worker hung: /livez 503; SIGTERM under load for callers routed by "
         "readiness, with SCMLE_LINGER_SECONDS 7.5 >= probe threshold x "
         "(period + timeout) x29: 0 resets, 12 refused after close, 900 "
-        "answered after the signal; with the default linger 0 x1: 2 resets, "
+        "answered after the signal; with the default linger 36 x1: 2 resets, "
         "0 answered after the signal (clients that ignore readiness: 18 "
         "resets in 3 rounds, not deciding); soak not measured"
     )
@@ -234,7 +235,7 @@ def test_settings_record_the_derived_counts():
     assert found["probe_timeout"] == 2.0
     assert found["threshold"] == 3
     assert found["linger"] == 3 * (0.5 + 2.0)
-    assert found["default_linger"] == 0.0
+    assert found["default_linger"] == runtime.WINDOW == 36.0
     assert found["default"] == 1
     assert found["clients"] == server.MAX_CONCURRENT_REQUESTS // 2
     assert json.loads(json.dumps(found)) == found
