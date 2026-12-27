@@ -168,7 +168,9 @@ def specs(network):
 
 def test_the_registry_names_every_architecture_by_its_own_name():
     assert {
-        name: type(value) for name, value in architectures.ARCHITECTURES.items()
+        name: type(value)
+        for name, value in architectures.Architecture.registry.items()
+        if type(value).__module__ == architectures.__name__
     } == {
         "mlp": architectures.Mlp,
         "residual": architectures.Residual,

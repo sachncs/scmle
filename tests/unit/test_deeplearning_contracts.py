@@ -9,9 +9,9 @@ from scmle.contracts import capabilities
 from scmle.contracts import tasks
 import scmle.envelope
 from scmle.models.deeplearning import contracts
-from scmle.models.deeplearning import estimators
 from scmle.models.deeplearning import jepa
 from scmle.models.deeplearning import networks
+from scmle.models.deeplearning import torch
 
 KEY = "checkpoint-test-key"
 
@@ -46,7 +46,7 @@ def test_transformer_runs_real_torch_inference_explanation_and_checkpoint(
 ):
     """A real FT-Transformer fit exercises every declared lifecycle surface."""
     matrix = features()
-    model = estimators.TorchClassifier(
+    model = torch.Classifier(
         architecture="ft_transformer",
         hidden_sizes=(16,),
         epochs=3,
@@ -68,7 +68,7 @@ def test_transformer_runs_real_torch_inference_explanation_and_checkpoint(
     assert explanation.target == "predicted_output"
 
     checkpoint = model.stash(tmp_path / "transformer.bin", KEY)
-    restored = estimators.TorchClassifier.restore(checkpoint, KEY)
+    restored = torch.Classifier.restore(checkpoint, KEY)
 
     numpy.testing.assert_allclose(
         restored.predict_proba(matrix[:6]), probabilities, rtol=0.0, atol=0.0
@@ -78,7 +78,7 @@ def test_transformer_runs_real_torch_inference_explanation_and_checkpoint(
 
 def test_transformer_rejects_non_tabular_shape_before_worker_start():
     """The input contract reports shape errors at the estimator boundary."""
-    model = estimators.TorchClassifier(
+    model = torch.Classifier(
         architecture="ft_transformer", epochs=1, validation_fraction=0.0
     )
 
@@ -121,7 +121,7 @@ def test_jepa_runs_real_torch_embedding_explanation_and_checkpoint(tmp_path):
 def test_transformer_checkpoint_metadata_tampering_is_rejected(tmp_path):
     """A valid payload cannot be relabeled as another model family."""
     matrix = features()
-    model = estimators.TorchClassifier(
+    model = torch.Classifier(
         architecture="ft_transformer",
         hidden_sizes=(16,),
         epochs=1,
@@ -135,7 +135,7 @@ def test_transformer_checkpoint_metadata_tampering_is_rejected(tmp_path):
     ).seal(checkpoint, KEY)
 
     with pytest.raises(ValueError, match="metadata does not match"):
-        estimators.TorchClassifier.restore(checkpoint, KEY)
+        torch.Classifier.restore(checkpoint, KEY)
 
 
 def test_torch_adapters_expose_the_same_fail_closed_modality_contract():

@@ -78,7 +78,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(rows: int, order: bool, accumulate: int, updates: int, steps: int, warmup: int) -> None"
+  "signature": "(*, rows: int, order: bool, accumulate: int, updates: int, steps: int, warmup: int) -> None"
  },
  "SINGLE_MEMBER_OUTPUT_DIMS": {
   "kind": "constant",

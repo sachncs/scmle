@@ -8,12 +8,15 @@ This module runs only inside the PyTorch worker process.
 """
 
 import importlib
+import logging
 from typing import Any
 
 import numpy
 from scipy import sparse
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 MAX_ROWS = 10000
 MAX_FEATURES = 500

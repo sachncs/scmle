@@ -6,16 +6,39 @@ video, or multimodal transformer support.
 """
 
 import abc
+import logging
 from typing import Any
+from typing import ClassVar
+
+logger = logging.getLogger(__name__)
+
+ENSEMBLE_MEMBERS = 8
+ATTENTION_HEADS = 4
 
 
 class Architecture(abc.ABC):
     """A way to turn a feature vector into class scores or a value.
 
-    Subclasses are stateless; the estimator owns training.
+    Subclasses are stateless; the estimator owns training. Defining a
+    subclass with its own `name` registers one instance of it.
+
+    Attributes:
+        name: The name the `architecture` hyperparameter selects it by.
+        registry: One instance of every architecture, by name.
     """
 
-    name: str
+    name: ClassVar[str]
+    registry: ClassVar[dict[str, "Architecture"]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers an instance of every subclass that names itself.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        if "name" in vars(cls):
+            Architecture.registry[cls.name] = cls()
 
     @abc.abstractmethod
     def build(
@@ -142,10 +165,6 @@ class Residual(Architecture):
         )
 
 
-ENSEMBLE_MEMBERS = 8
-ATTENTION_HEADS = 4
-
-
 class Ensemble(Architecture):
     """A BatchEnsemble MLP in the spirit of TabM.
 
@@ -226,33 +245,29 @@ class Ensemble(Architecture):
         class Affine(torch.nn.Module):  # type: ignore[misc]  # torch is imported lazily and passed in as Any
             """Shared weight with per-member input/output scales and bias."""
 
-            def __init__(self, width_in: int, width_out: int) -> None:
+            def __init__(self, source: int, target: int) -> None:
                 """Creates the shared weight and the per-member parameters.
 
                 Args:
-                    width_in: Input width of the layer.
-                    width_out: Output width of the layer.
+                    source: Input width of the layer.
+                    target: Output width of the layer.
                 """
                 super().__init__()
-                self.weight = torch.nn.Parameter(
-                    torch.empty(width_in, width_out)
-                )
+                self.weight = torch.nn.Parameter(torch.empty(source, target))
                 torch.nn.init.kaiming_uniform_(self.weight, a=5**0.5)
-                signs = torch.randint(0, 2, (members, width_in)) * 2 - 1
+                signs = torch.randint(0, 2, (members, source)) * 2 - 1
                 self.in_scale = torch.nn.Parameter(signs.float())
-                self.out_scale = torch.nn.Parameter(
-                    torch.ones(members, width_out)
-                )
-                self.bias = torch.nn.Parameter(torch.zeros(members, width_out))
+                self.out_scale = torch.nn.Parameter(torch.ones(members, target))
+                self.bias = torch.nn.Parameter(torch.zeros(members, target))
 
             def forward(self, features: Any) -> Any:
                 """Applies the member-specific adaptation of the layer.
 
                 Args:
-                    features: Tensor of shape `(rows, members, width_in)`.
+                    features: Tensor of shape `(rows, members, source)`.
 
                 Returns:
-                    Tensor of shape `(rows, members, width_out)`.
+                    Tensor of shape `(rows, members, target)`.
                 """
                 return (
                     features * self.in_scale
@@ -417,15 +432,3 @@ class Robust(Architecture):
             width = size
         layers.append(torch.nn.Linear(width, outputs))
         return torch.nn.Sequential(*layers)
-
-
-ARCHITECTURES: dict[str, Architecture] = {
-    architecture.name: architecture
-    for architecture in (
-        Mlp(),
-        Residual(),
-        Ensemble(),
-        Transformer(),
-        Robust(),
-    )
-}

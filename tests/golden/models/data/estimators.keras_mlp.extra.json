@@ -28,7 +28,7 @@
  "family": "deep_learning",
  "fits": {
   "binary_classification": {
-   "class": "KerasClassifier",
+   "class": "Classifier",
    "mean": 0.575,
    "predict": [
     0,
@@ -64,7 +64,7 @@
    ]
   },
   "multiclass_classification": {
-   "class": "KerasClassifier",
+   "class": "Classifier",
    "mean": 0.8,
    "predict": [
     1,
@@ -104,7 +104,7 @@
    ]
   },
   "regression": {
-   "class": "KerasRegressor",
+   "class": "Regressor",
    "mean": 0.192505434155,
    "predict": [
     0.0893787592649,

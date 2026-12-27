@@ -52,15 +52,19 @@
    "modalities": {
     "kind": "member_descriptor"
    },
+   "resolve": {
+    "kind": "classmethod",
+    "signature": "(cls, architecture: str) -> 'Boundary'"
+   },
    "status": {
     "kind": "member_descriptor"
    },
    "validate": {
     "kind": "method",
-    "signature": "(self, features: Any, expected_width: int | None = None) -> numpy.ndarray"
+    "signature": "(self, features: Any, width: int | None = None) -> numpy.ndarray"
    }
   },
-  "signature": "(family: str, status: scmle.contracts.capabilities.axes.Status, modalities: tuple[scmle.contracts.capabilities.axes.Modality, ...], extras: tuple[str, ...], checkpoint: scmle.models.deeplearning.contracts.Checkpoint, inference: scmle.models.deeplearning.contracts.Contract, explanation: scmle.models.deeplearning.contracts.Explainability | None, limitations: tuple[str, ...]) -> None"
+  "signature": "(*, family: str, status: scmle.contracts.capabilities.axes.Status, modalities: tuple[scmle.contracts.capabilities.axes.Modality, ...], extras: tuple[str, ...], checkpoint: scmle.models.deeplearning.contracts.Checkpoint, inference: scmle.models.deeplearning.contracts.Contract, explanation: scmle.models.deeplearning.contracts.Explainability | None, limitations: tuple[str, ...]) -> None"
  },
  "Checkpoint": {
   "bases": [
@@ -68,7 +72,7 @@
   ],
   "fields": [
    "format",
-   "schema_version",
+   "version",
    "trusted",
    "replace"
   ],
@@ -88,14 +92,14 @@
    "replace": {
     "kind": "member_descriptor"
    },
-   "schema_version": {
+   "trusted": {
     "kind": "member_descriptor"
    },
-   "trusted": {
+   "version": {
     "kind": "member_descriptor"
    }
   },
-  "signature": "(format: str, schema_version: int, trusted: bool, replace: bool) -> None"
+  "signature": "(*, format: str, version: int, trusted: bool, replace: bool) -> None"
  },
  "Contract": {
   "bases": [
@@ -138,7 +142,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(modality: scmle.contracts.capabilities.axes.Modality, rank: int, dtype: str, methods: tuple[str, ...], output: str, deterministic: bool) -> None"
+  "signature": "(*, modality: scmle.contracts.capabilities.axes.Modality, rank: int, dtype: str, methods: tuple[str, ...], output: str, deterministic: bool) -> None"
  },
  "Contribution": {
   "bases": [
@@ -173,7 +177,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(values: numpy.ndarray, method: str, target: str, features: int) -> None"
+  "signature": "(*, values: numpy.ndarray, method: str, target: str, features: int) -> None"
  },
  "Explainability": {
   "bases": [
@@ -204,7 +208,7 @@
     "kind": "member_descriptor"
    }
   },
-  "signature": "(method: str, scope: str, output: str, limitations: tuple[str, ...]) -> None"
+  "signature": "(*, method: str, scope: str, output: str, limitations: tuple[str, ...]) -> None"
  },
  "TABULAR_JEPA_CONTRACT": {
   "kind": "Boundary"
@@ -214,9 +218,5 @@
  },
  "TABULAR_TRANSFORMER_CONTRACT": {
   "kind": "Boundary"
- },
- "resolve": {
-  "kind": "function",
-  "signature": "(architecture: str) -> scmle.models.deeplearning.contracts.Boundary"
  }
 }

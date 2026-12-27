@@ -1,7 +1,4 @@
 {
- "ARCHITECTURES": {
-  "kind": "dict"
- },
  "ATTENTION_HEADS": {
   "kind": "constant",
   "value": 4
@@ -15,6 +12,9 @@
    "build": {
     "kind": "method",
     "signature": "(self, torch: Any, inputs: int, outputs: int, hidden_sizes: tuple[int, ...], dropout: float) -> Any"
+   },
+   "registry": {
+    "kind": "dict"
    }
   },
   "signature": "()"

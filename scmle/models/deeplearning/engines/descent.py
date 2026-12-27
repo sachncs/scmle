@@ -1,7 +1,10 @@
 """Optimizer updates: the batch plan, the learning rate and one epoch."""
 
+import abc
+import logging
 import math
 from typing import Any
+from typing import ClassVar
 
 import numpy
 
@@ -10,38 +13,208 @@ from scmle.models.deeplearning.engines.network import Network
 from scmle.models.deeplearning.engines.network import Plan
 import scmle.models.deeplearning.training
 
+logger = logging.getLogger(__name__)
+
+
+class Optimizer(abc.ABC):
+    """A torch optimizer the `optimizer` hyperparameter selects by name.
+
+    Defining a subclass with its own `name` registers one instance of it.
+
+    Attributes:
+        name: The name the `optimizer` hyperparameter selects it by.
+        full: Whether it takes full-batch second-order steps.
+        registry: One instance of every optimizer, by name, in the order
+            they are defined.
+    """
+
+    name: ClassVar[str]
+    full: ClassVar[bool] = False
+    registry: ClassVar[dict[str, "Optimizer"]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers an instance of every subclass that names itself.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        if "name" in vars(cls):
+            Optimizer.registry[cls.name] = cls()
+
+    @classmethod
+    def pick(cls, name: str) -> "Optimizer":
+        """The optimizer called `name`, or Adam for an unknown name.
+
+        Args:
+            name: The `optimizer` hyperparameter.
+
+        Returns:
+            The registered optimizer.
+        """
+        return cls.registry.get(name, cls.registry["adam"])
+
+    @abc.abstractmethod
+    def build(self, torch: Any, parameters: Any, settings: "Descent") -> Any:
+        """Creates the torch optimizer.
+
+        Args:
+            torch: The imported torch module.
+            parameters: The parameters to optimise.
+            settings: The engine whose rate, decay and momentum apply.
+
+        Returns:
+            The torch optimizer.
+        """
+
+
+class Adam(Optimizer):
+    """Adam with L2 weight decay."""
+
+    name = "adam"
+
+    def build(self, torch: Any, parameters: Any, settings: "Descent") -> Any:
+        """Creates `torch.optim.Adam`.
+
+        Args:
+            torch: The imported torch module.
+            parameters: The parameters to optimise.
+            settings: The engine whose rate and decay apply.
+
+        Returns:
+            The torch optimizer.
+        """
+        return torch.optim.Adam(
+            parameters,
+            lr=settings.learning_rate,
+            weight_decay=settings.weight_decay,
+        )
+
+
+class Adamw(Optimizer):
+    """Adam with decoupled weight decay."""
+
+    name = "adamw"
+
+    def build(self, torch: Any, parameters: Any, settings: "Descent") -> Any:
+        """Creates `torch.optim.AdamW`.
+
+        Args:
+            torch: The imported torch module.
+            parameters: The parameters to optimise.
+            settings: The engine whose rate and decay apply.
+
+        Returns:
+            The torch optimizer.
+        """
+        return torch.optim.AdamW(
+            parameters,
+            lr=settings.learning_rate,
+            weight_decay=settings.weight_decay,
+        )
+
+
+class Sgd(Optimizer):
+    """Stochastic gradient descent, Nesterov when momentum is positive."""
+
+    name = "sgd"
+
+    def build(self, torch: Any, parameters: Any, settings: "Descent") -> Any:
+        """Creates `torch.optim.SGD`.
+
+        Args:
+            torch: The imported torch module.
+            parameters: The parameters to optimise.
+            settings: The engine whose rate, momentum and decay apply.
+
+        Returns:
+            The torch optimizer.
+        """
+        return torch.optim.SGD(
+            parameters,
+            lr=settings.learning_rate,
+            momentum=settings.momentum,
+            nesterov=settings.momentum > 0,
+            weight_decay=settings.weight_decay,
+        )
+
+
+class Rmsprop(Optimizer):
+    """RMSprop with L2 weight decay."""
+
+    name = "rmsprop"
+
+    def build(self, torch: Any, parameters: Any, settings: "Descent") -> Any:
+        """Creates `torch.optim.RMSprop`.
+
+        Args:
+            torch: The imported torch module.
+            parameters: The parameters to optimise.
+            settings: The engine whose rate and decay apply.
+
+        Returns:
+            The torch optimizer.
+        """
+        return torch.optim.RMSprop(
+            parameters,
+            lr=settings.learning_rate,
+            weight_decay=settings.weight_decay,
+        )
+
+
+class Lbfgs(Optimizer):
+    """Full-batch L-BFGS with a strong Wolfe line search."""
+
+    name = "lbfgs"
+    full = True
+
+    def build(self, torch: Any, parameters: Any, settings: "Descent") -> Any:  # noqa: ARG002 -- Optimizer.build interface
+        """Creates `torch.optim.LBFGS` (it uses no rate or decay setting).
+
+        Args:
+            torch: The imported torch module.
+            parameters: The parameters to optimise.
+            settings: Not used: L-BFGS takes unit steps.
+
+        Returns:
+            The torch optimizer.
+        """
+        return torch.optim.LBFGS(
+            parameters, lr=1.0, max_iter=20, line_search_fn="strong_wolfe"
+        )
+
 
 class Descent(Network):
     """Cuts epochs into optimizer updates and runs one epoch of them."""
 
-    def apportion(self, training_rows: int) -> Plan:
+    def apportion(self, rows: int) -> Plan:
         """Works out how the epochs are cut into optimizer updates.
 
         Args:
-            training_rows: Number of rows used for training.
+            rows: Number of rows used for training.
 
         Returns:
             The batch size, accumulation count and step counts. L-BFGS uses
             one full batch and no accumulation.
         """
-        second_order = self.optimizer == "lbfgs"
-        batch_rows = (
-            training_rows
-            if second_order
-            else scmle.models.deeplearning.training.batching(
-                self.batch_size, training_rows
-            )
+        full = Optimizer.pick(self.optimizer).full
+        size = (
+            rows
+            if full
+            else scmle.models.deeplearning.training.Batching(
+                setting=self.batch_size
+            ).size(rows)
         )
-        accumulate = 1 if second_order else self.accumulation_steps
-        batches_per_epoch = max(math.ceil(training_rows / batch_rows), 1)
-        updates_per_epoch = max(math.ceil(batches_per_epoch / accumulate), 1)
+        accumulate = 1 if full else self.accumulation_steps
+        batches = max(math.ceil(rows / size), 1)
+        updates = max(math.ceil(batches / accumulate), 1)
         return Plan(
-            rows=batch_rows,
-            order=second_order,
+            rows=size,
+            order=full,
             accumulate=accumulate,
-            updates=updates_per_epoch,
-            steps=updates_per_epoch * self.epochs,
-            warmup=updates_per_epoch * self.warmup_epochs,
+            updates=updates,
+            steps=updates * self.epochs,
+            warmup=updates * self.warmup_epochs,
         )
 
     def prepare(
@@ -75,13 +248,12 @@ class Descent(Network):
             step: Optimizer updates taken so far.
             plan: The run's update plan.
         """
-        rate = scmle.models.deeplearning.training.anneal(
-            step,
-            plan.steps,
-            self.learning_rate,
-            plan.warmup,
-            self.schedule,
-        )
+        rate = scmle.models.deeplearning.training.Schedule.pick(
+            kind=self.schedule,
+            base=self.learning_rate,
+            warmup=plan.warmup,
+            total=plan.steps,
+        ).rate(step)
         for group in optimizer.param_groups:
             group["lr"] = rate
 
@@ -113,7 +285,7 @@ class Descent(Network):
             of updates taken so far.
         """
         shuffled, step = batches
-        epoch_loss, alive = 0.0, True
+        total, alive = 0.0, True
         pending, running = 0, 0.0
         for start in range(0, len(shuffled), plan.rows):
             batch = shuffled[start : start + plan.rows]
@@ -124,7 +296,7 @@ class Descent(Network):
                 alive = monitor.step(value, norm, None)
                 if not alive:
                     break
-                epoch_loss += value
+                total += value
                 step += 1
                 continue
             if pending == 0:
@@ -147,14 +319,11 @@ class Descent(Network):
             if not alive:
                 break
             optimizer.step()
-            epoch_loss += value
+            total += value
             step += 1
             pending, running = 0, 0.0
-        return epoch_loss, alive, step
+        return total, alive, step
 
-    OPTIMIZERS = ("adam", "adamw", "sgd", "rmsprop", "lbfgs")
-    CLASSIFIER_LOSSES = ("default", "focal")
-    REGRESSOR_LOSSES = ("default", "huber")
     losses: tuple[str, ...] = ("default",)
 
     def vet(self) -> None:
@@ -164,10 +333,10 @@ class Descent(Network):
             ConfigError: For an unknown optimizer, a loss the task does not
                 have, or a non-positive accumulation count.
         """
-        if self.optimizer not in self.OPTIMIZERS:
+        if self.optimizer not in Optimizer.registry:
             raise errors.ConfigError(
                 f"unknown optimizer '{self.optimizer}'; use one of "
-                f"{list(self.OPTIMIZERS)}"
+                f"{list(Optimizer.registry)}"
             )
         if self.loss not in self.losses:
             raise errors.ConfigError(
@@ -187,25 +356,9 @@ class Descent(Network):
         Returns:
             The torch optimizer; Adam for any unrecognised name.
         """
-        parameters = network.parameters()
-        rate, decay = self.learning_rate, self.weight_decay
-        if self.optimizer == "adamw":
-            return torch.optim.AdamW(parameters, lr=rate, weight_decay=decay)
-        if self.optimizer == "sgd":
-            return torch.optim.SGD(
-                parameters,
-                lr=rate,
-                momentum=self.momentum,
-                nesterov=self.momentum > 0,
-                weight_decay=decay,
-            )
-        if self.optimizer == "rmsprop":
-            return torch.optim.RMSprop(parameters, lr=rate, weight_decay=decay)
-        if self.optimizer == "lbfgs":
-            return torch.optim.LBFGS(
-                parameters, lr=1.0, max_iter=20, line_search_fn="strong_wolfe"
-            )
-        return torch.optim.Adam(parameters, lr=rate, weight_decay=decay)
+        return Optimizer.pick(self.optimizer).build(
+            torch, network.parameters(), self
+        )
 
     def lbfgs(
         self,

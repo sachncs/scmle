@@ -18,6 +18,7 @@ from scmle.models import documents
 from scmle.models import images
 from scmle.models.deeplearning import estimators
 from scmle.models.deeplearning import jepa
+from scmle.models.deeplearning import torch
 
 
 @pytest.fixture(autouse=True)
@@ -41,7 +42,7 @@ def pickled() -> bytes:
 
 @pytest.mark.parametrize(
     "restore",
-    [estimators.TorchClassifier.restore, jepa.Embedder.restore],
+    [torch.Classifier.restore, jepa.Embedder.restore],
 )
 def test_production_refuses_a_trusted_checkpoint(tmp_path, restore):
     path = envelope.Envelope(meta={}, payload=pickled()).seal(

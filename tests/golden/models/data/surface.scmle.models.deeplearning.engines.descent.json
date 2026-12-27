@@ -1,26 +1,51 @@
 {
+ "Adam": {
+  "bases": [
+   "scmle.models.deeplearning.engines.descent.Optimizer"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, torch: Any, parameters: Any, settings: 'Descent') -> Any"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "adam"
+   }
+  },
+  "signature": "()"
+ },
+ "Adamw": {
+  "bases": [
+   "scmle.models.deeplearning.engines.descent.Optimizer"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, torch: Any, parameters: Any, settings: 'Descent') -> Any"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "adamw"
+   }
+  },
+  "signature": "()"
+ },
  "Descent": {
   "bases": [
    "scmle.models.deeplearning.engines.network.Network"
   ],
   "kind": "class",
   "members": {
-   "CLASSIFIER_LOSSES": {
-    "kind": "tuple"
-   },
-   "OPTIMIZERS": {
-    "kind": "tuple"
-   },
-   "REGRESSOR_LOSSES": {
-    "kind": "tuple"
-   },
    "adjust": {
     "kind": "method",
     "signature": "(self, optimizer: Any, step: int, plan: scmle.models.deeplearning.engines.network.Plan) -> None"
    },
    "apportion": {
     "kind": "method",
-    "signature": "(self, training_rows: int) -> scmle.models.deeplearning.engines.network.Plan"
+    "signature": "(self, rows: int) -> scmle.models.deeplearning.engines.network.Plan"
    },
    "instantiate": {
     "kind": "method",
@@ -47,5 +72,84 @@
    }
   },
   "signature": "(architecture: str = 'mlp', hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 100, batch_size: int | str = 128, schedule: str = 'cosine', warmup_epochs: int = 1, max_grad_norm: float | None = 5.0, patience: int = 10, validation_fraction: float = 0.1, device: str = 'auto', random_state: int = 0, optimizer: str = 'adam', momentum: float = 0.9, loss: str = 'default', label_smoothing: float = 0.0, focal_gamma: float = 2.0, huber_delta: float = 1.0, accumulation_steps: int = 1) -> None"
+ },
+ "Lbfgs": {
+  "bases": [
+   "scmle.models.deeplearning.engines.descent.Optimizer"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, torch: Any, parameters: Any, settings: 'Descent') -> Any"
+   },
+   "full": {
+    "kind": "constant",
+    "value": true
+   },
+   "name": {
+    "kind": "constant",
+    "value": "lbfgs"
+   }
+  },
+  "signature": "()"
+ },
+ "Optimizer": {
+  "bases": [
+   "abc.ABC"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, torch: Any, parameters: Any, settings: 'Descent') -> Any"
+   },
+   "full": {
+    "kind": "constant",
+    "value": false
+   },
+   "pick": {
+    "kind": "classmethod",
+    "signature": "(cls, name: str) -> 'Optimizer'"
+   },
+   "registry": {
+    "kind": "dict"
+   }
+  },
+  "signature": "()"
+ },
+ "Rmsprop": {
+  "bases": [
+   "scmle.models.deeplearning.engines.descent.Optimizer"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, torch: Any, parameters: Any, settings: 'Descent') -> Any"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "rmsprop"
+   }
+  },
+  "signature": "()"
+ },
+ "Sgd": {
+  "bases": [
+   "scmle.models.deeplearning.engines.descent.Optimizer"
+  ],
+  "kind": "class",
+  "members": {
+   "build": {
+    "kind": "method",
+    "signature": "(self, torch: Any, parameters: Any, settings: 'Descent') -> Any"
+   },
+   "name": {
+    "kind": "constant",
+    "value": "sgd"
+   }
+  },
+  "signature": "()"
  }
 }

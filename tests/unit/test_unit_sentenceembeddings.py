@@ -36,7 +36,7 @@ def library(monkeypatch):
     module = types.ModuleType("sentence_transformers")
     module.SentenceTransformer = Model
     monkeypatch.setitem(sys.modules, "sentence_transformers", module)
-    monkeypatch.setattr(embeddings, "MODELS", {})
+    monkeypatch.setattr(embeddings.Embedder, "models", {})
     Model.loaded = []
     return module
 
@@ -121,25 +121,25 @@ def test_an_embedder_needs_the_library(monkeypatch):
 
 
 def test_embed_loads_each_model_once_and_describe_counts_its_cache(library):
-    first, encoded = embeddings.embed("mini", ["a", "bb"])
-    again, cached = embeddings.embed("mini", ["bb"])
-    other, fresh = embeddings.embed("large", ["a"])
+    first, encoded = embeddings.Embedder.shared("mini").embed(["a", "bb"])
+    again, cached = embeddings.Embedder.shared("mini").embed(["bb"])
+    other, fresh = embeddings.Embedder.shared("large").embed(["a"])
 
     assert (encoded, cached, fresh) == (2, 0, 1)
     assert first.tolist() == [[1.0, 2.0], [2.0, 4.0]]
     assert again.tolist() == [[2.0, 4.0]]
     assert other.tolist() == [[1.0, 2.0]]
     assert Model.loaded == ["mini", "large"]
-    assert embeddings.describe() == {"mini": 2, "large": 1}
+    assert embeddings.Embedder.describe() == {"mini": 2, "large": 1}
 
 
 def test_describe_is_empty_before_any_model_loads(library):
-    assert embeddings.describe() == {}
+    assert embeddings.Embedder.describe() == {}
 
 
 def test_available_reports_whether_the_library_imports(library, monkeypatch):
-    assert embeddings.available() is True
+    assert embeddings.Embedder.available() is True
 
     monkeypatch.setitem(sys.modules, "sentence_transformers", None)
 
-    assert embeddings.available() is False
+    assert embeddings.Embedder.available() is False

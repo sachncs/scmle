@@ -28,7 +28,7 @@
  "family": "deep_learning",
  "fits": {
   "binary_classification": {
-   "class": "TorchClassifier",
+   "class": "Classifier",
    "mean": 0.758333333333,
    "predict": [
     1,
@@ -64,7 +64,7 @@
    ]
   },
   "multiclass_classification": {
-   "class": "TorchClassifier",
+   "class": "Classifier",
    "mean": 1.36666666667,
    "predict": [
     1,
@@ -104,7 +104,7 @@
    ]
   },
   "regression": {
-   "class": "TorchRegressor",
+   "class": "Regressor",
    "mean": 0.199826130271,
    "predict": [
     0.37078589201,

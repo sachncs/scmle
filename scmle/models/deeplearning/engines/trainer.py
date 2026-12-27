@@ -2,6 +2,7 @@
 
 import copy
 import importlib
+import logging
 from typing import Any
 
 import numpy
@@ -13,6 +14,8 @@ from scmle.models.deeplearning.engines.network import MIN_ROWS_FOR_VALIDATION
 from scmle.models.deeplearning.engines.network import SINGLE_MEMBER_OUTPUT_DIMS
 import scmle.models.deeplearning.training
 
+logger = logging.getLogger(__name__)
+
 
 class Trainer(Descent):
     """Trains a network with early stopping and weighted losses.
@@ -21,7 +24,7 @@ class Trainer(Descent):
     pipeline provides that); sparse input is densified.
 
     Attributes:
-        architecture: Name in `architectures.ARCHITECTURES`.
+        architecture: Name in `architectures.Architecture.registry`.
         hidden_sizes: Layer widths. `residual` uses the first entry as the
             block width and adds one block per non-zero entry;
             `ft_transformer` uses it as the embedding width and builds
@@ -87,6 +90,7 @@ class Trainer(Descent):
             if rows >= MIN_ROWS_FOR_VALIDATION
             else 0
         )
+        logger.info("holding out %d of %d rows for early stopping", held, rows)
         return order[:held], order[held:]
 
     def fit(
@@ -108,7 +112,7 @@ class Trainer(Descent):
         Raises:
             ConfigError: For an unknown architecture.
         """
-        if self.architecture not in architectures.ARCHITECTURES:
+        if self.architecture not in architectures.Architecture.registry:
             raise errors.ConfigError(
                 f"unknown architecture '{self.architecture}'"
             )
@@ -130,14 +134,14 @@ class Trainer(Descent):
         plan = self.apportion(len(training))
         monitor = scmle.models.deeplearning.training.Monitor()
         generator = numpy.random.default_rng(self.random_state + 1)
-        best, best_state, stale, step = numpy.inf, None, 0, 0
+        best, kept, stale, step = numpy.inf, None, 0, 0
         self.n_iter_ = 0
         for epoch in range(self.epochs):
             network.train()
             shuffled = torch.from_numpy(generator.permutation(training)).to(
                 device
             )
-            epoch_loss, alive, step = self.train(
+            loss, alive, step = self.train(
                 torch,
                 network,
                 optimizer,
@@ -148,7 +152,7 @@ class Trainer(Descent):
             )
             if not alive:
                 break
-            monitor.losses.append(epoch_loss / plan.updates)
+            monitor.losses.append(loss / plan.updates)
             self.n_iter_ = epoch + 1
             if not held:
                 continue
@@ -157,14 +161,14 @@ class Trainer(Descent):
             )
             if score < best:
                 best, stale = score, 0
-                best_state = copy.deepcopy(network.state_dict())
+                kept = copy.deepcopy(network.state_dict())
             else:
                 stale += 1
                 if stale >= self.patience:
                     break
         self.training_report_ = monitor.report()
-        if best_state is not None:
-            network.load_state_dict(best_state)
+        if kept is not None:
+            network.load_state_dict(kept)
         network.eval()
         self.network_ = network.cpu()
         return self

@@ -1527,16 +1527,16 @@ def restored(
     """
 
     def prepare(lab: Lab) -> Callable[[], dict[str, Any]]:
-        from scmle.models.deeplearning import estimators
+        from scmle.models.deeplearning import torch
 
         path = lab.folder / "checkpoint.envelope"
-        version = estimators.NetworkEstimator.CHECKPOINT_SCHEMA_VERSION
+        version = torch.Classifier.VERSION
         payload = pickle.dumps({"estimator": Payload(lab.marker)})
         forge(path, {"schema_version": version}, payload, mac)
 
         def call() -> dict[str, Any]:
             with environ(**environment):
-                estimators.TorchClassifier.restore(path, trusted=trusted)
+                torch.Classifier.restore(path, trusted=trusted)
             return {}
 
         return witnessed(call, ran(lab))
@@ -2365,7 +2365,7 @@ ATTEMPTS = {
             "envelope.authenticate",
             "api",
             "deep-learning checkpoint with a pickle payload and a forged "
-            "MAC, key set (TorchClassifier.restore)",
+            "MAC, key set (torch.Classifier.restore)",
             restored("0" * 64, SIGNED, trusted=False),
             control=True,
         ),

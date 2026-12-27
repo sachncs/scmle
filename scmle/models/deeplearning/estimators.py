@@ -8,6 +8,7 @@ and caches them. Pickling therefore stores only numpy data.
 
 import io
 import json
+import logging
 import pathlib
 from typing import Any
 import uuid
@@ -23,12 +24,14 @@ from scmle.contracts import errors
 from scmle.models.deeplearning import contracts
 from scmle.runtime import worker
 
+logger = logging.getLogger(__name__)
+
 
 class Settings(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
     """Hyperparameters and model-family contracts of the worker estimators.
 
     Attributes:
-        architecture: Name in `architectures.ARCHITECTURES`.
+        architecture: Name in `architectures.Architecture.registry`.
         hidden_sizes: Layer widths. `residual` uses the first entry as the
             block width and adds one block per non-zero entry;
             `ft_transformer` uses it as the embedding width and builds
@@ -83,7 +86,7 @@ class Settings(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships 
         """Stores the hyperparameters (scikit-learn convention).
 
         Args:
-            architecture: Name in `architectures.ARCHITECTURES`.
+            architecture: Name in `architectures.Architecture.registry`.
             hidden_sizes: Layer widths. `residual` uses the first entry as the
                 block width and adds one block per non-zero entry;
                 `ft_transformer` uses it as the embedding width and builds
@@ -147,7 +150,7 @@ class Settings(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships 
 
     def contract(self) -> contracts.Boundary:
         """Returns the explicit model-family boundary for this estimator."""
-        return contracts.resolve(self.architecture)
+        return contracts.Boundary.resolve(self.architecture)
 
     def inference(self) -> contracts.Contract:
         """Returns the input, output, and inference-method contract."""
@@ -167,16 +170,16 @@ class Settings(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships 
         return explanation
 
 
-class NetworkEstimator(Settings):
+class Estimator(Settings):
     """Common behaviour of the worker-backed estimators.
 
     `Settings` documents the hyperparameters; this layer trains in the
     worker, calls the fitted engine and keeps authenticated checkpoints.
     """
 
-    # Version 2 pickles the fitted run token as `token_` (phase 6 close,
-    # formerly `state_id_`); a version 1 checkpoint is refused, not misread.
-    CHECKPOINT_SCHEMA_VERSION = 2
+    # Version 2 pickles the fitted run token as `token_`; a version 1
+    # checkpoint is refused, not misread.
+    VERSION = 2
 
     def inventory(self) -> dict[str, object]:
         """Returns the fitted checkpoint metadata, without the weights."""
@@ -184,7 +187,7 @@ class NetworkEstimator(Settings):
         family = self.contract()
         return {
             "format": family.checkpoint.format,
-            "schema_version": self.CHECKPOINT_SCHEMA_VERSION,
+            "schema_version": self.VERSION,
             "model_family": family.family,
             "architecture": self.architecture,
             "modality": family.inference.modality.value,
@@ -199,7 +202,7 @@ class NetworkEstimator(Settings):
 
     def fit(
         self, features: Any, target: Any, sample_weight: Any = None
-    ) -> "NetworkEstimator":
+    ) -> "Estimator":
         """Trains the network in the worker.
 
         Features that fail the contract validation (not a finite numeric 2-D
@@ -219,6 +222,7 @@ class NetworkEstimator(Settings):
             else numpy.asarray(sample_weight, dtype=numpy.float32)
         )
         matrix = self.contract().validate(features)
+        logger.info("training %s in the worker", self.engine)
         state = worker.Client.shared().request(
             "fit",
             (
@@ -236,7 +240,9 @@ class NetworkEstimator(Settings):
         self.remember(state)
         return self
 
-    def remember(self, state: dict[str, Any]) -> None:
+    def remember(
+        self, state: dict[str, Any]
+    ) -> None:  # handled: no-op the classifier overrides
         """Copies the attributes scikit-learn expects from the fitted state.
 
         Args:
@@ -263,7 +269,7 @@ class NetworkEstimator(Settings):
         """
         validation.check_is_fitted(self, attributes=["state_"])
         matrix = self.contract().validate(
-            features, expected_width=self.state_["input_width_"]
+            features, width=self.state_["input_width_"]
         )
         client = worker.Client.shared()
         for state in (None, self.state_):
@@ -333,7 +339,7 @@ class NetworkEstimator(Settings):
         path: str | pathlib.Path,
         signing_key: str | bytes | None = None,
         trusted: bool = False,
-    ) -> "NetworkEstimator":
+    ) -> "Estimator":
         """Loads a checkpoint, authenticating it before anything is unpickled.
 
         Args:
@@ -358,7 +364,7 @@ class NetworkEstimator(Settings):
             raise errors.InputError(
                 "could not read deep-learning checkpoint"
             ) from error
-        if meta.get("schema_version") != cls.CHECKPOINT_SCHEMA_VERSION:
+        if meta.get("schema_version") != cls.VERSION:
             raise errors.InputError(
                 "deep-learning checkpoint integrity check failed"
             )
@@ -387,385 +393,3 @@ class NetworkEstimator(Settings):
                 "deep-learning checkpoint metadata does not match"
             )
         return estimator
-
-
-class TorchClassifier(base.ClassifierMixin, NetworkEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
-    """Classifier: softmax over class scores, optional class balancing."""
-
-    engine = "scmle.models.deeplearning.engines.Classifier"
-
-    def __init__(
-        self,
-        architecture: str = "mlp",
-        hidden_sizes: tuple[int, ...] = (64,),
-        dropout: float = 0.1,
-        learning_rate: float = 1e-3,
-        weight_decay: float = 1e-5,
-        epochs: int = 100,
-        batch_size: int | str = 128,
-        schedule: str = "cosine",
-        warmup_epochs: int = 1,
-        max_grad_norm: float | None = 5.0,
-        patience: int = 10,
-        validation_fraction: float = 0.1,
-        device: str = "auto",
-        random_state: int = 0,
-        optimizer: str = "adam",
-        momentum: float = 0.9,
-        loss: str = "default",
-        label_smoothing: float = 0.0,
-        focal_gamma: float = 2.0,
-        huber_delta: float = 1.0,
-        accumulation_steps: int = 1,
-        class_weight: str | None = None,
-    ) -> None:
-        """Stores the hyperparameters, plus `class_weight` (`balanced`).
-
-        Args:
-            architecture: Name in `architectures.ARCHITECTURES`.
-            hidden_sizes: Layer widths. `residual` uses the first entry as the
-                block width and adds one block per non-zero entry;
-                `ft_transformer` uses it as the embedding width and builds
-                one layer per entry.
-            dropout: Dropout probability.
-            learning_rate: Peak step size (not used by `lbfgs`).
-            weight_decay: L2 penalty (not used by `lbfgs`).
-            epochs: Maximum epochs.
-            batch_size: Rows per step, or `auto` to size it from the data.
-            schedule: Learning-rate schedule, `cosine` or `constant`.
-            warmup_epochs: Epochs of linear learning-rate warm-up.
-            max_grad_norm: Gradient clipping threshold (None disables it).
-            patience: Epochs without validation improvement before stopping.
-            validation_fraction: Share of rows held out for early stopping.
-            device: `auto` (CUDA when available), `cpu` or `cuda`.
-            random_state: Seed for initialization, shuffling and the split.
-            optimizer: `adam`, `adamw`, `sgd`, `rmsprop` or `lbfgs`.
-            momentum: Momentum of `sgd`.
-            loss: `default`, or `focal` (classifier) / `huber` (regressor).
-            label_smoothing: Share of probability moved off the true class.
-            focal_gamma: Focusing strength of the focal loss.
-            huber_delta: Width of the Huber loss's squared region (in
-                standardized target units).
-            accumulation_steps: Mini-batches summed per parameter update.
-            class_weight: `balanced` for inverse-class-frequency row weights, or
-                None for equal weights.
-        """
-        super().__init__(
-            architecture,
-            hidden_sizes,
-            dropout,
-            learning_rate,
-            weight_decay,
-            epochs,
-            batch_size,
-            schedule,
-            warmup_epochs,
-            max_grad_norm,
-            patience,
-            validation_fraction,
-            device,
-            random_state,
-            optimizer,
-            momentum,
-            loss,
-            label_smoothing,
-            focal_gamma,
-            huber_delta,
-            accumulation_steps,
-        )
-        self.class_weight = class_weight
-
-    def remember(self, state: dict[str, Any]) -> None:
-        """Exposes `classes_` after fitting.
-
-        Args:
-            state: Fitted state returned by the worker.
-        """
-        self.classes_ = state["classes_"]
-
-    def predict_proba(self, features: Any) -> numpy.ndarray:
-        """Class probabilities, columns ordered like `classes_`.
-
-        Args:
-            features: Numeric matrix with the width seen at fit.
-
-        Returns:
-            Array of shape `(n_rows, n_classes)`.
-        """
-        return self.call("predict_proba", features)
-
-    def predict(self, features: Any) -> numpy.ndarray:
-        """Most probable class.
-
-        Args:
-            features: Numeric matrix with the width seen at fit.
-
-        Returns:
-            Array of shape `(n_rows,)` of class labels.
-        """
-        return self.call("predict", features)
-
-
-class TorchRegressor(base.RegressorMixin, NetworkEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
-    """Regressor trained on the standardized target with squared error."""
-
-    engine = "scmle.models.deeplearning.engines.Regressor"
-
-    def predict(self, features: Any) -> numpy.ndarray:
-        """Predicted values in the original units.
-
-        Args:
-            features: Numeric matrix with the width seen at fit.
-
-        Returns:
-            Array of shape `(n_rows,)`.
-        """
-        return self.call("predict", features)
-
-
-class Tabpfn(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
-    """Worker-backed TabPFN with the scikit-learn estimator interface.
-
-    Attributes:
-        device: `auto`, `cpu` or `cuda`.
-        random_state: Seed of TabPFN's internal ensemble.
-        n_estimators: Members of TabPFN's internal ensemble.
-    """
-
-    engine = ""
-
-    def __init__(
-        self,
-        device: str = "auto",
-        random_state: int = 0,
-        n_estimators: int = 8,
-    ) -> None:
-        """Stores the settings (scikit-learn convention).
-
-        Args:
-            device: `auto`, `cpu` or `cuda`.
-            random_state: Seed of TabPFN's internal ensemble.
-            n_estimators: Members of TabPFN's internal ensemble.
-        """
-        self.device = device
-        self.random_state = random_state
-        self.n_estimators = n_estimators
-
-    def fit(self, features: Any, target: Any) -> "Tabpfn":
-        """Stores the rows in the worker's TabPFN model.
-
-        Args:
-            features: Training matrix.
-            target: Labels or values.
-
-        Returns:
-            The fitted estimator.
-        """
-        matrix = NetworkEstimator.dense(features)
-        self.state_ = worker.Client.shared().request(
-            "fit",
-            (
-                self.engine,
-                self.get_params(),
-                matrix,
-                numpy.asarray(target),
-                None,
-            ),
-        )
-        self.token_ = uuid.uuid4().hex
-        self.remember(self.state_)
-        return self
-
-    def remember(self, state: dict[str, Any]) -> None:
-        """Copies attributes scikit-learn expects from the fitted state.
-
-        Args:
-            state: Fitted state returned by the worker.
-        """
-
-    def call(self, method: str, features: Any) -> numpy.ndarray:
-        """Runs an engine method in the worker on new rows.
-
-        If the worker does not hold the fitted state it is sent once and the
-        call is retried.
-
-        Args:
-            method: Name of the engine method to call, for example `predict`.
-            features: Numeric matrix with the width seen at fit.
-
-        Returns:
-            The method's result as a numpy array.
-
-        Raises:
-            WorkerError: If the worker still lacks the model state after it was
-                sent.
-        """
-        matrix = NetworkEstimator.dense(features)
-        client = worker.Client.shared()
-        for state in (None, self.state_):
-            reply = client.request(
-                "call",
-                (self.engine, self.token_, state, method, matrix),
-            )
-            if not (isinstance(reply, str) and reply == worker.MISSING):
-                return numpy.asarray(reply)
-        raise worker.WorkerError("the worker could not load the model state")
-
-
-class TabPfnClassifier(base.ClassifierMixin, Tabpfn):  # type: ignore[misc]  # scikit-learn ships no type information
-    """TabPFN classifier."""
-
-    engine = "scmle.models.deeplearning.foundation.Classifier"
-
-    def remember(self, state: dict[str, Any]) -> None:
-        """Exposes `classes_` after fitting.
-
-        Args:
-            state: Fitted state returned by the worker.
-        """
-        self.classes_ = state["classes_"]
-
-    def predict_proba(self, features: Any) -> numpy.ndarray:
-        """Class probabilities.
-
-        Args:
-            features: Numeric matrix with the width seen at fit.
-
-        Returns:
-            Array of shape `(n_rows, n_classes)`.
-        """
-        return self.call("predict_proba", features)
-
-    def predict(self, features: Any) -> numpy.ndarray:
-        """Most probable class.
-
-        Args:
-            features: Numeric matrix with the width seen at fit.
-
-        Returns:
-            Array of shape `(n_rows,)` of class labels.
-        """
-        return self.call("predict", features)
-
-
-class TabPfnRegressor(base.RegressorMixin, Tabpfn):  # type: ignore[misc]  # scikit-learn ships no type information
-    """TabPFN regressor."""
-
-    engine = "scmle.models.deeplearning.foundation.Regressor"
-
-    def predict(self, features: Any) -> numpy.ndarray:
-        """Predicted values.
-
-        Args:
-            features: Numeric matrix with the width seen at fit.
-
-        Returns:
-            Array of shape `(n_rows,)`.
-        """
-        return self.call("predict", features)
-
-
-class Keras(NetworkEstimator):
-    """Worker-backed Keras network with the scikit-learn estimator interface.
-
-    Attributes:
-        hidden_sizes: Layer widths.
-        dropout: Dropout probability.
-        learning_rate: Adam step size.
-        l2: L2 penalty on the kernels.
-        epochs: Maximum epochs.
-        batch_size: Rows per step.
-        patience: Epochs without validation improvement before stopping.
-        validation_fraction: Share of rows held out for early stopping.
-        random_state: Seed.
-    """
-
-    architecture = "mlp"
-
-    def __init__(
-        self,
-        hidden_sizes: tuple[int, ...] = (64,),
-        dropout: float = 0.1,
-        learning_rate: float = 1e-3,
-        l2: float = 1e-5,
-        epochs: int = 100,
-        batch_size: int = 128,
-        patience: int = 10,
-        validation_fraction: float = 0.1,
-        random_state: int = 0,
-    ) -> None:
-        """Stores the hyperparameters (scikit-learn convention).
-
-        Args:
-            hidden_sizes: Layer widths.
-            dropout: Dropout probability.
-            learning_rate: Adam step size.
-            l2: L2 penalty on the kernels.
-            epochs: Maximum epochs.
-            batch_size: Rows per step.
-            patience: Epochs without validation improvement before stopping.
-            validation_fraction: Share of rows held out for early stopping.
-            random_state: Seed.
-        """
-        self.hidden_sizes = hidden_sizes
-        self.dropout = dropout
-        self.learning_rate = learning_rate
-        self.l2 = l2
-        self.epochs = epochs
-        self.batch_size = batch_size
-        self.patience = patience
-        self.validation_fraction = validation_fraction
-        self.random_state = random_state
-
-
-class KerasClassifier(base.ClassifierMixin, Keras):  # type: ignore[misc]  # scikit-learn ships no type information
-    """Keras classifier."""
-
-    engine = "scmle.models.deeplearning.keras_engine.Classifier"
-
-    def remember(self, state: dict[str, Any]) -> None:
-        """Exposes `classes_` after fitting.
-
-        Args:
-            state: Fitted state returned by the worker.
-        """
-        self.classes_ = state["classes_"]
-
-    def predict_proba(self, features: Any) -> numpy.ndarray:
-        """Class probabilities.
-
-        Args:
-            features: Numeric matrix with the width seen at fit.
-
-        Returns:
-            Array of shape `(n_rows, n_classes)`.
-        """
-        return self.call("predict_proba", features)
-
-    def predict(self, features: Any) -> numpy.ndarray:
-        """Most probable class.
-
-        Args:
-            features: Numeric matrix with the width seen at fit.
-
-        Returns:
-            Array of shape `(n_rows,)` of class labels.
-        """
-        return self.call("predict", features)
-
-
-class KerasRegressor(base.RegressorMixin, Keras):  # type: ignore[misc]  # scikit-learn ships no type information
-    """Keras regressor."""
-
-    engine = "scmle.models.deeplearning.keras_engine.Regressor"
-
-    def predict(self, features: Any) -> numpy.ndarray:
-        """Predicted values.
-
-        Args:
-            features: Numeric matrix with the width seen at fit.
-
-        Returns:
-            Array of shape `(n_rows,)`.
-        """
-        return self.call("predict", features)

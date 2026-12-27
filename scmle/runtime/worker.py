@@ -233,9 +233,8 @@ class Embed(Operation):
             The embedding matrix and encoded count.
         """
         name, texts = payload
-        return importlib.import_module(
-            "scmle.models.deeplearning.embeddings"
-        ).embed(name, texts)
+        module = importlib.import_module("scmle.models.deeplearning.embeddings")
+        return module.Embedder.shared(name).embed(texts)
 
 
 class Fit(Operation):

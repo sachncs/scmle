@@ -1,11 +1,14 @@
 """The classification and regression engines."""
 
+import logging
 from typing import Any
 
 import numpy
 from sklearn import base
 
 from scmle.models.deeplearning.engines.trainer import Trainer
+
+logger = logging.getLogger(__name__)
 
 
 class Classifier(base.ClassifierMixin, Trainer):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -43,7 +46,7 @@ class Classifier(base.ClassifierMixin, Trainer):  # type: ignore[misc]  # scikit
         """Stores the hyperparameters, plus `class_weight` (`balanced`).
 
         Args:
-            architecture: Name in `architectures.ARCHITECTURES`.
+            architecture: Name in `architectures.Architecture.registry`.
             hidden_sizes: Layer widths. `residual` uses the first entry as the
                 block width and adds one block per non-zero entry;
                 `ft_transformer` uses it as the embedding width and builds
@@ -152,8 +155,8 @@ class Classifier(base.ClassifierMixin, Trainer):  # type: ignore[misc]  # scikit
         weights = numpy.ones(len(targets), dtype=numpy.float32)
         if self.class_weight == "balanced":
             counts = numpy.bincount(targets, minlength=len(self.classes_))
-            per_class = len(targets) / (len(counts) * numpy.maximum(counts, 1))
-            weights = per_class[targets].astype(numpy.float32)
+            shares = len(targets) / (len(counts) * numpy.maximum(counts, 1))
+            weights = shares[targets].astype(numpy.float32)
         return weights
 
     def predict_proba(self, features: Any) -> numpy.ndarray:

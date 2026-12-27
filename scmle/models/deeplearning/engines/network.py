@@ -3,6 +3,7 @@
 import abc
 import dataclasses
 import importlib
+import logging
 from typing import Any
 from typing import cast
 
@@ -12,11 +13,13 @@ from sklearn import base
 
 from scmle.models.deeplearning import architectures
 
+logger = logging.getLogger(__name__)
+
 MIN_ROWS_FOR_VALIDATION = 30
 SINGLE_MEMBER_OUTPUT_DIMS = 2
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Plan:
     """How one training run cuts its epochs into optimizer updates.
 
@@ -71,7 +74,7 @@ class Network(base.BaseEstimator, abc.ABC):  # type: ignore[misc]  # scikit-lear
         """Stores the hyperparameters (scikit-learn convention).
 
         Args:
-            architecture: Name in `architectures.ARCHITECTURES`.
+            architecture: Name in `architectures.Architecture.registry`.
             hidden_sizes: Layer widths. `residual` uses the first entry as the
                 block width and adds one block per non-zero entry;
                 `ft_transformer` uses it as the embedding width and builds
@@ -202,7 +205,7 @@ class Network(base.BaseEstimator, abc.ABC):  # type: ignore[misc]  # scikit-lear
             The untrained module, sized by `input_width_` and
             `dimensionality()`.
         """
-        return architectures.ARCHITECTURES[self.architecture].build(
+        return architectures.Architecture.registry[self.architecture].build(
             torch,
             self.input_width_,
             self.dimensionality(),

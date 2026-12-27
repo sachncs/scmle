@@ -19,8 +19,8 @@ from sklearn import linear_model
 
 from scmle.contracts import tasks
 from scmle.models import registry
-from scmle.models.deeplearning import estimators
 from scmle.models.deeplearning import foundation
+from scmle.models.deeplearning import tabpfn
 from scmle.runtime import worker
 
 HERE = str(pathlib.Path(__file__).resolve().parent)
@@ -42,7 +42,7 @@ class SklearnRegressorEngine(foundation.Regressor):
         return linear_model.Ridge()
 
 
-class WorkerClassifier(estimators.TabPfnClassifier):
+class WorkerClassifier(tabpfn.Classifier):
     """Worker-backed classifier whose engine lives in this module."""
 
     engine = "test_foundation.SklearnClassifierEngine"

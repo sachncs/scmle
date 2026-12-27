@@ -6,7 +6,7 @@ import numpy
 import pytest
 
 from scmle.contracts import errors
-from scmle.models.deeplearning import estimators
+from scmle.models.deeplearning import torch
 
 pytestmark = pytest.mark.skipif(
     importlib.util.find_spec("torch") is None, reason="torch is not installed"
@@ -33,7 +33,7 @@ def test_every_first_order_optimizer_learns(optimizer):
     features, labels = separable()
     rate = 5e-2 if optimizer == "sgd" else 1e-2
 
-    model = estimators.TorchClassifier(
+    model = torch.Classifier(
         optimizer=optimizer, learning_rate=rate, **FAST
     ).fit(features, labels)
 
@@ -44,7 +44,7 @@ def test_every_first_order_optimizer_learns(optimizer):
 def test_lbfgs_takes_full_batch_second_order_steps():
     features, target = linear()
 
-    model = estimators.TorchRegressor(
+    model = torch.Regressor(
         optimizer="lbfgs", epochs=25, patience=8
     ).fit(features, target)
 
@@ -55,7 +55,7 @@ def test_lbfgs_takes_full_batch_second_order_steps():
 def test_accumulating_gradients_trains_like_a_larger_batch():
     features, labels = separable()
 
-    model = estimators.TorchClassifier(
+    model = torch.Classifier(
         batch_size=32, accumulation_steps=4, **FAST
     ).fit(features, labels)
 
@@ -64,12 +64,12 @@ def test_accumulating_gradients_trains_like_a_larger_batch():
 
 def test_focal_loss_and_label_smoothing_still_learn_and_soften_confidence():
     features, labels = separable()
-    plain = estimators.TorchClassifier(**FAST).fit(features, labels)
+    plain = torch.Classifier(**FAST).fit(features, labels)
 
-    smooth = estimators.TorchClassifier(label_smoothing=0.2, **FAST).fit(
+    smooth = torch.Classifier(label_smoothing=0.2, **FAST).fit(
         features, labels
     )
-    focal = estimators.TorchClassifier(loss="focal", **FAST).fit(
+    focal = torch.Classifier(loss="focal", **FAST).fit(
         features, labels
     )
 
@@ -86,10 +86,10 @@ def test_huber_loss_resists_outliers_that_pull_the_squared_loss():
     corrupted = target.copy()
     corrupted[:20] += 80.0
 
-    squared = estimators.TorchRegressor(epochs=80, patience=10).fit(
+    squared = torch.Regressor(epochs=80, patience=10).fit(
         features, corrupted
     )
-    huber = estimators.TorchRegressor(
+    huber = torch.Regressor(
         loss="huber", huber_delta=0.5, epochs=80, patience=10
     ).fit(features, corrupted)
 
@@ -106,10 +106,10 @@ def test_huber_loss_resists_outliers_that_pull_the_squared_loss():
 @pytest.mark.parametrize(
     ("kind", "settings"),
     [
-        (estimators.TorchClassifier, {"optimizer": "newton"}),
-        (estimators.TorchClassifier, {"loss": "huber"}),
-        (estimators.TorchRegressor, {"loss": "focal"}),
-        (estimators.TorchClassifier, {"accumulation_steps": 0}),
+        (torch.Classifier, {"optimizer": "newton"}),
+        (torch.Classifier, {"loss": "huber"}),
+        (torch.Regressor, {"loss": "focal"}),
+        (torch.Classifier, {"accumulation_steps": 0}),
     ],
 )
 def test_unknown_options_are_refused_before_training(kind, settings):

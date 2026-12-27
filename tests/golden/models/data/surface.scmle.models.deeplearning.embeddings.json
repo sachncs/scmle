@@ -13,26 +13,26 @@
   ],
   "kind": "class",
   "members": {
+   "available": {
+    "kind": "staticmethod",
+    "signature": "() -> bool"
+   },
+   "describe": {
+    "kind": "classmethod",
+    "signature": "(cls) -> dict[str, typing.Any]"
+   },
    "embed": {
     "kind": "method",
     "signature": "(self, texts: list[str]) -> tuple[numpy.ndarray, int]"
+   },
+   "models": {
+    "kind": "dict"
+   },
+   "shared": {
+    "kind": "classmethod",
+    "signature": "(cls, name: str) -> 'Embedder'"
    }
   },
   "signature": "(name: str) -> None"
- },
- "MODELS": {
-  "kind": "dict"
- },
- "available": {
-  "kind": "function",
-  "signature": "() -> bool"
- },
- "describe": {
-  "kind": "function",
-  "signature": "() -> dict[str, typing.Any]"
- },
- "embed": {
-  "kind": "function",
-  "signature": "(name: str, texts: list[str]) -> tuple[numpy.ndarray, int]"
  }
 }

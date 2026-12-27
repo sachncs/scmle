@@ -8,6 +8,7 @@ for the same numeric representation seen by the model.
 """
 
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 
@@ -16,16 +17,18 @@ import numpy
 from scmle.contracts import capabilities
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 ATTRIBUTION_MATRIX_RANK = 2
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Checkpoint:
     """Serialization boundary for a fitted model family.
 
     Attributes:
         format: Identifier of the checkpoint format.
-        schema_version: Positive version of the checkpoint schema.
+        version: Positive version of the checkpoint schema.
         trusted: Whether checkpoints may only be loaded from
             trusted local storage.
         replace: Whether saving replaces the file atomically.
@@ -35,7 +38,7 @@ class Checkpoint:
     current: ClassVar[int] = 2
 
     format: str
-    schema_version: int
+    version: int
     trusted: bool
     replace: bool
 
@@ -47,7 +50,7 @@ class Checkpoint:
         """
         if not self.format.strip():
             raise errors.InputError("checkpoint format must not be empty")
-        if self.schema_version < 1:
+        if self.version < 1:
             raise errors.InputError(
                 "checkpoint schema version must be positive"
             )
@@ -56,13 +59,13 @@ class Checkpoint:
         """Returns a stable JSON-compatible description."""
         return {
             "format": self.format,
-            "schema_version": self.schema_version,
+            "schema_version": self.version,
             "trusted": self.trusted,
             "atomic": self.replace,
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Contract:
     """Input and output behavior promised by a model family.
 
@@ -118,7 +121,7 @@ class Contract:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Explainability:
     """Local explanation behavior promised by a model family.
 
@@ -163,7 +166,7 @@ class Explainability:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Contribution:
     """Feature-level attribution returned by a fitted tabular model.
 
@@ -219,7 +222,7 @@ class Contribution:
         }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Boundary:
     """Reusable capability boundary for one deep-learning model family.
 
@@ -282,6 +285,21 @@ class Boundary:
             self, "limitations", tuple(sorted(set(self.limitations)))
         )
 
+    @classmethod
+    def resolve(cls, architecture: str) -> "Boundary":
+        """Resolves the explicit contract for a worker-backed architecture.
+
+        Args:
+            architecture: Architecture name, for example `ft_transformer`.
+
+        Returns:
+            The transformer contract for `ft_transformer`, otherwise the
+            generic tabular PyTorch contract.
+        """
+        if architecture == "ft_transformer":
+            return TABULAR_TRANSFORMER_CONTRACT
+        return TABULAR_TORCH_CONTRACT
+
     def accommodates(self, modality: capabilities.Modality | str) -> bool:
         """Returns whether this family accepts the declared modality.
 
@@ -295,13 +313,13 @@ class Boundary:
         return value in self.modalities
 
     def validate(
-        self, features: Any, expected_width: int | None = None
+        self, features: Any, width: int | None = None
     ) -> numpy.ndarray:
         """Converts and validates the numeric tabular inference boundary.
 
         Args:
             features: Dense or sparse array-like of model inputs.
-            expected_width: Required number of columns; None skips the check.
+            width: Required number of columns; None skips the check.
 
         Returns:
             The features as a float32 array with the declared input rank.
@@ -328,9 +346,9 @@ class Boundary:
                 f"{self.family} requires a {self.inference.rank}-D "
                 f"numeric matrix, received {matrix.ndim}-D input"
             )
-        if expected_width is not None and matrix.shape[1] != expected_width:
+        if width is not None and matrix.shape[1] != width:
             raise errors.InputError(
-                f"{self.family} expected {expected_width} features, "
+                f"{self.family} expected {width} features, "
                 f"received {matrix.shape[1]}"
             )
         if not numpy.isfinite(matrix).all():
@@ -360,7 +378,7 @@ TABULAR_TRANSFORMER_CONTRACT = Boundary(
     extras=("deeplearning",),
     checkpoint=Checkpoint(
         format="scmle.tabular-transformer.v1",
-        schema_version=1,
+        version=1,
         trusted=True,
         replace=True,
     ),
@@ -373,10 +391,10 @@ TABULAR_TRANSFORMER_CONTRACT = Boundary(
         deterministic=True,
     ),
     explanation=Explainability(
-        "gradient_x_input",
-        "local",
-        "one signed attribution per numeric input feature",
-        (
+        method="gradient_x_input",
+        scope="local",
+        output="one signed attribution per numeric input feature",
+        limitations=(
             "attributions are local sensitivity scores, not causal effects",
             "feature names and preprocessing semantics are caller-owned",
         ),
@@ -397,7 +415,7 @@ TABULAR_JEPA_CONTRACT = Boundary(
     extras=("deeplearning",),
     checkpoint=Checkpoint(
         format="scmle.tabular-jepa.v2",
-        schema_version=1,
+        version=1,
         trusted=True,
         replace=True,
     ),
@@ -410,10 +428,10 @@ TABULAR_JEPA_CONTRACT = Boundary(
         deterministic=True,
     ),
     explanation=Explainability(
-        "embedding_gradient_x_input",
-        "local",
-        "one signed sensitivity attribution per numeric input feature",
-        (
+        method="embedding_gradient_x_input",
+        scope="local",
+        output="one signed sensitivity attribution per numeric input feature",
+        limitations=(
             "attributions describe embedding sensitivity, not label effects",
             "feature names and preprocessing semantics are caller-owned",
         ),
@@ -434,7 +452,7 @@ TABULAR_TORCH_CONTRACT = Boundary(
     extras=("deeplearning",),
     checkpoint=Checkpoint(
         format="scmle.tabular-torch.v1",
-        schema_version=1,
+        version=1,
         trusted=True,
         replace=True,
     ),
@@ -447,31 +465,16 @@ TABULAR_TORCH_CONTRACT = Boundary(
         deterministic=True,
     ),
     explanation=Explainability(
-        "gradient_x_input",
-        "local",
-        "one signed attribution per numeric input feature",
-        (
+        method="gradient_x_input",
+        scope="local",
+        output="one signed attribution per numeric input feature",
+        limitations=(
             "attributions are local sensitivity scores, not causal effects",
             "feature names and preprocessing semantics are caller-owned",
         ),
     ),
     limitations=("numeric tabular input only", "library inference only"),
 )
-
-
-def resolve(architecture: str) -> Boundary:
-    """Resolves the explicit contract for a worker-backed architecture.
-
-    Args:
-        architecture: Architecture name, for example `ft_transformer`.
-
-    Returns:
-        The transformer contract for `ft_transformer`, otherwise the generic
-        tabular PyTorch contract.
-    """
-    if architecture == "ft_transformer":
-        return TABULAR_TRANSFORMER_CONTRACT
-    return TABULAR_TORCH_CONTRACT
 
 
 __all__ = [
@@ -483,5 +486,4 @@ __all__ = [
     "Contract",
     "Contribution",
     "Explainability",
-    "resolve",
 ]

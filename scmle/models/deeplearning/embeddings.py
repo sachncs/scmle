@@ -8,9 +8,13 @@ ones that cost a forward pass.
 
 import collections
 import importlib
+import logging
 from typing import Any
+from typing import ClassVar
 
 import numpy
+
+logger = logging.getLogger(__name__)
 
 CACHE_STRINGS = 200_000
 BATCH = 64
@@ -23,7 +27,10 @@ class Embedder:
         name: Model identifier.
         model: The loaded model.
         cache: Embedding per string, least recently used first.
+        models: The embedders this worker has loaded, by model identifier.
     """
+
+    models: ClassVar[dict[str, "Embedder"]] = {}
 
     def __init__(self, name: str) -> None:
         """Loads the model on the CPU.
@@ -40,6 +47,44 @@ class Embedder:
         self.cache: collections.OrderedDict[str, numpy.ndarray] = (
             collections.OrderedDict()
         )
+
+    @classmethod
+    def shared(cls, name: str) -> "Embedder":
+        """The embedder of the model called `name`, loaded on first use.
+
+        Args:
+            name: Model identifier.
+
+        Returns:
+            The one embedder this worker keeps for `name`.
+        """
+        if name not in cls.models:
+            logger.info("loading sentence-embedding model %s", name)
+            cls.models[name] = cls(name)
+        return cls.models[name]
+
+    @staticmethod
+    def available() -> bool:
+        """Whether the embedding library can be imported here.
+
+        Returns:
+            True if `sentence_transformers` can be imported, else False.
+        """
+        try:
+            importlib.import_module("sentence_transformers")
+        except ImportError:
+            # handled: optional sentence_transformers absent reported as False
+            return False
+        return True
+
+    @classmethod
+    def describe(cls) -> dict[str, Any]:
+        """Which models are loaded and how many strings each has cached.
+
+        Returns:
+            Mapping from model identifier to its number of cached strings.
+        """
+        return {name: len(model.cache) for name, model in cls.models.items()}
 
     def embed(self, texts: list[str]) -> tuple[numpy.ndarray, int]:
         """Embeds texts, encoding only those not seen before.
@@ -63,45 +108,3 @@ class Embedder:
         while len(self.cache) > CACHE_STRINGS:
             self.cache.popitem(last=False)
         return numpy.vstack([self.cache[t] for t in texts]), len(missing)
-
-
-MODELS: dict[str, Embedder] = {}
-
-
-def embed(name: str, texts: list[str]) -> tuple[numpy.ndarray, int]:
-    """Embeds `texts` with the (cached) model called `name`.
-
-    Args:
-        name: Model identifier; the model is loaded on first use.
-        texts: Strings to embed.
-
-    Returns:
-        A float32 matrix with one row per text, and how many texts had to be
-        encoded rather than read from the cache.
-    """
-    if name not in MODELS:
-        MODELS[name] = Embedder(name)
-    return MODELS[name].embed(texts)
-
-
-def available() -> bool:
-    """Whether the embedding library can be imported here.
-
-    Returns:
-        True if `sentence_transformers` can be imported, else False.
-    """
-    try:
-        importlib.import_module("sentence_transformers")
-    except ImportError:
-        # handled: optional sentence_transformers absent reported as False
-        return False
-    return True
-
-
-def describe() -> dict[str, Any]:
-    """Which models are loaded and how many strings each has cached.
-
-    Returns:
-        Mapping from model identifier to its number of cached strings.
-    """
-    return {name: len(model.cache) for name, model in MODELS.items()}
