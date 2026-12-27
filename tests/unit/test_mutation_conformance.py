@@ -30,19 +30,19 @@ class Recorder:
 
 @pytest.mark.parametrize("task", list(tasks.Task))
 def test_toy_has_two_varying_features(task) -> None:
-    features, target = conformance.toy(task)
+    features, target = conformance.Toy.draw(task)
     assert list(features.columns) == ["a", "b"]
     assert features["b"].nunique() == conformance.ROWS
     assert len(target) == conformance.ROWS
 
 
 def test_toy_regression_follows_its_feature() -> None:
-    features, target = conformance.toy(tasks.Task.REGRESSION)
+    features, target = conformance.Toy.draw(tasks.Task.REGRESSION)
     assert numpy.corrcoef(features["a"], target)[0, 1] > 0.99
 
 
 def test_toy_ranking_is_noisy_in_its_feature() -> None:
-    features, target = conformance.toy(tasks.Task.RANKING)
+    features, target = conformance.Toy.draw(tasks.Task.RANKING)
     ordered = target[features["a"].argsort()].to_numpy()
     assert (numpy.diff(ordered) < 0).any()
     assert set(target) == {0.0, 1.0, 2.0}
@@ -60,8 +60,8 @@ def test_smoke_builds_every_check_with_seed_zero() -> None:
         params=None,
         build=recorder.build,
     )
-    features, target = conformance.toy(tasks.Task.REGRESSION)
-    conformance.smoke(adapter, tasks.Task.REGRESSION, features, target)
+    features, target = conformance.Toy.draw(tasks.Task.REGRESSION)
+    conformance.Audit(adapter).smoke(tasks.Task.REGRESSION, features, target)
     assert recorder.seeds == [0, 0, 0]
 
 
@@ -76,6 +76,8 @@ def test_searchable_builds_with_seed_zero() -> None:
         ),
         build=recorder.build,
     )
-    features, target = conformance.toy(tasks.Task.REGRESSION)
-    conformance.searchable(adapter, tasks.Task.REGRESSION, features, target)
+    features, target = conformance.Toy.draw(tasks.Task.REGRESSION)
+    conformance.Audit(adapter).searchable(
+        tasks.Task.REGRESSION, features, target
+    )
     assert recorder.seeds == [0]

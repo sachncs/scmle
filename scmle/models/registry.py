@@ -25,24 +25,7 @@ import scmle.models.survival.adapters
 import scmle.models.uplift.adapters
 from scmle.runtime import plugins
 
-LOGGER = logging.getLogger(__name__)
-
-
-ENTRY_POINT_GROUP = plugins.GROUPS[plugins.Kind.ESTIMATORS]
-USER_ADAPTERS: plugins.Shelf = plugins.REGISTRY.shelves[plugins.Kind.ESTIMATORS]
-"""The shared registry's estimator shelf itself; read it through
-`plugins.REGISTRY.entries` and change it through `plugins.REGISTRY.enrol`
-and `withdraw`, which hold `plugins.REGISTRY.lock`.
-"""
-
-
-def inventory() -> frozenset[str]:
-    """Lists the built-in model names.
-
-    Returns:
-        The names of the built-in adapters, excluding user registrations.
-    """
-    return frozenset(Catalog.stock(include_user=False).adapters)
+logger = logging.getLogger(__name__)
 
 
 class Catalog:
@@ -60,7 +43,16 @@ class Catalog:
             self.register(adapter)
 
     @classmethod
-    def stock(cls, include_user: bool = True) -> Self:
+    def inventory(cls) -> frozenset[str]:
+        """Lists the built-in model names.
+
+        Returns:
+            The names of the built-in adapters, excluding user registrations.
+        """
+        return frozenset(cls.stock(user=False).adapters)
+
+    @classmethod
+    def stock(cls, user: bool = True) -> Self:
         """Creates a registry with the built-in adapters.
 
         These are scikit-learn, boosting and PyTorch families.
@@ -69,7 +61,7 @@ class Catalog:
         planning time when their library is not installed.
 
         Args:
-            include_user: Also add adapters from `custom.register`
+            user: Also add adapters from `custom.Registration.register`
                 (a snapshot taken once, so later changes do not leak in).
 
         Returns:
@@ -94,7 +86,7 @@ class Catalog:
         )
         registry.register(ensembles.Stacking(registry))
         registry.register(ensembles.Blending(registry))
-        if include_user:
+        if user:
             shelf = plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS)
             for adapter in shelf.values():
                 registry.register(adapter, overwrite=True)
@@ -131,7 +123,7 @@ class Catalog:
         a discovered adapter is also offered to later catalogs. Every plugin
         adapter must pass the shared conformance suite before it is
         registered, and may not take a built-in model's name (as
-        `custom.register` refuses too). Reasons for failures are
+        `custom.Registration.register` refuses too). Reasons for failures are
         kept in `failures`.
 
         Returns:
@@ -140,13 +132,14 @@ class Catalog:
             plugin never breaks the framework.
         """
         found = plugins.REGISTRY.discover(
-            plugins.Kind.ESTIMATORS, conformance.comply
+            plugins.Kind.ESTIMATORS,
+            lambda adapter: conformance.Audit(adapter).comply(),
         )
         self.failures = dict(found.failures)
-        builtin = inventory()
+        builtin = self.inventory()
         for adapter in found.items:
             if adapter.name in builtin:
-                LOGGER.warning(
+                logger.warning(
                     "model plugin %s shadows a built-in model", adapter.name
                 )
                 self.failures[adapter.name] = (
@@ -180,15 +173,15 @@ class Catalog:
     def candidates(
         self,
         task: tasks.Task,
-        row_count: int | None = None,
-        experimental_models: tuple[str, ...] = (),
+        rows: int | None = None,
+        experimental: tuple[str, ...] = (),
     ) -> tuple[list[models.Model], dict[str, str]]:
         """Splits adapters into compatible ones and rejection reasons.
 
         Args:
             task: Resolved task type.
-            row_count: Dataset size, if known.
-            experimental_models: Explicit model names allowed to bypass the
+            rows: Dataset size, if known.
+            experimental: Explicit model names allowed to bypass the
                 automatic-candidate boundary.
 
         Returns:
@@ -199,7 +192,7 @@ class Catalog:
             ConfigError: If an explicitly requested experimental model is not
                 registered in this registry.
         """
-        unknown = sorted(set(experimental_models) - set(self.adapters))
+        unknown = sorted(set(experimental) - set(self.adapters))
         if unknown:
             raise errors.ConfigError(
                 "unknown experimental model(s): "
@@ -214,20 +207,17 @@ class Catalog:
         for adapter in ordered:
             if not adapter.capabilities.standalone:
                 continue
-            if (
-                not adapter.candidate
-                and adapter.name not in experimental_models
-            ):
+            if not adapter.candidate and adapter.name not in experimental:
                 rejected[adapter.name] = (
                     "model is experimental-only; add it to "
                     "models.experimental_models for explicit opt-in"
                 )
                 continue
-            reason = adapter.objection(task, row_count)
+            reason = adapter.objection(task, rows)
             if reason is None:
                 compatible.append(adapter)
             else:
-                if adapter.name in experimental_models:
+                if adapter.name in experimental:
                     raise errors.ConfigError(
                         f"explicit experimental model '{adapter.name}' "
                         f"cannot be used: {reason}"

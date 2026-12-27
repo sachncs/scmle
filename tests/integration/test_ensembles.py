@@ -51,7 +51,7 @@ def test_stack_is_cross_fitted_inside_each_training_fold(binary_frame):
         ]
     }
     stack = adapter.build(tasks.Task.BINARY, 0, params)
-    assert stack.cv == ensembles.STACK_FOLDS
+    assert stack.cv == ensembles.FOLDS
     assert [pair[0].split("_", 1)[1] for pair in stack.estimators] == [
         "logistic_regression",
         "random_forest",

@@ -130,9 +130,9 @@ def test_an_entry_point_adapter_is_registered_only_if_it_complies(
 
     Also enforces website/src/pages/docs/architecture.astro:95.
     """
-    good = custom.rebuild(
-        custom.Registration("plugin_nb", naive_bayes.GaussianNB, None, cost=1)
-    )
+    good = custom.Registration(
+        name="plugin_nb", classifier=naive_bayes.GaussianNB, cost=1
+    ).adapter()
     found = [entry("good", good), entry("bad", Taskless())]
     monkeypatch.setattr(plugins.metadata, "entry_points", lambda group: found)
     # The enrolment ends with the test: later runs in this process must not

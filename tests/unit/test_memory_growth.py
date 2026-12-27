@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory() as directory:
         strategies=tasks.Strategies(leaders=0, names=[]),
         ensemble=tasks.Stacking(size=0),
         models=tasks.Candidates(
-            models=sorted(registry.inventory() - kept)
+            models=sorted(registry.Catalog.inventory() - kept)
         ),
         enforcement="cooperative",
         budget=int(sys.argv[2]),

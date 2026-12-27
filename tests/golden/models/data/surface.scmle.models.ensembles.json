@@ -95,7 +95,11 @@
   },
   "signature": "(members: int = 2, rounds: int = 25) -> None"
  },
- "MIN_MEMBERS": {
+ "FOLDS": {
+  "kind": "constant",
+  "value": 3
+ },
+ "QUORUM": {
   "kind": "constant",
   "value": 2
  },
@@ -129,10 +133,6 @@
    }
   },
   "signature": "(members: int = 2, rounds: int = 25) -> None"
- },
- "STACK_FOLDS": {
-  "kind": "constant",
-  "value": 3
  },
  "Stacking": {
   "bases": [

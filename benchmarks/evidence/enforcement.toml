@@ -84,10 +84,10 @@ test = "tests/docs/test_doc_architecture.py::test_the_registry_lock_is_free_whil
 falsifies = "the registry lock is held while the conformance suite fits the user estimator"
 [[probe.edit]]
 path = "scmle/models/custom.py"
-old = '''    conformance.comply(adapter)
+old = '''        conformance.Audit(adapter).comply()
 '''
-new = '''    with plugins.REGISTRY.lock:
-        conformance.comply(adapter)
+new = '''        with plugins.REGISTRY.lock:
+            conformance.Audit(adapter).comply()
 '''
 
 [[probe]]

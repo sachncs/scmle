@@ -146,14 +146,16 @@ def score(truth, predicted):
 
 def test_readers_keep_their_snapshot_while_registrations_change():
     """Enforces docs/ARCHITECTURE.md:241."""
-    custom.register("doc_snapshot", classifier=naive_bayes.GaussianNB)
+    custom.Registration(
+        name="doc_snapshot", classifier=naive_bayes.GaussianNB
+    ).register()
     try:
         before = registry.Catalog.stock()
-        custom.unregister("doc_snapshot")
+        plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, "doc_snapshot")
         assert "doc_snapshot" in before.adapters
         assert "doc_snapshot" not in registry.Catalog.stock().adapters
     finally:
-        custom.unregister("doc_snapshot")
+        plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, "doc_snapshot")
     catalog = metrics.Repertoire()
     table = catalog.metrics
     names = catalog.reported
@@ -204,9 +206,9 @@ def test_the_registry_lock_is_free_while_a_user_estimator_fits():
     """Enforces docs/ARCHITECTURE.md:271 (the registry half)."""
     SEEN.clear()
     try:
-        custom.register("doc_probing", classifier=Probing)
+        custom.Registration(name="doc_probing", classifier=Probing).register()
     finally:
-        custom.unregister("doc_probing")
+        plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, "doc_probing")
     assert SEEN and all(SEEN)
 
 

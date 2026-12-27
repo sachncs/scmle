@@ -63,12 +63,12 @@ from sklearn import naive_bayes
 
 from scmle.models import custom
 
-adapter = custom.rebuild(
-    custom.Registration("tiny_bayes", naive_bayes.GaussianNB, None)
-)
-shadow = custom.rebuild(
-    custom.Registration("random_forest", naive_bayes.GaussianNB, None)
-)
+adapter = custom.Registration(
+    name="tiny_bayes", classifier=naive_bayes.GaussianNB
+).adapter()
+shadow = custom.Registration(
+    name="random_forest", classifier=naive_bayes.GaussianNB
+).adapter()
 '''
 
 ENTRY_POINTS = """

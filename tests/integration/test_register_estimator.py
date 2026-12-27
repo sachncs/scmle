@@ -13,6 +13,7 @@ import support
 from scmle.contracts import errors
 from scmle.contracts import search
 import scmle.models.custom
+from scmle.runtime import plugins
 
 
 class WrongLength(base.ClassifierMixin, base.BaseEstimator):
@@ -30,7 +31,7 @@ class WrongLength(base.ClassifierMixin, base.BaseEstimator):
 def clean_registry():
     yield
     for name in ("gaussian_nb", "bayes_ridge", "broken"):
-        scmle.models.custom.unregister(name)
+        plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, name)
 
 
 def frame(rows=500, seed=0):
@@ -43,9 +44,9 @@ def frame(rows=500, seed=0):
 
 
 def test_a_registered_classifier_competes_in_a_run(tmp_path):
-    scmle.models.custom.register(
-        "gaussian_nb", classifier=naive_bayes.GaussianNB
-    )
+    scmle.models.custom.Registration(
+        name="gaussian_nb", classifier=naive_bayes.GaussianNB
+    ).register()
 
     result = support.make_project(
         frame(), "y", budget=300, directory=tmp_path
@@ -59,9 +60,9 @@ def test_a_registered_regressor_gets_a_search_space(tmp_path):
     space = search.Space(
         parameters=(search.Real(name="alpha_1", low=1e-8, high=1e-3, log=True),)
     )
-    adapter = scmle.models.custom.register(
-        "bayes_ridge", regressor=linear_model.BayesianRidge, space=space
-    )
+    adapter = scmle.models.custom.Registration(
+        name="bayes_ridge", regressor=linear_model.BayesianRidge, space=space
+    ).register()
 
     rng = numpy.random.default_rng(1)
     data = pandas.DataFrame(
@@ -83,39 +84,39 @@ def test_a_registered_regressor_gets_a_search_space(tmp_path):
 def test_an_estimator_that_breaks_the_contract_is_refused_with_the_check():
     # Enforces docs/ARCHITECTURE.md:221.
     with pytest.raises(errors.ConfigError, match="wrong length"):
-        scmle.models.custom.register("broken", classifier=WrongLength)
+        scmle.models.custom.Registration(
+            name="broken", classifier=WrongLength
+        ).register()
 
-    from scmle.models import registry
-
-    assert "broken" not in registry.USER_ADAPTERS
+    assert "broken" not in plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS)
 
 
 def test_builtin_names_and_duplicates_are_refused():
     with pytest.raises(errors.ConfigError, match="built-in"):
-        scmle.models.custom.register(
-            "random_forest", classifier=naive_bayes.GaussianNB
-        )
-    scmle.models.custom.register(
-        "gaussian_nb", classifier=naive_bayes.GaussianNB
-    )
+        scmle.models.custom.Registration(
+            name="random_forest", classifier=naive_bayes.GaussianNB
+        ).register()
+    scmle.models.custom.Registration(
+        name="gaussian_nb", classifier=naive_bayes.GaussianNB
+    ).register()
     with pytest.raises(errors.ConfigError, match="already registered"):
-        scmle.models.custom.register(
-            "gaussian_nb", classifier=naive_bayes.GaussianNB
-        )
-    scmle.models.custom.register(
-        "gaussian_nb", classifier=naive_bayes.GaussianNB, replace=True
-    )
+        scmle.models.custom.Registration(
+            name="gaussian_nb", classifier=naive_bayes.GaussianNB
+        ).register()
+    scmle.models.custom.Registration(
+        name="gaussian_nb", classifier=naive_bayes.GaussianNB
+    ).register(replace=True)
 
 
 def test_a_class_is_required():
     with pytest.raises(errors.ConfigError, match="classifier class"):
-        scmle.models.custom.register("gaussian_nb")
+        scmle.models.custom.Registration(name="gaussian_nb").register()
 
 
 def test_the_adapter_survives_pickling_for_trial_processes():
-    adapter = scmle.models.custom.register(
-        "gaussian_nb", classifier=naive_bayes.GaussianNB
-    )
+    adapter = scmle.models.custom.Registration(
+        name="gaussian_nb", classifier=naive_bayes.GaussianNB
+    ).register()
 
     restored = pickle.loads(pickle.dumps(adapter))
 
@@ -124,9 +125,9 @@ def test_the_adapter_survives_pickling_for_trial_processes():
 
 
 def test_a_registered_model_runs_under_hard_enforcement(tmp_path):
-    scmle.models.custom.register(
-        "gaussian_nb", classifier=naive_bayes.GaussianNB
-    )
+    scmle.models.custom.Registration(
+        name="gaussian_nb", classifier=naive_bayes.GaussianNB
+    ).register()
 
     result = support.make_project(
         frame(),

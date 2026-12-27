@@ -130,9 +130,9 @@ def produce(task, folder):
         table(task), "y", directory=folder, models=models, **options
     )
     # The goldens record the built-in catalog. Estimators registered in this
-    # process (`custom.register`, or a plugin enrolled by an earlier test's
+    # process (`custom.Registration.register`, or a plugin enrolled by an earlier test's
     # `load_plugins`) join every later stock catalog and would add trials.
-    project.orchestrator.registry = registry.Catalog.stock(include_user=False)
+    project.orchestrator.registry = registry.Catalog.stock(user=False)
     result = project.run()
     return capture(pathlib.Path(result.directory))
 
@@ -170,9 +170,9 @@ def test_an_estimator_enrolled_in_the_process_leaves_the_golden_alone(
     # `load_plugins`; in the same process it added a trial to the binary and
     # multiclass runs (trial_010.json) until the run pinned its catalog.
     shared = plugins.Registry()
-    adapter = custom.rebuild(
-        custom.Registration("plugin_nb", naive_bayes.GaussianNB, None, cost=1)
-    )
+    adapter = custom.Registration(
+        name="plugin_nb", classifier=naive_bayes.GaussianNB, cost=1
+    ).adapter()
     shared.enrol(plugins.Kind.ESTIMATORS, adapter.name, adapter)
     monkeypatch.setattr(plugins, "REGISTRY", shared)
     assert "plugin_nb" in registry.Catalog.stock().adapters

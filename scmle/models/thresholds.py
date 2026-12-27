@@ -9,6 +9,7 @@ import abc
 from collections.abc import Callable
 from collections.abc import Sequence
 import dataclasses
+import logging
 from typing import Any
 from typing import cast
 from typing import ClassVar
@@ -18,17 +19,93 @@ import numpy
 import pandas
 from sklearn import base
 
+logger = logging.getLogger(__name__)
+
 GRID = tuple(round(0.01 * step, 2) for step in range(1, 100))
 
 
 class Objective(abc.ABC):
     """A score to maximize when choosing the decision threshold.
 
+    Each subclass is registered under its `name` when it is defined.
+
     Attributes:
-        name: Name used in `Threshold.threshold_objective`.
+        name: Name used in `Threshold.objective`.
+        kinds: Objective class registered under each name.
     """
 
     name: ClassVar[str]
+    kinds: ClassVar[dict[str, type["Objective"]]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers the subclass under its name.
+
+        Args:
+            **kwargs: Passed on to the parent hook.
+        """
+        super().__init_subclass__(**kwargs)
+        Objective.kinds[cls.name] = cls
+
+    @classmethod
+    def named(
+        cls, name: str, *, alarm: float = 1.0, miss: float = 1.0
+    ) -> "Objective":
+        """Creates the objective registered under `name`.
+
+        Args:
+            name: Registered objective name.
+            alarm: Cost of flagging a negative, for objectives that price
+                errors.
+            miss: Cost of missing a positive, for objectives that price
+                errors.
+
+        Returns:
+            The objective; only a cost objective uses `alarm` and `miss`.
+
+        Raises:
+            KeyError: If no objective is registered under `name`.
+        """
+        return cls.kinds[name].priced(alarm=alarm, miss=miss)
+
+    @classmethod
+    def priced(cls, *, alarm: float, miss: float) -> Self:  # noqa: ARG003 -- override point: only priced objectives read the costs
+        """Creates this objective, given the error costs.
+
+        Args:
+            alarm: Cost of flagging a negative; unused here.
+            miss: Cost of missing a positive; unused here.
+
+        Returns:
+            A new objective of this class.
+        """
+        return cls()
+
+    def argmax(
+        self,
+        probabilities: numpy.ndarray,
+        actual: numpy.ndarray,
+        grid: Sequence[float] = GRID,
+    ) -> tuple[float, float]:
+        """Finds the threshold that maximizes this objective.
+
+        Ties go to the threshold closest to 0.5 for stability.
+
+        Args:
+            probabilities: Positive-class probabilities (out-of-fold).
+            actual: True where the label is the positive class.
+            grid: Candidate thresholds.
+
+        Returns:
+            The best threshold and its objective score.
+        """
+        scored = [
+            (self.score(actual, probabilities >= threshold), threshold)
+            for threshold in grid
+        ]
+        best = max(
+            scored, key=lambda pair: (round(pair[0], 12), -abs(pair[1] - 0.5))
+        )
+        return best[1], best[0]
 
     @abc.abstractmethod
     def score(self, actual: numpy.ndarray, flagged: numpy.ndarray) -> float:
@@ -59,9 +136,9 @@ class F1(Objective):
             2 * true positives / (actual positives + flagged positives), or
             0.0 if both counts are zero.
         """
-        true_positive = float((actual & flagged).sum())
+        hits = float((actual & flagged).sum())
         denominator = float(actual.sum() + flagged.sum())
-        return 2 * true_positive / denominator if denominator else 0.0
+        return 2 * hits / denominator if denominator else 0.0
 
 
 class Accuracy(Objective):
@@ -105,7 +182,7 @@ class Balance(Objective):
         return float((recall + specificity) / 2)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Costs(Objective):
     """Negative expected cost of errors (explicit operational costs).
 
@@ -118,6 +195,19 @@ class Costs(Objective):
     miss: float = 1.0
     name: ClassVar[str] = "cost"
 
+    @classmethod
+    def priced(cls, *, alarm: float, miss: float) -> Self:
+        """Creates the cost objective with the given error costs.
+
+        Args:
+            alarm: Cost of flagging a negative.
+            miss: Cost of missing a positive.
+
+        Returns:
+            A cost objective pricing errors at `alarm` and `miss`.
+        """
+        return cls(alarm=alarm, miss=miss)
+
     def score(self, actual: numpy.ndarray, flagged: numpy.ndarray) -> float:
         """Scores decisions by their negative mean cost.
 
@@ -129,51 +219,47 @@ class Costs(Objective):
             Minus the total error cost divided by the number of rows (at
             least 1); closer to zero is better.
         """
-        false_positives = float((~actual & flagged).sum())
-        false_negatives = float((actual & ~flagged).sum())
-        total = self.alarm * false_positives
-        total += self.miss * false_negatives
+        alarms = float((~actual & flagged).sum())
+        misses = float((actual & ~flagged).sum())
+        total = self.alarm * alarms
+        total += self.miss * misses
         return -total / max(len(actual), 1)
 
 
-OBJECTIVES: dict[str, Callable[..., Objective]] = {
-    "f1": F1,
-    "accuracy": Accuracy,
-    "balanced_accuracy": Balance,
-    "cost": Costs,
-}
+class Wrapper(base.ClassifierMixin, base.BaseEstimator, abc.ABC):  # type: ignore[misc]  # scikit-learn ships no type information
+    """A binary classifier wrapped with a decision threshold rule."""
+
+    @abc.abstractmethod
+    def rewrap(self, fitted: Any) -> "Wrapper":
+        """Puts a refit classifier inside this wrapper and those it wraps.
+
+        Args:
+            fitted: The refit model to put at the core.
+
+        Returns:
+            `fitted` inside the same wrappers, with the same thresholds and
+            group assigner.
+        """
+
+    @staticmethod
+    def transplant(wrapped: Any, fitted: Any) -> Any:
+        """Puts a refit classifier inside the threshold wrappers of another.
+
+        Args:
+            wrapped: A fitted model, possibly inside `Classifier` and
+                `Segmenter` wrappers.
+            fitted: The refit model to put at the core.
+
+        Returns:
+            `fitted` inside the same wrappers as `wrapped`; `fitted` itself
+            when `wrapped` has no wrapper.
+        """
+        if isinstance(wrapped, Wrapper):
+            return wrapped.rewrap(fitted)
+        return fitted
 
 
-def argmax(
-    probabilities: numpy.ndarray,
-    actual: numpy.ndarray,
-    objective: Objective,
-    grid: Sequence[float] = GRID,
-) -> tuple[float, float]:
-    """Finds the threshold that maximizes the objective.
-
-    Ties go to the threshold closest to 0.5 for stability.
-
-    Args:
-        probabilities: Positive-class probabilities (out-of-fold).
-        actual: True where the label is the positive class.
-        objective: What to maximize.
-        grid: Candidate thresholds.
-
-    Returns:
-        The best threshold and its objective score.
-    """
-    scored = [
-        (objective.score(actual, probabilities >= threshold), threshold)
-        for threshold in grid
-    ]
-    best = max(
-        scored, key=lambda pair: (round(pair[0], 12), -abs(pair[1] - 0.5))
-    )
-    return best[1], best[0]
-
-
-class Classifier(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
+class Classifier(Wrapper):
     """Applies a fixed decision threshold to a probabilistic classifier.
 
     Attributes:
@@ -211,6 +297,19 @@ class Classifier(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc
         wrapper.estimator_ = fitted
         wrapper.classes_ = fitted.classes_
         return wrapper
+
+    def rewrap(self, fitted: Any) -> Self:
+        """Puts a refit classifier inside this threshold.
+
+        Args:
+            fitted: The refit model to put at the core.
+
+        Returns:
+            A wrapper around `fitted` (inside any wrappers this one holds)
+            with the same threshold.
+        """
+        core = Wrapper.transplant(self.estimator_, fitted)
+        return type(self).around(core, self.threshold)
 
     def fit(self, features: Any, target: Any) -> Self:
         """Fits a clone of the wrapped classifier.
@@ -258,45 +357,53 @@ class Classifier(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc
         return labels
 
 
-def heldout(
-    build: Callable[[], Any],
-    features: pandas.DataFrame,
-    target: pandas.Series,
-    folds: Sequence[tuple[Sequence[int], Sequence[int]]],
-) -> tuple[numpy.ndarray, numpy.ndarray]:
-    """Predicts every validation row with a model that never saw it.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Folds:
+    """Validation folds whose rows are predicted by models that never saw them.
 
     Works for any fold scheme (including expanding-window temporal folds
     that do not cover every row).
 
-    Args:
-        build: Factory of an unfitted candidate.
-        features: Development features.
-        target: Development labels.
-        folds: `(train positions, validation positions)` pairs.
-
-    Returns:
-        Positive-class probabilities and the matching row positions.
+    Attributes:
+        pairs: `(train positions, validation positions)` pairs.
     """
-    probabilities, positions = [], []
-    for train, validation in folds:
-        model = build().fit(
-            features.iloc[numpy.asarray(train)],
-            target.iloc[numpy.asarray(train)],
-        )
-        probabilities.append(
-            model.predict_proba(features.iloc[numpy.asarray(validation)])[:, 1]
-        )
-        positions.append(numpy.asarray(validation))
-    return numpy.concatenate(probabilities), numpy.concatenate(positions)
+
+    pairs: Sequence[tuple[Sequence[int], Sequence[int]]]
+
+    def heldout(
+        self,
+        build: Callable[[], Any],
+        features: pandas.DataFrame,
+        target: pandas.Series,
+    ) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """Predicts every validation row with a model that never saw it.
+
+        Args:
+            build: Factory of an unfitted candidate.
+            features: Development features.
+            target: Development labels.
+
+        Returns:
+            Positive-class probabilities and the matching row positions.
+        """
+        probabilities, positions = [], []
+        for train, validation in self.pairs:
+            model = build().fit(
+                features.iloc[numpy.asarray(train)],
+                target.iloc[numpy.asarray(train)],
+            )
+            rows = features.iloc[numpy.asarray(validation)]
+            probabilities.append(model.predict_proba(rows)[:, 1])
+            positions.append(numpy.asarray(validation))
+        return numpy.concatenate(probabilities), numpy.concatenate(positions)
 
 
-MIN_GROUP_ROWS = 30
-NUMERIC_LEVELS = 12
-NUMERIC_BANDS = 4
+QUORUM = 30
+LEVELS = 12
+BANDS = 4
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Grouper:
     """Maps a sensitive column to group names, fixed at training time.
 
@@ -323,14 +430,14 @@ class Grouper:
             categories as they are.
         """
         numeric = pandas.api.types.is_numeric_dtype(values) and (
-            values.nunique() > NUMERIC_LEVELS
+            values.nunique() > LEVELS
         )
         if not numeric:
             return cls()
         cuts = numpy.quantile(
-            values.dropna(), numpy.linspace(0, 1, NUMERIC_BANDS + 1)[1:-1]
+            values.dropna(), numpy.linspace(0, 1, BANDS + 1)[1:-1]
         )
-        return cls(tuple(float(c) for c in numpy.unique(cuts)))
+        return cls(edges=tuple(float(c) for c in numpy.unique(cuts)))
 
     def assign(self, values: pandas.Series) -> pandas.Series:
         """Names the group of each row.
@@ -352,7 +459,7 @@ class Grouper:
         return values.astype(object).where(values.notna()).astype(str)
 
 
-class Segmenter(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
+class Segmenter(Wrapper):
     """Decides with a separate probability threshold for each group.
 
     The wrapped classifier is untouched; only the cut between the two classes
@@ -454,29 +561,20 @@ class Segmenter(base.ClassifierMixin, base.BaseEstimator):  # type: ignore[misc]
         )
         return labels
 
+    def rewrap(self, fitted: Any) -> Self:
+        """Puts a refit classifier inside these group thresholds.
 
-def rewrap(wrapped: Any, fitted: Any) -> Any:
-    """Puts a refit classifier inside the threshold wrappers of another.
+        Args:
+            fitted: The refit model to put at the core.
 
-    Args:
-        wrapped: A fitted model, possibly inside `Classifier` and
-            `Segmenter` wrappers.
-        fitted: The refit model to put at the core.
-
-    Returns:
-        `fitted` inside the same wrappers, with the same thresholds and
-        group assigner; `fitted` itself when `wrapped` has no wrapper.
-    """
-    if isinstance(wrapped, Segmenter):
-        return Segmenter(
-            rewrap(wrapped.estimator, fitted),
-            wrapped.column,
-            wrapped.assigner,
-            wrapped.thresholds,
-            wrapped.fallback,
+        Returns:
+            A wrapper around `fitted` (inside any wrappers this one holds)
+            with the same column, group assigner and thresholds.
+        """
+        return type(self)(
+            Wrapper.transplant(self.estimator, fitted),
+            self.column,
+            self.assigner,
+            self.thresholds,
+            self.fallback,
         )
-    if isinstance(wrapped, Classifier):
-        return Classifier.around(
-            rewrap(wrapped.estimator_, fitted), wrapped.threshold
-        )
-    return fitted

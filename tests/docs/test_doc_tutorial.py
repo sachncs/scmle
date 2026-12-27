@@ -22,9 +22,9 @@ def test_a_registered_class_reaches_trials_only_if_defined_at_module_level():
     class Local(naive_bayes.GaussianNB):
         pass
 
-    shipped = custom.rebuild(custom.Registration("shipped", Shipped, None))
+    shipped = custom.Registration(name="shipped", classifier=Shipped).adapter()
     copy = pickle.loads(pickle.dumps(shipped))
     assert copy.spec.classifier is Shipped
-    stranded = custom.rebuild(custom.Registration("stranded", Local, None))
+    stranded = custom.Registration(name="stranded", classifier=Local).adapter()
     with pytest.raises((pickle.PicklingError, AttributeError)):
         pickle.dumps(stranded)

@@ -32,12 +32,11 @@ def make_dataset(rows: int = 500) -> pandas.DataFrame:
 def main() -> None:
     """Registers the estimator and finds it in the leaderboard."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    scmle.models.custom.register(
-        "gaussian_nb",
+    scmle.models.custom.Registration(
+        name="gaussian_nb",
         classifier=naive_bayes.GaussianNB,
         cost=1,  # budgets under 300 s only search cheap models
-        replace=True,
-    )
+    ).register(replace=True)
     result = scmle.api.project.Project(
         make_dataset(), "y", metric="roc_auc", budget=60
     ).run()

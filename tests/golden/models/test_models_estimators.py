@@ -4,7 +4,7 @@ For each adapter in `registry.Catalog.stock` the record holds its declared
 metadata, its objection for every task, a seeded search sample and, when its
 library is installed and it can stand alone, what a seed-0 estimator built
 for each supported task predicts on the shared toy problem
-(`conformance.toy`). The record is taken with every optional extra hidden,
+(`conformance.Toy.draw`). The record is taken with every optional extra hidden,
 so an adapter that needs one is recorded by metadata and objection only;
 `TestAdapters.test_extra` records it again with its extra installed.
 """
@@ -19,7 +19,7 @@ from scmle.models import conformance
 from scmle.models import registry
 from tests.golden import extras
 
-CATALOG = registry.Catalog.stock(include_user=False)
+CATALOG = registry.Catalog.stock(user=False)
 NAMES = sorted(CATALOG.adapters)
 SHOWN = 12
 OPTIONAL = [
@@ -68,7 +68,7 @@ class TestAdapters:
     @staticmethod
     def exercise(adapter, task):
         """What a seed-0 estimator for `task` predicts on the toy problem."""
-        features, target = conformance.toy(task)
+        features, target = conformance.Toy.draw(task)
         estimator = adapter.build(task, 0, adapter.params)
         estimator.fit(features, target)
         found = {
@@ -126,7 +126,7 @@ class TestCatalog:
         extras.Extras.hide(monkeypatch)
         found = {}
         for task in tasks.Task:
-            compatible, rejected = CATALOG.candidates(task, row_count=1000)
+            compatible, rejected = CATALOG.candidates(task, rows=1000)
             found[task.value] = {
                 "compatible": [adapter.name for adapter in compatible],
                 "rejected": rejected,
@@ -154,7 +154,7 @@ class TestCatalog:
             "estimators.catalog.basics",
             {
                 "names": NAMES,
-                "inventory": registry.inventory(),
+                "inventory": registry.Catalog.inventory(),
                 "twice": twice,
                 "got": got,
                 "missing": missing,

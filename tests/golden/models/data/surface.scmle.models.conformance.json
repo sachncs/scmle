@@ -1,22 +1,182 @@
 {
+ "Audit": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "comply": {
+    "kind": "method",
+    "signature": "(self) -> None"
+   },
+   "searchable": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, features: Any, target: Any) -> None"
+   },
+   "smoke": {
+    "kind": "method",
+    "signature": "(self, task: scmle.contracts.tasks.kinds.Task, features: pandas.DataFrame, target: pandas.Series | pandas.DataFrame) -> None"
+   }
+  },
+  "signature": "(adapter: scmle.contracts.models.Model) -> None"
+ },
+ "Binary": {
+  "bases": [
+   "scmle.models.conformance.Multiclass"
+  ],
+  "kind": "class",
+  "members": {
+   "classes": {
+    "kind": "constant",
+    "value": 2
+   },
+   "serves": {
+    "kind": "frozenset"
+   }
+  },
+  "signature": "(rng: numpy.random._generator.Generator) -> None"
+ },
+ "Multiclass": {
+  "bases": [
+   "scmle.models.conformance.Toy"
+  ],
+  "kind": "class",
+  "members": {
+   "classes": {
+    "kind": "constant",
+    "value": 3
+   },
+   "serves": {
+    "kind": "frozenset"
+   },
+   "target": {
+    "kind": "method",
+    "signature": "(self, features: pandas.DataFrame) -> pandas.Series"
+   }
+  },
+  "signature": "(rng: numpy.random._generator.Generator) -> None"
+ },
+ "Multitarget": {
+  "bases": [
+   "scmle.models.conformance.Toy"
+  ],
+  "kind": "class",
+  "members": {
+   "serves": {
+    "kind": "frozenset"
+   },
+   "target": {
+    "kind": "method",
+    "signature": "(self, features: pandas.DataFrame) -> pandas.DataFrame"
+   }
+  },
+  "signature": "(rng: numpy.random._generator.Generator) -> None"
+ },
+ "Ordinal": {
+  "bases": [
+   "scmle.models.conformance.Toy"
+  ],
+  "kind": "class",
+  "members": {
+   "serves": {
+    "kind": "frozenset"
+   },
+   "target": {
+    "kind": "method",
+    "signature": "(self, features: pandas.DataFrame) -> pandas.Series"
+   }
+  },
+  "signature": "(rng: numpy.random._generator.Generator) -> None"
+ },
  "ROWS": {
   "kind": "constant",
   "value": 120
  },
- "comply": {
-  "kind": "function",
-  "signature": "(adapter: scmle.contracts.models.Model) -> None"
+ "Ranking": {
+  "bases": [
+   "scmle.models.conformance.Toy"
+  ],
+  "kind": "class",
+  "members": {
+   "serves": {
+    "kind": "frozenset"
+   },
+   "target": {
+    "kind": "method",
+    "signature": "(self, features: pandas.DataFrame) -> pandas.Series"
+   }
+  },
+  "signature": "(rng: numpy.random._generator.Generator) -> None"
  },
- "searchable": {
-  "kind": "function",
-  "signature": "(adapter: scmle.contracts.models.Model, task: scmle.contracts.tasks.kinds.Task, features: Any, target: Any) -> None"
+ "Regression": {
+  "bases": [
+   "scmle.models.conformance.Toy"
+  ],
+  "kind": "class",
+  "members": {
+   "serves": {
+    "kind": "frozenset"
+   },
+   "target": {
+    "kind": "method",
+    "signature": "(self, features: pandas.DataFrame) -> pandas.Series"
+   }
+  },
+  "signature": "(rng: numpy.random._generator.Generator) -> None"
  },
- "smoke": {
-  "kind": "function",
-  "signature": "(adapter: scmle.contracts.models.Model, task: scmle.contracts.tasks.kinds.Task, features: pandas.DataFrame, target: pandas.Series | pandas.DataFrame) -> None"
+ "Survival": {
+  "bases": [
+   "scmle.models.conformance.Toy"
+  ],
+  "kind": "class",
+  "members": {
+   "serves": {
+    "kind": "frozenset"
+   },
+   "target": {
+    "kind": "method",
+    "signature": "(self, features: pandas.DataFrame) -> pandas.Series"
+   }
+  },
+  "signature": "(rng: numpy.random._generator.Generator) -> None"
  },
- "toy": {
-  "kind": "function",
-  "signature": "(task: scmle.contracts.tasks.kinds.Task, seed: int = 0) -> tuple[pandas.DataFrame, pandas.Series | pandas.DataFrame]"
+ "Toy": {
+  "bases": [
+   "abc.ABC"
+  ],
+  "kind": "class",
+  "members": {
+   "draw": {
+    "kind": "classmethod",
+    "signature": "(cls, task: scmle.contracts.tasks.kinds.Task, seed: int = 0) -> tuple[pandas.DataFrame, pandas.Series | pandas.DataFrame]"
+   },
+   "kinds": {
+    "kind": "dict"
+   },
+   "serves": {
+    "kind": "frozenset"
+   },
+   "target": {
+    "kind": "method",
+    "signature": "(self, features: pandas.DataFrame) -> pandas.Series | pandas.DataFrame"
+   }
+  },
+  "signature": "(rng: numpy.random._generator.Generator) -> None"
+ },
+ "Uplift": {
+  "bases": [
+   "scmle.models.conformance.Toy"
+  ],
+  "kind": "class",
+  "members": {
+   "serves": {
+    "kind": "frozenset"
+   },
+   "target": {
+    "kind": "method",
+    "signature": "(self, features: pandas.DataFrame) -> pandas.Series"
+   }
+  },
+  "signature": "(rng: numpy.random._generator.Generator) -> None"
  }
 }

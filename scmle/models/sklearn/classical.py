@@ -10,8 +10,8 @@ that really behaves differently stays a subclass that overrides a method
 configured the same way. Instances (`adapters`) are registered like any
 adapter and must be treated as immutable. Adapters written as subclasses
 that declare class attributes, including user adapters registered through
-`custom.register`, keep working: `Learner` only sets an attribute when it
-is given, so class-level declarations are left alone.
+`custom.Registration.register`, keep working: `Learner` only sets an
+attribute when it is given, so class-level declarations are left alone.
 """
 
 from collections.abc import Mapping

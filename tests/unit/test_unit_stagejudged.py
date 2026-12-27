@@ -384,13 +384,12 @@ def test_the_threshold_is_chosen_on_development_rows_only(objective):
         fitted, build, (features, target), folds, settings, None, 0
     )
     assert len(built) == len(folds)
-    probabilities, positions = thresholds.heldout(
-        linear_model.LogisticRegression, features, target, folds
+    probabilities, positions = thresholds.Folds(pairs=folds).heldout(
+        linear_model.LogisticRegression, features, target
     )
-    kind = thresholds.OBJECTIVES[objective]
-    measure = kind(1.0, 4.0) if objective == "cost" else kind()
-    cut, score = thresholds.argmax(
-        probabilities, (target.iloc[positions] == 1).to_numpy(), measure
+    measure = thresholds.Objective.named(objective, alarm=1.0, miss=4.0)
+    cut, score = measure.argmax(
+        probabilities, (target.iloc[positions] == 1).to_numpy()
     )
     assert description == {
         "objective": objective,

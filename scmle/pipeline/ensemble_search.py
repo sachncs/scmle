@@ -68,8 +68,8 @@ class Stacker:
         """Evaluates one stack and one blend and records the verdicts.
 
         Nothing is done if the configured ensemble size is below
-        `ensembles.MIN_MEMBERS` or the resource governor asks to skip. With
-        fewer than `ensembles.MIN_MEMBERS` eligible models, each combiner is
+        `ensembles.QUORUM` or the resource governor asks to skip. With
+        fewer than `ensembles.QUORUM` eligible models, each combiner is
         rejected with that reason. A combiner that does not support the
         task (an ordinal stack would be a plain regression, without the class
         probabilities an ordinal model must give) is rejected with the
@@ -79,12 +79,12 @@ class Stacker:
             evaluated: All trials produced before the ensemble step.
         """
         size = self.board.services.spec.ensemble.size
-        if size < ensembles.MIN_MEMBERS or self.board.services.governor.skip(
+        if size < ensembles.QUORUM or self.board.services.governor.skip(
             first=False
         ):
             return
         members = self.members(evaluated, size)
-        if len(members) < ensembles.MIN_MEMBERS:
+        if len(members) < ensembles.QUORUM:
             for combiner in COMBINERS:
                 self.board.journal.enter(
                     combiner,

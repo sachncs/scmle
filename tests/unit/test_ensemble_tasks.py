@@ -38,7 +38,7 @@ class Search(ensemble_search.Stacker):
         self.task = task
         self.board = types.SimpleNamespace(
             services=types.SimpleNamespace(
-                registry=registry.Catalog.stock(include_user=False),
+                registry=registry.Catalog.stock(user=False),
                 spec=types.SimpleNamespace(
                     ensemble=types.SimpleNamespace(size=3)
                 ),

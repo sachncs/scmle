@@ -11,7 +11,7 @@ from scmle.models.sklearn import bagging
 
 @pytest.mark.parametrize("adapter_class", bagging.BAGGING_ADAPTERS)
 def test_bagging_adapters_pass_the_shared_conformance_suite(adapter_class):
-    conformance.comply(adapter_class())
+    conformance.Audit(adapter_class()).comply()
 
 
 def test_the_bagger_wraps_the_base_model_and_applies_both_parameter_sets():

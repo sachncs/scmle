@@ -248,7 +248,7 @@ and the CLI and `Project` build that default loader, so a new file format
 needs an edit to `scmle/data/readers/tabular.py` before they read it; only
 code that builds its own `Loader(readers=...)` can use it without one.
 Third-party adapters can also register via the `scmle.models` entry-point
-group and must pass `scmle.models.conformance.comply`.
+group and must pass `scmle.models.conformance.Audit`.
 
 ## Conventions
 

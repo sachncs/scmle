@@ -76,7 +76,7 @@ def test_every_tunable_builtin_samples_valid_configurations():
         token = LICENSED.get(adapter.name)
         if token is not None and not os.environ.get(token):
             continue  # Its weights need a licence this machine lacks.
-        conformance.comply(adapter)
+        conformance.Audit(adapter).comply()
         assert adapter.space is None or len(adapter.space.names()) > 0
 
 
@@ -97,7 +97,7 @@ def test_conformance_rejects_ignored_search_parameter():
             return dummy.DummyClassifier(strategy="prior")
 
     with pytest.raises(errors.ConfigError, match="not applied"):
-        conformance.comply(Ignoring())
+        conformance.Audit(Ignoring()).comply()
 
 
 def test_search_spec_defaults_and_hash_sensitivity():

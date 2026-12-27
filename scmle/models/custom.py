@@ -1,12 +1,14 @@
 """Register any scikit-learn-compatible estimator as a model family.
 
-`register` builds an adapter around estimator classes, runs the
-shared conformance suite on it, and adds it to the models every later project
-considers. The classes must be importable by reference (defined at module
-level), because trial processes receive the adapter by pickle.
+`Registration.register` builds an adapter around estimator classes, runs
+the shared conformance suite on it, and adds it to the models every later
+project considers; `plugins.REGISTRY.withdraw` removes it again. The classes
+must be importable by reference (defined at module level), because trial
+processes receive the adapter by pickle.
 """
 
 import dataclasses
+import logging
 from typing import Any
 
 from sklearn import base
@@ -19,26 +21,29 @@ from scmle.models import conformance
 from scmle.models.sklearn import classical
 from scmle.runtime import plugins
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Registration:
     """Everything needed to rebuild a registered estimator's adapter.
 
     Attributes:
         name: Registry name.
-        classifier: Classifier class, if the model does classification.
+        classifier: Classifier class (unfitted, default-constructible), if
+            the model does classification.
         regressor: Regressor class, if the model does regression.
         space: Tunable hyperparameters, if any.
         family: Coarse family for reports.
         scaling: Benefits from standardized inputs.
         missing: Handles missing values natively.
         sparse: Accepts sparse matrices.
-        cost: Relative training cost from 1 to 5.
+        cost: Relative training cost from 1 (cheap) to 5.
     """
 
     name: str
-    classifier: type | None
-    regressor: type | None
+    classifier: type[base.BaseEstimator] | None = None
+    regressor: type[base.BaseEstimator] | None = None
     space: search.Space | None = None
     family: str = "custom"
     scaling: bool = False
@@ -46,119 +51,83 @@ class Registration:
     sparse: bool = False
     cost: int = 3
 
+    def adapter(self) -> models.Model:
+        """Creates the adapter for this registration (also how it unpickles).
 
-def rebuild(spec: Registration) -> models.Model:
-    """Creates the adapter for `spec` (also how it is unpickled).
-
-    Args:
-        spec: Description of the estimator to adapt.
-
-    Returns:
-        A new adapter whose capabilities follow `spec`: classification tasks
-        if a classifier class is given, regression if a regressor class is
-        given, and probabilities if the classifier has `predict_proba`.
-    """
-    supported: frozenset[tasks.Task] = frozenset()
-    if spec.classifier is not None:
-        supported |= classical.CLASSIFICATION
-    if spec.regressor is not None:
-        supported |= classical.REGRESSION_ONLY
-    probabilities = spec.classifier is not None and hasattr(
-        spec.classifier, "predict_proba"
-    )
-    members: dict[str, Any] = {
-        "name": spec.name,
-        "family": spec.family,
-        "classifier": spec.classifier,
-        "regressor": spec.regressor,
-        "space": spec.space,
-        "capabilities": models.Capabilities(
-            tasks=supported,
-            probabilities=probabilities,
-            scaling=spec.scaling,
-            missing=spec.missing,
-            sparse=spec.sparse,
-            cost=spec.cost,
-        ),
-        "spec": spec,
-        "__reduce__": lambda self: (rebuild, (self.spec,)),
-    }
-    kind = type("Custom", (classical.Learner,), members)
-    learner: models.Model = kind()
-    return learner
-
-
-def register(
-    name: str,
-    classifier: type[base.BaseEstimator] | None = None,
-    regressor: type[base.BaseEstimator] | None = None,
-    *,
-    space: search.Space | None = None,
-    family: str = "custom",
-    needs_scaling: bool = False,
-    handles_missing: bool = False,
-    sparse_input: bool = False,
-    cost: int = 3,
-    replace: bool = False,
-) -> models.Model:
-    """Makes an estimator class a candidate in every later project.
-
-    Args:
-        name: Public model name.
-        classifier: Classifier class (unfitted, default-constructible).
-        regressor: Regressor class.
-        space: Hyperparameters to tune.
-        family: Coarse family for reports.
-        needs_scaling: Whether inputs should be standardized for it.
-        handles_missing: Whether it accepts missing values itself.
-        sparse_input: Whether it accepts sparse matrices.
-        cost: Relative training cost, 1 (cheap) to 5.
-        replace: Allow re-registering a name you registered before.
-
-    Returns:
-        The registered adapter.
-
-    Raises:
-        ConfigError: If neither class is given, the name belongs to a
-            built-in model or an earlier registration, or the adapter fails
-            the conformance suite (the message names the failed check).
-    """
-    from scmle.models import registry  # noqa: PLC0415 -- circular: registry imports this module
-
-    if classifier is None and regressor is None:
-        raise errors.ConfigError(
-            f"{name}: give a classifier class, a regressor class, or both"
+        Returns:
+            A new adapter whose capabilities follow this registration:
+            classification tasks if a classifier class is given, regression
+            if a regressor class is given, and probabilities if the
+            classifier has `predict_proba`.
+        """
+        supported: frozenset[tasks.Task] = frozenset()
+        if self.classifier is not None:
+            supported |= classical.CLASSIFICATION
+        if self.regressor is not None:
+            supported |= classical.REGRESSION_ONLY
+        probabilities = self.classifier is not None and hasattr(
+            self.classifier, "predict_proba"
         )
-    if name in registry.inventory():
-        raise errors.ConfigError(f"'{name}' is a built-in model name")
-    if name in plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS) and not (
-        replace
-    ):
-        raise errors.ConfigError(f"model '{name}' is already registered")
-    adapter = rebuild(
-        Registration(
-            name,
-            classifier,
-            regressor,
-            space,
-            family,
-            needs_scaling,
-            handles_missing,
-            sparse_input,
-            cost,
+        members: dict[str, Any] = {
+            "name": self.name,
+            "family": self.family,
+            "classifier": self.classifier,
+            "regressor": self.regressor,
+            "space": self.space,
+            "capabilities": models.Capabilities(
+                tasks=supported,
+                probabilities=probabilities,
+                scaling=self.scaling,
+                missing=self.missing,
+                sparse=self.sparse,
+                cost=self.cost,
+            ),
+            "spec": self,
+            "__reduce__": lambda learner: (
+                Registration.adapter,
+                (learner.spec,),
+            ),
+        }
+        kind = type("Custom", (classical.Learner,), members)
+        learner: models.Model = kind()
+        return learner
+
+    def register(self, replace: bool = False) -> models.Model:
+        """Makes the estimator a candidate in every later project.
+
+        Args:
+            replace: Allow re-registering a name you registered before.
+
+        Returns:
+            The registered adapter.
+
+        Raises:
+            ConfigError: If neither class is given, the name belongs to a
+                built-in model or an earlier registration, or the adapter
+                fails the conformance suite (the message names the failed
+                check).
+        """
+        from scmle.models import registry  # noqa: PLC0415 -- circular: registry imports this module
+
+        if self.classifier is None and self.regressor is None:
+            logger.debug("model %s names no estimator class", self.name)
+            raise errors.ConfigError(
+                f"{self.name}: give a classifier class, a regressor class, "
+                "or both"
+            )
+        if self.name in registry.Catalog.inventory():
+            logger.debug("model %s takes a built-in name", self.name)
+            raise errors.ConfigError(f"'{self.name}' is a built-in model name")
+        shelf = plugins.REGISTRY.entries(plugins.Kind.ESTIMATORS)
+        if self.name in shelf and not replace:
+            logger.debug("model %s is already registered", self.name)
+            raise errors.ConfigError(
+                f"model '{self.name}' is already registered"
+            )
+        adapter = self.adapter()
+        conformance.Audit(adapter).comply()
+        plugins.REGISTRY.enrol(  # Authoritative, atomic check.
+            plugins.Kind.ESTIMATORS, adapter.name, adapter, replace
         )
-    )
-    conformance.comply(adapter)
-    plugins.REGISTRY.enrol(  # Authoritative, atomic check.
-        plugins.Kind.ESTIMATORS, adapter.name, adapter, replace
-    )
-    return adapter
-
-
-def unregister(name: str) -> None:
-    """Removes a registered estimator (no-op if it is not registered).
-
-    Args:
-        name: Public model name given to `register`.
-    """
-    plugins.REGISTRY.withdraw(plugins.Kind.ESTIMATORS, name)
+        logger.info("registered model %s", adapter.name)
+        return adapter

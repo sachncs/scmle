@@ -20,7 +20,7 @@ def labelled(rows=2000, positive_rate=0.1, seed=0):
 
 def test_f1_optimum_is_not_the_default_cutoff_on_imbalanced_data():
     probability, actual = labelled()
-    best, score = thresholds.argmax(probability, actual, thresholds.F1())
+    best, score = thresholds.F1().argmax(probability, actual)
     default = thresholds.F1().score(actual, probability >= 0.5)
     assert best != 0.5 and score >= default
 
@@ -29,8 +29,8 @@ def test_cost_objective_moves_the_threshold_with_the_costs():
     probability, actual = labelled()
     cheap_miss = thresholds.Costs(alarm=5.0, miss=1.0)
     costly_miss = thresholds.Costs(alarm=1.0, miss=10.0)
-    high = thresholds.argmax(probability, actual, cheap_miss)[0]
-    low = thresholds.argmax(probability, actual, costly_miss)[0]
+    high = cheap_miss.argmax(probability, actual)[0]
+    low = costly_miss.argmax(probability, actual)[0]
     assert low < high
 
 
@@ -40,16 +40,16 @@ def test_objectives_on_known_decisions():
     assert thresholds.F1().score(actual, flagged) == pytest.approx(0.5)
     assert thresholds.Accuracy().score(actual, flagged) == 0.5
     assert thresholds.Balance().score(actual, flagged) == 0.5
-    assert thresholds.Costs(2.0, 3.0).score(actual, flagged) == pytest.approx(
-        -1.25
-    )
+    assert thresholds.Costs(alarm=2.0, miss=3.0).score(
+        actual, flagged
+    ) == pytest.approx(-1.25)
     assert thresholds.F1().score(actual, numpy.zeros(4, dtype=bool)) == 0.0
 
 
 def test_ties_prefer_thresholds_near_one_half():
     probability = numpy.array([0.1, 0.9])
     actual = numpy.array([False, True])
-    best = thresholds.argmax(probability, actual, thresholds.Accuracy())[0]
+    best = thresholds.Accuracy().argmax(probability, actual)[0]
     assert 0.1 < best <= 0.9 and abs(best - 0.5) <= 0.4
 
 
@@ -89,8 +89,8 @@ def test_out_of_fold_probabilities_cover_validation_rows_only_once():
         (list(range(60)), list(range(60, 90))),
         (list(range(90)), list(range(90, 120))),
     ]
-    probability, positions = thresholds.heldout(
-        linear_model.LogisticRegression, features, target, folds
+    probability, positions = thresholds.Folds(pairs=folds).heldout(
+        linear_model.LogisticRegression, features, target
     )
     assert sorted(positions) == list(range(60, 120)) and len(probability) == 60
 
@@ -109,9 +109,9 @@ def test_rewrap_keeps_the_thresholds_around_a_refit_core():
         cut, "g", thresholds.Grouper.fit(features.g), {"a": 0.2}, 0.3
     )
 
-    plain = thresholds.rewrap(first, second)
-    single = thresholds.rewrap(cut, second)
-    both = thresholds.rewrap(grouped, second)
+    plain = thresholds.Wrapper.transplant(first, second)
+    single = thresholds.Wrapper.transplant(cut, second)
+    both = thresholds.Wrapper.transplant(grouped, second)
 
     assert plain is second
     assert single.threshold == 0.3 and single.estimator_ is second

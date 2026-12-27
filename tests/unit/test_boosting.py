@@ -16,7 +16,7 @@ from scmle.models.sklearn import classical
 def test_adapters_pass_conformance_when_installed(library):
     pytest.importorskip(library)
     adapter = scmle.models.registry.Catalog.stock().get(library)
-    conformance.comply(adapter)
+    conformance.Audit(adapter).comply()
 
 
 def test_adapters_are_rejected_not_failing_when_library_missing(monkeypatch):
@@ -132,7 +132,7 @@ def test_wrapper_survives_pickling_and_cloning():
 def test_catboost_passes_conformance_when_installed():
     pytest.importorskip("catboost")
     adapter = scmle.models.registry.Catalog.stock().get("catboost")
-    conformance.comply(adapter)
+    conformance.Audit(adapter).comply()
 
 
 def test_catboost_handles_string_labels_natively(multiclass_frame, tmp_path):

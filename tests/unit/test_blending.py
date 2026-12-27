@@ -57,7 +57,7 @@ def test_the_blending_adapter_builds_working_ensembles_and_passes_conformance():
     registry = scmle.models.registry.Catalog.stock()
     adapter = registry.get("blending")
 
-    conformance.comply(adapter)
+    conformance.Audit(adapter).comply()
 
     assert adapter.name == "blending" and adapter.family == "ensemble"
     estimator = adapter.build(

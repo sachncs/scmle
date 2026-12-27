@@ -296,7 +296,7 @@ def test_optimized_threshold_never_loses_to_the_default(values, seed):
         thresholds.Accuracy(),
         thresholds.Balance(),
     ):
-        best, score = thresholds.argmax(probabilities, actual, objective)
+        best, score = objective.argmax(probabilities, actual)
         assert best in thresholds.GRID
         assert score >= objective.score(actual, probabilities >= 0.5) - 1e-12
 

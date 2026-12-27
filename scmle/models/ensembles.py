@@ -8,6 +8,7 @@ meta-learner never sees predictions made on rows a base model was trained on.
 
 import abc
 from collections.abc import Mapping
+import logging
 from typing import Any
 from typing import cast
 from typing import Self
@@ -24,8 +25,10 @@ from scmle.contracts import tasks
 from scmle.data.splitting import inner_cv
 from scmle.preparation import preprocessing
 
-STACK_FOLDS = 3
-MIN_MEMBERS = 2
+logger = logging.getLogger(__name__)
+
+FOLDS = 3
+QUORUM = 2
 
 
 class Blender(base.BaseEstimator, abc.ABC):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -302,7 +305,8 @@ class Stacking(models.Model):
             ConfigError: If fewer than two members are given.
         """
         members = list((params or {}).get("members", []))
-        if len(members) < MIN_MEMBERS:
+        if len(members) < QUORUM:
+            logger.debug("stacking refused %d members", len(members))
             raise errors.ConfigError("stacking needs at least two members")
         return members
 
@@ -343,9 +347,7 @@ class Stacking(models.Model):
             )
             for index, member in enumerate(members)
         ]
-        inner = inner_cv.Splitter.tailor(
-            plan, task.classification, STACK_FOLDS, seed
-        )
+        inner = inner_cv.Splitter.tailor(plan, task.classification, FOLDS, seed)
         meta = self.stacker(task, len(estimators))
         stack: models.Estimator
         if task.classification:
@@ -418,7 +420,7 @@ class Stacking(models.Model):
                 ensemble.StackingClassifier(
                     estimators,
                     final_estimator=meta,
-                    cv=STACK_FOLDS,
+                    cv=FOLDS,
                     stack_method="auto",
                 ),
             )
@@ -426,7 +428,7 @@ class Stacking(models.Model):
             stack = cast(
                 "models.Estimator",
                 ensemble.StackingRegressor(
-                    estimators, final_estimator=meta, cv=STACK_FOLDS
+                    estimators, final_estimator=meta, cv=FOLDS
                 ),
             )
         return stack

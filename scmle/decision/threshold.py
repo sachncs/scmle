@@ -512,11 +512,8 @@ def operate(
         if recheck.calibrated and platt.slope > 0:
             rule = Threshold(target, "recalibrated", platt)
         else:
-            cut = thresholds.argmax(
-                risk,
-                labels.astype(bool),
-                thresholds.Costs(model.alarm, model.miss),
-            )[0]
+            pricing = thresholds.Costs(alarm=model.alarm, miss=model.miss)
+            cut = pricing.argmax(risk, labels.astype(bool))[0]
             rule = Threshold(cut, "grid")
     acts = rule.act(risk)
     warrant = scmle.certificates.examine(STORE, fingerprint())
@@ -647,8 +644,8 @@ def choose(
         validation score (objective) or the rule's record (charter).
     """
     features, target = rows
-    probabilities, positions = thresholds.heldout(
-        build, features, target, folds
+    probabilities, positions = thresholds.Folds(pairs=folds).heldout(
+        build, features, target
     )
     positive = fitted.classes_[1]
     actual = (target.iloc[positions] == positive).to_numpy()
@@ -656,13 +653,10 @@ def choose(
         return freeze(
             fitted, probabilities, actual, charter, seed, len(positions)
         )
-    kind = thresholds.OBJECTIVES[settings.objective]
-    objective = (
-        kind(settings.alarm, settings.miss)
-        if settings.objective == "cost"
-        else kind()
+    objective = thresholds.Objective.named(
+        settings.objective, alarm=settings.alarm, miss=settings.miss
     )
-    cut, score = thresholds.argmax(probabilities, actual, objective)
+    cut, score = objective.argmax(probabilities, actual)
     description = {
         "objective": settings.objective,
         "threshold": cut,
