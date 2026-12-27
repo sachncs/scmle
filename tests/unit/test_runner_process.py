@@ -15,6 +15,7 @@ from scmle.runners import checkpoint
 from scmle.runners import local
 from scmle.runtime import retry
 from scmle.storage import objectstore
+from scmle.storage import retrier
 from scmle.storage import tenancy
 from tests import support_runners
 
@@ -34,7 +35,12 @@ def job(run_id, workload_project=None, **changes):
         "name": "count",
         "project": workload_project or {},
         "identity": TRAIN,
-        "retries": retry.Retries(3, 0.01, 1.0, 0.01),
+        "retries": retry.Retries(
+            attempts=3,
+            base_delay_seconds=0.01,
+            factor=1.0,
+            max_delay_seconds=0.01,
+        ),
         "timeout": 60.0,
     }
     values.update(changes)
@@ -71,10 +77,9 @@ def test_exit_statuses_map_to_attempt_states():
     assert base.Exit.status(125).outcome() is base.Progress.FAILED
 
 
-def test_a_job_spec_reads_back_from_either_layout():
+def test_a_job_spec_reads_back_from_its_stored_layout():
     spec = job("read-1", {"steps": 2}, budget=base.Budget(5.0, base.Rate(1.0)))
     assert base.Job.read(spec.encode()) == spec
-    assert base.Job.read(spec.anchor()) == spec
     with pytest.raises(errors.ConfigError, match="malformed job spec"):
         base.Job.read({"name": "x"})
 
@@ -153,9 +158,7 @@ def test_a_timeout_stops_the_process_and_is_final(store, deaf):
 
 
 def test_the_process_runner_needs_a_store_the_job_can_open(tmp_path):
-    memory = objectstore.Retrier(
-        objectstore.Disk(tmp_path / "s"), retry.Retries()
-    )
+    memory = retrier.Retrier(objectstore.Disk(tmp_path / "s"), retry.Retries())
     with pytest.raises(errors.ConfigError, match="needs a Disk"):
         local.Process(memory, identity=SERVE)
     with pytest.raises(errors.ConfigError, match="module:function"):
@@ -318,9 +321,7 @@ def test_the_job_environment_names_the_runner_tenant_over_the_spec(store):
 
 
 def test_a_tenancy_over_a_store_the_job_cannot_open_is_refused(tmp_path):
-    remote = objectstore.Retrier(
-        objectstore.Disk(tmp_path / "s"), retry.Retries()
-    )
+    remote = retrier.Retrier(objectstore.Disk(tmp_path / "s"), retry.Retries())
     with pytest.raises(errors.ConfigError, match="needs a Disk"):
         local.Process(tenancy.Tenancy(remote, "acme"), identity=SERVE)
 

@@ -10,6 +10,7 @@ import abc
 from collections.abc import Generator
 import contextlib
 import json
+import logging
 import pathlib
 import sqlite3
 from typing import Any
@@ -19,6 +20,8 @@ from scmle.contracts import errors
 from scmle.contracts import events
 from scmle.contracts import experiments
 from scmle.storage import tenancy
+
+logger = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -57,6 +60,14 @@ CREATE TABLE IF NOT EXISTS trials (
     PRIMARY KEY (run_id, trial_id)
 );
 """
+TABLES = {
+    "runs": frozenset(
+        {"fingerprint", "task", "selected_strategy", "config_json", "artifacts"}
+    ),
+    "trials": frozenset({"strategy"}),
+}
+"""Columns each table gained after its first layout; a table without one
+was written by an older build."""
 
 
 # SQLite waits this long for a competing writer before "database is locked".
@@ -230,7 +241,7 @@ class Sqlite(Store):
         A tenant's runs live in a database file of their own, in
         `tenants/<tenant>/` beside `path`, so no query of one tenant can
         read, overwrite or remove a run of another, whatever run id it
-        names. Without a tenant the database is `path` itself, as before.
+        names. Without a tenant the database is `path` itself.
 
         Args:
             path: Database file path; parent directories are created.
@@ -243,7 +254,9 @@ class Sqlite(Store):
         path = pathlib.Path(path)
         self.tenant = tenant
         if tenant is not None:
-            path = tenancy.directory(path.parent, tenant) / path.name
+            path = (
+                tenancy.Tenant(name=tenant).directory(path.parent) / path.name
+            )
         self.path = path
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with (
@@ -251,56 +264,33 @@ class Sqlite(Store):
             self.session(write=False) as connection,
         ):
             connection.executescript(SCHEMA)
-            self.migrate(connection)
+            self.verify(connection)
 
-    def migrate(self, connection: sqlite3.Connection) -> None:
-        """Adds columns introduced after a database was first created.
-
-        Args:
-            connection: An open connection to the database.
-        """
-        existing = {
-            row["name"] for row in connection.execute("PRAGMA table_info(runs)")
-        }
-        for column in (
-            "fingerprint",
-            "task",
-            "selected_strategy",
-            "config_json",
-            "artifacts",
-        ):
-            if column not in existing:
-                self.alter(connection, "runs", column)
-        trial_columns = {
-            row["name"]
-            for row in connection.execute("PRAGMA table_info(trials)")
-        }
-        if "strategy" not in trial_columns:
-            self.alter(connection, "trials", "strategy")
-
-    @staticmethod
-    def alter(connection: sqlite3.Connection, table: str, column: str) -> None:
-        """Adds a text column, tolerating another process adding it first.
+    def verify(self, connection: sqlite3.Connection) -> None:
+        """Refuses a database whose tables lack a column of `SCHEMA`.
 
         Args:
             connection: An open connection to the database.
-            table: Table name; must come from a fixed list, as it is not
-                escaped.
-            column: Column name; must come from a fixed list, as it is not
-                escaped.
 
         Raises:
-            OperationalError: If SQLite refuses the statement for any reason
-                other than the column already existing.
+            ArtifactError: If a table was created with fewer columns than
+                this build writes.
         """
-        try:
-            # Identifiers come from the fixed lists in `migrate`.
-            connection.execute(
-                f"ALTER TABLE {table} ADD COLUMN {column} TEXT"  # nosec B608
-            )
-        except sqlite3.OperationalError as error:
-            if "duplicate column name" not in str(error):
-                raise
+        for table, needed in TABLES.items():
+            existing = {
+                row["name"]
+                for row in connection.execute(
+                    # Table names come from the fixed `TABLES`.
+                    f"PRAGMA table_info({table})"  # nosec B608
+                )
+            }
+            missing = sorted(needed - existing)
+            if missing:
+                raise errors.ArtifactError(
+                    f"tracking database {self.path} has an older {table} "
+                    f"table without {missing}; this build reads only the "
+                    "current layout (start a new database)"
+                )
 
     @contextlib.contextmanager
     def session(
@@ -375,10 +365,11 @@ class Sqlite(Store):
             **fields: Columns to update, with their new values.
 
         Raises:
-            ValueError: For columns outside the schema.
+            InputError: For columns outside the schema.
         """
         unknown = set(fields) - self.COLUMNS
         if unknown:
+            logger.debug("refused %d unknown run columns", len(unknown))
             raise errors.InputError(f"unknown run columns: {sorted(unknown)}")
         values = {
             k: json.dumps(v) if isinstance(v, dict) else v

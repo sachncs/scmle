@@ -50,7 +50,7 @@ def mount(
     The confinement follows `environ`, the job's environment: a runner
     started with `SCMLE_TENANT` registers its specs in the tenant's
     namespace and its jobs inherit the variable, so both open the store
-    the same way (`tenancy.confine`).
+    the same way (`tenancy.Tenancy.confine`).
 
     Args:
         uri: Store URI.
@@ -69,7 +69,7 @@ def mount(
     if parts.scheme == "file":
         # url2pathname turns /C:/dir into C:\\dir on Windows
         store = objectstore.Disk(url2pathname(parts.path))
-        return tenancy.confine(
+        return tenancy.Tenancy.confine(
             store, os.environ if environ is None else environ
         )
     raise errors.ConfigError(
@@ -109,8 +109,8 @@ def respec(store: objectstore.Depot, run_id: str) -> base.Job:
         run_id: The run.
 
     Returns:
-        The job spec stored at `runs/<run_id>/spec.json`, written in the
-        current layout or in version 1 (see `base.Job.read`).
+        The job spec stored at `runs/<run_id>/spec.json` (see
+        `base.Job.read`).
     """
     data = store.get(f"runs/{run_id}/spec.json")[0]
     return base.Job.read(json.loads(data))

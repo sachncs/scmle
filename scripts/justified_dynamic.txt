@@ -58,9 +58,9 @@ scmle/data/readers/streaming/journal.py commit documented: website/src/pages/doc
 scmle/data/readers/streaming/consumer.py Consumer documented: website/src/pages/docs/data.astro (readers, connectors, streaming)
 scmle/assurance/robustness/forward.py check qualification module: docs/API_STABILITY.md ("like the other qualification modules")
 scmle/assurance/robustness/multiverse.py downgrade qualification module: docs/API_STABILITY.md ("like the other qualification modules")
-scmle/storage/conformance.py run_conformance documented extension surface: docs/API_STABILITY.md and docs/GOVERNED_DATA.md (governed data)
-scmle/storage/objectstore.py TransientStoreError documented extension surface: docs/API_STABILITY.md and docs/GOVERNED_DATA.md (governed data)
-scmle/storage/objectstore.py RetryingStore documented extension surface: docs/API_STABILITY.md and docs/GOVERNED_DATA.md (governed data)
+scmle/storage/conformance.py certify documented extension surface: docs/API_STABILITY.md and docs/GOVERNED_DATA.md (governed data)
+scmle/storage/objectstore.py TransientError documented extension surface: docs/API_STABILITY.md and docs/GOVERNED_DATA.md (governed data)
+scmle/storage/retrier.py Retrier documented extension surface: docs/API_STABILITY.md and docs/GOVERNED_DATA.md (governed data)
 scmle/data/store/processing.py Processor documented extension surface: docs/API_STABILITY.md and docs/GOVERNED_DATA.md (governed data)
 scmle/data/store/processing.py lock documented extension surface: docs/API_STABILITY.md and docs/GOVERNED_DATA.md (governed data)
 scmle/data/store/quality.py Schema documented extension surface: docs/API_STABILITY.md and docs/GOVERNED_DATA.md (governed data)
@@ -117,7 +117,7 @@ scmle/operations/rollout_hook.py rewind documented extension surface: docs/API_S
 scmle/governance/uncertainty_feed.py UncertaintyFeed documented extension surface: docs/API_STABILITY.md (UncertaintyFeed)
 scmle/serving/modality.py protect documented: docs/API_STABILITY.md (security surface, protect)
 scmle/deploy/parity.py expect used by scripts/make_serving_golden.py (stored golden generator)
-scmle/storage/mlflow_store.py MlflowExperimentStore documented: docs/DEPENDENCIES.md (tracking extra)
+scmle/storage/tracking.py Mlflow documented: docs/DEPENDENCIES.md (tracking extra)
 scmle/models/custom.py register_estimator public API: pinned in tests/fixtures/public_api.json, docs/API_STABILITY.md
 scmle/models/custom.py unregister_estimator public API: pinned in tests/fixtures/public_api.json, docs/API_STABILITY.md
 scmle/models/documents/classifier.py overview kept in doubt: sibling of the documented spotlight (website/src/pages/docs/api.astro)

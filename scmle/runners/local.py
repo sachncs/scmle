@@ -725,7 +725,9 @@ def main(arguments: list[str] | None = None) -> int:
     )
     options = parser.parse_args(arguments)
     try:
-        store = tenancy.confine(objectstore.Disk(options.store), os.environ)
+        store = tenancy.Tenancy.confine(
+            objectstore.Disk(options.store), os.environ
+        )
         for item in options.put:
             key, separator, path = item.partition("=")
             if not separator:

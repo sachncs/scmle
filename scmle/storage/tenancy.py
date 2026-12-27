@@ -5,9 +5,9 @@
 their own namespace; the prefix is added here and never taken from the key,
 so no key can name another tenant's object:
 
-* keys are checked by `objectstore.validate` before the prefix is added, so
-  `..`, empty segments, absolute paths, backslashes and percent-encoded
-  separators are refused;
+* keys are checked by `objectstore.Depot.validate` before the prefix is
+  added, so `..`, empty segments, absolute paths, backslashes and
+  percent-encoded separators are refused;
 * a key whose first segment is the namespace root (`tenants`) is refused
   with `TenantError`, so a key that tries to name another tenant is visible
   as such rather than silently nested;
@@ -19,19 +19,18 @@ so no key can name another tenant's object:
 Symbolic links inside a local root are refused by
 `objectstore.Disk.locate`, which closes the remaining route from
 one tenant's directory into another's.
-
-Stores written before namespacing keep their objects at the root. `adopt`
-moves them into one tenant's namespace, and can be re-run after an
-interruption.
 """
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 import os
 import pathlib
 import re
 
 from scmle.storage import objectstore
+
+logger = logging.getLogger(__name__)
 
 ROOT = "tenants"
 # A tenant name is an RFC 1123 DNS label: at most 63 lowercase letters,
@@ -50,51 +49,52 @@ class TenantError(objectstore.StoreError):
     category = "store_tenant"
 
 
-def qualify(tenant: str) -> str:
-    """Checks that a tenant name is a safe namespace.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Tenant:
+    """A tenant name checked to be a safe namespace.
 
-    Args:
-        tenant: The candidate name.
-
-    Returns:
-        `tenant`, unchanged.
-
-    Raises:
-        TenantError: If the name is not a string of 1 to 63 lowercase
-            letters, digits and inner hyphens.
+    Attributes:
+        name: 1 to 63 lowercase letters, digits and inner hyphens.
     """
-    candidate: object = tenant
-    if (
-        not isinstance(candidate, str)
-        or len(candidate) > MAX_TENANT_LENGTH
-        or NAME.fullmatch(candidate) is None
-    ):
-        raise TenantError(f"invalid tenant name {tenant!r}")
-    return tenant
 
+    name: str
 
-def directory(root: str | pathlib.Path, tenant: str) -> pathlib.Path:
-    """The directory that holds one tenant's files under a root.
+    def __post_init__(self) -> None:
+        """Checks the name.
 
-    Args:
-        root: The shared root directory.
-        tenant: The tenant.
+        Raises:
+            TenantError: If the name is not a string of 1 to 63 lowercase
+                letters, digits and inner hyphens.
+        """
+        candidate: object = self.name
+        if (
+            not isinstance(candidate, str)
+            or len(candidate) > MAX_TENANT_LENGTH
+            or NAME.fullmatch(candidate) is None
+        ):
+            logger.debug("refused an invalid tenant name")
+            raise TenantError(f"invalid tenant name {self.name!r}")
 
-    Returns:
-        `<root>/tenants/<tenant>`, absolute; it is not created.
+    def directory(self, root: str | pathlib.Path) -> pathlib.Path:
+        """The directory that holds this tenant's files under a root.
 
-    Raises:
-        TenantError: If the tenant name is invalid.
-        EscapeError: If an existing part of the path is a symbolic link.
-    """
-    base = pathlib.Path(os.path.abspath(root))  # noqa: PTH100 -- lexical, see Disk.locate
-    target = base / ROOT / qualify(tenant)
-    real = pathlib.Path(os.path.realpath(base), ROOT, tenant)
-    if os.path.normcase(os.path.realpath(target)) != os.path.normcase(real):
-        raise objectstore.EscapeError(
-            f"the directory of tenant {tenant!r} is a symbolic link"
-        )
-    return target
+        Args:
+            root: The shared root directory.
+
+        Returns:
+            `<root>/tenants/<tenant>`, absolute; it is not created.
+
+        Raises:
+            EscapeError: If an existing part of the path is a symbolic link.
+        """
+        base = pathlib.Path(os.path.abspath(root))  # noqa: PTH100 -- lexical, see Disk.locate
+        target = base / ROOT / self.name
+        real = pathlib.Path(os.path.realpath(base), ROOT, self.name)
+        if os.path.normcase(os.path.realpath(target)) != os.path.normcase(real):
+            raise objectstore.EscapeError(
+                f"the directory of tenant {self.name!r} is a symbolic link"
+            )
+        return target
 
 
 class Tenancy(objectstore.Depot):
@@ -116,7 +116,7 @@ class Tenancy(objectstore.Depot):
         Raises:
             TenantError: If the tenant name is invalid.
         """
-        self.tenant = qualify(tenant)
+        self.tenant = Tenant(name=tenant).name
         self.inner = inner
         self.prefix = f"{ROOT}/{tenant}/"
         super().__init__(f"{inner.location}/{ROOT}/{tenant}")
@@ -135,7 +135,7 @@ class Tenancy(objectstore.Depot):
             StoreError: If the key is not valid.
             TenantError: If the key starts with the namespace root.
         """
-        head = objectstore.validate(key).split("/", 1)[0]
+        head = self.validate(key).split("/", 1)[0]
         if head.lower() == ROOT:
             raise TenantError(
                 f"key {key!r} names the tenant namespace", {"key": key}
@@ -163,25 +163,23 @@ class Tenancy(objectstore.Depot):
         key: str,
         data: bytes,
         *,
-        if_absent: bool = False,
-        if_version: str | None = None,
+        exclusive: bool = False,
+        expected: str | None = None,
     ) -> objectstore.Metadata:
         """See `Depot.put`; the key is confined to the namespace.
 
         Args:
             key: The object key.
             data: The content to store.
-            if_absent: Create the object only if none exists.
-            if_version: Replace only if the current version is this one.
+            exclusive: Create the object only if none exists.
+            expected: Replace only if the current version is this one.
 
         Returns:
             The metadata of the stored object.
         """
         inner = self.place(key)
         return self.strip(
-            self.inner.put(
-                inner, data, if_absent=if_absent, if_version=if_version
-            )
+            self.inner.put(inner, data, exclusive=exclusive, expected=expected)
         )
 
     def get(self, key: str) -> tuple[bytes, objectstore.Metadata]:
@@ -221,64 +219,31 @@ class Tenancy(objectstore.Depot):
         found = self.inner.catalog(self.prefix + prefix)
         return [self.strip(meta) for meta in found]
 
-    def delete(self, key: str, *, if_version: str | None = None) -> None:
+    def delete(self, key: str, *, expected: str | None = None) -> None:
         """See `Depot.delete`; the key is confined to the namespace.
 
         Args:
             key: The object key.
-            if_version: Remove only if the current version is this one.
+            expected: Remove only if the current version is this one.
         """
-        self.inner.delete(self.place(key), if_version=if_version)
+        self.inner.delete(self.place(key), expected=expected)
 
-    def adopt(self) -> list[str]:
-        """Moves every object outside all namespaces into this tenant's.
+    @classmethod
+    def confine(
+        cls, store: objectstore.Depot, environ: Mapping[str, str]
+    ) -> objectstore.Depot:
+        """Confines a store to the tenant the environment names.
 
-        This is the migration of a store written before tenants were
-        namespaced; run it once, for the tenant the store served. Each
-        object is copied with `if_absent`, then its original is removed
-        only if unchanged, so an interrupted run is finished by running it
-        again: a copy already in place with the same content counts as done.
+        Args:
+            store: The shared store.
+            environ: The environment; `SCMLE_TENANT` names the tenant.
 
         Returns:
-            The keys moved, sorted.
+            A `Tenancy` of the tenant, or `store` itself when no tenant is
+            set.
 
         Raises:
-            ConflictError: If a different object already sits at the
-                destination, or the original changed during the move.
+            TenantError: If the tenant name is invalid.
         """
-        moved = []
-        for meta in self.inner.catalog():
-            if meta.key.split("/", 1)[0].lower() == ROOT:
-                continue
-            data, current = self.inner.get(meta.key)
-            target = self.prefix + meta.key
-            try:
-                self.inner.put(target, data, if_absent=True)
-            except objectstore.ExistsError:
-                if self.inner.head(target).sha256 != current.sha256:
-                    raise objectstore.ConflictError(
-                        f"another object already sits at {target!r}",
-                        {"key": meta.key},
-                    ) from None
-            self.inner.delete(meta.key, if_version=current.version)
-            moved.append(meta.key)
-        return moved
-
-
-def confine(
-    store: objectstore.Depot, environ: Mapping[str, str]
-) -> objectstore.Depot:
-    """Confines a store to the tenant the environment names.
-
-    Args:
-        store: The shared store.
-        environ: The environment; `SCMLE_TENANT` names the tenant.
-
-    Returns:
-        A `Tenancy` of the tenant, or `store` itself when no tenant is set.
-
-    Raises:
-        TenantError: If the tenant name is invalid.
-    """
-    tenant = environ.get(VARIABLE, "")
-    return Tenancy(store, tenant) if tenant else store
+        tenant = environ.get(VARIABLE, "")
+        return cls(store, tenant) if tenant else store

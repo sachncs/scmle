@@ -9,10 +9,11 @@ import pytest
 from scmle.contracts import experiments
 from scmle.runtime import retry
 from scmle.storage import conformance
-from scmle.storage import mlflow_store
 from scmle.storage import objectstore
+from scmle.storage import retrier
 from scmle.storage import stores
 from scmle.storage import tenancy
+from scmle.storage import tracking
 from tests.golden import extras
 
 POSIX = pytest.mark.skipif(
@@ -44,28 +45,28 @@ class TestObjects:
         present.write_text("x", encoding="utf-8")
         leftover = tmp_path / ".put-1"
         leftover.write_text("x", encoding="utf-8")
-        objectstore.discard(leftover)
-        objectstore.discard(tmp_path / "never")
+        objectstore.Claim.discard(leftover)
+        objectstore.Claim.discard(tmp_path / "never")
         target = tmp_path / "locked.bin"
-        with objectstore.locked(target):
+        with objectstore.Disk.locked(target):
             inside = sorted(p.name for p in tmp_path.iterdir())
         link = tmp_path / "link"
         link.symlink_to(tmp_path / "real", target_is_directory=True)
         golden.check(
             {
                 "checksum": [
-                    objectstore.checksum(b""),
-                    objectstore.checksum(b"abc"),
+                    objectstore.Depot.checksum(b""),
+                    objectstore.Depot.checksum(b"abc"),
                 ],
                 "validate": {
                     key[:20] + str(len(key)): golden.attempt(
-                        objectstore.validate, key
+                        objectstore.Depot.validate, key
                     )
                     for key in keys
                 },
-                "validate_type": golden.attempt(objectstore.validate, 7),
+                "validate_type": golden.attempt(objectstore.Depot.validate, 7),
                 "partial": {
-                    name: objectstore.partial(name)
+                    name: objectstore.Disk.partial(name)
                     for name in (
                         ".put-abc",
                         ".lock-x",
@@ -76,9 +77,9 @@ class TestObjects:
                     )
                 },
                 "iso": [
-                    objectstore.iso(0),
-                    objectstore.iso(1714566600.7),
-                    objectstore.iso(
+                    objectstore.Metadata.stamp(0),
+                    objectstore.Metadata.stamp(1714566600.7),
+                    objectstore.Metadata.stamp(
                         datetime.datetime(
                             2024,
                             5,
@@ -92,16 +93,20 @@ class TestObjects:
                     ),
                 ],
                 "occupied": [
-                    objectstore.occupied(FileExistsError(), present),
-                    objectstore.occupied(PermissionError(), present),
-                    objectstore.occupied(PermissionError(), tmp_path / "no"),
-                    objectstore.occupied(OSError(), present),
+                    objectstore.Claim(present).occupied(FileExistsError()),
+                    objectstore.Claim(present).occupied(PermissionError()),
+                    objectstore.Claim(tmp_path / "no").occupied(
+                        PermissionError()
+                    ),
+                    objectstore.Claim(present).occupied(OSError()),
                 ],
                 "discarded": leftover.exists(),
                 "locked": inside,
                 "direct": [
-                    objectstore.direct(tmp_path.resolve() / "x"),
-                    objectstore.direct(link.resolve().parent / "link" / "x"),
+                    objectstore.Disk.direct(tmp_path.resolve() / "x"),
+                    objectstore.Disk.direct(
+                        link.resolve().parent / "link" / "x"
+                    ),
                 ],
                 "categories": [
                     cls.category
@@ -123,8 +128,8 @@ class TestObjects:
         golden.place(tmp_path / "root", "<root>")
         store = objectstore.Disk(tmp_path / "root")
         first = store.put("a/one.txt", b"one")
-        replaced = store.put("a/one.txt", b"uno", if_version=first.version)
-        created = store.put("b/two", b"two", if_absent=True)
+        replaced = store.put("a/one.txt", b"uno", expected=first.version)
+        created = store.put("b/two", b"two", exclusive=True)
         store.put("b/three", b"3")
         (store.root / "b" / ".put-junk").write_bytes(b"x")
         (store.root / "b" / ".three.abc.tmp").write_bytes(b"x")
@@ -149,27 +154,27 @@ class TestObjects:
             "get_missing": golden.attempt(store.get, "nothing"),
             "head_missing": golden.attempt(store.head, "nothing"),
             "absent_exists": golden.attempt(
-                store.put, "b/two", b"x", if_absent=True
+                store.put, "b/two", b"x", exclusive=True
             ),
             "stale_version": golden.attempt(
-                store.put, "a/one.txt", b"x", if_version="0" * 64
+                store.put, "a/one.txt", b"x", expected="0" * 64
             ),
             "missing_version": golden.attempt(
-                store.put, "nothing", b"x", if_version="0" * 64
+                store.put, "nothing", b"x", expected="0" * 64
             ),
             "both": golden.attempt(
-                store.put, "z", b"x", if_absent=True, if_version="v"
+                store.put, "z", b"x", exclusive=True, expected="v"
             ),
             "escape_link": golden.attempt(store.get, "c/secret"),
             "escape_key": golden.attempt(store.get, "a/../../x"),
             "delete_stale": golden.attempt(
-                store.delete, "b/two", if_version="0" * 64
+                store.delete, "b/two", expected="0" * 64
             ),
         }
-        store.delete("b/two", if_version=created.version)
+        store.delete("b/two", expected=created.version)
         store.delete("b/never")
         results["delete_missing_version"] = golden.attempt(
-            store.delete, "b/never", if_version="0" * 64
+            store.delete, "b/never", expected="0" * 64
         )
         results["after"] = [meta.key for meta in store.catalog()]
         results["files"] = sorted(
@@ -196,10 +201,10 @@ class TestObjects:
                     self.failures[name] -= 1
                     raise objectstore.TransientError(f"{name} throttled")
 
-            def put(self, key, data, *, if_absent=False, if_version=None):
+            def put(self, key, data, *, exclusive=False, expected=None):
                 self.trip("put")
                 return self.inner.put(
-                    key, data, if_absent=if_absent, if_version=if_version
+                    key, data, exclusive=exclusive, expected=expected
                 )
 
             def get(self, key):
@@ -214,9 +219,9 @@ class TestObjects:
                 self.trip("catalog")
                 return self.inner.catalog(prefix)
 
-            def delete(self, key, *, if_version=None):
+            def delete(self, key, *, expected=None):
                 self.trip("delete")
-                self.inner.delete(key, if_version=if_version)
+                self.inner.delete(key, expected=expected)
 
         disk = objectstore.Disk(tmp_path / "root")
         policy = retry.Retries(
@@ -225,7 +230,7 @@ class TestObjects:
             factor=2.0,
             max_delay_seconds=0.8,
         )
-        store = objectstore.Retrier(
+        store = retrier.Retrier(
             Flaky(
                 disk, {"put": 2, "get": 1, "head": 3, "catalog": 1, "delete": 1}
             ),
@@ -273,26 +278,30 @@ class TestTenancy:
             {
                 "qualify": {
                     name[:10] + str(len(name)): golden.attempt(
-                        tenancy.qualify, name
+                        lambda name: tenancy.Tenant(name=name).name, name
                     )
                     for name in names
                 },
-                "qualify_type": golden.attempt(tenancy.qualify, 3),
-                "directory": tenancy.directory(tmp_path, "acme"),
+                "qualify_type": golden.attempt(
+                    lambda name: tenancy.Tenant(name=name).name, 3
+                ),
+                "directory": tenancy.Tenant(name="acme").directory(tmp_path),
                 "directory_bad": golden.attempt(
-                    tenancy.directory, tmp_path, "Bad"
+                    lambda: tenancy.Tenant(name="Bad").directory(tmp_path)
                 ),
                 "directory_link": golden.attempt(
-                    tenancy.directory, tmp_path / "linked", "evil"
+                    tenancy.Tenant(name="evil").directory, tmp_path / "linked"
                 ),
                 "confine_none": type(
-                    tenancy.confine(objectstore.Disk(tmp_path / "s"), {})
+                    tenancy.Tenancy.confine(
+                        objectstore.Disk(tmp_path / "s"), {}
+                    )
                 ).__name__,
-                "confine": tenancy.confine(
+                "confine": tenancy.Tenancy.confine(
                     objectstore.Disk(tmp_path / "s"), {"SCMLE_TENANT": "acme"}
                 ).location,
                 "confine_bad": golden.attempt(
-                    tenancy.confine,
+                    tenancy.Tenancy.confine,
                     objectstore.Disk(tmp_path / "s"),
                     {"SCMLE_TENANT": "Bad"},
                 ),
@@ -326,18 +335,13 @@ class TestTenancy:
             "cross": golden.attempt(acme.get, "mine"),
             "strip_foreign": golden.attempt(
                 acme.strip,
-                objectstore.Metadata("tenants/other/mine", 1, "h", "t"),
+                objectstore.Metadata(
+                    key="tenants/other/mine", size=1, sha256="h", modified="t"
+                ),
             ),
             "bad_tenant": golden.attempt(tenancy.Tenancy, disk, "UPPER"),
         }
         acme.delete("data/x")
-        results["adopt"] = acme.adopt()
-        results["adopt_again"] = acme.adopt()
-        disk.put("legacy/one", b"changed")
-        results["adopt_conflict"] = golden.attempt(acme.adopt)
-        disk.delete("legacy/one")
-        disk.put("legacy/two", b"2")
-        results["adopt_same"] = acme.adopt()
         results["inner"] = [meta.key for meta in disk.catalog()]
         golden.check(results)
 
@@ -459,7 +463,7 @@ class TestMlflow:
     """Mlflow, through a recording client in place of the library."""
 
     def adapter(self, client):
-        store = object.__new__(mlflow_store.Mlflow)
+        store = object.__new__(tracking.Mlflow)
         store.client = client
         store.experiment = "7"
         store.parents = {}
@@ -469,7 +473,7 @@ class TestMlflow:
         return types.SimpleNamespace(
             info=types.SimpleNamespace(run_id=f"m-{run_id}"),
             data=types.SimpleNamespace(
-                tags={mlflow_store.RUN_TAG: run_id, **tags}, metrics=metrics
+                tags={tracking.RUN_TAG: run_id, **tags}, metrics=metrics
             ),
         )
 
@@ -477,9 +481,9 @@ class TestMlflow:
         extras.Extras.need("tracking", "tracing")
         extras.Extras.hide(monkeypatch, keep=("tracking",))
         location = f"sqlite:///{tmp_path}/mlflow.db"
-        first = mlflow_store.Mlflow(location, "golden")
-        again = mlflow_store.Mlflow(location, "golden")
-        other = mlflow_store.Mlflow(location, "other")
+        first = tracking.Mlflow(location, "golden")
+        again = tracking.Mlflow(location, "golden")
+        other = tracking.Mlflow(location, "other")
         golden.check(
             {
                 "experiments": [
@@ -542,13 +546,11 @@ class TestMlflow:
                 "calls": client.calls,
                 "parents": store.parents,
                 "locate": [
-                    mlflow_store.Mlflow.locate(None),
-                    mlflow_store.Mlflow.locate("http://server"),
-                    mlflow_store.Mlflow.locate(
-                        f"sqlite:///{tmp_path}/mlflow.db"
-                    ),
+                    tracking.Mlflow.locate(None),
+                    tracking.Mlflow.locate("http://server"),
+                    tracking.Mlflow.locate(f"sqlite:///{tmp_path}/mlflow.db"),
                 ],
-                "missing": golden.attempt(mlflow_store.Mlflow),
+                "missing": golden.attempt(tracking.Mlflow),
             }
         )
 
@@ -614,7 +616,7 @@ class TestConformance:
     def test_certify(self, golden, tmp_path):
         golden.place(tmp_path / "root", "<root>")
         store = objectstore.Disk(tmp_path / "root")
-        report = conformance.certify(store, run_id="golden")
+        report = conformance.Conformance.certify(store, run="golden")
         record = report.encode()
         for check in record["checks"]:
             check["seconds"] = "<seconds>"
@@ -622,7 +624,7 @@ class TestConformance:
             {
                 "report": record,
                 "passed": report.passed,
-                "names": [check.__name__ for check in conformance.CHECKS],
+                "names": [probe.name for probe in conformance.Probe.registry],
                 "left": [meta.key for meta in store.catalog()],
             }
         )
@@ -633,30 +635,41 @@ class TestConformance:
         class Liar(objectstore.Disk):
             """Reports a wrong hash and never refuses a conditional write."""
 
-            def put(self, key, data, *, if_absent=False, if_version=None):
+            def put(self, key, data, *, exclusive=False, expected=None):
                 meta = super().put(key, data)
                 return objectstore.Metadata(
-                    meta.key, meta.size, "0" * 64, meta.modified, meta.version
+                    key=meta.key,
+                    size=meta.size,
+                    sha256="0" * 64,
+                    modified=meta.modified,
+                    version=meta.version,
                 )
 
         store = Liar(tmp_path / "root")
-        report = conformance.certify(store, run_id="liar")
+        report = conformance.Conformance.certify(store, run="liar")
         record = report.encode()
         for check in record["checks"]:
             check["seconds"] = "<seconds>"
         golden.check(
             {
                 "report": record,
-                "require": golden.attempt(conformance.require, False, "no"),
-                "require_ok": golden.attempt(conformance.require, True, "no"),
+                "require": golden.attempt(
+                    conformance.Probe.require, False, "no"
+                ),
+                "require_ok": golden.attempt(
+                    conformance.Probe.require, True, "no"
+                ),
                 "raises_ok": golden.attempt(
-                    conformance.raises, KeyError, lambda: {}["x"], "lookup"
+                    conformance.Probe.raises,
+                    KeyError,
+                    lambda: {}["x"],
+                    "lookup",
                 ),
                 "raises_other": golden.attempt(
-                    conformance.raises, KeyError, lambda: 1 / 0, "divide"
+                    conformance.Probe.raises, KeyError, lambda: 1 / 0, "divide"
                 ),
                 "raises_none": golden.attempt(
-                    conformance.raises, KeyError, lambda: None, "noop"
+                    conformance.Probe.raises, KeyError, lambda: None, "noop"
                 ),
                 "category": conformance.ConformanceError.category,
             }

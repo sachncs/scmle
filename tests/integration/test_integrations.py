@@ -13,9 +13,9 @@ from scmle.runtime import scheduler
 
 def test_mlflow_store_records_runs_trials_and_lineage(binary_frame, tmp_path):
     pytest.importorskip("mlflow")
-    from scmle.storage import mlflow_store
+    from scmle.storage import tracking
 
-    store = mlflow_store.Mlflow(
+    store = tracking.Mlflow(
         f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}", "scmle-test"
     )
     spec = support.make_project(binary_frame, "y", budget=300).spec
@@ -39,13 +39,13 @@ def test_mlflow_store_records_runs_trials_and_lineage(binary_frame, tmp_path):
 
 def test_mlflow_store_reuses_the_parent_run_on_resume(binary_frame, tmp_path):
     pytest.importorskip("mlflow")
-    from scmle.storage import mlflow_store
+    from scmle.storage import tracking
 
-    store = mlflow_store.Mlflow(
+    store = tracking.Mlflow(
         f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}", "scmle-resume"
     )
     store.commence("run_x", "hash", "/tmp/x", "2026-10-15T00:00:00+00:00")
-    again = mlflow_store.Mlflow(
+    again = tracking.Mlflow(
         f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}", "scmle-resume"
     )
     again.commence("run_x", "hash", "/tmp/x", "2026-10-15T01:00:00+00:00")
@@ -63,10 +63,10 @@ def test_mlflow_without_the_library_is_a_config_error(monkeypatch):
         return real_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", blocked)
-    from scmle.storage import mlflow_store
+    from scmle.storage import tracking
 
     with pytest.raises(errors.ConfigError, match="tracking"):
-        mlflow_store.Mlflow()
+        tracking.Mlflow()
 
 
 def test_ray_backend_maps_in_order():
@@ -119,13 +119,13 @@ def test_unknown_executor_is_rejected():
 
 def test_mlflow_artifacts_stay_beside_the_sqlite_store(tmp_path, monkeypatch):
     pytest.importorskip("mlflow")
-    from scmle.storage import mlflow_store
+    from scmle.storage import tracking
 
     monkeypatch.chdir(tmp_path)
-    location = mlflow_store.Mlflow.locate(
+    location = tracking.Mlflow.locate(
         f"sqlite:///{tmp_path / 'tracking' / 'mlflow.db'}"
     )
 
     assert location == (tmp_path / "tracking" / "mlflow-artifacts").as_uri()
-    assert mlflow_store.Mlflow.locate(None) is None
-    assert mlflow_store.Mlflow.locate("http://host:5000") is None
+    assert tracking.Mlflow.locate(None) is None
+    assert tracking.Mlflow.locate("http://host:5000") is None

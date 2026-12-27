@@ -5,15 +5,21 @@ per scmle run and one child run per trial, so the MLflow UI and registry can
 be used without changing how runs are executed.
 """
 
+import abc
+import dataclasses
 import json
+import logging
 import math
 import pathlib
 from typing import Any
 from typing import cast
+from typing import ClassVar
 
 from scmle.contracts import errors
 from scmle.contracts import experiments
 from scmle.storage import stores
+
+logger = logging.getLogger(__name__)
 
 RUN_TAG = "scmle.run_id"
 LINEAGE_ARTIFACTS = frozenset({"config_json", "artifacts"})
@@ -24,6 +30,143 @@ TERMINAL = {
     "CANCELLED": "KILLED",
     "BLOCKED": "FAILED",
 }
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Field(abc.ABC):
+    """One run field and how MLflow records it.
+
+    A subclass names the fields it records in `names` and registers itself
+    for them; any other field is a `Tag`.
+
+    Attributes:
+        kinds: Field name to the subclass that records it.
+        names: The field names a subclass records.
+        name: The field name.
+        value: The field value.
+    """
+
+    kinds: ClassVar[dict[str, type["Field"]]] = {}
+    names: ClassVar[frozenset[str]] = frozenset()
+
+    name: str
+    value: Any
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass for each name it records.
+
+        Args:
+            **kwargs: Passed on to the base class.
+        """
+        super(Field, cls).__init_subclass__(**kwargs)
+        for name in cls.names:
+            Field.kinds[name] = cls
+
+    @classmethod
+    def wrap(cls, name: str, value: Any) -> "Field":
+        """Builds the field of the kind registered for a name.
+
+        Args:
+            name: The field name.
+            value: The field value.
+
+        Returns:
+            The registered kind's field, or a `Tag` for an unregistered name.
+        """
+        return cls.kinds.get(name, Tag)(name=name, value=value)
+
+    def text(self) -> str:
+        """The value as text: a dict as JSON, anything else through `str`.
+
+        Returns:
+            The text MLflow stores.
+        """
+        return (
+            json.dumps(self.value)
+            if isinstance(self.value, dict)
+            else str(self.value)
+        )
+
+    @abc.abstractmethod
+    def log(self, client: Any, parent: str) -> None:
+        """Records the field on a run.
+
+        Args:
+            client: The MLflow client.
+            parent: The MLflow run id.
+        """
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Tag(Field):
+    """A field recorded as a `scmle.<name>` tag."""
+
+    def log(self, client: Any, parent: str) -> None:
+        """Sets the tag.
+
+        Args:
+            client: The MLflow client.
+            parent: The MLflow run id.
+        """
+        client.set_tag(parent, f"scmle.{self.name}", self.text())
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Metric(Field):
+    """The cross-validated score, recorded as a metric when it is set."""
+
+    names: ClassVar[frozenset[str]] = frozenset({"cv_score"})
+
+    def log(self, client: Any, parent: str) -> None:
+        """Logs the metric, or a tag when the value is None.
+
+        Args:
+            client: The MLflow client.
+            parent: The MLflow run id.
+        """
+        if self.value is None:
+            Tag(name=self.name, value=self.value).log(client, parent)
+            return
+        client.log_metric(parent, self.name, float(self.value))
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Metrics(Field):
+    """Test metrics, each non-NaN entry logged as a `test.<key>` metric."""
+
+    names: ClassVar[frozenset[str]] = frozenset({"test_metrics"})
+
+    def log(self, client: Any, parent: str) -> None:
+        """Logs each metric; the value may be a dict or a JSON string.
+
+        Args:
+            client: The MLflow client.
+            parent: The MLflow run id.
+        """
+        metrics = (
+            self.value
+            if isinstance(self.value, dict)
+            else json.loads(cast("str", self.value))
+        )
+        for key, number in metrics.items():
+            if not math.isnan(float(number)):
+                client.log_metric(parent, f"test.{key}", float(number))
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Artifact(Field):
+    """A lineage field, logged as a JSON text artifact."""
+
+    names: ClassVar[frozenset[str]] = LINEAGE_ARTIFACTS
+
+    def log(self, client: Any, parent: str) -> None:
+        """Logs the artifact `<name>.json`.
+
+        Args:
+            client: The MLflow client.
+            parent: The MLflow run id.
+        """
+        client.log_text(parent, self.text(), f"{self.name}.json")
 
 
 class Mlflow(stores.Store):
@@ -47,6 +190,7 @@ class Mlflow(stores.Store):
             import mlflow  # noqa: PLC0415 -- optional dependency  # pyright: ignore[reportMissingImports]  # optional extra, imported lazily and guarded; not installed in the type-check environment
             from mlflow import tracking  # noqa: PLC0415 -- optional dependency  # pyright: ignore[reportMissingImports]  # optional extra, imported lazily and guarded; not installed in the type-check environment
         except ImportError as error:
+            logger.debug("refused Mlflow: the tracking extra is missing")
             raise errors.ConfigError(
                 "Mlflow needs the 'tracking' extra (mlflow)"
             ) from error
@@ -139,6 +283,7 @@ class Mlflow(stores.Store):
     def revise(self, run_id: str, **fields: Any) -> None:
         """Maps fields to tags, metrics and run status.
 
+        Each field is recorded by the `Field` kind registered for its name:
         `cv_score` and each `test_metrics` entry (non-NaN) become metrics; the
         fields in `LINEAGE_ARTIFACTS` are logged as JSON text artifacts; any
         other field becomes a `scmle.<name>` tag. A `state` field in `TERMINAL`
@@ -154,29 +299,7 @@ class Mlflow(stores.Store):
         if parent is None:
             return
         for name, value in fields.items():
-            if name == "cv_score" and value is not None:
-                self.client.log_metric(parent, "cv_score", float(value))
-            elif name == "test_metrics":
-                metrics = (
-                    value
-                    if isinstance(value, dict)
-                    else json.loads(cast("str", value))
-                )
-                for key, number in metrics.items():
-                    if not math.isnan(float(number)):  # Skip NaN.
-                        self.client.log_metric(
-                            parent, f"test.{key}", float(number)
-                        )
-            elif name in LINEAGE_ARTIFACTS:
-                text = (
-                    json.dumps(value) if isinstance(value, dict) else str(value)
-                )
-                self.client.log_text(parent, text, f"{name}.json")
-            else:
-                text = (
-                    json.dumps(value) if isinstance(value, dict) else str(value)
-                )
-                self.client.set_tag(parent, f"scmle.{name}", text)
+            Field.wrap(name, value).log(self.client, parent)
         state = fields.get("state")
         if state in TERMINAL:
             self.client.set_terminated(parent, TERMINAL[state])

@@ -156,7 +156,11 @@ def test_a_selected_subset_marks_the_rest_not_selected_and_the_report_is_json():
 
 def sample(n):
     return observability.Sample(
-        f"m{n}", observability.Indicator.THROUGHPUT, float(n), "count", STAMP
+        name=f"m{n}",
+        kind=observability.Indicator.THROUGHPUT,
+        value=float(n),
+        unit="count",
+        timestamp=STAMP,
     )
 
 
@@ -237,9 +241,9 @@ def test_a_killed_writers_temp_file_does_not_make_the_store_unlistable(
     (tmp_path / "runs" / "a" / ".step.json.q1w2e3r4.tmp").write_bytes(b"half")
     (tmp_path / "runs" / "a" / ".put-abcdef").write_bytes(b"half")
     assert [m.key for m in store.catalog("runs/")] == ["runs/a/step.json"]
-    assert objectstore.partial(".x.json.abc.tmp")
-    assert not objectstore.partial("x.tmp")
-    assert not objectstore.partial("step.json")
+    assert objectstore.Disk.partial(".x.json.abc.tmp")
+    assert not objectstore.Disk.partial("x.tmp")
+    assert not objectstore.Disk.partial("step.json")
 
 
 def test_the_time_scale_defaults_to_one_and_is_validated(monkeypatch):

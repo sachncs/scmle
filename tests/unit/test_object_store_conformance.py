@@ -6,6 +6,7 @@ from scmle.contracts import errors
 from scmle.runtime import retry
 from scmle.storage import conformance
 from scmle.storage import objectstore
+from scmle.storage import retrier
 
 
 def make_local(tmp_path):
@@ -18,24 +19,24 @@ def store(tmp_path):
 
 
 def test_the_conformance_suite_passes_on_the_local_backend(store):
-    report = conformance.certify(store, run_id="unit")
+    report = conformance.Conformance.certify(store, run="unit")
     failed = [(r.name, r.detail) for r in report.results if not r.passed]
     assert failed == []
     assert report.passed
-    assert len(report.results) == len(conformance.CHECKS)
+    assert len(report.results) == len(conformance.Probe.registry)
 
 
 def test_the_suite_leaves_nothing_behind(store):
-    conformance.certify(store, run_id="clean")
+    conformance.Conformance.certify(store, run="clean")
     assert store.catalog("") == []
 
 
 def test_the_suite_catches_a_backend_that_breaks_a_promise(tmp_path):
     class Overwriting(objectstore.Disk):
-        def put(self, key, data, *, if_absent=False, if_version=None):
-            return super().put(key, data, if_version=if_version)
+        def put(self, key, data, *, exclusive=False, expected=None):
+            return super().put(key, data, expected=expected)
 
-    report = conformance.certify(Overwriting(tmp_path / "bad"))
+    report = conformance.Conformance.certify(Overwriting(tmp_path / "bad"))
     failed = {r.name for r in report.results if not r.passed}
     assert failed == {"create", "stampede"}
     assert not report.passed
@@ -44,10 +45,10 @@ def test_the_suite_catches_a_backend_that_breaks_a_promise(tmp_path):
 def test_the_suite_catches_a_backend_without_compare_and_swap(tmp_path):
     # CON-1: leases need a swap that refuses a stale version.
     class Blind(objectstore.Disk):
-        def put(self, key, data, *, if_absent=False, if_version=None):
-            return super().put(key, data, if_absent=if_absent)
+        def put(self, key, data, *, exclusive=False, expected=None):
+            return super().put(key, data, exclusive=exclusive)
 
-    report = conformance.certify(Blind(tmp_path / "blind"))
+    report = conformance.Conformance.certify(Blind(tmp_path / "blind"))
     failed = {r.name for r in report.results if not r.passed}
     assert failed == {"swap", "contend"}
 
@@ -66,7 +67,7 @@ def test_a_kept_extended_prefix_is_the_same_path(
     # Under racing writers Windows' realpath can keep the `\\?\` prefix it
     # normally strips; that was read as a link and refused the key.
     monkeypatch.setattr(objectstore.os.path, "realpath", lambda p: returned)
-    assert objectstore.direct(path) is expected
+    assert objectstore.Disk.direct(path) is expected
 
 
 def test_the_uri_names_the_backend_and_prefix(tmp_path):
@@ -89,13 +90,11 @@ class Flaky(objectstore.Disk):
         self.failures = list(failures)
         self.puts = 0
 
-    def put(self, key, data, *, if_absent=False, if_version=None):
+    def put(self, key, data, *, exclusive=False, expected=None):
         self.puts += 1
         if self.failures:
             raise self.failures.pop(0)
-        return super().put(
-            key, data, if_absent=if_absent, if_version=if_version
-        )
+        return super().put(key, data, exclusive=exclusive, expected=expected)
 
 
 def test_transient_failures_are_retried_with_the_declared_backoff(tmp_path):
@@ -107,7 +106,7 @@ def test_transient_failures_are_retried_with_the_declared_backoff(tmp_path):
             objectstore.TransientError("b"),
         ],
     )
-    store = objectstore.Retrier(
+    store = retrier.Retrier(
         inner,
         retry.Retries(attempts=4, base_delay_seconds=1, factor=2),
         sleep=waits.append,
@@ -123,7 +122,7 @@ def test_retries_stop_at_the_budget_and_never_retry_a_permanent_error(
     waits = []
     transient = objectstore.TransientError("slow")
     inner = Flaky(tmp_path / "r", [transient] * 3)
-    store = objectstore.Retrier(
+    store = retrier.Retrier(
         inner,
         retry.Retries(attempts=3, base_delay_seconds=0.1),
         sleep=waits.append,
@@ -139,7 +138,9 @@ def test_retries_stop_at_the_budget_and_never_retry_a_permanent_error(
 
 
 def test_retry_policy_is_validated_and_deterministic():
-    policy = retry.Retries(5, 0.5, 2.0, 3.0)
+    policy = retry.Retries(
+        attempts=5, base_delay_seconds=0.5, factor=2.0, max_delay_seconds=3.0
+    )
     assert policy.delays() == [0.5, 1.0, 2.0, 3.0]
     for bad in (
         {"attempts": 0},
@@ -155,25 +156,25 @@ def test_a_denied_link_onto_a_taken_path_means_already_exists(tmp_path):
     taken = tmp_path / "taken"
     taken.write_bytes(b"x")
     denied = PermissionError(13, "Access is denied")
-    assert objectstore.occupied(denied, taken)
-    assert objectstore.occupied(FileExistsError(), taken)
+    assert objectstore.Claim(taken).occupied(denied)
+    assert objectstore.Claim(taken).occupied(FileExistsError())
 
 
 def test_a_denied_link_onto_a_missing_path_is_a_real_error(tmp_path):
     denied = PermissionError(13, "Access is denied")
-    assert not objectstore.occupied(denied, tmp_path / "absent")
-    assert not objectstore.occupied(
-        OSError(28, "No space left"), tmp_path / "absent"
+    assert not objectstore.Claim(tmp_path / "absent").occupied(denied)
+    assert not objectstore.Claim(tmp_path / "absent").occupied(
+        OSError(28, "No space left")
     )
 
 
 def test_a_racer_that_dies_is_reported_with_its_error(tmp_path):
     class Broken(objectstore.Disk):
-        def put(self, key, data, *, if_absent=False):
+        def put(self, key, data, *, exclusive=False):
             raise OSError("disk on fire")
 
     with pytest.raises(conformance.ConformanceError, match="disk on fire"):
-        conformance.stampede(Broken(tmp_path / "r"), "base")
+        conformance.Stampede(Broken(tmp_path / "r"), "base").run()
 
 
 def test_path_of_is_lexical_and_never_leaves_the_root(tmp_path):
@@ -199,5 +200,5 @@ def test_a_temp_file_that_cannot_be_removed_is_logged(
     monkeypatch.setattr(type(held), "unlink", refuse)
     monkeypatch.setattr(objectstore.time, "sleep", lambda seconds: None)
     with caplog.at_level("WARNING", logger=objectstore.__name__):
-        objectstore.discard(held)
+        objectstore.Claim.discard(held)
     assert any("left behind" in r.getMessage() for r in caplog.records)

@@ -5,7 +5,6 @@ import os
 
 import pytest
 
-from scmle import cli
 from scmle.contracts import errors
 from scmle.contracts import experiments
 from scmle.security import access
@@ -35,7 +34,7 @@ def pair(shared):
 
 
 def test_the_conformance_suite_passes_inside_a_tenancy(shared):
-    report = conformance.certify(tenancy.Tenancy(shared, "acme"))
+    report = conformance.Conformance.certify(tenancy.Tenancy(shared, "acme"))
     assert [r.name for r in report.results if not r.passed] == []
     assert shared.catalog() == []
 
@@ -71,7 +70,7 @@ def test_a_crafted_key_is_refused_for_every_operation(pair, key):
         lambda: acme.get(key),
         lambda: acme.head(key),
         lambda: acme.put(key, b"x"),
-        lambda: acme.put(key, b"x", if_absent=True),
+        lambda: acme.put(key, b"x", exclusive=True),
         lambda: acme.delete(key),
         lambda: acme.catalog(key + "/"),
     )
@@ -185,65 +184,13 @@ def test_a_backend_that_ignores_the_prefix_cannot_leak(tmp_path):
         tenancy.Tenancy(inner, "acme").catalog()
 
 
-def test_adopt_moves_legacy_objects_and_resumes(shared):
-    shared.put("bundles/v1.json", b"one")
-    shared.put("runs/r1.json", b"two")
-    tenancy.Tenancy(shared, "globex").put("keep.json", b"g")
-    acme = tenancy.Tenancy(shared, "acme")
-    # An interrupted earlier run copied one object but did not remove it.
-    shared.put("tenants/acme/bundles/v1.json", b"one")
-    assert acme.adopt() == ["bundles/v1.json", "runs/r1.json"]
-    assert [m.key for m in acme.catalog()] == [
-        "bundles/v1.json",
-        "runs/r1.json",
-    ]
-    assert [m.key for m in shared.catalog()] == [
-        "tenants/acme/bundles/v1.json",
-        "tenants/acme/runs/r1.json",
-        "tenants/globex/keep.json",
-    ]
-    assert acme.adopt() == []
-
-
-def test_adopt_refuses_to_overwrite_a_different_object(shared):
-    shared.put("a.json", b"legacy")
-    acme = tenancy.Tenancy(shared, "acme")
-    acme.put("a.json", b"newer")
-    with pytest.raises(objectstore.ConflictError):
-        acme.adopt()
-    assert shared.get("a.json")[0] == b"legacy"
-    assert acme.get("a.json")[0] == b"newer"
-
-
-def test_the_store_adopt_command_moves_and_resumes(shared, capsys):
-    shared.put("bundles/v1.json", b"one")
-    shared.put("runs/r1.json", b"two")
-    # An interrupted earlier run copied one object but did not remove it.
-    shared.put("tenants/acme/bundles/v1.json", b"one")
-    root = str(shared.root)
-    command = ["store", "adopt", "--root", root, "--tenant", "acme"]
-    assert cli.main(command) == cli.EXIT_OK
-    assert capsys.readouterr().out.split() == [
-        "bundles/v1.json",
-        "runs/r1.json",
-    ]
-    assert [m.key for m in shared.catalog()] == [
-        "tenants/acme/bundles/v1.json",
-        "tenants/acme/runs/r1.json",
-    ]
-    assert cli.main(command) == cli.EXIT_OK
-    assert capsys.readouterr().out == ""
-    invalid = ["store", "adopt", "--root", root, "--tenant", "../x"]
-    assert cli.main(invalid) == cli.EXIT_FAILED
-
-
 def test_confine_follows_the_environment(shared):
-    assert tenancy.confine(shared, {}) is shared
-    confined = tenancy.confine(shared, {"SCMLE_TENANT": "acme"})
+    assert tenancy.Tenancy.confine(shared, {}) is shared
+    confined = tenancy.Tenancy.confine(shared, {"SCMLE_TENANT": "acme"})
     assert isinstance(confined, tenancy.Tenancy)
     assert confined.tenant == "acme"
     with pytest.raises(tenancy.TenantError):
-        tenancy.confine(shared, {"SCMLE_TENANT": "../x"})
+        tenancy.Tenancy.confine(shared, {"SCMLE_TENANT": "../x"})
 
 
 def trial():

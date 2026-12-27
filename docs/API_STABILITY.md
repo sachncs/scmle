@@ -310,7 +310,7 @@ Phase 6 lane `rest` renamed these pinned names, with no alias:
 | `access.require_authentication_for` | `access.insist` |
 | `objectstore.LocalObjectStore` | `objectstore.Disk` |
 | `objectstore.ObjectMeta` | `objectstore.Metadata` |
-| `objectstore.RetryingStore` | `objectstore.Retrier` |
+| `objectstore.RetryingStore` | `retrier.Retrier` |
 | `base.CostBudget` | `base.Budget` |
 | `base.CostRate` | `base.Rate` |
 | `base.RunManifest` | `base.Manifest` |
@@ -356,7 +356,8 @@ single-word names (`Config.data.time_column` is `Config.data.time`,
 alone. The old names are removed, with no alias: an old `Project` keyword
 or attribute (also those lane `rest` renamed) raises `TypeError` or
 `AttributeError`, and an old configuration field, CLI flag or `gates.toml`
-variable is refused; only the hash still reads the version-1 layout.
+variable is refused. The configuration hash (`Config.digest`) is computed on
+the current layout.
 
 ## Non-tabular opt-in
 
@@ -483,3 +484,24 @@ members name a module or class this build does not have is refused the same
 way, with `ArtifactError` (`tests/unit/test_unit_bundleparts.py::test_unpickle_explains_a_member_from_another_build`). The
 loader has no option that reads an earlier format: `allow_legacy_format` was
 removed with the other backward-compatibility paths.
+
+## Stored records
+
+Every stored record kind reads one schema version, the one this build
+writes. The record migrations (`records.Migration`, `records.History`,
+`records.Nested`, each kind's `migrations`, `former` and `LEGACY` layouts),
+the version-1 anchors (`Record.anchor`, `Config.anchor` over the
+version-1 keys, `Test.anchor`, the custody manifest's version-1 seal),
+`scmle records upgrade`, `scmle store adopt` (`Tenancy.adopt`) and the
+tracking database's column migration (`Sqlite.migrate`) are removed, with
+no alias. A record at another version is refused with `InputError` (or the
+kind's `ConfigError`/`ArtifactError`) naming both versions; a tracking
+database created without a current column is refused with `ArtifactError`.
+Hashes and signatures are computed over the current layout: the
+configuration hash, the charter hash and its signature, the custody
+manifest seal, the survivor fingerprint, the curation digest, the serving
+schema digest, the approval signature and the deployment record and
+specification digests changed once and are stable from here.
+`records.Spelling` (field names to stored keys, `write` and `read`) and
+`records.Version` (`load`, `strip`, `stamp`, `check`) are the layer that
+remains.

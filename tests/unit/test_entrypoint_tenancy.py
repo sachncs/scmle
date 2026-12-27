@@ -36,7 +36,12 @@ def job(run: str) -> base.Job:
         project={"data": "data/t.csv", "target": "y"},
         identity="scmle-training",
         resources=base.Resources(cpu=1.0, memory_mb=1024),
-        retries=retry.Retries(3, 10.0, 2.0, 60.0),
+        retries=retry.Retries(
+            attempts=3,
+            base_delay_seconds=10.0,
+            factor=2.0,
+            max_delay_seconds=60.0,
+        ),
     )
 
 
@@ -103,7 +108,7 @@ def test_a_tenant_job_reads_the_spec_its_confined_runner_registered(
 ):
     monkeypatch.delenv(tenancy.VARIABLE, raising=False)
     shared = objectstore.Disk(tmp_path)
-    runner = tenancy.confine(shared, {tenancy.VARIABLE: TENANT})
+    runner = tenancy.Tenancy.confine(shared, {tenancy.VARIABLE: TENANT})
     spec = job("tenant-run")
     store(runner, spec)
     environ = {

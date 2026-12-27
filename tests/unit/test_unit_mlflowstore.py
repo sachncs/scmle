@@ -15,7 +15,7 @@ import pytest
 
 from scmle.contracts import errors
 from scmle.contracts import experiments
-from scmle.storage import mlflow_store
+from scmle.storage import tracking
 
 CLAUSE = re.compile(r"tags\.`([^`]+)` = '([^']*)'")
 
@@ -103,7 +103,7 @@ def library(monkeypatch):
 
 
 def make(library, uri=None, experiment="scmle"):
-    return mlflow_store.Mlflow(uri, experiment)
+    return tracking.Mlflow(uri, experiment)
 
 
 def trial(identifier="t1", status="ok", score=0.5, **kwargs):
@@ -122,7 +122,7 @@ def trial(identifier="t1", status="ok", score=0.5, **kwargs):
 def test_the_store_needs_mlflow(monkeypatch):
     monkeypatch.setitem(sys.modules, "mlflow", None)
     with pytest.raises(errors.ConfigError, match="'tracking' extra"):
-        mlflow_store.Mlflow()
+        tracking.Mlflow()
 
 
 def test_the_store_creates_or_reuses_its_experiment(library, tmp_path):
@@ -142,7 +142,7 @@ def test_the_store_creates_or_reuses_its_experiment(library, tmp_path):
 
 
 def test_locate_puts_artifacts_beside_a_sqlite_file(tmp_path):
-    locate = mlflow_store.Mlflow.locate
+    locate = tracking.Mlflow.locate
     assert locate(None) is None
     assert locate("http://server") is None
     assert locate("sqlite://relative.db") is None
@@ -339,9 +339,6 @@ def test_history_keeps_completed_fingerprinted_runs(library):
 
 
 def test_the_module_constants():
-    assert mlflow_store.RUN_TAG == "scmle.run_id"
-    assert mlflow_store.PARENT_TAG == "mlflow.parentRunId"
-    assert (
-        frozenset({"config_json", "artifacts"})
-        == mlflow_store.LINEAGE_ARTIFACTS
-    )
+    assert tracking.RUN_TAG == "scmle.run_id"
+    assert tracking.PARENT_TAG == "mlflow.parentRunId"
+    assert frozenset({"config_json", "artifacts"}) == tracking.LINEAGE_ARTIFACTS

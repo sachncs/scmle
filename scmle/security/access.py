@@ -537,7 +537,7 @@ def assemble(environ: Mapping[str, str]) -> Gateway | None:
         )
     if settings.tenant:
         try:
-            tenancy.qualify(settings.tenant)
+            tenancy.Tenant(name=settings.tenant)
         except tenancy.TenantError as error:
             raise errors.ConfigError(str(error)) from error
         foreign = sorted(

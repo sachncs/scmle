@@ -12,6 +12,7 @@ import pytest
 
 from scmle.runtime import retry
 from scmle.storage import objectstore
+from scmle.storage import retrier
 
 
 def http(code):
@@ -53,8 +54,15 @@ def test_the_store_wrapper_retries_a_busy_file(tmp_path):
         return real(key, data, **options)
 
     inner.put = busy
-    store = objectstore.Retrier(
-        inner, retry.Retries(3, 0.0, 1.0, 0.0), sleep=lambda seconds: None
+    store = retrier.Retrier(
+        inner,
+        retry.Retries(
+            attempts=3,
+            base_delay_seconds=0.0,
+            factor=1.0,
+            max_delay_seconds=0.0,
+        ),
+        sleep=lambda seconds: None,
     )
     store.put("a", b"1")
     assert calls["n"] == 2 and inner.get("a")[0] == b"1"
