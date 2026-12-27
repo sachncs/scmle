@@ -22,7 +22,7 @@ class Planning(reader.Reader):
         """Derives the chartered question; the charter must be signed.
 
         The charter hash is recomputed over the stored charter text, and the
-        charter is read through `contracts.parse`, so a charter of another
+        charter is read through `Charter.parse`, so a charter of another
         schema version or one that is not a valid charter is a finding.
         """
         name = "question"
@@ -38,7 +38,10 @@ class Planning(reader.Reader):
                     "the charter hash does not match its text",
                 )
             charter = self.decode(
-                "run/analysis_charter.json", name, contracts.parse, stored
+                "run/analysis_charter.json",
+                name,
+                contracts.Charter.parse,
+                stored,
             )
             if charter is not None:
                 facts = {

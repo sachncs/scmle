@@ -38,16 +38,16 @@ def test_an_unknown_unit_is_refused():
 
 def test_the_field_in_an_older_format_is_refused(tmp_path):
     charter = make_charter(purpose=contracts.NEW_ENTITY)
-    wrapper = sealing.envelope(charter, "k")
+    wrapper = sealing.File.envelope(charter, "k")
     assert wrapper["format"] == 6
     wrapper["format"] = 5
     path = tmp_path / "charter.json"
     path.write_text(json.dumps(wrapper))
     with pytest.raises(errors.ConfigError, match="purpose"):
-        sealing.read(path, signing_key="k")
+        sealing.File(path=path).read(signing_key="k")
 
 
 def test_a_format_six_charter_is_read_back(tmp_path):
     charter = make_charter(purpose=contracts.KNOWN_ENTITY_FUTURE)
-    path = sealing.inscribe(tmp_path / "charter.json", charter, "k")
-    assert sealing.read(path, signing_key="k").charter == charter
+    path = sealing.File(path=tmp_path / "charter.json").inscribe(charter, "k")
+    assert sealing.File(path=path).read(signing_key="k").charter == charter

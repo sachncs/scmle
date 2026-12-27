@@ -24,9 +24,19 @@ from scmle.assurance.robustness.stability import permutation
 from scmle.contracts import qualification
 
 RICH = (
-    contracts.Choice("imputation", ("median", "complete_case"), "median"),
-    contracts.Choice("outlier_rule", ("none", "winsorize", "iqr_drop"), "none"),
-    contracts.Choice("inclusion", ("all", "first_half", "second_half"), "all"),
+    contracts.Choice(
+        name="imputation", options=("median", "complete_case"), default="median"
+    ),
+    contracts.Choice(
+        name="outlier_rule",
+        options=("none", "winsorize", "iqr_drop"),
+        default="none",
+    ),
+    contracts.Choice(
+        name="inclusion",
+        options=("all", "first_half", "second_half"),
+        default="all",
+    ),
 )
 WALL = ("seconds",)
 

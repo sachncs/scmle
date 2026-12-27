@@ -69,9 +69,11 @@ def block(**changes) -> causal.Question:
         "estimand": "ATE",
         "assumptions": ASSUMPTIONS,
         "strategies": ("backdoor_aipw",),
-        "controls": (causal.Control("outcome", "nco"),),
+        "controls": (causal.Control(kind="outcome", variable="nco"),),
         "strata": ("region",),
-        "sensitivity": causal.Confounding("strongest_observed", 1.0),
+        "sensitivity": causal.Confounding(
+            benchmark="strongest_observed", strength=1.0
+        ),
     }
     values.update(changes)
     return causal.Question(**values)
@@ -125,7 +127,11 @@ def test_with_a_checked_dag_and_certificates_the_claim_is_confirmed():
             ("b", "nco"),
         ),
     )
-    spec = block(sensitivity=causal.Confounding("strongest_observed", 0.2))
+    spec = block(
+        sensitivity=causal.Confounding(
+            benchmark="strongest_observed", strength=0.2
+        )
+    )
     out = go(spec, observational(3000, 3), observational(5000, 4), dag=graph)
     claims = out.documents["causal_claims.json"]
     assert claims["tier"] == "confirmed", claims["reasons"]
@@ -261,7 +267,7 @@ def test_difference_in_differences_runs_through_the_same_documents():
         adoption="g",
         assumptions=("parallel_trends", "no_anticipation", "no_interference"),
         strategies=("did",),
-        controls=(causal.Control("outcome", "nco"),),
+        controls=(causal.Control(kind="outcome", variable="nco"),),
         strata=("region",),
         sensitivity=causal.Confounding(multiple=1.0),
     )

@@ -20,7 +20,7 @@ def inscribe(tmp_path, **overrides):
     values = {"effect": 0.5, "quota": 3}
     values.update(overrides)
     path = tmp_path / "charter.json"
-    sealing.inscribe(path, make_charter(**values), signing_key=KEY)
+    sealing.File(path=path).inscribe(make_charter(**values), signing_key=KEY)
     return path
 
 
@@ -77,9 +77,11 @@ def test_the_charter_artifacts_are_written_and_verifiable(
         json.loads((folder / "split_manifest.json").read_text())
     )
     assert len(loaded.sha256) == 64
-    assert sealing.read(
-        folder / "analysis_charter.json", signing_key=KEY
-    ).signed
+    assert (
+        sealing.File(path=folder / "analysis_charter.json")
+        .read(signing_key=KEY)
+        .signed
+    )
     sealed.Journal(folder / "custody_log.jsonl")
 
 
@@ -358,13 +360,17 @@ def test_a_run_without_a_charter_writes_no_admissibility_artifacts(
 
 RICH_MULTIVERSE = (
     scmle.assurance.charter.contracts.Choice(
-        "imputation", ("median", "complete_case"), "median"
+        name="imputation", options=("median", "complete_case"), default="median"
     ),
     scmle.assurance.charter.contracts.Choice(
-        "outlier_rule", ("none", "winsorize", "iqr_drop"), "none"
+        name="outlier_rule",
+        options=("none", "winsorize", "iqr_drop"),
+        default="none",
     ),
     scmle.assurance.charter.contracts.Choice(
-        "inclusion", ("all", "first_half", "second_half"), "all"
+        name="inclusion",
+        options=("all", "first_half", "second_half"),
+        default="all",
     ),
 )
 

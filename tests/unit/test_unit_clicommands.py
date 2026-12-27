@@ -292,7 +292,9 @@ def test_charter_init_writes_a_template_once(tmp_path):
     path = tmp_path / "charter.json"
     args = parse(intake.Charter, ["init", str(path)])
     assert intake.Charter().execute(args) == command.EXIT_OK
-    assert json.loads(path.read_text("utf-8")) == (intake.contracts.template())
+    assert json.loads(path.read_text("utf-8")) == (
+        intake.contracts.Charter.template()
+    )
     assert path.read_text("utf-8").endswith("}\n")
     with pytest.raises(errors.ConfigError, match="exists; pass --force"):
         intake.Charter().execute(args)

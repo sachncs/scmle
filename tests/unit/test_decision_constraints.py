@@ -9,7 +9,12 @@ from scmle.decision import constraints
 
 def constraint(criterion="equal_opportunity", gap=0.05, **kwargs):
     return decision.Constraint(
-        "sex", criterion, gap, "group_thresholds", "counsel", **kwargs
+        attribute="sex",
+        criterion=criterion,
+        gap=gap,
+        mechanism="group_thresholds",
+        attestation="counsel",
+        **kwargs,
     )
 
 

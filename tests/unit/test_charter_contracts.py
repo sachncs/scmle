@@ -6,6 +6,7 @@ import json
 import pytest
 
 from scmle.assurance.charter import contracts
+from scmle.assurance.charter import sealing
 from scmle.assurance.ledger import budget
 from scmle.contracts import errors
 
@@ -19,7 +20,9 @@ def make_charter(**overrides):
             target="churned within 30 days of the prediction moment",
             moment="first day of each billing month",
             intercurrent=(
-                contracts.Event("account closed", "treat as outcome"),
+                contracts.Event(
+                    event="account closed", strategy="treat as outcome"
+                ),
             ),
             summary="ROC AUC",
         ),
@@ -40,7 +43,9 @@ def make_charter(**overrides):
         "power": 0.8,
         "budget": budget.Alpha.create(0.05, 0.1),
         "multiverse": (
-            contracts.Choice("imputation", ("median", "mice"), "median"),
+            contracts.Choice(
+                name="imputation", options=("median", "mice"), default="median"
+            ),
         ),
         "seed": 7,
     }
@@ -164,11 +169,13 @@ def test_from_dict_rejects_unknown_and_missing_fields():
 
 def test_multiverse_default_must_be_one_of_the_options():
     with pytest.raises(ValueError, match="default"):
-        contracts.Choice("imputation", ("median", "mice"), "knn")
+        contracts.Choice(
+            name="imputation", options=("median", "mice"), default="knn"
+        )
 
 
 def test_load_rejects_malformed_json_as_a_config_error(tmp_path):
     path = tmp_path / "charter.json"
     path.write_text("{not json")
     with pytest.raises(errors.ConfigError):
-        contracts.peek(path)
+        sealing.File(path=path).peek()

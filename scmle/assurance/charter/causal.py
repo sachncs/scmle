@@ -15,9 +15,9 @@ record when empty, so a format 4 causal charter keeps its hash and signature
 too.
 """
 
-from collections.abc import Iterable
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -25,6 +25,8 @@ from typing import Self
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 CAUSAL_ESTIMANDS = ("ATE", "ATT", "LATE", "ATT_DID", "ATT_SC", "LATE_RD")
 UNCONFOUNDEDNESS_PREFIX = "unconfoundedness_given:"
@@ -47,60 +49,7 @@ NEGATIVE_CONTROL_KINDS = ("outcome", "exposure")
 BENCHMARKS = ("strongest_observed", "fixed")
 
 
-def adjusters(assumptions: Iterable[str]) -> tuple[str, ...] | None:
-    """Extracts the covariates named by `unconfoundedness_given:...`.
-
-    Only the first item that starts with the `unconfoundedness_given:`
-    prefix is read; the text after it is split on commas, stripped, and
-    blank names are dropped.
-
-    Args:
-        assumptions: Assumption words of a causal block.
-
-    Returns:
-        The covariate names in declared order; an empty tuple when the only
-        name is `none` (no adjustment needed); None when no item carries
-        the prefix.
-    """
-    for item in assumptions:
-        if item.startswith(UNCONFOUNDEDNESS_PREFIX):
-            names = item[len(UNCONFOUNDEDNESS_PREFIX) :].split(",")
-            found = tuple(n.strip() for n in names if n.strip())
-            return () if found == ("none",) else found
-    return None
-
-
-def vet(item: str) -> None:
-    """Checks an assumption word against the closed vocabulary.
-
-    Args:
-        item: One assumption: a member of `FIXED_ASSUMPTIONS`, or
-            `unconfoundedness_given:` followed by covariate names.
-
-    Raises:
-        ValueError: If `item` starts with `unconfoundedness_given:` but
-            nothing (or only whitespace) follows it, or if it is neither a
-            fixed assumption nor of that form.
-    """
-    if item in FIXED_ASSUMPTIONS:
-        return
-    if item.startswith(UNCONFOUNDEDNESS_PREFIX):
-        if (
-            adjusters([item]) is None
-            or not item[len(UNCONFOUNDEDNESS_PREFIX) :].strip()
-        ):
-            raise errors.InputError(
-                "unconfoundedness_given needs covariates, or 'none' for an "
-                "attestation that no adjustment is needed"
-            )
-        return
-    raise errors.InputError(
-        f"unknown assumption {item!r}; allowed: {FIXED_ASSUMPTIONS} and "
-        f"'{UNCONFOUNDEDNESS_PREFIX}<columns>'"
-    )
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Control:
     """A variable the treatment cannot affect that shares the confounding.
 
@@ -153,7 +102,7 @@ class Control:
         return cls(**record)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Subgroup:
     """A subgroup hypothesis: the effect among rows with given column values.
 
@@ -209,10 +158,10 @@ class Subgroup:
             The rebuilt subgroup.
         """
         qualification.Stored(kind=cls).require(record)
-        return cls(record["column"], tuple(record["values"]))
+        return cls(column=record["column"], values=tuple(record["values"]))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Attestor:
     """A person or role the charter lets sign identification assumptions.
 
@@ -233,7 +182,7 @@ class Attestor:
 
         Raises:
             ValueError: If `name` or `role` is blank, `assumptions` is not
-                a tuple, is empty, holds a word `vet` rejects,
+                a tuple, is empty, holds a word `Question.vet` rejects,
                 or contains a duplicate.
         """
         qualification.Field(name="name").require(self.name)
@@ -242,7 +191,7 @@ class Attestor:
         if not self.assumptions:
             raise errors.InputError("an attestor needs at least one assumption")
         for item in self.assumptions:
-            vet(item)
+            Question.vet(item)
         if len(set(self.assumptions)) != len(self.assumptions):
             raise errors.InputError("duplicate assumption for an attestor")
 
@@ -273,10 +222,14 @@ class Attestor:
             The rebuilt attestor.
         """
         qualification.Stored(kind=cls).require(record)
-        return cls(record["name"], record["role"], tuple(record["assumptions"]))
+        return cls(
+            name=record["name"],
+            role=record["role"],
+            assumptions=tuple(record["assumptions"]),
+        )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Confounding:
     """How strong an unmeasured confounder the claim must survive.
 
@@ -339,7 +292,7 @@ class Confounding:
         return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Question:
     """The causal question of a charter.
 
@@ -429,7 +382,7 @@ class Question:
         ):
             qualification.Field(name=name).tupled(getattr(self, name))
         for item in self.assumptions:
-            vet(item)
+            self.vet(item)
         self.check()
         self.reconcile()
         columns = [g.column for g in self.subgroups]
@@ -447,6 +400,54 @@ class Question:
         share = qualification.Field(name="retained").finite(self.retained)
         if not 0.0 < share <= 1.0:
             raise errors.InputError("retained must be within (0, 1]")
+
+    @staticmethod
+    def vet(item: str) -> None:
+        """Checks an assumption word against the closed vocabulary.
+
+        Args:
+            item: One assumption: a member of `FIXED_ASSUMPTIONS`, or
+                `unconfoundedness_given:` followed by covariate names.
+
+        Raises:
+            InputError: If `item` starts with `unconfoundedness_given:` but
+                nothing (or only whitespace) follows it, or if it is neither
+                a fixed assumption nor of that form.
+        """
+        if item in FIXED_ASSUMPTIONS:
+            return
+        if item.startswith(UNCONFOUNDEDNESS_PREFIX):
+            if not item[len(UNCONFOUNDEDNESS_PREFIX) :].strip():
+                logger.debug("unconfoundedness assumption without covariates")
+                raise errors.InputError(
+                    "unconfoundedness_given needs covariates, or 'none' for an "
+                    "attestation that no adjustment is needed"
+                )
+            return
+        logger.debug("assumption outside the vocabulary refused")
+        raise errors.InputError(
+            f"unknown assumption {item!r}; allowed: {FIXED_ASSUMPTIONS} and "
+            f"'{UNCONFOUNDEDNESS_PREFIX}<columns>'"
+        )
+
+    @property
+    def adjusters(self) -> tuple[str, ...] | None:
+        """The covariates named by `unconfoundedness_given:...`.
+
+        Only the first assumption with that prefix is read; the text after it
+        is split on commas, stripped, and blank names are dropped.
+
+        Returns:
+            The covariate names in declared order; an empty tuple when the
+            only name is `none` (no adjustment needed); None when no
+            assumption carries the prefix.
+        """
+        for item in self.assumptions:
+            if item.startswith(UNCONFOUNDEDNESS_PREFIX):
+                names = item[len(UNCONFOUNDEDNESS_PREFIX) :].split(",")
+                found = tuple(n.strip() for n in names if n.strip())
+                return () if found == ("none",) else found
+        return None
 
     def check(self) -> None:
         """Checks that no assumption or strategy is repeated.

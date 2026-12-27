@@ -26,8 +26,8 @@ def test_a_charter_without_the_block_keeps_its_hash_and_format():
 
 def test_a_signed_older_charter_still_verifies(tmp_path):
     path = tmp_path / "charter.json"
-    sealing.inscribe(path, make_charter(), signing_key="k")
-    assert sealing.read(path, signing_key="k").signed
+    sealing.File(path=path).inscribe(make_charter(), signing_key="k")
+    assert sealing.File(path=path).read(signing_key="k").signed
 
 
 def test_the_block_changes_the_hash_round_trips_and_needs_format_seven():
@@ -41,12 +41,12 @@ def test_the_block_changes_the_hash_round_trips_and_needs_format_seven():
 def test_the_block_in_an_older_format_is_refused(tmp_path):
     charter = make_charter(ingest=ingest.Ingestion())
     path = tmp_path / "charter.json"
-    sealing.inscribe(path, charter, signing_key="k")
+    sealing.File(path=path).inscribe(charter, signing_key="k")
     wrapper = json.loads(path.read_text())
     wrapper["format"] = 6
     path.write_text(json.dumps(wrapper))
     with pytest.raises(errors.ConfigError, match="ingest"):
-        sealing.read(path, signing_key="k")
+        sealing.File(path=path).read(signing_key="k")
 
 
 @pytest.mark.parametrize(
@@ -83,10 +83,13 @@ FORMAT_SEVEN_SIGNATURE = (
 
 def entity_block():
     return ingest.Entity(
-        fields=(ingest.Attribute("name"), ingest.Attribute("email", False)),
+        fields=(
+            ingest.Attribute(name="name"),
+            ingest.Attribute(name="email", fuzzy=False),
+        ),
         passes=(
-            ingest.Pass("email"),
-            ingest.Pass("name", "soundex"),
+            ingest.Pass(field="email"),
+            ingest.Pass(field="name", kind="soundex"),
         ),
     )
 
@@ -97,7 +100,10 @@ def test_a_format_seven_ingest_charter_keeps_hash_and_signature():
     assert charter.digest == FORMAT_SEVEN_HASH
     assert charter.edition == 7
     assert "entity" not in charter.encode()["ingest"]
-    assert sealing.envelope(charter, "k")["signature"] == FORMAT_SEVEN_SIGNATURE
+    assert (
+        sealing.File.envelope(charter, "k")["signature"]
+        == FORMAT_SEVEN_SIGNATURE
+    )
 
 
 def test_the_entity_block_needs_format_eight_and_round_trips():
@@ -114,27 +120,29 @@ def test_the_entity_block_needs_format_eight_and_round_trips():
 def test_the_entity_block_in_format_seven_is_refused(tmp_path):
     charter = make_charter(ingest=ingest.Ingestion(entity=entity_block()))
     path = tmp_path / "charter.json"
-    sealing.inscribe(path, charter, signing_key="k")
+    sealing.File(path=path).inscribe(charter, signing_key="k")
     wrapper = json.loads(path.read_text())
     wrapper["format"] = 7
     path.write_text(json.dumps(wrapper))
     with pytest.raises(errors.ConfigError, match="entity"):
-        sealing.read(path, signing_key="k")
+        sealing.File(path=path).read(signing_key="k")
 
 
 @pytest.mark.parametrize(
     "build",
     [
-        lambda: ingest.Entity((), (ingest.Pass("a"),)),
-        lambda: ingest.Entity((ingest.Attribute("a"),), ()),
+        lambda: ingest.Entity(fields=(), passes=(ingest.Pass(field="a"),)),
+        lambda: ingest.Entity(fields=(ingest.Attribute(name="a"),), passes=()),
         lambda: ingest.Entity(
-            (ingest.Attribute("a"),), (ingest.Pass("a"),), ""
+            fields=(ingest.Attribute(name="a"),),
+            passes=(ingest.Pass(field="a"),),
+            column="",
         ),
         lambda: ingest.Entity(
-            (ingest.Attribute("a"), ingest.Attribute("a")),
-            (ingest.Pass("a"),),
+            fields=(ingest.Attribute(name="a"), ingest.Attribute(name="a")),
+            passes=(ingest.Pass(field="a"),),
         ),
-        lambda: ingest.Pass("a", "metaphone"),
+        lambda: ingest.Pass(field="a", kind="metaphone"),
     ],
 )
 def test_an_invalid_entity_block_is_refused(build):
@@ -144,11 +152,11 @@ def test_an_invalid_entity_block_is_refused(build):
 
 def reconcile_block():
     return ingest.Expectation(
-        (
+        tables=(
             ingest.Totals(
-                "orders",
+                view="orders",
                 rows=100,
-                sums=(ingest.Total("amount", 5000.0),),
+                sums=(ingest.Total(column="amount", total=5000.0),),
                 column="order_id",
                 checksum="ab" * 32,
             ),
@@ -173,26 +181,29 @@ def test_the_reconcile_block_needs_format_eight_and_round_trips():
 def test_the_reconcile_block_in_format_seven_is_refused(tmp_path):
     charter = make_charter(ingest=ingest.Ingestion(reconcile=reconcile_block()))
     path = tmp_path / "charter.json"
-    sealing.inscribe(path, charter, signing_key="k")
+    sealing.File(path=path).inscribe(charter, signing_key="k")
     wrapper = json.loads(path.read_text())
     wrapper["format"] = 7
     path.write_text(json.dumps(wrapper))
     with pytest.raises(errors.ConfigError, match="reconcile"):
-        sealing.read(path, signing_key="k")
+        sealing.File(path=path).read(signing_key="k")
 
 
 @pytest.mark.parametrize(
     "build",
     [
-        lambda: ingest.Expectation(()),
-        lambda: ingest.Totals("t"),
-        lambda: ingest.Totals("t", rows=-1),
-        lambda: ingest.Totals("t", column="k"),
-        lambda: ingest.Totals("t", checksum="ab" * 32),
-        lambda: ingest.Totals("t", column="k", checksum="zz"),
-        lambda: ingest.Total("a", float("nan")),
+        lambda: ingest.Expectation(tables=()),
+        lambda: ingest.Totals(view="t"),
+        lambda: ingest.Totals(view="t", rows=-1),
+        lambda: ingest.Totals(view="t", column="k"),
+        lambda: ingest.Totals(view="t", checksum="ab" * 32),
+        lambda: ingest.Totals(view="t", column="k", checksum="zz"),
+        lambda: ingest.Total(column="a", total=float("nan")),
         lambda: ingest.Expectation(
-            (ingest.Totals("t", rows=1), ingest.Totals("t", rows=2))
+            tables=(
+                ingest.Totals(view="t", rows=1),
+                ingest.Totals(view="t", rows=2),
+            )
         ),
     ],
 )

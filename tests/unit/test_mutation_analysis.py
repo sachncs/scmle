@@ -65,7 +65,7 @@ def test_an_identification_reports_its_primary_alpha():
 
 
 def test_declared_subgroups_reach_the_claim_file():
-    spec = block(subgroups=(causal.Subgroup("a", ("0", "1")),))
+    spec = block(subgroups=(causal.Subgroup(column="a", values=("0", "1")),))
     c = pandas.DataFrame({"a": [0, 1] * 6})
 
     out = analysis.identify(spec, "X", c, BUDGET, certified=())

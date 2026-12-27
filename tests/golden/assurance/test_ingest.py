@@ -343,19 +343,22 @@ class TestReconcile:
         frames, factory = World.database(tmp_path / "world.db")
         source = profile.Sql(factory)
         spec = scmle.assurance.charter.ingest.Expectation(
-            (
+            tables=(
                 scmle.assurance.charter.ingest.Totals(
-                    "orders",
+                    view="orders",
                     rows=120,
                     sums=(
                         scmle.assurance.charter.ingest.Total(
-                            "amount", float(frames["orders"]["amount"].sum())
+                            column="amount",
+                            total=float(frames["orders"]["amount"].sum()),
                         ),
                     ),
                     column="amount",
                     checksum=declared.sha(frames["orders"]["amount"]),
                 ),
-                scmle.assurance.charter.ingest.Totals("customers", rows=21),
+                scmle.assurance.charter.ingest.Totals(
+                    view="customers", rows=21
+                ),
             )
         )
         report = reconcile.crosscheck(

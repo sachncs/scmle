@@ -12,7 +12,11 @@ from scmle.decision.constraints import rates
 
 def constraint(criterion):
     return decision.Constraint(
-        "g", criterion, 0.1, "group_thresholds", "counsel"
+        attribute="g",
+        criterion=criterion,
+        gap=0.1,
+        mechanism="group_thresholds",
+        attestation="counsel",
     )
 
 

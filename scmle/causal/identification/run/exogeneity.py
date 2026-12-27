@@ -4,7 +4,6 @@ from typing import Any
 
 import pandas
 
-from scmle.assurance.charter import causal
 from scmle.causal.identification import battery
 from scmle.causal.identification import iv
 from scmle.causal.identification import rd
@@ -26,7 +25,7 @@ class Instrument(Estimator):
             The covariate columns declared in the unconfoundedness
             assumption, or an empty tuple.
         """
-        return causal.adjusters(self.spec.assumptions) or ()
+        return self.spec.adjusters or ()
 
     def fit(
         self, frame: pandas.DataFrame, level: float, outcome: str | None = None

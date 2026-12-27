@@ -76,7 +76,7 @@ def test_frame_writes_artifacts_and_an_unsigned_charter(tmp_path):
         "decision_cost_model.json",
         "charter.json",
     }
-    loaded = sealing.read(out / "charter.json")
+    loaded = sealing.File(path=out / "charter.json").read()
     assert not loaded.signed
     assert loaded.charter.costs is not None
     stored = json.loads((out / "framing_draft.json").read_text())

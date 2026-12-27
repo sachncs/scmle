@@ -22,7 +22,9 @@ def make_plan(**overrides):
         "promotion": Fraction(1, 50),
         "rollback": Fraction(1, 100),
         "guardrails": (
-            scmle.assurance.charter.decision.Guardrail("bounce", margin=0.05),
+            scmle.assurance.charter.decision.Guardrail(
+                name="bounce", margin=0.05
+            ),
         ),
     }
     values.update(overrides)
@@ -129,7 +131,7 @@ def test_a_harmful_guardrail_blocks_promotion():
 
 def test_a_lower_is_worse_guardrail_is_read_in_the_other_direction():
     guard = scmle.assurance.charter.decision.Guardrail(
-        "rating", 0.05, direction="lower"
+        name="rating", margin=0.05, direction="lower"
     )
     plan = make_plan(guardrails=(guard,), limit=30000)
     arm, primary, ignored = traffic(30000, 4)

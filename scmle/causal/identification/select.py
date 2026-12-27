@@ -246,7 +246,7 @@ def judge(
     missing = []
     for word in strategy.assumptions:
         if word == "unconfoundedness_given":
-            if causal.adjusters(spec.assumptions) is None:
+            if spec.adjusters is None:
                 missing.append(causal.UNCONFOUNDEDNESS_PREFIX + "<columns>")
         elif word not in attested:
             missing.append(word)
@@ -278,7 +278,7 @@ def verify(
         verified it. Without a DAG the set is unchecked: no reason is given
         unless the charter declares a DAG that was not supplied.
     """
-    names = causal.adjusters(spec.assumptions) or ()
+    names = spec.adjusters or ()
     if dag is None:
         if spec.dag:
             return (["a DAG is declared but was not supplied"], False)

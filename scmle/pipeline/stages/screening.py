@@ -126,7 +126,9 @@ class Screening(surveying.Surveying):
         """
         data = board.services.spec.data
         path = board.services.spec.charter
-        block = sealing.read(str(path)).charter.ingest if path else None
+        block = (
+            sealing.File(path=str(path)).read().charter.ingest if path else None
+        )
         if not data.ingest:
             if block is not None:
                 raise errors.ConfigError(

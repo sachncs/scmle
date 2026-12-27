@@ -208,7 +208,7 @@ class Calibration(documentation.Documentation):
         path = board.services.spec.charter
         if not path:
             return None
-        charter = sealing.read(str(path)).charter
+        charter = sealing.File(path=str(path)).read().charter
         if charter.purpose != contracts.NEW_ENTITY:
             return None
         return board.services.spec.data.group
@@ -275,7 +275,7 @@ class Calibration(documentation.Documentation):
         """
         path = board.services.spec.charter
         if path:
-            block = sealing.read(str(path)).charter.uncertainty
+            block = sealing.File(path=str(path)).read().charter.uncertainty
             if block is not None and block.limit is not None:
                 return block.limit
         return cv_plus.MAX_BYTES

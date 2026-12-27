@@ -12,8 +12,14 @@ from tests.unit.test_charter_contracts import make_charter
 
 def choices():
     return (
-        contracts.Choice("imputation", ("median", "mean", "zero"), "median"),
-        contracts.Choice("outlier_rule", ("none", "winsorize"), "none"),
+        contracts.Choice(
+            name="imputation",
+            options=("median", "mean", "zero"),
+            default="median",
+        ),
+        contracts.Choice(
+            name="outlier_rule", options=("none", "winsorize"), default="none"
+        ),
     )
 
 
@@ -63,7 +69,9 @@ def test_a_specification_added_later_changes_both_hashes_and_the_tier():
     amended = make_charter(
         multiverse=(
             contracts.Choice(
-                "imputation", ("median", "mice", "mean"), "median"
+                name="imputation",
+                options=("median", "mice", "mean"),
+                default="median",
             ),
         )
     )

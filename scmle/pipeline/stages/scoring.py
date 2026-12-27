@@ -66,7 +66,7 @@ def slicers(
     path = board.services.spec.charter
     if not path:
         return ()
-    block = sealing.read(str(path)).charter.uncertainty
+    block = sealing.File(path=str(path)).read().charter.uncertainty
     return () if block is None else block.slices
 
 
@@ -85,7 +85,7 @@ def decisional(
     path = board.services.spec.charter
     if path is None:
         return None
-    charter = sealing.read(str(path)).charter
+    charter = sealing.File(path=str(path)).read().charter
     if charter.decision is None or charter.costs is None:
         return None
     return charter

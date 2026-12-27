@@ -190,7 +190,7 @@ def test_a_stratification_adjusts_the_family_by_holm():
     rows["value"] = [1.0] * 60 + [0.01] * 60
     found = adapter()
     found.design = {"keep": 2}
-    groups = (causal.Subgroup("region", ("a", "b", "c")),)
+    groups = (causal.Subgroup(column="region", values=("a", "b", "c")),)
     out = strata.stratify(found, rows, 0.95, groups)
     assert out["rule"] == "holm"
     assert out["alpha"] == pytest.approx(0.05)
@@ -209,7 +209,7 @@ def test_a_stratification_adjusts_the_family_by_holm():
 
 def stratified():
     rows = frame(a=60, b=500)
-    groups = (causal.Subgroup("region", ("a", "b")),)
+    groups = (causal.Subgroup(column="region", values=("a", "b")),)
     return strata.stratify(adapter(), rows, 0.95, groups)
 
 
@@ -259,14 +259,14 @@ def test_a_certification_from_the_shipped_store_follows_that_store():
 def test_subgroup_results_are_none_without_subgroups_or_with_one_unit():
     found = adapter()
     assert strata.estimate(found, block(), frame(a=60), 0.95, ()) is None
-    spec = block(subgroups=(causal.Subgroup("region", ("a",)),))
+    spec = block(subgroups=(causal.Subgroup(column="region", values=("a",)),))
     single = adapter(spec)
     single.unit = True
     assert strata.estimate(single, spec, frame(a=60), 0.95, ()) is None
 
 
 def test_subgroup_results_restore_weakness_and_are_labelled():
-    spec = block(subgroups=(causal.Subgroup("region", ("a",)),))
+    spec = block(subgroups=(causal.Subgroup(column="region", values=("a",)),))
     found = adapter(spec)
     out = strata.estimate(found, spec, frame(a=60), 0.95, ())
     assert found.weak is False

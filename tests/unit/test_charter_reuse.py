@@ -41,11 +41,11 @@ class TestEdition:
                 0.05, 0.1, reuse=budget.Reuse(queries=3, budget=2)
             )
         )
-        path = sealing.inscribe(tmp_path / "c.json", charter, b"k")
+        path = sealing.File(path=tmp_path / "c.json").inscribe(charter, b"k")
         assert json.loads(path.read_text("utf-8"))["format"] == 12
-        assert sealing.read(path, b"k", require_signature=True).charter == (
-            charter
-        )
+        assert sealing.File(path=path).read(
+            b"k", require_signature=True
+        ).charter == (charter)
 
     def test_an_older_wrapper_carrying_limits_is_refused(self, tmp_path):
         charter = make_charter(
@@ -53,10 +53,10 @@ class TestEdition:
                 0.05, 0.1, reuse=budget.Reuse(queries=3, budget=2)
             )
         )
-        record = sealing.envelope(charter, b"k")
+        record = sealing.File.envelope(charter, b"k")
         record["format"] = sealing.REUSE_FORMAT - 1
         with pytest.raises(errors.ConfigError) as caught:
-            sealing.check("c.json", record)
+            sealing.File(path="c.json").check(record)
         assert str(caught.value) == (
             "charter c.json declares format 11 but its budget block carries "
             "'reuse' (the limits of the reuse session on C), which needs "

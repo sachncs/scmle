@@ -26,9 +26,11 @@ def spec(**changes) -> causal.Question:
             "no_interference",
         ),
         "strategies": ("backdoor_aipw",),
-        "controls": (causal.Control("outcome", "prior"),),
+        "controls": (causal.Control(kind="outcome", variable="prior"),),
         "strata": ("region",),
-        "sensitivity": causal.Confounding("strongest_observed", 1.0),
+        "sensitivity": causal.Confounding(
+            benchmark="strongest_observed", strength=1.0
+        ),
     }
     values.update(changes)
     return causal.Question(**values)
@@ -71,7 +73,7 @@ def test_the_block_round_trips_and_needs_format_four():
         {"assumptions": ("positivity",)},
         {"strategies": ("did", "backdoor_aipw")},
         {"strata": ("period",)},
-        {"sensitivity": causal.Confounding("fixed", 0.1)},
+        {"sensitivity": causal.Confounding(benchmark="fixed", strength=0.1)},
         {"controls": ()},
     ],
 )
@@ -103,9 +105,15 @@ def test_invalid_blocks_are_refused(changes, message):
 
 
 def test_covariates_are_read_from_the_attestation():
-    assert causal.adjusters(["positivity"]) is None
-    assert causal.adjusters(["unconfoundedness_given:a, b"]) == ("a", "b")
-    assert causal.adjusters(["unconfoundedness_given:none"]) == ()
+    for item, expected in (
+        ("positivity", None),
+        ("unconfoundedness_given:a, b", ("a", "b")),
+        ("unconfoundedness_given:none", ()),
+    ):
+        question = causal.Question(
+            treatment="t", outcome="y", estimand="ATE", assumptions=(item,)
+        )
+        assert question.adjusters == expected
 
 
 def test_m_max_is_part_of_the_hash_and_must_not_be_negative():
@@ -118,20 +126,20 @@ def test_m_max_is_part_of_the_hash_and_must_not_be_negative():
 
 def test_a_fixed_benchmark_is_a_partial_r2():
     with pytest.raises(ValueError, match="below 1"):
-        causal.Confounding("fixed", 1.5)
+        causal.Confounding(benchmark="fixed", strength=1.5)
     with pytest.raises(ValueError, match="benchmark"):
-        causal.Confounding("odd", 0.5)
+        causal.Confounding(benchmark="odd", strength=0.5)
 
 
 def test_a_causal_block_in_an_older_format_is_refused(tmp_path):
     # Enforces docs/API_STABILITY.md:174.
     path = tmp_path / "charter.json"
-    wrapper = sealing.envelope(causal_charter(), KEY)
+    wrapper = sealing.File.envelope(causal_charter(), KEY)
     assert wrapper["format"] == 4
     wrapper["format"] = 3
     path.write_text(json.dumps(wrapper))
     with pytest.raises(errors.ConfigError, match="causal"):
-        sealing.read(path, signing_key=KEY)
+        sealing.File(path=path).read(signing_key=KEY)
 
 
 # Hash and signature (key "k") of a format 4 causal charter written before
@@ -164,12 +172,15 @@ def test_a_format_four_causal_charter_keeps_hash_and_signature():
     assert charter.edition == 4
     block = charter.estimand.encode()["causal"]
     assert "subgroups" not in block and "attestors" not in block
-    assert sealing.envelope(charter, "k")["signature"] == FORMAT_FOUR_SIGNATURE
+    assert (
+        sealing.File.envelope(charter, "k")["signature"]
+        == FORMAT_FOUR_SIGNATURE
+    )
 
 
 SUBGROUPS = (
-    causal.Subgroup("region", ("n", "s")),
-    causal.Subgroup("tier", ("a",)),
+    causal.Subgroup(column="region", values=("n", "s")),
+    causal.Subgroup(column="tier", values=("a",)),
 )
 
 
@@ -184,22 +195,26 @@ def test_subgroups_need_format_nine_and_round_trip():
 
 def test_subgroups_in_an_older_format_are_refused(tmp_path):
     path = tmp_path / "charter.json"
-    sealing.inscribe(path, causal_charter(subgroups=SUBGROUPS), signing_key=KEY)
+    sealing.File(path=path).inscribe(
+        causal_charter(subgroups=SUBGROUPS), signing_key=KEY
+    )
     wrapper = json.loads(path.read_text())
     wrapper["format"] = 8
     path.write_text(json.dumps(wrapper))
     with pytest.raises(errors.ConfigError, match="subgroups"):
-        sealing.read(path, signing_key=KEY)
+        sealing.File(path=path).read(signing_key=KEY)
 
 
 @pytest.mark.parametrize(
     "build",
     [
-        lambda: causal.Subgroup("", ("a",)),
-        lambda: causal.Subgroup("region", ()),
-        lambda: causal.Subgroup("region", ("a", "a")),
+        lambda: causal.Subgroup(column="", values=("a",)),
+        lambda: causal.Subgroup(column="region", values=()),
+        lambda: causal.Subgroup(column="region", values=("a", "a")),
         lambda: spec(subgroups=(SUBGROUPS[0], SUBGROUPS[0])),
-        lambda: spec(subgroups=(causal.Subgroup("coupon", ("1",)),)),
+        lambda: spec(
+            subgroups=(causal.Subgroup(column="coupon", values=("1",)),)
+        ),
     ],
 )
 def test_invalid_subgroups_are_refused(build):
@@ -209,9 +224,9 @@ def test_invalid_subgroups_are_refused(build):
 
 ATTESTORS = (
     causal.Attestor(
-        "Dr. A. Rivera",
-        "study statistician",
-        ("positivity", "no_interference"),
+        name="Dr. A. Rivera",
+        role="study statistician",
+        assumptions=("positivity", "no_interference"),
     ),
 )
 
@@ -231,8 +246,7 @@ def test_attestors_need_format_nine_and_round_trip():
 @pytest.mark.parametrize("field", ["attestors", "attestations"])
 def test_attestors_in_an_older_format_are_refused(tmp_path, field):
     path = tmp_path / "charter.json"
-    sealing.inscribe(
-        path,
+    sealing.File(path=path).inscribe(
         causal_charter(attestors=ATTESTORS, attestations="signed.json"),
         signing_key=KEY,
     )
@@ -240,26 +254,36 @@ def test_attestors_in_an_older_format_are_refused(tmp_path, field):
     wrapper["format"] = 8
     path.write_text(json.dumps(wrapper))
     with pytest.raises(errors.ConfigError, match=field):
-        sealing.read(path, signing_key=KEY)
+        sealing.File(path=path).read(signing_key=KEY)
 
 
 @pytest.mark.parametrize(
     "build",
     [
-        lambda: causal.Attestor("", "role", ("positivity",)),
-        lambda: causal.Attestor("A", "", ("positivity",)),
-        lambda: causal.Attestor("A", "role", ()),
-        lambda: causal.Attestor("A", "role", ("not_an_assumption",)),
+        lambda: causal.Attestor(
+            name="", role="role", assumptions=("positivity",)
+        ),
+        lambda: causal.Attestor(name="A", role="", assumptions=("positivity",)),
+        lambda: causal.Attestor(name="A", role="role", assumptions=()),
+        lambda: causal.Attestor(
+            name="A", role="role", assumptions=("not_an_assumption",)
+        ),
         lambda: spec(attestors=ATTESTORS),
         lambda: spec(
             attestors=(
-                causal.Attestor("A", "r", ("positivity",)),
-                causal.Attestor("A", "r", ("no_interference",)),
+                causal.Attestor(
+                    name="A", role="r", assumptions=("positivity",)
+                ),
+                causal.Attestor(
+                    name="A", role="r", assumptions=("no_interference",)
+                ),
             ),
             attestations="f.json",
         ),
         lambda: spec(
-            attestors=(causal.Attestor("A", "r", ("exclusion",)),),
+            attestors=(
+                causal.Attestor(name="A", role="r", assumptions=("exclusion",)),
+            ),
             attestations="f.json",
         ),
     ],

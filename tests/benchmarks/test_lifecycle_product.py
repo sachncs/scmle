@@ -44,12 +44,12 @@ class TestProduct:
 
     def test_charter_is_the_template(self, config, runs):
         """alpha_confirm and exploration wealth equal lifecycle_alpha."""
-        charter = sealing.read(runs.charter(3, 0)).charter
+        charter = sealing.File(path=runs.charter(3, 0)).read().charter
         assert float(charter.budget.confirmation.alpha) == config.level
         assert float(charter.budget.exploration.initial) == config.level
         assert charter.sets.confirmation == config.holdout
         assert charter.seed == 3
-        amended = sealing.read(runs.charter(3, 1)).charter
+        amended = sealing.File(path=runs.charter(3, 1)).read().charter
         assert amended.digest != charter.digest
         assert runs.charter(3, 0) == runs.charter(3, 0)
 

@@ -497,8 +497,8 @@ def test_replication_restores_design_and_weak_even_when_estimates_change_them():
 def subgroup_block(**changes):
     values = {
         "subgroups": (
-            causal.Subgroup("region", ("a", "b")),
-            causal.Subgroup("absent", ("z",)),
+            causal.Subgroup(column="region", values=("a", "b")),
+            causal.Subgroup(column="absent", values=("z",)),
         )
     }
     values.update(changes)
@@ -541,7 +541,9 @@ def test_the_subgroup_report_has_one_row_per_declared_value():
 
 
 def test_a_strong_subgroup_is_rejected_and_named():
-    spec = block(subgroups=(causal.Subgroup("region", ("a", "b")),))
+    spec = block(
+        subgroups=(causal.Subgroup(column="region", values=("a", "b")),)
+    )
     adapter = stub_for(spec, se=0.01, estimate=5.0)
     frame = strata_frame(a=60, b=60)
     report = run.stratify(adapter, frame, 0.9, spec.subgroups)
@@ -552,7 +554,9 @@ def test_a_strong_subgroup_is_rejected_and_named():
 
 
 def test_a_subgroup_value_is_matched_as_text_and_errors_are_recorded():
-    spec = block(subgroups=(causal.Subgroup("region", ("1", "bad")),))
+    spec = block(
+        subgroups=(causal.Subgroup(column="region", values=("1", "bad")),)
+    )
     frame = pandas.DataFrame(
         {"region": [1] * 60 + [2] * 60, "y": 0.0, "t": 0, "shift": 2.0}
     )
@@ -564,7 +568,7 @@ def test_a_subgroup_value_is_matched_as_text_and_errors_are_recorded():
     failing = pandas.DataFrame(
         {"region": ["x"] * 60, "y": 0.0, "t": 0, "bad": 1.0}
     )
-    spec = block(subgroups=(causal.Subgroup("region", ("x",)),))
+    spec = block(subgroups=(causal.Subgroup(column="region", values=("x",)),))
     out = run.stratify(stub_for(spec), failing, 0.95, spec.subgroups)
     row = out["hypotheses"][0]
     assert row["skipped"] == "cannot estimate here"
@@ -573,7 +577,7 @@ def test_a_subgroup_value_is_matched_as_text_and_errors_are_recorded():
 
 
 def test_a_subgroup_without_a_standard_error_stays_in_the_family():
-    spec = block(subgroups=(causal.Subgroup("region", ("a",)),))
+    spec = block(subgroups=(causal.Subgroup(column="region", values=("a",)),))
     for se in (0.0, float("nan")):
         adapter = stub_for(spec, se=se)
         report = run.stratify(adapter, strata_frame(a=60), 0.95, spec.subgroups)
@@ -682,9 +686,9 @@ def test_sensitivity_of_a_single_treated_unit_is_the_placebo_note():
 def test_the_closing_notes_name_unsupported_exposures_then_the_unchecked_set():
     spec = block(
         controls=(
-            causal.Control("exposure", "e1"),
-            causal.Control("outcome", "o1"),
-            causal.Control("exposure", "e2"),
+            causal.Control(kind="exposure", variable="e1"),
+            causal.Control(kind="outcome", variable="o1"),
+            causal.Control(kind="exposure", variable="e2"),
         )
     )
     assert run.caveats(spec, "did", checked=True) == [
@@ -737,10 +741,12 @@ def with_exposure(frame, seed):
 def backdoor_spec(**changes):
     values = {
         "controls": (
-            causal.Control("outcome", "nco"),
-            causal.Control("exposure", "z"),
+            causal.Control(kind="outcome", variable="nco"),
+            causal.Control(kind="exposure", variable="z"),
         ),
-        "sensitivity": causal.Confounding("strongest_observed", 1.0),
+        "sensitivity": causal.Confounding(
+            benchmark="strongest_observed", strength=1.0
+        ),
     }
     values.update(changes)
     return block(**values)
@@ -931,7 +937,9 @@ def test_the_backdoor_sensitivity_wording_when_it_cannot_run():
 
 
 def test_the_backdoor_sensitivity_is_the_linear_summary_on_c():
-    spec = backdoor_spec(sensitivity=causal.Confounding("fixed", 0.3))
+    spec = backdoor_spec(
+        sensitivity=causal.Confounding(benchmark="fixed", strength=0.3)
+    )
     adapter = prepared(spec)[0]
     c = confirm_rows()
     out = adapter.sensitivity(c, 0.9)
@@ -961,8 +969,8 @@ def test_the_randomized_adapter_is_the_difference_in_means():
         estimand="ATE",
         strategies=("randomized_diff",),
         controls=(
-            causal.Control("exposure", "z"),
-            causal.Control("outcome", "nco"),
+            causal.Control(kind="exposure", variable="z"),
+            causal.Control(kind="outcome", variable="nco"),
         ),
     )
     x = observational(300, 1)
@@ -1018,8 +1026,8 @@ def did_spec(**changes):
         ),
         "strategies": ("did",),
         "controls": (
-            causal.Control("outcome", "nco"),
-            causal.Control("exposure", "z"),
+            causal.Control(kind="outcome", variable="nco"),
+            causal.Control(kind="exposure", variable="z"),
         ),
         "sensitivity": causal.Confounding(multiple=1.0),
     }
@@ -1182,8 +1190,8 @@ def iv_spec(**changes):
         ),
         "strategies": ("iv",),
         "controls": (
-            causal.Control("exposure", "z"),
-            causal.Control("outcome", "nco"),
+            causal.Control(kind="exposure", variable="z"),
+            causal.Control(kind="outcome", variable="nco"),
         ),
     }
     values.update(changes)
@@ -1322,8 +1330,8 @@ def rd_spec(**changes):
         "assumptions": ("continuity_at_cutoff", "no_manipulation"),
         "strategies": ("rd",),
         "controls": (
-            causal.Control("outcome", "cov"),
-            causal.Control("exposure", "z"),
+            causal.Control(kind="outcome", variable="cov"),
+            causal.Control(kind="exposure", variable="z"),
         ),
     }
     values.update(changes)
@@ -1648,7 +1656,7 @@ def test_identify_runs_the_adapter_and_documents_every_step(monkeypatch):
     x, c = frames()
     spec = block(
         strata=("region",),
-        controls=(causal.Control("outcome", "nco"),),
+        controls=(causal.Control(kind="outcome", variable="nco"),),
     )
     out = run.identify(
         spec,
@@ -1811,7 +1819,7 @@ def test_a_single_treated_unit_is_neither_replicated_nor_subgrouped(
     x, c = frames()
     spec = block(
         strata=("region",),
-        subgroups=(causal.Subgroup("region", ("n",)),),
+        subgroups=(causal.Subgroup(column="region", values=("n",)),),
     )
     out = run.identify(spec, x, c, BUDGET, certified=())
     falsification = out.documents["falsification_report.json"]
@@ -1845,7 +1853,9 @@ def test_the_weak_flag_of_the_adapter_reaches_the_tier(monkeypatch):
 def test_declared_subgroups_are_estimated_and_reported(monkeypatch):
     install(monkeypatch)
     x, c = frames()
-    spec = block(subgroups=(causal.Subgroup("region", ("n", "s")),))
+    spec = block(
+        subgroups=(causal.Subgroup(column="region", values=("n", "s")),)
+    )
     out = run.identify(spec, x, c, BUDGET, certified=("subgroup_holm",))
     report = out.documents["identification_report.json"]
     assert report["subgroups"]["gate"]["status"] == "gating"
@@ -1862,7 +1872,7 @@ def test_unnamed_gates_come_from_the_shipped_certificate_sorted(monkeypatch):
     )
     decisions = record_decisions(monkeypatch)
     x, c = frames()
-    spec = block(subgroups=(causal.Subgroup("region", ("n",)),))
+    spec = block(subgroups=(causal.Subgroup(column="region", values=("n",)),))
     out = run.identify(spec, x, c, BUDGET)
     assert decisions[0].certified == ("alpha", "mid", "zeta")
     claims = out.documents["causal_claims.json"]
@@ -2049,7 +2059,7 @@ def test_the_declared_minimum_share_reaches_every_backdoor_estimate():
     spec = block(
         trim=0.2,
         retained=0.99,
-        controls=(causal.Control("exposure", "z"),),
+        controls=(causal.Control(kind="exposure", variable="z"),),
     )
     adapter = run.Backdoor(spec, x, 0, "linear", 0.01)
     adapter.prepare()
@@ -2063,7 +2073,7 @@ def test_the_declared_minimum_share_reaches_every_backdoor_estimate():
     lenient = block(
         trim=0.2,
         retained=0.1,
-        controls=(causal.Control("exposure", "z"),),
+        controls=(causal.Control(kind="exposure", variable="z"),),
     )
     ok = run.Backdoor(lenient, x, 0, "linear", 0.01)
     ok.prepare()
@@ -2078,8 +2088,8 @@ def test_the_boosted_learner_and_seed_reach_every_nuisance_fit():
     spec = backdoor_spec(
         sensitivity=None,
         controls=(
-            causal.Control("outcome", "nco"),
-            causal.Control("exposure", "z"),
+            causal.Control(kind="outcome", variable="nco"),
+            causal.Control(kind="exposure", variable="z"),
         ),
     )
     adapter = run.Backdoor(spec, x, 5, "boosted", 0.01)
@@ -2269,7 +2279,9 @@ def test_the_replication_level_is_the_one_asked_for():
 
 
 def test_a_subgroup_of_exactly_the_minimum_rows_is_estimated():
-    spec = block(subgroups=(causal.Subgroup("region", ("a", "b")),))
+    spec = block(
+        subgroups=(causal.Subgroup(column="region", values=("a", "b")),)
+    )
     adapter = stub_for(spec)
     report = run.stratify(
         adapter, strata_frame(a=50, b=49), 0.93, spec.subgroups
@@ -2282,7 +2294,7 @@ def test_a_subgroup_of_exactly_the_minimum_rows_is_estimated():
 
 
 def test_the_subgroup_family_level_is_the_exact_complement_of_the_level():
-    spec = block(subgroups=(causal.Subgroup("region", ("a",)),))
+    spec = block(subgroups=(causal.Subgroup(column="region", values=("a",)),))
     report = run.stratify(
         stub_for(spec), strata_frame(a=60), 0.9877, spec.subgroups
     )
@@ -2342,7 +2354,7 @@ def test_an_exposure_control_is_only_a_note_for_other_strategies(monkeypatch):
     install(monkeypatch)
     x, c = frames()
     spec = block(
-        controls=(causal.Control("exposure", "z"),),
+        controls=(causal.Control(kind="exposure", variable="z"),),
     )
     out = run.identify(spec, x, c, BUDGET, certified=())
     assert out.documents["identification_report.json"]["notes"] == [UNCHECKED]
@@ -2357,7 +2369,7 @@ def test_an_exposure_control_is_only_a_note_for_other_strategies(monkeypatch):
             "independence",
             "monotonicity",
         ),
-        controls=(causal.Control("exposure", "z"),),
+        controls=(causal.Control(kind="exposure", variable="z"),),
     )
     other = run.identify(instrumental, x, c, BUDGET, certified=())
     assert other.documents["identification_report.json"]["notes"] == [
@@ -2391,7 +2403,7 @@ def test_design_only_asks_the_declared_dag_about_the_adjustment_set(
 
 
 def test_the_family_level_keeps_the_denominator_limit_of_a_billion():
-    spec = block(subgroups=(causal.Subgroup("region", ("a",)),))
+    spec = block(subgroups=(causal.Subgroup(column="region", values=("a",)),))
     report = run.stratify(
         stub_for(spec), strata_frame(a=60), 0.9894368340493388, spec.subgroups
     )
@@ -2399,7 +2411,9 @@ def test_the_family_level_keeps_the_denominator_limit_of_a_billion():
 
 
 def test_the_backdoor_sensitivity_reads_boolean_columns_as_numbers():
-    spec = backdoor_spec(sensitivity=causal.Confounding("fixed", 0.3))
+    spec = backdoor_spec(
+        sensitivity=causal.Confounding(benchmark="fixed", strength=0.3)
+    )
     adapter = prepared(spec)[0]
     c = confirm_rows()
     flagged = c.assign(t=c["t"].astype(bool))

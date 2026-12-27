@@ -29,8 +29,8 @@ def did_block(**changes):
         ),
         "strategies": ("did",),
         "controls": (
-            causal.Control("outcome", "nco"),
-            causal.Control("exposure", "t"),
+            causal.Control(kind="outcome", variable="nco"),
+            causal.Control(kind="exposure", variable="t"),
         ),
         "sensitivity": causal.Confounding(multiple=1.0),
     }

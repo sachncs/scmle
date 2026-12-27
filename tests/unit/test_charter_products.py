@@ -87,9 +87,9 @@ def custody(monkeypatch):
     Vault.made = []
     charter = types.SimpleNamespace(purpose="predictive")
     monkeypatch.setattr(
-        impounding.sealing,
+        impounding.sealing.File,
         "read",
-        lambda path: types.SimpleNamespace(charter=charter, signed=True),
+        lambda self: types.SimpleNamespace(charter=charter, signed=True),
     )
     monkeypatch.setattr(sealed, "Vault", Vault)
     monkeypatch.setattr(
@@ -176,9 +176,9 @@ def test_the_vault_closes_when_its_records_fail(custody, monkeypatch):
 def test_no_vault_is_made_when_the_charter_is_refused(custody, monkeypatch):
     charter = types.SimpleNamespace(purpose=contracts.NEW_ENTITY)
     monkeypatch.setattr(
-        impounding.sealing,
+        impounding.sealing.File,
         "read",
-        lambda path: types.SimpleNamespace(charter=charter, signed=True),
+        lambda self: types.SimpleNamespace(charter=charter, signed=True),
     )
     with pytest.raises(errors.ConfigError, match=r"data\.group\b"):
         impound(start(), "split")
@@ -199,9 +199,9 @@ def test_a_later_failure_leaves_the_vault_to_the_context_close(custody):
 def test_a_known_entity_charter_names_the_cluster_column(custody, monkeypatch):
     charter = types.SimpleNamespace(purpose=contracts.KNOWN_ENTITY_FUTURE)
     monkeypatch.setattr(
-        impounding.sealing,
+        impounding.sealing.File,
         "read",
-        lambda path: types.SimpleNamespace(charter=charter, signed=True),
+        lambda self: types.SimpleNamespace(charter=charter, signed=True),
     )
     board = start(group="g", time="t")
     split = types.SimpleNamespace(

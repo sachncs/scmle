@@ -22,7 +22,7 @@ FORMAT_TEN_SIGNATURE = (
 
 
 def with_cap(size=5_000_000):
-    return make_charter(uncertainty=uncertainty.Uncertainty(size))
+    return make_charter(uncertainty=uncertainty.Uncertainty(limit=size))
 
 
 def test_a_charter_without_the_block_keeps_its_hash_and_format():
@@ -59,24 +59,26 @@ def test_a_format_ten_charter_keeps_its_hash_and_signature():
     # Enforces website/src/pages/docs/qualification.astro:67.
     charter = with_cap()
     assert charter.digest == FORMAT_TEN_HASH
-    assert sealing.envelope(charter, "k")["signature"] == FORMAT_TEN_SIGNATURE
+    assert (
+        sealing.File.envelope(charter, "k")["signature"] == FORMAT_TEN_SIGNATURE
+    )
 
 
 def test_the_block_in_an_older_format_is_refused(tmp_path):
     # Enforces website/src/pages/docs/api-stability.astro:51.
     path = tmp_path / "charter.json"
-    sealing.inscribe(path, with_cap(), signing_key="k")
+    sealing.File(path=path).inscribe(with_cap(), signing_key="k")
     wrapper = json.loads(path.read_text())
     wrapper["format"] = 9
     path.write_text(json.dumps(wrapper))
     with pytest.raises(errors.ConfigError, match="needs format 10"):
-        sealing.read(path, signing_key="k")
+        sealing.File(path=path).read(signing_key="k")
 
 
 @pytest.mark.parametrize("bad", [0, -5, 1.5, True])
 def test_a_cap_must_be_a_positive_integer(bad):
     with pytest.raises((ValueError, TypeError)):
-        uncertainty.Uncertainty(bad)
+        uncertainty.Uncertainty(limit=bad)
 
 
 def test_unknown_fields_are_refused():
@@ -97,9 +99,9 @@ def test_the_stage_reads_the_cap_from_the_charter(tmp_path):
     from scmle.pipeline import stages
 
     path = tmp_path / "charter.json"
-    sealing.inscribe(path, with_cap(1234), signing_key="k")
+    sealing.File(path=path).inscribe(with_cap(1234), signing_key="k")
     plain = tmp_path / "plain.json"
-    sealing.inscribe(plain, make_charter(), signing_key="k")
+    sealing.File(path=plain).inscribe(make_charter(), signing_key="k")
     package = stages.Packaging()
 
     assert package.allowance(stage_context(str(path))) == 1234
@@ -108,7 +110,7 @@ def test_the_stage_reads_the_cap_from_the_charter(tmp_path):
 
 
 def test_slice_columns_round_trip_and_leave_a_cap_only_charter_alone():
-    spec = uncertainty.Uncertainty(5_000_000, ("grp", "region"))
+    spec = uncertainty.Uncertainty(limit=5_000_000, slices=("grp", "region"))
     charter = make_charter(uncertainty=spec)
     record = json.loads(json.dumps(charter.encode()))
     assert record["uncertainty"]["slices"] == ["grp", "region"]
@@ -121,13 +123,13 @@ def test_slice_columns_round_trip_and_leave_a_cap_only_charter_alone():
 @pytest.mark.parametrize("bad", [("a", "a"), ("",), (" ",), ["a"]])
 def test_slice_columns_are_distinct_non_blank_names(bad):
     with pytest.raises((ValueError, TypeError)):
-        uncertainty.Uncertainty(None, bad)
+        uncertainty.Uncertainty(limit=None, slices=bad)
 
 
 def test_the_confirmation_coverage_flag_needs_format_eleven_and_round_trips():
     # Enforces docs/API_STABILITY.md:107.
     # Enforces website/src/pages/docs/api-stability.astro:56.
-    spec = uncertainty.Uncertainty(None, (), True)
+    spec = uncertainty.Uncertainty(limit=None, slices=(), confirmatory=True)
     charter = make_charter(uncertainty=spec)
     assert charter.edition == 11
     record = json.loads(json.dumps(charter.encode()))
@@ -142,7 +144,9 @@ def test_the_confirmation_coverage_flag_needs_format_eleven_and_round_trips():
 def test_without_the_flag_a_format_ten_charter_keeps_its_hash():
     # Enforces docs/API_STABILITY.md:107.
     # Enforces website/src/pages/docs/api-stability.astro:56.
-    off = uncertainty.Uncertainty(5_000_000, (), False)
+    off = uncertainty.Uncertainty(
+        limit=5_000_000, slices=(), confirmatory=False
+    )
     charter = make_charter(uncertainty=off)
     assert charter.edition == 10
     assert charter.digest == FORMAT_TEN_HASH
@@ -151,16 +155,20 @@ def test_without_the_flag_a_format_ten_charter_keeps_its_hash():
 
 def test_the_flag_in_an_older_format_is_refused(tmp_path):
     path = tmp_path / "charter.json"
-    on = make_charter(uncertainty=uncertainty.Uncertainty(None, (), True))
-    sealing.inscribe(path, on, signing_key="k")
+    on = make_charter(
+        uncertainty=uncertainty.Uncertainty(
+            limit=None, slices=(), confirmatory=True
+        )
+    )
+    sealing.File(path=path).inscribe(on, signing_key="k")
     wrapper = json.loads(path.read_text())
     wrapper["format"] = 10
     path.write_text(json.dumps(wrapper))
     with pytest.raises(errors.ConfigError, match="needs format 11"):
-        sealing.read(path, signing_key="k")
+        sealing.File(path=path).read(signing_key="k")
 
 
 @pytest.mark.parametrize("bad", [1, "yes", None])
 def test_the_flag_must_be_a_bool(bad):
     with pytest.raises(ValueError):
-        uncertainty.Uncertainty(None, (), bad)
+        uncertainty.Uncertainty(limit=None, slices=(), confirmatory=bad)

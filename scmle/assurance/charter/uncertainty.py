@@ -13,6 +13,7 @@ registered coverage claim).
 from collections.abc import Iterable
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -21,8 +22,10 @@ from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
 
+logger = logging.getLogger(__name__)
 
-@dataclasses.dataclass(frozen=True, slots=True)
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Uncertainty:
     """Fixed choices of the interval and set layer.
 
@@ -108,7 +111,7 @@ class Uncertainty:
                 f"unknown uncertainty fields {sorted(unknown)}"
             )
         return cls(
-            record.get("limit"),
-            tuple(record.get("slices", ())),
-            record.get("confirmatory", False),
+            limit=record.get("limit"),
+            slices=tuple(record.get("slices", ())),
+            confirmatory=record.get("confirmatory", False),
         )

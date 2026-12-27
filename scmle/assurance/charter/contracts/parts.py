@@ -37,7 +37,7 @@ class Edict(enum.StrEnum):
     REFUSE_CLAIM = "refuse_claim"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Event:
     """An event after the start that affects the target, and its strategy.
 
@@ -84,7 +84,7 @@ class Event:
         return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Estimand:
     """What the analysis estimates, in terms of the ICH E9 addendum.
 
@@ -191,7 +191,7 @@ class Estimand:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Trigger:
     """Binds one check to the action its outcome triggers.
 
@@ -259,7 +259,7 @@ class Trigger:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Sizes:
     """How the development rows are divided.
 
@@ -317,7 +317,7 @@ class Sizes:
         return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Choice:
     """A defensible analysis choice declared before exploration.
 

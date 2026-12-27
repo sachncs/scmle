@@ -20,7 +20,7 @@ scmle/contracts/qualification.py recall_lower_bound documented extension surface
 scmle/pipeline/policies.py Callback documented: docs/TUTORIAL.md, examples/approval_gate.py
 scmle/assurance/admissibility/asof.py disagree qualification module: docs/API_STABILITY.md (leakage screen)
 scmle/assurance/charter/contracts/specification.py lint documented extension surface: docs/API_STABILITY.md (charter modules)
-scmle/assurance/charter/feasibility.py n_required_correlation documented extension surface: docs/API_STABILITY.md (charter modules)
+scmle/assurance/charter/feasibility.py correlations documented extension surface: docs/API_STABILITY.md (charter modules)
 scmle/assurance/charter/feasibility.py resolution documented extension surface: docs/API_STABILITY.md (charter modules)
 scmle/assurance/charter/sealing.py permit documented extension surface: docs/API_STABILITY.md (charter modules)
 scmle/assurance/custody/manifest.py verify documented extension surface: docs/API_STABILITY.md (custody modules)

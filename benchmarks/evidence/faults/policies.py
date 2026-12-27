@@ -582,7 +582,7 @@ def quarantined(attest: bool) -> str | None:
     lab = bypass.Lab(Path(tempfile.mkdtemp(prefix="faults-")))
     path = bypass.charter(lab)
     if attest:
-        scope = sealing.read(path, bypass.KEY).digest
+        scope = sealing.File(path=path).read(bypass.KEY).digest
         item = attestations.Affidavit(
             "copy",
             provenance.Attestation(

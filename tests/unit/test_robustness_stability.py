@@ -14,9 +14,19 @@ from scmle.assurance.robustness import stability
 from scmle.contracts import qualification
 
 CHOICES = (
-    contracts.Choice("imputation", ("median", "complete_case"), "median"),
-    contracts.Choice("outlier_rule", ("none", "winsorize", "iqr_drop"), "none"),
-    contracts.Choice("inclusion", ("all", "first_half", "second_half"), "all"),
+    contracts.Choice(
+        name="imputation", options=("median", "complete_case"), default="median"
+    ),
+    contracts.Choice(
+        name="outlier_rule",
+        options=("none", "winsorize", "iqr_drop"),
+        default="none",
+    ),
+    contracts.Choice(
+        name="inclusion",
+        options=("all", "first_half", "second_half"),
+        default="all",
+    ),
 )
 
 
@@ -96,10 +106,18 @@ def test_a_missing_target_drops_the_row():
 
 def test_only_implemented_choices_and_options_are_run_and_the_rest_noted():
     declared = (
-        contracts.Choice("imputation", ("median", "mice"), "median"),
-        contracts.Choice("encoding", ("one_hot", "target"), "one_hot"),
-        contracts.Choice("outlier_rule", ("none", "robust_z"), "robust_z"),
-        contracts.Choice("mnar_delta", ("0", "1"), "0"),
+        contracts.Choice(
+            name="imputation", options=("median", "mice"), default="median"
+        ),
+        contracts.Choice(
+            name="encoding", options=("one_hot", "target"), default="one_hot"
+        ),
+        contracts.Choice(
+            name="outlier_rule",
+            options=("none", "robust_z"),
+            default="robust_z",
+        ),
+        contracts.Choice(name="mnar_delta", options=("0", "1"), default="0"),
     )
     kept, notes = stability.actionable(declared)
     assert [(k.name, k.options) for k in kept] == [("imputation", ("median",))]

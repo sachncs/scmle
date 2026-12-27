@@ -40,7 +40,7 @@ def charter_file(tmp_path, **overrides):
         "purpose": contracts.KNOWN_ENTITY_FUTURE,
         **overrides,
     }
-    sealing.inscribe(path, make_charter(**values), signing_key=KEY)
+    sealing.File(path=path).inscribe(make_charter(**values), signing_key=KEY)
     return path
 
 

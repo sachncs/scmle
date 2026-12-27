@@ -130,9 +130,9 @@ def test_a_single_unit_fragility_is_the_placebo_note():
 def test_caveats_name_unsupported_exposures_then_the_unchecked_set():
     spec = block(
         controls=(
-            causal.Control("exposure", "e1"),
-            causal.Control("outcome", "o"),
-            causal.Control("exposure", "e2"),
+            causal.Control(kind="exposure", variable="e1"),
+            causal.Control(kind="outcome", variable="o"),
+            causal.Control(kind="exposure", variable="e2"),
         )
     )
     unchecked = (
@@ -226,7 +226,9 @@ def test_a_falsification_replicates_over_declared_strata():
 def test_a_grade_is_the_tier_decision_of_the_facts(monkeypatch):
     seen = []
     monkeypatch.setattr(tier, "decide", lambda facts: seen.append(facts) or "D")
-    found = trial(block(controls=(causal.Control("outcome", "nco"),)))
+    found = trial(
+        block(controls=(causal.Control(kind="outcome", variable="nco"),))
+    )
     found.adapter.weak = True
     report = battery.correct([], 0.01)
     decision, needed, checked = analysis.grade(

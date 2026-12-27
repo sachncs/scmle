@@ -11,12 +11,12 @@ from tests.unit.test_charter_contracts import make_charter
 
 
 def accepted(record):
-    sealing.check("c.json", record)
+    sealing.File(path="c.json").check(record)
 
 
 def refused(record):
     with pytest.raises(errors.ConfigError) as caught:
-        sealing.check("c.json", record)
+        sealing.File(path="c.json").check(record)
     return str(caught.value)
 
 
@@ -108,5 +108,5 @@ def test_the_write_call_names_the_encoding_and_the_newline(
         return original(self, data, *args, **kwargs)
 
     monkeypatch.setattr(Path, "write_text", spy)
-    sealing.inscribe(tmp_path / "c.json", make_charter(), "k")
+    sealing.File(path=tmp_path / "c.json").inscribe(make_charter(), "k")
     assert seen == {"args": (), "encoding": "utf-8", "newline": "\n"}

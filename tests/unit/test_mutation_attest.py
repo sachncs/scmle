@@ -69,7 +69,11 @@ def test_with_no_key_nothing_is_accepted_and_the_reason_says_so(
     monkeypatch.delenv(signing.SIGNING_KEY_FILE_ENV, raising=False)
     item = statement().signed("key")
     attestors = (
-        causal.Attestor("A. Rivera", "statistician", (item.assumption,)),
+        causal.Attestor(
+            name="A. Rivera",
+            role="statistician",
+            assumptions=(item.assumption,),
+        ),
     )
     applied = attest.apply(
         attestors, (item,), (item.assumption,), item.scope, "2026-11-06", None

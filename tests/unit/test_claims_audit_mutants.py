@@ -208,8 +208,8 @@ def registered_claim_run(folder, baseline_report=True, causal_report=True):
         log,
     )
     charter = make_charter()
-    sealing.inscribe(
-        folder / claims_audit.CHARTER_FILE, charter, signing_key=KEY
+    sealing.File(path=folder / claims_audit.CHARTER_FILE).inscribe(
+        charter, signing_key=KEY
     )
 
     documents = {}
@@ -365,7 +365,9 @@ def test_charter_findings_describe_the_signature_state(run):
     assert failed[0].status == "fail"
     assert failed[0].detail != "None"
     with pytest.raises(errors.ScmleError) as caught:
-        sealing.read(run / claims_audit.CHARTER_FILE, signing_key="another-key")
+        sealing.File(path=run / claims_audit.CHARTER_FILE).read(
+            signing_key="another-key"
+        )
     assert failed[0].detail == str(caught.value)
 
 
@@ -375,9 +377,9 @@ def test_chartered_rules_compare_both_ledger_and_confirmation_rules(
     (tmp_path / claims_audit.CHARTER_FILE).write_text("{}", encoding="utf-8")
     rules = types.SimpleNamespace(ledger="lord++", confirmation="bh")
     monkeypatch.setattr(
-        sealing,
+        sealing.File,
         "read",
-        lambda path, signing_key=None: charter_namespace(rules),
+        lambda self, signing_key=None: charter_namespace(rules),
     )
 
     def ledger_with(used, confirmed):
@@ -1089,7 +1091,7 @@ def test_a_registered_coverage_claim_without_a_document_fails(tmp_path):
 def test_attestations_of_a_causal_charter_without_attestors(run):
     name = "causal attestations verify"
     path = run / claims_audit.CHARTER_FILE
-    sealing.inscribe(path, causal_charter(), signing_key=KEY)
+    sealing.File(path=path).inscribe(causal_charter(), signing_key=KEY)
     (run / claims_audit.CAUSAL_FILE).write_text(
         json.dumps({"tier": "unverified"}), encoding="utf-8"
     )

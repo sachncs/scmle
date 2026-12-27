@@ -333,10 +333,13 @@ class TestIngest:
         frame = pandas.DataFrame(rows, columns=["customer_id", "name", "email"])
         entity = ingest.Entity(
             fields=(
-                ingest.Attribute("name"),
-                ingest.Attribute("email", False),
+                ingest.Attribute(name="name"),
+                ingest.Attribute(name="email", fuzzy=False),
             ),
-            passes=(ingest.Pass("email"), ingest.Pass("name", "prefix")),
+            passes=(
+                ingest.Pass(field="email"),
+                ingest.Pass(field="name", kind="prefix"),
+            ),
             column="entity_group",
         )
         groups, document = ingest_stage.resolve(frame, entity)

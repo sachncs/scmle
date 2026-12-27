@@ -37,8 +37,8 @@ def iv_block(**changes):
         ),
         "strategies": ("iv",),
         "controls": (
-            causal.Control("outcome", "nco"),
-            causal.Control("exposure", "w"),
+            causal.Control(kind="outcome", variable="nco"),
+            causal.Control(kind="exposure", variable="w"),
         ),
     }
     values.update(changes)
@@ -154,8 +154,8 @@ def rd_block(**changes):
         "assumptions": ("continuity_at_cutoff", "no_manipulation"),
         "strategies": ("rd",),
         "controls": (
-            causal.Control("outcome", "pre"),
-            causal.Control("exposure", "x"),
+            causal.Control(kind="outcome", variable="pre"),
+            causal.Control(kind="exposure", variable="x"),
         ),
     }
     values.update(changes)

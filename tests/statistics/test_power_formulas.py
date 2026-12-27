@@ -27,16 +27,16 @@ def test_mean_effect_size_gives_the_promised_power():
     rng = numpy.random.default_rng(0)
     runs = 4000
     for delta, claims in [(0.2, 1), (0.2, 5), (0.3, 10)]:
-        rows = feasibility.n_required_mean(
-            delta, alpha=ALPHA, k_max=claims, power=POWER
+        rows = feasibility.Design(alpha=ALPHA, quota=claims, power=POWER).means(
+            delta
         )
         z = rng.normal(delta, 1.0, (runs, rows)).mean(axis=1) * math.sqrt(rows)
         observed = float((numpy.abs(z) > critical_value(claims)).mean())
         support_statistics.assert_rate_near(
             observed, POWER, runs, f"mean effect {delta}, K={claims}"
         )
-        closed = feasibility.detectability(
-            delta, rows, alpha=ALPHA, k_max=claims
+        closed = feasibility.Design(alpha=ALPHA, quota=claims).detectability(
+            delta, rows
         )
         support_statistics.assert_rate_near(
             observed, closed, runs, f"detectability {delta}, K={claims}"
@@ -47,9 +47,9 @@ def test_correlation_size_gives_the_promised_power():
     rng = numpy.random.default_rng(1)
     runs = 3000
     for correlation, claims in [(0.2, 1), (0.3, 5)]:
-        rows = feasibility.n_required_correlation(
-            correlation, alpha=ALPHA, k_max=claims, power=POWER
-        )
+        rows = feasibility.Design(
+            alpha=ALPHA, quota=claims, power=POWER
+        ).correlations(correlation)
         rejected = 0
         for ignored in range(runs):
             x = rng.normal(size=rows)
@@ -69,9 +69,9 @@ def test_two_proportion_size_gives_the_promised_power():
     rng = numpy.random.default_rng(2)
     runs = 3000
     for first, second, claims in [(0.3, 0.4, 1), (0.1, 0.15, 3)]:
-        rows = feasibility.n_required_two_proportions(
-            first, second, alpha=ALPHA, k_max=claims, power=POWER
-        )
+        rows = feasibility.Design(
+            alpha=ALPHA, quota=claims, power=POWER
+        ).proportions(first, second)
         hits_first = rng.binomial(rows, first, runs)
         hits_second = rng.binomial(rows, second, runs)
         pooled = (hits_first + hits_second) / (2.0 * rows)

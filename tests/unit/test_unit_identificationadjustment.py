@@ -23,10 +23,12 @@ def block(**changes):
         "assumptions": (COVARIATES, "positivity", "no_interference"),
         "strategies": ("backdoor_aipw",),
         "controls": (
-            causal.Control("outcome", "nco"),
-            causal.Control("exposure", "e"),
+            causal.Control(kind="outcome", variable="nco"),
+            causal.Control(kind="exposure", variable="e"),
         ),
-        "sensitivity": causal.Confounding("strongest_observed", 1.0),
+        "sensitivity": causal.Confounding(
+            benchmark="strongest_observed", strength=1.0
+        ),
     }
     values.update(changes)
     return causal.Question(**values)

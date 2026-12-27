@@ -31,7 +31,7 @@ class Runs:
         """Signs a charter with `seed` in `folder`."""
         path = folder / f"charter{seed}.json"
         charter = make_charter(effect=0.5, quota=3, seed=seed)
-        sealing.inscribe(path, charter, signing_key=KEY)
+        sealing.File(path=path).inscribe(charter, signing_key=KEY)
         return path
 
     @classmethod
@@ -105,7 +105,9 @@ class TestContinuity:
         lines = path.read_text(encoding="utf-8").splitlines()
         path.write_text(lines[0] + "\n", encoding="utf-8")
         identity = modes.Account.identify(first.directory, "y", TASK)
-        charter = sealing.read(str(Runs.charter(tmp_path, 7))).charter
+        charter = (
+            sealing.File(path=str(Runs.charter(tmp_path, 7))).read().charter
+        )
         with pytest.raises(
             scmle.assurance.ledger.ledger.LedgerError, match="shorter"
         ):

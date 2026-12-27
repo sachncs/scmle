@@ -75,7 +75,7 @@ def authenticate(
             )
         ]
     try:
-        loaded = sealing.read(path, signing_key=signing_key)
+        loaded = sealing.File(path=path).read(signing_key=signing_key)
     except errors.InputError:
         # ERR-20: an unusable signing key (empty) is the caller's input
         # error and propagates, as its ValueError did before the error

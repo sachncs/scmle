@@ -42,7 +42,9 @@ def go(spec, x, c):
 
 
 def subgroup_spec(levels):
-    return block(subgroups=(causal.Subgroup("group", tuple(levels)),))
+    return block(
+        subgroups=(causal.Subgroup(column="group", values=tuple(levels)),)
+    )
 
 
 def test_the_effective_subgroup_is_rejected_and_the_others_are_not():

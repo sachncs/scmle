@@ -30,7 +30,7 @@ def panel(entities=120, per=6, seed=0):
 def charter_file(tmp_path, **overrides):
     path = tmp_path / "charter.json"
     values = {"effect": 0.5, "quota": 3, **overrides}
-    sealing.inscribe(path, make_charter(**values), signing_key=KEY)
+    sealing.File(path=path).inscribe(make_charter(**values), signing_key=KEY)
     return path
 
 

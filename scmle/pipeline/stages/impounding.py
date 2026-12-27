@@ -144,7 +144,7 @@ class Impounding(exploration.Exploration):
                 and the data spec has no group column.
         """
         path = str(board.services.spec.charter)
-        verified = sealing.read(path)
+        verified = sealing.File(path=path).read()
         charter = verified.charter
         if (
             charter.purpose == contracts.NEW_ENTITY
@@ -203,7 +203,7 @@ class Impounding(exploration.Exploration):
             outcome: The custody outcome of the sealing.
         """
         board.journal.write(
-            "analysis_charter.json", contracts.deserialize(path)
+            "analysis_charter.json", sealing.File(path=path).deserialize()
         )
         board.journal.write(
             "error_budget.json", verified.charter.budget.encode()

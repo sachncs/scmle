@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 
 import pandas
 
-from scmle.assurance.charter import causal
 from scmle.causal.identification import aipw
 from scmle.causal.identification import battery
 from scmle.causal.identification import sensitivity
@@ -33,7 +32,7 @@ class Backdoor(Estimator):
             *args: The `Adapter` constructor arguments.
         """
         super().__init__(*args)
-        self.covariates = causal.adjusters(self.spec.assumptions) or ()
+        self.covariates = self.spec.adjusters or ()
         self.nuisances: aipw.Nuisances | None = None
 
     def prepare(self) -> None:

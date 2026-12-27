@@ -75,7 +75,9 @@ def test_declared_slices_are_in_the_claim_and_flagged_by_the_margin(tmp_path):
     result = run(
         tmp_path,
         plan=False,
-        uncertainty=uncertainty.Uncertainty(None, ("grp", "z", "ghost")),
+        uncertainty=uncertainty.Uncertainty(
+            limit=None, slices=("grp", "z", "ghost")
+        ),
     )
     folder = pathlib.Path(result.directory)
 
@@ -103,7 +105,9 @@ def confirmation_run(tmp_path):
     return run(
         tmp_path,
         plan=False,
-        uncertainty=uncertainty.Uncertainty(None, (), True),
+        uncertainty=uncertainty.Uncertainty(
+            limit=None, slices=(), confirmatory=True
+        ),
     )
 
 

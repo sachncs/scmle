@@ -10,10 +10,13 @@ from scmle.pipeline import ingest_stage
 
 def spec():
     return ingest.Entity(
-        fields=(ingest.Attribute("name"), ingest.Attribute("email", False)),
+        fields=(
+            ingest.Attribute(name="name"),
+            ingest.Attribute(name="email", fuzzy=False),
+        ),
         passes=(
-            ingest.Pass("email"),
-            ingest.Pass("name", "prefix"),
+            ingest.Pass(field="email"),
+            ingest.Pass(field="name", kind="prefix"),
         ),
         column="entity_group",
     )

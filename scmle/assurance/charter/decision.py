@@ -14,6 +14,7 @@ tiers a decision claim `attested` at best when they come from a person.
 from collections.abc import Mapping
 import dataclasses
 from fractions import Fraction
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -22,6 +23,8 @@ import scmle.assurance.ledger.budget
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 BASELINES = ("treat_none", "treat_all", "incumbent")
 CRITERIA = (
@@ -39,47 +42,39 @@ LOWER = "lower"
 DIRECTIONS = (HIGHER, LOWER)
 
 
-def check(value: Any, name: str) -> float:
-    """Checks that a number is finite and strictly greater than zero.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Share:
+    """Checks a named number that must lie strictly between 0 and 1.
 
-    Args:
-        value: The candidate number.
-        name: Name used in the error message.
-
-    Returns:
-        `value` as a float.
-
-    Raises:
-        ValueError: If `value` is not a finite int or float (a bool is
-            rejected) or is not greater than 0.
+    Attributes:
+        name: The field name used in the error message.
     """
-    number = qualification.Field(name=name).finite(value)
-    if number <= 0:
-        raise errors.InputError(f"{name} must be greater than 0")
-    return number
+
+    name: str
+
+    def check(self, value: Any) -> float:
+        """Returns `value` as a float strictly inside (0, 1).
+
+        Args:
+            value: The candidate number.
+
+        Returns:
+            `value` as a float.
+
+        Raises:
+            InputError: If `value` is not a finite int or float (a bool is
+                rejected) or is outside the open interval (0, 1).
+        """
+        number = qualification.Field(name=self.name).finite(value)
+        if not 0 < number < 1:
+            logger.debug("field %s outside (0, 1)", self.name)
+            raise errors.InputError(
+                f"{self.name} must be strictly between 0 and 1"
+            )
+        return number
 
 
-def confine(value: Any, name: str) -> float:
-    """Checks that a number is finite and strictly between 0 and 1.
-
-    Args:
-        value: The candidate number.
-        name: Name used in the error message.
-
-    Returns:
-        `value` as a float.
-
-    Raises:
-        ValueError: If `value` is not a finite int or float (a bool is
-            rejected) or is outside the open interval (0, 1).
-    """
-    number = qualification.Field(name=name).finite(value)
-    if not 0 < number < 1:
-        raise errors.InputError(f"{name} must be strictly between 0 and 1")
-    return number
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Gates:
     """Declared gates of off-policy evaluation, fixed before the outcome.
 
@@ -107,10 +102,11 @@ class Gates:
                 least 1, `propensity` or `ess` is not strictly in (0, 1), or
                 `penalty` is not finite or is negative.
         """
-        if self.clip is not None and check(self.clip, "clip") < 1:
+        clip = qualification.Field(name="clip")
+        if self.clip is not None and clip.positive(self.clip) < 1:
             raise errors.InputError("clip must be at least 1")
-        confine(self.propensity, "propensity")
-        confine(self.ess, "ess")
+        Share(name="propensity").check(self.propensity)
+        Share(name="ess").check(self.ess)
         if qualification.Field(name="penalty").finite(self.penalty) < 0:
             raise errors.InputError("penalty must be non-negative")
 
@@ -138,7 +134,7 @@ class Gates:
         return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Policy:
     """How the chartered cost model is used to decide.
 
@@ -178,7 +174,7 @@ class Policy:
                 raise errors.InputError(f"unknown baseline {name!r}")
         if self.cost is not None:
             qualification.Field(name="cost").finite(self.cost)
-        confine(self.calibration, "calibration")
+        Share(name="calibration").check(self.calibration)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the model.
@@ -218,7 +214,7 @@ class Policy:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Constraint:
     """A fairness constraint on the frozen rule; explicit, never a default.
 
@@ -255,7 +251,7 @@ class Constraint:
         qualification.Field(name="attribute").require(self.attribute)
         if self.criterion not in CRITERIA:
             raise errors.InputError(f"unknown criterion {self.criterion!r}")
-        confine(self.gap, "gap")
+        Share(name="gap").check(self.gap)
         if self.mechanism not in MECHANISMS:
             raise errors.InputError(f"unknown mechanism {self.mechanism!r}")
         if self.mechanism == "group_thresholds" and not (
@@ -290,7 +286,7 @@ class Constraint:
         return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Guardrail:
     """A metric that must not get worse by more than a margin.
 
@@ -322,7 +318,7 @@ class Guardrail:
                 `direction` is not in `DIRECTIONS`.
         """
         qualification.Field(name="name").require(self.name)
-        check(self.margin, "margin")
+        qualification.Field(name="margin").positive(self.margin)
         if self.direction not in DIRECTIONS:
             raise errors.InputError(f"direction must be one of {DIRECTIONS}")
         if not qualification.Field(name="low").finite(
@@ -354,7 +350,7 @@ class Guardrail:
         return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Experiment:
     """The pre-registered design of an A/B test and its decisions.
 
@@ -411,9 +407,9 @@ class Experiment:
         qualification.Field(name="unit").require(self.unit)
         qualification.Field(name="primary").require(self.primary)
         qualification.Field(name="salt").require(self.salt)
-        confine(self.assignment, "assignment")
-        check(self.delta, "delta")
-        check(self.tolerance, "tolerance")
+        Share(name="assignment").check(self.assignment)
+        qualification.Field(name="delta").positive(self.delta)
+        qualification.Field(name="tolerance").positive(self.tolerance)
         qualification.Field(name="limit").count(self.limit, minimum=2)
         for name in ("promotion", "rollback"):
             if not 0 < getattr(self, name) < 1:
@@ -428,7 +424,7 @@ class Experiment:
             raise errors.InputError(
                 "delta must be smaller than the metric range"
             )
-        confine(self.srm, "srm")
+        Share(name="srm").check(self.srm)
         qualification.Field(name="guardrails").tupled(self.guardrails)
         names = [g.name for g in self.guardrails]
         if len(set(names)) != len(names) or self.primary in names:
@@ -512,7 +508,7 @@ class Experiment:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Layer:
     """The optional decision block of an `Charter`.
 

@@ -183,11 +183,15 @@ def totals(path: str, short: int) -> Any:
     sold = pandas.read_sql("SELECT sale_id, price FROM sales", keeper)
     keeper.close()
     return ingest.Expectation(
-        (
+        tables=(
             ingest.Totals(
-                "sales",
+                view="sales",
                 rows=len(sold) + short,
-                sums=(ingest.Total("price", float(sold["price"].sum())),),
+                sums=(
+                    ingest.Total(
+                        column="price", total=float(sold["price"].sum())
+                    ),
+                ),
                 column="sale_id",
                 checksum=declared.sha(sold["sale_id"]),
             ),
@@ -349,11 +353,11 @@ def reconcile(drop: int) -> None:
         {"order_id": range(1, 101), "amount": [50.0] * 100}
     )
     expected = ingest.Expectation(
-        (
+        tables=(
             ingest.Totals(
-                "orders",
+                view="orders",
                 rows=100,
-                sums=(ingest.Total("amount", 5000.0),),
+                sums=(ingest.Total(column="amount", total=5000.0),),
                 column="order_id",
                 checksum=declared.sha(orders["order_id"]),
             ),

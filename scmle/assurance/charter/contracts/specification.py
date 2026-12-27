@@ -1,12 +1,10 @@
 """The analysis charter itself and the readers of a charter file."""
 
-from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Mapping
 import dataclasses
 import hashlib
-import json
-from pathlib import Path
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -23,67 +21,54 @@ from scmle.contracts import qualification
 from scmle.contracts import records
 from scmle.contracts import signing
 
-# The optional blocks a stored charter may leave out, with their readers.
-BLOCKS: dict[str, Callable[[Any], Any]] = {
-    "costs": scmle.assurance.framing.costs.Tariff.decode,
-    "rules": scmle.assurance.charter.rules.Procedure.decode,
-    "decision": scmle.assurance.charter.decision.Layer.decode,
-    "ingest": scmle.assurance.charter.ingest.Ingestion.decode,
-    "uncertainty": scmle.assurance.charter.uncertainty.Uncertainty.decode,
+logger = logging.getLogger(__name__)
+
+# The optional blocks a stored charter may leave out, with their classes.
+BLOCKS: dict[str, Any] = {
+    "costs": scmle.assurance.framing.costs.Tariff,
+    "rules": scmle.assurance.charter.rules.Procedure,
+    "decision": scmle.assurance.charter.decision.Layer,
+    "ingest": scmle.assurance.charter.ingest.Ingestion,
+    "uncertainty": scmle.assurance.charter.uncertainty.Uncertainty,
 }
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Charter:
     """The signed specification of an analysis, fixed before any exploration.
 
-    The charter is stored at schema version 2, the only version read. The
-    charter hash and the signature are computed on the stored layout
-    (`encode`).
+    Stored at schema version 2, the only version read; the hash and the
+    signature cover the stored layout (`encode`). An optional block left as
+    None is omitted from the layout, so the hash is the one it had before
+    that block existed.
 
     Attributes:
         question: The question being answered.
         estimand: The estimand.
         unit: Unit of analysis (for example "customer-month").
-        population: Deployment population: reference sample URI or stated
-            marginals.
-        gates: Checks allowed to gate a run; each needs a trigger row and a
-            certificate id.
+        population: Deployment population (sample URI or marginals).
+        gates: Checks that may gate a run (each with a row and certificate).
         triggers: Check to action bindings (the decision map).
         sets: How development rows are divided.
         effect: Smallest standardised effect worth acting on.
         quota: Most claims the run may carry into confirmation (`K_max`).
         power: Target power at `effect`, in (0, 1).
-        budget: Error budget: alpha, exploration wealth, permutations,
-            tolerances.
+        budget: Error budget (alpha, wealth, permutations, tolerances).
         multiverse: Defensible choices declared in advance.
         seed: Seed of every random draw the charter governs.
-        costs: Cost model: costs of acting and not acting, fixed before `C`
-            is opened; None for a charter that does not claim a decision
-            benefit. Format 1 charters have none and load unchanged.
-        rules: Pre-registered ledger rule, confirmation rule, failure
-            policy and stability thresholds (format 3); None for a charter
-            that does not fix them, which serialises, hashes and loads
-            exactly as a format 1 or 2 charter did.
-        decision: The decision layer (format 5): how the cost model is used,
-            fairness constraints and the rollout plan; None for a charter
-            that makes no decision claim. It needs `costs`.
-        purpose: Unit of prediction, what a deployed prediction is for
-            (format 6): `new_entity` (a row of an entity not seen in
-            training) or `known_entity_future` (a later row of a known
-            entity); None when the charter does not say, which serialises,
-            hashes and loads as a format 1-5 charter did. `new_entity` needs
-            a group column in the data and makes interval calibration use one
-            score per entity.
-        ingest: The ingestion block (format 7): source budget, `B_feat`,
-            windows, lag, reconciliation delay and key tolerances; None for
-            a charter that reads a file, which serialises, hashes and loads
-            as a format 1-6 charter did.
-        uncertainty: The uncertainty block (format 10, or 11 with the
-            coverage claim on the confirmation rows): the cap on the fold
-            models a bundle keeps for CV+; None for a charter that does not
-            fix it, which serialises, hashes and loads as a format 1-9
-            charter did.
+        costs: Costs of acting and not acting, fixed before `C` is opened;
+            None when no decision benefit is claimed.
+        rules: Ledger rule, confirmation rule, failure policy and stability
+            thresholds (format 3), or None.
+        decision: The decision layer (format 5): use of the cost model,
+            fairness constraints and rollout plan, or None. It needs `costs`.
+        purpose: Unit of prediction (format 6): `new_entity` (an entity not
+            seen in training; needs a group column and calibrates intervals
+            on one score per entity) or `known_entity_future`, or None.
+        ingest: Source budget, `B_feat`, windows, lag, reconciliation delay
+            and key tolerances (format 7), or None to read a file.
+        uncertainty: The cap on the fold models a bundle keeps for CV+
+            (format 10, or 11 with the coverage claim on `C`), or None.
     """
 
     current: ClassVar[int] = 2
@@ -112,14 +97,10 @@ class Charter:
         """Validates the charter, including the decision-map lint.
 
         Raises:
-            ValueError: If `question`, `unit` or `population` is blank;
-                `gates`, `triggers` or `multiverse` is not a tuple; `effect`
-                is not finite and positive; `quota` is not an integer of at
-                least 1; `power` is not strictly in (0, 1); `seed` is not a
-                non-negative integer; a multiverse name repeats; the trigger
-                rows fail `cover`; a decision layer is given without
-                `costs`; or `purpose` is set and not in
-                `UNITS_OF_PREDICTION`.
+            InputError: If a text field is blank, a sequence not a tuple,
+                `effect`, `quota`, `power` or `seed` out of range, a
+                multiverse name repeats, the rows fail `cover`, a decision
+                layer lacks `costs`, or `purpose` is unknown.
         """
         qualification.Field(name="question").require(self.question)
         qualification.Field(name="unit").require(self.unit)
@@ -150,8 +131,7 @@ class Charter:
         """Checks that every gating check has one row and a certificate id.
 
         Raises:
-            ValueError: If two rows name the same check, a gating check has
-                no row, or its row has a blank `certificate`.
+            InputError: If a check has two rows, or a gate lacks either.
         """
         rows: dict[str, parts.Trigger] = {}
         for row in self.triggers:
@@ -178,8 +158,7 @@ class Charter:
             known_checks: Identifiers of the registered checks.
 
         Raises:
-            ValueError: If a trigger row or a gating check names an
-                identifier that is not in `known_checks`.
+            InputError: If a row or a gate names a check not in `known_checks`.
         """
         known = set(known_checks)
         for check in (*(r.check for r in self.triggers), *self.gates):
@@ -194,17 +173,13 @@ class Charter:
         ).hexdigest()
 
     def encode(self) -> dict[str, Any]:
-        """Serializes the charter at its current schema version.
-
-        The optional blocks (`costs`, `rules`, `decision`, `purpose`,
-        `ingest`, `uncertainty`) are included only when set, so a charter
-        that leaves them out keeps the same serialization and hash.
+        """Serializes the charter, with the optional blocks only when set.
 
         Returns:
             A JSON-ready dict of the charter with its `schema_version`;
             fractions in the error budget are written as ``"p/q"`` strings.
         """
-        record = {
+        record: dict[str, Any] = {
             "question": self.question,
             "estimand": self.estimand.encode(),
             "unit": self.unit,
@@ -219,34 +194,22 @@ class Charter:
             "multiverse": [c.encode() for c in self.multiverse],
             "seed": self.seed,
         }
-        if self.costs is not None:
-            record["costs"] = self.costs.encode()
-        if self.rules is not None:
-            record["rules"] = self.rules.encode()
-        if self.decision is not None:
-            record["decision"] = self.decision.encode()
+        for name in BLOCKS:
+            block = getattr(self, name)
+            if block is not None:
+                record[name] = block.encode()
         if self.purpose is not None:
             record["purpose"] = self.purpose
-        if self.ingest is not None:
-            record["ingest"] = self.ingest.encode()
-        if self.uncertainty is not None:
-            record["uncertainty"] = self.uncertainty.encode()
         return {records.KEY: self.current, **record}
 
     @property
     def edition(self) -> int:
         """The oldest charter format that can carry this charter.
 
-        It is 2 for a charter without optional blocks; 3 with rules; 4 with
-        a causal block; 5 with a decision layer; 6 with a unit of
-        prediction; 7 with an ingest block; 8 when the ingest block carries
-        an entity or reconcile sub-block; 9 when the causal block carries
-        subgroups, attestors or an attestations file; 10 with an
-        uncertainty block; 11 when that block asks for the coverage claim on
-        the confirmation rows; 12 when the budget fixes the reuse limits on
-        `C` (`budget.reuse`). The largest applicable value is used, so a
-        charter without the newer parts keeps the format, and the hash, it
-        had.
+        2 bare; 3 rules; 4 a causal block (9 with subgroups, attestors or
+        attestations); 5 a decision layer; 6 a unit of prediction; 7 an
+        ingest block (8 with entity or reconcile); 10 an uncertainty block
+        (11 with its claim on `C`); 12 budget reuse limits. The largest wins.
         """
         found = 2 if self.rules is None else 3
         causal_block = self.estimand.causal
@@ -274,11 +237,9 @@ class Charter:
     def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds the charter from a dict at the current schema version.
 
-        The record's version is checked first (`records.Version.load`).
-        The optional fields `costs`, `rules`, `decision`, `purpose`, `ingest`
-        and `uncertainty` may be absent and then default to None. Other
-        missing fields, and keys that are not fields, are rejected with the
-        `ValueError` of `qualification.Stored.require`.
+        The version is checked first (`records.Version.load`); the optional
+        blocks may be absent and then default to None. Other missing fields
+        and unknown keys raise from `qualification.Stored.require`.
 
         Args:
             record: Field names to values, as produced by `encode`.
@@ -293,8 +254,8 @@ class Charter:
             }
         )
         blocks = {
-            name: revive(record[name], reader)
-            for name, reader in BLOCKS.items()
+            name: None if record[name] is None else kind.decode(record[name])
+            for name, kind in BLOCKS.items()
         }
         return cls(
             question=record["question"],
@@ -316,117 +277,59 @@ class Charter:
             **blocks,
         )
 
+    @classmethod
+    def template(cls) -> dict[str, Any]:
+        """Builds a skeleton record that fails validation until filled in.
 
-def revive(value: Any, reader: Callable[[Any], Any]) -> Any:
-    """Rebuilds an optional charter block.
+        Text is blank and lists empty; the numbers start at confirmation
+        0.25, embargo 0, effect 0.2, quota 10, power 0.8, budget levels 0.05
+        and 0.1, and seed 0.
 
-    Args:
-        value: The stored block, or None when the charter has none.
-        reader: The `decode` of the block's class.
-
-    Returns:
-        None when `value` is None, otherwise what `reader` builds from it.
-    """
-    return None if value is None else reader(value)
-
-
-def template() -> dict[str, Any]:
-    """Builds a skeleton charter record for the analyst to fill in.
-
-    The required text fields are blank and the lists are empty, so the
-    record fails validation until they are filled in. The numeric fields
-    carry starting values: a confirmation fraction of 0.25, no embargo, a
-    minimum effect of 0.2, a quota (`K_max`) of 10, power 0.8, an error
-    budget created with levels 0.05 and 0.1, and seed 0.
-
-    Returns:
-        A dict in the shape of `Charter.encode`.
-    """
-    return {
-        records.KEY: Charter.current,
-        "question": "",
-        "estimand": {
-            "kind": "predictive",
+        Returns:
+            A dict in the shape of `encode`.
+        """
+        blank = ("population", "target", "moment", "summary")
+        return {
+            records.KEY: cls.current,
+            "question": "",
+            "estimand": {
+                "kind": "predictive",
+                "intercurrent": [],
+                **dict.fromkeys(blank, ""),
+            },
+            "unit": "",
             "population": "",
-            "target": "",
-            "moment": "",
-            "intercurrent": [],
-            "summary": "",
-        },
-        "unit": "",
-        "population": "",
-        "gates": [],
-        "triggers": [],
-        "sets": {"confirmation": 0.25, "embargo": 0},
-        "effect": 0.2,
-        "quota": 10,
-        "power": 0.8,
-        "budget": scmle.assurance.ledger.budget.Alpha.create(
-            0.05, 0.1
-        ).encode(),
-        "multiverse": [],
-        "seed": 0,
-    }
+            "gates": [],
+            "triggers": [],
+            "sets": {"confirmation": 0.25, "embargo": 0},
+            "effect": 0.2,
+            "quota": 10,
+            "power": 0.8,
+            "budget": scmle.assurance.ledger.budget.Alpha.create(
+                0.05, 0.1
+            ).encode(),
+            "multiverse": [],
+            "seed": 0,
+        }
 
+    @classmethod
+    def parse(cls, record: Mapping[str, Any]) -> Self:
+        """Builds a charter from a record, reporting problems as config errors.
 
-def parse(record: Mapping[str, Any]) -> Charter:
-    """Builds a charter from a record, reporting problems as `ConfigError`.
+        Args:
+            record: A charter record as written by `encode`.
 
-    Args:
-        record: A charter record as written by `Charter.encode`.
+        Returns:
+            The validated charter.
 
-    Returns:
-        The validated charter.
-
-    Raises:
-        ConfigError: If `Charter.decode` raises `ValueError`,
-            `KeyError` or `TypeError` for the record.
-    """
-    try:
-        return Charter.decode(record)
-    except (ValueError, KeyError, TypeError) as error:
-        raise errors.ConfigError(
-            f"invalid analysis charter: {error}"
-        ) from error
-
-
-def deserialize(path: str | Path) -> dict[str, Any]:
-    """Reads a JSON object from a file.
-
-    Args:
-        path: The file to read, as UTF-8 text.
-
-    Returns:
-        The decoded top-level object.
-
-    Raises:
-        ConfigError: If the file cannot be read or decoded as JSON, or its
-            top-level value is not an object.
-    """
-    try:
-        record = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        raise errors.ConfigError(
-            f"cannot read charter {path}: {error}"
-        ) from error
-    if not isinstance(record, dict):
-        raise errors.ConfigError(f"charter {path} is not a JSON object")
-    return record
-
-
-def peek(path: str | Path) -> Charter:
-    """Reads a charter file without verifying its hash or signature.
-
-    A file with a `charter` key is read as the signed wrapper and that
-    entry is used; any other object is read as a bare charter. Problems
-    raise `ConfigError` (from `deserialize` and `parse`).
-
-    Args:
-        path: The charter file.
-
-    Returns:
-        The validated charter.
-    """
-    record = deserialize(path)
-    inner = record.get("charter", record)
-    return parse(inner)
+        Raises:
+            ConfigError: If `decode` raises `ValueError`, `KeyError` or
+                `TypeError`.
+        """
+        try:
+            return cls.decode(record)
+        except (ValueError, KeyError, TypeError) as error:
+            logger.debug("charter record refused: %s", type(error).__name__)
+            raise errors.ConfigError(
+                f"invalid analysis charter: {error}"
+            ) from error

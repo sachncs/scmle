@@ -17,8 +17,14 @@ KEY = "attestor-key"
 SCOPE = "ab" * 32
 TODAY = "2026-11-06"
 ATTESTORS = (
-    causal.Attestor("Dr. A. Rivera", "study statistician", ASSUMPTIONS[:2]),
-    causal.Attestor("J. Okafor", "domain lead", ASSUMPTIONS[2:]),
+    causal.Attestor(
+        name="Dr. A. Rivera",
+        role="study statistician",
+        assumptions=ASSUMPTIONS[:2],
+    ),
+    causal.Attestor(
+        name="J. Okafor", role="domain lead", assumptions=ASSUMPTIONS[2:]
+    ),
 )
 
 

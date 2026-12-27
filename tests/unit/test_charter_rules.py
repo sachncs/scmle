@@ -33,29 +33,29 @@ def test_a_charter_without_rules_keeps_its_hash_and_signature():
     assert charter.rules is None
     assert charter.digest == FROZEN_HASH
     assert "rules" not in charter.encode()
-    wrapper = sealing.envelope(charter, KEY)
+    wrapper = sealing.File.envelope(charter, KEY)
     assert wrapper["format"] == 2
-    assert sealing.envelope(charter, "k")["signature"] == FROZEN_SIGNATURE
+    assert sealing.File.envelope(charter, "k")["signature"] == FROZEN_SIGNATURE
 
 
 def test_an_old_signed_file_still_loads_and_verifies(tmp_path):
     # Enforces docs/API_STABILITY.md:102 and docs/API_STABILITY.md:174.
     path = tmp_path / "old.json"
-    wrapper = sealing.envelope(make_charter(), KEY)
+    wrapper = sealing.File.envelope(make_charter(), KEY)
     wrapper["format"] = 1
     path.write_text(json.dumps(wrapper))
-    loaded = sealing.read(path, signing_key=KEY)
+    loaded = sealing.File(path=path).read(signing_key=KEY)
     assert loaded.signed and loaded.charter.rules is None
     assert loaded.digest == FROZEN_HASH
 
 
 def test_a_file_without_a_format_is_refused(tmp_path):
     path = tmp_path / "unversioned.json"
-    wrapper = sealing.envelope(make_charter(), KEY)
+    wrapper = sealing.File.envelope(make_charter(), KEY)
     del wrapper["format"]
     path.write_text(json.dumps(wrapper))
     with pytest.raises(errors.ConfigError, match="has format None"):
-        sealing.read(path, signing_key=KEY)
+        sealing.File(path=path).read(signing_key=KEY)
 
 
 @pytest.mark.parametrize(
@@ -78,38 +78,38 @@ def test_changing_any_rule_changes_the_charter_hash(changes):
 
 def test_rules_round_trip_through_a_signed_file(tmp_path):
     charter = chartered(stability=True, agreement=0.9)
-    path = sealing.inscribe(tmp_path / "c.json", charter, KEY)
+    path = sealing.File(path=tmp_path / "c.json").inscribe(charter, KEY)
     assert json.loads(path.read_text())["format"] == 3
-    loaded = sealing.read(path, signing_key=KEY)
+    loaded = sealing.File(path=path).read(signing_key=KEY)
     assert loaded.signed and loaded.charter == charter
     assert loaded.charter.rules.stability is True
 
 
 def test_editing_a_rule_in_a_signed_file_is_detected(tmp_path):
-    path = sealing.inscribe(tmp_path / "c.json", chartered(), KEY)
+    path = sealing.File(path=tmp_path / "c.json").inscribe(chartered(), KEY)
     document = json.loads(path.read_text())
     document["charter"]["rules"]["stability"] = True
     path.write_text(json.dumps(document))
     with pytest.raises(errors.ArtifactError):
-        sealing.read(path, signing_key=KEY)
+        sealing.File(path=path).read(signing_key=KEY)
 
 
 def test_a_wrapper_from_a_newer_format_is_refused(tmp_path):
-    path = sealing.inscribe(tmp_path / "c.json", chartered(), KEY)
+    path = sealing.File(path=tmp_path / "c.json").inscribe(chartered(), KEY)
     document = json.loads(path.read_text())
     document["format"] = contracts.FORMAT_VERSION + 1
     path.write_text(json.dumps(document))
     with pytest.raises(errors.ConfigError, match="format"):
-        sealing.read(path, signing_key=KEY)
+        sealing.File(path=path).read(signing_key=KEY)
 
 
 def test_rules_in_an_older_format_are_refused(tmp_path):
-    path = sealing.inscribe(tmp_path / "c.json", chartered(), KEY)
+    path = sealing.File(path=tmp_path / "c.json").inscribe(chartered(), KEY)
     document = json.loads(path.read_text())
     document["format"] = 2
     path.write_text(json.dumps(document))
     with pytest.raises(errors.ConfigError, match="need format 3"):
-        sealing.read(path, signing_key=KEY)
+        sealing.File(path=path).read(signing_key=KEY)
 
 
 @pytest.mark.parametrize(

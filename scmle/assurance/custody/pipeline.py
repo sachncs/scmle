@@ -78,7 +78,7 @@ def assess(
     Returns:
         The feasibility assessment for `n_rows` rows.
     """
-    return feasibility.assess(
+    return feasibility.Feasibility.assess(
         n_confirmation=n_rows,
         min_effect=charter.effect,
         alpha=float(charter.budget.confirmation.alpha),

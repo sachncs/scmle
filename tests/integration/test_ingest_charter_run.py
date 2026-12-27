@@ -104,8 +104,7 @@ def charter_file(tmp_path, block=True, entity=None, reconcile=None):
         reconcile=reconcile,
     )
     path = tmp_path / "charter.json"
-    sealing.inscribe(
-        path,
+    sealing.File(path=path).inscribe(
         make_charter(effect=0.5, quota=3, ingest=spec if block else None),
         signing_key=KEY,
     )
@@ -216,8 +215,8 @@ def with_emails(frame):
 
 def entity_block():
     return ingest.Entity(
-        fields=(ingest.Attribute("email", False),),
-        passes=(ingest.Pass("email"),),
+        fields=(ingest.Attribute(name="email", fuzzy=False),),
+        passes=(ingest.Pass(field="email"),),
     )
 
 
@@ -277,11 +276,15 @@ def declared_totals(path, rows_off=0):
             "SELECT order_id, amount FROM orders", connection
         )
     return ingest.Expectation(
-        (
+        tables=(
             ingest.Totals(
-                "orders",
+                view="orders",
                 rows=len(keys) + rows_off,
-                sums=(ingest.Total("amount", float(keys.amount.sum())),),
+                sums=(
+                    ingest.Total(
+                        column="amount", total=float(keys.amount.sum())
+                    ),
+                ),
                 column="order_id",
                 checksum=declared.sha(keys.order_id),
             ),

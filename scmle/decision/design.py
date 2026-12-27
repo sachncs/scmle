@@ -98,12 +98,12 @@ def size(
     Raises:
         ValueError: If `design_effect` is below 1. Invalid proportions,
             level or power are rejected by
-            `feasibility.n_required_two_proportions` with a `ValueError`.
+            `feasibility.Design.proportions` with a `ValueError`.
     """
     if design_effect < 1.0:
         raise errors.InputError("design_effect must be at least 1")
-    per_arm = feasibility.n_required_two_proportions(
-        p_control, p_control + delta, alpha=alpha, k_max=1, power=power
+    per_arm = feasibility.Design(alpha=alpha, quota=1, power=power).proportions(
+        p_control, p_control + delta
     )
     return math.ceil(2 * per_arm * design_effect)
 

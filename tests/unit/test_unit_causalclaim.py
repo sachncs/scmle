@@ -134,7 +134,11 @@ def attested(tmp_path, records):
         encoding="utf-8",
     )
     return block(
-        attestors=(causal.Attestor("Ann", "statistician", ASSUMPTIONS),),
+        attestors=(
+            causal.Attestor(
+                name="Ann", role="statistician", assumptions=ASSUMPTIONS
+            ),
+        ),
         attestations=str(path),
     )
 

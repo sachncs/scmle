@@ -9,8 +9,14 @@ from scmle.assurance.robustness import multiverse
 def grid() -> multiverse.Grid:
     return multiverse.universe(
         (
-            contracts.Choice("imputation", ("median", "mean"), "median"),
-            contracts.Choice("outlier_rule", ("none", "winsorize"), "none"),
+            contracts.Choice(
+                name="imputation", options=("median", "mean"), default="median"
+            ),
+            contracts.Choice(
+                name="outlier_rule",
+                options=("none", "winsorize"),
+                default="none",
+            ),
         ),
         0,
     )

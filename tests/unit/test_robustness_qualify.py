@@ -14,9 +14,19 @@ from scmle.assurance.robustness import report
 from scmle.assurance.robustness import stability
 
 RICH = (
-    contracts.Choice("imputation", ("median", "complete_case"), "median"),
-    contracts.Choice("outlier_rule", ("none", "winsorize", "iqr_drop"), "none"),
-    contracts.Choice("inclusion", ("all", "first_half", "second_half"), "all"),
+    contracts.Choice(
+        name="imputation", options=("median", "complete_case"), default="median"
+    ),
+    contracts.Choice(
+        name="outlier_rule",
+        options=("none", "winsorize", "iqr_drop"),
+        default="none",
+    ),
+    contracts.Choice(
+        name="inclusion",
+        options=("all", "first_half", "second_half"),
+        default="all",
+    ),
 )
 
 
@@ -80,7 +90,11 @@ def test_nothing_to_vary_or_nothing_found_gives_a_reason_not_a_verdict(
     tmp_path,
 ):
     frame, codes = world()
-    default = (contracts.Choice("imputation", ("median", "mice"), "median"),)
+    default = (
+        contracts.Choice(
+            name="imputation", options=("median", "mice"), default="median"
+        ),
+    )
     few = run(frame, codes, tmp_path, choices=default)
     assert few.findings == () and "specification" in few.stability_note
     assert any("mice" in note for note in few.notes)

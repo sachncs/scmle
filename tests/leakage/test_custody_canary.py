@@ -61,7 +61,9 @@ def contents(folder):
 def test_no_artifact_holds_a_canary_of_c_or_the_final_test_set(tmp_path):
     frame = canary_frame()
     path = tmp_path / "charter.json"
-    sealing.inscribe(path, make_charter(effect=0.5, quota=3), signing_key=KEY)
+    sealing.File(path=path).inscribe(
+        make_charter(effect=0.5, quota=3), signing_key=KEY
+    )
     result = support.make_project(
         frame,
         "y",

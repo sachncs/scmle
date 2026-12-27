@@ -7,9 +7,9 @@ scmle/data/catalog/inspection.py tabulate single-use coerce already has six retu
 scmle/data/catalog/inspection.py coerce single-use dispatcher whose return contract and ValueError are documented and which examine calls once; inlined it would bury examine's frame-less branches under an isinstance chain
 scmle/data/catalog/inspection.py assemble single-use coerce already has six returns, and the columns-versus-record rule with its equal-length ValueError is a separate documented step
 scmle/data/catalog/identity.py normalize single-use body carries the documented rule that a one-letter scheme before a colon is a Windows drive and so a path, which the Source validator should not repeat inside its field loop
-scmle/assurance/charter/contracts/specification.py peek single-use public reader called by cli and by tests/unit/test_charter_contracts and test_charter_rules_sealing_mutants, which assert the wrapped and bare charter forms
+scmle/assurance/charter/sealing.py peek single-use public reader called by cli and by tests/unit/test_charter_contracts and test_charter_rules_sealing_mutants, which assert the wrapped and bare charter forms
 scmle/assurance/charter/feasibility.py detect single-use public closed form named by six tests in test_charter_feasibility and test_charter_feasibility_mutants, including the n below 1 NaN case
-scmle/assurance/charter/feasibility.py n_required_mean single-use public closed form named by fourteen tests including tests/statistics/test_power_formulas and by benchmarks/qualification/framing_certify.py
+scmle/assurance/charter/feasibility.py means single-use public closed form named by fourteen tests including tests/statistics/test_power_formulas and by benchmarks/qualification/framing_certify.py
 scmle/assurance/charter/feasibility.py detectability single-use public closed form named by tests/statistics/test_power_formulas and eight unit assertions in the feasibility tests
 scmle/assurance/charter/sealing.py inscribe single-use public writer called by cli and by sixty tests that seal charters
 scmle/preparation/preprocessing.py wrap single-use instantiate already has ten decision points, the C901 limit, so the five wrapper conditions here would break complexity; the survival, forecast, multi-target, uplift, query wrapping order is also fixed in one place

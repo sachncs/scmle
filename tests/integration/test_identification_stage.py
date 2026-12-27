@@ -58,8 +58,8 @@ def charter_file(
         ),
     )
     path = tmp_path / "charter.json"
-    sealing.inscribe(
-        path, make_charter(estimand=estimand, effect=0.5, quota=3), KEY
+    sealing.File(path=path).inscribe(
+        make_charter(estimand=estimand, effect=0.5, quota=3), KEY
     )
     return path
 
@@ -233,7 +233,7 @@ def test_subgroup_hypotheses_are_registered_and_reported_in_the_causal_files(
     split = run(
         tmp_path / "split",
         ASSUMPTIONS,
-        subgroups=(causal.Subgroup("seg", ("hi", "lo")),),
+        subgroups=(causal.Subgroup(column="seg", values=("hi", "lo")),),
         frame=frame,
     )
     report = read(split, "identification_report.json")["subgroups"]
@@ -255,8 +255,14 @@ def test_subgroup_hypotheses_are_registered_and_reported_in_the_causal_files(
 
 
 ATTESTORS = (
-    causal.Attestor("Dr. A. Rivera", "study statistician", ASSUMPTIONS[:2]),
-    causal.Attestor("J. Okafor", "domain lead", ASSUMPTIONS[2:]),
+    causal.Attestor(
+        name="Dr. A. Rivera",
+        role="study statistician",
+        assumptions=ASSUMPTIONS[:2],
+    ),
+    causal.Attestor(
+        name="J. Okafor", role="domain lead", assumptions=ASSUMPTIONS[2:]
+    ),
 )
 
 
@@ -266,7 +272,7 @@ def write_attestations(tmp_path, key=KEY, skip=()):
     charter = charter_file(
         tmp_path, ASSUMPTIONS, attestors=ATTESTORS, signed=signed
     )
-    scope = sealing.read(charter).digest
+    scope = sealing.File(path=charter).read().digest
     items = []
     for number, assumption in enumerate(ASSUMPTIONS):
         if assumption in skip:

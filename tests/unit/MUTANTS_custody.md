@@ -52,7 +52,7 @@ distinguish on the machine used, except where the reason says otherwise.
 | 4 | `in_c[...] = False` or `embargo[:] = False` becomes `= None` | Assigning `None` to a boolean array stores `False` |
 | 3 | default of `entry.get("mac", ...)` in `Journal.verify` | Any default fails the comparison with a real MAC |
 | 3 | `np.full(size, "all")` becomes `None`, `"ALL"`, `"XXallXX"` | The strata only need to be equal for all rows |
-| 2 | `n_minority` is not passed to `feasibility.assess`, or `scarce(None, ...)` | `assess` uses `n_minority` only when `max_half_width` is given, and `pipeline.assess` never passes it. Becomes testable when that argument is wired |
+| 2 | `n_minority` is not passed to `feasibility.Feasibility.assess`, or `scarce(None, ...)` | `assess` uses `n_minority` only when `max_half_width` is given, and `pipeline.assess` never passes it. Becomes testable when that argument is wired |
 | 2 | `Locker.open`: `claims_hash is not None or ledger_hash is not None`, and `... or True` | A partial or absent pair offers a digest that cannot match a committed set, and an uncommitted set ignores the offer, so outcomes are the same |
 | 1 | `rows == 0 and not in_c.any()` in `quarantine` | With `rows == 0` the convolution window has width 1 and flags only `C` rows, which are then removed: the mask is empty either way |
 | 1 | `<=` becomes `<` in `acf` | Differs only if an autocorrelation equals the band to the last bit |

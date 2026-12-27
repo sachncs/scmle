@@ -40,8 +40,8 @@ def make_run(tmp_path, withdraw=True, rules=None):
         log,
     )
     charter = make_charter(rules=rules)
-    sealing.inscribe(
-        tmp_path / claims_audit.CHARTER_FILE, charter, signing_key=KEY
+    sealing.File(path=tmp_path / claims_audit.CHARTER_FILE).inscribe(
+        charter, signing_key=KEY
     )
     options = {}
     if rules is not None:
@@ -393,8 +393,8 @@ def custody(tmp_path):
 def test_an_empty_key_is_an_input_error_not_a_failed_step(tmp_path):
     # ERR-20: an empty key raised ValueError out of every step before the
     # error types were narrowed; the steps must not turn it into a finding.
-    sealing.inscribe(
-        tmp_path / claims_audit.CHARTER_FILE, make_charter(), signing_key=KEY
+    sealing.File(path=tmp_path / claims_audit.CHARTER_FILE).inscribe(
+        make_charter(), signing_key=KEY
     )
     custody(tmp_path)
     (tmp_path / "coverage_claim.json").write_text("{}", encoding="utf-8")

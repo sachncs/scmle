@@ -11,6 +11,8 @@ The charter hash is the SHA-256 of its canonical JSON, so it is identical
 across runs and platforms and any one-byte edit changes it.
 """
 
+import logging
+
 from scmle.assurance.charter.contracts.parts import Choice
 from scmle.assurance.charter.contracts.parts import Edict
 from scmle.assurance.charter.contracts.parts import Estimand
@@ -24,10 +26,8 @@ from scmle.assurance.charter.contracts.parts import Sizes
 from scmle.assurance.charter.contracts.parts import Trigger
 from scmle.assurance.charter.contracts.parts import UNITS_OF_PREDICTION
 from scmle.assurance.charter.contracts.specification import Charter
-from scmle.assurance.charter.contracts.specification import deserialize
-from scmle.assurance.charter.contracts.specification import parse
-from scmle.assurance.charter.contracts.specification import peek
-from scmle.assurance.charter.contracts.specification import template
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "ESTIMAND_KINDS",
@@ -43,8 +43,4 @@ __all__ = [
     "Event",
     "Sizes",
     "Trigger",
-    "deserialize",
-    "parse",
-    "peek",
-    "template",
 ]

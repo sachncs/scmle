@@ -23,7 +23,9 @@ def test_a_declared_outcome_column_is_quarantined_in_a_charter_run(
     binary_frame, tmp_path
 ):
     path = tmp_path / "charter.json"
-    sealing.inscribe(path, make_charter(effect=0.5, quota=3), signing_key=KEY)
+    sealing.File(path=path).inscribe(
+        make_charter(effect=0.5, quota=3), signing_key=KEY
+    )
     result = support.make_project(
         binary_frame,
         "y",

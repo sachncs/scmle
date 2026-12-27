@@ -127,7 +127,11 @@ def actionable(
                 "implemented: choice not run"
             )
             continue
-        kept.append(contracts.Choice(choice.name, options, choice.default))
+        kept.append(
+            contracts.Choice(
+                name=choice.name, options=options, default=choice.default
+            )
+        )
     return tuple(kept), tuple(notes)
 
 

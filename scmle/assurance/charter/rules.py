@@ -13,6 +13,7 @@ run reports the rules as `not chartered`: they are tiered `unverified`, not
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -20,16 +21,17 @@ from typing import Self
 from scmle.assurance.ledger import budget
 from scmle.assurance.ledger import confirm
 from scmle.assurance.ledger import online_fdr
-import scmle.assurance.ledger.online_fdr
 from scmle.contracts import errors
 from scmle.contracts import qualification
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_S_MIN = 0.8
 DEFAULT_BAND = 0.5
 DEFAULT_Q_MIN = 0.8
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Procedure:
     """Choices that decide which findings are claimed, fixed before data.
 
@@ -55,7 +57,7 @@ class Procedure:
 
     current: ClassVar[int] = 2
 
-    ledger: str = scmle.assurance.ledger.online_fdr.ELOND
+    ledger: str = online_fdr.ELOND
     confirmation: str = budget.Correction.BY.value
     failure: str = confirm.UNCONFIRMED
     stability: bool = False

@@ -13,6 +13,7 @@ not here; they are in the ingest-plan file that the data spec names.
 
 from collections.abc import Mapping
 import dataclasses
+import logging
 import re
 from typing import Any
 from typing import ClassVar
@@ -22,33 +23,15 @@ from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
 
+logger = logging.getLogger(__name__)
+
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 PASS_KINDS = ("exact", "prefix", "soundex")
 DEFAULT_WINDOWS = (7.0, 30.0, 90.0)
 DEFAULT_FEATURE_BUDGET = 200
 
 
-def nonnegative(value: Any, name: str) -> float:
-    """Checks that a number is finite and not negative.
-
-    Args:
-        value: The candidate number.
-        name: Name used in the error message.
-
-    Returns:
-        `value` as a float.
-
-    Raises:
-        ValueError: If `value` is not a finite int or float (a bool is
-            rejected) or is negative.
-    """
-    number = qualification.Field(name=name).finite(value)
-    if number < 0:
-        raise errors.InputError(f"{name} must not be negative")
-    return number
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Attribute:
     """A column of the run table compared to find duplicates of an entity.
 
@@ -93,7 +76,7 @@ class Attribute:
         return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Pass:
     """One blocking pass of the entity resolution.
 
@@ -145,7 +128,7 @@ class Pass:
         return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Entity:
     """Entity resolution whose result is the split's group column (format 8).
 
@@ -207,13 +190,13 @@ class Entity:
         """
         record = qualification.Stored(kind=cls).require(record)
         return cls(
-            tuple(Attribute.decode(f) for f in record["fields"]),
-            tuple(Pass.decode(p) for p in record["passes"]),
-            record["column"],
+            fields=tuple(Attribute.decode(f) for f in record["fields"]),
+            passes=tuple(Pass.decode(p) for p in record["passes"]),
+            column=record["column"],
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Total:
     """The total of one column that the source system owns.
 
@@ -260,7 +243,7 @@ class Total:
         return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Totals:
     """What the source system says one extracted view must contain.
 
@@ -334,15 +317,15 @@ class Totals:
         """
         record = qualification.Stored(kind=cls).require(record)
         return cls(
-            record["view"],
-            record["rows"],
-            tuple(Total.decode(s) for s in record["sums"]),
-            record["column"],
-            record["checksum"],
+            view=record["view"],
+            rows=record["rows"],
+            sums=tuple(Total.decode(s) for s in record["sums"]),
+            column=record["column"],
+            checksum=record["checksum"],
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Expectation:
     """Totals the extract must reproduce, or the run stops (format 8).
 
@@ -393,10 +376,10 @@ class Expectation:
             The rebuilt block.
         """
         record = qualification.Stored(kind=cls).require(record)
-        return cls(tuple(Totals.decode(t) for t in record["tables"]))
+        return cls(tables=tuple(Totals.decode(t) for t in record["tables"]))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Tolerances:
     """Tolerances of key and foreign-key inference.
 
@@ -416,14 +399,35 @@ class Tolerances:
     def __post_init__(self) -> None:
         """Validates the tolerances.
 
-        A value that is not a finite non-negative number raises `ValueError`
-        (from `nonnegative`).
+        A value that is not a finite non-negative number raises
+        `InputError` (from `nonnegative`).
         """
         for name in ("key", "null", "link"):
-            nonnegative(getattr(self, name), name)
+            self.nonnegative(getattr(self, name), name)
+
+    @staticmethod
+    def nonnegative(value: Any, name: str) -> float:
+        """Checks that a number is finite and not negative.
+
+        Args:
+            value: The candidate number.
+            name: Name used in the error message.
+
+        Returns:
+            `value` as a float.
+
+        Raises:
+            InputError: If `value` is not a finite int or float (a bool is
+                rejected) or is negative.
+        """
+        number = qualification.Field(name=name).finite(value)
+        if number < 0:
+            logger.debug("field %s is negative", name)
+            raise errors.InputError(f"{name} must not be negative")
+        return number
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Ingestion:
     """Budget, windows and tolerances of an ingestion.
 
@@ -476,7 +480,7 @@ class Ingestion:
             if value is not None:
                 qualification.Field(name=name).count(value)
         if self.seconds is not None:
-            nonnegative(self.seconds, "seconds")
+            Tolerances.nonnegative(self.seconds, "seconds")
         qualification.Field(name="features").count(self.features, minimum=1)
         qualification.Field(name="windows").tupled(self.windows)
         if not self.windows or len(set(self.windows)) != len(self.windows):
@@ -485,7 +489,7 @@ class Ingestion:
             if qualification.Field(name="window").finite(window) <= 0:
                 raise errors.InputError("windows must be positive")
         for name in ("lag", "reconciliation"):
-            nonnegative(getattr(self, name), name)
+            Tolerances.nonnegative(getattr(self, name), name)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the block.

@@ -6,6 +6,7 @@ import json
 import pytest
 
 from scmle.assurance.charter import rules
+from scmle.assurance.charter import sealing
 from scmle.assurance.charter import uncertainty
 from scmle.assurance.charter.contracts import parts
 from scmle.assurance.charter.contracts import specification
@@ -21,7 +22,9 @@ def make_estimand(**changes):
         "population": "active subscribers",
         "target": "churn in 30 days",
         "moment": "first of the month",
-        "intercurrent": (parts.Event("closed", "treat as outcome"),),
+        "intercurrent": (
+            parts.Event(event="closed", strategy="treat as outcome"),
+        ),
         "summary": "ROC AUC",
     }
     values.update(changes)
@@ -51,7 +54,9 @@ def make_charter(**changes):
         "power": 0.8,
         "budget": budget.Alpha.create(0.05, 0.1),
         "multiverse": (
-            parts.Choice("imputation", ("median", "mice"), "median"),
+            parts.Choice(
+                name="imputation", options=("median", "mice"), default="median"
+            ),
         ),
         "seed": 7,
     }
@@ -78,13 +83,13 @@ def test_texts_strips_each_value_and_refuses_a_blank():
 
 
 def test_an_event_round_trips_and_refuses_blanks():
-    event = parts.Event("closed", "censor")
+    event = parts.Event(event="closed", strategy="censor")
     assert event.encode() == {"event": "closed", "strategy": "censor"}
     assert parts.Event.decode(event.encode()) == event
     with pytest.raises(errors.InputError, match="event must not be empty"):
-        parts.Event(" ", "censor")
+        parts.Event(event=" ", strategy="censor")
     with pytest.raises(errors.InputError, match="strategy must not be empty"):
-        parts.Event("closed", "")
+        parts.Event(event="closed", strategy="")
     with pytest.raises(ValueError):
         parts.Event.decode({"event": "closed"})
 
@@ -112,7 +117,7 @@ def test_an_estimand_serialises_without_an_absent_causal_block():
         ({"moment": ""}, "moment must not be empty"),
         ({"summary": ""}, "summary must not be empty"),
         (
-            {"intercurrent": [parts.Event("e", "s")]},
+            {"intercurrent": [parts.Event(event="e", strategy="s")]},
             "intercurrent must be a tuple",
         ),
         ({"intercurrent": ()}, "intercurrent must not be empty"),
@@ -133,16 +138,21 @@ def test_a_trigger_round_trips_with_its_action_value():
         "certificate": "cert",
     }
     assert parts.Trigger.decode(trigger.encode()) == trigger
-    assert parts.Trigger("c", "t", parts.Edict.REWEIGHT).certificate == ""
+    assert (
+        parts.Trigger(
+            check="c", trigger="t", action=parts.Edict.REWEIGHT
+        ).certificate
+        == ""
+    )
 
 
 def test_an_invalid_trigger_is_refused():
     with pytest.raises(errors.InputError, match="check must not be empty"):
-        parts.Trigger(" ", "t", parts.Edict.REWEIGHT)
+        parts.Trigger(check=" ", trigger="t", action=parts.Edict.REWEIGHT)
     with pytest.raises(errors.InputError, match="trigger must not be empty"):
-        parts.Trigger("c", " ", parts.Edict.REWEIGHT)
+        parts.Trigger(check="c", trigger=" ", action=parts.Edict.REWEIGHT)
     with pytest.raises(errors.InputError, match="action must be an Edict"):
-        parts.Trigger("c", "t", "reweight")
+        parts.Trigger(check="c", trigger="t", action="reweight")
     with pytest.raises(ValueError):
         parts.Trigger.decode(
             {
@@ -155,23 +165,28 @@ def test_an_invalid_trigger_is_refused():
 
 
 def test_set_sizes_accept_the_half_and_refuse_beyond():
-    assert parts.Sizes(0.5).encode() == {"confirmation": 0.5, "embargo": 0}
+    assert parts.Sizes(confirmation=0.5).encode() == {
+        "confirmation": 0.5,
+        "embargo": 0,
+    }
     assert parts.Sizes.decode({"confirmation": 0.1, "embargo": 3}) == (
-        parts.Sizes(0.1, 3)
+        parts.Sizes(confirmation=0.1, embargo=3)
     )
     for bad in (0.0, 0.5000001, -0.1):
         with pytest.raises(
             errors.InputError, match=r"confirmation must be in \(0, 0.5\]"
         ):
-            parts.Sizes(bad)
+            parts.Sizes(confirmation=bad)
     with pytest.raises(errors.InputError, match="embargo must be non-negative"):
-        parts.Sizes(0.2, -1)
+        parts.Sizes(confirmation=0.2, embargo=-1)
     with pytest.raises(errors.InputError, match="finite number"):
-        parts.Sizes(float("nan"))
+        parts.Sizes(confirmation=float("nan"))
 
 
 def test_a_choice_round_trips_and_validates_its_options():
-    choice = parts.Choice("imputation", ("median", "mice"), "mice")
+    choice = parts.Choice(
+        name="imputation", options=("median", "mice"), default="mice"
+    )
     assert choice.encode() == {
         "name": "imputation",
         "options": ["median", "mice"],
@@ -179,15 +194,15 @@ def test_a_choice_round_trips_and_validates_its_options():
     }
     assert parts.Choice.decode(choice.encode()) == choice
     with pytest.raises(errors.InputError, match="name must not be empty"):
-        parts.Choice("", ("a",), "a")
+        parts.Choice(name="", options=("a",), default="a")
     with pytest.raises(errors.InputError, match="options must be a tuple"):
-        parts.Choice("n", ["a"], "a")
+        parts.Choice(name="n", options=["a"], default="a")
     with pytest.raises(errors.InputError, match="non-empty and distinct"):
-        parts.Choice("n", (), "a")
+        parts.Choice(name="n", options=(), default="a")
     with pytest.raises(errors.InputError, match="non-empty and distinct"):
-        parts.Choice("n", ("a", "a"), "a")
+        parts.Choice(name="n", options=("a", "a"), default="a")
     with pytest.raises(errors.InputError, match="default must be one of"):
-        parts.Choice("n", ("a", "b"), "c")
+        parts.Choice(name="n", options=("a", "b"), default="c")
 
 
 def test_positive_accepts_only_finite_numbers_above_zero():
@@ -251,7 +266,7 @@ def test_an_invalid_charter_is_refused(changes, message):
 
 
 def test_a_repeated_multiverse_name_is_refused():
-    choice = parts.Choice("imputation", ("a",), "a")
+    choice = parts.Choice(name="imputation", options=("a",), default="a")
     with pytest.raises(errors.InputError, match="duplicate name in multiverse"):
         make_charter(multiverse=(choice, choice))
 
@@ -311,13 +326,14 @@ def test_optional_blocks_serialise_only_when_set():
     assert specification.Charter.decode(record) == charter
 
 
-def test_revive_skips_an_absent_block():
-    assert specification.revive(None, int) is None
-    assert specification.revive("3", int) == 3
+def test_decode_skips_an_absent_block():
+    record = make_charter(rules=rules.Procedure()).encode()
+    assert specification.Charter.decode(record).rules == rules.Procedure()
+    assert specification.Charter.decode(make_charter().encode()).rules is None
 
 
 def test_the_template_is_a_current_skeleton_that_fails_validation():
-    record = specification.template()
+    record = specification.Charter.template()
     assert record[records.KEY] == 2
     assert record["sets"] == {"confirmation": 0.25, "embargo": 0}
     assert (
@@ -334,31 +350,33 @@ def test_the_template_is_a_current_skeleton_that_fails_validation():
     assert record["estimand"]["kind"] == "predictive"
     assert record["budget"] == budget.Alpha.create(0.05, 0.1).encode()
     with pytest.raises(errors.ConfigError, match="invalid analysis charter"):
-        specification.parse(record)
+        specification.Charter.parse(record)
 
 
 def test_parse_wraps_missing_keys_and_type_errors():
     record = make_charter().encode()
     del record["seed"]
     with pytest.raises(errors.ConfigError, match="invalid analysis charter"):
-        specification.parse(record)
-    assert specification.parse(make_charter().encode()) == make_charter()
+        specification.Charter.parse(record)
+    assert (
+        specification.Charter.parse(make_charter().encode()) == make_charter()
+    )
 
 
 def test_deserialize_reads_an_object_and_refuses_anything_else(tmp_path):
     good = tmp_path / "good.json"
     good.write_text('{"a": 1}', encoding="utf-8")
-    assert specification.deserialize(good) == {"a": 1}
+    assert sealing.File(path=good).deserialize() == {"a": 1}
     listed = tmp_path / "list.json"
     listed.write_text("[1]", encoding="utf-8")
     with pytest.raises(errors.ConfigError, match="is not a JSON object"):
-        specification.deserialize(listed)
+        sealing.File(path=listed).deserialize()
     broken = tmp_path / "broken.json"
     broken.write_text("{", encoding="utf-8")
     with pytest.raises(errors.ConfigError, match="cannot read charter"):
-        specification.deserialize(broken)
+        sealing.File(path=broken).deserialize()
     with pytest.raises(errors.ConfigError, match="cannot read charter"):
-        specification.deserialize(tmp_path / "absent.json")
+        sealing.File(path=tmp_path / "absent.json").deserialize()
 
 
 def test_peek_reads_a_bare_or_a_wrapped_charter(tmp_path):
@@ -370,5 +388,5 @@ def test_peek_reads_a_bare_or_a_wrapped_charter(tmp_path):
         json.dumps({"charter": charter.encode(), "signature": "x"}),
         encoding="utf-8",
     )
-    assert specification.peek(bare) == charter
-    assert specification.peek(wrapped) == charter
+    assert sealing.File(path=bare).peek() == charter
+    assert sealing.File(path=wrapped).peek() == charter

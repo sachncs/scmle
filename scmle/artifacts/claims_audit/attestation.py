@@ -119,7 +119,7 @@ def vouch(run_dir: Path, signing_key: str | bytes | None) -> verdict.Finding:
             name, verdict.SKIPPED, "no causal claims or charter file"
         )
     try:
-        charter = contracts.parse(record.get("charter", record))
+        charter = contracts.Charter.parse(record.get("charter", record))
     except errors.ConfigError as error:
         # handled: returned as failed finding/problem/refusal with error text
         return verdict.Finding(name, verdict.FAIL, str(error))
