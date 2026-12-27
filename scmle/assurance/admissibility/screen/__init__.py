@@ -254,7 +254,7 @@ from scmle.assurance.admissibility.screen.settings import undercut
 from scmle.assurance.admissibility.screen.settings import WAY_SECONDS
 from scmle.assurance.admissibility.screen.settings import WORD
 from scmle.assurance.admissibility.screen.settings import WORDS
-from scmle.assurance.admissibility.screen.workload import measure
+from scmle.assurance.admissibility.screen.workload import Workload
 from scmle.assurance.detectors import certificates
 from scmle.assurance.detectors import trace
 from scmle.assurance.ledger import budget
@@ -309,6 +309,7 @@ __all__ = [
     "Problem",
     "Screen",
     "Statistic",
+    "Workload",
     "abstain",
     "admit",
     "allowance",
@@ -350,7 +351,6 @@ __all__ = [
     "hypothesize",
     "load",
     "margin",
-    "measure",
     "pair",
     "pairs",
     "permute",
@@ -679,7 +679,7 @@ def scan(
     problem = pose(frame, target, task, cfg, groups, block_size, gates, names)
     if isinstance(problem, Screen):
         return problem
-    alpha = budget.exact(cfg.alpha, "alpha")
+    alpha = budget.Amount(name="alpha").exact(cfg.alpha)
     labels = tally(frame[target], task)
     structured = groups is not None or block_size is not None
     found = propose(

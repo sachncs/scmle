@@ -19,25 +19,34 @@ def runner(calls, status="done", boom=False):
         if boom:
             raise ValueError("estimator failed")
         return confirm.Output(
-            {"extra": status}, {"extra_report.json": {"n": len(features)}}
+            statuses={"extra": status},
+            documents={"extra_report.json": {"n": len(features)}},
         )
 
     return confirm.Docket(
-        (confirm.Commitment("extra", "baseline", "a claim", SHA),), run
+        registered=(
+            confirm.Commitment(
+                identifier="extra",
+                kind="baseline",
+                statement="a claim",
+                sha256=SHA,
+            ),
+        ),
+        run=run,
     )
 
 
-def go(claim_runner, effect=0.7, source=True, **kwargs):
+def go(docket, effect=0.7, source=True, **kwargs):
     features, target = build(rows=500, seed=0, effect=effect)
     cfeatures, ctarget = build(rows=400, seed=9, effect=effect)
-    return governed.govern(
+    return governed.Governance.govern(
         charter=make_charter(),
         features=features,
         target=target,
         classification=False,
         source=locate(cfeatures, ctarget) if source else None,
         run_dir=None,
-        claim_runner=claim_runner,
+        docket=docket,
         **kwargs,
     )
 
@@ -64,14 +73,14 @@ def test_the_claim_is_bound_into_the_release_and_c_opens_once():
     cfeatures, ctarget = build(rows=400, seed=9, effect=0.7)
     source = locate(cfeatures, ctarget)
     calls = []
-    governed.govern(
+    governed.Governance.govern(
         charter=make_charter(),
         features=features,
         target=target,
         classification=False,
         source=source,
         run_dir=None,
-        claim_runner=runner(calls),
+        docket=runner(calls),
     )
     events = [e["event"] for e in source.log.entries]
     assert events.count("open") == 1
@@ -118,8 +127,8 @@ def new_ledger():
     return scmle.assurance.ledger.ledger.Ledger.create(
         None,
         charter_hash=charter.digest,
-        config=online_fdr.Settings("e-lond", 0.1),
-        alpha_confirm=charter.budget.confirmation.alpha,
+        config=online_fdr.Settings(rule="e-lond", alpha=0.1),
+        alpha=charter.budget.confirmation.alpha,
         seed=0,
     )
 
@@ -156,13 +165,20 @@ def test_merged_runners_share_the_one_frame_and_fail_separately():
             calls.append(name)
             if boom:
                 raise ValueError("no")
-            return confirm.Output({name: "ok"}, {f"{name}.json": {"k": 1}})
+            return confirm.Output(
+                statuses={name: "ok"}, documents={f"{name}.json": {"k": 1}}
+            )
 
         return confirm.Docket(
-            (confirm.Commitment(name, "baseline", name, SHA),), run
+            registered=(
+                confirm.Commitment(
+                    identifier=name, kind="baseline", statement=name, sha256=SHA
+                ),
+            ),
+            run=run,
         )
 
-    merged = confirm.merge(
+    merged = confirm.Docket.merge(
         None, second("a"), second("b", boom=True), second("c")
     )
     result = go(merged)
@@ -171,6 +187,6 @@ def test_merged_runners_share_the_one_frame_and_fail_separately():
     states = {k: v["status"] for k, v in result.confirmation.registered.items()}
     assert states == {"a": "ok", "b": confirm.FAILED, "c": "ok"}
     assert set(result.confirmation.documents) == {"a.json", "c.json"}
-    assert confirm.merge(None, None) is None
+    assert confirm.Docket.merge(None, None) is None
     with pytest.raises(ValueError, match="unique"):
-        confirm.merge(second("a"), second("a"))
+        confirm.Docket.merge(second("a"), second("a"))

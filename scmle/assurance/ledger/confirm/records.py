@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from collections.abc import Mapping
+from collections.abc import MutableMapping
 import dataclasses
 from fractions import Fraction
 import json
@@ -15,12 +16,12 @@ import pandas
 
 from scmle.assurance.ledger import budget
 from scmle.assurance.ledger import multiplicity
-import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
+from scmle.contracts import signing
 
-LOGGER = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 UNCONFIRMED = "unconfirmed"
@@ -123,7 +124,7 @@ STAGE_TWO_STATEMENT = (
 ALL_WITHDRAWN = "all_withdrawn"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Withdrawal:
     """Survivors an exploration-only rule removed before `C` was opened.
 
@@ -160,7 +161,7 @@ NOT_EVALUATED = "not_evaluated"
 FAILED = "failed"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Commitment:
     """A claim fixed in the ledger before `C` is opened.
 
@@ -177,7 +178,7 @@ class Commitment:
     sha256: str
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Output:
     """What a `Docket` produced from the opened rows.
 
@@ -191,7 +192,7 @@ class Output:
     documents: Mapping[str, Mapping[str, Any]]
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Docket:
     """Registered claims and the function that evaluates them on `C`.
 
@@ -204,45 +205,103 @@ class Docket:
     registered: tuple[Commitment, ...]
     run: Callable[[pandas.DataFrame, pandas.Series], Output]
 
+    @classmethod
+    def merge(cls, *runners: "Docket | None") -> "Docket | None":
+        """Combines several runners into one, all evaluated on the same frame.
 
-def merge(*runners: Docket | None) -> Docket | None:
-    """Combines several runners into one, all evaluated on the same frame.
+        A document name two runners produce is refused when it is evaluated,
+        never overwritten silently. A runner that raises while evaluating has
+        all its claims marked `failed`; the others still run.
 
-    A document name two runners produce is refused when it is evaluated,
-    never overwritten silently. A runner that raises while evaluating has all
-    its claims marked `failed`; the others still run.
+        Args:
+            *runners: The runners to combine; None entries are ignored.
 
-    Args:
-        *runners: The runners to combine; None entries are ignored.
+        Returns:
+            None when no runner is given, the single runner when only one is
+            given, otherwise a runner registering every claim of all of them.
 
-    Returns:
-        None when no runner is given, the single runner when only one is
-        given, otherwise a runner registering every claim of all of them.
+        Raises:
+            InputError: If two runners register the same claim id. The runner
+                the method returns also raises it, when called, if two
+                runners produce a document with the same name.
+        """
+        chosen = [r for r in runners if r is not None]
+        if not chosen:
+            return None
+        if len(chosen) == 1:
+            return chosen[0]
+        registered = tuple(item for r in chosen for item in r.registered)
+        names = [item.identifier for item in registered]
+        if len(set(names)) != len(names):
+            raise errors.InputError("claim ids must be unique across runners")
+        return cls(registered=registered, run=Sweep(runners=tuple(chosen)))
 
-    Raises:
-        ValueError: If two runners register the same claim id. The runner
-            the function returns also raises it, when called, if two runners
-            produce a document with the same name.
+    def account(
+        self, body: MutableMapping[str, Any], ran: Output | None
+    ) -> tuple[dict[str, dict[str, str]], dict[str, Mapping[str, Any]]]:
+        """Adds the registered claims and the hashes of their files to a row.
+
+        Args:
+            body: The confirmation row; ``claims`` and ``attachments`` are
+                added in place.
+            ran: What the runner produced, or None if it was not evaluated.
+
+        Returns:
+            Claim id to its kind, hash and status, and the documents the
+            runner produced.
+        """
+        statuses = {} if ran is None else dict(ran.statuses)
+        documents = {} if ran is None else dict(ran.documents)
+        registered: dict[str, dict[str, str]] = {
+            item.identifier: {
+                "kind": item.kind,
+                "sha256": item.sha256,
+                "status": statuses.get(item.identifier, NOT_EVALUATED),
+            }
+            for item in self.registered
+        }
+        body["claims"] = registered
+        body["attachments"] = {
+            name: signing.Signer.digest(dict(content))
+            for name, content in sorted(documents.items())
+        }
+        return registered, documents
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Sweep:
+    """The evaluation of several merged runners on the same frame.
+
+    Attributes:
+        runners: The runners `Docket.merge` combined, in the order given.
     """
-    chosen = [r for r in runners if r is not None]
-    if not chosen:
-        return None
-    if len(chosen) == 1:
-        return chosen[0]
-    registered = tuple(item for r in chosen for item in r.registered)
-    names = [item.identifier for item in registered]
-    if len(set(names)) != len(names):
-        raise errors.InputError("claim ids must be unique across runners")
 
-    def sweep(features: pandas.DataFrame, target: pandas.Series) -> Output:
+    runners: tuple[Docket, ...]
+
+    def __call__(
+        self, features: pandas.DataFrame, target: pandas.Series
+    ) -> Output:
+        """Runs every runner on the frame and combines what they produced.
+
+        Args:
+            features: The released confirmation features.
+            target: The released confirmation target.
+
+        Returns:
+            The statuses and documents of every runner; a runner that raised
+            has all its claims marked `failed`.
+
+        Raises:
+            InputError: If two runners produce a document with the same name.
+        """
         statuses: dict[str, str] = {}
         documents: dict[str, Mapping[str, Any]] = {}
-        for runner in chosen:
+        for runner in self.runners:
             try:
                 found = runner.run(features, target)
             except Exception:
                 # ERR-8: the crash used to leave no type, message or log.
-                LOGGER.exception(
+                logger.exception(
                     "confirmation runner for %s crashed; its claims fail",
                     [i.identifier for i in runner.registered],
                 )
@@ -255,12 +314,79 @@ def merge(*runners: Docket | None) -> Docket | None:
                 raise errors.InputError(f"two claims wrote {sorted(clash)}")
             statuses.update(found.statuses)
             documents.update(found.documents)
-        return Output(statuses, documents)
-
-    return Docket(registered, sweep)
+        return Output(statuses=statuses, documents=documents)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Policy:
+    """The failure policy of a confirmation (module `confirm`).
+
+    Attributes:
+        name: `unconfirmed` (the default) or `thresholdout`.
+    """
+
+    name: str = UNCONFIRMED
+
+    def enforce(self) -> None:
+        """Refuses a failure policy that is not available.
+
+        Raises:
+            ConfigError: If the policy is not a known policy.
+        """
+        if self.name not in POLICIES:
+            logger.debug("refused the failure policy %r", self.name)
+            raise errors.ConfigError(
+                f"failure policy must be one of {POLICIES}"
+            )
+
+    def match(self, reuse: object | None) -> None:
+        """Refuses the policy without its reuse session, or the reverse.
+
+        Args:
+            reuse: The reuse session (`thresholdout.Session`), or None.
+
+        Raises:
+            ConfigError: If the policy is unknown, `thresholdout` comes
+                without a reuse session, or a session comes with another
+                policy.
+        """
+        self.enforce()
+        if self.name == THRESHOLDOUT and reuse is None:
+            raise errors.ConfigError(
+                "the 'thresholdout' failure policy needs a reuse session "
+                "(thresholdout.Session) to answer on C"
+            )
+        if self.name != THRESHOLDOUT and reuse is not None:
+            raise errors.ConfigError(
+                "a reuse session needs the 'thresholdout' failure policy"
+            )
+
+    def phrase(self, stage: str, failure: Exception) -> str:
+        """Phrases why the confirmation crashed, under the policy.
+
+        Args:
+            stage: What was being done when it failed.
+            failure: The exception that was caught.
+
+        Returns:
+            A sentence naming the stage and the exception, and saying that
+            all claims stay unverified (and, under `thresholdout`, that the
+            reuse session answers within its own budget).
+        """
+        kept = (
+            "C is spent and all claims stay unverified"
+            if self.name != THRESHOLDOUT
+            else "C is spent for the family and all its claims stay "
+            "unverified; the reuse session's answers, if any, are attached"
+        )
+        return (
+            f"the confirmation failed while {stage} "
+            f"({type(failure).__name__}: {failure}); {kept} "
+            f"(failure policy: {self.name})"
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Confirmation:
     """The outcome of the confirmation stage.
 
@@ -282,21 +408,10 @@ class Confirmation:
         registered: Claim id to its registration hash and status, or None
             when no claim was registered.
         documents: Report files the registered claims produced.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `schema_version`, `alpha`, `digests.survivors`,
-            `heads.{ledger, custody}` and `second`. The ledger and custody
-            rows keep their own keys.
+        current: The one schema version the kind reads and writes.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {"alpha_confirm": "alpha", "stage_two": "second"},
-            groups={
-                "digests": {"survivors_sha256": "survivors"},
-                "heads": {"ledger_head": "ledger", "custody_head": "custody"},
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     outcome: str
     reason: str
@@ -325,15 +440,14 @@ class Confirmation:
         """Builds the JSON-ready record (``confirmed_claims.json``).
 
         Returns:
-            A mapping with the `schema_version` (version 1 files carry
-            none), the outcome and its reason, the rule and its
-            guarantee statement, the level, the hashes, the negative
-            control, the claims, the checks and a note. ``second``,
-            ``registered_claims`` and ``attachments`` (a hash per document)
-            are present only when they apply.
+            A mapping with the `schema_version`, the outcome and its
+            reason, the rule and its guarantee statement, the level, the
+            hashes, the negative control, the claims, the checks and a
+            note. ``second``, ``registered_claims`` and ``attachments`` (a
+            hash per document) are present only when they apply.
         """
         record = {
-            records.KEY: records.ORIGIN + len(self.migrations),
+            records.KEY: self.current,
             "outcome": self.outcome,
             "reason": self.reason,
             "rule": self.rule,
@@ -357,7 +471,7 @@ class Confirmation:
             record["registered_claims"] = self.registered
         if self.documents:
             record["attachments"] = {
-                name: scmle.assurance.ledger.ledger.digest(dict(content))
+                name: signing.Signer.digest(dict(content))
                 for name, content in sorted(self.documents.items())
             }
         return record
@@ -379,7 +493,7 @@ class Confirmation:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Terms:
     """What one confirmation applies once `C` is reached.
 

@@ -9,11 +9,11 @@ from scmle.artifacts import claims_audit
 from scmle.assurance.charter import sealing
 import scmle.assurance.charter.rules
 from scmle.assurance.custody import sealed
+from scmle.assurance.ledger import budget
 from scmle.assurance.ledger import confirm
 from scmle.assurance.ledger import governed
 from scmle.assurance.ledger import ledger
 from scmle.contracts import errors
-from scmle.contracts import records
 from scmle.data.splitting.splitters import lockbox
 from tests.unit.test_charter_contracts import make_charter
 from tests.unit.test_ledger_governed import build
@@ -25,7 +25,9 @@ def withdraw_f1(survivors):
     reasons = {
         h.identifier: "fragile on X" for h in survivors if h.spec.column == "f1"
     }
-    return confirm.Withdrawal(reasons, {"name": "test", "requested": True})
+    return confirm.Withdrawal(
+        reasons=reasons, rule={"name": "test", "requested": True}
+    )
 
 
 def make_run(tmp_path, withdraw=True, rules=None):
@@ -45,16 +47,16 @@ def make_run(tmp_path, withdraw=True, rules=None):
     if rules is not None:
         options = {
             "rule": rules.ledger,
-            "confirmation_rule": confirm.budget.Correction(rules.confirmation),
+            "correction": budget.Correction(rules.confirmation),
         }
-    return governed.govern(
+    return governed.Governance.govern(
         charter=charter,
         features=features,
         target=target,
         classification=False,
         source=source,
         run_dir=tmp_path,
-        second_stage=withdraw_f1 if withdraw else None,
+        stage=withdraw_f1 if withdraw else None,
         **options,
     )
 
@@ -115,23 +117,6 @@ def edit_claims(tmp_path, change):
     document = json.loads(path.read_text())
     change(document)
     path.write_text(json.dumps(document))
-
-
-def test_a_claims_file_written_before_the_key_renames_verifies(tmp_path):
-    make_run(tmp_path)
-
-    def downgrade(document):
-        document.pop(records.KEY)
-        old = records.History(confirm.Confirmation.migrations).downgrade(
-            document
-        )
-        document.clear()
-        document.update(old)
-
-    edit_claims(tmp_path, downgrade)
-    stored = json.loads((tmp_path / confirm.CLAIMS_FILE).read_text())
-    assert "alpha_confirm" in stored and "second" not in stored
-    assert claims_audit.verify(tmp_path, KEY).ok
 
 
 @pytest.mark.parametrize(

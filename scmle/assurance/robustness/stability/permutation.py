@@ -28,16 +28,14 @@ class Curve:
         p_median: Permutation p-value of the median absolute effect:
             ``(1 + #{permuted >= observed}) / (permutations + 1)``.
         p_share: The same for the share significant.
-        migrations: The written layout's version steps, oldest first;
-            version 2 writes `median`, `significant` and
-            `pvalues.{median, share}`.
+        current: The one schema version the kind reads and writes.
+        spelling: Field names to the stored keys.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            {"median_abs_effect": "median", "share_significant": "significant"},
-            groups={"pvalues": {"p_median": "median", "p_share": "share"}},
-        ),
+    current: ClassVar[int] = 2
+
+    spelling: ClassVar[records.Spelling] = records.Spelling(
+        groups={"pvalues": {"p_median": "median", "p_share": "share"}}
     )
 
     permutations: int
@@ -52,9 +50,7 @@ class Curve:
         Returns:
             The fields by name.
         """
-        return records.History(self.migrations).upgrade(
-            dataclasses.asdict(self), records.ORIGIN
-        )
+        return self.spelling.write(dataclasses.asdict(self))
 
 
 def summarize(
@@ -85,7 +81,7 @@ def summarize(
             or numpy.ptp(py) == 0.0
         ):
             continue
-        outcome = bivariate.spearman(px, py)
+        outcome = bivariate.Spearman().calculate(px, py)
         effects.append(abs(outcome.effect))
         flags.append(outcome.p <= estimation.SIGNIFICANCE)
     if not effects:
@@ -122,7 +118,7 @@ def specify(
         The observed curve statistics and their permutation p-values, each
         ``(1 + #{permuted >= observed}) / (permutations + 1)``.
     """
-    qualification.Field("permutations").count(permutations, minimum=1)
+    qualification.Field(name="permutations").count(permutations, minimum=1)
     median, share = summarize(x, y, grid)
     rng = randomness.Stream(
         seed=seed, component=f"f6.curve.{finding}", index=0
@@ -131,7 +127,9 @@ def specify(
         map(
             operator.call,
             itertools.repeat(
-                lambda: summarize(x, controls.permute(y, strata, rng), grid),
+                lambda: summarize(
+                    x, controls.Shuffle(rng=rng, strata=strata).permute(y), grid
+                ),
                 permutations,
             ),
         )

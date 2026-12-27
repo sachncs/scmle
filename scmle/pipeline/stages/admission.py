@@ -202,9 +202,9 @@ class Admission(identification.Identification):
             The frozen rule.
         """
         model = products.require(charter.costs, "cost_model")
-        outcome = explore.vectorize(
-            view.target, classification=True, classes=classes
-        )
+        outcome = explore.Target(
+            values=view.target, classification=True
+        ).vectorize(classes=classes)
         plan = board.get(surveying.Portrait).profile.plan
         numeric = [
             c

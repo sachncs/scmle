@@ -56,7 +56,7 @@ def mixed(rows=60, seed=0):
 )
 def test_every_feature_column_is_a_hypothesis_or_skipped(kind, exclude):
     features = mixed()
-    plan = explore.hypothesize(features, kind, exclude)
+    plan = explore.Plan.hypothesize(features, kind, exclude)
     tested = [spec.column for spec in plan.specs]
     skipped = [pair[0] for pair in plan.skipped]
     assert sorted(tested + skipped) == sorted(features.columns)
@@ -66,7 +66,7 @@ def test_every_feature_column_is_a_hypothesis_or_skipped(kind, exclude):
 
 def test_the_exploration_registers_every_planned_hypothesis():
     features, target = build()
-    explored = governed.scout(
+    explored = governed.Explored.scout(
         charter=make_charter(),
         features=features,
         target=target,
@@ -106,13 +106,13 @@ def test_the_exploration_always_runs_the_second_stage():
     features, target = world(SEED)
     stage = stage_for(features, target, requested=False)
     assert stage.found is None
-    governed.scout(
+    governed.Explored.scout(
         charter=make_charter(),
         features=features,
         target=target,
         classification=False,
         run_dir=None,
-        second_stage=stage,
+        stage=stage,
     )
     assert stage.found is not None
 
@@ -124,12 +124,12 @@ def test_a_second_stage_that_fails_stops_the_exploration():
     features, target = world(SEED)
     stage = prefilter.Prefilter(fail, requested=True, rows=len(target), seed=1)
     with pytest.raises(ArithmeticError):
-        governed.scout(
+        governed.Explored.scout(
             charter=make_charter(),
             features=features,
             target=target,
             classification=False,
             run_dir=None,
-            second_stage=stage,
+            stage=stage,
         )
     assert stage.found is None

@@ -83,18 +83,18 @@ a ledger; this is tamper-evidence on one machine, not protection from an
 adversary.
 """
 
+import logging
+
 from scmle.assurance.ledger.ledger.anchor import Anchor
 from scmle.assurance.ledger.ledger.journal import Ledger
 from scmle.assurance.ledger.ledger.records import CLAIM
 from scmle.assurance.ledger.ledger.records import CONFIRMATION
 from scmle.assurance.ledger.ledger.records import CONTROL
 from scmle.assurance.ledger.ledger.records import DIAGNOSTIC
-from scmle.assurance.ledger.ledger.records import digest
 from scmle.assurance.ledger.ledger.records import EVERY
 from scmle.assurance.ledger.ledger.records import EXHAUSTED
 from scmle.assurance.ledger.ledger.records import EXPOSURE
 from scmle.assurance.ledger.ledger.records import FILE_NAME
-from scmle.assurance.ledger.ledger.records import fingerprint
 from scmle.assurance.ledger.ledger.records import GENESIS
 from scmle.assurance.ledger.ledger.records import Hypothesis
 from scmle.assurance.ledger.ledger.records import LEDGER_VERSION
@@ -110,6 +110,8 @@ from scmle.assurance.ledger.ledger.records import RETAIN
 from scmle.assurance.ledger.ledger.records import Selection
 from scmle.assurance.ledger.ledger.records import SURVIVORS
 from scmle.assurance.ledger.ledger.records import Test
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "CLAIM",
@@ -137,6 +139,4 @@ __all__ = [
     "Outcome",
     "Selection",
     "Test",
-    "digest",
-    "fingerprint",
 ]

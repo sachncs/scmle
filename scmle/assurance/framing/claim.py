@@ -56,10 +56,10 @@ from scmle.assurance.framing import costs
 from scmle.assurance.framing import provenance
 from scmle.assurance.ledger import confirm
 from scmle.assurance.ledger import explore
-from scmle.assurance.ledger import ledger
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
+from scmle.contracts import signing
 
 DOCUMENT = "baseline_report.json"
 SELECTED = "selected_model"
@@ -206,7 +206,9 @@ class Selection:
         document = jsonable(
             {"kind": SELECTED, **self.identity, "cut": self.cut}
         )
-        document["selection_sha256"] = ledger.digest(jsonable(self.identity))
+        document["selection_sha256"] = signing.Signer.digest(
+            jsonable(self.identity)
+        )
         return document
 
     def actions(self, features: pandas.DataFrame) -> numpy.ndarray:
@@ -412,11 +414,14 @@ def rig(
     registration = baseline.register(model, description, alpha)
     guard = baseline.Evaluator(registration)
     claim = confirm.Commitment(
-        baseline.CLAIM_ID,
-        KIND,
-        "net benefit of the frozen rule exceeds net benefit of the current "
-        f"process over thresholds [{model.low:.4f}, {model.high:.4f}]",
-        registration.digest,
+        identifier=baseline.CLAIM_ID,
+        kind=KIND,
+        statement=(
+            "net benefit of the frozen rule exceeds net benefit of the "
+            f"current process over thresholds [{model.low:.4f}, "
+            f"{model.high:.4f}]"
+        ),
+        sha256=registration.digest,
     )
 
     run = functools.partial(
@@ -433,7 +438,7 @@ def rig(
         ceiling=ceiling,
         seed=seed,
     )
-    return confirm.Docket((claim,), run)
+    return confirm.Docket(registered=(claim,), run=run)
 
 
 def judge(
@@ -477,9 +482,11 @@ def judge(
     if selection["flagged"]:
         document = refused(guard.registration, selection)
     else:
-        y = explore.vectorize(
-            target, classification=True, classes=classes
-        ).to_numpy(float)
+        y = (
+            explore.Target(values=target, classification=True)
+            .vectorize(classes=classes)
+            .to_numpy(float)
+        )
         clusters = (
             features[group_column].astype(str).to_numpy()
             if group_column and group_column in features.columns
@@ -509,7 +516,8 @@ def judge(
     document["tier_ceiling"] = ceiling.value
     document = jsonable(document)
     return confirm.Output(
-        {baseline.CLAIM_ID: str(document["status"])}, {DOCUMENT: document}
+        statuses={baseline.CLAIM_ID: str(document["status"])},
+        documents={DOCUMENT: document},
     )
 
 
@@ -533,7 +541,7 @@ def refused(
         "comparison is biased and was not run"
     )
     return {
-        records.KEY: records.ORIGIN + len(baseline.Outcome.migrations),
+        records.KEY: baseline.Outcome.current,
         "status": "not_issued",
         "issued": False,
         "reasons": [reason],

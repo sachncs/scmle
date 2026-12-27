@@ -229,7 +229,8 @@ def shuffle(
                 operator.call,
                 itertools.repeat(
                     lambda: metrics.roc_auc_score(
-                        controls.permute(held, labels, rng), scores
+                        controls.Shuffle(rng=rng, strata=labels).permute(held),
+                        scores,
                     ),
                     permutations,
                 ),
@@ -451,7 +452,9 @@ def permute(
                 map(
                     operator.call,
                     itertools.repeat(
-                        lambda: controls.permute(indicator, labels, rng),
+                        lambda: controls.Shuffle(
+                            rng=rng, strata=labels
+                        ).permute(indicator),
                         stop - start,
                     ),
                 )

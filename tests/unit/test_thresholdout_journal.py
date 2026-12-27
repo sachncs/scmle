@@ -1,8 +1,8 @@
 """A reuse journal of other rows blocks the opening, not just its claim.
 
-`opening.evaluate` turns a crashing claim runner into `failed` claims, but a
-`LeakageError` is a gate's refusal (`confirm.reuse_journal`: a budget is
-never reset by starting over), so it is logged and propagated, as a
+`opening.Custody.evaluate` turns a crashing claim runner into `failed`
+claims, but a `LeakageError` is a gate's refusal (`confirm.reuse_journal`: a
+budget is never reset by starting over), so it is logged and propagated, as a
 `LeakageError` from opening `C` is.
 """
 
@@ -27,13 +27,13 @@ def test_a_foreign_journal_blocks_the_confirmation(tmp_path):
     )
     source = test_thresholdout.locker(rows, labels)
     session = thresholdout.Session(
-        (x, y), test_thresholdout.above, journal=journal
+        train=(x, y), analyst=test_thresholdout.above, journal=journal
     )
     with pytest.raises(errors.LeakageError, match="other rows or terms"):
-        confirm.confirm(
+        confirm.Opening.confirm(
             ledger,
             source,
-            alpha_confirm=test_thresholdout.ALPHA,
+            alpha=test_thresholdout.ALPHA,
             policy=confirm.THRESHOLDOUT,
             reuse=session,
         )
@@ -45,9 +45,16 @@ def test_evaluate_logs_and_propagates_a_refusal():
         raise errors.LeakageError("refused")
 
     runner = records.Docket(
-        (records.Commitment("a", "reuse", "s", "0" * 64),), refused
+        registered=(
+            records.Commitment(
+                identifier="a", kind="reuse", statement="s", sha256="0" * 64
+            ),
+        ),
+        run=refused,
     )
     log = test_thresholdout.sealed.Journal()
     with pytest.raises(errors.LeakageError, match="refused"):
-        opening.evaluate(runner, (pandas.DataFrame(), pandas.Series()), log)
+        opening.Custody(log=log).evaluate(
+            runner, (pandas.DataFrame(), pandas.Series())
+        )
     assert log.entries[-1]["event"] == "claims_failed"

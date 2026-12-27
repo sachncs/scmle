@@ -53,7 +53,7 @@ def check(value: Any, name: str) -> float:
         ValueError: If `value` is not a finite int or float (a bool is
             rejected) or is not greater than 0.
     """
-    number = qualification.Field(name).finite(value)
+    number = qualification.Field(name=name).finite(value)
     if number <= 0:
         raise errors.InputError(f"{name} must be greater than 0")
     return number
@@ -73,7 +73,7 @@ def confine(value: Any, name: str) -> float:
         ValueError: If `value` is not a finite int or float (a bool is
             rejected) or is outside the open interval (0, 1).
     """
-    number = qualification.Field(name).finite(value)
+    number = qualification.Field(name=name).finite(value)
     if not 0 < number < 1:
         raise errors.InputError(f"{name} must be strictly between 0 and 1")
     return number
@@ -92,11 +92,7 @@ class Gates:
         penalty: Per-row penalty for each treated unit in policy fitting.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"min_propensity": "propensity", "ess_floor": "ess"}
-        ),
-    )
+    current: ClassVar[int] = 2
 
     clip: float | None = None
     propensity: float = 0.01
@@ -115,7 +111,7 @@ class Gates:
             raise errors.InputError("clip must be at least 1")
         confine(self.propensity, "propensity")
         confine(self.ess, "ess")
-        if qualification.Field("penalty").finite(self.penalty) < 0:
+        if qualification.Field(name="penalty").finite(self.penalty) < 0:
             raise errors.InputError("penalty must be non-negative")
 
     def encode(self) -> dict[str, Any]:
@@ -139,7 +135,7 @@ class Gates:
         Returns:
             The rebuilt rules.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -154,16 +150,7 @@ class Policy:
         gates: Gates for off-policy evaluation.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "treatment_cost": "cost",
-                "calibration_level": "calibration",
-                "off_policy": "gates",
-            },
-            parts={"gates": Gates.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     unit: str
     baselines: tuple[str, ...] = BASELINES
@@ -180,8 +167,8 @@ class Policy:
                 `cost` is set but not finite, or `calibration` is not
                 strictly in (0, 1).
         """
-        qualification.Field("unit").require(self.unit)
-        qualification.Field("baselines").tupled(self.baselines)
+        qualification.Field(name="unit").require(self.unit)
+        qualification.Field(name="baselines").tupled(self.baselines)
         if not self.baselines or len(set(self.baselines)) != len(
             self.baselines
         ):
@@ -190,7 +177,7 @@ class Policy:
             if name not in BASELINES:
                 raise errors.InputError(f"unknown baseline {name!r}")
         if self.cost is not None:
-            qualification.Field("cost").finite(self.cost)
+            qualification.Field(name="cost").finite(self.cost)
         confine(self.calibration, "calibration")
 
     def encode(self) -> dict[str, Any]:
@@ -221,7 +208,7 @@ class Policy:
         Returns:
             The rebuilt model.
         """
-        record = qualification.Stored(cls).require(record)
+        record = qualification.Stored(kind=cls).require(record)
         return cls(
             unit=record["unit"],
             baselines=tuple(record["baselines"]),
@@ -246,9 +233,7 @@ class Constraint:
         minimum: Rows below which a group is `not_assessable`.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(renames={"max_gap": "gap", "min_group": "minimum"}),
-    )
+    current: ClassVar[int] = 2
 
     attribute: str
     criterion: str
@@ -267,7 +252,7 @@ class Constraint:
                 non-blank `attestation`, or `minimum` is not an integer of
                 at least 2.
         """
-        qualification.Field("attribute").require(self.attribute)
+        qualification.Field(name="attribute").require(self.attribute)
         if self.criterion not in CRITERIA:
             raise errors.InputError(f"unknown criterion {self.criterion!r}")
         confine(self.gap, "gap")
@@ -279,7 +264,7 @@ class Constraint:
             raise errors.InputError(
                 "group thresholds need an attestation that they are permitted"
             )
-        qualification.Field("minimum").count(self.minimum, minimum=2)
+        qualification.Field(name="minimum").count(self.minimum, minimum=2)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the record.
@@ -302,7 +287,7 @@ class Constraint:
         Returns:
             The rebuilt constraint.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -320,27 +305,7 @@ class Guardrail:
             worse) or `lower`.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"higher_is_worse": "direction"},
-            change=lambda layout: {
-                **layout,
-                **(
-                    {"direction": HIGHER if layout["direction"] else LOWER}
-                    if isinstance(layout.get("direction"), bool)
-                    else {}
-                ),
-            },
-            revert=lambda layout: {
-                **layout,
-                **(
-                    {"direction": layout["direction"] == HIGHER}
-                    if isinstance(layout.get("direction"), str)
-                    else {}
-                ),
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     name: str
     margin: float
@@ -356,13 +321,13 @@ class Guardrail:
                 positive, `low` is not finite and below a finite `high`, or
                 `direction` is not in `DIRECTIONS`.
         """
-        qualification.Field("name").require(self.name)
+        qualification.Field(name="name").require(self.name)
         check(self.margin, "margin")
         if self.direction not in DIRECTIONS:
             raise errors.InputError(f"direction must be one of {DIRECTIONS}")
-        if not qualification.Field("low").finite(
+        if not qualification.Field(name="low").finite(
             self.low
-        ) < qualification.Field("high").finite(self.high):
+        ) < qualification.Field(name="high").finite(self.high):
             raise errors.InputError("low must be below high")
 
     def encode(self) -> dict[str, Any]:
@@ -386,7 +351,7 @@ class Guardrail:
         Returns:
             The rebuilt guardrail.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -413,19 +378,7 @@ class Experiment:
             decreasing shares.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "assignment_prob": "assignment",
-                "delta_min": "delta",
-                "n_max": "limit",
-                "alpha_promote": "promotion",
-                "alpha_rollback": "rollback",
-                "srm_level": "srm",
-            },
-            parts={"guardrails": Guardrail.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     unit: str
     primary: str
@@ -455,28 +408,28 @@ class Experiment:
                 `guardrails` is not a tuple; or guardrail names repeat or
                 include `primary`.
         """
-        qualification.Field("unit").require(self.unit)
-        qualification.Field("primary").require(self.primary)
-        qualification.Field("salt").require(self.salt)
+        qualification.Field(name="unit").require(self.unit)
+        qualification.Field(name="primary").require(self.primary)
+        qualification.Field(name="salt").require(self.salt)
         confine(self.assignment, "assignment")
         check(self.delta, "delta")
         check(self.tolerance, "tolerance")
-        qualification.Field("limit").count(self.limit, minimum=2)
+        qualification.Field(name="limit").count(self.limit, minimum=2)
         for name in ("promotion", "rollback"):
             if not 0 < getattr(self, name) < 1:
                 raise errors.InputError(
                     f"{name} must be strictly between 0 and 1"
                 )
-        if not qualification.Field("low").finite(
+        if not qualification.Field(name="low").finite(
             self.low
-        ) < qualification.Field("high").finite(self.high):
+        ) < qualification.Field(name="high").finite(self.high):
             raise errors.InputError("low must be below high")
         if self.delta >= self.high - self.low:
             raise errors.InputError(
                 "delta must be smaller than the metric range"
             )
         confine(self.srm, "srm")
-        qualification.Field("guardrails").tupled(self.guardrails)
+        qualification.Field(name="guardrails").tupled(self.guardrails)
         names = [g.name for g in self.guardrails]
         if len(set(names)) != len(names) or self.primary in names:
             raise errors.InputError(
@@ -528,7 +481,7 @@ class Experiment:
         Keys other than the fields, and missing fields, are rejected with
         the `ValueError` of `qualification.Stored.require`; an alpha level
         that is not a valid fraction string raises `ValueError` from
-        `budget.parse`.
+        `budget.Amount.parse`.
 
         Args:
             record: Field names to values, as produced by `encode`.
@@ -536,7 +489,7 @@ class Experiment:
         Returns:
             The rebuilt rollout.
         """
-        record = qualification.Stored(cls).require(record)
+        record = qualification.Stored(kind=cls).require(record)
         return cls(
             unit=record["unit"],
             primary=record["primary"],
@@ -544,12 +497,12 @@ class Experiment:
             delta=record["delta"],
             tolerance=record["tolerance"],
             limit=record["limit"],
-            promotion=scmle.assurance.ledger.budget.parse(
-                record["promotion"], "promotion"
-            ),
-            rollback=scmle.assurance.ledger.budget.parse(
-                record["rollback"], "rollback"
-            ),
+            promotion=scmle.assurance.ledger.budget.Amount(
+                name="promotion"
+            ).parse(record["promotion"]),
+            rollback=scmle.assurance.ledger.budget.Amount(
+                name="rollback"
+            ).parse(record["rollback"]),
             low=record["low"],
             high=record["high"],
             guardrails=tuple(Guardrail.decode(g) for g in record["guardrails"]),
@@ -570,16 +523,7 @@ class Layer:
             wanted.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={},
-            parts={
-                "model": Policy.migrations[0],
-                "fairness": Constraint.migrations[0],
-                "rollout": Experiment.migrations[0],
-            },
-        ),
-    )
+    current: ClassVar[int] = 2
 
     model: Policy
     fairness: tuple[Constraint, ...] = ()
@@ -591,7 +535,7 @@ class Layer:
         A `fairness` that is not a tuple raises `ValueError` (from
         `qualification.Field.tupled`).
         """
-        qualification.Field("fairness").tupled(self.fairness)
+        qualification.Field(name="fairness").tupled(self.fairness)
 
     def encode(self) -> dict[str, Any]:
         """Serializes the block.
@@ -622,10 +566,10 @@ class Layer:
         Returns:
             The rebuilt block.
         """
-        record = qualification.Stored(cls).require(
+        record = qualification.Stored(kind=cls).require(
             {
                 "rollout": None,
-                **records.History(cls.migrations, cls.__name__).load(record),
+                **records.Version(cls.current, cls.__name__).load(record),
             }
         )
         plan = record["rollout"]

@@ -379,7 +379,7 @@ def check_oracles() -> SmokeCheck:
             compared += 1
         for case in oracles.load_oracle("harmonic_number").cases:
             oracles.assert_agrees(
-                budget.harmonic(case["inputs"]["n"]),
+                budget.Correction.harmonic(case["inputs"]["n"]),
                 case["expected"]["value"],
                 label=case["id"],
                 rel_tol=ORACLE_REL_TOL,
@@ -572,7 +572,7 @@ def run_smoke(
     """
     if sabotage not in SABOTAGES:
         raise ValueError(f"sabotage must be one of {SABOTAGES}")
-    qualification.Field("runs").count(runs, minimum=1)
+    qualification.Field(name="runs").count(runs, minimum=1)
     checks = check_masks()
     checks += check_size(FULL_RUNS if full else runs, seed, sabotage)
     checks.append(check_oracles())

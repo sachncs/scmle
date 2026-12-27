@@ -18,8 +18,8 @@ def fresh(**overrides):
 
 def test_the_default_levels_follow_the_discount_exactly():
     budget = fresh()
-    budget, first = scmle.assurance.ledger.budget.enroll(budget, "a")
-    budget, second = scmle.assurance.ledger.budget.enroll(budget, "b")
+    budget, first = budget.enroll("a")
+    budget, second = budget.enroll("b")
     assert first == Fraction(1, 100)
     assert second == Fraction(1, 300)
     assert budget.spent == Fraction(4, 300)
@@ -28,42 +28,38 @@ def test_the_default_levels_follow_the_discount_exactly():
 
 def test_an_explicit_level_may_not_overspend():
     budget = fresh()
-    budget, level = scmle.assurance.ledger.budget.enroll(
-        budget, "a", Fraction(1, 100)
-    )
+    budget, level = budget.enroll("a", Fraction(1, 100))
     assert level == Fraction(1, 100)
     with pytest.raises(scmle.assurance.ledger.budget.ExhaustedError):
-        scmle.assurance.ledger.budget.enroll(budget, "b", Fraction(1, 99))
-    budget, ignored = scmle.assurance.ledger.budget.enroll(
-        budget, "b", Fraction(1, 100)
-    )
+        budget.enroll("b", Fraction(1, 99))
+    budget, ignored = budget.enroll("b", Fraction(1, 100))
     assert budget.remaining == 0
 
 
 def test_an_experiment_id_is_used_once_and_a_level_is_positive():
-    budget, ignored = scmle.assurance.ledger.budget.enroll(fresh(), "a")
+    budget, ignored = fresh().enroll("a")
     with pytest.raises(ValueError, match="already has a level"):
-        scmle.assurance.ledger.budget.enroll(budget, "a")
+        budget.enroll("a")
     with pytest.raises(ValueError, match="positive"):
-        scmle.assurance.ledger.budget.enroll(budget, "b", 0)
+        budget.enroll("b", 0)
     with pytest.raises(ValueError):
-        scmle.assurance.ledger.budget.enroll(budget, " ")
+        budget.enroll(" ")
 
 
 def test_the_original_budget_is_not_modified():
     budget = fresh()
-    scmle.assurance.ledger.budget.enroll(budget, "a")
+    budget.enroll("a")
     assert budget.assigned == ()
 
 
 def test_the_rollback_level_is_per_champion_and_leaves_promotion_alone():
     budget = fresh()
-    budget, level = scmle.assurance.ledger.budget.watch(budget, "v2")
-    budget, again = scmle.assurance.ledger.budget.watch(budget, "v3")
+    budget, level = budget.watch("v2")
+    budget, again = budget.watch("v3")
     assert level == again == Fraction(1, 100)
     assert budget.remaining == Fraction(1, 50)
     with pytest.raises(ValueError, match="already monitored"):
-        scmle.assurance.ledger.budget.watch(budget, "v2")
+        budget.watch("v2")
 
 
 @pytest.mark.parametrize(
@@ -94,8 +90,10 @@ def test_floats_are_read_as_written_and_records_reject_extras():
 
 
 def test_discount_weights():
-    assert scmle.assurance.ledger.budget.gammas(1, None) == Fraction(1, 2)
-    assert scmle.assurance.ledger.budget.gammas(3, 4) == Fraction(1, 4)
-    assert scmle.assurance.ledger.budget.gammas(5, 4) == 0
+    assert scmle.assurance.ledger.budget.Decision.gammas(1, None) == Fraction(
+        1, 2
+    )
+    assert scmle.assurance.ledger.budget.Decision.gammas(3, 4) == Fraction(1, 4)
+    assert scmle.assurance.ledger.budget.Decision.gammas(5, 4) == 0
     with pytest.raises(ValueError):
-        scmle.assurance.ledger.budget.gammas(0, None)
+        scmle.assurance.ledger.budget.Decision.gammas(0, None)

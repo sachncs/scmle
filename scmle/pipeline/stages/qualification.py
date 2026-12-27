@@ -133,8 +133,12 @@ class Qualification(screening.Screening):
         data = board.services.spec.data
         plan = board.get(surveying.Portrait).profile.plan
         candidates = [*plan.numeric, *plan.categorical]
-        codes = explore.vectorize(view.target, task.classification)
-        kind = explore.classify(view.target, task.classification)
+        codes = explore.Target(
+            values=view.target, classification=task.classification
+        ).vectorize()
+        kind = explore.Target(
+            values=view.target, classification=task.classification
+        ).classify()
         reference = (
             tabular.Loader().load(data.reference) if data.reference else None
         )
@@ -147,7 +151,9 @@ class Qualification(screening.Screening):
             choices=charter.multiverse,
             seed=charter.seed,
             permutations=charter.budget.permutations,
-            strata=governed.stratify(view.features, data.group, data.time),
+            strata=governed.Governance.stratify(
+                view.features, data.group, data.time
+            ),
             reference=reference,
             candidates=candidates,
             sensitive=tuple(data.sensitive),

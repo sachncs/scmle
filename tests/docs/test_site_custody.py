@@ -44,7 +44,7 @@ def test_the_confirmation_stage_binds_the_release_before_it_opens_c():
     """
     ledger = explored()
     source = source_with(*c_rows())
-    confirm.confirm(ledger, source, alpha_confirm=ALPHA)
+    confirm.Opening.confirm(ledger, source, alpha=ALPHA)
     assert source.committed
     events = [entry["event"] for entry in source.log.entries]
     assert events.index("bound") < events.index("open")

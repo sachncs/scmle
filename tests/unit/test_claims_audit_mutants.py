@@ -15,6 +15,7 @@ from scmle.assurance.ledger import confirm
 from scmle.assurance.ledger import governed
 import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
+from scmle.contracts import signing
 from scmle.data.splitting.splitters import lockbox
 from scmle.decision import reports
 from tests.unit.test_charter_causal import causal_charter
@@ -93,8 +94,6 @@ def test_read_claims_refuses_unreadable_and_foreign_documents(tmp_path):
     assert claims_audit.recall(tmp_path) == {
         "schema_version": 2,
         "claims": [],
-        "digests": {},
-        "heads": {},
     }
 
 
@@ -181,7 +180,7 @@ def test_show_claim_needs_both_a_hypothesis_and_a_result(run, monkeypatch):
     edit_claims(
         run,
         lambda d: d.update(
-            claims=[{"claim_id": "h1", "tier": "confirmed"}], outcome="o"
+            claims=[{"identifier": "h1", "tier": "confirmed"}], outcome="o"
         ),
     )
     thin = types.SimpleNamespace(
@@ -218,7 +217,7 @@ def registered_claim_run(folder, baseline_report=True, causal_report=True):
         documents[claims_audit.BASELINE_FILE] = {
             "claim": {"tier": "attested"},
             "status": "identified",
-            "registration_hash": SHA,
+            "digests": {"registration": SHA},
         }
     if causal_report:
         documents[claims_audit.CAUSAL_FILE] = {
@@ -227,23 +226,35 @@ def registered_claim_run(folder, baseline_report=True, causal_report=True):
         }
 
     def produce(frame, outcome):
-        return confirm.Output({"base": "done", "cause": "held"}, documents)
+        return confirm.Output(
+            statuses={"base": "done", "cause": "held"}, documents=documents
+        )
 
     runner = confirm.Docket(
-        (
-            confirm.Commitment("base", "baseline", "a baseline", SHA),
-            confirm.Commitment("cause", "causal_primary", "a cause", "b" * 64),
+        registered=(
+            confirm.Commitment(
+                identifier="base",
+                kind="baseline",
+                statement="a baseline",
+                sha256=SHA,
+            ),
+            confirm.Commitment(
+                identifier="cause",
+                kind="causal_primary",
+                statement="a cause",
+                sha256="b" * 64,
+            ),
         ),
-        produce,
+        run=produce,
     )
-    result = governed.govern(
+    result = governed.Governance.govern(
         charter=charter,
         features=features,
         target=target,
         classification=False,
         source=source,
         run_dir=folder,
-        claim_runner=runner,
+        docket=runner,
     )
     for name, body in documents.items():
         (folder / name).write_text(json.dumps(body), encoding="utf-8")
@@ -452,8 +463,8 @@ def make_claims_document(**changes):
         "alpha": "1/20",
         "second": None,
         "claims": [
-            {"claim_id": "h1", "tier": "confirmed"},
-            {"claim_id": "h2", "tier": "unverified"},
+            {"identifier": "h1", "tier": "confirmed"},
+            {"identifier": "h2", "tier": "unverified"},
         ],
     }
     document.update(changes)
@@ -476,8 +487,8 @@ def test_claims_against_ledger_findings_are_exact():
     )
     wrong_set = make_claims_document(
         claims=[
-            {"claim_id": "h1", "tier": "unverified"},
-            {"claim_id": "h2", "tier": "unverified"},
+            {"identifier": "h1", "tier": "unverified"},
+            {"identifier": "h2", "tier": "unverified"},
         ],
         second={"x": 1},
     )
@@ -486,7 +497,7 @@ def test_claims_against_ledger_findings_are_exact():
         "fail",
         "differs from the ledger: confirmed set, second-stage accounting",
     )
-    odd_ids = make_claims_document(claims=[{"claim_id": "h9"}])
+    odd_ids = make_claims_document(claims=[{"identifier": "h9"}])
     assert claims_audit.crosscheck(
         odd_ids, make_sealed_ledger(confirmed=[])
     ).detail == (
@@ -503,7 +514,7 @@ def test_claims_against_ledger_when_there_were_no_survivors():
         name, "pass", "0 confirmed of 0 claims"
     )
     listed = make_claims_document(
-        outcome=none, claims=[{"claim_id": "h1", "tier": "unverified"}]
+        outcome=none, claims=[{"identifier": "h1", "tier": "unverified"}]
     )
     assert claims_audit.crosscheck(listed, ledger).detail == (
         "differs from the ledger: claim ids differ from the frozen survivors"
@@ -516,9 +527,9 @@ def replay_document(adjusted, p_value=1e-6, tier="confirmed"):
         "rule": "holm",
         "alpha": "1/20",
         "claims": [
-            {"claim_id": "h1", "tier": tier, "adjusted_p_value": adjusted}
+            {"identifier": "h1", "tier": tier, "adjusted_p_value": adjusted}
         ],
-        "checks": [{"check_id": "h1:C", "p_value": p_value}],
+        "checks": [{"identifier": "h1:C", "p_value": p_value}],
     }
 
 
@@ -567,9 +578,7 @@ def stage_two_ledger():
 
 def stage_two_document(**changes):
     family = ["h1", "h2"]
-    digest = scmle.assurance.ledger.ledger.digest(
-        {"survivors_sha256": "s", "family": family}
-    )
+    digest = signing.Signer.digest({"survivors_sha256": "s", "family": family})
     document = {
         "second": {
             "withdrawn": {"h3": "why"},
@@ -577,10 +586,10 @@ def stage_two_document(**changes):
             "family_sha256": digest,
             "survivors_sha256": "s",
         },
-        "checks": [{"check_id": "h1:C"}, {"check_id": "h2:C"}],
+        "checks": [{"identifier": "h1:C"}, {"identifier": "h2:C"}],
         "claims": [
-            {"claim_id": "h1", "tier": "confirmed"},
-            {"claim_id": "h3", "tier": "unverified"},
+            {"identifier": "h1", "tier": "confirmed"},
+            {"identifier": "h3", "tier": "unverified"},
         ],
     }
     document.update(changes)
@@ -601,18 +610,18 @@ def test_stage_two_findings_are_exact():
         finding(name, "fail", "the ledger has no frozen survivors")
     )
     tested = stage_two_document(
-        checks=[{"check_id": "h1:C"}, {"check_id": "h3:C"}]
+        checks=[{"identifier": "h1:C"}, {"identifier": "h3:C"}]
     )
     assert claims_audit.tally(tested, ledger).detail == (
         "a withdrawn survivor was tested on C; "
         "a check on C is outside the family"
     )
-    outside = stage_two_document(checks=[{"check_id": "h7:C"}])
+    outside = stage_two_document(checks=[{"identifier": "h7:C"}])
     assert claims_audit.tally(outside, ledger).detail == (
         "a check on C is outside the family"
     )
     confirmed = stage_two_document(
-        claims=[{"claim_id": "h3", "tier": "confirmed"}]
+        claims=[{"identifier": "h3", "tier": "confirmed"}]
     )
     assert claims_audit.tally(confirmed, ledger) == finding(
         name, "fail", "a withdrawn survivor is confirmed"
@@ -808,7 +817,7 @@ def claim_registration(folder, claim, registrations=1):
     (folder / coverage_run.CLAIM_FILE).write_text(
         json.dumps(claim), encoding="utf-8"
     )
-    digest = scmle.assurance.ledger.ledger.digest(claim)
+    digest = signing.Signer.digest(claim)
     events = [
         ("final_test", coverage_run.REGISTRATION_EVENT, {"sha256": digest})
     ] * registrations
@@ -951,7 +960,7 @@ def test_show_claim_reports_a_missing_or_present_check(run, monkeypatch):
     edit_claims(
         run,
         lambda d: d.update(
-            claims=[{"claim_id": "h1", "tier": "confirmed"}], outcome="o"
+            claims=[{"identifier": "h1", "tier": "confirmed"}], outcome="o"
         ),
     )
 
@@ -999,9 +1008,13 @@ def test_baseline_report_problems_name_the_mismatched_registration(tmp_path):
     )
     assert claims_audit.misnamed(tmp_path, ledger) == []
     report = tmp_path / claims_audit.BASELINE_FILE
-    report.write_text(json.dumps({"registration_hash": SHA}), encoding="utf-8")
+    report.write_text(
+        json.dumps({"digests": {"registration": SHA}}), encoding="utf-8"
+    )
     assert claims_audit.misnamed(tmp_path, ledger) == []
-    report.write_text(json.dumps({"registration_hash": "x"}), encoding="utf-8")
+    report.write_text(
+        json.dumps({"digests": {"registration": "x"}}), encoding="utf-8"
+    )
     assert claims_audit.misnamed(tmp_path, ledger) == [
         "base: report names another registration"
     ]

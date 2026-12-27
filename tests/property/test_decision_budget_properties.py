@@ -29,13 +29,11 @@ def test_assigned_levels_never_exceed_the_promotion_level(
     alpha, horizon, count
 ):
     budget = scmle.assurance.ledger.budget.Decision(
-        alpha, Fraction(1, 100), horizon
+        promotion=alpha, rollback=Fraction(1, 100), horizon=horizon
     )
     for index in range(count):
         try:
-            budget, level = scmle.assurance.ledger.budget.enroll(
-                budget, f"e{index}"
-            )
+            budget, level = budget.enroll(f"e{index}")
         except scmle.assurance.ledger.budget.ExhaustedError:
             break
         assert level > 0
@@ -46,11 +44,11 @@ def test_assigned_levels_never_exceed_the_promotion_level(
 @SETTINGS
 @given(alphas, strategies.integers(min_value=1, max_value=50))
 def test_the_open_ended_discount_sums_to_a_closed_form(alpha, count):
-    budget = scmle.assurance.ledger.budget.Decision(alpha, Fraction(1, 100))
+    budget = scmle.assurance.ledger.budget.Decision(
+        promotion=alpha, rollback=Fraction(1, 100)
+    )
     for index in range(count):
-        budget, ignored = scmle.assurance.ledger.budget.enroll(
-            budget, f"e{index}"
-        )
+        budget, ignored = budget.enroll(f"e{index}")
     assert budget.spent == alpha * Fraction(count, count + 1)
 
 
@@ -58,13 +56,11 @@ def test_the_open_ended_discount_sums_to_a_closed_form(alpha, count):
 @given(alphas, strategies.integers(min_value=1, max_value=30))
 def test_a_round_trip_keeps_every_level_bit_for_bit(alpha, count):
     budget = scmle.assurance.ledger.budget.Decision(
-        alpha, Fraction(1, 100), horizon=30
+        promotion=alpha, rollback=Fraction(1, 100), horizon=30
     )
     for index in range(count):
-        budget, ignored = scmle.assurance.ledger.budget.enroll(
-            budget, f"e{index}"
-        )
-    budget, ignored = scmle.assurance.ledger.budget.watch(budget, "champion")
+        budget, ignored = budget.enroll(f"e{index}")
+    budget, ignored = budget.watch("champion")
     assert (
         scmle.assurance.ledger.budget.Decision.decode(budget.encode()) == budget
     )
@@ -72,12 +68,10 @@ def test_a_round_trip_keeps_every_level_bit_for_bit(alpha, count):
 
 def test_a_horizon_budget_is_exhausted_after_horizon_experiments():
     budget = scmle.assurance.ledger.budget.Decision(
-        Fraction(1, 50), Fraction(1, 100), horizon=3
+        promotion=Fraction(1, 50), rollback=Fraction(1, 100), horizon=3
     )
     for index in range(3):
-        budget, ignored = scmle.assurance.ledger.budget.enroll(
-            budget, f"e{index}"
-        )
+        budget, ignored = budget.enroll(f"e{index}")
     assert budget.spent == Fraction(1, 50)
     with pytest.raises(scmle.assurance.ledger.budget.ExhaustedError):
-        scmle.assurance.ledger.budget.enroll(budget, "e3")
+        budget.enroll("e3")

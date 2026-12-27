@@ -13,7 +13,6 @@ from scmle.assurance.ledger import confirm
 from scmle.assurance.ledger import controls
 from scmle.assurance.ledger import explore
 from scmle.assurance.ledger import online_fdr
-from scmle.assurance.ledger.confirm import opening
 from scmle.assurance.ledger.confirm import thresholdout
 import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
@@ -41,12 +40,12 @@ def agree(column):
 
 
 def test_the_terms_follow_the_written_derivation():
-    terms = thresholdout.Terms(20000, queries=120, budget=20)
+    terms = thresholdout.Terms(size=20000, queries=120, budget=20)
     levels = 101
     count = math.log(sum(math.comb(120, k) * levels**k for k in range(21)))
     sampling = math.sqrt((count + math.log(4 * 120 / 0.05)) / 40000)
     threshold = (0.1 - sampling) / (1 + 2 * math.log(40) / 4)
-    assert thresholdout.transcripts(120, 20, 0.01) == pytest.approx(
+    assert thresholdout.Terms.transcripts(120, 20, 0.01) == pytest.approx(
         count, rel=1e-12
     )
     assert terms.sampling == pytest.approx(sampling, rel=1e-12)
@@ -61,11 +60,11 @@ def test_the_terms_follow_the_written_derivation():
 
 
 def test_the_minimum_is_the_smallest_size_that_fits():
-    least = thresholdout.minimum(queries=120, budget=20)
+    least = thresholdout.Terms.minimum(queries=120, budget=20)
     assert least == 8934
-    thresholdout.Terms(least, queries=120, budget=20)
+    thresholdout.Terms(size=least, queries=120, budget=20)
     with pytest.raises(errors.InputError, match="at least 8934 rows"):
-        thresholdout.Terms(least - 1, queries=120, budget=20)
+        thresholdout.Terms(size=least - 1, queries=120, budget=20)
 
 
 @pytest.mark.parametrize(
@@ -89,7 +88,7 @@ def test_invalid_terms_are_refused(changes):
 
 def test_a_coarse_step_has_no_minimum():
     with pytest.raises(errors.InputError, match="too coarse"):
-        thresholdout.minimum(tolerance=0.1, step=0.5)
+        thresholdout.Terms.minimum(tolerance=0.1, step=0.5)
 
 
 def test_from_dict_names_missing_parameters():
@@ -108,7 +107,9 @@ def test_matching_sets_answer_from_train_and_a_gap_spends_budget():
     train = linked(20000, 1)
     guard = thresholdout.Thresholdout(train, train)
     answer = guard.query(agreeing)
-    assert answer == thresholdout.Answer(0, 1.0, "train", 10)
+    assert answer == thresholdout.Answer(
+        index=0, value=1.0, origin="train", left=10
+    )
     other = thresholdout.Thresholdout(train, (train[0], -train[1]))
     answer = other.query(agreeing)
     assert answer.origin == "holdout" and answer.left == 9
@@ -119,7 +120,7 @@ def test_matching_sets_answer_from_train_and_a_gap_spends_budget():
 
 def test_the_budget_and_the_query_count_are_enforced():
     train = linked(20000, 1)
-    terms = thresholdout.Terms(20000, queries=3, budget=1)
+    terms = thresholdout.Terms(size=20000, queries=3, budget=1)
     guard = thresholdout.Thresholdout(train, (train[0], -train[1]), terms)
     guard.query(agreeing)
     with pytest.raises(errors.LeakageError, match="budget of 1"):
@@ -150,7 +151,7 @@ def test_invalid_scores_are_refused_and_spend_nothing(query, message):
 def test_the_terms_must_fit_the_holdout():
     rows = coins(20000, 1)
     with pytest.raises(errors.InputError, match="terms are for 30000 rows"):
-        thresholdout.Thresholdout(rows, rows, thresholdout.Terms(30000))
+        thresholdout.Thresholdout(rows, rows, thresholdout.Terms(size=30000))
     small = coins(500, 2)
     with pytest.raises(errors.InputError, match="needs at least"):
         thresholdout.Thresholdout(small, small)
@@ -213,12 +214,16 @@ def explored():
     ledger = scmle.assurance.ledger.ledger.Ledger.create(
         None,
         charter_hash="c" * 64,
-        config=online_fdr.Settings(online_fdr.ELOND, Fraction(1, 10)),
-        alpha_confirm=ALPHA,
+        config=online_fdr.Settings(
+            rule=online_fdr.ELOND, alpha=Fraction(1, 10)
+        ),
+        alpha=ALPHA,
         seed=3,
     )
-    explore.explore(ledger, x, y, explore.hypothesize(x, explore.NUMERIC))
-    summary = controls.summarize("permuted_target", "strata", 6, (0,) * 20)
+    explore.Plan.hypothesize(x, explore.NUMERIC).explore(ledger, x, y)
+    summary = controls.Control.summarize(
+        "permuted_target", "strata", 6, (0,) * 20
+    )
     ledger.negatives(summary.encode())
     return ledger, x, y
 
@@ -238,11 +243,11 @@ def above(guard):
 def test_the_policy_reuses_c_on_the_single_opening():
     ledger, x, y = explored()
     source = locker(*world(20000, 2))
-    session = thresholdout.Session((x, y), above)
-    result = confirm.confirm(
+    session = thresholdout.Session(train=(x, y), analyst=above)
+    result = confirm.Opening.confirm(
         ledger,
         source,
-        alpha_confirm=ALPHA,
+        alpha=ALPHA,
         policy=confirm.THRESHOLDOUT,
         reuse=session,
     )
@@ -267,11 +272,13 @@ def test_a_session_that_runs_into_the_budget_is_exhausted():
         while True:
             guard.query(lambda f, y: numpy.zeros(len(y)))
 
-    session = thresholdout.Session((x, y), greedy, queries=3, budget=1)
-    result = confirm.confirm(
+    session = thresholdout.Session(
+        train=(x, y), analyst=greedy, queries=3, budget=1
+    )
+    result = confirm.Opening.confirm(
         ledger,
         source,
-        alpha_confirm=ALPHA,
+        alpha=ALPHA,
         policy=confirm.THRESHOLDOUT,
         reuse=session,
     )
@@ -284,11 +291,11 @@ def test_a_session_that_runs_into_the_budget_is_exhausted():
 def test_a_holdout_too_small_fails_the_claim_not_the_run():
     ledger, x, y = explored()
     source = locker(*world(300, 2))
-    session = thresholdout.Session((x, y), above)
-    result = confirm.confirm(
+    session = thresholdout.Session(train=(x, y), analyst=above)
+    result = confirm.Opening.confirm(
         ledger,
         source,
-        alpha_confirm=ALPHA,
+        alpha=ALPHA,
         policy=confirm.THRESHOLDOUT,
         reuse=session,
     )
@@ -301,28 +308,30 @@ def test_the_policy_and_the_session_come_together():
     ledger, x, y = explored()
     source = locker(*world(20000, 2))
     with pytest.raises(errors.ConfigError, match="needs a reuse session"):
-        confirm.confirm(
-            ledger, source, alpha_confirm=ALPHA, policy=confirm.THRESHOLDOUT
+        confirm.Opening.confirm(
+            ledger, source, alpha=ALPHA, policy=confirm.THRESHOLDOUT
         )
     with pytest.raises(errors.ConfigError, match="needs the 'thresholdout'"):
-        confirm.confirm(
+        confirm.Opening.confirm(
             ledger,
             source,
-            alpha_confirm=ALPHA,
-            reuse=thresholdout.Session((x, y), above),
+            alpha=ALPHA,
+            reuse=thresholdout.Session(train=(x, y), analyst=above),
         )
     assert not ledger.frozen and not source.opened
-    opening.enforce(confirm.THRESHOLDOUT)
+    confirm.Policy(name=confirm.THRESHOLDOUT).enforce()
 
 
 def test_a_crash_names_the_policy():
     failure = RuntimeError("boom")
-    assert opening.phrase("testing on C", failure) == (
+    assert confirm.Policy().phrase("testing on C", failure) == (
         "the confirmation failed while testing on C (RuntimeError: boom); "
         "C is spent and all claims stay unverified (failure policy: "
         "unconfirmed)"
     )
-    assert opening.phrase("testing on C", failure, "thresholdout") == (
+    assert confirm.Policy(name="thresholdout").phrase(
+        "testing on C", failure
+    ) == (
         "the confirmation failed while testing on C (RuntimeError: boom); "
         "C is spent for the family and all its claims stay unverified; the "
         "reuse session's answers, if any, are attached (failure policy: "

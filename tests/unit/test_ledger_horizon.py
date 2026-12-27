@@ -22,7 +22,7 @@ class TestHorizon:
 
     def test_the_declared_horizon_reaches_the_ledger(self, tmp_path):
         features, target = build()
-        explored = governed.scout(
+        explored = governed.Explored.scout(
             charter=make_charter(),
             features=features,
             target=target,
@@ -39,7 +39,7 @@ class TestHorizon:
 
     def test_an_in_memory_ledger_keeps_the_horizon(self):
         features, target = build()
-        explored = governed.scout(
+        explored = governed.Explored.scout(
             charter=make_charter(),
             features=features,
             target=target,
@@ -61,31 +61,32 @@ class TestHorizon:
             "classification": False,
             "run_dir": tmp_path / "run",
         }
-        governed.scout(**arguments, horizon=3)
+        governed.Explored.scout(**arguments, horizon=3)
         with pytest.raises(records.LedgerError, match="different rule"):
-            governed.scout(**arguments, horizon=4)
+            governed.Explored.scout(**arguments, horizon=4)
 
     def test_the_survey_counts_the_late_rejections(self, monkeypatch):
         features, target = build()
-        plan = explore.hypothesize(features[["f0", "f1"]], "numeric")
+        plan = explore.Plan.hypothesize(features[["f0", "f1"]], "numeric")
         monkeypatch.setattr(
-            bivariate,
+            bivariate.Spearman,
             "calculate",
             lambda *args: bivariate.Outcome(
                 p=LATE, statistic=0.3, effect=0.3, n=100
             ),
         )
-        ledger, control = governed.survey(
-            make_charter(),
-            None,
-            online_fdr.EBH,
+        charter = make_charter()
+        ledger = governed.Explored.book(
+            charter, None, online_fdr.EBH, horizon=2
+        )
+        control = plan.survey(
+            ledger,
+            charter,
             (),
-            plan,
             features,
-            explore.vectorize(target, False),
+            explore.Target(values=target, classification=False).vectorize(),
             None,
             "d" * 64,
-            horizon=2,
         )
         assert len(ledger.survivors()) == 2
         assert control.observed == 2

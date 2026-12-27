@@ -68,8 +68,8 @@ also answers adaptive queries on the same single opening of `C` through the
 reusable holdout of Dwork et al. (2015): it needs a reuse session
 (`thresholdout.Session`), registered in the ledger like any other claim and
 bound to the release before `C` opens (see `opening` and `thresholdout`).
-`match` refuses the policy without a session, and a session under another
-policy, with a `ConfigError` before anything is frozen or opened.
+`Policy.match` refuses the policy without a session, and a session under
+another policy, with a `ConfigError` before anything is frozen or opened.
 
 Assumptions (stated on every claim): the rows of `C` are independent of the
 rows of `X` (grouped split by entity, embargo for temporal data); `C` is read
@@ -78,25 +78,12 @@ Kruskal tests assume independent rows within `C`, which the user must judge
 for grouped or serial data); the family is exactly the frozen survivors.
 """
 
-# `budget` stays reachable as `confirm.budget`, as it was from the module.
-from scmle.assurance.ledger import budget
-from scmle.assurance.ledger.confirm.evaluation import account
-from scmle.assurance.ledger.confirm.evaluation import assumptions
-from scmle.assurance.ledger.confirm.evaluation import block
-from scmle.assurance.ledger.confirm.evaluation import disclaim
-from scmle.assurance.ledger.confirm.evaluation import encode
-from scmle.assurance.ledger.confirm.evaluation import statement
-from scmle.assurance.ledger.confirm.evaluation import verify
-from scmle.assurance.ledger.confirm.evaluation import withdraw
-from scmle.assurance.ledger.confirm.opening import confirm
-from scmle.assurance.ledger.confirm.opening import deny
-from scmle.assurance.ledger.confirm.opening import enforce
-from scmle.assurance.ledger.confirm.opening import finish
-from scmle.assurance.ledger.confirm.opening import match
-from scmle.assurance.ledger.confirm.opening import phrase
-from scmle.assurance.ledger.confirm.opening import preregister
-from scmle.assurance.ledger.confirm.opening import tip
-from scmle.assurance.ledger.confirm.opening import unseal
+import logging
+
+from scmle.assurance.ledger.confirm.evaluation import Family
+from scmle.assurance.ledger.confirm.evaluation import Verification
+from scmle.assurance.ledger.confirm.opening import Custody
+from scmle.assurance.ledger.confirm.opening import Opening
 from scmle.assurance.ledger.confirm.records import ACTOR
 from scmle.assurance.ledger.confirm.records import ALL_WITHDRAWN
 from scmle.assurance.ledger.confirm.records import CLAIMS_FILE
@@ -107,8 +94,6 @@ from scmle.assurance.ledger.confirm.records import Docket
 from scmle.assurance.ledger.confirm.records import FAILED
 from scmle.assurance.ledger.confirm.records import FLOOR_NOT_EXCEEDED
 from scmle.assurance.ledger.confirm.records import Log
-from scmle.assurance.ledger.confirm.records import LOGGER
-from scmle.assurance.ledger.confirm.records import merge
 from scmle.assurance.ledger.confirm.records import NO_CONFIRMATION_SET
 from scmle.assurance.ledger.confirm.records import NO_CONTROL
 from scmle.assurance.ledger.confirm.records import NO_SURVIVORS
@@ -116,11 +101,14 @@ from scmle.assurance.ledger.confirm.records import NOT_EVALUATED
 from scmle.assurance.ledger.confirm.records import Output
 from scmle.assurance.ledger.confirm.records import PIPELINE_FAILURE
 from scmle.assurance.ledger.confirm.records import POLICIES
+from scmle.assurance.ledger.confirm.records import Policy
 from scmle.assurance.ledger.confirm.records import Source
 from scmle.assurance.ledger.confirm.records import STAGE_TWO_STATEMENT
 from scmle.assurance.ledger.confirm.records import THRESHOLDOUT
 from scmle.assurance.ledger.confirm.records import UNCONFIRMED
 from scmle.assurance.ledger.confirm.records import Withdrawal
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "ACTOR",
@@ -129,7 +117,6 @@ __all__ = [
     "CONFIRMED",
     "FAILED",
     "FLOOR_NOT_EXCEEDED",
-    "LOGGER",
     "NOT_EVALUATED",
     "NO_CONFIRMATION_SET",
     "NO_CONTROL",
@@ -141,28 +128,14 @@ __all__ = [
     "UNCONFIRMED",
     "Commitment",
     "Confirmation",
+    "Custody",
     "Docket",
+    "Family",
     "Log",
+    "Opening",
     "Output",
+    "Policy",
     "Source",
+    "Verification",
     "Withdrawal",
-    "account",
-    "assumptions",
-    "block",
-    "budget",
-    "confirm",
-    "deny",
-    "disclaim",
-    "encode",
-    "enforce",
-    "finish",
-    "match",
-    "merge",
-    "phrase",
-    "preregister",
-    "statement",
-    "tip",
-    "unseal",
-    "verify",
-    "withdraw",
 ]

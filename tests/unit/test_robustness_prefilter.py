@@ -57,14 +57,14 @@ def run(requested, tmp_path=None, reference=None, rule=None, directory=None):
     cfeatures, ctarget = world(100 + SEED)
     extra = {} if directory is None else {"directory": directory}
     stage = stage_for(features, target, requested, reference, rule, **extra)
-    result = governed.govern(
+    result = governed.Governance.govern(
         charter=make_charter(),
         features=features,
         target=target,
         classification=False,
         source=locate(cfeatures, ctarget),
         run_dir=tmp_path,
-        second_stage=stage,
+        stage=stage,
     )
     return result, stage
 
@@ -143,14 +143,14 @@ def test_shift_results_are_diagnostics_when_a_reference_exists(tmp_path):
     reference["s"] = reference["s"] + 1.5
     cfeatures, ctarget = world(100 + SEED)
     stage = stage_for(features, target, False, reference=reference)
-    result = governed.govern(
+    result = governed.Governance.govern(
         charter=make_charter(),
         features=features,
         target=target,
         classification=False,
         source=locate(cfeatures, ctarget),
         run_dir=tmp_path,
-        second_stage=stage,
+        stage=stage,
     )
 
     ids = {c.identifier for c in result.ledger.diagnostics}
@@ -172,7 +172,7 @@ def test_shift_results_are_diagnostics_when_a_reference_exists(tmp_path):
 
 
 def test_diagnostics_spend_no_wealth():
-    plain = governed.govern(
+    plain = governed.Governance.govern(
         charter=make_charter(),
         features=world(SEED)[0],
         target=world(SEED)[1],
@@ -204,14 +204,14 @@ def test_a_missing_certificate_means_a_warning_not_a_withdrawal(tmp_path):
     features, target = world(SEED)
     cfeatures, ctarget = world(100 + SEED)
     stage = stage_for(features, target, True, directory=tmp_path)
-    result = governed.govern(
+    result = governed.Governance.govern(
         charter=make_charter(),
         features=features,
         target=target,
         classification=False,
         source=locate(cfeatures, ctarget),
         run_dir=None,
-        second_stage=stage,
+        stage=stage,
     )
     assert stage.found.gate is certificates.Authority.DESCRIPTIVE
     assert not stage.applied and "no current passing certificate" in stage.note

@@ -27,7 +27,7 @@ rules = strategies.sampled_from(list(scmle.assurance.ledger.budget.Correction))
 
 def budget_from(alpha, wealth):
     return scmle.assurance.ledger.budget.Alpha(
-        confirmation=scmle.assurance.ledger.budget.Confirmation(alpha),
+        confirmation=scmle.assurance.ledger.budget.Confirmation(alpha=alpha),
         exploration=scmle.assurance.ledger.budget.Exploration(
             initial=wealth, wealth=wealth
         ),
@@ -45,7 +45,7 @@ def test_wealth_never_goes_negative_and_spending_is_conserved(
     accepted = Fraction(0)
     for amount in attempts:
         try:
-            budget = scmle.assurance.ledger.budget.spend(budget, amount)
+            budget = budget.spend(amount)
         except scmle.assurance.ledger.budget.ExhaustedError:
             assert amount > budget.exploration.wealth
             continue
@@ -65,7 +65,7 @@ def test_spend_is_order_independent(alpha, parts):
     for order in itertools.permutations(parts):
         budget = budget_from(alpha, Fraction(1))
         for amount in order:
-            budget = scmle.assurance.ledger.budget.spend(budget, amount)
+            budget = budget.spend(amount)
         results.add(budget)
     assert len(results) == 1
 
@@ -77,14 +77,14 @@ def test_exploration_spending_never_touches_the_confirmation_budget(
 ):
     budget = budget_from(alpha, wealth)
     before = [
-        scmle.assurance.ledger.budget.allot(budget, n, r)
+        budget.allot(n, r)
         for n in (1, 5)
         for r in scmle.assurance.ledger.budget.Correction
     ]
     if amount <= wealth:
-        budget = scmle.assurance.ledger.budget.spend(budget, amount)
+        budget = budget.spend(amount)
     after = [
-        scmle.assurance.ledger.budget.allot(budget, n, r)
+        budget.allot(n, r)
         for n in (1, 5)
         for r in scmle.assurance.ledger.budget.Correction
     ]
@@ -107,7 +107,7 @@ def test_exploration_spending_never_touches_the_confirmation_budget(
 )
 def test_split_shares_sum_exactly_and_stay_valid(alpha, wealth, weights):
     budget = budget_from(alpha, wealth)
-    parts = scmle.assurance.ledger.budget.apportion(budget, weights)
+    parts = budget.apportion(weights)
     assert sum(p.confirmation.alpha for p in parts.values()) == alpha
     assert sum(p.exploration.initial for p in parts.values()) == wealth
     assert all(
@@ -119,8 +119,8 @@ def test_split_shares_sum_exactly_and_stay_valid(alpha, wealth, weights):
 @given(alphas, strategies.integers(min_value=1, max_value=500), rules)
 def test_confirmation_alpha_is_bounded_and_decreasing_in_n(alpha, n, rule):
     budget = budget_from(alpha, Fraction(1, 10))
-    here = scmle.assurance.ledger.budget.allot(budget, n, rule)
-    more = scmle.assurance.ledger.budget.allot(budget, n + 1, rule)
+    here = budget.allot(n, rule)
+    more = budget.allot(n + 1, rule)
     assert 0 < more <= here <= float(alpha)
 
 
@@ -128,9 +128,7 @@ def test_confirmation_alpha_is_bounded_and_decreasing_in_n(alpha, n, rule):
 @given(alphas, strategies.integers(min_value=1, max_value=500))
 def test_bonferroni_levels_add_back_to_alpha(alpha, n):
     budget = budget_from(alpha, Fraction(1, 10))
-    level = scmle.assurance.ledger.budget.allot(
-        budget, n, scmle.assurance.ledger.budget.Correction.BONFERRONI
-    )
+    level = budget.allot(n, scmle.assurance.ledger.budget.Correction.BONFERRONI)
     assert level * n == pytest.approx(float(alpha), rel=1e-12)
 
 
@@ -138,12 +136,8 @@ def test_bonferroni_levels_add_back_to_alpha(alpha, n):
 @given(alphas, strategies.integers(min_value=1, max_value=500))
 def test_benjamini_yekutieli_is_never_looser_than_benjamini_hochberg(alpha, n):
     budget = budget_from(alpha, Fraction(1, 10))
-    bh = scmle.assurance.ledger.budget.allot(
-        budget, n, scmle.assurance.ledger.budget.Correction.BH
-    )
-    by = scmle.assurance.ledger.budget.allot(
-        budget, n, scmle.assurance.ledger.budget.Correction.BY
-    )
+    bh = budget.allot(n, scmle.assurance.ledger.budget.Correction.BH)
+    by = budget.allot(n, scmle.assurance.ledger.budget.Correction.BY)
     assert by <= bh
 
 
@@ -153,5 +147,5 @@ def test_serialization_round_trips_exactly(alpha, wealth, attempts):
     budget = budget_from(alpha, wealth)
     for amount in attempts:
         if amount <= budget.exploration.wealth:
-            budget = scmle.assurance.ledger.budget.spend(budget, amount)
+            budget = budget.spend(amount)
     assert scmle.assurance.ledger.budget.Alpha.decode(budget.encode()) == budget

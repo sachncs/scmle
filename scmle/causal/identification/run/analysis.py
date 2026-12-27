@@ -84,7 +84,7 @@ def alphas(error_budget: budget.Alpha) -> tuple[float, float]:
         ``(alpha_primary, alpha_falsify)``, the confirmation level divided in
         the ratio 4 to 1.
     """
-    parts = budget.apportion(error_budget, battery.FALSIFY_WEIGHTS)
+    parts = error_budget.apportion(battery.FALSIFY_WEIGHTS)
     return (
         float(parts["estimate"].confirmation.alpha),
         float(parts["falsify"].confirmation.alpha),

@@ -16,6 +16,7 @@ from scmle.assurance.ledger import explore
 from scmle.assurance.ledger import online_fdr
 import scmle.assurance.ledger.ledger
 from scmle.assurance.ledger.ledger import records
+from scmle.contracts import signing
 from tests.unit.test_ledger_governed import build
 
 # A p-value whose calibrated e-value, 1 / (2 sqrt(0.002)) = 11.18, needs
@@ -36,7 +37,7 @@ class Books:
             config=online_fdr.Settings(
                 rule=rule, alpha=Fraction(1, 10), horizon=horizon
             ),
-            alpha_confirm=Fraction(1, 20),
+            alpha=Fraction(1, 20),
             seed=0,
         )
 
@@ -66,7 +67,7 @@ class Books:
                 "body": row["body"],
                 "prev": previous,
             }
-            chained.append({**content, "hash": records.digest(content)})
+            chained.append({**content, "hash": signing.Signer.digest(content)})
             previous = chained[-1]["hash"]
         return chained
 
@@ -159,10 +160,10 @@ class TestLate:
 
     def test_the_negative_control_counts_the_late_rejections(self, monkeypatch):
         features, target = build()
-        plan = explore.hypothesize(features[["f0", "f1"]], "numeric")
-        codes = explore.vectorize(target, False)
+        plan = explore.Plan.hypothesize(features[["f0", "f1"]], "numeric")
+        codes = explore.Target(values=target, classification=False).vectorize()
         monkeypatch.setattr(
-            bivariate,
+            bivariate.Spearman,
             "calculate",
             lambda *args: bivariate.Outcome(
                 p=LATE, statistic=0.3, effect=0.3, n=100
@@ -175,13 +176,13 @@ class TestLate:
             None,
             charter_hash="c" * 64,
             config=config,
-            alpha_confirm=Fraction(1, 20),
+            alpha=Fraction(1, 20),
             seed=0,
         )
-        results = explore.explore(ledger, features, codes, plan)
+        results = plan.explore(ledger, features, codes)
         assert sum(r.rejected for r in results) == 1
         assert len(ledger.survivors()) == 2
-        assert explore.tally(config, plan, features, codes) == 2
+        assert plan.tally(config, features, codes) == 2
 
 
 class TestAudit:

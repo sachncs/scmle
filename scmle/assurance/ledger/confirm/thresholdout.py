@@ -50,6 +50,7 @@ from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
 import json
+import logging
 import math
 from pathlib import Path
 from typing import Any
@@ -60,9 +61,11 @@ import pandas
 from scmle import durability
 from scmle.assurance.ledger import usage
 from scmle.assurance.ledger.confirm import records
-import scmle.assurance.ledger.ledger
 from scmle.contracts import errors
+from scmle.contracts import signing
 import scmle.contracts.records
+
+logger = logging.getLogger(__name__)
 
 TOLERANCE = 0.1
 CONFIDENCE = 0.05
@@ -83,46 +86,7 @@ Rows = tuple[pandas.DataFrame, pandas.Series]
 Query = Callable[[pandas.DataFrame, pandas.Series], Any]
 
 
-def transcripts(queries: int, budget: int, step: float) -> float:
-    """Counts, in logarithm, the transcripts a session can produce.
-
-    Args:
-        queries: Largest number of answers.
-        budget: Largest number of holdout answers.
-        step: Reporting step of a holdout answer.
-
-    Returns:
-        ``ln K`` with ``K = sum_{k <= budget} C(queries, k) L^k`` and
-        ``L = floor(1 / step) + 1`` levels.
-    """
-    levels = math.floor(1.0 / step) + 1
-    terms = [
-        math.lgamma(queries + 1)
-        - math.lgamma(k + 1)
-        - math.lgamma(queries - k + 1)
-        + k * math.log(levels)
-        for k in range(budget + 1)
-    ]
-    peak = max(terms)
-    return peak + math.log(sum(math.exp(t - peak) for t in terms))
-
-
-def floor(confidence: float, step: float) -> float:
-    """The smallest slack ``tolerance - sampling`` the rounding allows.
-
-    Args:
-        confidence: Per-answer error probability.
-        step: Reporting step of a holdout answer.
-
-    Returns:
-        The slack at which a holdout answer's bound ``noise g + step / 2``
-        equals a train answer's ``threshold + 2 noise g``.
-    """
-    spread = math.log(2.0 / confidence)
-    return (1 + 2 * spread / RATIO) * (step / 2) / (1 + spread / RATIO)
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Terms:
     """The parameters of a reusable holdout and the values derived from them.
 
@@ -166,7 +130,7 @@ class Terms:
                 raise errors.InputError(f"{name} must be at least 1")
         if self.budget > self.queries:
             raise errors.InputError("budget must not exceed queries")
-        least = minimum(
+        least = self.minimum(
             self.tolerance,
             self.confidence,
             self.queries,
@@ -180,10 +144,84 @@ class Terms:
                 "(or a larger tolerance, fewer queries or a smaller budget)"
             )
 
+    @staticmethod
+    def transcripts(queries: int, budget: int, step: float) -> float:
+        """Counts, in logarithm, the transcripts a session can produce.
+
+        Args:
+            queries: Largest number of answers.
+            budget: Largest number of holdout answers.
+            step: Reporting step of a holdout answer.
+
+        Returns:
+            ``ln K`` with ``K = sum_{k <= budget} C(queries, k) L^k`` and
+            ``L = floor(1 / step) + 1`` levels.
+        """
+        levels = math.floor(1.0 / step) + 1
+        terms = [
+            math.lgamma(queries + 1)
+            - math.lgamma(k + 1)
+            - math.lgamma(queries - k + 1)
+            + k * math.log(levels)
+            for k in range(budget + 1)
+        ]
+        peak = max(terms)
+        return peak + math.log(sum(math.exp(t - peak) for t in terms))
+
+    @staticmethod
+    def floor(confidence: float, step: float) -> float:
+        """The smallest slack ``tolerance - sampling`` the rounding allows.
+
+        Args:
+            confidence: Per-answer error probability.
+            step: Reporting step of a holdout answer.
+
+        Returns:
+            The slack at which a holdout answer's bound ``noise g + step / 2``
+            equals a train answer's ``threshold + 2 noise g``.
+        """
+        spread = math.log(2.0 / confidence)
+        return (1 + 2 * spread / RATIO) * (step / 2) / (1 + spread / RATIO)
+
+    @classmethod
+    def minimum(
+        cls,
+        tolerance: float = TOLERANCE,
+        confidence: float = CONFIDENCE,
+        queries: int = QUERIES,
+        budget: int = BUDGET,
+        step: float = STEP,
+    ) -> int:
+        """The fewest holdout rows that keep every answer within the tolerance.
+
+        Args:
+            tolerance: Largest error of an answer.
+            confidence: Per-answer error probability.
+            queries: Largest number of answers.
+            budget: Largest number of holdout answers.
+            step: Reporting step of a holdout answer.
+
+        Returns:
+            The smallest size whose `sampling` leaves the slack `floor`
+            needs.
+
+        Raises:
+            InputError: If no size suffices (the step is too coarse for the
+                tolerance).
+        """
+        slack = tolerance - cls.floor(confidence, step)
+        if slack <= 0.0:
+            raise errors.InputError(
+                f"step {step:g} is too coarse for tolerance {tolerance:g}"
+            )
+        count = cls.transcripts(queries, budget, step)
+        spread = count + math.log(4 * queries / confidence)
+        return math.ceil(spread / (2 * slack * slack))
+
     @property
     def sampling(self) -> float:
         """Largest gap between a holdout mean and its population mean."""
-        count = transcripts(self.queries, self.budget, self.step)
+        count = self.transcripts(self.queries, self.budget, self.step)
         spread = count + math.log(4 * self.queries / self.confidence)
         return math.sqrt(spread / (2 * self.size))
 
@@ -236,40 +274,7 @@ class Terms:
         return cls(**{n: record[n] for n in names})
 
 
-def minimum(
-    tolerance: float = TOLERANCE,
-    confidence: float = CONFIDENCE,
-    queries: int = QUERIES,
-    budget: int = BUDGET,
-    step: float = STEP,
-) -> int:
-    """The fewest holdout rows that keep every answer within the tolerance.
-
-    Args:
-        tolerance: Largest error of an answer.
-        confidence: Per-answer error probability.
-        queries: Largest number of answers.
-        budget: Largest number of holdout answers.
-        step: Reporting step of a holdout answer.
-
-    Returns:
-        The smallest size whose `sampling` leaves the slack `floor` needs.
-
-    Raises:
-        InputError: If no size suffices (the step is too coarse for the
-            tolerance).
-    """
-    slack = tolerance - floor(confidence, step)
-    if slack <= 0.0:
-        raise errors.InputError(
-            f"step {step:g} is too coarse for tolerance {tolerance:g}"
-        )
-    count = transcripts(queries, budget, step)
-    spread = count + math.log(4 * queries / confidence)
-    return math.ceil(spread / (2 * slack * slack))
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Answer:
     """One answer of a reusable holdout.
 
@@ -292,33 +297,6 @@ class Answer:
             A mapping of every field to its value.
         """
         return dataclasses.asdict(self)
-
-
-def score(query: Query, rows: Rows, name: str) -> numpy.ndarray:
-    """Evaluates a query on rows and checks its scores.
-
-    Args:
-        query: Scores every row (features, target) in [0, 1].
-        rows: The features and target.
-        name: Which rows, for the message.
-
-    Returns:
-        One finite score per row, in [0, 1].
-
-    Raises:
-        InputError: If the scores are not one number per row in [0, 1].
-    """
-    features, target = rows
-    values = numpy.asarray(query(features, target), dtype=float)
-    if values.shape != (len(target),):
-        raise errors.InputError(
-            f"a query must score each of the {len(target)} {name} rows once"
-        )
-    if not numpy.all(numpy.isfinite(values)):
-        raise errors.InputError("a query's scores must be finite")
-    if numpy.any(values < 0.0) or numpy.any(values > 1.0):
-        raise errors.InputError("a query's scores must lie in [0, 1]")
-    return values
 
 
 class Thresholdout:
@@ -362,7 +340,7 @@ class Thresholdout:
             LeakageError: If the journal belongs to other rows or terms.
         """
         size = len(holdout[1])
-        self.terms = Terms(size) if terms is None else terms
+        self.terms = Terms(size=size) if terms is None else terms
         if self.terms.size != size:
             raise errors.InputError(
                 f"the terms are for {self.terms.size} rows, the holdout has "
@@ -376,14 +354,39 @@ class Thresholdout:
         self.answers: list[Answer] = []
         self.generator = numpy.random.default_rng(seed)
         self.seal = {
-            "train": usage.fingerprint(*train),
-            "holdout": usage.fingerprint(*holdout),
-            "terms": scmle.assurance.ledger.ledger.digest(
-                dict(self.terms.encode())
-            ),
+            "train": usage.Use.fingerprint(*train),
+            "holdout": usage.Use.fingerprint(*holdout),
+            "terms": signing.Signer.digest(dict(self.terms.encode())),
         }
         if self.journal is not None and self.journal.exists():
             self.resume(self.journal)
+
+    @staticmethod
+    def score(query: Query, rows: Rows, name: str) -> numpy.ndarray:
+        """Evaluates a query on rows and checks its scores.
+
+        Args:
+            query: Scores every row (features, target) in [0, 1].
+            rows: The features and target.
+            name: Which rows, for the message.
+
+        Returns:
+            One finite score per row, in [0, 1].
+
+        Raises:
+            InputError: If the scores are not one number per row in [0, 1].
+        """
+        features, target = rows
+        values = numpy.asarray(query(features, target), dtype=float)
+        if values.shape != (len(target),):
+            raise errors.InputError(
+                f"a query must score each of the {len(target)} {name} rows once"
+            )
+        if not numpy.all(numpy.isfinite(values)):
+            raise errors.InputError("a query's scores must be finite")
+        if numpy.any(values < 0.0) or numpy.any(values > 1.0):
+            raise errors.InputError("a query's scores must lie in [0, 1]")
+        return values
 
     @property
     def left(self) -> int:
@@ -457,8 +460,8 @@ class Thresholdout:
             raise errors.LeakageError(
                 f"the reusable holdout spent its budget of {self.terms.budget}"
             )
-        fit = float(score(query, self.train, TRAIN).mean())
-        held = float(score(query, self.holdout, HOLDOUT).mean())
+        fit = float(self.score(query, self.train, TRAIN).mean())
+        held = float(self.score(query, self.holdout, HOLDOUT).mean())
         before = self.generator.bit_generator.state
         answer = self.decide(fit, held)
         self.answers.append(answer)
@@ -487,10 +490,14 @@ class Thresholdout:
         terms = self.terms
         margin = terms.threshold + self.generator.laplace(0.0, 2 * terms.noise)
         if abs(fit - held) <= margin:
-            return Answer(self.asked, fit, TRAIN, self.left)
+            return Answer(
+                index=self.asked, value=fit, origin=TRAIN, left=self.left
+            )
         noisy = held + self.generator.laplace(0.0, terms.noise)
         value = min(1.0, max(0.0, round(noisy / terms.step) * terms.step))
-        return Answer(self.asked, value, HOLDOUT, self.left - 1)
+        return Answer(
+            index=self.asked, value=value, origin=HOLDOUT, left=self.left - 1
+        )
 
     def save(self) -> None:
         """Writes the session to the journal, if there is one."""
@@ -499,7 +506,7 @@ class Thresholdout:
             durability.disk.write(self.journal, text.encode("utf-8"))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Session:
     """An adaptive analysis run on the single opening of `C`.
 
@@ -539,7 +546,7 @@ class Session:
             "budget": self.budget,
             "step": self.step,
             "seed": self.seed,
-            "train": usage.fingerprint(*self.train),
+            "train": usage.Use.fingerprint(*self.train),
         }
 
     def docket(self) -> records.Docket:
@@ -550,16 +557,16 @@ class Session:
             and writes the transcript as `DOCUMENT`.
         """
         commitment = records.Commitment(
-            CLAIM,
-            KIND,
-            (
+            identifier=CLAIM,
+            kind=KIND,
+            statement=(
                 "adaptive queries on C answered by Thresholdout, each within "
                 f"{self.tolerance:g} of its population mean with probability "
                 f"at least {1 - self.confidence:g}"
             ),
-            scmle.assurance.ledger.ledger.digest(dict(self.plan())),
+            sha256=signing.Signer.digest(dict(self.plan())),
         )
-        return records.Docket((commitment,), self.run)
+        return records.Docket(registered=(commitment,), run=self.run)
 
     def run(
         self, features: pandas.DataFrame, target: pandas.Series
@@ -575,12 +582,12 @@ class Session:
             into the budget), and the transcript document.
         """
         terms = Terms(
-            len(target),
-            self.tolerance,
-            self.confidence,
-            self.queries,
-            self.budget,
-            self.step,
+            size=len(target),
+            tolerance=self.tolerance,
+            confidence=self.confidence,
+            queries=self.queries,
+            budget=self.budget,
+            step=self.step,
         )
         guard = Thresholdout(
             self.train,
@@ -599,4 +606,6 @@ class Session:
             findings = {"stopped": str(failure)}
         document = {**guard.record(), "findings": findings, "status": status}
         document.pop("state")
-        return records.Output({CLAIM: status}, {DOCUMENT: document})
+        return records.Output(
+            statuses={CLAIM: status}, documents={DOCUMENT: document}
+        )

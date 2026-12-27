@@ -392,11 +392,13 @@ def test_a_charter_run_hands_its_reuse_session_to_the_confirmation(
         built.append((explored, features, target))
         return "session"
 
-    def finalise(explored, **given):
+    def finalise(**given):
         raise ConcludedError(given)
 
-    monkeypatch.setattr(exploration.governed, "replication", replication)
-    monkeypatch.setattr(exploration.governed, "finalise", finalise)
+    explored = types.SimpleNamespace(finalise=finalise)
+    monkeypatch.setattr(
+        exploration.governed.Replication, "session", replication
+    )
     view = types.SimpleNamespace(features="X", target="y")
     pending = types.SimpleNamespace(
         charter=types.SimpleNamespace(
@@ -407,7 +409,7 @@ def test_a_charter_run_hands_its_reuse_session_to_the_confirmation(
         view=view,
         baseline=None,
         causal=None,
-        explored="explored",
+        explored=explored,
     )
     custody = types.SimpleNamespace(
         vault=types.SimpleNamespace(sets={"C": "C"})
@@ -431,7 +433,7 @@ def test_a_charter_run_hands_its_reuse_session_to_the_confirmation(
     given = caught.value.args[0]
     assert given["policy"] == failure
     assert given["reuse"] == ("session" if reused else None)
-    assert built == ([("explored", "X", "y")] if reused else [])
+    assert built == ([(explored, "X", "y")] if reused else [])
 
 
 def test_governing_prefers_the_charter_and_refuses_a_contradiction():

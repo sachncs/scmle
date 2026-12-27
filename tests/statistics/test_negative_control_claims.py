@@ -38,7 +38,7 @@ def test_the_gate_fires_at_most_as_often_as_promised_when_exchangeable():
             for ignored in range(RUNS):
                 sample = draws(rng, kind, reruns + 1)
                 observed, counts = sample[0], tuple(sample[1:].tolist())
-                fired += observed > controls.percentile(counts)
+                fired += observed > controls.Quantile().percentile(counts)
                 exceed = sum(1 for c in counts if c >= observed)
                 pvalue_rejections += (1 + exceed) / (reruns + 1) <= 0.05
             support_statistics.assert_rate_at_most(
@@ -61,7 +61,7 @@ def interval_coverage(rng, kind, reruns, runs):
     hits = 0
     for ignored in range(runs):
         counts = tuple(draws(rng, kind, reruns).tolist())
-        low, high = controls.bracket(counts)
+        low, high = controls.Quantile().bracket(counts)
         hits += low <= truth <= high
     return hits / runs
 

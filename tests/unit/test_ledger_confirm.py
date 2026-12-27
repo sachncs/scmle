@@ -36,22 +36,24 @@ def world(rows, seed, effect=0.6):
 
 
 def passing_control(observed=6):
-    return controls.summarize("permuted_target", "strata", observed, (0,) * 20)
+    return controls.Control.summarize(
+        "permuted_target", "strata", observed, (0,) * 20
+    )
 
 
 def explored(tmp_path=None, effect=0.6, control=True, rule=online_fdr.ELOND):
     x, y = world(600, 1, effect)
-    config = online_fdr.Settings(rule, Fraction(1, 10))
+    config = online_fdr.Settings(rule=rule, alpha=Fraction(1, 10))
     path = None if tmp_path is None else tmp_path / "hypothesis_ledger.jsonl"
     ledger = scmle.assurance.ledger.ledger.Ledger.create(
         path,
         charter_hash="c" * 64,
         config=config,
-        alpha_confirm=ALPHA,
+        alpha=ALPHA,
         seed=3,
     )
-    plan = explore.hypothesize(x, explore.NUMERIC)
-    explore.explore(ledger, x, y, plan)
+    plan = explore.Plan.hypothesize(x, explore.NUMERIC)
+    plan.explore(ledger, x, y)
     if control:
         ledger.negatives(passing_control().encode())
     return ledger
@@ -73,7 +75,7 @@ def test_the_full_flow_confirms_true_effects_and_only_those():
     # Enforces website/src/pages/docs/qualification.astro:85.
     ledger = explored()
     source = source_with(*c_rows())
-    result = confirm.confirm(ledger, source, alpha_confirm=ALPHA)
+    result = confirm.Opening.confirm(ledger, source, alpha=ALPHA)
     assert result.outcome == confirm.CONFIRMED
     confirmed = {c.identifier for c in result.confirmed}
     names = {ledger.hypotheses[i].spec.column: i for i in ledger.hypotheses}
@@ -94,17 +96,19 @@ def test_the_full_flow_confirms_true_effects_and_only_those():
 def test_by_is_the_default_and_the_statistics_are_those_on_c():
     ledger = explored()
     features, target = c_rows()
-    result = confirm.confirm(
-        ledger, source_with(features, target), alpha_confirm=ALPHA
+    result = confirm.Opening.confirm(
+        ledger, source_with(features, target), alpha=ALPHA
     )
     assert result.rule == "by"
     expected = {}
     for check in result.checks:
         hid = check.identifier.split(":")[0]
         column = ledger.hypotheses[hid].spec.column
-        expected[hid] = bivariate.spearman(
-            features[column].to_numpy(), target.to_numpy()
-        ).p
+        expected[hid] = (
+            bivariate.Spearman()
+            .calculate(features[column].to_numpy(), target.to_numpy())
+            .p
+        )
         assert check.p_value == expected[hid]
     survivors = [ledger.hypotheses[i] for i in ledger.remaining.hypotheses]
     assert len(survivors) == len(result.claims)
@@ -114,7 +118,7 @@ def test_selection_is_frozen_and_logged_before_c_opens():
     # Enforces website/src/pages/docs/qualification.astro:85.
     ledger = explored()
     source = source_with(*c_rows())
-    result = confirm.confirm(ledger, source, alpha_confirm=ALPHA)
+    result = confirm.Opening.confirm(ledger, source, alpha=ALPHA)
     events = [e["event"] for e in source.log.entries]
     assert events == [
         "sealed",
@@ -141,7 +145,7 @@ def test_a_set_bound_to_another_ledger_state_is_refused():
     source = source_with(*c_rows())
     source.commit(ledger.freeze().sha256, "0" * 64)
     with pytest.raises(errors.LeakageError):
-        confirm.confirm(ledger, source, alpha_confirm=ALPHA)
+        confirm.Opening.confirm(ledger, source, alpha=ALPHA)
     assert not source.opened
     assert source.log.entries[-1]["event"] == "denied"
 
@@ -149,9 +153,9 @@ def test_a_set_bound_to_another_ledger_state_is_refused():
 def test_a_second_confirmation_raises_and_is_logged():
     ledger = explored()
     source = source_with(*c_rows())
-    confirm.confirm(ledger, source, alpha_confirm=ALPHA)
+    confirm.Opening.confirm(ledger, source, alpha=ALPHA)
     with pytest.raises(errors.LeakageError, match="already used"):
-        confirm.confirm(ledger, source, alpha_confirm=ALPHA)
+        confirm.Opening.confirm(ledger, source, alpha=ALPHA)
     last = source.log.entries[-1]
     assert (last["event"], last["actor"]) == ("denied", confirm.ACTOR)
     source.log.verify()
@@ -161,7 +165,7 @@ def test_c_itself_refuses_a_second_open_after_the_stage():
     # Enforces website/src/pages/docs/qualification.astro:85.
     ledger = explored()
     source = source_with(*c_rows())
-    confirm.confirm(ledger, source, alpha_confirm=ALPHA)
+    confirm.Opening.confirm(ledger, source, alpha=ALPHA)
     with pytest.raises(errors.LeakageError):
         source.open(source.mint(), actor="exploration")
 
@@ -171,8 +175,8 @@ def test_unrejected_survivors_stay_unverified_with_their_adjusted_p():
     ledger = explored(effect=0.6)
     # C has no effect for any feature: nothing should confirm.
     features, target = c_rows(effect=0.0)
-    result = confirm.confirm(
-        ledger, source_with(features, target), alpha_confirm=ALPHA
+    result = confirm.Opening.confirm(
+        ledger, source_with(features, target), alpha=ALPHA
     )
     assert result.outcome == confirm.CONFIRMED
     assert result.confirmed == ()
@@ -186,14 +190,16 @@ def test_no_survivors_means_c_is_never_opened():
     ledger = scmle.assurance.ledger.ledger.Ledger.create(
         None,
         charter_hash="c" * 64,
-        config=online_fdr.Settings(online_fdr.ELOND, Fraction(1, 100)),
-        alpha_confirm=ALPHA,
+        config=online_fdr.Settings(
+            rule=online_fdr.ELOND, alpha=Fraction(1, 100)
+        ),
+        alpha=ALPHA,
         seed=0,
     )
-    explore.explore(ledger, x, y, explore.hypothesize(x, explore.NUMERIC))
+    explore.Plan.hypothesize(x, explore.NUMERIC).explore(ledger, x, y)
     source = source_with(*c_rows())
-    result = confirm.confirm(
-        ledger, source, alpha_confirm=ALPHA, require_control=False
+    result = confirm.Opening.confirm(
+        ledger, source, alpha=ALPHA, controlled=False
     )
     assert result.outcome == confirm.NO_SURVIVORS
     assert not source.opened
@@ -205,7 +211,7 @@ def test_a_failed_gate_promotes_nothing_and_leaves_c_closed():
     ledger = explored(control=False)
     ledger.negatives(passing_control(observed=0).encode())
     source = source_with(*c_rows())
-    result = confirm.confirm(ledger, source, alpha_confirm=ALPHA)
+    result = confirm.Opening.confirm(ledger, source, alpha=ALPHA)
     assert result.outcome == confirm.FLOOR_NOT_EXCEEDED
     assert "do not clearly exceed" in result.reason
     assert not source.opened
@@ -217,12 +223,12 @@ def test_a_failed_gate_promotes_nothing_and_leaves_c_closed():
 def test_a_missing_control_blocks_promotion_unless_waived():
     blocked = explored(control=False)
     source = source_with(*c_rows())
-    result = confirm.confirm(blocked, source, alpha_confirm=ALPHA)
+    result = confirm.Opening.confirm(blocked, source, alpha=ALPHA)
     assert result.outcome == confirm.NO_CONTROL and not source.opened
     waived = explored(control=False)
     source = source_with(*c_rows())
-    result = confirm.confirm(
-        waived, source, alpha_confirm=ALPHA, require_control=False
+    result = confirm.Opening.confirm(
+        waived, source, alpha=ALPHA, controlled=False
     )
     assert result.outcome == confirm.CONFIRMED and source.opened
 
@@ -230,7 +236,7 @@ def test_a_missing_control_blocks_promotion_unless_waived():
 def test_without_a_confirmation_set_claims_are_unverified():
     # Enforces website/src/pages/docs/qualification.astro:43.
     ledger = explored()
-    result = confirm.confirm(ledger, None, alpha_confirm=ALPHA)
+    result = confirm.Opening.confirm(ledger, None, alpha=ALPHA)
     assert result.outcome == confirm.NO_CONFIRMATION_SET
     assert result.confirmed == ()
     assert all("no confirmation set" in c.assumptions[0] for c in result.claims)
@@ -243,14 +249,14 @@ def test_a_crash_after_the_open_follows_the_unconfirmed_policy():
     def broken(target):
         raise RuntimeError("encoder exploded")
 
-    result = confirm.confirm(ledger, source, alpha_confirm=ALPHA, encode=broken)
+    result = confirm.Opening.confirm(ledger, source, alpha=ALPHA, encode=broken)
     assert result.outcome == confirm.PIPELINE_FAILURE
     assert "RuntimeError" in result.reason and "unconfirmed" in result.reason
     assert source.opened  # C is spent
     assert all(c.tier is qualification.Tier.UNVERIFIED for c in result.claims)
     assert ledger.confirmation["outcome"] == confirm.PIPELINE_FAILURE
     with pytest.raises(errors.LeakageError):
-        confirm.confirm(ledger, source, alpha_confirm=ALPHA)
+        confirm.Opening.confirm(ledger, source, alpha=ALPHA)
 
 
 def test_a_crash_while_opening_is_a_failure_not_an_exception():
@@ -267,7 +273,7 @@ def test_a_crash_while_opening_is_a_failure_not_an_exception():
         def open(self, token, actor="x", claims_hash=None, ledger_hash=None):
             raise OSError("vault died")
 
-    result = confirm.confirm(ledger, Broken(), alpha_confirm=ALPHA)
+    result = confirm.Opening.confirm(ledger, Broken(), alpha=ALPHA)
     assert result.outcome == confirm.PIPELINE_FAILURE
     assert "OSError" in result.reason
 
@@ -276,11 +282,11 @@ def test_thresholdout_without_a_session_is_refused_before_anything_happens():
     ledger = explored()
     source = source_with(*c_rows())
     with pytest.raises(errors.ConfigError, match="needs a reuse session"):
-        confirm.confirm(
-            ledger, source, alpha_confirm=ALPHA, policy=confirm.THRESHOLDOUT
+        confirm.Opening.confirm(
+            ledger, source, alpha=ALPHA, policy=confirm.THRESHOLDOUT
         )
     with pytest.raises(errors.ConfigError, match="policy"):
-        confirm.confirm(ledger, source, alpha_confirm=ALPHA, policy="retry")
+        confirm.Opening.confirm(ledger, source, alpha=ALPHA, policy="retry")
     assert not ledger.frozen and not source.opened
 
 
@@ -293,8 +299,8 @@ def test_rules_change_the_family_adjustment():
         budget.Correction.HOLM,
     ):
         ledger = explored()
-        results[rule] = confirm.confirm(
-            ledger, source_with(*c_rows()), alpha_confirm=ALPHA, rule=rule
+        results[rule] = confirm.Opening.confirm(
+            ledger, source_with(*c_rows()), alpha=ALPHA, rule=rule
         )
         assert results[rule].rule == rule.value
     by = {
@@ -311,7 +317,7 @@ def test_rules_change_the_family_adjustment():
 def test_claims_file_round_trips_and_carries_the_hashes(tmp_path):
     ledger = explored(tmp_path)
     source = source_with(*c_rows())
-    result = confirm.confirm(ledger, source, alpha_confirm=ALPHA)
+    result = confirm.Opening.confirm(ledger, source, alpha=ALPHA)
     path = tmp_path / confirm.CLAIMS_FILE
     result.write(path)
     record = json.loads(path.read_text(encoding="utf-8"))
@@ -346,11 +352,15 @@ def test_claims_file_round_trips_and_carries_the_hashes(tmp_path):
 def test_confirmation_with_class_labels_uses_the_exploration_coding():
     y = world(400, 1)[1]
     labels = pandas.Series(numpy.where(y > y.median(), "yes", "no"))
-    codes = explore.vectorize(labels, True)
+    codes = explore.Target(values=labels, classification=True).vectorize()
     assert set(codes.unique()) == {0.0, 1.0}
     assert float(codes[labels == "yes"].iloc[0]) == 1.0  # sorted: no < yes
-    flipped = explore.vectorize(labels, True, classes=("yes", "no"))
+    flipped = explore.Target(values=labels, classification=True).vectorize(
+        classes=("yes", "no")
+    )
     assert float(flipped[labels == "yes"].iloc[0]) == 0.0
     with pytest.raises(ValueError, match="numeric"):
-        explore.vectorize(pandas.Series(["a", "b"]), False)
-    assert confirm.encode(labels).tolist() == codes.tolist()
+        explore.Target(
+            values=pandas.Series(["a", "b"]), classification=False
+        ).vectorize()
+    assert confirm.Verification.encode(labels).tolist() == codes.tolist()

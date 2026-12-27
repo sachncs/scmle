@@ -3,7 +3,7 @@
 The exploration alpha-wealth is a triage budget; the final claim guarantee
 comes only from `alpha_confirm`, spent once on the confirmation set.
 The two never add, so they are distinct types with no shared arithmetic, and
-`spend` can only touch the exploration side.
+`Alpha.spend` can only touch the exploration side.
 
 Amounts are exact `fractions.Fraction` values (a decimal float is read as it
 is written, so `0.05` is exactly 1/20). That makes conservation of wealth and
@@ -14,6 +14,7 @@ from collections.abc import Mapping
 import dataclasses
 import enum
 from fractions import Fraction
+import logging
 import math
 from typing import Any
 from typing import ClassVar
@@ -22,6 +23,8 @@ from typing import Self
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import records
+
+logger = logging.getLogger(__name__)
 
 MIN_PERMUTATIONS = 20
 EXACT_HARMONIC_LIMIT = 10_000
@@ -42,54 +45,78 @@ class Correction(enum.StrEnum):
     BH = "bh"
     BY = "by"
 
+    @staticmethod
+    def harmonic(n: int) -> float:
+        """Computes the n-th harmonic number.
 
-def exact(value: Any, name: str) -> Fraction:
-    """Reads a number exactly; a float is taken as its shortest decimal.
+        Args:
+            n: Number of terms; the exact sum is used up to 10,000 terms and
+                an asymptotic series beyond.
 
-    Args:
-        value: An int, a float or a `Fraction`; a bool is refused.
-        name: Field name used in the error message.
+        Returns:
+            The harmonic number as a float.
+        """
+        if n > EXACT_HARMONIC_LIMIT:
+            return math.log(n) + EULER_GAMMA + 1 / (2 * n) - 1 / (12 * n * n)
+        return math.fsum(1.0 / k for k in range(1, n + 1))
 
-    Returns:
-        The value as an exact fraction.
 
-    Raises:
-        ValueError: If `value` is a bool, a non-finite float or not a
-            number.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Amount:
+    """Reads the exact value of one named amount.
+
+    Attributes:
+        name: Field name used in the error messages.
     """
-    if isinstance(value, bool):
-        raise errors.InputError(f"{name} must be a finite number")
-    if isinstance(value, Fraction):
-        return value
-    if isinstance(value, int):
-        return Fraction(value)
-    if isinstance(value, float) and math.isfinite(value):
-        return Fraction(repr(value))
-    raise errors.InputError(f"{name} must be a finite number")
+
+    name: str
+
+    def exact(self, value: Any) -> Fraction:
+        """Reads a number exactly; a float is taken as its shortest decimal.
+
+        Args:
+            value: An int, a float or a `Fraction`; a bool is refused.
+
+        Returns:
+            The value as an exact fraction.
+
+        Raises:
+            InputError: If `value` is a bool, a non-finite float or not a
+                number.
+        """
+        if isinstance(value, bool):
+            raise errors.InputError(f"{self.name} must be a finite number")
+        if isinstance(value, Fraction):
+            return value
+        if isinstance(value, int):
+            return Fraction(value)
+        if isinstance(value, float) and math.isfinite(value):
+            return Fraction(repr(value))
+        raise errors.InputError(f"{self.name} must be a finite number")
+
+    def parse(self, text: Any) -> Fraction:
+        """Parses a serialized fraction such as ``"1/20"``.
+
+        Args:
+            text: The serialized fraction (``"1/20"`` or a decimal such as
+                ``"0.05"``); any value is converted with `str`.
+
+        Returns:
+            The parsed fraction.
+
+        Raises:
+            InputError: If the text is not a valid fraction or has a zero
+                denominator.
+        """
+        try:
+            return Fraction(str(text))
+        except (ValueError, ZeroDivisionError) as error:
+            raise errors.InputError(
+                f"{self.name}: invalid fraction {text!r}"
+            ) from error
 
 
-def parse(text: Any, name: str) -> Fraction:
-    """Parses a serialized fraction such as ``"1/20"``.
-
-    Args:
-        text: The serialized fraction (``"1/20"`` or a decimal such as
-            ``"0.05"``); any value is converted with `str`.
-        name: Field name used in the error message.
-
-    Returns:
-        The parsed fraction.
-
-    Raises:
-        ValueError: If the text is not a valid fraction or has a zero
-            denominator.
-    """
-    try:
-        return Fraction(str(text))
-    except (ValueError, ZeroDivisionError) as error:
-        raise errors.InputError(f"{name}: invalid fraction {text!r}") from error
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Confirmation:
     """Level spent once on the confirmation set.
 
@@ -111,7 +138,7 @@ class Confirmation:
             )
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Exploration:
     """Alpha-wealth for the exploration phase.
 
@@ -136,7 +163,7 @@ class Exploration:
             raise errors.InputError("wealth must be between 0 and initial")
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Tolerance:
     """What a detector certificate must show before the detector may gate.
 
@@ -146,15 +173,7 @@ class Tolerance:
         recall: Smallest tolerated Wilson lower bound of the recall.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={
-                "detector_id": "detector",
-                "max_false_alarm_rate": "alarms",
-                "min_recall_lower_bound": "recall",
-            }
-        ),
-    )
+    current: ClassVar[int] = 2
 
     detector: str
     alarms: float
@@ -166,9 +185,9 @@ class Tolerance:
         A blank detector id or a rate that is not a finite number in [0, 1]
         is refused with a `ValueError` by the checks it calls.
         """
-        qualification.Field("detector").require(self.detector)
-        qualification.Field("alarms").probability(self.alarms)
-        qualification.Field("recall").probability(self.recall)
+        qualification.Field(name="detector").require(self.detector)
+        qualification.Field(name="alarms").probability(self.alarms)
+        qualification.Field(name="recall").probability(self.recall)
 
     def encode(self) -> dict[str, Any]:
         """Builds the JSON-ready record.
@@ -190,16 +209,16 @@ class Tolerance:
             or missing field, or with values the constructor refuses, raises
             a `ValueError` from `require` or the constructor.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Reuse:
     """How far the reuse session may query the confirmation set.
 
     Under the `thresholdout` failure policy the charter run asks one
     agreement query per survivor column on the single opening of `C`
-    (`governed.replication`). These limits fix, before exploration, how many
+    (`governed.Replication`). These limits fix, before exploration, how many
     answers Thresholdout gives and how many of them may come from the
     holdout; a query past either is refused by the gate and the transcript
     records the session as exhausted. The tolerance of each answer follows
@@ -223,8 +242,8 @@ class Reuse:
             ValueError: If `queries` or `budget` is not an integer of at
                 least 1, or `budget` exceeds `queries`.
         """
-        qualification.Field("queries").count(self.queries, minimum=1)
-        qualification.Field("budget").count(self.budget, minimum=1)
+        qualification.Field(name="queries").count(self.queries, minimum=1)
+        qualification.Field(name="budget").count(self.budget, minimum=1)
         if self.budget > self.queries:
             raise errors.InputError("budget must not exceed queries")
 
@@ -247,10 +266,10 @@ class Reuse:
             The limits. An unknown or missing field, or a value the
             constructor refuses, raises a `ValueError`.
         """
-        return cls(**qualification.Stored(cls).require(record))
+        return cls(**qualification.Stored(kind=cls).require(record))
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Alpha:
     """Everything a run may spend, fixed in the charter.
 
@@ -265,15 +284,7 @@ class Alpha:
             record and the charter its hash.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Nested(
-            renames={
-                "permutations_b": "permutations",
-                "detector_tolerances": "tolerances",
-            },
-            parts={"tolerances": Tolerance.migrations[0]},
-        ),
-    )
+    current: ClassVar[int] = 2
 
     confirmation: Confirmation
     exploration: Exploration
@@ -291,10 +302,10 @@ class Alpha:
                 tolerances that are not a tuple, are refused by the
                 `qualification` checks with a `ValueError`.
         """
-        qualification.Field("permutations").count(
+        qualification.Field(name="permutations").count(
             self.permutations, minimum=MIN_PERMUTATIONS
         )
-        qualification.Field("tolerances").tupled(self.tolerances)
+        qualification.Field(name="tolerances").tupled(self.tolerances)
         names = [t.detector for t in self.tolerances]
         if len(set(names)) != len(names):
             raise errors.InputError("duplicate detector in tolerances")
@@ -304,8 +315,8 @@ class Alpha:
     @classmethod
     def create(
         cls,
-        alpha_confirm: Number,
-        wealth_exploration: Number,
+        alpha: Number,
+        wealth: Number,
         permutations: int = MIN_PERMUTATIONS,
         tolerances: tuple[Tolerance, ...] = (),
         reuse: Reuse | None = None,
@@ -313,8 +324,8 @@ class Alpha:
         """Builds a fresh budget from plain numbers.
 
         Args:
-            alpha_confirm: Level of the final claims, in (0, 1).
-            wealth_exploration: Initial exploration wealth, in [0, 1].
+            alpha: Level of the final claims, in (0, 1).
+            wealth: Initial exploration wealth, in [0, 1].
             permutations: Negative-control permutations.
             tolerances: Certificate thresholds per detector.
             reuse: Limits of the reuse session on `C`, or None.
@@ -325,12 +336,12 @@ class Alpha:
         Raises:
             ValueError: On any out-of-range or non-finite input.
         """
-        alpha = exact(alpha_confirm, "alpha_confirm")
-        wealth = exact(wealth_exploration, "wealth_exploration")
+        alpha = Amount(name="alpha_confirm").exact(alpha)
+        wealth = Amount(name="wealth_exploration").exact(wealth)
         if not 0 <= wealth <= 1:
             raise errors.InputError("wealth_exploration must be within [0, 1]")
         return cls(
-            confirmation=Confirmation(alpha),
+            confirmation=Confirmation(alpha=alpha),
             exploration=Exploration(initial=wealth, wealth=wealth),
             permutations=permutations,
             tolerances=tuple(tolerances),
@@ -372,7 +383,9 @@ class Alpha:
             ValueError: If the record or its confirmation, exploration or
                 reuse part has unexpected or missing fields.
         """
-        record = qualification.Stored(cls).require({"reuse": None, **record})
+        record = qualification.Stored(kind=cls).require(
+            {"reuse": None, **record}
+        )
         confirmation = record["confirmation"]
         exploration = record["exploration"]
         names = {"alpha_confirm"}
@@ -382,11 +395,13 @@ class Alpha:
             raise errors.InputError("unexpected or missing exploration fields")
         return cls(
             confirmation=Confirmation(
-                parse(confirmation["alpha_confirm"], "alpha_confirm")
+                alpha=Amount(name="alpha_confirm").parse(
+                    confirmation["alpha_confirm"]
+                )
             ),
             exploration=Exploration(
-                initial=parse(exploration["initial"], "initial"),
-                wealth=parse(exploration["wealth"], "wealth"),
+                initial=Amount(name="initial").parse(exploration["initial"]),
+                wealth=Amount(name="wealth").parse(exploration["wealth"]),
             ),
             permutations=record["permutations"],
             tolerances=tuple(
@@ -399,163 +414,116 @@ class Alpha:
             ),
         )
 
+    @property
+    def remaining(self) -> float:
+        """The exploration wealth still unspent, as a float."""
+        return float(self.exploration.wealth)
 
-def remaining(budget: Alpha) -> float:
-    """Reports the exploration wealth still unspent.
+    def spend(self, amount: Number) -> Self:
+        """Spends exploration wealth and returns the new budget.
 
-    Args:
-        budget: The run's budget.
+        Args:
+            amount: Wealth to spend, at least 0.
 
-    Returns:
-        The unspent exploration wealth as a float.
-    """
-    return float(budget.exploration.wealth)
+        Returns:
+            A budget with the amount deducted; this one is not modified. Its
+            confirmation budget is the same object.
 
-
-def spend(budget: Alpha, amount: Number) -> Alpha:
-    """Spends exploration wealth and returns the new budget.
-
-    Args:
-        budget: The budget before the spend; it is not modified.
-        amount: Wealth to spend, at least 0.
-
-    Returns:
-        A budget with the amount deducted. Its confirmation budget is the
-        same object.
-
-    Raises:
-        ValueError: If `amount` is negative or not a finite number.
-        ExhaustedError: If `amount` exceeds the remaining wealth.
-    """
-    cost = exact(amount, "amount")
-    if cost < 0:
-        raise errors.InputError("amount must be non-negative")
-    left = budget.exploration.wealth
-    if cost > left:
-        raise ExhaustedError(
-            f"amount {float(cost):.6g} exceeds "
-            f"remaining wealth {float(left):.6g}"
-        )
-    return dataclasses.replace(
-        budget,
-        exploration=Exploration(
-            initial=budget.exploration.initial, wealth=left - cost
-        ),
-    )
-
-
-def apportion(budget: Alpha, weights: Mapping[str, Number]) -> dict[str, Alpha]:
-    """Divides a budget among hypothesis families in proportion to weights.
-
-    The confirmation levels of the parts sum exactly to the original level,
-    and so do the initial and remaining wealth.
-
-    Args:
-        budget: The budget to divide.
-        weights: Positive weight per family name.
-
-    Returns:
-        One budget per family, in the order of `weights`.
-
-    Raises:
-        ValueError: If `weights` is empty, a name is blank or a weight is not
-            a positive finite number.
-    """
-    if not weights:
-        raise errors.InputError("weights must not be empty")
-    exact_weights: dict[str, Fraction] = {}
-    for name, weight in weights.items():
-        qualification.Field("family name").require(name)
-        value = exact(weight, f"weight[{name}]")
-        if value <= 0:
-            raise errors.InputError(f"weight[{name}] must be positive")
-        exact_weights[name] = value
-    total = sum(exact_weights.values(), Fraction(0))
-    parts = {}
-    for name, weight in exact_weights.items():
-        share = weight / total
-        parts[name] = dataclasses.replace(
-            budget,
-            confirmation=Confirmation(budget.confirmation.alpha * share),
+        Raises:
+            InputError: If `amount` is negative or not a finite number.
+            ExhaustedError: If `amount` exceeds the remaining wealth.
+        """
+        cost = Amount(name="amount").exact(amount)
+        if cost < 0:
+            raise errors.InputError("amount must be non-negative")
+        left = self.exploration.wealth
+        if cost > left:
+            raise ExhaustedError(
+                f"amount {float(cost):.6g} exceeds "
+                f"remaining wealth {float(left):.6g}"
+            )
+        return dataclasses.replace(
+            self,
             exploration=Exploration(
-                initial=budget.exploration.initial * share,
-                wealth=budget.exploration.wealth * share,
+                initial=self.exploration.initial, wealth=left - cost
             ),
         )
-    return parts
+
+    def apportion(self, weights: Mapping[str, Number]) -> dict[str, Self]:
+        """Divides the budget among hypothesis families by weight.
+
+        The confirmation levels of the parts sum exactly to the original
+        level, and so do the initial and remaining wealth.
+
+        Args:
+            weights: Positive weight per family name.
+
+        Returns:
+            One budget per family, in the order of `weights`.
+
+        Raises:
+            InputError: If `weights` is empty, a name is blank or a weight is
+                not a positive finite number.
+        """
+        if not weights:
+            raise errors.InputError("weights must not be empty")
+        shares: dict[str, Fraction] = {}
+        for name, weight in weights.items():
+            qualification.Field(name="family name").require(name)
+            value = Amount(name=f"weight[{name}]").exact(weight)
+            if value <= 0:
+                raise errors.InputError(f"weight[{name}] must be positive")
+            shares[name] = value
+        total = sum(shares.values(), Fraction(0))
+        parts = {}
+        for name, weight in shares.items():
+            share = weight / total
+            parts[name] = dataclasses.replace(
+                self,
+                confirmation=Confirmation(
+                    alpha=self.confirmation.alpha * share
+                ),
+                exploration=Exploration(
+                    initial=self.exploration.initial * share,
+                    wealth=self.exploration.wealth * share,
+                ),
+            )
+        return parts
+
+    def allot(self, survivors: int, rule: Correction) -> float:
+        """Returns the smallest per-hypothesis level for `survivors`.
+
+        This is the rank-1 threshold of the step rule, so a hypothesis with a
+        p-value at or below it is rejected whatever the others are:
+        `alpha / n` for Bonferroni, Holm and Benjamini-Hochberg, and
+        `alpha / (n * H_n)` for Benjamini-Yekutieli.
+        The full rank-dependent thresholds belong to the ledger. With no
+        survivors there is nothing to correct and the whole level is
+        returned.
+
+        Args:
+            survivors: Hypotheses that survived exploration.
+            rule: Multiplicity rule for the confirmation test.
+
+        Returns:
+            A level in (0, alpha_confirm].
+
+        Raises:
+            InputError: If `survivors` is not a non-negative integer or
+                `rule` is not a `Correction`.
+        """
+        qualification.Field(name="n_survivors").count(survivors)
+        if not isinstance(rule, Correction):
+            raise errors.InputError("rule must be a Correction")
+        alpha = self.confirmation.alpha
+        if survivors == 0:
+            return float(alpha)
+        if rule is Correction.BY:
+            return float(alpha) / (survivors * Correction.harmonic(survivors))
+        return float(alpha / survivors)
 
 
-def harmonic(n: int) -> float:
-    """Computes the n-th harmonic number.
-
-    Args:
-        n: Number of terms; the exact sum is used up to 10,000 terms and an
-            asymptotic series beyond.
-
-    Returns:
-        The harmonic number as a float.
-    """
-    if n > EXACT_HARMONIC_LIMIT:
-        return math.log(n) + EULER_GAMMA + 1 / (2 * n) - 1 / (12 * n * n)
-    return math.fsum(1.0 / k for k in range(1, n + 1))
-
-
-def allot(budget: Alpha, n_survivors: int, rule: Correction) -> float:
-    """Returns the smallest per-hypothesis level for `n_survivors`.
-
-    This is the rank-1 threshold of the step rule, so a hypothesis with a
-    p-value at or below it is rejected whatever the others are: `alpha / n`
-    for Bonferroni, Holm and Benjamini-Hochberg, and `alpha / (n * H_n)` for
-    Benjamini-Yekutieli.
-    The full rank-dependent thresholds belong to the ledger. With no
-    survivors there is nothing to correct and the whole level is returned.
-
-    Args:
-        budget: The run's budget.
-        n_survivors: Hypotheses that survived exploration.
-        rule: Multiplicity rule for the confirmation test.
-
-    Returns:
-        A level in (0, alpha_confirm].
-
-    Raises:
-        ValueError: If `n_survivors` is not a non-negative integer or `rule`
-            is not a `Correction`.
-    """
-    qualification.Field("n_survivors").count(n_survivors)
-    if not isinstance(rule, Correction):
-        raise errors.InputError("rule must be a Correction")
-    alpha = budget.confirmation.alpha
-    if n_survivors == 0:
-        return float(alpha)
-    if rule is Correction.BY:
-        return float(alpha) / (n_survivors * harmonic(n_survivors))
-    return float(alpha / n_survivors)
-
-
-def gammas(index: int, horizon: int | None) -> Fraction:
-    """Computes `gamma_index` of the discount sequence.
-
-    With no horizon ``gamma_j = 1 / (j (j + 1))``, which sums to less than one
-    for every finite count. With an integer ``H`` it is ``1 / H`` up to ``H``
-    and zero afterwards. An `index` or `horizon` that is not an integer of at
-    least 1 is refused with a `ValueError` by `qualification.Field.count`.
-
-    Args:
-        index: Position ``j`` in the sequence, at least 1.
-        horizon: ``H``, at least 1, or None for the open-ended sequence.
-
-    Returns:
-        The weight ``gamma_j`` as an exact fraction.
-    """
-    qualification.Field("index").count(index, minimum=1)
-    if horizon is None:
-        return Fraction(1, index * (index + 1))
-    qualification.Field("horizon").count(horizon, minimum=1)
-    return Fraction(1, horizon) if index <= horizon else Fraction(0)
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Decision:
     """Levels for sequential promote and rollback decisions.
 
@@ -566,7 +534,7 @@ class Decision:
     over experiments): experiment ``j`` is assigned
     ``promotion * gamma_j``. A level is spent when the experiment starts,
     whether or not it ends in a promotion. The record is stored at schema
-    version 2; a version 1 record loads through `migrations`.
+    version 2, the one version it loads.
 
     Attributes:
         promotion: Total level (alpha) for false promotions, in (0, 1).
@@ -578,11 +546,7 @@ class Decision:
         monitored: Champions whose rollback monitor has been started.
     """
 
-    migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
-            renames={"alpha_promote": "promotion", "alpha_rollback": "rollback"}
-        ),
-    )
+    current: ClassVar[int] = 2
 
     promotion: Fraction
     rollback: Fraction
@@ -606,7 +570,7 @@ class Decision:
                     f"{name} must be strictly between 0 and 1"
                 )
         if self.horizon is not None:
-            qualification.Field("horizon").count(self.horizon, minimum=1)
+            qualification.Field(name="horizon").count(self.horizon, minimum=1)
         ids = [pair[0] for pair in self.assigned]
         if len(set(ids)) != len(ids):
             raise errors.InputError("duplicate experiment id in assigned")
@@ -635,11 +599,11 @@ class Decision:
         Returns:
             A budget with no level assigned and no champion monitored. A
             level outside (0, 1), a non-finite number or an invalid horizon
-            raises a `ValueError` from `exact` or the constructor.
+            raises a `ValueError` from `Amount.exact` or the constructor.
         """
         return cls(
-            promotion=exact(promotion, "promotion"),
-            rollback=exact(rollback, "rollback"),
+            promotion=Amount(name="promotion").exact(promotion),
+            rollback=Amount(name="rollback").exact(rollback),
             horizon=horizon,
         )
 
@@ -662,7 +626,7 @@ class Decision:
             ``[experiment_id, level]`` pairs.
         """
         return {
-            records.KEY: records.ORIGIN + len(self.migrations),
+            records.KEY: self.current,
             "promotion": str(self.promotion),
             "rollback": str(self.rollback),
             "horizon": self.horizon,
@@ -682,91 +646,111 @@ class Decision:
             The budget described by the record. An unknown or missing
             field, an invalid fraction, a newer schema version or an
             overspent state raises a `ValueError` from `require`,
-            `parse` or the constructor.
+            `Amount.parse` or the constructor.
         """
-        record = qualification.Stored(cls).require(record)
+        record = qualification.Stored(kind=cls).require(record)
         return cls(
-            promotion=parse(record["promotion"], "promotion"),
-            rollback=parse(record["rollback"], "rollback"),
+            promotion=Amount(name="promotion").parse(record["promotion"]),
+            rollback=Amount(name="rollback").parse(record["rollback"]),
             horizon=record["horizon"],
             assigned=tuple(
-                (str(name), parse(level, "level"))
+                (str(name), Amount(name="level").parse(level))
                 for name, level in record["assigned"]
             ),
             monitored=tuple(str(name) for name in record["monitored"]),
         )
 
+    @staticmethod
+    def gammas(index: int, horizon: int | None) -> Fraction:
+        """Computes `gamma_index` of the discount sequence.
 
-def enroll(
-    budget: Decision,
-    experiment_id: str,
-    level: Number | None = None,
-) -> tuple[Decision, Fraction]:
-    """Assigns a promotion level to an experiment before it has any traffic.
+        With no horizon ``gamma_j = 1 / (j (j + 1))``, which sums to less
+        than one for every finite count. With an integer ``H`` it is
+        ``1 / H`` up to ``H`` and zero afterwards. An `index` or `horizon`
+        that is not an integer of at least 1 is refused with a `ValueError`
+        by `qualification.Field.count`.
 
-    Args:
-        budget: The budget before the assignment; it is not modified.
-        experiment_id: A new, non-blank identifier.
-        level: An explicit level; by default ``promotion * gamma_j`` for
-            the next index ``j``.
+        Args:
+            index: Position ``j`` in the sequence, at least 1.
+            horizon: ``H``, at least 1, or None for the open-ended sequence.
 
-    Returns:
-        The new budget and the level assigned.
+        Returns:
+            The weight ``gamma_j`` as an exact fraction.
+        """
+        qualification.Field(name="index").count(index, minimum=1)
+        if horizon is None:
+            return Fraction(1, index * (index + 1))
+        qualification.Field(name="horizon").count(horizon, minimum=1)
+        return Fraction(1, horizon) if index <= horizon else Fraction(0)
 
-    Raises:
-        ValueError: If the id is blank or already used, or the level is not
-            positive.
-        ExhaustedError: If the level would take the total past
-            `promotion`, or the horizon is used up.
-    """
-    qualification.Field("experiment_id").require(experiment_id)
-    if any(pair[0] == experiment_id for pair in budget.assigned):
-        raise errors.InputError(
-            f"experiment {experiment_id} already has a level"
+    def enroll(
+        self, experiment: str, level: Number | None = None
+    ) -> tuple[Self, Fraction]:
+        """Assigns a promotion level to an experiment before it has traffic.
+
+        Args:
+            experiment: A new, non-blank experiment identifier.
+            level: An explicit level; by default ``promotion * gamma_j`` for
+                the next index ``j``.
+
+        Returns:
+            The new budget (this one is not modified) and the level assigned.
+
+        Raises:
+            InputError: If the id is blank or already used, or the level is
+                not positive.
+            ExhaustedError: If the level would take the total past
+                `promotion`, or the horizon is used up.
+        """
+        qualification.Field(name="experiment_id").require(experiment)
+        if any(pair[0] == experiment for pair in self.assigned):
+            raise errors.InputError(
+                f"experiment {experiment} already has a level"
+            )
+        if level is None:
+            gamma = self.gammas(len(self.assigned) + 1, self.horizon)
+            chosen = self.promotion * gamma
+            if chosen == 0:
+                raise ExhaustedError("the experiment horizon is used up")
+        else:
+            chosen = Amount(name="level").exact(level)
+            if chosen <= 0:
+                raise errors.InputError("level must be positive")
+        if chosen > self.remaining:
+            raise ExhaustedError(
+                f"level {float(chosen):.6g} exceeds the remaining promotion "
+                f"level {float(self.remaining):.6g}"
+            )
+        logger.debug("assigned level %s to experiment %s", chosen, experiment)
+        return (
+            dataclasses.replace(
+                self, assigned=(*self.assigned, (experiment, chosen))
+            ),
+            chosen,
         )
-    if level is None:
-        gamma = gammas(len(budget.assigned) + 1, budget.horizon)
-        chosen = budget.promotion * gamma
-        if chosen == 0:
-            raise ExhaustedError("the experiment horizon is used up")
-    else:
-        chosen = exact(level, "level")
-        if chosen <= 0:
-            raise errors.InputError("level must be positive")
-    if chosen > budget.remaining:
-        raise ExhaustedError(
-            f"level {float(chosen):.6g} exceeds the remaining promotion "
-            f"level {float(budget.remaining):.6g}"
+
+    def watch(self, champion: str) -> tuple[Self, Fraction]:
+        """Starts the rollback monitor of a promoted champion.
+
+        The rollback level is per champion and is not shared, so starting
+        the monitor never reduces the promotion budget. A champion is
+        monitored once.
+
+        Args:
+            champion: Identifier of the promoted champion.
+
+        Returns:
+            The new budget (this one is not modified) with the champion
+            recorded as monitored, and the rollback level that champion's
+            monitor may spend.
+
+        Raises:
+            InputError: If the id is blank or already monitored.
+        """
+        qualification.Field(name="champion_id").require(champion)
+        if champion in self.monitored:
+            raise errors.InputError(f"champion {champion} is already monitored")
+        return (
+            dataclasses.replace(self, monitored=(*self.monitored, champion)),
+            self.rollback,
         )
-    return (
-        dataclasses.replace(
-            budget, assigned=(*budget.assigned, (experiment_id, chosen))
-        ),
-        chosen,
-    )
-
-
-def watch(budget: Decision, champion_id: str) -> tuple[Decision, Fraction]:
-    """Starts the rollback monitor of a promoted champion.
-
-    The rollback level is per champion and is not shared, so starting the
-    monitor never reduces the promotion budget. A champion is monitored once.
-
-    Args:
-        budget: The budget before the start; it is not modified.
-        champion_id: Identifier of the promoted champion.
-
-    Returns:
-        The new budget with the champion recorded as monitored, and the
-        rollback level that champion's monitor may spend.
-
-    Raises:
-        ValueError: If the id is blank or already monitored.
-    """
-    qualification.Field("champion_id").require(champion_id)
-    if champion_id in budget.monitored:
-        raise errors.InputError(f"champion {champion_id} is already monitored")
-    return (
-        dataclasses.replace(budget, monitored=(*budget.monitored, champion_id)),
-        budget.rollback,
-    )

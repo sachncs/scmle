@@ -1,6 +1,6 @@
 """The stability filter as the pre-registered second stage of a charter run.
 
-`governed.govern` calls `Prefilter` after exploration and the
+`governed.Governance.govern` calls `Prefilter` after exploration and the
 negative control and before `C` is opened. The stage re-runs the survivors
 over the declared specification grid on the exploration set and, when the
 charter's `Procedure.stability_filter` is true and the verdicts are allowed to
@@ -221,8 +221,8 @@ class Prefilter:
             "note": self.note,
         }
         return confirm.Withdrawal(
-            reasons,
-            record,
-            gather(found, self.rows, self.seed),
+            reasons=reasons,
+            rule=record,
+            diagnostics=gather(found, self.rows, self.seed),
             accounted=self.requested,
         )

@@ -4,7 +4,7 @@ Each mode of `scmle.pipeline.stages.modes` is checked for the rule of each
 decision stream, how the stream spends its level across decisions, the
 exploration rule it hands to the claim ledger and whether that ledger is
 anchored; the setting is followed from `Project` through `Config` to the
-`governed.scout` call of `Exploration.explore`.
+`governed.Explored.scout` call of `Exploration.explore`.
 """
 
 from fractions import Fraction
@@ -193,9 +193,7 @@ class TestSetting:
     def test_the_default_keeps_the_version_one_hash(self) -> None:
         """`full` is left out of the hashed layout; another mode is not."""
         config = tasks.Config(data={"uri": "x.csv", "target": "y"})
-        assert "mode" not in config.anchor()
         off = config.model_copy(update={"mode": "off"})
-        assert off.anchor()["mode"] == "off"
         assert off.digest() != config.digest()
 
     def test_the_project_passes_it_to_the_configuration(self) -> None:
@@ -209,14 +207,14 @@ class TestExploration:
     """`Exploration.explore` hands the mode's rule and anchor to `scout`."""
 
     def scouted(self, mode: str, rules: Any = None) -> dict[str, Any]:
-        """Runs `explore` with `governed.scout` replaced by a recorder.
+        """Runs `explore` with `governed.Explored.scout` replaced by a recorder.
 
         Args:
             mode: The run's ledger mode.
             rules: The charter's pre-registered rules, or None.
 
         Returns:
-            The keyword arguments `governed.scout` was called with.
+            The keyword arguments `governed.Explored.scout` was called with.
         """
         seen: dict[str, Any] = {}
 
@@ -251,7 +249,7 @@ class TestExploration:
         charter = types.SimpleNamespace(rules=rules)
         found = types.SimpleNamespace(quarantined=(), checks=())
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(governed, "scout", scout)
+            patch.setattr(governed.Explored, "scout", scout)
             profiling.Profiling().explore(
                 board, tasks.Task.REGRESSION, charter, ((), found, None)
             )

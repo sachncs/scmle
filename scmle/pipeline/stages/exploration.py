@@ -272,14 +272,16 @@ class Exploration(admission.Admission):
         rules = charter.rules
         mode = modes.Mode.choose(spec.mode)
         store = board.services.store
-        return governed.scout(
+        return governed.Explored.scout(
             charter=charter,
             features=view.features,
             target=view.target,
             classification=task.classification,
             run_dir=None if store is None else store.directory,
             exclude=structure + tuple(found.quarantined),
-            strata=governed.stratify(view.features, data.group, data.time),
+            strata=governed.Governance.stratify(
+                view.features, data.group, data.time
+            ),
             rule=governing(
                 "ledger_rule",
                 mode.rule(spec.ledger),
@@ -293,7 +295,7 @@ class Exploration(admission.Admission):
                 "unconfirmed",
             ),
             diagnostics=found.checks,
-            second_stage=stage,
+            stage=stage,
             # Under `full` the ledger head is anchored in the ledger home,
             # outside every output folder, so a truncated ledger cannot
             # restore the exploration wealth and a fresh run directory or
@@ -344,7 +346,7 @@ class Exploration(admission.Admission):
         """Registers the claims, opens `C` once and writes the reports.
 
         Under the charter's `thresholdout` failure policy the confirmation
-        also runs the reuse session `governed.replication` builds from `X`.
+        also runs the reuse session `governed.Replication` builds from `X`.
 
         Args:
             board: The run's board, holding the custody vault whose set `C`
@@ -369,26 +371,24 @@ class Exploration(admission.Admission):
                 signed=pending.signed,
                 subject=subject,
             )
-        runner = confirm.merge(baseline, pending.causal, extra)
+        runner = confirm.Docket.merge(baseline, pending.causal, extra)
         vault = board.get(Custody).vault
         policy, correction = govern(board, rules)
         # A charter that pre-registers `thresholdout` gets its reuse session:
         # the survivors' agreement asked again on the same opening of C.
         reuse = (
-            governed.replication(pending.explored, view.features, view.target)
+            governed.Replication.session(
+                pending.explored, view.features, view.target
+            )
             if policy == confirm.THRESHOLDOUT
             else None
         )
-        run = governed.finalise(
-            pending.explored,
+        run = pending.explored.finalise(
             source=vault.sets.get("C"),
-            confirmation_rule=correction,
+            correction=correction,
             policy=policy,
-            claim_runner=runner,
+            docket=runner,
             reuse=reuse,
-            # The record of spent confirmation sets lives beside the run
-            # directories, so a second run of the same charter on the same
-            # data is refused before it reopens C (C8 charter_rerun).
             registry=None
             if board.services.store is None
             else board.services.store.directory.parent,

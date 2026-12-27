@@ -29,25 +29,26 @@ def withdraw_columns(*columns, seen=None, log=None):
             if h.spec.column in columns
         }
         return confirm.Withdrawal(
-            reasons, {"name": "test-rule", "columns": list(columns)}
+            reasons=reasons,
+            rule={"name": "test-rule", "columns": list(columns)},
         )
 
     return stage
 
 
-def run(second_stage, tmp_path=None, source=None, **world):
+def run(stage, tmp_path=None, source=None, **world):
     values = {**WORLD, **world}
     features, target = build(**values)
     cfeatures, ctarget = build(rows=400, seed=9, effect=values["effect"])
     source = source or locate(cfeatures, ctarget)
-    return governed.govern(
+    return governed.Governance.govern(
         charter=make_charter(),
         features=features,
         target=target,
         classification=False,
         source=source,
         run_dir=tmp_path,
-        second_stage=second_stage,
+        stage=stage,
     )
 
 
@@ -127,7 +128,9 @@ def test_withdrawing_everything_leaves_c_unopened():
 
 def test_a_withdrawal_naming_a_non_survivor_is_refused():
     def stage(survivors):
-        return confirm.Withdrawal({"h999999": "invented"}, {"name": "bad"})
+        return confirm.Withdrawal(
+            reasons={"h999999": "invented"}, rule={"name": "bad"}
+        )
 
     with pytest.raises(ledger.LedgerError, match="not frozen survivors"):
         run(stage)
@@ -175,7 +178,9 @@ def below_median_rule(features, target):
         reasons = {
             i: "small effect on X" for i, v in effects.items() if v < cut
         }
-        return confirm.Withdrawal(reasons, {"name": "below-median"})
+        return confirm.Withdrawal(
+            reasons=reasons, rule={"name": "below-median"}
+        )
 
     return stage
 
@@ -194,14 +199,14 @@ def test_the_false_claim_rate_stays_below_alpha_with_an_x_only_withdrawal():
     for seed in range(reps):
         (features, target), (cfeatures, ctarget) = weak_world(seed)
         for name, values in proportions.items():
-            result = governed.govern(
+            result = governed.Governance.govern(
                 charter=make_charter(),
                 features=features,
                 target=target,
                 classification=False,
                 source=locate(cfeatures, ctarget),
                 run_dir=None,
-                second_stage=(
+                stage=(
                     below_median_rule(features, target)
                     if name == "with"
                     else None

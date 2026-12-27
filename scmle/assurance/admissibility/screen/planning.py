@@ -507,7 +507,7 @@ def bound(rows: int, columns: int, classes: int) -> float:
     task = "classification" if classes >= MIN_CLASSES else "regression"
     seen = min(rows, MAX_ROWS)
     split = classes if classes > BINARY_CLASSES else 1
-    alpha = budget.exact(leakage.CERTIFIED.alpha, "alpha")
+    alpha = budget.Amount(name="alpha").exact(leakage.CERTIFIED.alpha)
     total = 0.0
     for width in (columns, columns + len(plants.DEFECTS)):
         draws = min(
@@ -736,7 +736,7 @@ def reckon(
         records (`prepare`) and the permutations, fits, readings and
         bounds (`cost`).
     """
-    alpha = budget.exact(cfg.alpha, "alpha")
+    alpha = budget.Amount(name="alpha").exact(cfg.alpha)
     family = len(members(pending))
     total = max(cfg.permutations, resamples(family, alpha))
     live = [h for h in pending if h.statistic is not None and h.active]

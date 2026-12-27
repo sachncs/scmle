@@ -126,7 +126,7 @@ def test_the_harmonic_number_agrees_with_the_digamma_identity():
     for case in oracles.load_oracle("harmonic_number").cases:
         n = case["inputs"]["n"]
         oracles.assert_agrees(
-            budget.harmonic(n),
+            budget.Correction.harmonic(n),
             case["expected"]["value"],
             label=case["id"],
             rel_tol=REL,
@@ -140,7 +140,7 @@ def test_the_rank_one_thresholds_reproduce_alpha_under_scipys_adjustment(n):
         (budget.Correction.BY, "by"),
         (budget.Correction.BH, "bh"),
     ):
-        level = budget.allot(plan, n, rule)
+        level = plan.allot(n, rule)
         others = [1.0] * (n - 1)
         adjusted = stats.false_discovery_control(
             [level, *others], method=method

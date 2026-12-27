@@ -9,13 +9,13 @@ one, does not reset the budget of the data it analyses.
 
 Where the home is (`Home.locate`): the folder a project configures
 (`Config.home`), else `$SCMLE_LEDGER_HOME`, else ``ledgers`` beside the
-register of spent confirmation sets (`usage.store`: under `$SCMLE_STATE`,
-``$XDG_STATE_HOME/scmle`` or ``~/.local/state/scmle`` by default). The
-default is per user and per machine, like that register: the spent
-confirmation sets and the spent exploration wealth are the two records a
-fresh output folder must not forget, so they are kept together, and pointing
-`$SCMLE_CONFIRMATIONS` at a folder of its own (as a test does) moves the
-ledger home beside it.
+register of spent confirmation sets (`usage.Register.store`: under
+`$SCMLE_STATE`, ``$XDG_STATE_HOME/scmle`` or ``~/.local/state/scmle`` by
+default). The default is per user and per machine, like that register: the
+spent confirmation sets and the spent exploration wealth are the two records
+a fresh output folder must not forget, so they are kept together, and
+pointing `$SCMLE_CONFIRMATIONS` at a folder of its own (as a test does) moves
+the ledger home beside it.
 """
 
 from collections.abc import Mapping
@@ -50,7 +50,8 @@ class Home:
 
         Returns:
             `configured`, else `$SCMLE_LEDGER_HOME`, else `NAME` beside the
-            confirmation register (`usage.store`), with ``~`` expanded.
+            confirmation register (`usage.Register.store`), with ``~``
+            expanded.
         """
         variables = os.environ if environ is None else environ
         if configured:
@@ -58,6 +59,6 @@ class Home:
         elif variables.get(VARIABLE):
             found = Path(variables[VARIABLE]).expanduser()
         else:
-            found = usage.store(variables).parent / NAME
+            found = usage.Register.store(variables).parent / NAME
         logger.debug("the ledger home is %s", found)
         return found

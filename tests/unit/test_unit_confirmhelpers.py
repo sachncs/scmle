@@ -30,18 +30,22 @@ def ledger():
     book = scmle.assurance.ledger.ledger.Ledger.create(
         None,
         charter_hash="c" * 64,
-        config=online_fdr.Settings(online_fdr.ELOND, Fraction(1, 10)),
-        alpha_confirm=Fraction(1, 20),
+        config=online_fdr.Settings(
+            rule=online_fdr.ELOND, alpha=Fraction(1, 10)
+        ),
+        alpha=Fraction(1, 20),
         seed=3,
     )
-    explore.explore(book, x, y, explore.hypothesize(x, explore.NUMERIC))
+    explore.Plan.hypothesize(x, explore.NUMERIC).explore(book, x, y)
     book.freeze()
     return book
 
 
 def test_withdraw_writes_an_unverified_claim_with_the_reason(ledger):
     identity = ledger.remaining.hypotheses[0]
-    claims = evaluation.withdraw(ledger, {identity: "too fragile"})
+    claims = evaluation.Family(ledger=ledger).withdraw(
+        {identity: "too fragile"}
+    )
     claim = claims[identity]
     spec = ledger.hypotheses[identity].spec
     assert list(claims) == [identity]
@@ -54,14 +58,14 @@ def test_withdraw_writes_an_unverified_claim_with_the_reason(ledger):
     assert claim.assumptions[0] == (
         "withdrawn before C was opened, not tested on C: too fragile"
     )
-    assert evaluation.withdraw(ledger, {}) == {}
+    assert evaluation.Family(ledger=ledger).withdraw({}) == {}
 
 
 def test_measure_runs_each_statistic_on_its_column(ledger):
     ids = list(ledger.remaining.hypotheses)
     x, y = world(300, 9)
-    codes = evaluation.encode(y)
-    outcomes = evaluation.measure(ledger, ids, x, codes)
+    codes = evaluation.Verification.encode(y)
+    outcomes = evaluation.Verification(ledger=ledger).measure(ids, x, codes)
     assert len(outcomes) == len(ids)
     for identity, outcome in zip(ids, outcomes, strict=True):
         assert outcome.n == 300
@@ -73,8 +77,12 @@ def test_measure_runs_each_statistic_on_its_column(ledger):
 def test_examine_builds_a_confirmed_or_unverified_check(ledger):
     identity = ledger.remaining.hypotheses[0]
     x, y = world(300, 9)
-    [outcome] = evaluation.measure(ledger, [identity], x, evaluation.encode(y))
-    passed = evaluation.examine(ledger, identity, 2, outcome, True)
+    [outcome] = evaluation.Verification(ledger=ledger).measure(
+        [identity], x, evaluation.Verification.encode(y)
+    )
+    passed = evaluation.Verification(ledger=ledger).examine(
+        identity, 2, outcome, True
+    )
     spec = ledger.hypotheses[identity].spec
     assert passed.identifier == f"{identity}:C"
     assert passed.null == spec.null
@@ -87,7 +95,9 @@ def test_examine_builds_a_confirmed_or_unverified_check(ledger):
     assert passed.tier is qualification.Tier.CONFIRMED
     assert passed.subset is qualification.Subset.CONFIRMATION
     assert passed.seeds[0] == 3 and passed.seeds[2] == 2
-    failed = evaluation.examine(ledger, identity, 0, outcome, False)
+    failed = evaluation.Verification(ledger=ledger).examine(
+        identity, 0, outcome, False
+    )
     assert failed.decision is qualification.Decision.PASS
     assert failed.tier is qualification.Tier.UNVERIFIED
 
@@ -109,9 +119,9 @@ class Log:
 
 
 def test_deny_writes_a_refusal_only_when_there_is_a_log():
-    opening.deny(None)
+    opening.Custody(log=None).deny()
     log = Log()
-    opening.deny(log)
+    opening.Custody(log=log).deny()
     assert log.entries == [
         {
             "set": "C",
@@ -121,7 +131,7 @@ def test_deny_writes_a_refusal_only_when_there_is_a_log():
             "hash": "h0",
         }
     ]
-    assert opening.tip(log) == "h0"
+    assert opening.Custody(log=log).tip() == "h0"
 
 
 def test_evaluate_marks_every_claim_failed_when_the_runner_crashes():
@@ -129,29 +139,37 @@ def test_evaluate_marks_every_claim_failed_when_the_runner_crashes():
         raise KeyError("column")
 
     runner = records.Docket(
-        (
-            records.Commitment("a", "baseline", "s", "0" * 64),
-            records.Commitment("b", "coverage", "s", "1" * 64),
+        registered=(
+            records.Commitment(
+                identifier="a", kind="baseline", statement="s", sha256="0" * 64
+            ),
+            records.Commitment(
+                identifier="b", kind="coverage", statement="s", sha256="1" * 64
+            ),
         ),
-        broken,
+        run=broken,
     )
     log = Log()
-    out = opening.evaluate(runner, (pandas.DataFrame(), pandas.Series()), log)
+    out = opening.Custody(log=log).evaluate(
+        runner, (pandas.DataFrame(), pandas.Series())
+    )
     assert dict(out.statuses) == {"a": "failed", "b": "failed"}
     assert dict(out.documents) == {}
     assert log.entries[0]["event"] == "claims_failed"
-    assert log.entries[0]["detail"]["reason"] == opening.phrase(
+    assert log.entries[0]["detail"]["reason"] == records.Policy().phrase(
         "evaluating the registered claims", KeyError("column")
     )
     assert (
-        opening.evaluate(None, (pandas.DataFrame(), pandas.Series()), log)
+        opening.Custody(log=log).evaluate(
+            None, (pandas.DataFrame(), pandas.Series())
+        )
         is None
     )
 
 
 def test_crash_gives_a_pipeline_failure_with_unverified_claims(ledger):
-    outcome, reason, claims = opening.crash(
-        ledger, "testing on C", ValueError("x")
+    outcome, reason, claims = evaluation.Family(ledger=ledger).crash(
+        "testing on C", ValueError("x")
     )
     assert outcome == "pipeline_failure"
     assert reason == (

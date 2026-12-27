@@ -12,3 +12,7 @@ ledgers and new run directories (`ledger.Anchor`). It cannot see an analyst
 who reads the data around the API; that is assumed, not shown (a hash chain
 proves order and content, not the absence of a peek).
 """
+
+import logging
+
+logger = logging.getLogger(__name__)

@@ -1,6 +1,6 @@
 """Coverage of the negative control's 95th-percentile interval.
 
-`controls.bracket` builds a distribution-free interval for the
+`controls.Quantile.bracket` builds a distribution-free interval for the
 0.95 quantile with nominal coverage 0.90. For a continuous distribution the
 largest of `B` draws lies above the 0.95 quantile with probability only
 `1 - 0.95 ** B`, which is 0.64 for `B = 20` and 0.78 for `B = 30`, so an
@@ -27,7 +27,7 @@ def coverage(reruns, seed):
     hits = 0
     for ignored in range(RUNS):
         counts = tuple(rng.normal(size=reruns).tolist())
-        low, high = controls.bracket(counts)
+        low, high = controls.Quantile().bracket(counts)
         hits += low <= truth <= high
     return hits / RUNS
 
@@ -35,7 +35,7 @@ def coverage(reruns, seed):
 def test_the_reported_coverage_with_twenty_re_runs_is_the_measured_one():
     support_statistics.assert_rate_near(
         coverage(20, seed=2),
-        controls.cover(20),
+        controls.Quantile().cover(20),
         RUNS,
         "p95 interval, normal draws, B=20",
     )
@@ -44,7 +44,7 @@ def test_the_reported_coverage_with_twenty_re_runs_is_the_measured_one():
 def test_the_reported_coverage_with_thirty_re_runs_is_the_measured_one():
     support_statistics.assert_rate_near(
         coverage(30, seed=3),
-        controls.cover(30),
+        controls.Quantile().cover(30),
         RUNS,
         "p95 interval, normal draws, B=30",
     )
@@ -57,17 +57,17 @@ def test_a_hundred_re_runs_cover_what_the_interval_claims():
         RUNS,
         "p95 interval, normal draws, B=100",
     )
-    assert controls.cover(100) >= controls.INTERVAL_CONFIDENCE
+    assert controls.Quantile().cover(100) >= controls.INTERVAL_CONFIDENCE
 
 
 def test_few_re_runs_cannot_reach_the_nominal_confidence():
-    assert controls.cover(20) < controls.INTERVAL_CONFIDENCE - 0.2
-    assert controls.cover(30) < controls.INTERVAL_CONFIDENCE - 0.1
+    assert controls.Quantile().cover(20) < controls.INTERVAL_CONFIDENCE - 0.2
+    assert controls.Quantile().cover(30) < controls.INTERVAL_CONFIDENCE - 0.1
 
 
 def test_the_coverage_of_a_non_positive_number_of_re_runs_is_refused():
     try:
-        controls.cover(0)
+        controls.Quantile().cover(0)
     except ValueError:
         return
     raise AssertionError("interval_coverage(0) did not raise")

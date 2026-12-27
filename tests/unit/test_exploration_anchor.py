@@ -2,9 +2,9 @@
 
 `Exploration.explore` (run here through `Profiling`, which inherits it)
 passes the ledger home (`Config.home`, else `$SCMLE_LEDGER_HOME`, see
-`home.Home`) to `governed.scout` as `registry` under the default `full`
-ledger mode, and the data identity built from the custody content hash of
-the registered data, the target and the task as `identity`, so the head
+`home.Home`) to `governed.Explored.scout` as `registry` under the default
+`full` ledger mode, and the data identity built from the custody content hash
+of the registered data, the target and the task as `identity`, so the head
 lives outside every output folder and a fresh run directory continues the
 exploration wealth instead of restoring it (`ledger.Anchor`).
 """
@@ -29,14 +29,14 @@ class TestRegistry:
     """`Exploration.explore` names the ledger home and the data identity."""
 
     def scouted(self, store: Any, configured: str | None = None) -> dict:
-        """Runs `explore` with `governed.scout` replaced by a recorder.
+        """Runs `explore` with `governed.Explored.scout` replaced by a recorder.
 
         Args:
             store: The run's store, or None for a run without one.
             configured: The ledger home the specification names, or None.
 
         Returns:
-            The keyword arguments `governed.scout` was called with.
+            The keyword arguments `governed.Explored.scout` was called with.
         """
         seen: dict[str, Any] = {}
 
@@ -71,7 +71,7 @@ class TestRegistry:
         charter = types.SimpleNamespace(rules=None)
         found = types.SimpleNamespace(quarantined=(), checks=())
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(governed, "scout", scout)
+            patch.setattr(governed.Explored, "scout", scout)
             profiling.Profiling().explore(
                 board, tasks.Task.REGRESSION, charter, ((), found, None)
             )

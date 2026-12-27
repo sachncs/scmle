@@ -19,7 +19,7 @@ class TestIds:
 
     def test_a_source_without_ids_is_refused_before_it_opens(self):
         features, target = build()
-        explored = governed.scout(
+        explored = governed.Explored.scout(
             charter=make_charter(),
             features=features,
             target=target,
@@ -41,7 +41,7 @@ class TestIds:
                 opened.append(token)
 
         with pytest.raises(AttributeError, match="ids"):
-            governed.finalise(explored, source=Anonymous())
+            explored.finalise(source=Anonymous())
         assert opened == []
         assert explored.ledger.confirmation is None
 

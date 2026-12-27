@@ -92,9 +92,7 @@ class Sentinel:
             )
         record = self.manager.elevate(approval, signing_key)
         self.champion = f"{self.manager.model}:v{record.version}"
-        budget, level = scmle.assurance.ledger.budget.watch(
-            self.budget, self.champion
-        )
+        budget, level = self.budget.watch(self.champion)
         self.budget = budget
         self.monitor = rollout.Watchdog(
             self.plan.tolerance,
@@ -338,9 +336,7 @@ class Hook(Sentinel):
         challenger = self.manager.registry.resolve(
             self.manager.model, registry.CHALLENGER
         )
-        budget, level = scmle.assurance.ledger.budget.enroll(
-            self.budget, experiment_id
-        )
+        budget, level = self.budget.enroll(experiment_id)
         self.budget = budget
         self.challenger = challenger
         self.study = experiment_id
