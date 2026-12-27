@@ -68,6 +68,9 @@
   },
   "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
  },
+ "FRAME": {
+  "kind": "Pattern"
+ },
  "Failure": {
   "bases": [
    "builtins.object"
@@ -150,6 +153,30 @@
   "kind": "class",
   "members": {},
   "signature": "(message: str = '', details: dict[str, Any] | None = None) -> None"
+ },
+ "REDACTOR": {
+  "kind": "Redactor"
+ },
+ "Redactor": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "locate": {
+    "kind": "staticmethod",
+    "signature": "() -> list[str]"
+   },
+   "path": {
+    "kind": "method",
+    "signature": "(self, name: str) -> str"
+   },
+   "text": {
+    "kind": "method",
+    "signature": "(self, text: str) -> str"
+   }
+  },
+  "signature": "(roots: collections.abc.Iterable[str] | None = None, home: str | None = None) -> None"
  },
  "ReliabilityError": {
   "bases": [

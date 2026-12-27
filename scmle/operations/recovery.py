@@ -582,8 +582,8 @@ class Runner:
                 # handled: recorded as crashed failed outcome
                 result = Outcome(fault.id, FAILED, "crashed")
                 result.problems = [
-                    f"{type(error).__name__}: {error}",
-                    traceback.format_exc()[-600:],
+                    errors.REDACTOR.text(f"{type(error).__name__}: {error}"),
+                    errors.REDACTOR.text(traceback.format_exc())[-600:],
                 ]
             result.seconds = self.clock() - started
             results.append(result)

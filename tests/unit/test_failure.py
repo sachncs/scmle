@@ -5,8 +5,13 @@ supervised trial lost its traceback entirely at the process boundary.
 """
 
 import json
+from pathlib import Path
+import re
+import types
 
+import numpy
 import pytest
+from sklearn import linear_model
 
 from scmle.contracts import errors
 from scmle.pipeline import trials
@@ -24,6 +29,17 @@ def chained():
 def explode(argument):
     """Fails inside a supervised child process."""
     raise RuntimeError(f"child failed on {argument}")
+
+
+def crash(*args, **kwargs):
+    """Fails inside scikit-learn, on a missing value."""
+    linear_model.LogisticRegression().fit(
+        numpy.array([[numpy.nan], [1.0]]), [0, 1]
+    )
+
+
+# A home directory on macOS, Linux or Windows.
+HOME = re.compile(r"/Users/|/home/|[A-Za-z]:\\+Users", re.IGNORECASE)
 
 
 def test_a_failure_keeps_its_cause_and_traceback():
@@ -79,3 +95,54 @@ def test_a_lost_trial_records_its_failure():
     assert trial.error == "WorkerLost: ValueError: bad input"
     assert trial.failure["causes"] == ["ZeroDivisionError: division by zero"]
     assert json.loads(trial.encode()["failure"])["kind"] == "ValueError"
+
+
+def test_a_failed_trial_stores_no_absolute_path():
+    payload = types.SimpleNamespace(
+        job=types.SimpleNamespace(
+            trial="t1", model="m", params={}, strategy="select", folds=3
+        ),
+        metric=types.SimpleNamespace(name="roc_auc"),
+        folds=[],
+        seed=0,
+        weighted=False,
+        adapter=types.SimpleNamespace(requires=()),
+        strategy=types.SimpleNamespace(build=crash),
+        plan=None,
+        task=None,
+        featurise=None,
+    )
+    trial = trials.evaluate(payload)
+    record = json.dumps(trial.encode(), default=str)
+    failure = trial.failure
+    assert trial.error.startswith("ValueError: Input X contains NaN")
+    assert 'File "scmle/pipeline/trials.py"' in failure["trace"]
+    assert 'File "tests/unit/test_failure.py"' in failure["trace"]
+    assert 'File "sklearn/' in failure["trace"]
+    assert str(Path.home()) not in record
+    assert str(Path(__file__).resolve().parents[2]) not in record
+    assert HOME.search(record) is None
+    assert not re.search(r'File "[/\\]|File "[A-Za-z]:', failure["trace"])
+
+
+def test_the_redactor_cuts_each_root_and_the_home():
+    redactor = errors.Redactor(
+        roots=["/opt/app", "/opt/app/.venv/lib/site-packages"],
+        home="/srv/someone",
+    )
+    assert redactor.path("/opt/app/scmle/run.py") == "scmle/run.py"
+    assert (
+        redactor.path("/opt/app/.venv/lib/site-packages/sklearn/base.py")
+        == "sklearn/base.py"
+    )
+    assert redactor.path("/elsewhere/tool.py") == "tool.py"
+    assert redactor.path("scmle/run.py") == "scmle/run.py"
+    text = (
+        'File "/elsewhere/tool.py", line 3, in main\n'
+        "OSError: cannot open /srv/someone/data.csv or /opt/app/x.csv"
+    )
+    assert redactor.text(text) == (
+        'File "tool.py", line 3, in main\n'
+        "OSError: cannot open ~/data.csv or x.csv"
+    )
+    assert errors.Redactor(roots=[], home="/").text("/a/b") == "/a/b"

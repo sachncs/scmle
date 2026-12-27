@@ -155,10 +155,11 @@ def record(name: str, error: BaseException) -> Mapping[str, Any]:
     Library errors quote the cell values they failed on, so a message copied
     into `diagnostics/<name>.json` can carry raw data into the run (C9). The
     report keeps what locates the failure: the exception type, the
-    diagnostic, the innermost `FRAMES` stack frames as file, line and
-    function (no locals, no source text) and the types of its causes. The
-    log policy (`scmle.operations.logs`) admits no raw data either, so the
-    message is not logged; rerunning the diagnostic reproduces it.
+    diagnostic, the innermost `FRAMES` stack frames as file (relative,
+    `errors.Redactor.path`), line and function (no locals, no source
+    text) and the types of its causes. The log policy
+    (`scmle.operations.logs`) admits no raw data either, so the message is
+    not logged; rerunning the diagnostic reproduces it.
 
     Args:
         name: The diagnostic's name.
@@ -180,7 +181,11 @@ def record(name: str, error: BaseException) -> Mapping[str, Any]:
         causes.append(type(link).__qualname__)
         link = link.__cause__ or link.__context__
     frames = [
-        {"file": frame.filename, "line": frame.lineno, "function": frame.name}
+        {
+            "file": errors.REDACTOR.path(frame.filename),
+            "line": frame.lineno,
+            "function": frame.name,
+        }
         for frame in traceback.extract_tb(error.__traceback__)[-FRAMES:]
     ]
     return {

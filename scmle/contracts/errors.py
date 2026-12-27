@@ -5,9 +5,15 @@ Every framework failure derives from `ScmleError` and carries a stable
 programmatically instead of parsing messages.
 """
 
+from collections.abc import Iterable
 from collections.abc import Mapping
 import dataclasses
 import logging
+import os
+from pathlib import Path
+import re
+import site
+import sysconfig
 import traceback
 from typing import Any
 
@@ -18,6 +24,10 @@ logger = logging.getLogger(__name__)
 # causes. Policy: enough to diagnose, small enough for a run record.
 TRACE = 8000
 CAUSES = 5
+
+# A traceback's frame header, `File "<path>", line N, in name`, whose path
+# is the file name the interpreter recorded (absolute for imported code).
+FRAME = re.compile(r'File "([^"]+)"')
 
 
 class ScmleError(Exception):
@@ -120,6 +130,111 @@ class ReliabilityError(ScmleError):
     category = "reliability"
 
 
+class Redactor:
+    """Removes the machine's own paths from text that a record stores.
+
+    A traceback names each file by its absolute path, which holds the
+    checkout's location and so the user's home directory and name; a run
+    record that keeps it is neither private nor portable. Each frame's file
+    becomes relative to the root it lies under: the directory holding the
+    `scmle` package for its frames, a site-packages directory for a
+    third-party library's, the standard library's for its own; a file under
+    none of them keeps only its base name. Any other mention of a root (in a
+    message, say) is cut the same way and the home directory becomes `~`.
+
+    Attributes:
+        roots: The directories cut from paths, longest first, so a
+            site-packages directory inside the checkout wins over the
+            checkout.
+        home: The home directory written as `~`, or "" for none.
+    """
+
+    def __init__(
+        self, roots: Iterable[str] | None = None, home: str | None = None
+    ) -> None:
+        """Initializes the redactor.
+
+        Args:
+            roots: The directories to cut; None for those of this
+                interpreter (`Redactor.locate`).
+            home: The home directory; None for the current user's.
+        """
+        found = Redactor.locate() if roots is None else roots
+        self.roots = sorted(
+            {root.rstrip("/\\") for root in found if root},
+            key=len,
+            reverse=True,
+        )
+        home = str(Path.home()) if home is None else home
+        # A home of "/" (some containers) would rewrite every path.
+        self.home = home.rstrip("/\\")
+
+    @staticmethod
+    def locate() -> list[str]:
+        """Lists the directories this interpreter loads code from.
+
+        Returns:
+            The directory holding the `scmle` package, every site-packages
+            directory and the standard library's, each as named and with
+            its links resolved (a traceback uses the name the import used).
+        """
+        paths = sysconfig.get_paths()
+        named = [
+            str(Path(__file__).parents[2]),
+            *site.getsitepackages(),
+            site.getusersitepackages(),
+            paths["purelib"],
+            paths["platlib"],
+            paths["stdlib"],
+        ]
+        return [
+            form
+            for name in named
+            for form in (str(Path(name).absolute()), str(Path(name).resolve()))
+        ]
+
+    def path(self, name: str) -> str:
+        """Makes one file name relative to the root it lies under.
+
+        Args:
+            name: The file name, as a traceback records it.
+
+        Returns:
+            The name relative to its root, the base name of an absolute
+            name under no root, or a relative name unchanged.
+        """
+        if not Path(name).is_absolute():
+            return name
+        for root in self.roots:
+            for separator in {os.sep, "/"}:
+                if name.startswith(root + separator):
+                    return name[len(root) + 1 :]
+        return Path(name).name
+
+    def text(self, text: str) -> str:
+        """Removes the machine's paths from a traceback or a message.
+
+        Args:
+            text: The text.
+
+        Returns:
+            The text with each frame's file made relative (`path`), every
+            other mention of a root cut and the home directory as `~`.
+        """
+        text = FRAME.sub(
+            lambda match: f'File "{self.path(match.group(1))}"', text
+        )
+        for root in self.roots:
+            for separator in {os.sep, "/"}:
+                text = text.replace(root + separator, "")
+        if self.home:
+            text = text.replace(self.home, "~")
+        return text
+
+
+REDACTOR = Redactor()
+
+
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Failure:
     """A stored failure: what was raised, where, and what caused it.
@@ -131,7 +246,9 @@ class Failure:
     Attributes:
         kind: The exception's qualified type name.
         message: Its message.
-        trace: The formatted traceback, innermost frame last.
+        trace: The formatted traceback, innermost frame last, with the
+            machine's paths removed (`Redactor`); the full traceback goes
+            to the debug log only.
         causes: `"Type: message"` of each explicit cause or implicit
             context, nearest first.
     """
@@ -155,27 +272,32 @@ class Failure:
             `details["failure"]` (as `scmle.runtime.limits` and the
             deep-learning worker raise) gets that failure as its first cause
             and the remote traceback appended, so the child's frames are not
-            lost.
+            lost. The message, causes and traceback pass through `REDACTOR`.
         """
         causes: list[str] = []
-        trace = "".join(traceback.format_exception(error))
+        full = "".join(traceback.format_exception(error))
         remote = getattr(error, "details", {}).get("failure")
         if isinstance(remote, Mapping):
-            causes.append(f"{remote.get('kind')}: {remote.get('message')}")
-            trace += "\n-- in the child process --\n" + str(
+            causes.append(
+                REDACTOR.text(f"{remote.get('kind')}: {remote.get('message')}")
+            )
+            full += "\n-- in the child process --\n" + str(
                 remote.get("trace", "")
             )
         link = error.__cause__ or error.__context__
         while link is not None and len(causes) < CAUSES:
-            causes.append(f"{type(link).__qualname__}: {link}")
+            causes.append(REDACTOR.text(f"{type(link).__qualname__}: {link}"))
             link = link.__cause__ or link.__context__
         logger.debug(
-            "captured %s with %d causes", type(error).__qualname__, len(causes)
+            "captured %s with %d causes:\n%s",
+            type(error).__qualname__,
+            len(causes),
+            full,
         )
         return cls(
             kind=type(error).__qualname__,
-            message=str(error),
-            trace=trace[-TRACE:],
+            message=REDACTOR.text(str(error)),
+            trace=REDACTOR.text(full)[-TRACE:],
             causes=tuple(causes),
         )
 
