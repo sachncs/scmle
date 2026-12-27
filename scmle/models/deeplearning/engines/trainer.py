@@ -9,6 +9,7 @@ import numpy
 
 from scmle.contracts import errors
 from scmle.models.deeplearning import architectures
+from scmle.models.deeplearning import contracts
 from scmle.models.deeplearning.engines.descent import Descent
 from scmle.models.deeplearning.engines.network import MIN_ROWS_FOR_VALIDATION
 from scmle.models.deeplearning.engines.network import SINGLE_MEMBER_OUTPUT_DIMS
@@ -186,7 +187,7 @@ class Trainer(Descent):
         """
         torch = importlib.import_module("torch")
         with torch.no_grad():
-            tensor = torch.from_numpy(self.dense(features))
+            tensor = torch.from_numpy(contracts.Boundary.dense(features))
             outputs = self.network_(tensor)
             if outputs.dim() == SINGLE_MEMBER_OUTPUT_DIMS:
                 outputs = outputs.unsqueeze(1)
@@ -208,7 +209,7 @@ class Trainer(Descent):
             Array of shape `(n_rows, input_width)`.
         """
         torch = importlib.import_module("torch")
-        matrix = self.dense(features)
+        matrix = contracts.Boundary.dense(features)
         tensor = torch.from_numpy(matrix).requires_grad_(requires_grad=True)
         outputs = self.network_(tensor)
         if outputs.dim() == SINGLE_MEMBER_OUTPUT_DIMS:

@@ -1,7 +1,8 @@
 {
  "Estimator": {
   "bases": [
-   "scmle.models.deeplearning.estimators.Settings"
+   "scmle.models.deeplearning.estimators.Settings",
+   "scmle.models.deeplearning.estimators.Remote"
   ],
   "kind": "class",
   "members": {
@@ -25,10 +26,6 @@
     "kind": "method",
     "signature": "(self) -> dict[str, object]"
    },
-   "remember": {
-    "kind": "method",
-    "signature": "(self, state: dict[str, typing.Any]) -> None"
-   },
    "restore": {
     "kind": "classmethod",
     "signature": "(cls, path: str | pathlib.Path, signing_key: str | bytes | None = None, trusted: bool = False) -> 'Estimator'"
@@ -43,6 +40,27 @@
   },
   "signature": "(architecture: str = 'mlp', hidden_sizes: tuple[int, ...] = (64,), dropout: float = 0.1, learning_rate: float = 0.001, weight_decay: float = 1e-05, epochs: int = 100, batch_size: int | str = 128, schedule: str = 'cosine', warmup_epochs: int = 1, max_grad_norm: float | None = 5.0, patience: int = 10, validation_fraction: float = 0.1, device: str = 'auto', random_state: int = 0, optimizer: str = 'adam', momentum: float = 0.9, loss: str = 'default', label_smoothing: float = 0.0, focal_gamma: float = 2.0, huber_delta: float = 1.0, accumulation_steps: int = 1) -> None"
  },
+ "Remote": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "engine": {
+    "kind": "constant",
+    "value": ""
+   },
+   "relay": {
+    "kind": "method",
+    "signature": "(self, method: str, matrix: numpy.ndarray) -> numpy.ndarray"
+   },
+   "remember": {
+    "kind": "method",
+    "signature": "(self, state: dict[str, typing.Any]) -> None"
+   }
+  },
+  "signature": "()"
+ },
  "Settings": {
   "bases": [
    "sklearn.base.BaseEstimator"
@@ -52,14 +70,6 @@
    "contract": {
     "kind": "method",
     "signature": "(self) -> scmle.models.deeplearning.contracts.Boundary"
-   },
-   "dense": {
-    "kind": "staticmethod",
-    "signature": "(features: Any) -> numpy.ndarray"
-   },
-   "engine": {
-    "kind": "constant",
-    "value": ""
    },
    "explanation": {
     "kind": "method",

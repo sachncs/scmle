@@ -13,6 +13,7 @@ from typing import Any
 from typing import ClassVar
 
 import numpy
+from scipy import sparse
 
 from scmle.contracts import capabilities
 from scmle.contracts import errors
@@ -299,6 +300,23 @@ class Boundary:
         if architecture == "ft_transformer":
             return TABULAR_TRANSFORMER_CONTRACT
         return TABULAR_TORCH_CONTRACT
+
+    @staticmethod
+    def dense(features: Any) -> numpy.ndarray:
+        """Returns a float32 matrix, densifying sparse input.
+
+        The one conversion the worker proxies and the worker engines share,
+        so the rows a model is fitted on and scored on are cast alike.
+
+        Args:
+            features: Dense or sparse array-like of model inputs.
+
+        Returns:
+            Dense float32 array.
+        """
+        if sparse.issparse(features):
+            features = features.toarray()
+        return numpy.asarray(features, dtype=numpy.float32)
 
     def accommodates(self, modality: capabilities.Modality | str) -> bool:
         """Returns whether this family accepts the declared modality.

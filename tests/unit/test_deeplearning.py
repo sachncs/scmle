@@ -18,6 +18,7 @@ import scmle.api.predict
 from scmle.contracts import tasks
 from scmle.models import conformance
 from scmle.models import registry
+from scmle.models.deeplearning import contracts
 from scmle.models.deeplearning import torch
 from scmle.runtime import worker
 
@@ -353,7 +354,7 @@ def test_the_ensemble_architecture_averages_several_members():
             model.token_,
             model.state_,
             "emit",
-            model.dense(features),
+            contracts.Boundary.dense(features),
         ),
     )
 

@@ -87,7 +87,7 @@ def test_sparse_rows_are_densified_for_fit_and_prediction():
     engine = SklearnClassifierEngine().fit(sparse.csr_matrix(features), labels)
 
     assert engine.predict(sparse.csr_matrix(features)).shape == (120,)
-    assert engine.rows(sparse.csr_matrix(features)).dtype == numpy.float32
+    assert engine.features_.dtype == numpy.float32
 
 
 def test_data_beyond_tabpfns_row_and_feature_limits_is_refused():

@@ -40,7 +40,22 @@ COMMON_SPACE = (
 )
 
 
-class Network(models.Model):
+class Hosted(models.Model):
+    """A model family whose estimators run in the PyTorch worker."""
+
+    def accelerated(self) -> bool:
+        """Whether PyTorch can see a CUDA device (asked of the worker).
+
+        Returns:
+            True if the adapter's dependencies are installed and the worker
+            reports that CUDA is available, else False.
+        """
+        return self.available() and bool(
+            worker.Client.shared().request("probe", ())
+        )
+
+
+class Network(Hosted):
     """A PyTorch tabular network family.
 
     Configure it with keyword arguments, or subclass it and declare the same
@@ -101,17 +116,6 @@ class Network(models.Model):
         for attribute, value in given.items():
             if value is not None:
                 setattr(self, attribute, value)
-
-    def accelerated(self) -> bool:
-        """Whether PyTorch can see a CUDA device (asked of the worker).
-
-        Returns:
-            True if the adapter's dependencies are installed and the worker
-            reports that CUDA is available, else False.
-        """
-        return self.available() and bool(
-            worker.Client.shared().request("probe", ())
-        )
 
     def build(
         self,
@@ -433,7 +437,7 @@ class Keras(Network):
         return keras.Regressor(**settings)
 
 
-class Tabpfn(models.Model):
+class Tabpfn(Hosted):
     """Pretrained tabular foundation model (`tabpfn` extra, license required).
 
     Needs the `tabpfn` package and an accepted Prior Labs license for the
@@ -478,17 +482,6 @@ class Tabpfn(models.Model):
         return (
             "foundation model is extension-only until accepted weight "
             "license, token custody, and complete release evidence exist"
-        )
-
-    def accelerated(self) -> bool:
-        """Whether PyTorch can see a CUDA device (asked of the worker).
-
-        Returns:
-            True if the adapter's dependencies are installed and the worker
-            reports that CUDA is available, else False.
-        """
-        return self.available() and bool(
-            worker.Client.shared().request("probe", ())
         )
 
     def build(

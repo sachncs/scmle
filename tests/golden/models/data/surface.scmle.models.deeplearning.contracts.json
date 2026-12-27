@@ -30,6 +30,10 @@
     "kind": "constant",
     "value": 2
    },
+   "dense": {
+    "kind": "staticmethod",
+    "signature": "(features: Any) -> numpy.ndarray"
+   },
    "encode": {
     "kind": "method",
     "signature": "(self) -> dict[str, object]"

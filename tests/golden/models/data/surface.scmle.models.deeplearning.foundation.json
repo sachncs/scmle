@@ -42,10 +42,6 @@
     "kind": "method",
     "signature": "(self, features: Any, target: Any, sample_weight: Any = None) -> 'Learner'"
    },
-   "rows": {
-    "kind": "method",
-    "signature": "(self, features: Any) -> numpy.ndarray"
-   },
    "surplus": {
     "kind": "method",
     "signature": "(self) -> dict[str, typing.Any]"

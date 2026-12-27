@@ -12,9 +12,9 @@ import logging
 from typing import Any
 
 import numpy
-from scipy import sparse
 
 from scmle.contracts import errors
+from scmle.models.deeplearning import contracts
 
 logger = logging.getLogger(__name__)
 
@@ -83,9 +83,7 @@ class Learner:
         """
         if sample_weight is not None:
             raise errors.InputError("TabPFN does not support sample weights")
-        if sparse.issparse(features):
-            features = features.toarray()
-        matrix = numpy.asarray(features, dtype=numpy.float32)
+        matrix = contracts.Boundary.dense(features)
         if len(matrix) > MAX_ROWS or matrix.shape[1] > MAX_FEATURES:
             raise errors.InputError(
                 f"TabPFN supports up to {MAX_ROWS} rows and {MAX_FEATURES} "
@@ -135,19 +133,6 @@ class Learner:
         self.target_ = state["train_target_"]
         self.model_ = self.build().fit(self.features_, self.target_)
 
-    def rows(self, features: Any) -> numpy.ndarray:
-        """Float32 matrix of the rows to score.
-
-        Args:
-            features: Matrix to score.
-
-        Returns:
-            Dense float32 array of the rows.
-        """
-        if sparse.issparse(features):
-            features = features.toarray()
-        return numpy.asarray(features, dtype=numpy.float32)
-
 
 class Classifier(Learner):
     """TabPFN classifier."""
@@ -171,7 +156,9 @@ class Classifier(Learner):
         Returns:
             Array of shape `(n_rows, n_classes)`.
         """
-        return numpy.asarray(self.model_.predict_proba(self.rows(features)))
+        return numpy.asarray(
+            self.model_.predict_proba(contracts.Boundary.dense(features))
+        )
 
     def predict(self, features: Any) -> numpy.ndarray:
         """Most probable class.
@@ -182,7 +169,9 @@ class Classifier(Learner):
         Returns:
             Array of shape `(n_rows,)` of class labels.
         """
-        return numpy.asarray(self.model_.predict(self.rows(features)))
+        return numpy.asarray(
+            self.model_.predict(contracts.Boundary.dense(features))
+        )
 
 
 class Regressor(Learner):
@@ -199,4 +188,6 @@ class Regressor(Learner):
         Returns:
             Array of shape `(n_rows,)`.
         """
-        return numpy.asarray(self.model_.predict(self.rows(features)))
+        return numpy.asarray(
+            self.model_.predict(contracts.Boundary.dense(features))
+        )

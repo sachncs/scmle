@@ -8,6 +8,19 @@
  "FT_TRANSFORMER": {
   "kind": "Network"
  },
+ "Hosted": {
+  "bases": [
+   "scmle.contracts.models.Model"
+  ],
+  "kind": "class",
+  "members": {
+   "accelerated": {
+    "kind": "method",
+    "signature": "(self) -> bool"
+   }
+  },
+  "signature": "()"
+ },
  "Jepa": {
   "bases": [
    "scmle.models.deeplearning.networks.Network"
@@ -89,14 +102,10 @@
  },
  "Network": {
   "bases": [
-   "scmle.contracts.models.Model"
+   "scmle.models.deeplearning.networks.Hosted"
   ],
   "kind": "class",
   "members": {
-   "accelerated": {
-    "kind": "method",
-    "signature": "(self) -> bool"
-   },
    "build": {
     "kind": "method",
     "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"
@@ -128,14 +137,10 @@
  },
  "Tabpfn": {
   "bases": [
-   "scmle.contracts.models.Model"
+   "scmle.models.deeplearning.networks.Hosted"
   ],
   "kind": "class",
   "members": {
-   "accelerated": {
-    "kind": "method",
-    "signature": "(self) -> bool"
-   },
    "build": {
     "kind": "method",
     "signature": "(self, task: scmle.contracts.tasks.kinds.Task, seed: int, params: collections.abc.Mapping[str, Any] | None = None) -> scmle.contracts.models.Estimator"

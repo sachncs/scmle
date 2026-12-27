@@ -19,6 +19,7 @@ from scipy import sparse
 
 from scmle.contracts import errors
 from scmle.models.deeplearning import architectures
+from scmle.models.deeplearning import contracts
 from scmle.models.deeplearning.engines import descent
 from scmle.models.deeplearning.engines import heads
 from scmle.models.deeplearning.engines import network
@@ -362,11 +363,11 @@ def test_place_resolves_auto_by_cuda_availability(device, cuda, expected):
 
 
 def test_dense_turns_sparse_and_integer_input_into_float32():
-    found = network.Network.dense(sparse.csr_matrix([[0, 1], [2, 0]]))
+    found = contracts.Boundary.dense(sparse.csr_matrix([[0, 1], [2, 0]]))
 
     assert found.dtype == numpy.float32
     assert found.tolist() == [[0.0, 1.0], [2.0, 0.0]]
-    assert network.Network.dense([[1, 2]]).dtype == numpy.float32
+    assert contracts.Boundary.dense([[1, 2]]).dtype == numpy.float32
 
 
 def test_construct_sizes_the_architecture_from_the_fit(linear):

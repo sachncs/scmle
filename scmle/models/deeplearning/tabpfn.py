@@ -11,13 +11,14 @@ import uuid
 import numpy
 from sklearn import base
 
+from scmle.models.deeplearning import contracts
 from scmle.models.deeplearning import estimators
 from scmle.runtime import worker
 
 logger = logging.getLogger(__name__)
 
 
-class Tabpfn(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
+class Tabpfn(base.BaseEstimator, estimators.Remote):  # type: ignore[misc]  # scikit-learn ships no type information
     """Worker-backed TabPFN with the scikit-learn estimator interface.
 
     Attributes:
@@ -25,8 +26,6 @@ class Tabpfn(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no
         random_state: Seed of TabPFN's internal ensemble.
         n_estimators: Members of TabPFN's internal ensemble.
     """
-
-    engine = ""
 
     def __init__(
         self,
@@ -55,7 +54,7 @@ class Tabpfn(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no
         Returns:
             The fitted estimator.
         """
-        matrix = estimators.Settings.dense(features)
+        matrix = contracts.Boundary.dense(features)
         self.state_ = worker.Client.shared().request(
             "fit",
             (
@@ -69,15 +68,6 @@ class Tabpfn(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no
         self.token_ = uuid.uuid4().hex
         self.remember(self.state_)
         return self
-
-    def remember(
-        self, state: dict[str, Any]
-    ) -> None:  # handled: no-op the classifier overrides
-        """Copies attributes scikit-learn expects from the fitted state.
-
-        Args:
-            state: Fitted state returned by the worker.
-        """
 
     def call(self, method: str, features: Any) -> numpy.ndarray:
         """Runs an engine method in the worker on new rows.
@@ -96,16 +86,7 @@ class Tabpfn(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no
             WorkerError: If the worker still lacks the model state after it was
                 sent.
         """
-        matrix = estimators.Settings.dense(features)
-        client = worker.Client.shared()
-        for state in (None, self.state_):
-            reply = client.request(
-                "call",
-                (self.engine, self.token_, state, method, matrix),
-            )
-            if not (isinstance(reply, str) and reply == worker.MISSING):
-                return numpy.asarray(reply)
-        raise worker.WorkerError("the worker could not load the model state")
+        return self.relay(method, contracts.Boundary.dense(features))
 
 
 class Classifier(base.ClassifierMixin, Tabpfn):  # type: ignore[misc]  # scikit-learn ships no type information

@@ -8,7 +8,6 @@ from typing import Any
 from typing import cast
 
 import numpy
-from scipy import sparse
 from sklearn import base
 
 from scmle.models.deeplearning import architectures
@@ -180,20 +179,6 @@ class Network(base.BaseEstimator, abc.ABC):  # type: ignore[misc]  # scikit-lear
         if self.device == "auto":
             return "cuda" if torch.cuda.is_available() else "cpu"
         return self.device
-
-    @staticmethod
-    def dense(features: Any) -> numpy.ndarray:
-        """Returns a float32 matrix, densifying sparse input.
-
-        Args:
-            features: Dense or sparse array-like of model inputs.
-
-        Returns:
-            Dense float32 array.
-        """
-        if sparse.issparse(features):
-            features = features.toarray()
-        return numpy.asarray(features, dtype=numpy.float32)
 
     def construct(self, torch: Any) -> Any:
         """Creates an untrained network of the configured architecture.

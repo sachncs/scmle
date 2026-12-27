@@ -15,7 +15,6 @@ import uuid
 
 import joblib
 import numpy
-from scipy import sparse
 from sklearn import base
 from sklearn.utils import validation
 
@@ -25,6 +24,56 @@ from scmle.models.deeplearning import contracts
 from scmle.runtime import worker
 
 logger = logging.getLogger(__name__)
+
+
+class Remote:
+    """A proxy whose fitted engine lives in the PyTorch worker.
+
+    Attributes:
+        engine: Dotted path of the worker engine class.
+        state_: Fitted state returned by the worker, set by `fit`.
+        token_: Id of the fitted run the worker caches the state under.
+    """
+
+    engine = ""
+    state_: dict[str, Any]
+    token_: str
+
+    def remember(
+        self, state: dict[str, Any]
+    ) -> None:  # handled: no-op the classifier overrides
+        """Copies the attributes scikit-learn expects from the fitted state.
+
+        Args:
+            state: Fitted state returned by the worker.
+        """
+
+    def relay(self, method: str, matrix: numpy.ndarray) -> numpy.ndarray:
+        """Runs an engine method in the worker on prepared rows.
+
+        If the worker does not hold the fitted state (`state_`, keyed by
+        `token_`) it is sent once and the call is retried.
+
+        Args:
+            method: Name of the engine method to call, for example `predict`.
+            matrix: Rows already converted for the engine.
+
+        Returns:
+            The method's result as a numpy array.
+
+        Raises:
+            WorkerError: If the worker still lacks the model state after it was
+                sent.
+        """
+        client = worker.Client.shared()
+        for state in (None, self.state_):
+            reply = client.request(
+                "call",
+                (self.engine, self.token_, state, method, matrix),
+            )
+            if not (isinstance(reply, str) and reply == worker.MISSING):
+                return numpy.asarray(reply)
+        raise worker.WorkerError("the worker could not load the model state")
 
 
 class Settings(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -56,8 +105,6 @@ class Settings(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships 
         huber_delta: Width of the Huber loss's squared region.
         accumulation_steps: Mini-batches summed per parameter update.
     """
-
-    engine = ""
 
     def __init__(
         self,
@@ -134,20 +181,6 @@ class Settings(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships 
         self.device = device
         self.random_state = random_state
 
-    @staticmethod
-    def dense(features: Any) -> numpy.ndarray:
-        """Returns a float32 matrix, densifying sparse input.
-
-        Args:
-            features: Dense or sparse array-like of model inputs.
-
-        Returns:
-            Dense float32 array.
-        """
-        if sparse.issparse(features):
-            features = features.toarray()
-        return numpy.asarray(features, dtype=numpy.float32)
-
     def contract(self) -> contracts.Boundary:
         """Returns the explicit model-family boundary for this estimator."""
         return contracts.Boundary.resolve(self.architecture)
@@ -170,7 +203,7 @@ class Settings(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships 
         return explanation
 
 
-class Estimator(Settings):
+class Estimator(Settings, Remote):
     """Common behaviour of the worker-backed estimators.
 
     `Settings` documents the hyperparameters; this layer trains in the
@@ -240,15 +273,6 @@ class Estimator(Settings):
         self.remember(state)
         return self
 
-    def remember(
-        self, state: dict[str, Any]
-    ) -> None:  # handled: no-op the classifier overrides
-        """Copies the attributes scikit-learn expects from the fitted state.
-
-        Args:
-            state: Fitted state returned by the worker.
-        """
-
     def call(self, method: str, features: Any) -> numpy.ndarray:
         """Runs an engine method in the worker on new rows.
 
@@ -271,15 +295,7 @@ class Estimator(Settings):
         matrix = self.contract().validate(
             features, width=self.state_["input_width_"]
         )
-        client = worker.Client.shared()
-        for state in (None, self.state_):
-            reply = client.request(
-                "call",
-                (self.engine, self.token_, state, method, matrix),
-            )
-            if not (isinstance(reply, str) and reply == worker.MISSING):
-                return numpy.asarray(reply)
-        raise worker.WorkerError("the worker could not load the model state")
+        return self.relay(method, matrix)
 
     def explain(self, features: Any) -> contracts.Contribution:
         """Returns local gradient-times-input feature attributions.

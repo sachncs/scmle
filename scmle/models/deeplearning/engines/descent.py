@@ -9,6 +9,7 @@ from typing import ClassVar
 import numpy
 
 from scmle.contracts import errors
+from scmle.models.deeplearning import contracts
 from scmle.models.deeplearning.engines.network import Network
 from scmle.models.deeplearning.engines.network import Plan
 import scmle.models.deeplearning.training
@@ -231,7 +232,7 @@ class Descent(Network):
             The dense matrix, the encoded target and the row weights, which
             combine the estimator's own weights with `sample_weight`.
         """
-        matrix = self.dense(features)
+        matrix = contracts.Boundary.dense(features)
         encoded = self.vectorize(target)
         weights = self.weighting(encoded)
         if sample_weight is not None:
