@@ -5,7 +5,7 @@ with the in-process protocol (no vault process), and hashed. The expected
 hashes are constants. If a platform, a numpy, pandas or scikit-learn release
 changes a row id, a fold or a row-content root, this test fails there. One
 machine cannot compare platforms with each other: the constants were pinned
-on macOS arm64 with Python 3.14.7, numpy 2.5.4, pandas 3.0.6 and
+on macOS arm64 with Python 3.14.8, numpy 2.5.4, pandas 3.0.6 and
 scikit-learn 1.9.1. Equality on Windows and under the lowest supported
 dependencies is established only when the `cross-platform` and
 `minimal-dependencies` jobs of `.github/workflows/ci.yml` (which run
@@ -23,10 +23,10 @@ from tests.unit.test_charter_contracts import make_charter
 
 DATA_HASH = "7" * 64
 GROUPED_SHA256 = (
-    "7fc52bbd5aac330519c90b65fe3bd9c7d9ed33c23351d451a825f5bd7b948238"
+    "906092c88872ce936fe998e1c0b1325435de2da2b94fd9baf3d1f8f34e8342e6"
 )
 TEMPORAL_SHA256 = (
-    "f85653d27f4c12653ec69d8d994166afdf54cd8d622584928abd8434958ef0af"
+    "537f0f74a11a72eca74e316d483d9a0106e17d1266cee935fe20f8424126c274"
 )
 
 
