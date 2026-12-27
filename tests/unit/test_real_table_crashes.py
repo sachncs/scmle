@@ -46,8 +46,8 @@ PLAN = data.Blueprint(numeric=("x",), categorical=("code",), cardinal=("code",))
 @pytest.mark.parametrize("task", [tasks.Task.BINARY, tasks.Task.REGRESSION])
 def test_native_categoricals_past_the_level_limit_fit(task):
     frame, target = wide_frame()
-    model = preprocessing.instantiate(
-        PLAN, adapters.HIST_GRADIENT_BOOSTING, task, 0
+    model = preprocessing.Candidate(plan=PLAN).instantiate(
+        adapters.HIST_GRADIENT_BOOSTING, task, 0
     )
     model.fit(frame, target)
     encoder = (

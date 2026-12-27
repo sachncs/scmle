@@ -5,11 +5,14 @@ and refits the whole thing per fold (fold-local fitting) and inference reuses
 the identical fitted graph.
 """
 
+import abc
 from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
+import logging
 from typing import Any
 from typing import cast
+from typing import ClassVar
 
 import numpy
 import pandas
@@ -34,9 +37,11 @@ import scmle.preparation.ranking
 import scmle.preparation.survival
 import scmle.preparation.uplift
 
+logger = logging.getLogger(__name__)
+
 Featuriser = Callable[[data.Blueprint, data.Preprocessing], Any]
 """Builds the unfitted featuriser of a feature plan under its switches:
-`build` for a table, a data kind's `featurise` in a run."""
+`Layout.build` for a table, a data kind's `featurise` in a run."""
 
 SPARSE_THRESHOLD = 0.3
 # HistGradientBoosting bins a native categorical into at most `max_bins`
@@ -47,7 +52,7 @@ SPARSE_THRESHOLD = 0.3
 NATIVE_LEVELS = 255
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Overflow:
     """The high-cardinality columns with more levels than native codes hold.
 
@@ -99,440 +104,620 @@ class Overflow:
             if frame[name].nunique(dropna=False) > self.levels
         ]
 
+    @staticmethod
+    def suffix(transformer: Any, names: Any) -> numpy.ndarray:  # noqa: ARG004 -- scikit-learn's feature_names_out signature
+        """Names the overflow encoding `<column>__target`.
 
-def suffix(transformer: Any, names: Any) -> numpy.ndarray:  # noqa: ARG001 -- scikit-learn's feature_names_out signature
-    """Names the overflow encoding `<column>__target`.
+        Args:
+            transformer: The naming step.
+            names: Names out of the target encoder (`<column>_<class>` for
+                more than two classes).
 
-    Args:
-        transformer: The naming step.
-        names: Names out of the target encoder (`<column>_<class>` for more
-            than two classes).
-
-    Returns:
-        Each name with the `__target` suffix, apart from the native codes
-        of the same column.
-    """
-    return numpy.asarray([f"{name}__target" for name in names], dtype=object)
-
-
-def overflow(special: tuple[str, ...]) -> tuple[str, Any, Overflow]:
-    """The column-transformer block that target-encodes overflowing columns.
-
-    Args:
-        special: The high-cardinality columns.
-
-    Returns:
-        The block's name, its cross-fitted target-encoding pipeline (named
-        by `suffix`) and the `Overflow` selector.
-    """
-    encoder = cast(
-        "pipeline.Pipeline",
-        columns.Categorical().compress("target"),
-    )
-    named = preprocessing.FunctionTransformer(feature_names_out=suffix)
-    steps = [*encoder.steps, ("name", named)]
-    return "overflow", pipeline.Pipeline(steps), Overflow(special)
-
-
-def build(
-    plan: data.Blueprint,
-    options: data.Preprocessing,
-) -> compose.ColumnTransformer:
-    """Builds the column transformer for a feature plan.
-
-    Args:
-        plan: Feature columns grouped by kind.
-        options: Preprocessing switches.
-
-    Returns:
-        An unfitted transformer that drops every non-feature column.
-    """
-    parts: list[tuple[str, Any, Any]] = []
-    special = isolate(plan, options)
-    if special:
-        encoder = mask(encode(options.cardinality))
-        parts.append(("high_cardinality", encoder, list(special)))
-    for kind in columns.KINDS:
-        selected = [c for c in plan.pick(kind.name) if c not in special]
-        if not selected:
-            continue
-        kind_options = options
-        if kind.name == "numeric" and options.missing == "indicator":
-            flagged, selected = partition(plan, selected)
-            if flagged:
-                parts.append(
-                    ("numeric_flagged", kind.transformer(options), flagged)
-                )
-            kind_options = dataclasses.replace(options, missing="median")
-        transformer = kind.transformer(kind_options)
-        if kind.name == "categorical":
-            transformer = mask(transformer)
-        if selected and transformer is not None:
-            parts.append((kind.name, transformer, selected))
-    if options.construct:
-        parts.append(
-            (
-                "constructed",
-                columns.Quantitative().transformer(options),
-                compose.make_column_selector(pattern=f"^{selection.PREFIX}"),
-            )
+        Returns:
+            Each name with the `__target` suffix, apart from the native codes
+            of the same column.
+        """
+        return numpy.asarray(
+            [f"{name}__target" for name in names], dtype=object
         )
-    if special and options.cardinality == "ordinal":
-        name, encoder, chooser = overflow(special)
-        parts.append((name, mask(encoder), chooser))
-    return compose.ColumnTransformer(
-        parts,
-        remainder="drop",
-        verbose_feature_names_out=False,
-        sparse_threshold=SPARSE_THRESHOLD if options.sparse else 0.0,
-    )
 
+    @classmethod
+    def block(cls, special: tuple[str, ...]) -> tuple[str, Any, "Overflow"]:
+        """The column-transformer block that target-encodes overflowing columns.
 
-def mask(encoder: pipeline.Pipeline | None) -> pipeline.Pipeline | None:
-    """Puts `anonymity.Mask` in front of a categorical encoder.
+        Args:
+            special: The high-cardinality columns.
 
-    Args:
-        encoder: An unfitted encoder pipeline, or None for plain one-hot.
-
-    Returns:
-        The pipeline with a leading `mask` step, so no level seen in fewer
-        than `artifacts.FLOOR` fitted rows is stored by name; None stays
-        None.
-    """
-    if encoder is None:
-        return None
-    return pipeline.Pipeline([("mask", anonymity.Mask()), *encoder.steps])
-
-
-def encode(encoding: str) -> pipeline.Pipeline | None:
-    """Encoder for the high-cardinality columns.
-
-    Integer codes for native categoricals are capped at `NATIVE_LEVELS`, so
-    a column with more levels than the estimator accepts pools its rarest
-    levels instead of failing the fit.
-
-    Args:
-        encoding: `ordinal` or `target`; anything else means one-hot.
-
-    Returns:
-        An unfitted encoder pipeline, or None for one-hot.
-    """
-    if encoding != "ordinal":
-        return columns.Categorical().compress(encoding)
-    return columns.Categorical().encode(
-        preprocessing.OrdinalEncoder(
-            handle_unknown="use_encoded_value",
-            unknown_value=-1,
-            max_categories=NATIVE_LEVELS,
+        Returns:
+            The block's name, its cross-fitted target-encoding pipeline
+            (named by `suffix`) and the selector of the overflowing columns.
+        """
+        encoder = cast(
+            "pipeline.Pipeline",
+            columns.Categorical().compress("target"),
         )
-    )
+        named = preprocessing.FunctionTransformer(feature_names_out=cls.suffix)
+        steps = [*encoder.steps, ("name", named)]
+        return "overflow", pipeline.Pipeline(steps), cls(names=special)
 
 
-def partition(
-    plan: data.Blueprint, selected: list[str]
-) -> tuple[list[str], list[str]]:
-    """Numeric columns whose gaps are informative, and the rest.
+class Cardinality(abc.ABC):
+    """How the high-cardinality categorical columns are encoded.
 
-    Without a missingness report every column gets indicators.
+    Each subclass is one value of `data.Preprocessing.cardinality`.
 
-    Args:
-        plan: Feature plan; its `informative_missing` lists the flagged
-            columns, or is None when no missingness report exists.
-        selected: The numeric columns to split.
-
-    Returns:
-        A pair `(flagged, rest)`: the columns whose gaps are informative
-        (all of them if there is no report) and the remaining columns, each
-        in the order of `selected`.
+    Attributes:
+        name: The configured name of the encoding.
+        members: Each registered encoding name to its class.
     """
-    if plan.informative is None:
-        return list(selected), []
-    flagged = [c for c in selected if c in plan.informative]
-    return flagged, [c for c in selected if c not in flagged]
 
+    name: ClassVar[str]
+    members: ClassVar[dict[str, type["Cardinality"]]] = {}
 
-def monotonicity(plan: data.Blueprint, offset: int) -> tuple[int, ...]:
-    """Monotonic signs for the leading columns of the encoded matrix.
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers a subclass under its encoding name.
 
-    The encoded matrix starts with the specially encoded high-cardinality
-    columns (`offset` of them, one column each), then the numeric features
-    in plan order; later columns are unconstrained. The function only builds
-    the sign vector from that assumed layout and does not inspect the fitted
-    matrix, so it does not follow a reordering of the numeric columns or the
-    removal of columns after encoding.
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Cardinality.members[cls.name] = cls
 
-    Args:
-        plan: Feature plan with the numeric columns and their monotonic
-            signs.
-        offset: Number of specially encoded high-cardinality columns.
+    @classmethod
+    def pick(cls, name: str) -> "Cardinality":
+        """The encoding a preprocessing switch names.
 
-    Returns:
-        `offset` zeros followed by the sign of each numeric column (+1, -1
-        or 0 where none is declared).
-    """
-    return (0,) * offset + tuple(
-        plan.monotonic.get(column, 0) for column in plan.numeric
-    )
+        Args:
+            name: `onehot`, `ordinal` or `target`.
 
+        Returns:
+            An instance of the encoding registered under `name`.
 
-def misalignment(
-    plan: data.Blueprint, select: bool, missing: str
-) -> str | None:
-    """Why the monotonic signs cannot follow the encoded numeric columns.
-
-    Args:
-        plan: Feature plan with the numeric columns and their monotonic
-            signs.
-        select: Whether the sparse column selector follows the encoder.
-        missing: The numeric missing-value strategy.
-
-    Returns:
-        A reason when the encoded matrix would not hold the numeric columns
-        in plan order, or None when the sign vector lines up.
-    """
-    if not plan.monotonic:
-        return None
-    if select:
-        return "feature selection drops columns the signs are indexed by"
-    if missing == "indicator":
-        flagged, rest = partition(plan, list(plan.numeric))
-        if flagged and rest:
-            return (
-                "missing indicators move the flagged numeric columns ahead "
-                "of the others"
+        Raises:
+            ConfigError: If no encoding is registered under `name`.
+        """
+        found = cls.members.get(name)
+        if found is None:
+            logger.debug("unknown high-cardinality encoding %r refused", name)
+            raise errors.ConfigError(
+                f"unknown high-cardinality encoding {name!r}; expected one "
+                f"of {sorted(cls.members)}"
             )
-    return None
+        return found()
+
+    def special(self, plan: data.Blueprint) -> tuple[str, ...]:
+        """Columns that get a special encoder instead of one-hot encoding.
+
+        They are placed first in the transformed matrix, so their positions
+        are `0..len-1`, which native-categorical estimators can be told
+        about.
+
+        Args:
+            plan: Feature plan with the categorical and high-cardinality
+                columns.
+
+        Returns:
+            The high-cardinality categorical columns, in plan order.
+        """
+        return tuple(c for c in plan.categorical if c in plan.cardinal)
+
+    @abc.abstractmethod
+    def encoder(self) -> pipeline.Pipeline | None:
+        """Encoder for the high-cardinality columns.
+
+        Returns:
+            An unfitted encoder pipeline, or None for one-hot.
+        """
+
+    def overflow(
+        self,
+        special: tuple[str, ...],  # noqa: ARG002 -- overridden by Ordinal
+    ) -> list[tuple[str, Any, Any]]:  # handled: only integer codes overflow
+        """The blocks that encode the levels past the native code limit.
+
+        Args:
+            special: The high-cardinality columns.
+
+        Returns:
+            The column-transformer blocks, unmasked; none by default.
+        """
+        return []
+
+    def nominals(
+        self,
+        adapter: models.Model,  # noqa: ARG002 -- overridden by Ordinal
+        special: tuple[str, ...],  # noqa: ARG002 -- overridden by Ordinal
+    ) -> dict[str, Any]:  # handled: no native categoricals unless integer-coded
+        """Estimator parameters marking the special columns as categories.
+
+        Args:
+            adapter: Model family that reads the encoded matrix.
+            special: The high-cardinality columns.
+
+        Returns:
+            The parameters; none by default.
+        """
+        return {}
 
 
-def isolate(
-    plan: data.Blueprint,
-    options: data.Preprocessing,
-) -> tuple[str, ...]:
-    """Columns that get a special encoder instead of one-hot encoding.
+class Onehot(Cardinality):
+    """Plain one-hot encoding: no column is special."""
 
-    They are placed first in the transformed matrix, so their positions are
-    `0..len-1`, which native-categorical estimators can be told about.
+    name = "onehot"
 
-    Args:
-        plan: Feature plan with the categorical and high-cardinality columns.
-        options: Preprocessing switches; with `onehot` encoding no column
-            is special.
+    def special(
+        self,
+        plan: data.Blueprint,  # noqa: ARG002 -- one-hot isolates nothing
+    ) -> tuple[str, ...]:  # handled: one-hot isolates no column
+        """No column gets a special encoder under one-hot encoding.
 
-    Returns:
-        The high-cardinality categorical columns, in plan order; empty with
-        `onehot` encoding.
-    """
-    if options.cardinality == "onehot":
+        Args:
+            plan: Unused.
+
+        Returns:
+            An empty tuple.
+        """
         return ()
-    return tuple(c for c in plan.categorical if c in plan.cardinal)
+
+    def encoder(self) -> pipeline.Pipeline | None:  # handled: plain one-hot
+        """One-hot needs no special encoder.
+
+        Returns:
+            None.
+        """
+        return None
 
 
-def frontend(
-    plan: data.Blueprint,
-    options: data.Preprocessing,
-    featurise: Featuriser | None = None,
-) -> Any:
-    """Builds the preprocessing front end, with the feature graph if any.
+class Target(Cardinality):
+    """Smoothed, cross-fitted target encoding."""
 
-    Args:
-        plan: Feature columns by kind (and row-wise graph nodes).
-        options: Preprocessing switches.
-        featurise: Builds the featuriser; `build` by default.
+    name = "target"
 
-    Returns:
-        The column transformer, or a pipeline of graph transformer followed
-        by the column transformer when features are derived.
-    """
-    preprocessor = (featurise or build)(plan, options)
-    if not plan.derived:
-        return preprocessor
-    return pipeline.Pipeline(
-        [
-            ("graph", feature_graph.Transformer(plan.derived)),
-            ("prep", preprocessor),
-        ]
-    )
+    def encoder(self) -> pipeline.Pipeline | None:
+        """The cross-fitted target encoder.
+
+        Returns:
+            An unfitted target-encoding pipeline.
+        """
+        return columns.Categorical().compress(self.name)
 
 
-def default(plan: data.Blueprint, adapter: models.Model) -> data.Preprocessing:
-    """Preprocessing switches implied by an adapter's capabilities.
+class Ordinal(Cardinality):
+    """Integer codes for estimators that treat them as native categories."""
 
-    Scaling for models that benefit from it, no imputation for models that
-    handle missing values, sparse one-hot output for sparse-capable models on
-    high-cardinality data, and integer-coded native categoricals where the
-    adapter supports them.
+    name = "ordinal"
 
-    Args:
-        plan: Feature plan, used for its high-cardinality columns and text
-            settings.
-        adapter: Model family whose capabilities decide the switches.
+    def encoder(self) -> pipeline.Pipeline | None:
+        """Integer codes, capped at `NATIVE_LEVELS`.
 
-    Returns:
-        The preprocessing options for the adapter.
-    """
-    caps = adapter.capabilities
-    native = bool(plan.cardinal and caps.categorical and adapter.nominals([0]))
-    return data.Preprocessing(
-        scale=caps.scaling,
-        impute=not caps.missing,
-        cardinality="ordinal" if native else "onehot",
-        sparse=caps.sparse and bool(plan.cardinal),
-        encoding=plan.encoding,
-        model=plan.embedder,
-    )
+        A column with more levels than the estimator accepts pools its
+        rarest levels instead of failing the fit.
 
-
-def weigh(model: Any, plan: data.Blueprint, seed: int) -> Any:
-    """Wraps a model so that it reads the plan's weight column.
-
-    Args:
-        model: The pipeline or estimator.
-        plan: Feature columns grouped by kind.
-        seed: Random seed forwarded to the wrapper.
-
-    Returns:
-        The weighted model, or `model` itself when the plan has no weight
-        column.
-    """
-    if plan.weight:
-        return weighting.weighted(model, plan.weight, seed)
-    return model
-
-
-def preprocess(
-    plan: data.Blueprint,
-    options: data.Preprocessing,
-    task: tasks.Task,
-    seed: int,
-    featurise: Featuriser | None = None,
-) -> list[tuple[str, Any]]:
-    """Lists the steps that come before the estimator.
-
-    Args:
-        plan: Feature columns grouped by kind.
-        options: Preprocessing switches.
-        task: Resolved task type.
-        seed: Random seed forwarded to the selector.
-        featurise: Builds the featuriser; `build` by default.
-
-    Returns:
-        The graph, construction, preprocessing and selection steps that the
-        plan and the options call for, in that order.
-    """
-    steps: list[tuple[str, Any]] = []
-    if plan.derived:
-        steps.append(("graph", feature_graph.Transformer(plan.derived)))
-    if options.construct:
-        steps.append(("construct", selection.Constructor(tuple(plan.numeric))))
-    steps.append(("prep", (featurise or build)(plan, options)))
-    if options.select:
-        steps.append(
-            (
-                "select",
-                selection.Selector(
-                    classification=task.classification, random_state=seed
-                ),
+        Returns:
+            An unfitted ordinal-encoding pipeline.
+        """
+        return columns.Categorical().encode(
+            preprocessing.OrdinalEncoder(
+                handle_unknown="use_encoded_value",
+                unknown_value=-1,
+                max_categories=NATIVE_LEVELS,
             )
         )
-    return steps
+
+    def overflow(self, special: tuple[str, ...]) -> list[tuple[str, Any, Any]]:
+        """The target-encoding block for columns past `NATIVE_LEVELS`.
+
+        Args:
+            special: The high-cardinality columns.
+
+        Returns:
+            One `Overflow.block` when there are special columns, else none.
+        """
+        return [Overflow.block(special)] if special else []
+
+    def nominals(
+        self, adapter: models.Model, special: tuple[str, ...]
+    ) -> dict[str, Any]:
+        """Marks the leading integer-coded columns as native categories.
+
+        Args:
+            adapter: Model family that reads the encoded matrix.
+            special: The high-cardinality columns.
+
+        Returns:
+            The adapter's native-categorical parameters for positions
+            `0..len(special)-1`, or none without special columns.
+        """
+        if not special:
+            return {}
+        return dict(adapter.nominals(list(range(len(special)))))
 
 
-def wrap(built: Any, plan: data.Blueprint, task: tasks.Task) -> Any:
-    """Wraps a pipeline in the estimators the plan's columns call for.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Layout:
+    """The column transformer of a feature plan and its encoded layout.
 
-    Args:
-        built: The pipeline.
+    Attributes:
         plan: Feature columns grouped by kind.
-        task: Resolved task type.
-
-    Returns:
-        The pipeline wrapped for survival events, forecasting or several
-        targets, then for treatment and query columns, when the plan has
-        them.
     """
-    if plan.event:
-        built = scmle.preparation.survival.Estimator(built, plan.event)
-    if task is tasks.Task.FORECAST:
-        built = forecasters.Forecaster(built, plan.targets, plan.value or "")
-    elif plan.targets:
-        kind = (
-            scmle.preparation.multitarget.Multilabel
-            if task is tasks.Task.MULTILABEL
-            else scmle.preparation.multitarget.Multioutput
+
+    plan: data.Blueprint
+
+    def build(self, options: data.Preprocessing) -> compose.ColumnTransformer:
+        """Builds the column transformer for the plan.
+
+        Args:
+            options: Preprocessing switches.
+
+        Returns:
+            An unfitted transformer that drops every non-feature column.
+
+        Raises:
+            ConfigError: If `options.cardinality` names no encoding.
+        """
+        plan = self.plan
+        cardinality = Cardinality.pick(options.cardinality)
+        parts: list[tuple[str, Any, Any]] = []
+        special = cardinality.special(plan)
+        if special:
+            encoder = self.mask(cardinality.encoder())
+            parts.append(("high_cardinality", encoder, list(special)))
+        for kind in columns.Family.kinds:
+            selected = [c for c in plan.pick(kind.name) if c not in special]
+            if not selected:
+                continue
+            flagged = self.partition(selected)[0]
+            for name, chosen, switches in kind.blocks(
+                selected, options, flagged
+            ):
+                transformer = kind.transformer(switches)
+                if kind.masked:
+                    transformer = self.mask(transformer)
+                if chosen and transformer is not None:
+                    parts.append((name, transformer, chosen))
+        if options.construct:
+            parts.append(
+                (
+                    "constructed",
+                    columns.Quantitative().transformer(options),
+                    compose.make_column_selector(
+                        pattern=f"^{selection.PREFIX}"
+                    ),
+                )
+            )
+        parts.extend(
+            (name, self.mask(encoder), chooser)
+            for name, encoder, chooser in cardinality.overflow(special)
         )
-        built = kind(built, plan.targets)
-    if plan.treatment:
-        built = scmle.preparation.uplift.Estimator(built, plan.treatment)
-    if plan.query:
-        built = scmle.preparation.ranking.Ranker(built, plan.query)
-    return built
+        return compose.ColumnTransformer(
+            parts,
+            remainder="drop",
+            verbose_feature_names_out=False,
+            sparse_threshold=SPARSE_THRESHOLD if options.sparse else 0.0,
+        )
+
+    @staticmethod
+    def mask(encoder: pipeline.Pipeline | None) -> pipeline.Pipeline | None:
+        """Puts `anonymity.Mask` in front of a categorical encoder.
+
+        Args:
+            encoder: An unfitted encoder pipeline, or None for plain one-hot.
+
+        Returns:
+            The pipeline with a leading `mask` step, so no level seen in fewer
+            than `artifacts.FLOOR` fitted rows is stored by name; None stays
+            None.
+        """
+        if encoder is None:
+            return None
+        return pipeline.Pipeline([("mask", anonymity.Mask()), *encoder.steps])
+
+    def partition(self, selected: list[str]) -> tuple[list[str], list[str]]:
+        """Numeric columns whose gaps are informative, and the rest.
+
+        Without a missingness report every column gets indicators.
+
+        Args:
+            selected: The numeric columns to split.
+
+        Returns:
+            A pair `(flagged, rest)`: the columns whose gaps are informative
+            (all of them if the plan's `informative` is None, as without a
+            missingness report) and the remaining columns, each in the order
+            of `selected`.
+        """
+        if self.plan.informative is None:
+            return list(selected), []
+        flagged = [c for c in selected if c in self.plan.informative]
+        return flagged, [c for c in selected if c not in flagged]
+
+    def monotonicity(self, offset: int) -> tuple[int, ...]:
+        """Monotonic signs for the leading columns of the encoded matrix.
+
+        The encoded matrix starts with the specially encoded high-cardinality
+        columns (`offset` of them, one column each), then the numeric
+        features in plan order; later columns are unconstrained. The method
+        only builds the sign vector from that assumed layout and does not
+        inspect the fitted matrix, so it does not follow a reordering of the
+        numeric columns or the removal of columns after encoding.
+
+        Args:
+            offset: Number of specially encoded high-cardinality columns.
+
+        Returns:
+            `offset` zeros followed by the sign of each numeric column (+1, -1
+            or 0 where none is declared).
+        """
+        return (0,) * offset + tuple(
+            self.plan.monotonic.get(column, 0) for column in self.plan.numeric
+        )
+
+    def misalignment(self, select: bool, missing: str) -> str | None:
+        """Why the monotonic signs cannot follow the encoded numeric columns.
+
+        Args:
+            select: Whether the sparse column selector follows the encoder.
+            missing: The numeric missing-value strategy.
+
+        Returns:
+            A reason when the encoded matrix would not hold the numeric
+            columns in plan order, or None when the sign vector lines up.
+        """
+        if not self.plan.monotonic:
+            return None
+        if select:
+            return "feature selection drops columns the signs are indexed by"
+        if missing == "indicator":
+            flagged, rest = self.partition(list(self.plan.numeric))
+            if flagged and rest:
+                return (
+                    "missing indicators move the flagged numeric columns "
+                    "ahead of the others"
+                )
+        return None
 
 
-def instantiate(
-    plan: data.Blueprint,
-    adapter: models.Model,
-    task: tasks.Task,
-    seed: int,
-    params: Mapping[str, Any] | None = None,
-    options: data.Preprocessing | None = None,
-    featurise: Featuriser | None = None,
-) -> Any:
-    """Builds a complete, independently evaluable candidate pipeline.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Candidate:
+    """Builds the candidate pipelines of a feature plan.
 
-    Args:
+    Attributes:
         plan: Feature columns grouped by kind.
-        adapter: Model family to place after preprocessing.
-        task: Resolved task type.
-        seed: Random seed forwarded to the estimator.
-        params: Hyperparameter overrides for the estimator.
-        options: Preprocessing switches; by default `default`.
-        featurise: Builds the featuriser of the plan, the data kind's
-            (`kinds.Kind.featurise`); `build` by default.
-
-    Returns:
-        An unfitted pipeline of preprocessing followed by the estimator.
-
-    Raises:
-        ConfigError: If the plan's monotonic constraints cannot apply to the
-            layout the preprocessing produces.
     """
-    if plan.levels:
-        params = {**(params or {}), "levels": plan.levels}
-    if plan.treatment:
-        params = {**(params or {}), "classify": plan.binary}
-    # The family may assemble its own pipeline; the dummy family on a
-    # forecast task is a last-value forecaster. None leaves it to this module.
-    assembled: Any
-    if task is tasks.Task.FORECAST and adapter.name == "dummy":
-        assembled = forecasters.Naive(None, plan.targets, plan.value or "")
-    else:
-        assembled = adapter.assemble(plan, task, seed, params)
-    if assembled is not None:
-        return weigh(assembled, plan, seed)
-    params = dict(params or {})
-    if options is None:
-        options = default(plan, adapter)
-    special = isolate(plan, options)
-    if options.cardinality == "ordinal" and special:
-        params |= adapter.nominals(list(range(len(special))))
-    steps = preprocess(plan, options, task, seed, featurise)
-    estimator = adapter.build(task, seed, params)
-    problem = misalignment(plan, options.select, options.missing)
-    if problem:
-        raise errors.ConfigError(
-            f"monotonic constraints cannot apply: {problem}"
+
+    plan: data.Blueprint
+
+    def default(self, adapter: models.Model) -> data.Preprocessing:
+        """Preprocessing switches implied by an adapter's capabilities.
+
+        Scaling for models that benefit from it, no imputation for models
+        that handle missing values, sparse one-hot output for sparse-capable
+        models on high-cardinality data, and integer-coded native
+        categoricals where the adapter supports them.
+
+        Args:
+            adapter: Model family whose capabilities decide the switches.
+
+        Returns:
+            The preprocessing options for the adapter.
+        """
+        plan = self.plan
+        caps = adapter.capabilities
+        native = bool(
+            plan.cardinal and caps.categorical and adapter.nominals([0])
         )
-    if plan.monotonic:
-        kind = (
-            wrappers.MonotoneClassifier
-            if base.is_classifier(estimator)
-            else wrappers.MonotoneRegressor
+        return data.Preprocessing(
+            scale=caps.scaling,
+            impute=not caps.missing,
+            cardinality=Ordinal.name if native else Onehot.name,
+            sparse=caps.sparse and bool(plan.cardinal),
+            encoding=plan.encoding,
+            model=plan.embedder,
         )
-        estimator = kind(
+
+    def featuriser(
+        self, options: data.Preprocessing, featurise: Featuriser | None
+    ) -> Any:
+        """Builds the unfitted featuriser of the plan.
+
+        Args:
+            options: Preprocessing switches.
+            featurise: Builds the featuriser; `Layout.build` when None.
+
+        Returns:
+            The unfitted featuriser.
+        """
+        if featurise is None:
+            return Layout(plan=self.plan).build(options)
+        return featurise(self.plan, options)
+
+    def frontend(
+        self, options: data.Preprocessing, featurise: Featuriser | None = None
+    ) -> Any:
+        """Builds the preprocessing front end, with the feature graph if any.
+
+        Args:
+            options: Preprocessing switches.
+            featurise: Builds the featuriser; `Layout.build` by default.
+
+        Returns:
+            The column transformer, or a pipeline of graph transformer
+            followed by the column transformer when features are derived.
+        """
+        preprocessor = self.featuriser(options, featurise)
+        if not self.plan.derived:
+            return preprocessor
+        return pipeline.Pipeline(
+            [
+                ("graph", feature_graph.Transformer(self.plan.derived)),
+                ("prep", preprocessor),
+            ]
+        )
+
+    def weigh(self, model: Any, seed: int) -> Any:
+        """Wraps a model so that it reads the plan's weight column.
+
+        Args:
+            model: The pipeline or estimator.
+            seed: Random seed forwarded to the wrapper.
+
+        Returns:
+            The weighted model, or `model` itself when the plan has no weight
+            column.
+        """
+        if self.plan.weight:
+            return weighting.Reweighter.of(model, self.plan.weight, seed)
+        return model
+
+    def preprocess(
+        self,
+        options: data.Preprocessing,
+        task: tasks.Task,
+        seed: int,
+        featurise: Featuriser | None = None,
+    ) -> list[tuple[str, Any]]:
+        """Lists the steps that come before the estimator.
+
+        Args:
+            options: Preprocessing switches.
+            task: Resolved task type.
+            seed: Random seed forwarded to the selector.
+            featurise: Builds the featuriser; `Layout.build` by default.
+
+        Returns:
+            The graph, construction, preprocessing and selection steps that
+            the plan and the options call for, in that order.
+        """
+        plan = self.plan
+        steps: list[tuple[str, Any]] = []
+        if plan.derived:
+            steps.append(("graph", feature_graph.Transformer(plan.derived)))
+        if options.construct:
+            steps.append(
+                ("construct", selection.Constructor(tuple(plan.numeric)))
+            )
+        steps.append(("prep", self.featuriser(options, featurise)))
+        if options.select:
+            steps.append(
+                (
+                    "select",
+                    selection.Selector(
+                        classification=task.classification, random_state=seed
+                    ),
+                )
+            )
+        return steps
+
+    def wrap(self, built: Any, task: tasks.Task) -> Any:
+        """Wraps a pipeline in the estimators the plan's columns call for.
+
+        Args:
+            built: The pipeline.
+            task: Resolved task type.
+
+        Returns:
+            The pipeline wrapped for survival events, forecasting or several
+            targets, then for treatment and query columns, when the plan has
+            them.
+        """
+        plan = self.plan
+        if plan.event:
+            built = scmle.preparation.survival.Estimator(built, plan.event)
+        built = scmle.preparation.multitarget.Multitarget.wrap(
+            built, plan, task
+        )
+        if plan.treatment:
+            built = scmle.preparation.uplift.Estimator(built, plan.treatment)
+        if plan.query:
+            built = scmle.preparation.ranking.Ranker(built, plan.query)
+        return built
+
+    def constrain(
+        self, estimator: Any, adapter: models.Model, special: tuple[str, ...]
+    ) -> Any:
+        """Wraps an estimator in the plan's monotonic constraints.
+
+        Args:
+            estimator: The unfitted estimator.
+            adapter: Model family whose parameter takes the signs.
+            special: The specially encoded high-cardinality columns, which
+                lead the encoded matrix unconstrained.
+
+        Returns:
+            The constrained estimator, or `estimator` itself when the plan
+            declares no monotonic sign.
+        """
+        if not self.plan.monotonic:
+            return estimator
+        return wrappers.Monotone.wrap(
             cast("base.BaseEstimator", estimator),
             adapter.param or "",
-            monotonicity(plan, len(special)),
+            Layout(plan=self.plan).monotonicity(len(special)),
         )
-    steps.append(("model", estimator))
-    built = wrap(pipeline.Pipeline(steps), plan, task)
-    return weigh(built, plan, seed)
+
+    def instantiate(
+        self,
+        adapter: models.Model,
+        task: tasks.Task,
+        seed: int,
+        params: Mapping[str, Any] | None = None,
+        options: data.Preprocessing | None = None,
+        featurise: Featuriser | None = None,
+    ) -> Any:
+        """Builds a complete, independently evaluable candidate pipeline.
+
+        Args:
+            adapter: Model family to place after preprocessing.
+            task: Resolved task type.
+            seed: Random seed forwarded to the estimator.
+            params: Hyperparameter overrides for the estimator.
+            options: Preprocessing switches; by default `default`.
+            featurise: Builds the featuriser of the plan, the data kind's
+                (`kinds.Kind.featurise`); `Layout.build` by default.
+
+        Returns:
+            An unfitted pipeline of preprocessing followed by the estimator.
+
+        Raises:
+            ConfigError: If the plan's monotonic constraints cannot apply to
+                the layout the preprocessing produces, or the options name
+                no high-cardinality encoding.
+        """
+        plan = self.plan
+        if plan.levels:
+            params = {**(params or {}), "levels": plan.levels}
+        if plan.treatment:
+            params = {**(params or {}), "classify": plan.binary}
+        # The family may assemble its own pipeline; the dummy family on a
+        # forecast task is a last-value forecaster. None leaves it to this
+        # class.
+        assembled: Any
+        if task is tasks.Task.FORECAST and adapter.name == "dummy":
+            assembled = forecasters.Naive(None, plan.targets, plan.value or "")
+        else:
+            assembled = adapter.assemble(plan, task, seed, params)
+        if assembled is not None:
+            logger.debug("candidate %s assembled by its family", adapter.name)
+            return self.weigh(assembled, seed)
+        params = dict(params or {})
+        if options is None:
+            options = self.default(adapter)
+        cardinality = Cardinality.pick(options.cardinality)
+        special = cardinality.special(plan)
+        params |= cardinality.nominals(adapter, special)
+        steps = self.preprocess(options, task, seed, featurise)
+        estimator = adapter.build(task, seed, params)
+        problem = Layout(plan=plan).misalignment(
+            options.select, options.missing
+        )
+        if problem:
+            logger.debug("monotonic constraints refused: %s", problem)
+            raise errors.ConfigError(
+                f"monotonic constraints cannot apply: {problem}"
+            )
+        steps.append(("model", self.constrain(estimator, adapter, special)))
+        built = self.wrap(pipeline.Pipeline(steps), task)
+        logger.debug(
+            "candidate %s for task %s: %d steps", adapter.name, task, len(steps)
+        )
+        return self.weigh(built, seed)

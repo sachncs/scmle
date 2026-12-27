@@ -27,11 +27,11 @@ from scmle.runtime import worker
 
 MIN_JEPA_ROWS = 16
 COMMON_SPACE = (
-    search.Real("dropout", 0.0, 0.4),
-    search.Real("learning_rate", 1e-4, 1e-2, log=True),
-    search.Real("weight_decay", 1e-6, 1e-2, log=True),
-    search.Choice("batch_size", ("auto", 64, 128, 256)),
-    search.Choice("schedule", ("cosine", "constant")),
+    search.Real(name="dropout", low=0.0, high=0.4),
+    search.Real(name="learning_rate", low=1e-4, high=1e-2, log=True),
+    search.Real(name="weight_decay", low=1e-6, high=1e-2, log=True),
+    search.Choice(name="batch_size", choices=("auto", 64, 128, 256)),
+    search.Choice(name="schedule", choices=("cosine", "constant")),
 )
 
 
@@ -52,7 +52,7 @@ class Network(models.Model):
     architecture: str
     contract: contracts.Boundary = contracts.TABULAR_TORCH_CONTRACT
     capabilities = models.Capabilities(
-        tasks.STANDARD_TASKS,
+        tasks=tasks.STANDARD_TASKS,
         probabilities=True,
         early_stopping=True,
         scaling=True,
@@ -67,7 +67,7 @@ class Network(models.Model):
         *,
         name: str | None = None,
         architecture: str | None = None,
-        search_space: search.Space | None = None,
+        space: search.Space | None = None,
         capabilities: models.Capabilities | None = None,
         capability_family: str | None = None,
         contract: contracts.Boundary | None = None,
@@ -78,7 +78,7 @@ class Network(models.Model):
         Args:
             name: Unique registry name.
             architecture: Name in `architectures.ARCHITECTURES`.
-            search_space: Tunable hyperparameters.
+            space: Tunable hyperparameters.
             capabilities: Declared capabilities.
             capability_family: Release-boundary identity, if stricter than
                 the family.
@@ -88,7 +88,7 @@ class Network(models.Model):
         given: dict[str, Any] = {
             "name": name,
             "architecture": architecture,
-            "space": search_space,
+            "space": space,
             "capabilities": capabilities,
             "boundary": capability_family,
             "contract": contract,
@@ -146,10 +146,11 @@ class Network(models.Model):
 MLP = Network(
     name="torch_mlp",
     architecture="mlp",
-    search_space=search.Space(
-        (
+    space=search.Space(
+        parameters=(
             search.Choice(
-                "hidden_sizes", ((64,), (128,), (128, 64), (256, 128))
+                name="hidden_sizes",
+                choices=((64,), (128,), (128, 64), (256, 128)),
             ),
             *COMMON_SPACE,
         )
@@ -161,10 +162,11 @@ MLP = Network(
 RESIDUAL_MLP = Network(
     name="torch_residual",
     architecture="residual",
-    search_space=search.Space(
-        (
+    space=search.Space(
+        parameters=(
             search.Choice(
-                "hidden_sizes", ((64,), (64, 64), (128, 128), (128, 128, 128))
+                name="hidden_sizes",
+                choices=((64,), (64, 64), (128, 128), (128, 128, 128)),
             ),
             *COMMON_SPACE,
         )
@@ -176,9 +178,11 @@ RESIDUAL_MLP = Network(
 TABM = Network(
     name="torch_tabm",
     architecture="tabm",
-    search_space=search.Space(
-        (
-            search.Choice("hidden_sizes", ((64,), (128, 64), (256, 128))),
+    space=search.Space(
+        parameters=(
+            search.Choice(
+                name="hidden_sizes", choices=((64,), (128, 64), (256, 128))
+            ),
             *COMMON_SPACE,
         )
     ),
@@ -200,9 +204,11 @@ FT_TRANSFORMER = Network(
     capabilities=dataclasses.replace(
         Network.capabilities, scale=100_000, cost=5, factor=8.0
     ),
-    search_space=search.Space(
-        (
-            search.Choice("hidden_sizes", ((32,), (64,), (64, 64))),
+    space=search.Space(
+        parameters=(
+            search.Choice(
+                name="hidden_sizes", choices=((32,), (64,), (64, 64))
+            ),
             *COMMON_SPACE,
         )
     ),
@@ -213,9 +219,11 @@ FT_TRANSFORMER = Network(
 ROBUST_MLP = Network(
     name="torch_realmlp",
     architecture="robust_mlp",
-    search_space=search.Space(
-        (
-            search.Choice("hidden_sizes", ((128,), (256, 128), (256, 256))),
+    space=search.Space(
+        parameters=(
+            search.Choice(
+                name="hidden_sizes", choices=((128,), (256, 128), (256, 256))
+            ),
             *COMMON_SPACE,
         )
     ),
@@ -245,16 +253,16 @@ class Jepa(Network):
         factor=8.0,
     )
     space = search.Space(
-        (
-            search.Choice("hidden_size", (32, 64, 128)),
-            search.Choice("embedding_size", (16, 32, 64)),
-            search.Real("mask_probability", 0.15, 0.5),
-            search.Real("ema_decay", 0.95, 0.999),
-            search.Real("variance_weight", 0.05, 0.3),
-            search.Real("learning_rate", 1e-4, 1e-2, log=True),
-            search.Real("weight_decay", 1e-6, 1e-2, log=True),
-            search.Choice("epochs", (20, 40, 80)),
-            search.Choice("batch_size", ("auto", 64, 128)),
+        parameters=(
+            search.Choice(name="hidden_size", choices=(32, 64, 128)),
+            search.Choice(name="embedding_size", choices=(16, 32, 64)),
+            search.Real(name="mask_probability", low=0.15, high=0.5),
+            search.Real(name="ema_decay", low=0.95, high=0.999),
+            search.Real(name="variance_weight", low=0.05, high=0.3),
+            search.Real(name="learning_rate", low=1e-4, high=1e-2, log=True),
+            search.Real(name="weight_decay", low=1e-6, high=1e-2, log=True),
+            search.Choice(name="epochs", choices=(20, 40, 80)),
+            search.Choice(name="batch_size", choices=("auto", 64, 128)),
         )
     )
 
@@ -373,8 +381,8 @@ class Jepa(Network):
             An unfitted pipeline: the feature front end followed by the JEPA
             representation and prediction head.
         """
-        options = preprocessing.default(plan, self)
-        front_end = preprocessing.frontend(plan, options)
+        options = preprocessing.Candidate(plan=plan).default(self)
+        front_end = preprocessing.Candidate(plan=plan).frontend(options)
         representation_pipeline = self.build(task, seed, params)
         return pipeline.Pipeline(
             [("prep", front_end), *representation_pipeline.steps]
@@ -387,14 +395,15 @@ class Keras(Network):
     name = "keras_mlp"
     requires = ("torch", "keras")
     space = search.Space(
-        (
+        parameters=(
             search.Choice(
-                "hidden_sizes", ((64,), (128,), (128, 64), (256, 128))
+                name="hidden_sizes",
+                choices=((64,), (128,), (128, 64), (256, 128)),
             ),
-            search.Real("dropout", 0.0, 0.4),
-            search.Real("learning_rate", 1e-4, 1e-2, log=True),
-            search.Real("l2", 1e-6, 1e-2, log=True),
-            search.Choice("batch_size", (64, 128, 256)),
+            search.Real(name="dropout", low=0.0, high=0.4),
+            search.Real(name="learning_rate", low=1e-4, high=1e-2, log=True),
+            search.Real(name="l2", low=1e-6, high=1e-2, log=True),
+            search.Choice(name="batch_size", choices=(64, 128, 256)),
         )
     )
 
@@ -439,7 +448,7 @@ class Tabpfn(models.Model):
     family = "foundation"
     requires = ("tabpfn",)
     capabilities = models.Capabilities(
-        tasks.STANDARD_TASKS,
+        tasks=tasks.STANDARD_TASKS,
         probabilities=True,
         gpu=True,
         scale=foundation.MAX_ROWS,

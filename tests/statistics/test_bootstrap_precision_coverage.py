@@ -49,7 +49,9 @@ class TestPrecisionCoverage:
             features, target, ignored = resampling.simulate(
                 "binary_groups", rng, coverage.TRAIN_ROWS
             )
-            model = preprocessing.instantiate(coverage.PLAN, adapter, task, 0)
+            model = preprocessing.Candidate(plan=coverage.PLAN).instantiate(
+                adapter, task, 0
+            )
             model.fit(features, target)
             features, target, ignored = resampling.simulate(
                 "binary_groups", rng, self.fresh

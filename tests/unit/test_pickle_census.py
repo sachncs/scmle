@@ -45,9 +45,11 @@ def build(task, folder):
     else:
         target = (features.num > 0).astype(int)
     registry = scmle.models.registry.Catalog.stock()
-    fitted = preprocessing.instantiate(
-        PLAN, registry.get("random_forest"), task, 0
-    ).fit(features, target)
+    fitted = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(registry.get("random_forest"), task, 0)
+        .fit(features, target)
+    )
     bundle = scmle.artifacts.bundle.Bundle.create(
         fitted, PLAN, features, "y", task.value, "roc_auc", "rf"
     )

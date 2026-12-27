@@ -33,9 +33,11 @@ def make_inputs(rows=1200):
     noisy = rng.integers(0, 2, rows)
     target = pandas.Series(numpy.where(frame.region == "south", noisy, clean))
     half = rows // 2
-    model = preprocessing.instantiate(
-        PLAN, REGISTRY.get("logistic_regression"), tasks.Task.BINARY, 0
-    ).fit(frame.iloc[:half], target.iloc[:half])
+    model = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(REGISTRY.get("logistic_regression"), tasks.Task.BINARY, 0)
+        .fit(frame.iloc[:half], target.iloc[:half])
+    )
     metric = metrics.CATALOG.resolve(None, tasks.Task.BINARY)
     return diagnostics.Input(
         model,

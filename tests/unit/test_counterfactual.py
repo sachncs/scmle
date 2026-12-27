@@ -38,12 +38,15 @@ def people(rows=800, seed=0):
 def classifier():
     frame = people()
     features = frame.drop(columns="approved")
-    fitted = preprocessing.instantiate(
-        PLAN,
-        REGISTRY.get("logistic_regression"),
-        tasks.Task.BINARY,
-        0,
-    ).fit(features, frame.approved)
+    fitted = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(
+            REGISTRY.get("logistic_regression"),
+            tasks.Task.BINARY,
+            0,
+        )
+        .fit(features, frame.approved)
+    )
     bundle = scmle.artifacts.bundle.Bundle.create(
         fitted,
         PLAN,
@@ -136,14 +139,17 @@ def test_regression_aims_for_a_range():
     frame = people()
     features = frame.drop(columns="approved")
     target = features.income * 2 + (features.city == "north") * 10
-    fitted = preprocessing.instantiate(
-        PLAN,
-        REGISTRY.get("ridge")
-        if "ridge" in REGISTRY.adapters
-        else REGISTRY.get("elastic_net"),
-        tasks.Task.REGRESSION,
-        0,
-    ).fit(features, target)
+    fitted = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(
+            REGISTRY.get("ridge")
+            if "ridge" in REGISTRY.adapters
+            else REGISTRY.get("elastic_net"),
+            tasks.Task.REGRESSION,
+            0,
+        )
+        .fit(features, target)
+    )
     bundle = scmle.artifacts.bundle.Bundle.create(
         fitted, PLAN, features, "y", "regression", "rmse", "linear"
     )

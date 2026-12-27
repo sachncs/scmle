@@ -46,7 +46,9 @@ def forest(tmp_path_factory):
     target = frame.pop("y")
     plan = data.Blueprint(numeric=("a", "b"), categorical=("c",))
     spec = registry.Catalog.stock().get("random_forest")
-    fitted = preprocessing.instantiate(plan, spec, tasks.Task.BINARY, 0)
+    fitted = preprocessing.Candidate(plan=plan).instantiate(
+        spec, tasks.Task.BINARY, 0
+    )
     fitted.fit(frame, target)
     model = scmle.artifacts.bundle.Bundle.create(
         fitted, plan, frame, "y", "binary_classification", "roc_auc", "forest"
@@ -87,7 +89,9 @@ def test_concurrent_one_record_requests_do_not_collapse(forest):
         def client():
             seconds.extend(post(url, body) for ignored in range(REQUESTS))
 
-        threads = [threading.Thread(target=client) for ignored in range(CLIENTS)]
+        threads = [
+            threading.Thread(target=client) for ignored in range(CLIENTS)
+        ]
         for thread in threads:
             thread.start()
         for thread in threads:

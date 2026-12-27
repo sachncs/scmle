@@ -34,7 +34,7 @@ def test_augment_adds_future_targets_within_each_entity():
             "v": [10.0, 3.0, 1.0, 20.0, 2.0, 30.0],
         }
     )
-    table = forecasting.augment(frame, series(group="g"))
+    table = forecasting.Series(spec=series(group="g")).augment(frame)
     assert table["g"].tolist() == ["a", "b"]
     assert table["v"].tolist() == [1.0, 10.0]
     assert table["v__h1"].tolist() == [2.0, 20.0]
@@ -45,14 +45,14 @@ def test_augment_adds_future_targets_within_each_entity():
 
 def test_augment_treats_an_ungrouped_frame_as_one_series():
     frame = pandas.DataFrame({"t": [3, 1, 2, 4], "v": [3.0, 1.0, 2.0, 4.0]})
-    table = forecasting.augment(frame, series(horizon=1))
+    table = forecasting.Series(spec=series(horizon=1)).augment(frame)
     assert table["v"].tolist() == [1.0, 2.0, 3.0]
     assert table["v__h1"].tolist() == [2.0, 3.0, 4.0]
 
 
 def test_augment_keeps_ties_in_their_original_order():
     frame = pandas.DataFrame({"t": [1, 1, 2], "v": [5.0, 6.0, 7.0]})
-    table = forecasting.augment(frame, series(horizon=1))
+    table = forecasting.Series(spec=series(horizon=1)).augment(frame)
     assert table["v"].tolist() == [5.0, 6.0]
     assert table["v__h1"].tolist() == [6.0, 7.0]
 
@@ -60,7 +60,9 @@ def test_augment_keeps_ties_in_their_original_order():
 def test_augment_needs_a_value_column_and_horizon():
     frame = pandas.DataFrame({"t": [1], "v": [1.0]})
     with pytest.raises(errors.InputError, match="value_column and horizon"):
-        forecasting.augment(frame, tasks.Dataset(uri="m", target="v"))
+        forecasting.Series(spec=tasks.Dataset(uri="m", target="v")).augment(
+            frame
+        )
 
 
 def test_the_naive_forecast_repeats_the_current_value():

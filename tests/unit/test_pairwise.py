@@ -46,8 +46,10 @@ def integral(task, rows=600):
         adapter = test_diagnostics.REGISTRY.get("logistic_regression")
     split = rows // 2
     plan = test_diagnostics.PLAN
-    model = preprocessing.instantiate(plan, adapter, task, 0).fit(
-        frame.iloc[:split], target.iloc[:split]
+    model = (
+        preprocessing.Candidate(plan=plan)
+        .instantiate(adapter, task, 0)
+        .fit(frame.iloc[:split], target.iloc[:split])
     )
     metric = metrics.CATALOG.resolve(None, task)
     return diagnostics.Input(
@@ -127,9 +129,7 @@ def test_occlusion_accepts_int64_features():
     inputs = integral(tasks.Task.REGRESSION)
     rows = inputs.features.head(5)
     background = inputs.features.iloc[5:25]
-    explainer = local.Occlusion(
-        inputs.estimator.predict, ["signal", "noise"]
-    )
+    explainer = local.Occlusion(inputs.estimator.predict, ["signal", "noise"])
 
     table = explainer.explain(rows, background)
 

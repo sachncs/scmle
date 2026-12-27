@@ -31,9 +31,11 @@ def trained():
     )
     target = pandas.Series((features.num > 0).astype(int))
     registry = scmle.models.registry.Catalog.stock()
-    pipe = preprocessing.instantiate(
-        PLAN, registry.get("random_forest"), tasks.Task.BINARY, 0
-    ).fit(features, target)
+    pipe = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(registry.get("random_forest"), tasks.Task.BINARY, 0)
+        .fit(features, target)
+    )
     bundle = scmle.artifacts.bundle.Bundle.create(
         pipe, PLAN, features, "y", "binary_classification", "roc_auc", "rf"
     )
@@ -211,9 +213,11 @@ def test_regression_bundle_has_no_probabilities(tmp_path):
     features = pandas.DataFrame({"num": rng.normal(size=80)})
     registry = scmle.models.registry.Catalog.stock()
     plan = data.Blueprint(numeric=("num",), categorical=())
-    pipe = preprocessing.instantiate(
-        plan, registry.get("ridge"), tasks.Task.REGRESSION, 0
-    ).fit(features, features.num * 2)
+    pipe = (
+        preprocessing.Candidate(plan=plan)
+        .instantiate(registry.get("ridge"), tasks.Task.REGRESSION, 0)
+        .fit(features, features.num * 2)
+    )
     bundle = scmle.artifacts.bundle.Bundle.create(
         pipe, plan, features, "y", "regression", "rmse", "ridge"
     )
@@ -588,12 +592,15 @@ def test_the_manifest_traces_the_bundle_to_its_inputs(tmp_path):
         {"num": rng.normal(size=200), "cat": rng.choice(["a", "b"], 200)}
     )
     target = pandas.Series((features.num > 0).astype(int))
-    pipe = preprocessing.instantiate(
-        PLAN,
-        scmle.models.registry.Catalog.stock().get("random_forest"),
-        tasks.Task.BINARY,
-        0,
-    ).fit(features, target)
+    pipe = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(
+            scmle.models.registry.Catalog.stock().get("random_forest"),
+            tasks.Task.BINARY,
+            0,
+        )
+        .fit(features, target)
+    )
     bundle = scmle.artifacts.bundle.Bundle.create(
         pipe,
         PLAN,

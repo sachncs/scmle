@@ -142,7 +142,7 @@ class Default(Strategy):
         Returns:
             The unfitted candidate estimator, preprocessing included.
         """
-        pipeline: models.Estimator = preprocessing.instantiate(
-            plan, adapter, task, seed, params, featurise=featurise
-        )
+        pipeline: models.Estimator = preprocessing.Candidate(
+            plan=plan
+        ).instantiate(adapter, task, seed, params, featurise=featurise)
         return pipeline

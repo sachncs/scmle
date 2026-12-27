@@ -42,8 +42,10 @@ def saved(tmp_path):
     )
     target = (features.num > 0).astype(int)
     adapter = scmle.models.registry.Catalog.stock().get("logistic_regression")
-    pipe = preprocessing.instantiate(plan, adapter, tasks.Task.BINARY, 0).fit(
-        features, target
+    pipe = (
+        preprocessing.Candidate(plan=plan)
+        .instantiate(adapter, tasks.Task.BINARY, 0)
+        .fit(features, target)
     )
     made = scmle.artifacts.bundle.Bundle.create(
         pipe, plan, features, "y", "binary_classification", "roc_auc", "lr"

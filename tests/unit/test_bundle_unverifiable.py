@@ -30,12 +30,15 @@ def rehashed(tmp_path, monkeypatch):
     rng = numpy.random.default_rng(0)
     features = pandas.DataFrame({"num": rng.normal(size=60)})
     target = pandas.Series((features.num > 0).astype(int))
-    pipe = preprocessing.instantiate(
-        PLAN,
-        scmle.models.registry.Catalog.stock().get("logistic_regression"),
-        tasks.Task.BINARY,
-        0,
-    ).fit(features, target)
+    pipe = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(
+            scmle.models.registry.Catalog.stock().get("logistic_regression"),
+            tasks.Task.BINARY,
+            0,
+        )
+        .fit(features, target)
+    )
     bundle = scmle.artifacts.bundle.Bundle.create(
         pipe, PLAN, features, "y", "binary_classification", "roc_auc", "lr"
     )

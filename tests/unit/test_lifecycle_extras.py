@@ -32,9 +32,11 @@ def traffic(rows=600, seed=0, flip=False):
 
 def bundle_of(name, frame):
     features = frame.drop(columns="y")
-    fitted = preprocessing.instantiate(
-        PLAN, MODELS.get(name), tasks.Task.BINARY, 0
-    ).fit(features, frame.y)
+    fitted = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(MODELS.get(name), tasks.Task.BINARY, 0)
+        .fit(features, frame.y)
+    )
     return bundle.Bundle.create(
         fitted, PLAN, features, "y", "binary_classification", "roc_auc", name
     )

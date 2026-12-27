@@ -396,13 +396,9 @@ class Fitter:
         """
         fitted = order.model.fit(order.features, order.target)
         if order.selftrain and order.unlabeled is not None:
-            fitted = pseudo_labeling.selftrain(
-                fitted,
-                order.features,
-                order.target,
-                order.unlabeled,
-                order.confidence,
-            )[0]
+            fitted = pseudo_labeling.Labeller(
+                unlabeled=order.unlabeled, confidence=order.confidence
+            ).selftrain(fitted, order.features, order.target)[0]
         return fitted
 
 

@@ -33,9 +33,11 @@ def signed(tmp_path):
     )
     target = pandas.Series((features.num > 0).astype(int))
     catalog = scmle.models.registry.Catalog.stock()
-    pipe = preprocessing.instantiate(
-        PLAN, catalog.get("logistic_regression"), tasks.Task.BINARY, 0
-    ).fit(features, target)
+    pipe = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(catalog.get("logistic_regression"), tasks.Task.BINARY, 0)
+        .fit(features, target)
+    )
     bundle = scmle.artifacts.bundle.Bundle.create(
         pipe, PLAN, features, "y", "binary_classification", "roc_auc", "lr"
     )

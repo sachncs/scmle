@@ -58,8 +58,10 @@ def signed(tmp_path):
     target = pandas.Series((features.num > 0).astype(int))
     plan = data.Blueprint(numeric=("num",), categorical=("cat",))
     adapter = scmle.models.registry.Catalog.stock().get("logistic_regression")
-    pipe = preprocessing.instantiate(plan, adapter, tasks.Task.BINARY, 0).fit(
-        features, target
+    pipe = (
+        preprocessing.Candidate(plan=plan)
+        .instantiate(adapter, tasks.Task.BINARY, 0)
+        .fit(features, target)
     )
     bundle = model.Bundle.create(
         pipe, plan, features, "y", "binary_classification", "roc_auc", "lr"

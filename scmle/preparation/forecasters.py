@@ -1,12 +1,17 @@
 """Forecasting estimators over the multi-target machinery."""
 
+import logging
 from typing import Any
 from typing import Self
 
 import numpy
 import pandas
 
+from scmle.contracts import data
+from scmle.contracts import tasks
 from scmle.preparation import multitarget
+
+logger = logging.getLogger(__name__)
 
 
 class Forecaster(multitarget.Multioutput):
@@ -16,6 +21,8 @@ class Forecaster(multitarget.Multioutput):
         value_column: The series' value column (the current value at each
             row, which the baselines repeat).
     """
+
+    task = tasks.Task.FORECAST
 
     def __init__(
         self,
@@ -32,6 +39,20 @@ class Forecaster(multitarget.Multioutput):
         """
         super().__init__(estimator, target_columns)
         self.value_column = value_column
+
+    @classmethod
+    def adopt(cls, built: Any, plan: data.Blueprint) -> Any:
+        """Wraps a pipeline as a forecaster, whatever its target columns.
+
+        Args:
+            built: The pipeline.
+            plan: Feature plan with the future-value targets and the
+                series' value column.
+
+        Returns:
+            This wrapper around `built`.
+        """
+        return cls(built, plan.targets, plan.value or "")
 
 
 class Naive(multitarget.Multioutput):

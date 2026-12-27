@@ -128,9 +128,11 @@ def traffic(rows=400, seed=0, flip=False):
 
 def bundle_of(frame):
     features = frame.drop(columns="y")
-    fitted = preprocessing.instantiate(
-        PLAN, MODELS.get("logistic_regression"), tasks.Task.BINARY, 0
-    ).fit(features, frame.y)
+    fitted = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(MODELS.get("logistic_regression"), tasks.Task.BINARY, 0)
+        .fit(features, frame.y)
+    )
     return bundle.Bundle.create(
         fitted,
         PLAN,

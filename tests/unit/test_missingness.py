@@ -87,9 +87,11 @@ def test_indicators_are_added_only_for_flagged_columns():
     adapter = registry.Catalog.stock().get("logistic_regression")
     options = data.Preprocessing(scale=True, impute=True, missing="indicator")
 
-    fitted = preprocessing.instantiate(
-        plan, adapter, tasks.Task.BINARY, 0, options=options
-    ).fit(frame, target)
+    fitted = (
+        preprocessing.Candidate(plan=plan)
+        .instantiate(adapter, tasks.Task.BINARY, 0, options=options)
+        .fit(frame, target)
+    )
 
     names = list(fitted.steps[0][1].get_feature_names_out())
     flags = [name for name in names if "missingindicator" in name]
@@ -107,12 +109,11 @@ def test_monotonic_signs_that_missing_indicators_would_misalign_are_refused():
     options = data.Preprocessing(scale=False, impute=True, missing="indicator")
 
     with pytest.raises(errors.ConfigError, match="monotonic"):
-        preprocessing.instantiate(
-            plan, adapter, tasks.Task.BINARY, 0, options=options
+        preprocessing.Candidate(plan=plan).instantiate(
+            adapter, tasks.Task.BINARY, 0, options=options
         )
     with pytest.raises(errors.ConfigError, match="monotonic"):
-        preprocessing.instantiate(
-            plan,
+        preprocessing.Candidate(plan=plan).instantiate(
             adapter,
             tasks.Task.BINARY,
             0,

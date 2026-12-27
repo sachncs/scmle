@@ -41,8 +41,10 @@ def make_inputs(task, seed=0, rows=600):
         target = pandas.Series(labels)
         adapter = REGISTRY.get("logistic_regression")
     split = rows // 2
-    model = preprocessing.instantiate(PLAN, adapter, task, 0).fit(
-        frame.iloc[:split], target.iloc[:split]
+    model = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(adapter, task, 0)
+        .fit(frame.iloc[:split], target.iloc[:split])
     )
     metric = metrics.CATALOG.resolve(None, task)
     return diagnostics.Input(
@@ -77,9 +79,11 @@ def make_dated_inputs(rows=800):
     )
     task = tasks.Task.BINARY
     split = rows // 2
-    model = preprocessing.instantiate(
-        plan, REGISTRY.get("logistic_regression"), task, 0
-    ).fit(frame.iloc[:split], target.iloc[:split])
+    model = (
+        preprocessing.Candidate(plan=plan)
+        .instantiate(REGISTRY.get("logistic_regression"), task, 0)
+        .fit(frame.iloc[:split], target.iloc[:split])
+    )
     return diagnostics.Input(
         model,
         frame.iloc[split:],
@@ -244,8 +248,10 @@ def make_clustered_inputs(clusters=40, per_cluster=15, seed=0, grouped=True):
     )
     split = rows // 2
     adapter = REGISTRY.get("logistic_regression")
-    model = preprocessing.instantiate(PLAN, adapter, tasks.Task.BINARY, 0).fit(
-        frame.iloc[:split], target.iloc[:split]
+    model = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(adapter, tasks.Task.BINARY, 0)
+        .fit(frame.iloc[:split], target.iloc[:split])
     )
     metric = metrics.CATALOG.resolve("accuracy", tasks.Task.BINARY)
     held = frame.iloc[split:]

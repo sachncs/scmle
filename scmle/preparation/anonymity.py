@@ -9,6 +9,7 @@ same level gets the same token and the encoder maps it exactly as it did in
 training.
 """
 
+import logging
 from typing import Any
 from typing import Self
 
@@ -18,6 +19,8 @@ from sklearn import base
 
 from scmle.contracts import artifacts
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 
 class Mask(base.TransformerMixin, base.BaseEstimator):
@@ -97,17 +100,31 @@ class Mask(base.TransformerMixin, base.BaseEstimator):
         if not hidden:
             return values
         named = set(self.named[column])
-
-        def replace(value: str) -> str:
-            if value in named:
-                return value
-            masked = artifacts.Cloak(key=self.salt).token(value)
-            return masked if masked in hidden else value
-
         present = values.notna()
         text = values.astype(object).where(present, numpy.nan)
-        text[present] = values[present].astype(str).map(replace)
+        text[present] = (
+            values[present]
+            .astype(str)
+            .map(lambda value: self.swap(value, named, hidden))
+        )
         return text
+
+    def swap(self, value: str, named: set[str], hidden: set[str]) -> str:
+        """Replaces one level by its token when the level is rare.
+
+        Args:
+            value: The level as text.
+            named: The column's levels kept by name.
+            hidden: The tokens of the column's rare levels.
+
+        Returns:
+            The level's token when that token is among `hidden`; otherwise
+            the level unchanged.
+        """
+        if value in named:
+            return value
+        masked = artifacts.Cloak(key=self.salt).token(value)
+        return masked if masked in hidden else value
 
     def transform(self, values: Any) -> pandas.DataFrame:
         """Replaces rare levels by their tokens.
@@ -123,6 +140,11 @@ class Mask(base.TransformerMixin, base.BaseEstimator):
         """
         frame = self.frame(values)
         if frame.shape[1] != self.n_features_in_:
+            logger.debug(
+                "Mask refused %d columns, fitted on %d",
+                frame.shape[1],
+                self.n_features_in_,
+            )
             raise errors.InputError(
                 f"Mask was fitted on {self.n_features_in_} columns, "
                 f"got {frame.shape[1]}"

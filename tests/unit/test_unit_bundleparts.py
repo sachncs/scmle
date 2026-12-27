@@ -49,8 +49,10 @@ def binary():
     features = table()
     target = pandas.Series((features.num > 0).astype(int))
     adapter = scmle.models.registry.Catalog.stock().get("logistic_regression")
-    pipe = preprocessing.instantiate(PLAN, adapter, tasks.Task.BINARY, 0).fit(
-        features, target
+    pipe = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(adapter, tasks.Task.BINARY, 0)
+        .fit(features, target)
     )
     bundle = model.Bundle.create(
         pipe, PLAN, features, "y", "binary_classification", "roc_auc", "lr"
@@ -63,9 +65,11 @@ def regressor():
     features = table()
     target = pandas.Series(2.0 * features.num + 1.0)
     adapter = scmle.models.registry.Catalog.stock().get("ridge")
-    pipe = preprocessing.instantiate(
-        PLAN, adapter, tasks.Task.REGRESSION, 0
-    ).fit(features, target)
+    pipe = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(adapter, tasks.Task.REGRESSION, 0)
+        .fit(features, target)
+    )
     bundle = model.Bundle.create(
         pipe, PLAN, features, "y", "regression", "rmse", "ridge"
     )

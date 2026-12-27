@@ -6,7 +6,7 @@ percentile interval (`scmle.evaluation.bootstrap.Uncertainty`, the
 known truth on simulated tasks. One trial:
 
 1. draws training rows from a known world and fits the product's pipeline
-   (`preprocessing.instantiate` with a stock model family);
+   (`preprocessing.Candidate.instantiate` with a stock model family);
 2. draws `TEST_ROWS` test rows and asks `Uncertainty.compute` for the
    interval, exactly as the evaluation stage does;
 3. scores the same fitted model on `FRESH_ROWS` fresh rows from the same
@@ -64,10 +64,10 @@ from scmle.preparation import preprocessing
 PATH = Path(__file__).with_suffix(".json")
 PACKAGE = Path(__file__).resolve().parents[2] / "scmle"
 # The product packages a trial runs: the training pipeline that
-# `preprocessing.instantiate` builds (`preparation`), the model families
-# (`models`), the interval, metrics and diagnostics (`evaluation`) and the
-# plan and task types they read (`contracts`). A change to any file in them
-# can move an interval or the truth, so the stored result goes stale.
+# `preprocessing.Candidate.instantiate` builds (`preparation`), the model
+# families (`models`), the interval, metrics and diagnostics (`evaluation`)
+# and the plan and task types they read (`contracts`). A change to any file
+# in them can move an interval or the truth, so the stored result goes stale.
 PRODUCT = ("contracts", "evaluation", "models", "preparation")
 VARIABLE = "interval_coverage_min"
 # The acceptance.toml variables the sample is planned with: the joint chance
@@ -174,7 +174,7 @@ def run(family: str, trial: int) -> dict[str, Any]:
         "ridge" if task is tasks.Task.REGRESSION else "logistic_regression"
     )
     features, target, ignored = simulate(family, rng, TRAIN_ROWS)
-    model = preprocessing.instantiate(PLAN, adapter, task, trial)
+    model = preprocessing.Candidate(plan=PLAN).instantiate(adapter, task, trial)
     model.fit(features, target)
     rows = GROUPS * GROUP_ROWS if family == "binary_groups" else TEST_ROWS
     features, target, entities = simulate(family, rng, rows)

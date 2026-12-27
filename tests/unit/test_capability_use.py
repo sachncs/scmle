@@ -41,11 +41,11 @@ def step_names(pipeline_):
 
 def test_models_that_handle_missing_values_skip_imputation(registry):
     plain = PLAN.__class__(numeric=("x",), categorical=("cat",))
-    native = preprocessing.instantiate(
-        plain, registry.get("hist_gradient_boosting"), tasks.Task.BINARY, 0
+    native = preprocessing.Candidate(plan=plain).instantiate(
+        registry.get("hist_gradient_boosting"), tasks.Task.BINARY, 0
     )
-    linear = preprocessing.instantiate(
-        plain, registry.get("logistic_regression"), tasks.Task.BINARY, 0
+    linear = preprocessing.Candidate(plan=plain).instantiate(
+        registry.get("logistic_regression"), tasks.Task.BINARY, 0
     )
     assert "impute" not in step_names(native)["numeric"].named_steps
     assert "impute" in step_names(linear)["numeric"].named_steps
@@ -55,8 +55,8 @@ def test_native_categorical_models_get_integer_codes_and_column_marks(
     registry,
 ):
     features, target = high_cardinality_frame()
-    pipeline_ = preprocessing.instantiate(
-        PLAN, registry.get("hist_gradient_boosting"), tasks.Task.BINARY, 0
+    pipeline_ = preprocessing.Candidate(plan=PLAN).instantiate(
+        registry.get("hist_gradient_boosting"), tasks.Task.BINARY, 0
     )
     assert "high_cardinality" in step_names(pipeline_)
     model = pipeline_.named_steps["model"]
@@ -66,8 +66,8 @@ def test_native_categorical_models_get_integer_codes_and_column_marks(
 
 
 def test_non_native_models_keep_one_hot_for_high_cardinality(registry):
-    pipeline_ = preprocessing.instantiate(
-        PLAN, registry.get("logistic_regression"), tasks.Task.BINARY, 0
+    pipeline_ = preprocessing.Candidate(plan=PLAN).instantiate(
+        registry.get("logistic_regression"), tasks.Task.BINARY, 0
     )
     assert "high_cardinality" not in step_names(pipeline_)
     assert "categorical" in step_names(pipeline_)
@@ -77,14 +77,14 @@ def test_sparse_capable_models_get_sparse_one_hot_on_high_cardinality(
     registry,
 ):
     features, target = high_cardinality_frame()
-    pipeline_ = preprocessing.instantiate(
-        PLAN, registry.get("logistic_regression"), tasks.Task.BINARY, 0
+    pipeline_ = preprocessing.Candidate(plan=PLAN).instantiate(
+        registry.get("logistic_regression"), tasks.Task.BINARY, 0
     )
     pipeline_.fit(features, target)
     encoded = pipeline_.named_steps["prep"].transform(features)
     assert hasattr(encoded, "tocsr")  # scipy sparse
-    dense = preprocessing.instantiate(
-        PLAN, registry.get("random_forest"), tasks.Task.BINARY, 0
+    dense = preprocessing.Candidate(plan=PLAN).instantiate(
+        registry.get("random_forest"), tasks.Task.BINARY, 0
     )
     dense.fit(features, target)
     assert not hasattr(dense.named_steps["prep"].transform(features), "tocsr")

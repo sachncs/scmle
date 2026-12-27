@@ -59,12 +59,15 @@ class Traffic:
     @staticmethod
     def bundle(name, frame):
         features = frame.drop(columns="y")
-        fitted = preprocessing.instantiate(
-            Traffic.plan,
-            scmle.models.registry.Catalog.stock().get(name),
-            tasks.Task.BINARY,
-            0,
-        ).fit(features, frame.y)
+        fitted = (
+            preprocessing.Candidate(plan=Traffic.plan)
+            .instantiate(
+                scmle.models.registry.Catalog.stock().get(name),
+                tasks.Task.BINARY,
+                0,
+            )
+            .fit(features, frame.y)
+        )
         return bundle.Bundle.create(
             fitted,
             Traffic.plan,
@@ -445,8 +448,14 @@ class TestService:
                     samples, strict, observed_at="2026-10-20T10:01:00+00:00"
                 ),
                 "parse": [
-                    golden.outcome(scmle.monitoring.observability.parse, "bad", "f"),
-                    golden.outcome(scmle.monitoring.observability.parse, "2026-10-20T10:00:00", "f"),
+                    golden.outcome(
+                        scmle.monitoring.observability.parse, "bad", "f"
+                    ),
+                    golden.outcome(
+                        scmle.monitoring.observability.parse,
+                        "2026-10-20T10:00:00",
+                        "f",
+                    ),
                 ],
             },
         )

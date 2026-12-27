@@ -38,12 +38,15 @@ def boosted(tmp_path_factory):
     )
     target = (frame.a + frame.b > 0).astype(int)
     plan = data.Blueprint(numeric=("a", "b"), categorical=())
-    fitted = preprocessing.instantiate(
-        plan,
-        registry.Catalog.stock().get("hist_gradient_boosting"),
-        tasks.Task.BINARY,
-        0,
-    ).fit(frame, target)
+    fitted = (
+        preprocessing.Candidate(plan=plan)
+        .instantiate(
+            registry.Catalog.stock().get("hist_gradient_boosting"),
+            tasks.Task.BINARY,
+            0,
+        )
+        .fit(frame, target)
+    )
     bundle = scmle.artifacts.bundle.Bundle.create(
         fitted, plan, frame, "y", "binary_classification", "roc_auc", "boost"
     )

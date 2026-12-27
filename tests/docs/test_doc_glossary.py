@@ -25,8 +25,10 @@ def trained():
     )
     target = pandas.Series((features.num > 0).astype(int))
     model = registry.Catalog.stock().get("logistic_regression")
-    pipe = preprocessing.instantiate(PLAN, model, tasks.Task.BINARY, 0).fit(
-        features, target
+    pipe = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(model, tasks.Task.BINARY, 0)
+        .fit(features, target)
     )
     made = bundle.Bundle.create(
         pipe, PLAN, features, "y", "binary_classification", "roc_auc", "lr"

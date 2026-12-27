@@ -58,8 +58,10 @@ class Inputs:
             target = pandas.Series(labels)
             adapter = cls.catalog.get("logistic_regression")
         split = rows // 2
-        model = preprocessing.instantiate(PLAN, adapter, task, 0).fit(
-            frame.iloc[:split], target.iloc[:split]
+        model = (
+            preprocessing.Candidate(plan=PLAN)
+            .instantiate(adapter, task, 0)
+            .fit(frame.iloc[:split], target.iloc[:split])
         )
         metric = metrics.CATALOG.resolve(None, task)
         features, labels = frame.iloc[split:], target.iloc[split:]

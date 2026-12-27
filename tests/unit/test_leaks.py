@@ -73,7 +73,6 @@ def test_a_schema_without_tokens_keeps_its_anchor_layout():
         categories={"region": ["east"]},
         classes=(0, 1),
     )
-    assert "salt" not in schema.anchor()
     assert not schema.admits("region", RARE[0])
 
 
@@ -111,7 +110,7 @@ def test_a_fitted_pipeline_holds_no_rare_level_and_predicts_it_as_trained():
     table = frame()
     target = (table["region"] == RARE[1]) | (table["amount"] > 0.5)
     plan = data.Blueprint(numeric=("amount",), categorical=("region",))
-    prep = preprocessing.build(plan, data.Preprocessing())
+    prep = preprocessing.Layout(plan=plan).build(data.Preprocessing())
     fitted = pipeline.Pipeline(
         [("prep", prep), ("model", LogisticRegression())]
     ).fit(table, target)

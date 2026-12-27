@@ -519,9 +519,9 @@ class Tabular:
 
         Returns:
             The unfitted column transformer
-            (`preprocessing.build`).
+            (`preprocessing.Layout.build`).
         """
-        return preprocessing.build(plan, options)
+        return preprocessing.Layout(plan=plan).build(options)
 
     def decode(self, labels: tuple[Any, ...] | None) -> tuple[Any, ...] | None:
         """Ordinal ranks decode to the recorded labels; else the classes.

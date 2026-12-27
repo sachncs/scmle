@@ -205,7 +205,9 @@ def forest(folder: pathlib.Path, stall: bool) -> pathlib.Path:
     target = frame.pop("y")
     plan = data.Blueprint(numeric=("a", "b"), categorical=("c",))
     spec = registry.Catalog.stock().get("random_forest")
-    fitted = preprocessing.instantiate(plan, spec, tasks.Task.BINARY, 0)
+    fitted = preprocessing.Candidate(plan=plan).instantiate(
+        spec, tasks.Task.BINARY, 0
+    )
     fitted.fit(frame, target)
     if stall:
         fitted = pipeline.Pipeline([("stall", Stall()), *fitted.steps])

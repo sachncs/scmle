@@ -223,8 +223,10 @@ class Fitted:
     def build(task, name, metric, target):
         features = Fitted.table()
         adapter = scmle.models.registry.Catalog.stock().get(name)
-        pipe = preprocessing.instantiate(Fitted.plan, adapter, task, 0).fit(
-            features, target(features)
+        pipe = (
+            preprocessing.Candidate(plan=Fitted.plan)
+            .instantiate(adapter, task, 0)
+            .fit(features, target(features))
         )
         built = bundle.Bundle.create(
             pipe, Fitted.plan, features, "y", task.value, metric, name, seed=0
@@ -264,12 +266,17 @@ class Fitted:
             score + rng.normal(0, 0.3, rows) > 0.4, "yes", "no"
         )
         plan = data.Blueprint(numeric=("age", "income"), categorical=("city",))
-        fitted = preprocessing.instantiate(
-            plan,
-            scmle.models.registry.Catalog.stock().get("logistic_regression"),
-            tasks.Task.BINARY,
-            0,
-        ).fit(frame, target)
+        fitted = (
+            preprocessing.Candidate(plan=plan)
+            .instantiate(
+                scmle.models.registry.Catalog.stock().get(
+                    "logistic_regression"
+                ),
+                tasks.Task.BINARY,
+                0,
+            )
+            .fit(frame, target)
+        )
         built = bundle.Bundle.create(
             fitted,
             plan,

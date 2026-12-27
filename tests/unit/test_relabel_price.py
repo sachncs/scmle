@@ -1,6 +1,6 @@
 """The judgement of pseudo-labels prices each fold as `cost.labelcost` does.
 
-Each fold of `pseudo_labeling.judge` fits the plain pipeline and one
+Each fold of `pseudo_labeling.Outcome.judge` fits the plain pipeline and one
 self-trained on the fold's rows plus the unlabeled rows, so the check
 before a fold prices `foldcost * (2 + unlabeled / fold rows)`, the
 per-fold term of `cost.labelcost`, not one fold fit.
@@ -77,7 +77,7 @@ def judged(monkeypatch):
     def judge(*args):
         args[-1]()
 
-    monkeypatch.setattr(pseudo_labeling, "judge", judge)
+    monkeypatch.setattr(pseudo_labeling.Outcome, "judge", judge)
     monkeypatch.setattr(cost, "foldcost", lambda trial: FOLD)
     monkeypatch.setattr(cost, "hold", lambda board: 0.0)
     monkeypatch.setattr(

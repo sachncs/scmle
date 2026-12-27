@@ -71,7 +71,7 @@ class Strangeness:
             return None
         plan = data.Blueprint(numeric=numeric, categorical=categorical)
         options = data.Preprocessing(scale=True)
-        encoder = preprocessing.build(plan, options)
+        encoder = preprocessing.Layout(plan=plan).build(options)
         model = pipeline.Pipeline(
             [
                 ("encode", encoder),

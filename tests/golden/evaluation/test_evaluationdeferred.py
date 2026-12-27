@@ -56,8 +56,10 @@ class Deferred:
             target = pandas.Series(labels)
             adapter = catalog.get("logistic_regression")
         split = rows // 2
-        model = preprocessing.instantiate(PLAN, adapter, task, 0).fit(
-            frame.iloc[:split], target.iloc[:split]
+        model = (
+            preprocessing.Candidate(plan=PLAN)
+            .instantiate(adapter, task, 0)
+            .fit(frame.iloc[:split], target.iloc[:split])
         )
         return diagnostics.Input(
             model,
@@ -366,9 +368,16 @@ class TestReplicas:
         golden.check(
             "parametersresampling",
             {
-                "intervals": scmle.evaluation.parameter_estimation.resampling.intervals(estimates, 0.9),
-                "checks": scmle.evaluation.parameter_estimation.resampling.checks(estimates, []),
-                "digest": "hash:" + scmle.evaluation.parameter_estimation.resampling.digest(numpy.arange(5)),
+                "intervals": scmle.evaluation.parameter_estimation.resampling.intervals(
+                    estimates, 0.9
+                ),
+                "checks": scmle.evaluation.parameter_estimation.resampling.checks(
+                    estimates, []
+                ),
+                "digest": "hash:"
+                + scmle.evaluation.parameter_estimation.resampling.digest(
+                    numpy.arange(5)
+                ),
                 "draw": scmle.evaluation.parameter_estimation.resampling.draw(
                     matrix, values, clusters, numpy.random.default_rng(2)
                 ),

@@ -71,16 +71,18 @@ class Relabelling(remedy.Remedy):
         # A fold fits the plain pipeline and one self-trained on its rows
         # plus the unlabeled rows, priced as in `cost.labelcost`.
         fold = cost.foldcost(selected) * (2.0 + len(unlabeled) / rows)
-        outcome = pseudo_labeling.judge(
+        labeller = pseudo_labeling.Labeller(
+            unlabeled=unlabeled, confidence=data.confidence
+        )
+        outcome = pseudo_labeling.Outcome.judge(
             template,
             split.features,
             split.target,
             split.manifest.folds,
-            unlabeled,
+            labeller,
             metric.scorer(
                 scmle.evaluation.metrics.positive(split.target, task)
             ),
-            data.confidence,
             lambda: bool(
                 board.services.governor.overdue(fold, cost.hold(board))
             ),
@@ -93,12 +95,8 @@ class Relabelling(remedy.Remedy):
         }
         if outcome is None or not outcome.accepted:
             return pipeline, examination.Pseudolabels(record)
-        augmented, count = pseudo_labeling.selftrain(
-            pipeline,
-            split.features,
-            split.target,
-            unlabeled,
-            data.confidence,
+        augmented, count = labeller.selftrain(
+            pipeline, split.features, split.target
         )
         return augmented, examination.Pseudolabels(
             record | {"used": count > 0, "pseudo_rows": count}

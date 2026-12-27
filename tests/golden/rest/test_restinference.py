@@ -38,11 +38,23 @@ class TestEvidence:
     def graph(self, path):
         graph = lineage.Graph(
             (
-                lineage.Node("source", lineage.Kind.RAW_SOURCE, "sha256:src"),
-                lineage.Node("bundle", lineage.Kind.BUNDLE, "sha256:bundle"),
+                lineage.Node(
+                    identifier="source",
+                    kind=lineage.Kind.RAW_SOURCE,
+                    digest="sha256:src",
+                ),
+                lineage.Node(
+                    identifier="bundle",
+                    kind=lineage.Kind.BUNDLE,
+                    digest="sha256:bundle",
+                ),
             )
         )
-        graph.connect(lineage.Edge("source", "bundle", "packages"))
+        graph.connect(
+            lineage.Edge(
+                source="source", target="bundle", relationship="packages"
+            )
+        )
         record = graph.encode()
         record["graph_digest"] = graph.digest()
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -417,12 +429,15 @@ class Exports:
     def bundle(cls):
         features = cls.frame()
         target = pandas.Series(numpy.where(features.num > 0.2, "yes", "no"))
-        fitted = preprocessing.instantiate(
-            cls.plan,
-            registry.Catalog.stock().get("logistic_regression"),
-            tasks.Task.BINARY,
-            0,
-        ).fit(features, target)
+        fitted = (
+            preprocessing.Candidate(plan=cls.plan)
+            .instantiate(
+                registry.Catalog.stock().get("logistic_regression"),
+                tasks.Task.BINARY,
+                0,
+            )
+            .fit(features, target)
+        )
         return types.SimpleNamespace(
             pipeline=fitted,
             schema=types.SimpleNamespace(
@@ -460,7 +475,9 @@ class TestExport:
         bundle = Exports.bundle()
         fitted = onnx_export.unwrap(bundle.pipeline)
         found = onnx_export.masks(fitted)
-        cast = sklearn.preprocessing.FunctionTransformer(columns.floating)
+        cast = sklearn.preprocessing.FunctionTransformer(
+            columns.Quantitative.floating
+        )
         odd = sklearn.preprocessing.FunctionTransformer(numpy.log1p)
         imputer = impute.SimpleImputer(strategy="constant", fill_value="?")
         clone = onnx_export.uncast(fitted)

@@ -53,8 +53,10 @@ def make_bundle(name, task, features):
         target = pandas.Series(
             numpy.where(features.num + rare * 3 > 0.5, "yes", "no")
         )
-    fitted = preprocessing.instantiate(PLAN, REGISTRY.get(name), task, 0).fit(
-        features, target
+    fitted = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(REGISTRY.get(name), task, 0)
+        .fit(features, target)
     )
     return scmle.artifacts.bundle.Bundle.create(
         fitted, PLAN, features, "y", task.value, "roc_auc", name

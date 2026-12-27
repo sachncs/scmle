@@ -65,7 +65,7 @@ class Features(Strategy):
             The unfitted candidate estimator, preprocessing included.
         """
         options = dataclasses.replace(
-            preprocessing.default(plan, adapter),
+            preprocessing.Candidate(plan=plan).default(adapter),
             skewed=self.skewed,
             interactions=self.interactions,
             construct=self.construct,
@@ -74,9 +74,9 @@ class Features(Strategy):
         )
         if self.select:
             options = dataclasses.replace(options, scale=True)
-        pipeline: models.Estimator = preprocessing.instantiate(
-            plan, adapter, task, seed, params, options, featurise=featurise
-        )
+        pipeline: models.Estimator = preprocessing.Candidate(
+            plan=plan
+        ).instantiate(adapter, task, seed, params, options, featurise=featurise)
         return pipeline
 
 
@@ -192,8 +192,8 @@ class Rarity(Strategy):
         Returns:
             The unfitted candidate estimator, preprocessing included.
         """
-        inner = preprocessing.instantiate(
-            plan, adapter, task, seed, params, featurise=featurise
+        inner = preprocessing.Candidate(plan=plan).instantiate(
+            adapter, task, seed, params, featurise=featurise
         )
         return resampling.Density(inner)
 
@@ -256,13 +256,13 @@ class Encoding(Strategy):
             The unfitted candidate estimator, preprocessing included.
         """
         options = dataclasses.replace(
-            preprocessing.default(plan, adapter),
+            preprocessing.Candidate(plan=plan).default(adapter),
             cardinality="target",
             sparse=False,
         )
-        pipeline: models.Estimator = preprocessing.instantiate(
-            plan, adapter, task, seed, params, options, featurise=featurise
-        )
+        pipeline: models.Estimator = preprocessing.Candidate(
+            plan=plan
+        ).instantiate(adapter, task, seed, params, options, featurise=featurise)
         return pipeline
 
 
@@ -430,8 +430,8 @@ class Indicators(Imputation):
         if reason is not None:
             return reason
         plan = profile.plan
-        problem = preprocessing.misalignment(
-            plan, select=False, missing=self.missing
+        problem = preprocessing.Layout(plan=plan).misalignment(
+            select=False, missing=self.missing
         )
         if problem:
             return problem
@@ -541,8 +541,8 @@ class Transformation(Strategy):
             The unfitted candidate estimator, preprocessing included.
         """
         transformed: models.Estimator = compose.TransformedTargetRegressor(
-            regressor=preprocessing.instantiate(
-                plan, adapter, task, seed, params, featurise=featurise
+            regressor=preprocessing.Candidate(plan=plan).instantiate(
+                adapter, task, seed, params, featurise=featurise
             ),
             transformer=transformers.Asinh(),
         )

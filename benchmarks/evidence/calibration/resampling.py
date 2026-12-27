@@ -302,8 +302,8 @@ def measure(
             "ridge" if regression else "logistic_regression"
         )
         features, target, ignored = simulate(world, rng, coverage.TRAIN_ROWS)
-        model = preprocessing.instantiate(
-            coverage.PLAN, adapter, shape.task, seed
+        model = preprocessing.Candidate(plan=coverage.PLAN).instantiate(
+            adapter, shape.task, seed
         )
         model.fit(features, target)
         features, target, groups = simulate(world, rng, coverage.TEST_ROWS)

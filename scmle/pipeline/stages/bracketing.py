@@ -137,8 +137,7 @@ class Bracketing(diagnosis.Diagnosis):
         seed = board.services.spec.validation.seed
 
         def build(level: float) -> Any:
-            return preprocessing.instantiate(
-                plan,
+            return preprocessing.Candidate(plan=plan).instantiate(
                 adapter,
                 task,
                 seed,

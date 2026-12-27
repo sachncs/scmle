@@ -25,7 +25,9 @@ def test_only_confident_rows_receive_a_label():
     fitted = linear_model.LogisticRegression().fit(features, labels)
     unlabeled = blobs(400, 1)[0]
 
-    rows, given = pseudo_labeling.assured(fitted, unlabeled, 0.95)
+    rows, given = pseudo_labeling.Labeller(
+        unlabeled=unlabeled, confidence=0.95
+    ).assured(fitted)
 
     assert 0 < len(rows) < len(unlabeled)
     assert (fitted.predict_proba(rows).max(axis=1) >= 0.95).all()
@@ -37,9 +39,9 @@ def test_too_few_confident_rows_leave_the_model_unchanged():
     fitted = linear_model.LogisticRegression().fit(features, labels)
     unlabeled = blobs(5, 1)[0]
 
-    model, added = pseudo_labeling.selftrain(
-        fitted, features, labels, unlabeled, 0.9
-    )
+    model, added = pseudo_labeling.Labeller(
+        unlabeled=unlabeled, confidence=0.9
+    ).selftrain(fitted, features, labels)
 
     assert added == 0 and model is fitted
 
@@ -49,14 +51,13 @@ def test_judging_reports_the_gain_over_the_plain_fit():
     unlabeled = blobs(800, 1)[0]
     folds = [(list(range(90)), list(range(90, 120)))]
 
-    outcome = pseudo_labeling.judge(
+    outcome = pseudo_labeling.Outcome.judge(
         linear_model.LogisticRegression(),
         features,
         labels,
         folds,
-        unlabeled,
+        pseudo_labeling.Labeller(unlabeled=unlabeled, confidence=0.9),
         metrics.get_scorer("roc_auc"),
-        0.9,
     )
 
     assert outcome is not None
@@ -66,14 +67,13 @@ def test_judging_reports_the_gain_over_the_plain_fit():
 
 def test_time_running_out_abandons_the_judgement():
     features, labels = blobs(120, 0)
-    outcome = pseudo_labeling.judge(
+    outcome = pseudo_labeling.Outcome.judge(
         linear_model.LogisticRegression(),
         features,
         labels,
         [(list(range(90)), list(range(90, 120)))],
-        features,
+        pseudo_labeling.Labeller(unlabeled=features, confidence=0.9),
         metrics.get_scorer("roc_auc"),
-        0.9,
         lambda: True,
     )
 

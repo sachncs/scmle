@@ -24,9 +24,11 @@ def trained():
     )
     target = pandas.Series((features.num > 0).astype(int))
     registry = scmle.models.registry.Catalog.stock()
-    pipe = preprocessing.instantiate(
-        PLAN, registry.get("random_forest"), tasks.Task.BINARY, 0
-    ).fit(features, target)
+    pipe = (
+        preprocessing.Candidate(plan=PLAN)
+        .instantiate(registry.get("random_forest"), tasks.Task.BINARY, 0)
+        .fit(features, target)
+    )
     return scmle.artifacts.bundle.Bundle.create(
         pipe, PLAN, features, "y", "binary_classification", "roc_auc", "rf"
     )
