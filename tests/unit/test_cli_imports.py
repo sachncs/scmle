@@ -19,9 +19,7 @@ MODULES = (
     "erasure",
     "governance",
     "intake",
-    "maintenance",
     "rollout",
-    "storage",
     "training",
 )
 

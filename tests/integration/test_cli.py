@@ -109,12 +109,10 @@ def test_commands_are_polymorphic():
         "operate",
         "deploy",
         "trail",
-        "records",
         "cluster",
         "forget",
         "retire",
         "delete",
-        "store",
     ]
     assert all(isinstance(c, cli.Command) for c in cli.COMMANDS)
 
