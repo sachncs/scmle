@@ -2,12 +2,15 @@
 
 import dataclasses
 import hashlib
+import logging
 
 from scmle.data.modalities.video.frames import Frames
 from scmle.data.modalities.video.sample import Sample
 from scmle.data.modalities.video.sample import VideoError
 from scmle.data.modalities.video.splits import Splits
 from scmle.data.modalities.video.survey import Survey
+
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -32,12 +35,14 @@ class Dataset(Survey, Frames, Splits):
         """
         normalized = tuple(self.samples)
         if not normalized:
+            logger.debug("video dataset has no samples")
             raise VideoError(
                 "video dataset must contain at least one sample",
                 {"code": "empty_dataset"},
             )
         sources = [sample.source for sample in normalized]
         if len(sources) != len(set(sources)):
+            logger.debug("video dataset repeats a source")
             raise VideoError(
                 "video dataset contains duplicate sources",
                 {"code": "duplicate_source"},

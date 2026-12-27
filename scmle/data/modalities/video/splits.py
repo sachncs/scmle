@@ -1,14 +1,15 @@
 """Group-aware and temporal splits of a video collection."""
 
 from datetime import datetime
+import logging
 
-from scmle.data.modalities.curation import allocate
-from scmle.data.modalities.curation import proportions
+from scmle.data.modalities.curation import Holdout
 from scmle.data.modalities.video.evidence import Chronology
 from scmle.data.modalities.video.evidence import Split
 from scmle.data.modalities.video.sample import Sample
 from scmle.data.modalities.video.sample import TemporalError
-from scmle.data.modalities.video.sample import timestamp
+
+logger = logging.getLogger(__name__)
 
 
 class Splits:
@@ -48,36 +49,36 @@ class Splits:
             ValueError: If a fraction is outside [0, 1) or the fractions sum
                 to 1 or more.
         """
-        proportions(validation_fraction, test_fraction)
+        holdout = Holdout(
+            validation=validation_fraction, test=test_fraction, seed=seed
+        )
         grouped: dict[str, list[Sample]] = {}
         for sample in self.samples:
             grouped.setdefault(sample.group or sample.source, []).append(sample)
-        validation_groups, test_groups = allocate(
-            grouped, validation_fraction, test_fraction, seed
+        validating, testing = holdout.allocate(grouped)
+        held = validating | testing
+        train = tuple(
+            sample
+            for sample in self.samples
+            if (sample.group or sample.source) not in held
         )
-
-        def sieve(excluded: set[str]) -> tuple[Sample, ...]:
-            return tuple(
-                sample
-                for sample in self.samples
-                if (sample.group or sample.source) not in excluded
-            )
-
         validation = tuple(
             sample
             for sample in self.samples
-            if (sample.group or sample.source) in validation_groups
+            if (sample.group or sample.source) in validating
         )
         test = tuple(
             sample
             for sample in self.samples
-            if (sample.group or sample.source) in test_groups
+            if (sample.group or sample.source) in testing
         )
-        return Split(
-            train=sieve(test_groups | validation_groups),
-            validation=validation,
-            test=test,
+        logger.info(
+            "split %d video groups: %d validation, %d test",
+            len(grouped),
+            len(validating),
+            len(testing),
         )
+        return Split(train=train, validation=validation, test=test)
 
     def cutover(self, cutoff: datetime | str) -> Chronology:
         """Splits fully timestamped videos into past and future partitions.
@@ -94,10 +95,11 @@ class Splits:
 
         Raises:
             TemporalError: If any video has no observation time, or the
-                cutoff is invalid (see `timestamp`).
+                cutoff is invalid (see `Sample.timestamp`).
         """
-        cutoff_time = timestamp(cutoff)
+        moment = Sample.timestamp(cutoff)
         if any(sample.time is None for sample in self.samples):
+            logger.debug("a video has no observation time")
             raise TemporalError(
                 "temporal splitting requires an observation time on every "
                 "video",
@@ -106,15 +108,15 @@ class Splits:
         train = tuple(
             sample
             for sample in self.samples
-            if isinstance(sample.time, datetime) and sample.time <= cutoff_time
+            if isinstance(sample.time, datetime) and sample.time <= moment
         )
         future = tuple(
             sample
             for sample in self.samples
-            if isinstance(sample.time, datetime) and sample.time > cutoff_time
+            if isinstance(sample.time, datetime) and sample.time > moment
         )
         return Chronology(
-            cutoff=cutoff_time,
+            cutoff=moment,
             train=train,
             future=future,
         )

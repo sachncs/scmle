@@ -76,7 +76,7 @@ class Footage(prepared.Preparer):
     def __init__(
         self,
         dataset: video.Dataset,
-        decoder: video.VideoFrameDecoder | None = None,
+        decoder: video.Decoder | None = None,
         frames: int = 8,
         pixels: int = 1_000_000,
         cutoff: datetime | str | None = None,
@@ -101,7 +101,9 @@ class Footage(prepared.Preparer):
         self.decoder = decoder
         self.frames = frames
         self.pixels = pixels
-        self.cutoff = video.timestamp(cutoff) if cutoff is not None else None
+        self.cutoff = (
+            video.Sample.timestamp(cutoff) if cutoff is not None else None
+        )
 
     @property
     def digest(self) -> str:
@@ -269,7 +271,7 @@ class Footage(prepared.Preparer):
                 "an explicit frame decoder is required",
             )
         extracted = self.features((sample,))
-        frame_indices = self.dataset.stride(sample, self.frames)
+        frame_indices = sample.stride(self.frames)
         full_score, terms = occlusion(
             sample, model, extracted.values[0], frame_indices
         )
@@ -307,7 +309,7 @@ class Footage(prepared.Preparer):
                 "raw_video_frame_occlusion",
                 "an explicit frame decoder is required",
             )
-        frame_indices = self.dataset.stride(sample, self.frames)
+        frame_indices = sample.stride(self.frames)
         windows = frames(self, sample, model, frame_indices, original_score)
         return {
             "status": "available",

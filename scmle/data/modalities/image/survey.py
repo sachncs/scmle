@@ -1,21 +1,21 @@
 """Profiling and curation of an image collection."""
 
 from collections.abc import Sequence
+import logging
 from typing import Any
 
 import numpy
 
 from scmle.contracts import data
 from scmle.contracts import errors
-from scmle.data.modalities.curation import conflict
 from scmle.data.modalities.curation import Curation
-from scmle.data.modalities.curation import flaw
-from scmle.data.modalities.curation import tally
 from scmle.data.modalities.image.duplicates import Duplicates
 from scmle.data.modalities.image.evidence import Profile
-from scmle.data.modalities.image.pixels import configure
+from scmle.data.modalities.image.pixels import Pixels
 from scmle.data.modalities.image.sample import DEFAULT_PROFILE_SIZE
 from scmle.data.modalities.image.sample import Sample
+
+logger = logging.getLogger(__name__)
 
 EMPTY_PROFILE = Profile(
     samples=0,
@@ -37,208 +37,202 @@ EMPTY_PROFILE = Profile(
 )
 
 
-def palette(
-    profiled: Sequence[Sample], profile_size: tuple[int, int]
-) -> tuple[numpy.ndarray, numpy.ndarray]:
-    """Averages per-channel RGB statistics over resized copies.
-
-    Args:
-        profiled: The samples profiled; at least one.
-        profile_size: ``(width, height)`` each image is resized to.
-
-    Returns:
-        The mean over samples of each sample's per-channel mean, and the
-        mean over samples of each sample's per-channel variance.
-    """
-    means: list[numpy.ndarray] = []
-    variances: list[numpy.ndarray] = []
-    for sample in profiled:
-        pixels = sample.decode("RGB", profile_size).astype(numpy.float64)
-        means.append(pixels.mean(axis=(0, 1)))
-        variances.append(pixels.var(axis=(0, 1)))
-    mean = numpy.mean(numpy.stack(means), axis=0)
-    variance = numpy.mean(numpy.stack(variances), axis=0)
-    return mean, variance
-
-
-def augmentation(
-    samples: Sequence[Sample],
-) -> dict[str, str | int | list[str]]:
-    """Summarises the declared augmentation provenance of a dataset.
-
-    Args:
-        samples: The samples of a dataset.
-
-    Returns:
-        The status (``absent`` or ``declared``), the augmented sample count,
-        the sorted operations and the sorted parent sources that are not in
-        the dataset.
-    """
-    augmented_samples = [
-        sample for sample in samples if sample.augmentation is not None
-    ]
-    source_names = {sample.source for sample in samples}
-    return {
-        "status": "absent" if not augmented_samples else "declared",
-        "augmented_sample_count": len(augmented_samples),
-        "operations": sorted(
-            {
-                sample.augmentation.operation
-                for sample in augmented_samples
-                if sample.augmentation is not None
-            }
-        ),
-        "external_parent_sources": sorted(
-            {
-                sample.augmentation.source
-                for sample in augmented_samples
-                if sample.augmentation is not None
-                and sample.augmentation.source not in source_names
-            }
-        ),
-    }
-
-
-def defects(
-    sample_count: int,
-    profile: Profile,
-    near_duplicate_groups: Sequence[tuple[str, ...]],
-    max_samples: int,
-) -> list[data.Finding]:
-    """Builds the quality findings of an image curation.
-
-    Args:
-        sample_count: Number of samples in the dataset.
-        profile: The bounded profile.
-        near_duplicate_groups: Groups of visually similar images.
-        max_samples: Number of leading samples profiled.
-
-    Returns:
-        Findings for an empty dataset, duplicate content, near-duplicate
-        content and a truncated profile, in that order.
-    """
-    quality_findings = []
-    if not sample_count:
-        quality_findings.append(
-            flaw(
-                "quality.image-empty-dataset",
-                data.Severity.CRITICAL,
-                {"dataset": "empty"},
-                {"sample_count": 0},
-                "Provide at least one validated image before training.",
-                blocking=True,
-            )
-        )
-    if profile.duplicates:
-        quality_findings.append(
-            flaw(
-                "quality.image-duplicate-content",
-                data.Severity.WARNING,
-                {"dataset": "profiled_samples"},
-                {"duplicate_count": profile.duplicates},
-                "Review duplicate content and prevent split contamination.",
-                blocking=False,
-            )
-        )
-    if near_duplicate_groups:
-        quality_findings.append(
-            flaw(
-                "quality.image-near-duplicate-content",
-                data.Severity.WARNING,
-                {"dataset": "profiled_samples"},
-                {
-                    "group_count": len(near_duplicate_groups),
-                    "groups": [list(group) for group in near_duplicate_groups],
-                },
-                "Review visually similar images and keep related content "
-                "within one split before training.",
-                blocking=False,
-            )
-        )
-    if profile.truncated:
-        quality_findings.append(
-            flaw(
-                "quality.image-profile-truncated",
-                data.Severity.INFO,
-                {"dataset": "profiled_samples"},
-                {
-                    "max_samples": max_samples,
-                    "profiled_count": profile.profiled,
-                },
-                "Run a full-content audit before release or record the "
-                "sampling policy.",
-                blocking=False,
-            )
-        )
-    return quality_findings
-
-
-def hazards(
-    conflicts: Sequence[Any],
-    sensitive_metadata: list[str],
-    labels: dict[str, int],
-) -> list[data.Finding]:
-    """Builds the risk findings of an image curation.
-
-    Args:
-        conflicts: Groups of identical content with conflicting labels.
-        sensitive_metadata: Sorted names of sensitive EXIF fields present.
-        labels: Label counts.
-
-    Returns:
-        Findings for conflicting labels, sensitive metadata and a mix of
-        labelled and unlabelled images, in that order.
-    """
-    risk_findings = []
-    if conflicts:
-        risk_findings.append(
-            flaw(
-                "risk.image-conflicting-duplicate-labels",
-                data.Severity.ERROR,
-                {"dataset": "all_samples"},
-                {"groups": list(conflicts)},
-                "Resolve the label conflict or explicitly exclude the "
-                "affected content.",
-                blocking=True,
-            )
-        )
-    if sensitive_metadata:
-        risk_findings.append(
-            flaw(
-                "risk.image-sensitive-metadata",
-                data.Severity.ERROR,
-                {"dataset": "all_samples"},
-                {"tags": sensitive_metadata},
-                "Review, redact, or explicitly approve image metadata "
-                "before training or distribution.",
-                blocking=True,
-            )
-        )
-    if "unlabeled" in labels and len(labels) > 1:
-        risk_findings.append(
-            flaw(
-                "risk.image-mixed-label-state",
-                data.Severity.WARNING,
-                {"dataset": "all_samples"},
-                {"label_counts": labels},
-                "Declare whether unlabeled images are valid for the "
-                "intended task before training.",
-                blocking=False,
-            )
-        )
-    return risk_findings
-
-
 class Survey(Duplicates):
     """Profiling and curation of an image collection.
 
     Attributes:
-        content_hash: Content hash of the dataset.
+        samples: The samples, in caller order.
+        digest: Content hash of the dataset.
     """
 
     __slots__ = ()
 
+    samples: tuple[Sample, ...]
     digest: str
+
+    def palette(
+        self, count: int, size: tuple[int, int]
+    ) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """Averages per-channel RGB statistics over resized copies.
+
+        Args:
+            count: Number of leading samples averaged; at least one of them
+                must exist.
+            size: ``(width, height)`` each image is resized to.
+
+        Returns:
+            The mean over samples of each sample's per-channel mean, and the
+            mean over samples of each sample's per-channel variance.
+        """
+        means: list[numpy.ndarray] = []
+        variances: list[numpy.ndarray] = []
+        for sample in self.samples[:count]:
+            pixels = sample.decode("RGB", size).astype(numpy.float64)
+            means.append(pixels.mean(axis=(0, 1)))
+            variances.append(pixels.var(axis=(0, 1)))
+        mean = numpy.mean(numpy.stack(means), axis=0)
+        variance = numpy.mean(numpy.stack(variances), axis=0)
+        return mean, variance
+
+    def augmentation(self) -> dict[str, str | int | list[str]]:
+        """Summarises the declared augmentation provenance of the dataset.
+
+        Returns:
+            The status (``absent`` or ``declared``), the augmented sample
+            count, the sorted operations and the sorted parent sources that
+            are not in the dataset.
+        """
+        augmented = [
+            sample for sample in self.samples if sample.augmentation is not None
+        ]
+        sources = {sample.source for sample in self.samples}
+        return {
+            "status": "absent" if not augmented else "declared",
+            "augmented_sample_count": len(augmented),
+            "operations": sorted(
+                {
+                    sample.augmentation.operation
+                    for sample in augmented
+                    if sample.augmentation is not None
+                }
+            ),
+            "external_parent_sources": sorted(
+                {
+                    sample.augmentation.source
+                    for sample in augmented
+                    if sample.augmentation is not None
+                    and sample.augmentation.source not in sources
+                }
+            ),
+        }
+
+    def defects(
+        self,
+        profile: Profile,
+        groups: Sequence[tuple[str, ...]],
+        limit: int,
+    ) -> list[data.Finding]:
+        """Builds the quality findings of an image curation.
+
+        Args:
+            profile: The bounded profile.
+            groups: Groups of visually similar images.
+            limit: Number of leading samples profiled.
+
+        Returns:
+            Findings for an empty dataset, duplicate content, near-duplicate
+            content and a truncated profile, in that order.
+        """
+        findings = []
+        if not self.samples:
+            findings.append(
+                Curation.flaw(
+                    "quality.image-empty-dataset",
+                    data.Severity.CRITICAL,
+                    {"dataset": "empty"},
+                    {"sample_count": 0},
+                    "Provide at least one validated image before training.",
+                    blocking=True,
+                )
+            )
+        if profile.duplicates:
+            findings.append(
+                Curation.flaw(
+                    "quality.image-duplicate-content",
+                    data.Severity.WARNING,
+                    {"dataset": "profiled_samples"},
+                    {"duplicate_count": profile.duplicates},
+                    "Review duplicate content and prevent split contamination.",
+                    blocking=False,
+                )
+            )
+        if groups:
+            findings.append(
+                Curation.flaw(
+                    "quality.image-near-duplicate-content",
+                    data.Severity.WARNING,
+                    {"dataset": "profiled_samples"},
+                    {
+                        "group_count": len(groups),
+                        "groups": [list(group) for group in groups],
+                    },
+                    "Review visually similar images and keep related content "
+                    "within one split before training.",
+                    blocking=False,
+                )
+            )
+        if profile.truncated:
+            findings.append(
+                Curation.flaw(
+                    "quality.image-profile-truncated",
+                    data.Severity.INFO,
+                    {"dataset": "profiled_samples"},
+                    {
+                        "max_samples": limit,
+                        "profiled_count": profile.profiled,
+                    },
+                    "Run a full-content audit before release or record the "
+                    "sampling policy.",
+                    blocking=False,
+                )
+            )
+        return findings
+
+    @staticmethod
+    def hazards(
+        conflicts: Sequence[Any],
+        sensitive: list[str],
+        labels: dict[str, int],
+    ) -> list[data.Finding]:
+        """Builds the risk findings of an image curation.
+
+        Args:
+            conflicts: Groups of identical content with conflicting labels.
+            sensitive: Sorted names of sensitive EXIF fields present.
+            labels: Label counts.
+
+        Returns:
+            Findings for conflicting labels, sensitive metadata and a mix of
+            labelled and unlabelled images, in that order.
+        """
+        findings = []
+        if conflicts:
+            findings.append(
+                Curation.flaw(
+                    "risk.image-conflicting-duplicate-labels",
+                    data.Severity.ERROR,
+                    {"dataset": "all_samples"},
+                    {"groups": list(conflicts)},
+                    "Resolve the label conflict or explicitly exclude the "
+                    "affected content.",
+                    blocking=True,
+                )
+            )
+        if sensitive:
+            findings.append(
+                Curation.flaw(
+                    "risk.image-sensitive-metadata",
+                    data.Severity.ERROR,
+                    {"dataset": "all_samples"},
+                    {"tags": sensitive},
+                    "Review, redact, or explicitly approve image metadata "
+                    "before training or distribution.",
+                    blocking=True,
+                )
+            )
+        if "unlabeled" in labels and len(labels) > 1:
+            findings.append(
+                Curation.flaw(
+                    "risk.image-mixed-label-state",
+                    data.Severity.WARNING,
+                    {"dataset": "all_samples"},
+                    {"label_counts": labels},
+                    "Declare whether unlabeled images are valid for the "
+                    "intended task before training.",
+                    blocking=False,
+                )
+            )
+        return findings
 
     def profile(
         self,
@@ -258,20 +252,20 @@ class Survey(Duplicates):
         Raises:
             ValueError: If ``max_samples`` is not a positive integer.
                 ``profile_size`` that is not two positive integers also
-                raises ValueError, from `configure`.
+                raises ValueError, from `Pixels.configure`.
         """
-        samples_limit: object = max_samples
-        if not isinstance(samples_limit, int) or isinstance(
-            samples_limit, bool
-        ):
+        limit: object = max_samples
+        if not isinstance(limit, int) or isinstance(limit, bool):
+            logger.debug("max_samples %r is not an integer", limit)
             raise errors.InputError("max_samples must be a positive integer")
         if max_samples <= 0:
+            logger.debug("max_samples %d is not positive", max_samples)
             raise errors.InputError("max_samples must be a positive integer")
-        configure(profile_size, "RGB")
+        Pixels.configure(profile_size, "RGB")
         profiled = self.samples[:max_samples]
         if not profiled:
             return EMPTY_PROFILE
-        mean, variance = palette(profiled, profile_size)
+        mean, variance = self.palette(max_samples, profile_size)
         modes = tuple(
             sorted(
                 (mode, sum(sample.mode == mode for sample in profiled))
@@ -287,14 +281,14 @@ class Survey(Duplicates):
                 for channel in {sample.channels for sample in profiled}
             )
         )
-        unique_count = len({sample.content_hash for sample in profiled})
+        unique = len({sample.content_hash for sample in profiled})
         return Profile(
             samples=len(self.samples),
             profiled=len(profiled),
             truncated=len(profiled) < len(self.samples),
             size=sum(sample.size for sample in profiled),
-            unique=unique_count,
-            duplicates=len(profiled) - unique_count,
+            unique=unique,
+            duplicates=len(profiled) - unique,
             modes=modes,
             channels=channels,
             width_min=min(sample.width for sample in profiled),
@@ -330,35 +324,34 @@ class Survey(Duplicates):
             propagate from `profile`.
         """
         profile = self.profile(max_samples, profile_size)
-        labels = tally(sample.label for sample in self.samples)
-        conflicts = conflict(
+        labels = Curation.tally(sample.label for sample in self.samples)
+        conflicts = Curation.conflict(
             (sample.content_hash, sample.source, sample.label)
             for sample in self.samples
         )
-        profile_data = profile.to_dict()
-        profile_data["label_counts"] = labels
-        profile_data["conflicting_label_groups"] = list(conflicts)
-        sensitive_metadata = sorted(
+        summary = profile.encode()
+        summary["label_counts"] = labels
+        summary["conflicting_label_groups"] = list(conflicts)
+        sensitive = sorted(
             {tag for sample in self.samples for tag in sample.metadata}
         )
-        profile_data["sensitive_metadata"] = sensitive_metadata
-        near_duplicate_groups = self.group(max_samples)
-        profile_data["near_duplicate_groups"] = [
-            list(group) for group in near_duplicate_groups
-        ]
-        profile_data["augmentation"] = augmentation(self.samples)
+        summary["sensitive_metadata"] = sensitive
+        groups = self.group(max_samples)
+        summary["near_duplicate_groups"] = [list(group) for group in groups]
+        summary["augmentation"] = self.augmentation()
+        findings = tuple(self.defects(profile, groups, max_samples))
+        risks = tuple(self.hazards(conflicts, sensitive, labels))
+        logger.info(
+            "curated %d images: %d quality and %d risk findings",
+            len(self.samples),
+            len(findings),
+            len(risks),
+        )
         return Curation(
             modality="image",
             dataset_hash=self.digest,
             samples=len(self.samples),
-            profile=profile_data,
-            findings=tuple(
-                defects(
-                    len(self.samples),
-                    profile,
-                    near_duplicate_groups,
-                    max_samples,
-                )
-            ),
-            risk_findings=tuple(hazards(conflicts, sensitive_metadata, labels)),
+            profile=summary,
+            findings=findings,
+            risk_findings=risks,
         )

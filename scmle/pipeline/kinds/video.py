@@ -59,8 +59,8 @@ class Video(media.Media):
 
     def ready(self) -> None:
         """Raises `VideoError` (`missing_dependency`) without FFmpeg."""
-        stream.tool("ffprobe")
-        stream.tool("ffmpeg")
+        stream.FFPROBE.locate()
+        stream.FFMPEG.locate()
 
     def trace(
         self,
@@ -74,12 +74,16 @@ class Video(media.Media):
             row: Its manifest row; not consulted.
 
         Returns:
-            The `stream.describe` features and the file's digest, read in
+            The `stream.Video.describe` features and the file's digest, read in
             chunks (the file never enters memory whole, MM-6).
         """
         return media.Description(
             dict(
-                zip(stream.names(), stream.describe(path).tolist(), strict=True)
+                zip(
+                    stream.Video.names(),
+                    stream.Video(path=path).describe().tolist(),
+                    strict=True,
+                )
             ),
             media.digest(path),
         )

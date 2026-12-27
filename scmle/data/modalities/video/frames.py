@@ -1,84 +1,16 @@
 """Numeric video features from probed metadata and decoded frames."""
 
+import logging
+
 import numpy
 
 from scmle.contracts import errors
 from scmle.data.modalities.video.evidence import Features
+from scmle.data.modalities.video.sample import Decoder
 from scmle.data.modalities.video.sample import Sample
 from scmle.data.modalities.video.sample import VideoError
-from scmle.data.modalities.video.sample import VideoFrameDecoder
 
-
-def measure(
-    sample: Sample,
-    decoder: VideoFrameDecoder,
-    frame_index: int,
-    max_frame_pixels: int,
-) -> numpy.ndarray:
-    """Decodes one frame and checks it against the sample's metadata.
-
-    Args:
-        sample: The video sample.
-        decoder: Caller-owned frame decoder.
-        frame_index: Absolute index of the frame to decode.
-        max_frame_pixels: Maximum number of decoded array elements, including
-            channels.
-
-    Returns:
-        The frame as a finite float64 array.
-
-    Raises:
-        VideoError: If decoding fails, or the frame is not 2-D or 3-D, is
-            empty or larger than ``max_frame_pixels``, exceeds the probed
-            dimensions, or contains non-finite values.
-    """
-    where = {"source": sample.source, "frame_index": frame_index}
-    try:
-        frame = numpy.asarray(decoder(sample.encoded, frame_index))
-    except Exception as error:
-        raise VideoError(
-            "video frame decoding failed",
-            {"code": "frame_decode_failed", **where},
-        ) from error
-    if frame.ndim not in {2, 3}:
-        raise VideoError(
-            "decoded video frames must be grayscale or channel-last",
-            {
-                "code": "invalid_frame_shape",
-                **where,
-                "shape": list(frame.shape),
-            },
-        )
-    if frame.size < 1 or frame.size > max_frame_pixels:
-        raise VideoError(
-            "decoded video frame exceeds the configured pixel limit",
-            {
-                "code": "frame_pixel_limit",
-                **where,
-                "pixel_count": int(frame.size),
-                "max_frame_pixels": max_frame_pixels,
-            },
-        )
-    if (
-        frame.shape[0] > sample.metadata.height
-        or frame.shape[1] > sample.metadata.width
-    ):
-        raise VideoError(
-            "decoded video frame exceeds probed dimensions",
-            {
-                "code": "frame_dimension_mismatch",
-                **where,
-                "shape": list(frame.shape),
-                "declared": [sample.metadata.height, sample.metadata.width],
-            },
-        )
-    numeric = numpy.asarray(frame, dtype=numpy.float64)
-    if not numpy.isfinite(numeric).all():
-        raise VideoError(
-            "decoded video frame contains non-finite values",
-            {"code": "non_finite_frame", **where},
-        )
-    return numeric
+logger = logging.getLogger(__name__)
 
 
 class Frames:
@@ -107,7 +39,7 @@ class Frames:
         Raises:
             VideoError: If a feature is not finite.
         """
-        feature_names = (
+        names = (
             "duration_seconds",
             "width",
             "height",
@@ -138,13 +70,14 @@ class Frames:
             )
         values: numpy.ndarray = numpy.asarray(rows, dtype=numpy.float64)
         if not numpy.isfinite(values).all():
+            logger.debug("video metadata features are not finite")
             raise VideoError(
                 "video metadata features must be finite",
                 {"code": "non_finite_features"},
             )
         return Features(
             sources=tuple(sample.source for sample in self.samples),
-            names=feature_names,
+            names=names,
             values=tuple(
                 tuple(float(value) for value in row) for row in values
             ),
@@ -152,7 +85,7 @@ class Frames:
 
     def summarize(
         self,
-        decoder: VideoFrameDecoder,
+        decoder: Decoder,
         max_frames: int = 8,
         max_frame_pixels: int = 1_000_000,
     ) -> Features:
@@ -182,28 +115,32 @@ class Frames:
                 or cannot be converted to finite numeric values.
         """
         if not callable(decoder):
+            logger.debug("decoder is not callable")
             raise errors.KindError("decoder must be callable")
         if max_frames < 1 or max_frame_pixels < 1:
+            logger.debug(
+                "frame bounds %d and %d are not positive",
+                max_frames,
+                max_frame_pixels,
+            )
             raise errors.InputError("frame bounds must be positive")
-        slot_names = ("mean", "std", "min", "max", "observed")
-        feature_names = tuple(
+        statistics = ("mean", "std", "min", "max", "observed")
+        names = tuple(
             f"frame[{slot}].{name}"
             for slot in range(max_frames)
-            for name in slot_names
+            for name in statistics
         )
         rows: list[tuple[float, ...]] = []
-        sampled_indices: list[tuple[int, ...]] = []
+        sampled: list[tuple[int, ...]] = []
         for sample in self.samples:
-            indices = self.stride(sample, max_frames)
+            indices = sample.stride(max_frames)
             values = numpy.zeros(
-                max_frames * len(slot_names), dtype=numpy.float64
+                max_frames * len(statistics), dtype=numpy.float64
             )
-            for slot, frame_index in enumerate(indices):
-                numeric = measure(
-                    sample, decoder, frame_index, max_frame_pixels
-                )
-                start = slot * len(slot_names)
-                values[start : start + len(slot_names)] = (
+            for slot, index in enumerate(indices):
+                numeric = sample.measure(decoder, index, max_frame_pixels)
+                start = slot * len(statistics)
+                values[start : start + len(statistics)] = (
                     float(numeric.mean()),
                     float(numeric.std()),
                     float(numpy.min(numeric)),
@@ -211,38 +148,15 @@ class Frames:
                     1.0,
                 )
             rows.append(tuple(float(value) for value in values))
-            sampled_indices.append(indices)
+            sampled.append(indices)
+        logger.debug(
+            "summarized %d videos over %d frames each",
+            len(self.samples),
+            max_frames,
+        )
         return Features(
             sources=tuple(sample.source for sample in self.samples),
-            names=feature_names,
+            names=names,
             values=tuple(rows),
-            frames=tuple(sampled_indices),
-        )
-
-    @staticmethod
-    def stride(sample: Sample, max_frames: int) -> tuple[int, ...]:
-        """Returns deterministic, evenly spaced frame indices for a sample.
-
-        Args:
-            sample: The video sample.
-            max_frames: Largest number of indices to return; at least one.
-
-        Returns:
-            Ascending frame indices from the first to the last frame,
-            numbering ``min(max_frames, frame_count)``.
-
-        Raises:
-            ValueError: If ``max_frames`` is below one.
-        """
-        if max_frames < 1:
-            raise errors.InputError("max_frames must be positive")
-        count = min(max_frames, sample.metadata.frames)
-        return tuple(
-            int(index)
-            for index in numpy.linspace(
-                0,
-                sample.metadata.frames - 1,
-                count,
-                dtype=int,
-            )
+            frames=tuple(sampled),
         )

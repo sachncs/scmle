@@ -24,6 +24,10 @@ def clip(source):
 
 def test_a_future_clip_without_a_time_is_refused_exactly():
     with pytest.raises(errors.InputError) as caught:
-        evidence.Chronology(datetime(2020, 1, 1, tzinfo=UTC), (), (clip("a"),))
+        evidence.Chronology(
+            cutoff=datetime(2020, 1, 1, tzinfo=UTC),
+            train=(),
+            future=(clip("a"),),
+        )
 
     assert str(caught.value) == "future videos must contain observation times"

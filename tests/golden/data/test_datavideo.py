@@ -8,7 +8,6 @@ import numpy
 import pytest
 
 from scmle.data.modalities.video import dataset
-from scmle.data.modalities.video import frames
 from scmle.data.modalities.video import sample
 from scmle.data.modalities.video import stream
 from scmle.data.modalities.video import survey
@@ -57,17 +56,17 @@ class TestVideo:
                           Clips.meta(tracks=1, audio_duration_seconds=2.0, offset=-0.1, tolerance=0.1).synchrony,
                           Clips.meta(tracks=1, audio_duration_seconds=2.0, offset=0.2, tolerance=0.1).synchrony],
             "badmeta": [golden.capture(Clips.meta, **keywords) for keywords in bad],
-            "identify": [sample.identify(value) for value in (" ", "mem://x", "S3://Bucket/v.mp4")],
-            "timestamp": [golden.capture(sample.timestamp, value) for value in
+            "identify": [sample.Sample.identify(value) for value in (" ", "mem://x", "S3://Bucket/v.mp4")],
+            "timestamp": [golden.capture(sample.Sample.timestamp, value) for value in
                           ("2020-01-01T05:00:00+05:00", datetime.datetime(2020, 1, 1, tzinfo=datetime.UTC), "2020-01-01T00:00:00", "bad", 3)],
             "clip": Clips.clip("mem://a", label="x", group_id="g", observation_time="2020-01-01T00:00:00Z"),
             "profile": Clips.clip("mem://a").profile(),
             "badclip": [golden.capture(Clips.clip, "mem://e", b""), golden.capture(sample.Sample.decode, b"abc", Clips.meta(), max_bytes=2)],
-            "measure": [golden.capture(frames.measure, Clips.clip("mem://a"), Clips.decoder, 3, 100),
-                        golden.capture(frames.measure, Clips.clip("mem://a"), Clips.decoder, 3, 4),
-                        golden.capture(frames.measure, Clips.clip("mem://a"), lambda raw, index: numpy.zeros((1, 1)), 0, 100),
-                        golden.capture(frames.measure, Clips.clip("mem://a"), lambda raw, index: 1 / 0, 0, 100)],
-            "stride": [frames.Frames.stride(Clips.clip("mem://a", metadata=Clips.meta(frames=count)), 4) for count in (1, 3, 10)],
+            "measure": [golden.capture(Clips.clip("mem://a").measure, Clips.decoder, 3, 100),
+                        golden.capture(Clips.clip("mem://a").measure, Clips.decoder, 3, 4),
+                        golden.capture(Clips.clip("mem://a").measure, lambda raw, index: numpy.zeros((1, 1)), 0, 100),
+                        golden.capture(Clips.clip("mem://a").measure, lambda raw, index: 1 / 0, 0, 100)],
+            "stride": [Clips.clip("mem://a", metadata=Clips.meta(frames=count)).stride(4) for count in (1, 3, 10)],
         }
         golden.check("sample", observed)
 
@@ -85,15 +84,15 @@ class TestVideo:
             "cutover": data.cutover("2020-01-07T00:00:00Z"),
             "lookahead": data.cutover("2020-01-07T00:00:00Z").lookahead,
             "profiles": data.profiles(),
-            "curate": data.curate().to_dict(),
-            "conflict": dataset.Dataset((first, second, Clips.clip("mem://c"))).curate().to_dict(),
+            "curate": data.curate().encode(),
+            "conflict": dataset.Dataset((first, second, Clips.clip("mem://c"))).curate().encode(),
             "empty": golden.capture(dataset.Dataset, ()),
             "duplicate": golden.capture(dataset.Dataset, (first, first)),
-            "synchronization": survey.synchronization([Clips.clip("mem://s", metadata=Clips.meta(tracks=1, audio_duration_seconds=2.0, offset=0.5, tolerance=0.1)),
-                                                       Clips.clip("mem://t", metadata=Clips.meta(tracks=1))]),
-            "drift": [survey.drift(data.profiles(), ["mp4"], ["h264"], [(4, 2)]), survey.drift(data.profiles(), ["mp4", "mkv"], ["h264", "vp9"], [(4, 2), (8, 8)])],
-            "timeline": [survey.timeline(data.samples), survey.timeline((first,))],
-            "risks": [survey.risks("h", {"unlabeled": 2}, ()), survey.risks("h", {"str:a": 1, "unlabeled": 1}, ())],
+            "synchronization": dataset.Dataset((Clips.clip("mem://s", metadata=Clips.meta(tracks=1, audio_duration_seconds=2.0, offset=0.5, tolerance=0.1)),
+                                                Clips.clip("mem://t", metadata=Clips.meta(tracks=1)))).synchronization(),
+            "drift": [data.drift(["mp4"], ["h264"], [(4, 2)]), data.drift(["mp4", "mkv"], ["h264", "vp9"], [(4, 2), (8, 8)])],
+            "timeline": [data.timeline(), dataset.Dataset((first,)).timeline()],
+            "risks": [survey.Survey.risks("h", {"unlabeled": 2}, ()), survey.Survey.risks("h", {"str:a": 1, "unlabeled": 1}, ())],
         }
         golden.check("dataset", observed)
 
@@ -103,11 +102,11 @@ class TestStream:
 
     def testhelpers(self, golden):
         observed = {
-            "fraction": [golden.capture(stream.fraction, text) for text in ("2.5", "30000/1001", "0/0", "x", "")],
-            "names": stream.names(),
-            "tool": golden.capture(stream.tool, "scmle-no-such-program"),
-            "execute": golden.capture(stream.execute, ["python3", "-c", "print('ok')"], 30.0, "mem://x"),
-            "executefail": golden.capture(stream.execute, ["python3", "-c", "import sys; sys.exit(3)"], 30.0, "mem://x"),
+            "fraction": [golden.capture(stream.Video.fraction, text) for text in ("2.5", "30000/1001", "0/0", "x", "")],
+            "names": stream.Video.names(),
+            "tool": golden.capture(stream.Program(name="scmle-no-such-program").locate),
+            "execute": golden.capture(stream.Program(name="python3").run, ["-c", "print('ok')"], 30.0, "mem://x"),
+            "executefail": golden.capture(stream.Program(name="python3").run, ["-c", "import sys; sys.exit(3)"], 30.0, "mem://x"),
         }
         golden.check("helpers", observed)
 
@@ -119,11 +118,11 @@ class TestStream:
              "-pix_fmt", "yuv420p", "-c:v", "mpeg4", str(path)],
             check=True,
         )
-        metadata = stream.probe(path)
+        metadata = stream.Video(path=path).probe()
         observed = {
             "probe": [metadata.width, metadata.height, metadata.frames, metadata.rate, metadata.codec, metadata.tracks],
-            "frames": list(stream.frames(path, metadata).shape),
-            "describe": list(stream.describe(path).shape),
-            "missing": golden.capture(stream.probe, tmp_path / "none.mp4"),
+            "frames": list(stream.Video(path=path).frames(metadata).shape),
+            "describe": list(stream.Video(path=path).describe().shape),
+            "missing": golden.capture(stream.Video(path=tmp_path / "none.mp4").probe),
         }
         golden.check("probe", observed)
