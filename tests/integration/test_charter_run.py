@@ -287,8 +287,8 @@ def test_a_valid_attestation_keeps_a_certified_suspect_and_is_ledgered(
     # Enforces website/src/learn/when-things-go-wrong.html:150.
     attestation = {
         "column": "echo",
-        "lead_seconds": 60.0,
-        "name_or_id": "A. Owner",
+        "seconds": 60.0,
+        "attestor": "A. Owner",
         "role": "data owner",
         "statement": "echo is the clinic's own earlier reading",
         "evidence": "ticket DATA-7",
@@ -298,7 +298,7 @@ def test_a_valid_attestation_keeps_a_certified_suspect_and_is_ledgered(
     }
     path = tmp_path / "attestations.json"
     path.write_text(
-        json.dumps({"format_version": 1, "attestations": [attestation]})
+        json.dumps({"schema_version": 2, "attestations": [attestation]})
     )
     result = run(
         leaky_frame(binary_frame),

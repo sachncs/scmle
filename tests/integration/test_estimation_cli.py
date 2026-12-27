@@ -62,32 +62,6 @@ def test_load_reads_the_single_word_layout(tmp_path):
     assert policy == Config(estimator="linear", confidence=0.9)
 
 
-def test_load_reads_the_version_one_layout(tmp_path):
-    path = tmp_path / "old.json"
-    path.write_text(
-        json.dumps(
-            {
-                "schema_version": 1,
-                "estimand": {
-                    "name": "slope",
-                    "outcome": "outcome",
-                    "population": "p",
-                    "likelihood": "gaussian",
-                    "feature_names": ["signal"],
-                    "assumptions": ["a"],
-                },
-                "policy": {"estimator": "linear", "confidence_level": 0.8},
-            }
-        ),
-        encoding="utf-8",
-    )
-
-    estimand, policy = estimation.load(path)
-
-    assert estimand.features == ("signal",)
-    assert policy.confidence == 0.8
-
-
 @pytest.mark.parametrize(
     ("content", "message"),
     [

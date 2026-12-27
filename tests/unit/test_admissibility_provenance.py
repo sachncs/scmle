@@ -209,7 +209,9 @@ def test_digest_changes_with_any_edit():
 
 def test_from_dict_rejects_unknown_versions_and_fields():
     table = provenance.Dictionary((make_field("a"),)).encode()
-    with pytest.raises(ValueError, match="schema version 9; this build reads only"):
+    with pytest.raises(
+        ValueError, match="schema version 9; this build reads only"
+    ):
         provenance.Dictionary.decode({**table, "schema_version": 9})
     with pytest.raises(ValueError, match="no schema_version"):
         provenance.Dictionary.decode({"fields": table["fields"]})

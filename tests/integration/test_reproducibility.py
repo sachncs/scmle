@@ -58,7 +58,7 @@ def make_facts(scores, std=0.02, selected="logistic_regression"):
     }
     return {
         "config": {"seed": 42},
-        "dataset": {"data_hash": "h"},
+        "dataset": {"digests": {"data": "h"}},
         "split": "s",
         "trials": [trial],
         "selected": (selected, "default", "{}"),

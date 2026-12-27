@@ -57,7 +57,7 @@ def database(path):
 
 def plan_file(tmp_path, unit="customer"):
     note = {
-        "name_or_id": "A. Owner",
+        "attestor": "A. Owner",
         "role": "data owner",
         "statement": "recorded is set at commit",
         "evidence": "commit log table",

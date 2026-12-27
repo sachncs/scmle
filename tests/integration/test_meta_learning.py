@@ -2,9 +2,11 @@
 
 import numpy
 import pandas
+import pytest
 import support
 
 import scmle.api.project
+from scmle.contracts import errors
 from scmle.storage import stores
 
 
@@ -73,7 +75,7 @@ def test_planning_without_a_database_creates_nothing(tmp_path):
     )
 
 
-def test_old_databases_are_migrated(tmp_path):
+def test_old_databases_are_refused(tmp_path):
     import sqlite3
 
     path = tmp_path / "experiments.sqlite"
@@ -86,10 +88,6 @@ def test_old_databases_are_migrated(tmp_path):
     )
     connection.commit()
     connection.close()
-    store = stores.Sqlite(path)
-    store.commence("r", "h", "d", "2026-10-15T00:00:00+00:00")
-    store.revise(
-        "r", fingerprint={"a": 1.0}, task="regression", selected_strategy="x"
-    )
-    assert store.runs()[0]["selected_strategy"] == "x"
+    with pytest.raises(errors.ArtifactError, match="older runs table"):
+        stores.Sqlite(path)
     assert isinstance(scmle.api.project.Project, type)
