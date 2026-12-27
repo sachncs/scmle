@@ -140,38 +140,7 @@ class Config(sections.Section):
         """
         if not isinstance(values, dict):
             return values
-        values = cls.normalize(values)
-        record = sections.Dataset.normalize(values.get("data"))
-        delays = record.get("delays") or {}
-        if not delays:
-            return values
-        declared = values.get("derivation")
-        layout = (
-            declared.model_dump()
-            if isinstance(declared, graph.Derivation)
-            else dict(declared or {})
-        )
-        nodes = list(layout.get("nodes", []))
-        present = {node["name"] for node in nodes}
-        for column, delay in delays.items():
-            name = f"{column}{graph.DELAYED_SUFFIX}"
-            if name not in present:
-                nodes.append(
-                    {
-                        "name": name,
-                        "op": "lag",
-                        "inputs": [column],
-                        "params": {"k": delay},
-                    }
-                )
-        excluded = list(record.get("excluded", []))
-        excluded += [c for c in delays if c not in excluded]
-        logger.debug("lagged %d delayed columns", len(delays))
-        return {
-            **values,
-            "data": {**record, "excluded": excluded},
-            "derivation": {**layout, "nodes": nodes},
-        }
+        return Consistency.delay(cls.normalize(values))
 
     @pydantic.model_validator(mode="before")
     @classmethod
@@ -242,10 +211,10 @@ class Config(sections.Section):
                 data columns.
         """
         data, validation = self.data, self.validation
-        self.partitioned()
-        self.ordered()
-        self.streamed()
-        self.targeted()
+        Consistency.partitioned(self)
+        Consistency.ordered(self)
+        Consistency.streamed(self)
+        Consistency.targeted(self)
         if (self.task == "uplift") != (data.treatment is not None):
             raise errors.InputError(
                 "uplift tasks need data.treatment, and only uplift "
@@ -256,7 +225,7 @@ class Config(sections.Section):
                 "ranking tasks need data.query, and only ranking "
                 "tasks may set it"
             )
-        self.exclusive()
+        Consistency.exclusive(self)
         wanted = self.selection.maximize
         if wanted and self.metric and wanted != self.metric:
             raise errors.InputError(
@@ -376,7 +345,61 @@ class Config(sections.Section):
             }
         return found
 
-    def partitioned(self) -> None:
+
+class Consistency:
+    """The expansion and checks across fields that `Config` runs.
+
+    Each takes the configuration it checks (or, for `delay`, the raw
+    specification it expands), so `Config` keeps its fields, the
+    validators that call these and what the fields derive.
+    """
+
+    @staticmethod
+    def delay(values: dict[str, Any]) -> dict[str, Any]:
+        """Adds a lagged node and an exclusion for each delayed column.
+
+        Args:
+            values: The normalised raw specification (`Config.lag`).
+
+        Returns:
+            The specification with a lagged node for each column in
+            `data.delays` and those columns excluded; unchanged when there
+            are no delays.
+        """
+        record = sections.Dataset.normalize(values.get("data"))
+        delays = record.get("delays") or {}
+        if not delays:
+            return values
+        declared = values.get("derivation")
+        layout = (
+            declared.model_dump()
+            if isinstance(declared, graph.Derivation)
+            else dict(declared or {})
+        )
+        nodes = list(layout.get("nodes", []))
+        present = {node["name"] for node in nodes}
+        for column, delay in delays.items():
+            name = f"{column}{graph.DELAYED_SUFFIX}"
+            if name not in present:
+                nodes.append(
+                    {
+                        "name": name,
+                        "op": "lag",
+                        "inputs": [column],
+                        "params": {"k": delay},
+                    }
+                )
+        excluded = list(record.get("excluded", []))
+        excluded += [c for c in delays if c not in excluded]
+        logger.debug("lagged %d delayed columns", len(delays))
+        return {
+            **values,
+            "data": {**record, "excluded": excluded},
+            "derivation": {**layout, "nodes": nodes},
+        }
+
+    @staticmethod
+    def partitioned(config: "Config") -> None:
         """Checks the validation strategy against the columns it needs.
 
         Raises:
@@ -384,7 +407,7 @@ class Config(sections.Section):
                 not fit the strategy, feature delays are inconsistent, or
                 stratified validation is used with a task that has no classes.
         """
-        data, validation = self.data, self.validation
+        data, validation = config.data, config.validation
         if validation.strategy == "group" and not (data.group or data.query):
             raise errors.InputError(
                 "strategy 'group' requires data.group "
@@ -415,7 +438,7 @@ class Config(sections.Section):
             raise errors.InputError("feature delays must be at least 1 row")
         stale = [
             node.name
-            for node in self.derivation.nodes
+            for node in config.derivation.nodes
             if set(node.inputs) & set(data.delays)
             and not node.name.endswith(graph.DELAYED_SUFFIX)
         ]
@@ -424,7 +447,7 @@ class Config(sections.Section):
                 f"feature nodes {stale} read a delayed column directly; "
                 f"read '<column>{graph.DELAYED_SUFFIX}' instead"
             )
-        if validation.strategy == "stratified" and self.task in (
+        if validation.strategy == "stratified" and config.task in (
             "regression",
             "survival",
             "ordinal",
@@ -435,10 +458,11 @@ class Config(sections.Section):
             "uplift",
         ):
             raise errors.InputError(
-                f"stratified validation is undefined for {self.task}"
+                f"stratified validation is undefined for {config.task}"
             )
 
-    def ordered(self) -> None:
+    @staticmethod
+    def ordered(config: "Config") -> None:
         """Checks that survival and ordinal tasks have their columns.
 
         Raises:
@@ -446,23 +470,24 @@ class Config(sections.Section):
                 match the task, the order repeats a label, or an ordinal task
                 has fewer than three levels.
         """
-        data = self.data
-        if (self.task == "survival") != (data.event is not None):
+        data = config.data
+        if (config.task == "survival") != (data.event is not None):
             raise errors.InputError(
                 "survival tasks need data.event, and only survival tasks "
                 "may set it"
             )
-        if (self.task == "ordinal") != bool(data.order):
+        if (config.task == "ordinal") != bool(data.order):
             raise errors.InputError(
                 "ordinal tasks need data.order, and only ordinal tasks "
                 "may set it"
             )
         if len(set(data.order)) != len(data.order):
             raise errors.InputError("data.order must not repeat a label")
-        if self.task == "ordinal" and len(data.order) < MIN_ORDINAL_LEVELS:
+        if config.task == "ordinal" and len(data.order) < MIN_ORDINAL_LEVELS:
             raise errors.InputError("ordinal tasks need at least three levels")
 
-    def streamed(self) -> None:
+    @staticmethod
+    def streamed(config: "Config") -> None:
         """Checks streaming training and fairness mitigation settings.
 
         Raises:
@@ -471,14 +496,14 @@ class Config(sections.Section):
                 reweighing conflicts with a weight column, or a mitigation has
                 no sensitive column to act on.
         """
-        data = self.data
+        data = config.data
         if data.memory is not None and (
             data.time
             or data.group
             or data.query
             or data.horizon
             or data.delays
-            or self.derivation.nodes
+            or config.derivation.nodes
             or data.unlabeled != "block"
         ):
             raise errors.InputError(
@@ -488,22 +513,23 @@ class Config(sections.Section):
             )
         if data.training == "stream" and data.memory is None:
             raise errors.InputError("training='stream' needs data.memory")
-        if self.fairness.mitigation == "reweighing" and data.weight not in (
+        if config.fairness.mitigation == "reweighing" and data.weight not in (
             None,
             FAIRNESS_WEIGHT,
         ):
             raise errors.InputError(
                 "fairness reweighing cannot be combined with data.weight"
             )
-        if self.fairness.mitigation != "none":
-            chosen = self.fairness.column or next(iter(data.sensitive), None)
+        if config.fairness.mitigation != "none":
+            chosen = config.fairness.column or next(iter(data.sensitive), None)
             if chosen is None or chosen not in data.sensitive:
                 raise errors.InputError(
                     "fairness mitigation needs a column listed in "
                     "data.sensitive"
                 )
 
-    def targeted(self) -> None:
+    @staticmethod
+    def targeted(config: "Config") -> None:
         """Checks that forecast and multi-target tasks have their columns.
 
         Raises:
@@ -512,8 +538,8 @@ class Config(sections.Section):
                 task, repeat, number fewer than two, or do not start with the
                 target.
         """
-        data = self.data
-        if self.task == "forecast":
+        data = config.data
+        if config.task == "forecast":
             if not (data.horizon and data.time):
                 raise errors.InputError(
                     "forecast tasks need data.horizon and data.time"
@@ -522,7 +548,7 @@ class Config(sections.Section):
             raise errors.InputError(
                 "data.horizon applies to forecast tasks only"
             )
-        multi = self.task in ("multilabel", "multioutput", "forecast")
+        multi = config.task in ("multilabel", "multioutput", "forecast")
         if multi != bool(data.targets):
             raise errors.InputError(
                 "multilabel and multioutput tasks need data.targets, and "
@@ -540,7 +566,8 @@ class Config(sections.Section):
                     "data.targets must start with data.target"
                 )
 
-    def exclusive(self) -> None:
+    @staticmethod
+    def exclusive(config: "Config") -> None:
         """Checks that the target column is not reused for another role.
 
         Raises:
@@ -548,7 +575,7 @@ class Config(sections.Section):
                 the target is an id, excluded, constrained, sensitive or
                 unavailable column, or a monotonic constraint is not +1 or -1.
         """
-        data = self.data
+        data = config.data
         if data.event == data.target:
             raise errors.InputError("data.event must differ from the target")
         for name in ("group", "time"):

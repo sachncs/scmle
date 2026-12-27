@@ -614,7 +614,7 @@ class TestConfig:
             "exclusive": "exclusive",
         }
         calls = {
-            label: golden.locate(module, name, "Config")
+            label: golden.locate(module, name, "Consistency")
             for label, name in names.items()
         }
         base = self.base()

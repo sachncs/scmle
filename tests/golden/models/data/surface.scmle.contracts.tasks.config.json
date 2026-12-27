@@ -61,10 +61,6 @@
     "kind": "method",
     "signature": "(self) -> scmle.contracts.tasks.sections.Strategies"
    },
-   "exclusive": {
-    "kind": "method",
-    "signature": "(self) -> None"
-   },
    "expand": {
     "kind": "classmethod",
     "signature": "(cls, values: Any) -> Any"
@@ -80,14 +76,6 @@
    "model_config": {
     "kind": "dict"
    },
-   "ordered": {
-    "kind": "method",
-    "signature": "(self) -> None"
-   },
-   "partitioned": {
-    "kind": "method",
-    "signature": "(self) -> None"
-   },
    "parts": {
     "kind": "classmethod",
     "signature": "(cls) -> dict[str, type[scmle.contracts.tasks.sections.Section]]"
@@ -99,19 +87,44 @@
     "kind": "classmethod",
     "signature": "(cls) -> dict[str, str]"
    },
-   "streamed": {
-    "kind": "method",
-    "signature": "(self) -> None"
-   },
-   "targeted": {
-    "kind": "method",
-    "signature": "(self) -> None"
-   },
    "vocabulary": {
     "kind": "dict"
    }
   },
   "signature": "(*, version: int = 1, data: scmle.contracts.tasks.sections.Dataset, task: Literal['auto', 'classification', 'regression', 'survival', 'ordinal', 'ranking', 'multilabel', 'multioutput', 'forecast', 'uplift', 'binary_classification', 'multiclass_classification'] = 'auto', metric: str | None = None, validation: scmle.contracts.tasks.sections.Validation = <factory>, resources: scmle.contracts.tasks.sections.Resources = <factory>, search: scmle.contracts.tasks.sections.Search = <factory>, strategies: scmle.contracts.tasks.sections.Strategies = <factory>, models: scmle.contracts.tasks.sections.Candidates = <factory>, derivation: scmle.contracts.tasks.graph.Derivation = <factory>, ensemble: scmle.contracts.tasks.sections.Stacking = <factory>, selection: scmle.contracts.tasks.sections.Selection = <factory>, decision: scmle.contracts.tasks.sections.Threshold = <factory>, fairness: scmle.contracts.tasks.sections.Parity = <factory>, problem: scmle.contracts.tasks.sections.Problem = <factory>, leakage: Literal['warn', 'block'] = 'warn', charter: str | None = None, ledger: Literal['e-lond', 'lord++', 'saffron'] = 'e-lond', confirmation: Literal['bh', 'by', 'holm', 'bonferroni'] = 'by', failure: Literal['unconfirmed'] = 'unconfirmed', mode: Literal['off', 'decisions', 'promotion', 'full'] = 'full', home: str | None = None, attestations: str | None = None) -> None"
+ },
+ "Consistency": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "delay": {
+    "kind": "staticmethod",
+    "signature": "(values: dict[str, typing.Any]) -> dict[str, typing.Any]"
+   },
+   "exclusive": {
+    "kind": "staticmethod",
+    "signature": "(config: 'Config') -> None"
+   },
+   "ordered": {
+    "kind": "staticmethod",
+    "signature": "(config: 'Config') -> None"
+   },
+   "partitioned": {
+    "kind": "staticmethod",
+    "signature": "(config: 'Config') -> None"
+   },
+   "streamed": {
+    "kind": "staticmethod",
+    "signature": "(config: 'Config') -> None"
+   },
+   "targeted": {
+    "kind": "staticmethod",
+    "signature": "(config: 'Config') -> None"
+   }
+  },
+  "signature": "()"
  },
  "FAIRNESS_WEIGHT": {
   "kind": "constant",
