@@ -251,7 +251,7 @@ class Embedder(base.TransformerMixin, estimators.Estimator):  # type: ignore[mis
             )
         estimator = serialized.get("estimator")
         if not isinstance(estimator, cls):
-            raise errors.InputError("checkpoint does not contain a Embedder")
+            raise errors.InputError("checkpoint does not contain an Embedder")
         validation.check_is_fitted(estimator, attributes=["state_"])
         expected = json.loads(json.dumps(estimator.inventory()))
         if meta != expected:
