@@ -510,6 +510,138 @@ CAVEATS = {
 }
 
 
+class Triage(abc.ABC):
+    """How the error report ranks a task's rows and what it summarizes.
+
+    Every subclass names the tasks it ranks in `kinds`, and defining it
+    registers one instance under each of them in `registry`.
+
+    Attributes:
+        ranking: The ranking rule, a key of `CAVEATS`.
+        kinds: The tasks the subclass ranks.
+        registry: An instance of every subclass, by task.
+    """
+
+    __slots__ = ()
+
+    ranking: ClassVar[str]
+    kinds: ClassVar[frozenset[tasks.Task]]
+    registry: ClassVar[dict[tasks.Task, "Triage"]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers an instance of a subclass under each of its tasks.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        for task in cls.kinds:
+            Triage.registry[task] = cls()
+
+    @abc.abstractmethod
+    def rank(
+        self, inputs: Input, predicted: numpy.ndarray, ids: list[str]
+    ) -> tuple[list[dict[str, Any]], dict[str, float]]:
+        """The worst rows, worst first, and the summary of every row.
+
+        Args:
+            inputs: The fitted candidate and evaluation data.
+            predicted: The model's prediction of each evaluation row.
+            ids: The evaluation index of each row, as text.
+
+        Returns:
+            Up to `MAX_ERROR_ROWS` row records and the summary statistic.
+        """
+
+
+class Confidence(Triage):
+    """Misclassified rows first, then by low confidence."""
+
+    __slots__ = ()
+
+    ranking = "misclassification_then_low_confidence"
+    kinds = CLASSIFICATION
+
+    def rank(
+        self, inputs: Input, predicted: numpy.ndarray, ids: list[str]
+    ) -> tuple[list[dict[str, Any]], dict[str, float]]:
+        """The worst classified rows and the misclassified count.
+
+        Args:
+            inputs: The fitted candidate and evaluation data.
+            predicted: The model's label of each evaluation row.
+            ids: The evaluation index of each row, as text.
+
+        Returns:
+            The misclassified rows first, then by low top-class
+            probability, and the number of misclassified rows.
+        """
+        probabilities = numpy.asarray(
+            inputs.estimator.predict_proba(inputs.features)
+        )
+        confidence = probabilities.max(axis=1)
+        incorrect = predicted != inputs.target.to_numpy()
+        positions = Errors.worst(
+            [
+                (not bool(incorrect[k]), float(confidence[k]), k)
+                for k in range(len(predicted))
+            ]
+        )
+        rows = [
+            {
+                "row_id": ids[position],
+                "actual": str(inputs.target.iloc[position]),
+                "predicted": str(predicted[position]),
+                "confidence": float(confidence[position]),
+                "misclassified": bool(incorrect[position]),
+            }
+            for position in positions
+        ]
+        return rows, {"misclassified_count": int(incorrect.sum())}
+
+
+class Absolute(Triage):
+    """Rows by absolute error, largest first."""
+
+    __slots__ = ()
+
+    ranking = "absolute_error"
+    kinds = REGRESSION_ONLY
+
+    def rank(
+        self, inputs: Input, predicted: numpy.ndarray, ids: list[str]
+    ) -> tuple[list[dict[str, Any]], dict[str, float]]:
+        """The rows of largest absolute error and the mean absolute error.
+
+        Args:
+            inputs: The fitted candidate and evaluation data.
+            predicted: The model's value of each evaluation row.
+            ids: The evaluation index of each row, as text.
+
+        Returns:
+            The rows of largest absolute error first, and the mean
+            absolute error.
+        """
+        actual = inputs.target.to_numpy(dtype=float)
+        numeric = predicted.astype(float)
+        residual = actual - numeric
+        absolute = numpy.abs(residual)
+        positions = Errors.worst(
+            [(-float(absolute[k]), k) for k in range(len(predicted))]
+        )
+        rows = [
+            {
+                "row_id": ids[position],
+                "actual": float(actual[position]),
+                "predicted": float(numeric[position]),
+                "residual": float(residual[position]),
+                "absolute_error": float(absolute[position]),
+            }
+            for position in positions
+        ]
+        return rows, {"mean_absolute_error": float(absolute.mean())}
+
+
 class Errors(Diagnostic):
     """Identifies the highest-risk held-out rows without exposing features."""
 
@@ -539,60 +671,15 @@ class Errors(Diagnostic):
 
         Returns:
             The task, row count and up to `MAX_ERROR_ROWS` rows ranked
-            worst first, with the ranking rule and stated limitations.
-            Classification ranks misclassified rows first, then by low
-            confidence, and also reports the misclassified count;
-            regression ranks by absolute error and reports the mean
-            absolute error.
+            worst first by the task's `Triage` (`Confidence` for
+            classification, `Absolute` for regression), with its summary,
+            the ranking rule and stated limitations.
         """
         predicted = numpy.asarray(inputs.estimator.predict(inputs.features))
         ids = [str(value) for value in inputs.features.index]
-        if inputs.task in CLASSIFICATION:
-            probabilities = numpy.asarray(
-                inputs.estimator.predict_proba(inputs.features)
-            )
-            confidence = probabilities.max(axis=1)
-            incorrect = predicted != inputs.target.to_numpy()
-            positions = self.worst(
-                [
-                    (not bool(incorrect[k]), float(confidence[k]), k)
-                    for k in range(len(predicted))
-                ]
-            )
-            rows = [
-                {
-                    "row_id": ids[position],
-                    "actual": str(inputs.target.iloc[position]),
-                    "predicted": str(predicted[position]),
-                    "confidence": float(confidence[position]),
-                    "misclassified": bool(incorrect[position]),
-                }
-                for position in positions
-            ]
-            summary: dict[str, float] = {
-                "misclassified_count": int(incorrect.sum())
-            }
-            ranking = "misclassification_then_low_confidence"
-        else:
-            actual = inputs.target.to_numpy(dtype=float)
-            numeric_prediction = predicted.astype(float)
-            residual = actual - numeric_prediction
-            absolute = numpy.abs(residual)
-            positions = self.worst(
-                [(-float(absolute[k]), k) for k in range(len(predicted))]
-            )
-            rows = [
-                {
-                    "row_id": ids[position],
-                    "actual": float(actual[position]),
-                    "predicted": float(numeric_prediction[position]),
-                    "residual": float(residual[position]),
-                    "absolute_error": float(absolute[position]),
-                }
-                for position in positions
-            ]
-            summary = {"mean_absolute_error": float(absolute.mean())}
-            ranking = "absolute_error"
+        triage = Triage.registry[inputs.task]
+        rows, summary = triage.rank(inputs, predicted, ids)
+        ranking = triage.ranking
         return {
             "task": inputs.task.value,
             "row_count": len(predicted),
