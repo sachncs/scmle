@@ -32,7 +32,7 @@ def rejection_rate(clusters, smallest, largest, seed):
         labels = numpy.repeat(numpy.arange(clusters), sizes)
         effect = numpy.repeat(rng.normal(size=clusters), sizes)
         values = effect + rng.normal(size=labels.size)
-        rejected += baseline.ttest(values, labels).p_value <= ALPHA
+        rejected += baseline.Clustered.ttest(values, labels).p_value <= ALPHA
     return rejected / RUNS
 
 

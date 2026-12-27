@@ -22,15 +22,15 @@ def file_digest(path: pathlib.Path) -> str:
 def digests() -> dict[str, str]:
     """Charter hash and artifact digests of the seeded framing draft."""
     frame = test_framing_draft.table()
-    result = draft.frame(
-        test_framing_draft.request(frame),
-        frame,
-        cost_model=test_framing_draft.MODEL,
-        baseline_column="current_rule",
-    )
+    result = draft.Framer(
+        request=test_framing_draft.request(frame),
+        sample=frame,
+        cost=test_framing_draft.MODEL,
+        column="current_rule",
+    ).frame()
     out: dict[str, str] = {"charter_hash": result.charter.digest}
     with tempfile.TemporaryDirectory() as folder:
         root = pathlib.Path(folder)
-        for name in sorted(draft.emit(result, root)):
+        for name in sorted(result.emit(root)):
             out[name] = file_digest(root / name)
     return out

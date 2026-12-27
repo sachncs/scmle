@@ -11,7 +11,16 @@ from scmle.evaluation import coverage
 pytestmark = pytest.mark.usefixtures("certified")
 
 HUMAN = (costs.Basis.HUMAN,) * 4
-MODEL = costs.Tariff(0.0, 5.0, 1.0, 0.0, 0.1, 0.4, HUMAN, costs.Basis.HUMAN)
+MODEL = costs.Tariff(
+    c_00=0.0,
+    c_01=5.0,
+    c_10=1.0,
+    c_11=0.0,
+    low=0.1,
+    high=0.4,
+    sources=HUMAN,
+    basis=costs.Basis.HUMAN,
+)
 RULE = {"column": "score", "threshold": 0.4}
 
 
@@ -31,7 +40,7 @@ def test_cluster_test_matches_reference_loop():
     rng = numpy.random.default_rng(3)
     d = rng.normal(0.1, 1.0, 120)
     clusters = rng.integers(0, 12, 120)
-    got = baseline.ttest(d, clusters)
+    got = baseline.Clustered.ttest(d, clusters)
     assert got.se == pytest.approx(
         reference_cluster_se(list(d), list(clusters)), rel=1e-12
     )
@@ -43,9 +52,9 @@ def test_cluster_test_matches_reference_loop():
 
 def test_cluster_test_needs_two_clusters_and_aligned_inputs():
     with pytest.raises(ValueError):
-        baseline.ttest([1.0, 2.0], [0, 0])
+        baseline.Clustered.ttest([1.0, 2.0], [0, 0])
     with pytest.raises(ValueError):
-        baseline.ttest([1.0, 2.0], [0, 1, 2])
+        baseline.Clustered.ttest([1.0, 2.0], [0, 1, 2])
 
 
 def test_delta_is_linear_in_the_weight():
@@ -55,15 +64,17 @@ def test_delta_is_linear_in_the_weight():
     b = (rng.random(300) < 0.4).astype(float)
 
     def delta(t):
-        return baseline.advantage(y, a, b, t).mean()
+        return costs.Outcomes(y).advantage(a, b, t).mean()
 
     lo, mid, hi = 0.1, 0.25, 0.4
-    w = [costs.odds(t) for t in (lo, mid, hi)]
+    w = [costs.Outcomes.odds(t) for t in (lo, mid, hi)]
     interpolated = delta(lo) + (delta(hi) - delta(lo)) * (w[1] - w[0]) / (
         w[2] - w[0]
     )
     assert delta(mid) == pytest.approx(interpolated, abs=1e-12)
-    expected = costs.net_benefit(y, a, mid) - costs.net_benefit(y, b, mid)
+    expected = costs.Outcomes(y).benefit(a, mid) - costs.Outcomes(y).benefit(
+        b, mid
+    )
     assert delta(mid) == pytest.approx(expected, abs=1e-12)
 
 
@@ -97,11 +108,15 @@ def test_power_where_the_closed_form_allows_it():
 
 def test_selective_labels_flag_and_clean_worlds():
     flagged = sum(
-        baseline.screen(*framing_certify.label_world(True, 10_000 + s)).flagged
+        baseline.Selectivity.screen(
+            *framing_certify.label_world(True, 10_000 + s)
+        ).flagged
         for s in range(60)
     )
     clean = sum(
-        baseline.screen(*framing_certify.label_world(False, 10_000 + s)).flagged
+        baseline.Selectivity.screen(
+            *framing_certify.label_world(False, 10_000 + s)
+        ).flagged
         for s in range(60)
     )
     assert flagged == 60
@@ -109,7 +124,7 @@ def test_selective_labels_flag_and_clean_worlds():
 
 
 def test_selective_labels_small_arm_is_not_flagged():
-    got = baseline.screen([1, 0, 1, 1], [1, 0, 1, 1])
+    got = baseline.Selectivity.screen([1, 0, 1, 1], [1, 0, 1, 1])
     assert not got.flagged and got.p_value == 1.0
 
 
@@ -118,7 +133,7 @@ def rows(seed=0, g=60, se_a=0.85, fp_a=0.1):
 
 
 def guard(alpha=0.05):
-    return baseline.Evaluator(baseline.register(MODEL, RULE, alpha))
+    return baseline.Evaluator(baseline.Registration.freeze(MODEL, RULE, alpha))
 
 
 def test_claim_is_issued_with_a_real_gain_and_only_once():
@@ -139,7 +154,16 @@ def test_changed_rule_or_costs_after_registration_raise():
     y, a, b, group = rows()
     with pytest.raises(baseline.BaselineError, match="differs"):
         guard().evaluate(y, a, b, group, rule={"column": "other"}, model=MODEL)
-    other = costs.Tariff(0.0, 4.0, 1.0, 0.0, 0.1, 0.4, HUMAN, costs.Basis.HUMAN)
+    other = costs.Tariff(
+        c_00=0.0,
+        c_01=4.0,
+        c_10=1.0,
+        c_11=0.0,
+        low=0.1,
+        high=0.4,
+        sources=HUMAN,
+        basis=costs.Basis.HUMAN,
+    )
     with pytest.raises(baseline.BaselineError, match="differs"):
         guard().evaluate(y, a, b, group, rule=RULE, model=other)
 
@@ -186,10 +210,10 @@ def test_input_tier_caps_the_claim():
 
 def test_profile_on_x_withholds_a_biased_baseline():
     y, b = rows()[0], rows()[2]
-    clean = baseline.gauge(y, b, MODEL)
+    clean = baseline.Selectivity.gauge(y, b, MODEL)
     assert len(clean["net_benefit_baseline"]) == 5
     y2 = y.copy()
     y2[b == 0] = numpy.nan
-    biased = baseline.gauge(y2, b, MODEL)
+    biased = baseline.Selectivity.gauge(y2, b, MODEL)
     assert biased["net_benefit_baseline"] == baseline.NOT_COMPUTED
     assert biased["selective_labels"]["flagged"]

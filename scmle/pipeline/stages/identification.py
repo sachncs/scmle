@@ -69,7 +69,7 @@ class Identification(qualification.Qualification):
         """
         data = board.services.spec.data
         columns = [*view.features.columns, data.target]
-        document = draft.linkage(charter, columns)
+        document = draft.Request.linkage(charter, columns)
         board.journal.write("framing_link.json", document)
         board.journal.emit(
             "framing.completed",

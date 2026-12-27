@@ -2,7 +2,7 @@ import numpy
 import pytest
 
 from benchmarks.qualification import framing_certify
-from scmle.assurance.framing import baseline
+from scmle.assurance.framing import costs
 from scmle.assurance.framing import feasibility
 
 
@@ -11,7 +11,9 @@ def test_intraclass_recovers_known_rho():
     g, m, rho = 400, 10, 0.3
     effects = rng.normal(0, rho**0.5, g)
     d = numpy.repeat(effects, m) + rng.normal(0, (1 - rho) ** 0.5, g * m)
-    got, size = feasibility.intraclass(d, numpy.repeat(numpy.arange(g), m))
+    got, size = feasibility.Verdict.intraclass(
+        d, numpy.repeat(numpy.arange(g), m)
+    )
     assert got == pytest.approx(rho, abs=0.05)
     assert size == m
 
@@ -42,8 +44,8 @@ def test_near_the_boundary_the_report_says_inconclusive():
     y, a, b, group = framing_certify.world(
         framing_certify.DEV_SEED_BASE, 60, 0.85, 0.12
     )
-    d = baseline.advantage(y, a, b, 0.1)
-    report = feasibility.assess(
+    d = costs.Outcomes(y).advantage(a, b, 0.1)
+    report = feasibility.Verdict.assess(
         d,
         group,
         delta_min=0.04,
@@ -59,7 +61,7 @@ def test_near_the_boundary_the_report_says_inconclusive():
 
 def test_invalid_inputs_are_rejected():
     with pytest.raises(ValueError):
-        feasibility.assess(
+        feasibility.Verdict.assess(
             [1.0, 1.0, 1.0],
             [0, 1, 2],
             delta_min=0.1,
@@ -69,7 +71,7 @@ def test_invalid_inputs_are_rejected():
             power=0.8,
         )
     with pytest.raises(ValueError):
-        feasibility.assess(
+        feasibility.Verdict.assess(
             [1.0, 2.0, 4.0],
             [0, 1, 2],
             delta_min=0.0,

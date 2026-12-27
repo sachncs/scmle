@@ -15,7 +15,16 @@ from scmle.contracts import signing
 pytestmark = pytest.mark.usefixtures("certified")
 
 HUMAN = (costs.Basis.HUMAN,) * 4
-MODEL = costs.Tariff(0.0, 5.0, 1.0, 0.0, 0.1, 0.4, HUMAN, costs.Basis.HUMAN)
+MODEL = costs.Tariff(
+    c_00=0.0,
+    c_01=5.0,
+    c_10=1.0,
+    c_11=0.0,
+    low=0.1,
+    high=0.4,
+    sources=HUMAN,
+    basis=costs.Basis.HUMAN,
+)
 RULE = {"column": "score", "threshold": 0.4}
 
 
@@ -33,39 +42,39 @@ def test_the_constants_are_the_documented_ones():
 
 
 def test_vector_converts_and_names_the_bad_argument():
-    result = baseline.vector([1, 2, 3], "d")
+    result = baseline.Clustered.vector([1, 2, 3], "d")
     assert result.dtype == float and result.tolist() == [1.0, 2.0, 3.0]
     with pytest.raises(ValueError, match=r"^d must be a non-empty 1-d array$"):
-        baseline.vector([], "d")
+        baseline.Clustered.vector([], "d")
     with pytest.raises(ValueError, match=r"^zz must be a non-empty 1-d array$"):
-        baseline.vector([[1.0, 2.0]], "zz")
-    assert baseline.vector([5.0], "d").tolist() == [5.0]
+        baseline.Clustered.vector([[1.0, 2.0]], "zz")
+    assert baseline.Clustered.vector([5.0], "d").tolist() == [5.0]
 
 
 def test_the_paired_difference_is_the_documented_gain_per_row():
     y = [1, 1, 0, 0, 1]
     a = [1, 0, 1, 0, 1]
     b = [0, 1, 0, 1, 1]
-    got = baseline.advantage(y, a, b, 0.25)
+    got = costs.Outcomes(y).advantage(a, b, 0.25)
     w = 0.25 / 0.75
     assert got.tolist() == pytest.approx([1.0, -1.0, -w, w, 0.0])
 
 
 def test_the_paired_difference_checks_lengths_and_names_arguments():
     with pytest.raises(ValueError, match=r"^y, a and b must have the same"):
-        baseline.advantage([1, 0], [1, 0, 1], [1, 0], 0.2)
+        costs.Outcomes([1, 0]).advantage([1, 0, 1], [1, 0], 0.2)
     with pytest.raises(ValueError, match=r"^y must"):
-        baseline.advantage([2, 0], [1, 0], [1, 0], 0.2)
+        costs.Outcomes([2, 0]).advantage([1, 0], [1, 0], 0.2)
     with pytest.raises(ValueError, match=r"^a must"):
-        baseline.advantage([1, 0], [2, 0], [1, 0], 0.2)
+        costs.Outcomes([1, 0]).advantage([2, 0], [1, 0], 0.2)
     with pytest.raises(ValueError, match=r"^b must"):
-        baseline.advantage([1, 0], [1, 0], [2, 0], 0.2)
+        costs.Outcomes([1, 0]).advantage([1, 0], [2, 0], 0.2)
     with pytest.raises(ValueError, match="strictly between"):
-        baseline.advantage([1, 0], [1, 0], [1, 0], 1.0)
+        costs.Outcomes([1, 0]).advantage([1, 0], [1, 0], 1.0)
 
 
 def test_cluster_test_returns_every_field_for_a_hand_worked_case():
-    got = baseline.ttest([1.0, 2.0, 3.0, 4.0], ["a", "a", "b", "b"])
+    got = baseline.Clustered.ttest([1.0, 2.0, 3.0, 4.0], ["a", "a", "b", "b"])
     assert got.mean == 2.5
     assert got.se == pytest.approx(1.0)
     assert got.df == 1
@@ -77,7 +86,7 @@ def test_cluster_test_returns_every_field_for_a_hand_worked_case():
 
 def test_cluster_test_three_clusters_uses_the_small_sample_factor():
     d = [1.0, 0.0, 2.0, 3.0, 1.0, 5.0]
-    got = baseline.ttest(d, [0, 0, 1, 1, 2, 2])
+    got = baseline.Clustered.ttest(d, [0, 0, 1, 1, 2, 2])
     mean = sum(d) / 6
     sums = [
         (1 - mean) + (0 - mean),
@@ -91,45 +100,45 @@ def test_cluster_test_three_clusters_uses_the_small_sample_factor():
 
 
 def test_cluster_test_with_no_spread_decides_by_the_sign_of_the_mean():
-    positive = baseline.ttest([1.0, 1.0, 1.0, 1.0], [0, 0, 1, 1])
+    positive = baseline.Clustered.ttest([1.0, 1.0, 1.0, 1.0], [0, 0, 1, 1])
     assert positive.se == 0.0
     assert positive.statistic == math.inf and positive.p_value == 0.0
-    negative = baseline.ttest([-1.0, -1.0, -1.0, -1.0], [0, 0, 1, 1])
+    negative = baseline.Clustered.ttest([-1.0, -1.0, -1.0, -1.0], [0, 0, 1, 1])
     assert negative.statistic == -math.inf and negative.p_value == 1.0
-    zero = baseline.ttest([0.0, 0.0, 0.0, 0.0], [0, 0, 1, 1])
+    zero = baseline.Clustered.ttest([0.0, 0.0, 0.0, 0.0], [0, 0, 1, 1])
     assert zero.statistic == 0.0 and zero.p_value == 0.5
     assert zero.mean == 0.0
 
 
 def test_cluster_test_errors_say_what_is_wrong():
     with pytest.raises(ValueError, match=r"^at least two clusters are needed$"):
-        baseline.ttest([1.0, 2.0], [0, 0])
+        baseline.Clustered.ttest([1.0, 2.0], [0, 0])
     with pytest.raises(
         ValueError, match=r"^d and clusters must have the same length$"
     ):
-        baseline.ttest([1.0, 2.0], [0, 1, 2])
+        baseline.Clustered.ttest([1.0, 2.0], [0, 1, 2])
     with pytest.raises(ValueError, match=r"^d must be"):
-        baseline.ttest([], [])
+        baseline.Clustered.ttest([], [])
 
 
 def test_factorize_codes_in_sorted_order_and_counts_clusters():
-    codes, count = baseline.factorize(["b", "a", "b", "c"])
+    codes, count = baseline.Clustered.factorize(["b", "a", "b", "c"])
     assert codes.tolist() == [1, 0, 1, 2]
     assert codes.dtype == numpy.intp
     assert count == 3
-    codes, count = baseline.factorize([7])
+    codes, count = baseline.Clustered.factorize([7])
     assert codes.tolist() == [0] and count == 1
-    codes, count = baseline.factorize([])
+    codes, count = baseline.Clustered.factorize([])
     assert codes.tolist() == [] and count == 0
     with pytest.raises(ValueError, match=r"^clusters must be 1-d$"):
-        baseline.factorize([[1, 2], [3, 4]])
+        baseline.Clustered.factorize([[1, 2], [3, 4]])
 
 
 def test_selective_labels_reports_every_field_in_the_flagged_direction():
     observed = [True] * 10 + [False] * 10 + [True] * 18 + [False] * 2
     base = [0] * 20 + [1] * 20
-    got = baseline.screen(observed, base)
-    assert got.missing_rate_b0 == 0.5 and got.missing_rate_b1 == 0.1
+    got = baseline.Selectivity.screen(observed, base)
+    assert got.control == 0.5 and got.treated == 0.1
     assert got.difference == pytest.approx(0.4)
     expected = stats.fisher_exact([[10, 10], [2, 18]], alternative="greater")[1]
     assert got.p_value == pytest.approx(expected)
@@ -148,7 +157,7 @@ def test_selective_labels_reports_every_field_in_the_flagged_direction():
 def test_selective_labels_flags_the_other_direction_too():
     observed = [True] * 18 + [False] * 2 + [True] * 10 + [False] * 10
     base = [0] * 20 + [1] * 20
-    got = baseline.screen(observed, base)
+    got = baseline.Selectivity.screen(observed, base)
     assert got.difference == pytest.approx(-0.4)
     expected = stats.fisher_exact([[2, 18], [10, 10]], alternative="less")[1]
     assert got.p_value == pytest.approx(expected)
@@ -157,7 +166,7 @@ def test_selective_labels_flags_the_other_direction_too():
 
 def test_selective_labels_needs_both_the_size_and_the_significance():
     wide = [True] * 3 + [False] * 2 + [True] * 5 + [False] * 0
-    small = baseline.screen(wide, [0] * 5 + [1] * 5)
+    small = baseline.Selectivity.screen(wide, [0] * 5 + [1] * 5)
     assert small.difference == pytest.approx(0.4)
     assert small.p_value > baseline.LABEL_ALPHA and small.flagged is False
     big = 1000
@@ -167,14 +176,14 @@ def test_selective_labels_needs_both_the_size_and_the_significance():
         + [True] * (big - 100)
         + [False] * 100
     )
-    mild = baseline.screen(observed, [0] * big + [1] * big)
+    mild = baseline.Selectivity.screen(observed, [0] * big + [1] * big)
     assert mild.difference == pytest.approx(0.05)
     assert mild.p_value < baseline.LABEL_ALPHA and mild.flagged is False
 
 
 def test_selective_labels_flags_exactly_at_the_tolerance():
     observed = [True] * 600 + [False] * 400 + [True] * 800 + [False] * 200
-    got = baseline.screen(observed, [0] * 1000 + [1] * 1000)
+    got = baseline.Selectivity.screen(observed, [0] * 1000 + [1] * 1000)
     assert got.difference == pytest.approx(0.2)
     assert got.p_value < baseline.LABEL_ALPHA
     assert got.flagged is True
@@ -185,41 +194,41 @@ def test_selective_labels_flags_when_p_equals_the_level(monkeypatch):
         stats, "fisher_exact", lambda table, alternative: (1.0, 0.01)
     )
     observed = [True] * 10 + [False] * 10 + [True] * 18 + [False] * 2
-    got = baseline.screen(observed, [0] * 20 + [1] * 20)
+    got = baseline.Selectivity.screen(observed, [0] * 20 + [1] * 20)
     assert got.p_value == 0.01 and got.flagged is True
 
 
 def test_selective_labels_with_a_small_arm_says_nothing():
-    got = baseline.screen([1, 0, 1, 1], [1, 0, 1, 1])
+    got = baseline.Selectivity.screen([1, 0, 1, 1], [1, 0, 1, 1])
     assert got.flagged is False and got.p_value == 1.0
     assert got.difference == 0.0
-    assert math.isnan(got.missing_rate_b0) and math.isnan(got.missing_rate_b1)
+    assert math.isnan(got.control) and math.isnan(got.treated)
     assert got.tolerance == 0.2 and got.alpha == 0.01
 
 
 def test_an_arm_of_exactly_the_minimum_size_is_assessed():
     observed = [False] * 5 + [True] * 5 + [True] * 5
-    got = baseline.screen(observed, [0] * 5 + [1] * 5 + [1] * 5)
-    assert got.missing_rate_b0 == 1.0 and got.missing_rate_b1 == 0.0
+    got = baseline.Selectivity.screen(observed, [0] * 5 + [1] * 5 + [1] * 5)
+    assert got.control == 1.0 and got.treated == 0.0
     assert got.p_value < 1.0
-    other = baseline.screen(
+    other = baseline.Selectivity.screen(
         [False] * 5 + [True] * 5 + [True] * 5, [1] * 5 + [0] * 5 + [0] * 5
     )
-    assert other.missing_rate_b1 == 1.0 and other.missing_rate_b0 == 0.0
+    assert other.treated == 1.0 and other.control == 0.0
     assert other.p_value < 1.0
-    four = baseline.screen([True] * 9, [0] * 4 + [1] * 5)
-    assert math.isnan(four.missing_rate_b0)
-    four = baseline.screen([True] * 9, [0] * 5 + [1] * 4)
-    assert math.isnan(four.missing_rate_b0)
+    four = baseline.Selectivity.screen([True] * 9, [0] * 4 + [1] * 5)
+    assert math.isnan(four.control)
+    four = baseline.Selectivity.screen([True] * 9, [0] * 5 + [1] * 4)
+    assert math.isnan(four.control)
 
 
 def test_selective_labels_errors():
     with pytest.raises(
         ValueError, match=r"^observed and b must have the same length$"
     ):
-        baseline.screen([True, False], [1, 0, 1])
+        baseline.Selectivity.screen([True, False], [1, 0, 1])
     with pytest.raises(ValueError, match=r"^b must hold only 0 and 1$"):
-        baseline.screen([True, False], [2, 0])
+        baseline.Selectivity.screen([True, False], [2, 0])
 
 
 def profile_world():
@@ -230,7 +239,7 @@ def profile_world():
 
 def test_the_exploration_profile_lists_thresholds_and_default_net_benefits():
     outcomes, decisions = profile_world()
-    got = baseline.gauge(outcomes, decisions, MODEL)
+    got = baseline.Selectivity.gauge(outcomes, decisions, MODEL)
     grid = numpy.linspace(0.1, 0.4, 5)
     assert got["thresholds"] == pytest.approx(grid.tolist())
     assert got["net_benefit_none"] == [0.0] * 5
@@ -238,7 +247,7 @@ def test_the_exploration_profile_lists_thresholds_and_default_net_benefits():
         [0.5 - 0.5 * t / (1 - t) for t in grid]
     )
     assert got["net_benefit_baseline"] == pytest.approx(
-        [costs.net_benefit(outcomes, decisions, t) for t in grid]
+        [costs.Outcomes(outcomes).benefit(decisions, t) for t in grid]
     )
     assert "note" not in got
     assert got["selective_labels"]["flagged"] is False
@@ -255,33 +264,35 @@ def test_the_exploration_profile_uses_only_the_observed_rows():
     outcomes, decisions = profile_world()
     hidden = outcomes.copy()
     hidden[[0, 7, 11, 20]] = numpy.nan
-    got = baseline.gauge(hidden, decisions, MODEL)
+    got = baseline.Selectivity.gauge(hidden, decisions, MODEL)
     seen = ~numpy.isnan(hidden)
     assert got["net_benefit_baseline"] == pytest.approx(
         [
-            costs.net_benefit(hidden[seen], decisions[seen], t)
+            costs.Outcomes(hidden[seen]).benefit(decisions[seen], t)
             for t in got["thresholds"]
         ]
     )
     assert got["net_benefit_all"] == pytest.approx(
-        [costs.net_benefit_all(hidden[seen], t) for t in got["thresholds"]]
+        [costs.Outcomes(hidden[seen]).everyone(t) for t in got["thresholds"]]
     )
 
 
 def test_an_explicit_observation_mask_overrides_the_missing_values():
     outcomes, decisions = profile_world()
     mask = numpy.arange(40) % 3 != 0
-    got = baseline.gauge(outcomes, decisions, MODEL, observed=mask)
+    got = baseline.Selectivity.gauge(outcomes, decisions, MODEL, observed=mask)
     assert got["net_benefit_baseline"] == pytest.approx(
         [
-            costs.net_benefit(outcomes[mask], decisions[mask], t)
+            costs.Outcomes(outcomes[mask]).benefit(decisions[mask], t)
             for t in got["thresholds"]
         ]
     )
     assert got["net_benefit_all"] == pytest.approx(
-        [costs.net_benefit_all(outcomes[mask], t) for t in got["thresholds"]]
+        [costs.Outcomes(outcomes[mask]).everyone(t) for t in got["thresholds"]]
     )
-    ints = baseline.gauge(outcomes, decisions, MODEL, observed=mask.astype(int))
+    ints = baseline.Selectivity.gauge(
+        outcomes, decisions, MODEL, observed=mask.astype(int)
+    )
     assert ints["net_benefit_baseline"] == got["net_benefit_baseline"]
 
 
@@ -289,7 +300,7 @@ def test_selective_labels_withhold_the_baseline_with_a_reason():
     outcomes, decisions = profile_world()
     biased = outcomes.copy()
     biased[decisions == 0] = numpy.nan
-    got = baseline.gauge(biased, decisions, MODEL)
+    got = baseline.Selectivity.gauge(biased, decisions, MODEL)
     assert got["net_benefit_baseline"] == "not_computed"
     assert got["note"] == (
         "outcome observation depends on the baseline decision: its net "
@@ -301,7 +312,9 @@ def test_selective_labels_withhold_the_baseline_with_a_reason():
 
 def test_no_observed_outcome_withholds_the_baseline_and_the_treat_all_value():
     decisions = numpy.array([1.0, 0.0] * 20)
-    got = baseline.gauge(numpy.full(40, numpy.nan), decisions, MODEL)
+    got = baseline.Selectivity.gauge(
+        numpy.full(40, numpy.nan), decisions, MODEL
+    )
     assert got["net_benefit_baseline"] == "not_computed"
     assert got["note"] == "no outcome is observed"
     assert "net_benefit_all" not in got
@@ -309,14 +322,18 @@ def test_no_observed_outcome_withholds_the_baseline_and_the_treat_all_value():
 
 
 def test_registration_hash_covers_every_field_and_the_rule_digest_is_sha256():
-    registration = baseline.register(MODEL, RULE, 0.05)
+    registration = baseline.Registration.freeze(MODEL, RULE, 0.05)
     assert registration.alpha == 0.05
     assert (registration.t_lo, registration.t_hi) == (0.1, 0.4)
     assert registration.cost_model_hash == MODEL.digest
     expected_rule = hashlib.sha256(
         signing.Signer.canonicalise(RULE)
     ).hexdigest()
-    assert registration.rule_hash == expected_rule == baseline.fingerprint(RULE)
+    assert (
+        registration.rule_hash
+        == expected_rule
+        == baseline.Registration.fingerprint(RULE)
+    )
     payload = {
         "cost_model_hash": MODEL.digest,
         "rule_hash": expected_rule,
@@ -328,18 +345,20 @@ def test_registration_hash_covers_every_field_and_the_rule_digest_is_sha256():
         registration.digest
         == hashlib.sha256(signing.Signer.canonicalise(payload)).hexdigest()
     )
-    assert baseline.register(MODEL, RULE, 0.06).digest != (registration.digest)
+    assert baseline.Registration.freeze(MODEL, RULE, 0.06).digest != (
+        registration.digest
+    )
 
 
 def test_the_level_must_be_strictly_inside_the_unit_interval():
     for bad in (0.0, 1.0, -0.1, 1.5, math.nan):
         with pytest.raises(ValueError):
-            baseline.register(MODEL, RULE, bad)
+            baseline.Registration.freeze(MODEL, RULE, bad)
     with pytest.raises(ValueError, match=r"^alpha must be strictly between"):
-        baseline.register(MODEL, RULE, 0.0)
+        baseline.Registration.freeze(MODEL, RULE, 0.0)
     with pytest.raises(ValueError, match=r"^alpha must be strictly between"):
-        baseline.register(MODEL, RULE, 1.0)
-    assert baseline.register(MODEL, RULE, 0.5).alpha == 0.5
+        baseline.Registration.freeze(MODEL, RULE, 1.0)
+    assert baseline.Registration.freeze(MODEL, RULE, 0.5).alpha == 0.5
 
 
 def world(groups, per_group=4, gain=True, seed=0):
@@ -358,7 +377,7 @@ def run(g, y, a, b, cluster, **options):
 
 
 def guard(alpha=0.05):
-    return baseline.Evaluator(baseline.register(MODEL, RULE, alpha))
+    return baseline.Evaluator(baseline.Registration.freeze(MODEL, RULE, alpha))
 
 
 def test_the_evaluator_starts_unused_and_keeps_its_registration():
@@ -397,8 +416,12 @@ def test_an_issued_claim_carries_every_check_and_the_claim_fields():
     assert report.issued is True and report.status == "issued"
     assert report.reasons == ()
     assert len(report.endpoints) == 2
-    lo = baseline.ttest(baseline.advantage(y, a, b, 0.1), cluster)
-    hi = baseline.ttest(baseline.advantage(y, a, b, 0.4), cluster)
+    lo = baseline.Clustered.ttest(
+        costs.Outcomes(y).advantage(a, b, 0.1), cluster
+    )
+    hi = baseline.Clustered.ttest(
+        costs.Outcomes(y).advantage(a, b, 0.4), cluster
+    )
     assert report.endpoints == (lo, hi)
     assert report.p_value == max(lo.p_value, hi.p_value)
     first, second = report.checks
@@ -481,8 +504,18 @@ def test_no_gain_is_not_shown_and_the_checks_pass():
 
 def test_the_p_value_equal_to_the_level_still_issues(monkeypatch):
     y, a, b, cluster = world(30)
-    exact = baseline.Clustered(0.1, 0.05, 29, 2.0, 0.05, 120, 30)
-    monkeypatch.setattr(baseline, "ttest", lambda d, c: exact)
+    exact = baseline.Clustered(
+        mean=0.1,
+        se=0.05,
+        df=29,
+        statistic=2.0,
+        p_value=0.05,
+        n=120,
+        clusters=30,
+    )
+    monkeypatch.setattr(
+        baseline.Clustered, "ttest", staticmethod(lambda d, c: exact)
+    )
     report = run(guard(0.05), y, a, b, cluster)
     assert report.issued is True and report.p_value == 0.05
     assert all(c.decision is qualification.Decision.WARN for c in report.checks)
@@ -563,9 +596,8 @@ def test_an_explicit_mask_selects_the_rows_that_are_tested():
     report = run(guard(), other, a, b, cluster, observed=mask)
     assert report.status == "issued"
     assert report.endpoints[0].n == int(mask.sum())
-    wanted = baseline.ttest(
-        baseline.advantage(y[mask], a[mask], b[mask], 0.1),
-        cluster[mask],
+    wanted = baseline.Clustered.ttest(
+        costs.Outcomes(y[mask]).advantage(a[mask], b[mask], 0.1), cluster[mask]
     )
     assert report.endpoints[0] == wanted
     ints = run(guard(), other, a, b, cluster, observed=mask.astype(int))
@@ -607,16 +639,16 @@ def test_the_default_input_tier_is_confirmed():
 def test_object_outcomes_with_missing_entries_are_read_as_floats():
     outcomes, decisions = profile_world()
     as_objects = [None if i % 5 == 0 else v for i, v in enumerate(outcomes)]
-    got = baseline.gauge(as_objects, decisions, MODEL)
+    got = baseline.Selectivity.gauge(as_objects, decisions, MODEL)
     seen = numpy.array([i % 5 != 0 for i in range(40)])
     assert got["net_benefit_all"] == pytest.approx(
-        [costs.net_benefit_all(outcomes[seen], t) for t in got["thresholds"]]
+        [costs.Outcomes(outcomes[seen]).everyone(t) for t in got["thresholds"]]
     )
 
 
 def test_equal_missing_rates_use_the_greater_tail_of_the_exact_test():
     observed = [True] * 8 + [False] * 2 + [True] * 16 + [False] * 4
-    got = baseline.screen(observed, [0] * 10 + [1] * 20)
+    got = baseline.Selectivity.screen(observed, [0] * 10 + [1] * 20)
     assert got.difference == 0.0
     greater = stats.fisher_exact([[2, 8], [4, 16]], alternative="greater")[1]
     less = stats.fisher_exact([[2, 8], [4, 16]], alternative="less")[1]
@@ -627,7 +659,7 @@ def test_equal_missing_rates_use_the_greater_tail_of_the_exact_test():
 def test_a_bad_level_is_reported_under_the_name_alpha():
     for bad in (math.nan, 2.0, -1.0):
         with pytest.raises(ValueError, match=r"^alpha must"):
-            baseline.register(MODEL, RULE, bad)
+            baseline.Registration.freeze(MODEL, RULE, bad)
 
 
 def test_object_outcomes_with_missing_entries_are_evaluated():
@@ -638,9 +670,8 @@ def test_object_outcomes_with_missing_entries_are_evaluated():
     report = run(guard(), as_objects, a, b, cluster)
     keep = numpy.array([i % 9 != 0 for i in range(y.size)])
     assert report.endpoints[0].n == int(keep.sum())
-    assert report.endpoints[0] == baseline.ttest(
-        baseline.advantage(y[keep], a[keep], b[keep], 0.1),
-        cluster[keep],
+    assert report.endpoints[0] == baseline.Clustered.ttest(
+        costs.Outcomes(y[keep]).advantage(a[keep], b[keep], 0.1), cluster[keep]
     )
 
 

@@ -10,20 +10,26 @@ def test_unsigned_llm_field_caps_the_claim_and_a_signature_lifts_it():
     # Enforces website/src/pages/docs/causal-decision.astro:46.
     sources = [provenance.Filling.TEMPLATE, provenance.Filling.LLM]
     assert (
-        provenance.grade(qualification.Tier.CONFIRMED, sources, signed=False)
+        provenance.Filling.grade(
+            qualification.Tier.CONFIRMED, sources, signed=False
+        )
         is qualification.Tier.UNVERIFIED
     )
     assert (
-        provenance.grade(qualification.Tier.CONFIRMED, sources, signed=True)
+        provenance.Filling.grade(
+            qualification.Tier.CONFIRMED, sources, signed=True
+        )
         is qualification.Tier.CONFIRMED
     )
     human = [provenance.Filling.HUMAN]
     assert (
-        provenance.grade(qualification.Tier.CONFIRMED, human, signed=False)
+        provenance.Filling.grade(
+            qualification.Tier.CONFIRMED, human, signed=False
+        )
         is qualification.Tier.CONFIRMED
     )
     assert (
-        provenance.grade(
+        provenance.Filling.grade(
             qualification.Tier.CONFIRMED,
             human,
             signed=True,
@@ -38,9 +44,13 @@ def flip_at(point):
 
 
 def test_tipping_point_is_found_and_robust_unknowns_are_not_asked():
-    flips = questions.Unknown("t", 0.05, 0.5, "a threshold", flip_at(0.3))
-    steady = questions.Unknown("u", 0.0, 1.0, "a number", lambda v: "same")
-    asked, robust = questions.ask([flips, steady])
+    flips = questions.Unknown(
+        name="t", low=0.05, high=0.5, form="a threshold", verdict=flip_at(0.3)
+    )
+    steady = questions.Unknown(
+        name="u", low=0.0, high=1.0, form="a number", verdict=lambda v: "same"
+    )
+    asked, robust = questions.Unknown.ask([flips, steady])
     assert [q.slot for q in asked] == ["t"]
     assert abs(asked[0].tipping - 0.3) < 1e-9
     assert asked[0].verdicts == ("a", "b")
@@ -48,8 +58,10 @@ def test_tipping_point_is_found_and_robust_unknowns_are_not_asked():
 
 
 def test_derivable_unknowns_are_not_asked():
-    flips = questions.Unknown("t", 0.05, 0.5, "a threshold", flip_at(0.3))
-    assert questions.ask([flips], derivable={"t"}) == ([], [])
+    flips = questions.Unknown(
+        name="t", low=0.05, high=0.5, form="a threshold", verdict=flip_at(0.3)
+    )
+    assert questions.Unknown.ask([flips], derivable={"t"}) == ([], [])
 
 
 def test_gain_sign_verdict_flips_with_the_threshold():
@@ -57,7 +69,11 @@ def test_gain_sign_verdict_flips_with_the_threshold():
     y = (rng.random(2000) < 0.3).astype(float)
     a = (rng.random(2000) < numpy.where(y == 1, 0.8, 0.45)).astype(float)
     b = (rng.random(2000) < numpy.where(y == 1, 0.55, 0.15)).astype(float)
-    found = questions.tipover(
-        questions.Unknown("t", 0.05, 0.5, "x", questions.judge(y, a, b))
-    )
+    found = questions.Unknown(
+        name="t",
+        low=0.05,
+        high=0.5,
+        form="x",
+        verdict=questions.Contest(y, a, b).verdict,
+    ).tipover()
     assert found is not None and 0.05 < found.tipping < 0.5

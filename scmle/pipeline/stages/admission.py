@@ -10,6 +10,7 @@ from scmle.assurance.admissibility import qualify
 from scmle.assurance.charter import contracts
 import scmle.assurance.framing.baseline
 import scmle.assurance.framing.claim
+import scmle.assurance.framing.provenance
 from scmle.assurance.ledger import confirm
 from scmle.assurance.ledger import explore
 from scmle.contracts import errors
@@ -90,17 +91,17 @@ class Admission(identification.Identification):
         classes = sorted(view.target.dropna().unique(), key=str)
         rule = self.solidify(board, charter, view, structure, classes)
         selection = select(board, view, column)
-        ceiling, why = scmle.assurance.framing.claim.cap(
+        ceiling, why = scmle.assurance.framing.provenance.Filling.cap(
             data.draft, charter.digest, model, signed=signed
         )
         board.journal.write(scmle.assurance.framing.claim.PROVENANCE, why)
-        return scmle.assurance.framing.claim.rig(
+        return scmle.assurance.framing.claim.Claim.rig(
             rule=rule if subject is None else subject,
             reference=None if subject is None else rule,
             model=model,
             alpha=float(charter.budget.confirmation.alpha),
-            baseline_column=column,
-            group_column=data.group,
+            column=column,
+            group=data.group,
             classes=classes,
             selection=selection.encode(),
             ceiling=ceiling,
@@ -211,7 +212,7 @@ class Admission(identification.Identification):
             for c in plan.numeric
             if c in view.features.columns and c not in structure
         ]
-        return scmle.assurance.framing.claim.solidify(
+        return scmle.assurance.framing.claim.Regression.solidify(
             view.features,
             list(outcome.to_numpy(float)),
             numeric,
@@ -290,7 +291,7 @@ def select(board: engine.Board, view: Any, column: str) -> Any:
         extra = unlabeled[column].to_numpy(dtype=float)
         decisions = numpy.concatenate([decisions, extra])
         seen = numpy.concatenate([seen, numpy.zeros(len(extra), dtype=bool)])
-    return scmle.assurance.framing.baseline.screen(seen, decisions)
+    return scmle.assurance.framing.baseline.Selectivity.screen(seen, decisions)
 
 
 def attested(spec: tasks.Config) -> Any:

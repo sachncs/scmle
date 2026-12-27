@@ -499,7 +499,7 @@ def test_register_writes_only_what_the_qualification_holds():
 def test_select_adds_the_rows_set_aside_as_unseen(monkeypatch):
     seen_calls = []
     monkeypatch.setattr(
-        admission.scmle.assurance.framing.baseline,
+        admission.scmle.assurance.framing.baseline.Selectivity,
         "screen",
         lambda seen, decisions: seen_calls.append(
             (seen.tolist(), decisions.tolist())

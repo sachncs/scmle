@@ -15,7 +15,16 @@ HUMAN = (costs.Basis.HUMAN,) * 4
 
 
 def tariff():
-    return costs.Tariff(0.0, 5.0, 1.0, 0.0, 0.05, 0.5, HUMAN, costs.Basis.HUMAN)
+    return costs.Tariff(
+        c_00=0.0,
+        c_01=5.0,
+        c_10=1.0,
+        c_11=0.0,
+        low=0.05,
+        high=0.5,
+        sources=HUMAN,
+        basis=costs.Basis.HUMAN,
+    )
 
 
 def offer(**changes):
@@ -41,7 +50,7 @@ def sample(rows=10):
 
 
 def request(text="Predict `churned` for each customer"):
-    return records.Request(text, offer())
+    return records.Request(text=text, source=offer())
 
 
 # ---- records ----------------------------------------------------------------
@@ -75,7 +84,9 @@ def test_an_offer_reads_its_stored_layout():
     current = records.Offer.decode(
         {"uri": 3, "columns": ["a", "b"], "key": ["a"], "time": "b"}
     )
-    assert current == records.Offer("3", ("a", "b"), ("a",), "b")
+    assert current == records.Offer(
+        uri="3", columns=("a", "b"), key=("a",), time="b"
+    )
     bare = records.Offer.decode({"uri": "u", "columns": []})
     assert (bare.key, bare.time) == ((), None)
     with pytest.raises(KeyError):
@@ -83,7 +94,7 @@ def test_an_offer_reads_its_stored_layout():
 
 
 def test_a_probe_serialises_every_field():
-    probe = records.Probe("name", ok=True, blocking=False, detail="d")
+    probe = records.Probe(name="name", ok=True, blocking=False, detail="d")
     assert probe.encode() == {
         "name": "name",
         "ok": True,
@@ -93,7 +104,7 @@ def test_a_probe_serialises_every_field():
 
 
 def test_a_refused_draft_document_has_no_charter():
-    draft = framer.refused("why", {"x": 1}, discarded=("a",))
+    draft = records.Draft.refused("why", {"x": 1}, discarded=("a",))
     document = draft.encode()
     assert document["schema_version"] == 2
     assert document["status"] == "refused"
@@ -106,12 +117,14 @@ def test_a_refused_draft_document_has_no_charter():
 
 
 def test_the_draft_digest_covers_the_charter_anchor():
-    draft = framer.frame(request(), sample())
+    draft = framer.Framer(request=request(), sample=sample()).frame()
     assert draft.charter is not None
     document = draft.encode()
     assert document["charter_hash"] == draft.charter.digest
     assert document["fields"] == dict(sorted(document["fields"].items()))
-    other = framer.frame(request("Predict `churned` per customer"), sample())
+    other = framer.Framer(
+        request=request("Predict `churned` per customer"), sample=sample()
+    ).frame()
     assert other.sha != draft.sha
 
 
@@ -119,24 +132,39 @@ def test_the_draft_digest_covers_the_charter_anchor():
 
 
 def test_normalise_lowers_and_removes_separators():
-    assert filling.normalise("Churn_Date-2") == "churndate2"
-    assert filling.normalise("a b") == "ab"
+    assert records.Request.normalise("Churn_Date-2") == "churndate2"
+    assert records.Request.normalise("a b") == "ab"
 
 
 def test_mentioned_finds_words_and_long_substrings():
     columns = ["churned", "id", "age", "region_code"]
-    assert filling.mentioned("predict churned by age", columns) == [
+    assert records.Request(
+        text="predict churned by age",
+        source=records.Offer(uri="u", columns=tuple(columns)),
+    ).mentioned() == [
         "churned",
         "age",
     ]
-    assert filling.mentioned("the regioncode field", columns) == ["region_code"]
+    assert records.Request(
+        text="the regioncode field",
+        source=records.Offer(uri="u", columns=tuple(columns)),
+    ).mentioned() == ["region_code"]
     # "age" is short, so a substring match does not count.
-    assert filling.mentioned("the average", columns) == []
-    assert filling.mentioned("about churnedness", columns) == ["churned"]
+    assert (
+        records.Request(
+            text="the average",
+            source=records.Offer(uri="u", columns=tuple(columns)),
+        ).mentioned()
+        == []
+    )
+    assert records.Request(
+        text="about churnedness",
+        source=records.Offer(uri="u", columns=tuple(columns)),
+    ).mentioned() == ["churned"]
 
 
 def test_prefill_reads_an_explicit_target_and_the_schema():
-    slots = filling.prefill(request("target: churned, please  "), sample())
+    slots = request("target: churned, please  ").prefill(sample())
     assert slots == {
         "target": "churned",
         "prediction_moment": "asof",
@@ -146,55 +174,79 @@ def test_prefill_reads_an_explicit_target_and_the_schema():
 
 
 def test_prefill_falls_back_to_a_conventional_target_name():
-    source = records.Offer("u", ("a", "label", "b"))
+    source = records.Offer(uri="u", columns=("a", "label", "b"))
     frame = pandas.DataFrame({"a": [1], "label": [0], "b": [2]})
-    slots = filling.prefill(
-        records.Request("nothing named here", source), frame
+    slots = records.Request(text="nothing named here", source=source).prefill(
+        frame
     )
     assert slots == {"target": "label", "question": "nothing named here"}
-    two = records.Request("a and b", source)
-    assert filling.prefill(two, frame)["target"] == "label"
-    both = records.Offer("u", ("y", "label"))
+    two = records.Request(text="a and b", source=source)
+    assert two.prefill(frame)["target"] == "label"
+    both = records.Offer(uri="u", columns=("y", "label"))
     frame = pandas.DataFrame({"y": [1], "label": [0]})
-    assert "target" not in filling.prefill(records.Request("none", both), frame)
+    assert "target" not in records.Request(text="none", source=both).prefill(
+        frame
+    )
 
 
 def test_prefill_skips_the_moment_when_two_stamps_are_present():
     frame = sample()
     frame["other"] = frame["asof"]
     source = offer(columns=(*offer().columns, "other"))
-    slots = filling.prefill(records.Request("churned", source), frame)
+    slots = records.Request(text="churned", source=source).prefill(frame)
     assert "prediction_moment" not in slots
 
 
 def test_audit_checks_presence_completeness_and_variation():
     frame = pandas.DataFrame({"y": [0, 1, None, 1, 0], "c": [1] * 5})
-    assert filling.audit(frame, "z") == records.Probe(
-        "target_exists", ok=False, blocking=True, detail="z missing"
+    assert filling.Sample(
+        frame=frame, source=records.Offer(uri="u", columns=())
+    ).audit("z") == records.Probe(
+        name="target_exists", ok=False, blocking=True, detail="z missing"
     )
-    ok = filling.audit(frame, "y")
+    ok = filling.Sample(
+        frame=frame, source=records.Offer(uri="u", columns=())
+    ).audit("y")
     assert ok == records.Probe(
-        "target_complete",
+        name="target_complete",
         ok=True,
         blocking=False,
         detail="missing share 0.200; constant=False",
     )
-    assert not filling.audit(frame, "c").ok
+    assert (
+        not filling.Sample(
+            frame=frame, source=records.Offer(uri="u", columns=())
+        )
+        .audit("c")
+        .ok
+    )
     gappy = pandas.DataFrame({"y": [0, 1, None, None, 1]})
-    assert not filling.audit(gappy, "y").ok
+    assert (
+        not filling.Sample(
+            frame=gappy, source=records.Offer(uri="u", columns=())
+        )
+        .audit("y")
+        .ok
+    )
 
 
 def test_order_checks_the_moment_precedes_the_target_time():
     frame = sample(4)
-    assert filling.order(frame, "nope", offer()).name == "moment_exists"
-    good = filling.order(frame, "asof", offer())
+    assert (
+        filling.Sample(frame=frame, source=offer()).order("nope").name
+        == "moment_exists"
+    )
+    good = filling.Sample(frame=frame, source=offer()).order("asof")
     assert good.ok and good.blocking
     assert good.detail == "0 rows have the moment at or after the target time"
     frame.loc[0, "closed_at"] = frame.loc[0, "asof"]
-    bad = filling.order(frame, "asof", offer())
+    bad = filling.Sample(frame=frame, source=offer()).order("asof")
     assert not bad.ok
     assert bad.detail.startswith("1 rows")
-    assert filling.order(frame, "asof", offer(time=None)) is None
+    assert (
+        filling.Sample(frame=frame, source=offer(time=None)).order("asof")
+        is None
+    )
 
 
 def test_vet_runs_the_checks_in_order_for_present_slots():
@@ -205,7 +257,7 @@ def test_vet_runs_the_checks_in_order_for_present_slots():
         "unit": "customer",
         "population": "churned == 1",
     }
-    checks = filling.vet(frame, slots, offer())
+    checks = filling.Sample(frame=frame, source=offer()).vet(slots)
     assert [c.name for c in checks] == [
         "target_complete",
         "moment_before_target",
@@ -214,26 +266,32 @@ def test_vet_runs_the_checks_in_order_for_present_slots():
     ]
     assert checks[2].detail == "duplicate share 0.0000"
     assert checks[3].ok and checks[3].detail == "selects 0.500 of the rows"
-    assert filling.vet(frame, {}, offer()) == ()
+    assert filling.Sample(frame=frame, source=offer()).vet({}) == ()
 
 
 def test_vet_flags_missing_keys_duplicates_and_bad_populations():
     frame = sample()
     frame["dup"] = 1
-    missing = filling.vet(frame, {"unit": ["customer", "nope"]}, offer())
+    missing = filling.Sample(frame=frame, source=offer()).vet(
+        {"unit": ["customer", "nope"]}
+    )
     assert missing[0] == records.Probe(
-        "unit_exists",
+        name="unit_exists",
         ok=False,
         blocking=True,
         detail="['customer', 'nope'] missing",
     )
-    dup = filling.vet(frame, {"unit": "dup"}, offer())
+    dup = filling.Sample(frame=frame, source=offer()).vet({"unit": "dup"})
     assert dup[0].ok is False and dup[0].blocking is False
     assert dup[0].detail == "duplicate share 0.9000"
-    garbled = filling.vet(frame, {"population": "nonsense words"}, offer())
+    garbled = filling.Sample(frame=frame, source=offer()).vet(
+        {"population": "nonsense words"}
+    )
     assert garbled[0].blocking and not garbled[0].ok
     assert garbled[0].detail == "predicate not understood"
-    everyone = filling.vet(frame, {"population": "all"}, offer())
+    everyone = filling.Sample(frame=frame, source=offer()).vet(
+        {"population": "all"}
+    )
     assert not everyone[0].ok and not everyone[0].blocking
 
 
@@ -243,9 +301,7 @@ def test_assemble_fills_placeholders_and_lists_open_items():
         "prediction_moment": "asof",
         "unit": ["customer", "month"],
     }
-    charter, open_items = filling.assemble(
-        slots, request("effect of price"), None
-    )
+    charter, open_items = request("effect of price").assemble(slots, None)
     assert charter.question == records.UNSPECIFIED
     assert charter.estimand.kind == "causal"
     assert charter.unit == "customer-month"
@@ -270,7 +326,7 @@ def test_assemble_uses_the_costs_for_the_summary():
         "population": "p",
         "deployment_population": "d",
     }
-    charter, open_items = filling.assemble(slots, request(), tariff())
+    charter, open_items = request().assemble(slots, tariff())
     assert charter.estimand.kind == "predictive"
     assert charter.estimand.summary == "net benefit over thresholds [0.05, 0.5]"
     assert charter.costs == tariff()
@@ -278,16 +334,15 @@ def test_assemble_uses_the_costs_for_the_summary():
 
 
 def test_linkage_resolves_words_to_columns_descriptively():
-    charter = filling.assemble(
+    charter = request().assemble(
         {
             "target": "Churned",
             "prediction_moment": "the as-of",
             "unit": "customer",
         },
-        request(),
         None,
     )[0]
-    report = filling.linkage(charter, ["churned", "customer", "asof"])
+    report = records.Request.linkage(charter, ["churned", "customer", "asof"])
     assert report["gating"] is False
     assert report["schema_version"] == 1
     assert report["fields"]["target"] == {
@@ -303,27 +358,29 @@ def test_linkage_resolves_words_to_columns_descriptively():
 
 
 def test_mismatch_refuses_unknown_named_columns_and_absent_sample_columns():
-    stopped = framer.mismatch(
-        request("Predict `nope` and `two words`"), sample()
-    )
+    stopped = framer.Framer(
+        request=request("Predict `nope` and `two words`"), sample=sample()
+    ).mismatch()
     assert stopped.status == "refused"
     assert stopped.refusal == {
         "reason": "request names columns the source does not have",
         "missing_columns": ["nope"],
     }
-    lacking = framer.mismatch(request(), sample().drop(columns="asof"))
+    lacking = framer.Framer(
+        request=request(), sample=sample().drop(columns="asof")
+    ).mismatch()
     assert lacking.refusal["missing_columns"] == ["asof"]
-    assert framer.mismatch(request(), sample()) is None
+    assert framer.Framer(request=request(), sample=sample()).mismatch() is None
 
 
 def test_screen_reports_blocking_failures_before_unfilled_slots():
-    bad = records.Probe("x", ok=False, blocking=True, detail="")
-    soft = records.Probe("y", ok=False, blocking=False, detail="")
-    assert framer.screen({}, [bad, soft]) == (
+    bad = records.Probe(name="x", ok=False, blocking=True, detail="")
+    soft = records.Probe(name="y", ok=False, blocking=False, detail="")
+    assert framer.Framer.screen({}, [bad, soft]) == (
         "a blocking data-side check failed",
         {"failed": ["x"]},
     )
-    reason, detail = framer.screen({"target": "t"}, [soft])
+    reason, detail = framer.Framer.screen({"target": "t"}, [soft])
     assert reason.startswith("critical slots cannot be filled")
     assert detail["unfilled"] == ["prediction_moment", "unit"]
     assert detail["ask"] == {
@@ -331,19 +388,19 @@ def test_screen_reports_blocking_failures_before_unfilled_slots():
         "unit": "name the column",
     }
     full = {"target": "t", "prediction_moment": "m", "unit": "u"}
-    assert framer.screen(full, [soft]) is None
+    assert framer.Framer.screen(full, [soft]) is None
 
 
 def test_attribute_marks_open_items_without_a_source_as_template():
     sources = {"target": provenance.Filling.HUMAN}
-    assert framer.attribute(sources, ["target", "cost_model"]) == {
+    assert provenance.Filling.attribute(sources, ["target", "cost_model"]) == {
         "target": provenance.Filling.HUMAN,
         "cost_model": provenance.Filling.TEMPLATE,
     }
 
 
 def test_frame_issues_a_draft_with_questions_from_the_template():
-    draft = framer.frame(request(), sample())
+    draft = framer.Framer(request=request(), sample=sample()).frame()
     assert draft.status == "issued_with_questions"
     assert draft.charter.estimand.target == "churned"
     assert draft.fields["target"] is provenance.Filling.TEMPLATE
@@ -353,17 +410,24 @@ def test_frame_issues_a_draft_with_questions_from_the_template():
 
 
 def test_frame_lets_a_person_override_and_refuses_a_bad_override():
-    human = framer.frame(request(), sample(), human={"target": "customer"})
+    human = framer.Framer(
+        request=request(), sample=sample(), human={"target": "customer"}
+    ).frame()
     assert human.charter.estimand.target == "customer"
     assert human.fields["target"] is provenance.Filling.HUMAN
-    refused = framer.frame(request(), sample(), human={"target": "absent"})
+    refused = framer.Framer(
+        request=request(), sample=sample(), human={"target": "absent"}
+    ).frame()
     assert refused.status == "refused"
     assert refused.refusal["failed"] == ["target_exists"]
 
 
 def test_frame_refuses_when_critical_slots_are_unfilled():
     source = offer(key=())
-    draft = framer.frame(records.Request("Predict `churned`", source), sample())
+    draft = framer.Framer(
+        request=records.Request(text="Predict `churned`", source=source),
+        sample=sample(),
+    ).frame()
     assert draft.refusal["unfilled"] == ["unit"]
 
 
@@ -379,7 +443,9 @@ class Replay:
 
 
 def test_consult_without_a_sampler_does_nothing():
-    assert framer.consult(request(), sample(), {}, {}, None, 0.5, 3) == (
+    assert framer.Framer(
+        request=request(), sample=sample(), sampler=None, tau=0.5, k=3
+    ).consult({}, {}) == (
         None,
         [],
         None,
@@ -387,9 +453,13 @@ def test_consult_without_a_sampler_does_nothing():
 
 
 def test_consult_refuses_without_a_calibrated_tau():
-    llm, discarded, stopped = framer.consult(
-        request(), sample(), {}, {}, Replay({"target": "churned"}), None, 2
-    )
+    llm, discarded, stopped = framer.Framer(
+        request=request(),
+        sample=sample(),
+        sampler=Replay({"target": "churned"}),
+        tau=None,
+        k=2,
+    ).consult({}, {})
     assert stopped.status == "refused"
     assert stopped.refusal["tau"] is None
     assert llm["model_id"] == "replay" and llm["tier"] == "unverified"
@@ -400,9 +470,13 @@ def test_consult_fills_only_empty_slots_from_an_agreed_proposal():
     slots = {"target": "churned"}
     sources = {"target": provenance.Filling.TEMPLATE}
     proposal = {"target": "customer", "unit": "customer"}
-    llm, discarded, stopped = framer.consult(
-        request(), sample(), slots, sources, Replay(proposal), 1.0, 2
-    )
+    llm, discarded, stopped = framer.Framer(
+        request=request(),
+        sample=sample(),
+        sampler=Replay(proposal),
+        tau=1.0,
+        k=2,
+    ).consult(slots, sources)
     assert stopped is None and discarded == []
     assert slots == {"target": "churned", "unit": "customer"}
     assert sources["unit"] is provenance.Filling.LLM
@@ -411,9 +485,13 @@ def test_consult_fills_only_empty_slots_from_an_agreed_proposal():
 
 def test_consult_discards_a_proposal_that_fails_a_blocking_check():
     slots = {}
-    llm, discarded, stopped = framer.consult(
-        request(), sample(), slots, {}, Replay({"target": "absent"}), 1.0, 2
-    )
+    llm, discarded, stopped = framer.Framer(
+        request=request(),
+        sample=sample(),
+        sampler=Replay({"target": "absent"}),
+        tau=1.0,
+        k=2,
+    ).consult(slots, {})
     assert discarded == ["llm draft failed a blocking data-side check"]
     assert slots == {} and stopped is None
     assert llm is not None
@@ -421,9 +499,15 @@ def test_consult_discards_a_proposal_that_fails_a_blocking_check():
 
 def test_interview_asks_for_a_baseline_column_when_none_is_named():
     open_items = ["cost_model"]
-    profile, asked, robust = framer.interview(
-        sample(), "churned", None, None, None, open_items
-    )
+    profile, asked, robust = framer.Framer(
+        request=records.Request(
+            text="", source=records.Offer(uri="u", columns=())
+        ),
+        sample=sample(),
+        cost=None,
+        column=None,
+        pilot=None,
+    ).interview("churned", open_items)
     assert (profile, asked, robust) == (None, [], [])
     assert open_items == ["cost_model", "baseline_decision_column"]
 
@@ -432,17 +516,25 @@ def test_interview_profiles_the_baseline_with_costs():
     frame = sample()
     frame["policy"] = [1, 0] * 5
     open_items = []
-    profile, asked, robust = framer.interview(
-        frame, "churned", "policy", tariff(), None, open_items
-    )
+    profile, asked, robust = framer.Framer(
+        request=records.Request(
+            text="", source=records.Offer(uri="u", columns=())
+        ),
+        sample=frame,
+        cost=tariff(),
+        column="policy",
+        pilot=None,
+    ).interview("churned", open_items)
     assert profile is not None
     assert open_items == []
     assert asked == [] and robust == []
 
 
 def test_emit_writes_the_draft_and_its_companions(tmp_path):
-    issued = framer.frame(request(), sample(), cost_model=tariff())
-    names = framer.emit(issued, tmp_path / "out")
+    issued = framer.Framer(
+        request=request(), sample=sample(), cost=tariff()
+    ).frame()
+    names = issued.emit(tmp_path / "out")
     assert names == [
         "decision_cost_model.json",
         "framing_draft.json",
@@ -454,8 +546,8 @@ def test_emit_writes_the_draft_and_its_companions(tmp_path):
         (tmp_path / "out" / "framing_questions.json").read_text()
     )
     assert questions["open_items"] == list(issued.pending)
-    refused = framer.refused("why", {})
-    assert framer.emit(refused, tmp_path / "r") == [
+    refused = records.Draft.refused("why", {})
+    assert refused.emit(tmp_path / "r") == [
         "framing_draft.json",
         "framing_questions.json",
         "framing_refusal.json",

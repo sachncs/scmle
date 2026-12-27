@@ -543,10 +543,10 @@ def codify(
     model = products.require(pending.charter.costs, "cost_model")
     classes = sorted(pending.view.target.dropna().unique(), key=str)
     return scmle.assurance.framing.claim.Selection(
-        pipeline,
-        classes[-1],
-        float(model.threshold),
-        {
+        pipeline=pipeline,
+        positive=classes[-1],
+        cut=float(model.threshold),
+        identity={
             "model": selected.model,
             "strategy": selected.strategy,
             "params": selected.params,

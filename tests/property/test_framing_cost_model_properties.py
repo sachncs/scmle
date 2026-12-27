@@ -18,22 +18,24 @@ HUMAN = (costs.Basis.HUMAN,) * 4
 )
 def test_cost_is_constant_minus_scaled_net_benefit(seed, fp, fn, c00, c11):
     model = costs.Tariff(
-        c00,
-        c11 + fn,
-        c00 + fp,
-        c11,
-        0.001,
-        0.999,
-        HUMAN,
-        costs.Basis.HUMAN,
+        c_00=c00,
+        c_01=c11 + fn,
+        c_10=c00 + fp,
+        c_11=c11,
+        low=0.001,
+        high=0.999,
+        sources=HUMAN,
+        basis=costs.Basis.HUMAN,
     )
     rng = numpy.random.default_rng(seed)
     y = (rng.random(30) < 0.4).astype(float)
     a = (rng.random(30) < 0.5).astype(float)
-    direct = costs.price(y, a, model)
+    direct = costs.Outcomes(y).price(a, model)
     prevalence = float(numpy.mean(y))
     never_acts = model.c_00 * (1.0 - prevalence) + model.c_01 * prevalence
-    via = never_acts - model.miss * costs.net_benefit(y, a, model.threshold)
+    via = never_acts - model.miss * costs.Outcomes(y).benefit(
+        a, model.threshold
+    )
     assert abs(direct - via) <= 1e-9
 
 
@@ -44,8 +46,8 @@ def test_treat_all_equals_all_ones_rule(seed, t):
     y = (rng.random(25) < 0.5).astype(float)
     assert (
         abs(
-            costs.net_benefit_all(y, t)
-            - costs.net_benefit(y, numpy.ones(25), t)
+            costs.Outcomes(y).everyone(t)
+            - costs.Outcomes(y).benefit(numpy.ones(25), t)
         )
         <= 1e-12
     )

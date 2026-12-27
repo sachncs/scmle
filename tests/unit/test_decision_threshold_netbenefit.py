@@ -12,14 +12,14 @@ pytestmark = pytest.mark.usefixtures("certified")
 
 def model(fp=5.0, fn=100.0, lo=0.02, hi=0.15):
     return costs.Tariff(
-        0.0,
-        fn,
-        fp,
-        0.0,
-        lo,
-        hi,
-        (costs.Basis.HUMAN,) * 4,
-        costs.Basis.HUMAN,
+        c_00=0.0,
+        c_01=fn,
+        c_10=fp,
+        c_11=0.0,
+        low=lo,
+        high=hi,
+        sources=(costs.Basis.HUMAN,) * 4,
+        basis=costs.Basis.HUMAN,
     )
 
 
@@ -43,19 +43,19 @@ def test_the_net_benefit_identity_holds_on_random_tables():
         a = (rng.random(300) < 0.4).astype(float)
         fp, fn = rng.uniform(1, 9), rng.uniform(1, 90)
         m = costs.Tariff(
-            0,
-            fn,
-            fp,
-            0,
-            0.001,
-            0.999,
-            (costs.Basis.HUMAN,) * 4,
-            costs.Basis.HUMAN,
+            c_00=0,
+            c_01=fn,
+            c_10=fp,
+            c_11=0,
+            low=0.001,
+            high=0.999,
+            sources=(costs.Basis.HUMAN,) * 4,
+            basis=costs.Basis.HUMAN,
         )
         t = fp / (fp + fn)
         none = fn * y.mean()
-        lhs = costs.net_benefit(y, a, t)
-        rhs = (none - costs.price(y, a, m)) / fn
+        lhs = costs.Outcomes(y).benefit(a, t)
+        rhs = (none - costs.Outcomes(y).price(a, m)) / fn
         assert lhs == pytest.approx(rhs, abs=1e-12)
 
 
@@ -87,14 +87,14 @@ def test_a_cost_that_is_not_human_lowers_the_tier():
     # Enforces website/src/pages/docs/artifacts.astro:33.
     p, y = world(4000, 3)
     weak = costs.Tariff(
-        0,
-        100.0,
-        5.0,
-        0,
-        0.02,
-        0.15,
-        (costs.Basis.TEMPLATE,) * 4,
-        costs.Basis.HUMAN,
+        c_00=0,
+        c_01=100.0,
+        c_10=5.0,
+        c_11=0,
+        low=0.02,
+        high=0.15,
+        sources=(costs.Basis.TEMPLATE,) * 4,
+        basis=costs.Basis.HUMAN,
     )
     assert threshold.operate(p, y, weak).tier == "unverified"
 
@@ -158,10 +158,10 @@ def test_the_band_matches_point_net_benefit_and_includes_the_incumbent():
     report = netbenefit.lowerband(y, a, (0.1, 0.3), incumbent=b, seed=2)
     assert report.baselines[-1] == "incumbent"
     t = report.thresholds[3]
-    assert report.rule[3] == pytest.approx(costs.net_benefit(y, a, t))
-    assert report.everyone[3] == pytest.approx(costs.net_benefit_all(y, t))
+    assert report.rule[3] == pytest.approx(costs.Outcomes(y).benefit(a, t))
+    assert report.everyone[3] == pytest.approx(costs.Outcomes(y).everyone(t))
     assert report.difference[2][3] == pytest.approx(
-        costs.net_benefit(y, a, t) - costs.net_benefit(y, b, t)
+        costs.Outcomes(y).benefit(a, t) - costs.Outcomes(y).benefit(b, t)
     )
     assert all(
         lo <= d

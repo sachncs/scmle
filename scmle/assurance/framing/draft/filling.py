@@ -1,327 +1,163 @@
-"""Slots filled by rules, the data-side checks and the charter they build."""
+"""The data-side checks a drafted charter's slots must pass on `X`."""
 
 from collections.abc import Mapping
-from collections.abc import Sequence
-import re
+import dataclasses
+import logging
 from typing import Any
 
 import pandas
 
-from scmle.assurance.charter import contracts
-from scmle.assurance.framing import costs
 from scmle.assurance.framing import refusal
 from scmle.assurance.framing.draft import records
 
-
-def normalise(name: str) -> str:
-    """Lower-cases a name and removes separators.
-
-    Args:
-        name: The name to normalise.
-
-    Returns:
-        The name in lower case with every non-word character and underscore
-        removed.
-    """
-    return re.sub(r"[\W_]+", "", name.lower())
+logger = logging.getLogger(__name__)
 
 
-def mentioned(text: str, columns: Sequence[str]) -> list[str]:
-    """Finds the columns that the request names.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Sample:
+    """The exploration rows a draft is checked against.
 
-    Args:
-        text: The request.
-        columns: Column names to look for.
-
-    Returns:
-        The columns whose normalised name is a word of the request, or, for
-        names longer than four characters, appears anywhere in the
-        normalised request. They keep the order of `columns`.
-    """
-    words = {normalise(w) for w in re.findall(r"[\w]+", text)}
-    flat = normalise(text)
-    return [
-        c
-        for c in columns
-        if normalise(c) in words
-        or (
-            len(normalise(c)) > records.MIN_SUBSTRING_CHARS
-            and normalise(c) in flat
-        )
-    ]
-
-
-def prefill(
-    request: records.Request, frame: pandas.DataFrame
-) -> dict[str, Any]:
-    """Fills slots by rules from the request and the schema.
-
-    Args:
-        request: The request and the source description.
-        frame: The data sample, used to find datetime columns.
-
-    Returns:
-        The slots found: `target` (an explicit mention, a single column the
-        request names, or a single column with a conventional target name),
-        `prediction_moment` (the only datetime column other than the
-        target-time column), `unit` (the declared primary key) and
-        `question` (the request text). A slot that cannot be found is
-        absent.
-    """
-    columns = list(request.source.columns)
-    slots: dict[str, Any] = {}
-    explicit = re.search(
-        r"\b(?:target|label|predict(?:ing)?|outcome)\s*(?:column)?\s*[:=]?\s*`?(\w+)`?",
-        request.text,
-        re.IGNORECASE,
-    )
-    named = {normalise(c): c for c in columns}
-    if explicit and normalise(explicit.group(1)) in named:
-        slots["target"] = named[normalise(explicit.group(1))]
-    else:
-        hits = mentioned(request.text, columns)
-        if len(hits) == 1:
-            slots["target"] = hits[0]
-        else:
-            fallback = [
-                c for c in columns if normalise(c) in records.TARGET_WORDS
-            ]
-            if len(fallback) == 1:
-                slots["target"] = fallback[0]
-    stamps = [
-        c
-        for c in columns
-        if c in frame.columns
-        and pandas.api.types.is_datetime64_any_dtype(frame[c])
-        and c != request.source.time
-    ]
-    if len(stamps) == 1:
-        slots["prediction_moment"] = stamps[0]
-    if request.source.key:
-        slots["unit"] = list(request.source.key)
-    slots["question"] = request.text.strip()
-    return slots
-
-
-def vet(
-    frame: pandas.DataFrame,
-    slots: Mapping[str, Any],
-    source: records.Offer,
-) -> tuple[records.Probe, ...]:
-    """Runs the data-side checks on the slots, using `X` rows only.
-
-    Args:
+    Attributes:
         frame: The exploration rows.
-        slots: The drafted slots; only the ones present are checked.
         source: The source description, for the target-time column.
-
-    Returns:
-        The checks in the order target, prediction moment, unit and
-        population, for the slots present.
     """
-    found: list[records.Probe] = []
-    target = slots.get("target")
-    if target is not None:
-        found.append(audit(frame, target))
-    moment = slots.get("prediction_moment")
-    if moment is not None:
-        timing = order(frame, moment, source)
-        if timing is not None:
-            found.append(timing)
-    declared = slots.get("unit")
-    if declared:
+
+    frame: pandas.DataFrame
+    source: records.Offer
+
+    def vet(self, slots: Mapping[str, Any]) -> tuple[records.Probe, ...]:
+        """Runs the data-side checks on the slots, using `X` rows only.
+
+        Args:
+            slots: The drafted slots; only the ones present are checked.
+
+        Returns:
+            The checks in the order target, prediction moment, unit and
+            population, for the slots present.
+        """
+        found: list[records.Probe] = []
+        target = slots.get("target")
+        if target is not None:
+            found.append(self.audit(target))
+        moment = slots.get("prediction_moment")
+        if moment is not None:
+            timing = self.order(moment)
+            if timing is not None:
+                found.append(timing)
+        declared = slots.get("unit")
+        if declared:
+            found.append(self.unit(declared))
+        population = slots.get("population")
+        if population:
+            found.append(self.coverage(population))
+        return tuple(found)
+
+    def unit(self, declared: Any) -> records.Probe:
+        """Checks that the unit's key columns exist and identify rows.
+
+        Args:
+            declared: The drafted unit slot: a column name or a list of
+                them.
+
+        Returns:
+            A blocking `unit_exists` failure when a key column is missing,
+            otherwise `unit_unique`, which fails (without blocking) when the
+            share of duplicate keys exceeds the tolerance.
+        """
         keys = [declared] if isinstance(declared, str) else list(declared)
-        if not all(k in frame.columns for k in keys):
-            found.append(
-                records.Probe(
-                    "unit_exists",
-                    ok=False,
-                    blocking=True,
-                    detail=f"{keys} missing",
-                )
+        if not all(k in self.frame.columns for k in keys):
+            return records.Probe(
+                name="unit_exists",
+                ok=False,
+                blocking=True,
+                detail=f"{keys} missing",
             )
-        else:
-            share = float(frame.duplicated(subset=keys).mean())
-            found.append(
-                records.Probe(
-                    "unit_unique",
-                    ok=share <= records.UNIT_DUPLICATE_TOLERANCE,
-                    blocking=False,
-                    detail=f"duplicate share {share:.4f}",
-                )
-            )
-    population = slots.get("population")
-    if population:
-        ids = refusal.members(frame, population)
-        coverage = None if ids is None else len(ids) / max(len(frame), 1)
-        ok = (
-            coverage is not None
-            and records.MIN_POPULATION_SHARE <= coverage < 1.0
-        )
-        found.append(
-            records.Probe(
-                "population_coverage",
-                ok=ok,
-                blocking=ids is None,
-                detail="predicate not understood"
-                if coverage is None
-                else f"selects {coverage:.3f} of the rows",
-            )
-        )
-    return tuple(found)
-
-
-def audit(frame: pandas.DataFrame, target: Any) -> records.Probe:
-    """Checks that the target column exists and is usable.
-
-    Args:
-        frame: The exploration rows.
-        target: The drafted target slot.
-
-    Returns:
-        A blocking `target_exists` failure when the column is missing,
-        otherwise `target_complete`, which fails (without blocking) when too
-        many values are missing or the column is constant.
-    """
-    if target not in frame.columns:
+        share = float(self.frame.duplicated(subset=keys).mean())
         return records.Probe(
-            "target_exists",
-            ok=False,
-            blocking=True,
-            detail=f"{target} missing",
+            name="unit_unique",
+            ok=share <= records.UNIT_DUPLICATE_TOLERANCE,
+            blocking=False,
+            detail=f"duplicate share {share:.4f}",
         )
-    missing = float(frame[target].isna().mean())
-    constant = frame[target].nunique(dropna=True) < records.MIN_DISTINCT_VALUES
-    return records.Probe(
-        "target_complete",
-        ok=missing <= records.MAX_TARGET_MISSING and not constant,
-        blocking=False,
-        detail=f"missing share {missing:.3f}; constant={constant}",
-    )
 
+    def coverage(self, population: Any) -> records.Probe:
+        """Checks that the population predicate selects some but not all rows.
 
-def order(
-    frame: pandas.DataFrame, moment: Any, source: records.Offer
-) -> records.Probe | None:
-    """Checks that the prediction moment comes before the target time.
+        Args:
+            population: The drafted population predicate.
 
-    Args:
-        frame: The exploration rows.
-        moment: The drafted prediction-moment slot.
-        source: The source description, for the target-time column.
-
-    Returns:
-        A blocking `moment_exists` failure when the column is missing, the
-        blocking `moment_before_target` check when the target-time column is
-        in the rows, otherwise None.
-    """
-    if moment not in frame.columns:
+        Returns:
+            `population_coverage`, which blocks when the predicate is not
+            understood and fails when it selects too few or every row.
+        """
+        ids = refusal.Population(self.frame).members(population)
+        share = None if ids is None else len(ids) / max(len(self.frame), 1)
+        ok = share is not None and records.MIN_POPULATION_SHARE <= share < 1.0
         return records.Probe(
-            "moment_exists",
-            ok=False,
-            blocking=True,
-            detail=f"{moment} missing",
+            name="population_coverage",
+            ok=ok,
+            blocking=ids is None,
+            detail="predicate not understood"
+            if share is None
+            else f"selects {share:.3f} of the rows",
         )
-    if source.time not in frame.columns:
-        return None
-    start = pandas.to_datetime(frame[moment], errors="coerce")
-    end = pandas.to_datetime(frame[source.time], errors="coerce")
-    bad = int((start >= end).sum())
-    return records.Probe(
-        "moment_before_target",
-        ok=bad <= records.MAX_MOMENT_VIOLATIONS,
-        blocking=True,
-        detail=f"{bad} rows have the moment at or after the target time",
-    )
 
+    def audit(self, target: Any) -> records.Probe:
+        """Checks that the target column exists and is usable.
 
-def assemble(
-    slots: Mapping[str, Any],
-    request: records.Request,
-    cost_model: costs.Tariff | None,
-) -> tuple[contracts.Charter, list[str]]:
-    """Builds the unsigned charter, filling blanks with placeholders.
+        Args:
+            target: The drafted target slot.
 
-    Args:
-        slots: The drafted slots. `unit`, `target` and `prediction_moment`
-            must be present.
-        request: The request and the source description.
-        cost_model: The costs, or None if none were supplied.
+        Returns:
+            A blocking `target_exists` failure when the column is missing,
+            otherwise `target_complete`, which fails (without blocking) when
+            too many values are missing or the column is constant.
+        """
+        if target not in self.frame.columns:
+            return records.Probe(
+                name="target_exists",
+                ok=False,
+                blocking=True,
+                detail=f"{target} missing",
+            )
+        missing = float(self.frame[target].isna().mean())
+        constant = (
+            self.frame[target].nunique(dropna=True)
+            < records.MIN_DISTINCT_VALUES
+        )
+        return records.Probe(
+            name="target_complete",
+            ok=missing <= records.MAX_TARGET_MISSING and not constant,
+            blocking=False,
+            detail=f"missing share {missing:.3f}; constant={constant}",
+        )
 
-    Returns:
-        The charter, and the names of the slots left at a placeholder.
-        A missing required slot raises `KeyError`, and a record the charter
-        rejects raises `ValueError` or `ConfigError`.
-    """
-    record = contracts.template()
-    open_items: list[str] = []
+    def order(self, moment: Any) -> records.Probe | None:
+        """Checks that the prediction moment comes before the target time.
 
-    def pick(name: str, default: str) -> str:
-        value = slots.get(name)
-        if value in (None, "", []):
-            open_items.append(name)
-            return default
-        return str(value)
+        Args:
+            moment: The drafted prediction-moment slot.
 
-    kind = (
-        "causal" if records.CAUSAL_WORDS.search(request.text) else "predictive"
-    )
-    unit = slots["unit"]
-    record["question"] = slots.get("question") or records.UNSPECIFIED
-    record["estimand"].update(
-        kind=kind,
-        population=pick("population", f"all rows of {request.source.uri}"),
-        target=str(slots["target"]),
-        moment=str(slots["prediction_moment"]),
-        intercurrent=[{"event": "none", "strategy": "not applicable"}],
-        summary=(
-            f"net benefit over thresholds [{cost_model.low}, {cost_model.high}]"
-            if cost_model
-            else pick("summary_measure", records.UNSPECIFIED)
-        ),
-    )
-    record["unit"] = unit if isinstance(unit, str) else "-".join(map(str, unit))
-    record["population"] = pick(
-        "deployment_population", f"same as {request.source.uri}"
-    )
-    open_items.append("intercurrent_events")
-    if cost_model is not None:
-        record["costs"] = cost_model.encode()
-    else:
-        open_items.append("cost_model")
-    return contracts.Charter.decode(record), open_items
-
-
-def linkage(
-    charter: contracts.Charter, columns: Sequence[str]
-) -> dict[str, Any]:
-    """Reports whether the charter's words name real columns, descriptively.
-
-    A name that matches no column is reported `unresolved`, never a
-    failure: the charter allows free text for these fields.
-
-    Args:
-        charter: The charter to check.
-        columns: Column names of the data.
-
-    Returns:
-        A JSON-ready mapping with, for `target`, `prediction_moment` and
-        `unit`, the text, the matching columns and a status of `resolved`
-        or `unresolved`, and a `gating` flag that is always False.
-    """
-    known = {normalise(c): c for c in columns}
-    fields = {
-        "target": charter.estimand.target,
-        "prediction_moment": charter.estimand.moment,
-        "unit": charter.unit,
-    }
-    out = {}
-    for name, value in fields.items():
-        parts = [p for p in re.split(r"[\s,;+&-]+", value) if p]
-        hits = [known[normalise(p)] for p in parts if normalise(p) in known]
-        out[name] = {
-            "text": value,
-            "columns": hits,
-            "status": "resolved" if hits else "unresolved",
-        }
-    return {"schema_version": 1, "fields": out, "gating": False}
+        Returns:
+            A blocking `moment_exists` failure when the column is missing,
+            the blocking `moment_before_target` check when the target-time
+            column is in the rows, otherwise None.
+        """
+        if moment not in self.frame.columns:
+            return records.Probe(
+                name="moment_exists",
+                ok=False,
+                blocking=True,
+                detail=f"{moment} missing",
+            )
+        if self.source.time not in self.frame.columns:
+            return None
+        start = pandas.to_datetime(self.frame[moment], errors="coerce")
+        end = pandas.to_datetime(self.frame[self.source.time], errors="coerce")
+        bad = int((start >= end).sum())
+        return records.Probe(
+            name="moment_before_target",
+            ok=bad <= records.MAX_MOMENT_VIOLATIONS,
+            blocking=True,
+            detail=f"{bad} rows have the moment at or after the target time",
+        )

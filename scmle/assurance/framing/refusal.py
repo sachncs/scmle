@@ -23,11 +23,12 @@ from collections.abc import Sequence
 import dataclasses
 import hashlib
 import itertools
-import json
+import logging
 import re
 from typing import Any
 from typing import ClassVar
 from typing import Protocol
+from typing import Self
 
 import numpy
 import pandas
@@ -35,6 +36,8 @@ from scipy import stats
 
 from scmle.contracts import errors
 from scmle.contracts import signing
+
+logger = logging.getLogger(__name__)
 
 CRITICAL_SLOTS = ("target", "prediction_moment", "unit", "population")
 SLOT_NAMES = (
@@ -71,26 +74,6 @@ class Sampler(Protocol):
         ...
 
 
-def instruct(request_text: str, columns: Sequence[str]) -> str:
-    """Builds the prompt text, hashed with the samples into the stored draft.
-
-    Args:
-        request_text: The request in plain language.
-        columns: Names of the data columns, listed in the prompt.
-
-    Returns:
-        The prompt asking for the charter slots as JSON.
-    """
-    return (
-        "Fill these charter slots as JSON: "
-        + ", ".join(SLOT_NAMES)
-        + ". Columns: "
-        + ", ".join(columns)
-        + ". Request: "
-        + request_text
-    )
-
-
 class Replayer:
     """Replays recorded proposals; never touches the network."""
 
@@ -120,125 +103,278 @@ class Replayer:
             ConfigError: If fewer than `index + 1` proposals were recorded.
         """
         if index >= len(self.recorded):
+            logger.debug("refused a draw past the recorded samples")
             raise errors.ConfigError("no recorded sample for this draw")
         return self.recorded[index]
 
 
-def draw(
-    sampler: Sampler, prompt: str, k: int = DEFAULT_K
-) -> list[dict[str, Any]]:
-    """Draws `k` proposals and keeps only the known slot names in each.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Poll:
+    """One prompt put to a sampler, and the drafts it returns.
 
-    Args:
+    Attributes:
         sampler: The source of proposals.
-        prompt: The prompt text.
-        k: Number of draws.
-
-    Returns:
-        One mapping per draw, holding only the entries whose key is in
-        `SLOT_NAMES`.
+        prompt: The prompt text, hashed with the samples into the draft.
     """
-    out = []
-    for index in range(k):
-        proposal = sampler.sample(prompt, index)
-        out.append({s: proposal[s] for s in SLOT_NAMES if s in proposal})
-    return out
+
+    sampler: Sampler
+    prompt: str
+
+    @classmethod
+    def instruct(
+        cls, sampler: Sampler, text: str, columns: Sequence[str]
+    ) -> Self:
+        """Builds the prompt asking `sampler` for the charter slots as JSON.
+
+        Args:
+            sampler: The source of proposals.
+            text: The request in plain language.
+            columns: Names of the data columns, listed in the prompt.
+
+        Returns:
+            The poll, holding the prompt.
+        """
+        prompt = (
+            "Fill these charter slots as JSON: "
+            + ", ".join(SLOT_NAMES)
+            + ". Columns: "
+            + ", ".join(columns)
+            + ". Request: "
+            + text
+        )
+        return cls(sampler=sampler, prompt=prompt)
+
+    def draw(self, k: int = DEFAULT_K) -> list[dict[str, Any]]:
+        """Draws `k` proposals and keeps only the known slot names in each.
+
+        Args:
+            k: Number of draws.
+
+        Returns:
+            One mapping per draw, holding only the entries whose key is in
+            `SLOT_NAMES`.
+        """
+        out = []
+        for index in range(k):
+            proposal = self.sampler.sample(self.prompt, index)
+            out.append({s: proposal[s] for s in SLOT_NAMES if s in proposal})
+        return out
+
+    def digest(self, samples: Sequence[Any]) -> str:
+        """Hashes the model id, the prompt and the raw samples together.
+
+        Args:
+            samples: The raw proposals.
+
+        Returns:
+            The SHA-256 hex digest of their canonical payload.
+        """
+        body = {
+            "model": self.sampler.model,
+            "prompt": self.prompt,
+            "samples": list(samples),
+        }
+        return hashlib.sha256(signing.Signer.canonicalise(body)).hexdigest()
 
 
-def digest(model_id: str, prompt: str, samples: Sequence[Any]) -> str:
-    """Hashes the model id, the prompt and the raw samples together.
+class Slot:
+    """A charter slot as the drafts propose it, compared as plain text.
 
-    Args:
-        model_id: Name of the model.
-        prompt: The prompt text.
-        samples: The raw proposals.
+    A subclass names the slot it handles and overrides how a proposal is
+    made canonical and how agreement is measured; it registers itself.
 
-    Returns:
-        The SHA-256 hex digest of their canonical payload.
+    Attributes:
+        frame: The data the proposals refer to.
+        kinds: The subclass handling each named slot.
+        name: The slot a subclass handles.
     """
-    body = {"model": model_id, "prompt": prompt, "samples": list(samples)}
-    return hashlib.sha256(signing.Signer.canonicalise(body)).hexdigest()
+
+    kinds: ClassVar[dict[str, type["Slot"]]] = {}
+    name: ClassVar[str] = ""
+
+    def __init__(self, frame: pandas.DataFrame) -> None:
+        """Binds the slot to the data its proposals refer to.
+
+        Args:
+            frame: The data, used to evaluate a population predicate.
+        """
+        self.frame = frame
+
+    def __init_subclass__(cls, **options: Any) -> None:
+        """Registers a subclass under the slot it names.
+
+        Args:
+            **options: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**options)
+        Slot.kinds[cls.name] = cls
+
+    @classmethod
+    def named(cls, name: str, frame: pandas.DataFrame) -> "Slot":
+        """Returns the handler of the slot `name`.
+
+        Args:
+            name: The slot name.
+            frame: The data the proposals refer to.
+
+        Returns:
+            The registered subclass for `name`, or a plain-text slot.
+        """
+        return Slot.kinds.get(name, Slot)(frame)
+
+    def canonical(self, value: Any) -> Any:
+        """Puts a proposed value in a canonical, hashable form.
+
+        Args:
+            value: The proposed value.
+
+        Returns:
+            The text of the value, or None if it is None.
+        """
+        return None if value is None else str(value)
+
+    def agree(
+        self, raw: Sequence[Any], canon: Sequence[Any]
+    ) -> tuple[float, Any]:
+        """Measures how far the drafts agree, and picks the value kept.
+
+        Args:
+            raw: The proposed values, one per draft.
+            canon: Their canonical forms, in the same order.
+
+        Returns:
+            The share of drafts holding the most common canonical value,
+            and the first raw form of that value.
+        """
+        modal, hits = Counter(canon).most_common(1)[0]
+        kept = next(r for r, c in zip(raw, canon, strict=True) if c == modal)
+        return hits / len(canon), kept
 
 
-def members(frame: pandas.DataFrame, predicate: Any) -> frozenset[int] | None:
-    """Row positions a simple predicate selects, or None if it is invalid.
+class Unit(Slot):
+    """The unit slot: one or more key columns, compared as a sorted tuple."""
 
-    The grammar is `column op literal` joined by `and`; anything else is
-    rejected, so a proposal is never evaluated as code.
+    name: ClassVar[str] = "unit"
 
-    Args:
-        frame: The data the predicate refers to.
-        predicate: The predicate text; empty, None, `true` and `all` select
-            every row.
+    def canonical(self, value: Any) -> Any:
+        """Puts the proposed key columns in sorted order.
 
-    Returns:
-        The positions of the selected rows, or None if a part does not
-        match the grammar, names a missing column, or compares a column to a
-        value of an incompatible type.
-    """
-    text = str(predicate or "").strip()
-    mask = numpy.ones(len(frame), dtype=bool)
-    if text and text.lower() not in {"true", "all"}:
-        for part in re.split(r"\s+and\s+", text):
-            match = PREDICATE.match(part)
-            if match is None or match.group(1) not in frame.columns:
-                return None
-            column, op, raw = match.groups()
-            value: Any = raw[1:-1] if raw[0] in "'\"" else float(raw)
-            series = frame[column]
-            try:
-                mask &= {
-                    "==": series == value,
-                    "!=": series != value,
-                    "<": series < value,
-                    "<=": series <= value,
-                    ">": series > value,
-                    ">=": series >= value,
-                }[op].to_numpy()
-            except TypeError:
-                # handled: incompatible comparison returns None, documented as
-                # invalid predicate
-                return None
-    return frozenset(int(i) for i in numpy.flatnonzero(mask))
+        Args:
+            value: A column name, or a sequence of them.
 
-
-def canonical(frame: pandas.DataFrame, slot: str, value: Any) -> Any:
-    """Puts a slot value in a canonical, hashable form.
-
-    Args:
-        frame: The data, used to evaluate a population predicate.
-        slot: The slot name.
-        value: The proposed value.
-
-    Returns:
-        For `unit`, the sorted tuple of column names; for `population`, the
-        set of selected row positions (None if the predicate is invalid);
-        for any other slot, the text of the value, or None if it is None.
-    """
-    if slot == "unit":
+        Returns:
+            The sorted tuple of column names.
+        """
         keys = [value] if isinstance(value, str) else list(value or [])
         return tuple(sorted(str(k) for k in keys))
-    if slot == "population":
-        return members(frame, value)
-    return None if value is None else str(value)
 
 
-def jaccard(first: frozenset[int], second: frozenset[int]) -> float:
-    """Computes the Jaccard similarity of two row sets.
+class Population(Slot):
+    """The population slot: a predicate, compared by the rows it selects."""
 
-    Args:
-        first: One set of row positions.
-        second: The other set.
+    name: ClassVar[str] = "population"
 
-    Returns:
-        The size of the intersection over the size of the union, or 1.0 for
-        two empty sets.
-    """
-    union = len(first | second)
-    return 1.0 if union == 0 else len(first & second) / union
+    def members(self, predicate: Any) -> frozenset[int] | None:
+        """Row positions a simple predicate selects, or None if invalid.
+
+        The grammar is `column op literal` joined by `and`; anything else
+        is rejected, so a proposal is never evaluated as code.
+
+        Args:
+            predicate: The predicate text; empty, None, `true` and `all`
+                select every row.
+
+        Returns:
+            The positions of the selected rows, or None if a part does not
+            match the grammar, names a missing column, or compares a column
+            to a value of an incompatible type.
+        """
+        frame = self.frame
+        text = str(predicate or "").strip()
+        mask = numpy.ones(len(frame), dtype=bool)
+        if text and text.lower() not in {"true", "all"}:
+            for part in re.split(r"\s+and\s+", text):
+                match = PREDICATE.match(part)
+                if match is None or match.group(1) not in frame.columns:
+                    return None
+                column, op, raw = match.groups()
+                value: Any = raw[1:-1] if raw[0] in "'\"" else float(raw)
+                series = frame[column]
+                try:
+                    mask &= {
+                        "==": series == value,
+                        "!=": series != value,
+                        "<": series < value,
+                        "<=": series <= value,
+                        ">": series > value,
+                        ">=": series >= value,
+                    }[op].to_numpy()
+                except TypeError:
+                    # handled: incompatible comparison returns None,
+                    # documented as invalid predicate
+                    return None
+        return frozenset(int(i) for i in numpy.flatnonzero(mask))
+
+    @staticmethod
+    def jaccard(first: frozenset[int], second: frozenset[int]) -> float:
+        """Computes the Jaccard similarity of two row sets.
+
+        Args:
+            first: One set of row positions.
+            second: The other set.
+
+        Returns:
+            The size of the intersection over the size of the union, or 1.0
+            for two empty sets.
+        """
+        union = len(first | second)
+        return 1.0 if union == 0 else len(first & second) / union
+
+    def canonical(self, value: Any) -> Any:
+        """Evaluates the proposed predicate on the data.
+
+        Args:
+            value: The predicate text.
+
+        Returns:
+            The set of selected row positions, or None if the predicate is
+            invalid.
+        """
+        return self.members(value)
+
+    def agree(
+        self, raw: Sequence[Any], canon: Sequence[Any]
+    ) -> tuple[float, Any]:
+        """Measures agreement as the mean pairwise Jaccard of the row sets.
+
+        Args:
+            raw: The proposed predicates, one per draft.
+            canon: Their row sets (None where invalid), in the same order.
+
+        Returns:
+            The mean pairwise Jaccard similarity of the valid row sets,
+            scaled by the share of valid drafts (0 when none is valid), and
+            the first proposal that parses (None if none does).
+        """
+        sets = [c for c in canon if c is not None]
+        invalid = len(canon) - len(sets)
+        pairs = list(itertools.combinations(sets, 2))
+        mean = (
+            float(numpy.mean([self.jaccard(p, q) for p, q in pairs]))
+            if pairs
+            else 1.0
+        )
+        share = mean * len(sets) / len(canon) if canon else 0.0
+        if invalid == len(canon):
+            share = 0.0
+        first = next(
+            (r for r, c in zip(raw, canon, strict=True) if c is not None),
+            None,
+        )
+        return share, first
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Consensus:
     """Modal slot values across the drafts, and the ambiguity score.
 
@@ -254,84 +390,63 @@ class Consensus:
     ambiguity: float
     conflicts: tuple[str, ...]
 
+    @classmethod
+    def reach(
+        cls, frame: pandas.DataFrame, samples: Sequence[Mapping[str, Any]]
+    ) -> Self:
+        """Computes canonical values, agreement and ambiguity of `samples`.
 
-def consensus(
-    frame: pandas.DataFrame, samples: Sequence[Mapping[str, Any]]
-) -> Consensus:
-    """Computes canonical values, agreement and ambiguity of `samples`.
+        Args:
+            frame: The data, used to evaluate population predicates.
+            samples: The proposals drawn for one request.
 
-    Args:
-        frame: The data, used to evaluate population predicates.
-        samples: The proposals drawn for one request.
+        Returns:
+            The raw value of each slot (the most common canonical value's
+            first raw form; for `population`, the first proposal that
+            parses), the agreement `m_s` of each critical slot, the
+            ambiguity score (the largest `1 - m_s`), and the critical slots
+            whose agreement is below 1.
 
-    Returns:
-        The raw value of each slot (the most common canonical value's first
-        raw form; for `population`, the first proposal that parses), the
-        agreement `m_s` of each critical slot, the ambiguity score (the
-        largest `1 - m_s`), and the critical slots whose agreement is below
-        1.
-
-    Raises:
-        ValueError: If there are no samples.
-    """
-    if not samples:
-        raise errors.InputError("at least one sample is needed")
-    values: dict[str, Any] = {}
-    agreement: dict[str, float] = {}
-    for slot in SLOT_NAMES:
-        raw = [s.get(slot) for s in samples]
-        canon = [canonical(frame, slot, v) for v in raw]
-        if slot == "population":
-            sets = [c for c in canon if c is not None]
-            invalid = len(canon) - len(sets)
-            pairs = list(itertools.combinations(sets, 2))
-            mean = (
-                float(numpy.mean([jaccard(p, q) for p, q in pairs]))
-                if pairs
-                else 1.0
+        Raises:
+            ValueError: If there are no samples.
+        """
+        if not samples:
+            logger.debug("refused a consensus over no samples")
+            raise errors.InputError("at least one sample is needed")
+        values: dict[str, Any] = {}
+        agreement: dict[str, float] = {}
+        for name in SLOT_NAMES:
+            slot = Slot.named(name, frame)
+            raw = [s.get(name) for s in samples]
+            share, values[name] = slot.agree(
+                raw, [slot.canonical(v) for v in raw]
             )
-            share = mean * len(sets) / len(canon) if canon else 0.0
-            if invalid == len(canon):
-                share = 0.0
-            first = next(
-                (r for r, c in zip(raw, canon, strict=True) if c is not None),
-                None,
-            )
-            values[slot] = first
-        else:
-            counts = Counter(canon)
-            modal, hits = counts.most_common(1)[0]
-            share = hits / len(canon)
-            values[slot] = next(
-                r for r, c in zip(raw, canon, strict=True) if c == modal
-            )
-        if slot in CRITICAL_SLOTS:
-            agreement[slot] = share
-    ambiguity = max(1.0 - m for m in agreement.values())
-    conflicts = tuple(s for s, m in agreement.items() if m < 1.0)
-    return Consensus(values, agreement, ambiguity, conflicts)
+            if name in CRITICAL_SLOTS:
+                agreement[name] = share
+        ambiguity = max(1.0 - m for m in agreement.values())
+        conflicts = tuple(s for s, m in agreement.items() if m < 1.0)
+        return cls(
+            values=values,
+            agreement=agreement,
+            ambiguity=ambiguity,
+            conflicts=conflicts,
+        )
+
+    def refuse(self, tau: float | None) -> bool:
+        """Decides whether to refuse the draft.
+
+        Args:
+            tau: The calibrated largest accepted ambiguity, or None if there
+                is none.
+
+        Returns:
+            True when there is no calibrated `tau` or the ambiguity exceeds
+            it.
+        """
+        return tau is None or self.ambiguity > tau
 
 
-def ceiling(errors_count: int, n: int, level: float = 0.95) -> float:
-    """Computes a one-sided upper Clopper-Pearson bound on an error rate.
-
-    Args:
-        errors_count: Number of errors observed.
-        n: Number of trials.
-        level: Confidence level of the bound.
-
-    Returns:
-        The upper bound; 1.0 when there are no trials or every trial is an
-        error.
-    """
-    if n < 1:
-        return 1.0
-    if errors_count >= n:
-        return 1.0
-    return float(stats.beta.ppf(level, errors_count + 1, n - errors_count))
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Calibration:
     """`tau` and the risk-coverage curve behind it.
 
@@ -350,6 +465,25 @@ class Calibration:
     calibration: int
     curve: tuple[tuple[float, float, float, float], ...]
 
+    @staticmethod
+    def ceiling(count: int, n: int, level: float = 0.95) -> float:
+        """Computes a one-sided upper Clopper-Pearson bound on an error rate.
+
+        Args:
+            count: Number of errors observed.
+            n: Number of trials.
+            level: Confidence level of the bound.
+
+        Returns:
+            The upper bound; 1.0 when there are no trials or every trial is
+            an error.
+        """
+        if n < 1:
+            return 1.0
+        if count >= n:
+            return 1.0
+        return float(stats.beta.ppf(level, count + 1, n - count))
+
     def encode(self) -> dict[str, Any]:
         """Returns the calibration as a JSON-ready record.
 
@@ -363,30 +497,3 @@ class Calibration:
             "calibration": self.calibration,
             "risk_coverage": [list(c) for c in self.curve],
         }
-
-
-def refuse(ambiguity: float, tau: float | None) -> bool:
-    """Decides whether to refuse a draft.
-
-    Args:
-        ambiguity: The ambiguity score `A` of the draft.
-        tau: The calibrated largest accepted ambiguity, or None if there is
-            none.
-
-    Returns:
-        True when there is no calibrated `tau` or `ambiguity > tau`.
-    """
-    return tau is None or ambiguity > tau
-
-
-def dump(value: Any) -> str:
-    """Serialises a value as stable JSON text, for artifacts.
-
-    Args:
-        value: The value to serialise. Sets and other values JSON cannot
-            encode are converted with `list`.
-
-    Returns:
-        Indented JSON with sorted keys.
-    """
-    return json.dumps(value, indent=2, sort_keys=True, default=list)

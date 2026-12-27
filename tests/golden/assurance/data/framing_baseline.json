@@ -45,16 +45,16 @@
   "reasons": [
    "15 clusters is below the measured minimum of 20 for a calibrated test"
   ],
-  "registration_hash": "6c8cabb8594cb36a2db75885ffb9a59c28266a19ba252beb2eb4fcf4924b93d3",
+  "registration": "6c8cabb8594cb36a2db75885ffb9a59c28266a19ba252beb2eb4fcf4924b93d3",
   "selectivity": {
    "__type__": "Selectivity",
    "alpha": 0.01,
+   "control": 0.0,
    "difference": 0.0,
    "flagged": false,
-   "missing_rate_b0": 0.0,
-   "missing_rate_b1": 0.0,
    "p_value": 1.0,
-   "tolerance": 0.2
+   "tolerance": 0.2,
+   "treated": 0.0
   },
   "status": "not_issued"
  },
@@ -88,16 +88,16 @@
   "reasons": [
    "15 clusters is below the measured minimum of 20 for a calibrated test"
   ],
-  "registration_hash": "6c8cabb8594cb36a2db75885ffb9a59c28266a19ba252beb2eb4fcf4924b93d3",
+  "registration": "6c8cabb8594cb36a2db75885ffb9a59c28266a19ba252beb2eb4fcf4924b93d3",
   "selectivity": {
    "__type__": "Selectivity",
    "alpha": 0.01,
+   "control": 0.158192090395,
    "difference": 0.0362408708833,
    "flagged": false,
-   "missing_rate_b0": 0.158192090395,
-   "missing_rate_b1": 0.121951219512,
    "p_value": 0.239043841504,
-   "tolerance": 0.2
+   "tolerance": 0.2,
+   "treated": 0.121951219512
   },
   "status": "not_issued"
  },
@@ -171,12 +171,12 @@
  "screen": {
   "__type__": "Selectivity",
   "alpha": 0.01,
+  "control": 0.158192090395,
   "difference": 0.0362408708833,
   "flagged": false,
-  "missing_rate_b0": 0.158192090395,
-  "missing_rate_b1": 0.121951219512,
   "p_value": 0.239043841504,
-  "tolerance": 0.2
+  "tolerance": 0.2,
+  "treated": 0.121951219512
  },
  "ttest": {
   "__type__": "Clustered",

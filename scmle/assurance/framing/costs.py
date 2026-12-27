@@ -26,6 +26,7 @@ from collections.abc import Mapping
 import dataclasses
 import enum
 import hashlib
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -37,6 +38,8 @@ from numpy.typing import NDArray
 from scmle.contracts import errors
 from scmle.contracts import qualification
 from scmle.contracts import signing
+
+logger = logging.getLogger(__name__)
 
 ENTRY_NAMES = ("c_00", "c_01", "c_10", "c_11")
 
@@ -53,7 +56,7 @@ class DominatedError(ValueError):
     """One action dominates, so there is no decision to make."""
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Tariff:
     """Costs of the four (action, outcome) cells and a plausible range.
 
@@ -93,6 +96,7 @@ class Tariff:
         for name in ENTRY_NAMES:
             qualification.Field(name=name).finite(getattr(self, name))
         if self.alarm <= 0 or self.miss <= 0:
+            logger.debug("refused a cost model in which one action dominates")
             raise DominatedError(
                 "one action dominates (c_FP and c_FN must both be positive): "
                 f"c_FP={self.alarm}, c_FN={self.miss}"
@@ -100,10 +104,12 @@ class Tariff:
         low = qualification.Field(name="low").finite(self.low)
         high = qualification.Field(name="high").finite(self.high)
         if not 0.0 < low <= high < 1.0:
+            logger.debug("refused a cost range outside 0 < low <= high < 1")
             raise errors.InputError(
                 "the range must satisfy 0 < low <= high < 1"
             )
         if not low <= self.threshold <= high:
+            logger.debug("refused an implied threshold outside the range")
             raise errors.InputError(
                 f"the implied threshold {self.threshold:.4f} lies outside "
                 f"the range [{low}, {high}]"
@@ -112,8 +118,10 @@ class Tariff:
         if len(self.sources) != len(ENTRY_NAMES) or not all(
             isinstance(s, Basis) for s in self.sources
         ):
+            logger.debug("refused cost sources that are not four Basis values")
             raise errors.InputError("sources must hold four Basis values")
         if not isinstance(self.basis, Basis):
+            logger.debug("refused a range basis that is not a Basis")
             raise errors.InputError("basis must be a Basis")
 
     @property
@@ -186,6 +194,7 @@ class Tariff:
         layout = qualification.Stored(kind=cls).require(record)
         sources = tuple(Basis(v) for v in layout["sources"])
         if len(sources) != len(ENTRY_NAMES):
+            logger.debug("refused a stored cost model without four sources")
             raise errors.InputError("sources must hold one entry per cost")
         return cls(
             c_00=layout["c_00"],
@@ -199,186 +208,232 @@ class Tariff:
         )
 
 
-def odds(t: float) -> float:
-    """Returns `t / (1 - t)`, the weight of a false positive in net benefit.
+class Outcomes:
+    """Observed binary outcomes, the rows a decision rule is scored on.
 
-    Args:
-        t: Threshold, strictly between 0 and 1.
-
-    Returns:
-        The odds of the threshold.
-
-    Raises:
-        ValueError: If `t` is not a finite number strictly between 0 and 1.
+    Attributes:
+        values: The outcomes as a float array of zeros and ones.
     """
-    threshold = qualification.Field(name="t").finite(t)
-    if not 0.0 < threshold < 1.0:
-        raise errors.InputError("t must be strictly between 0 and 1")
-    return threshold / (1.0 - threshold)
 
+    def __init__(self, y: ArrayLike) -> None:
+        """Checks and stores the outcomes.
 
-def dichotomous(values: ArrayLike, name: str) -> NDArray[numpy.float64]:
-    """Checks that `values` is a non-empty 1-d array of zeros and ones.
+        Args:
+            y: Outcomes, 0 or 1.
 
-    Args:
-        values: The values to check.
-        name: Name of the argument, used in error messages.
+        Raises:
+            ValueError: If `y` is not a non-empty 1-d array of zeros and
+                ones.
+        """
+        self.values = Outcomes.dichotomous(y, "y")
 
-    Returns:
-        The values as a float array.
+    @staticmethod
+    def odds(t: float) -> float:
+        """Returns `t / (1 - t)`, the weight of a false positive in net benefit.
 
-    Raises:
-        ValueError: If the array is not 1-d, is empty, or holds anything
-            other than 0 and 1.
-    """
-    array = numpy.asarray(values, dtype=float)
-    if array.ndim != 1 or array.size == 0:
-        raise errors.InputError(f"{name} must be a non-empty 1-d array")
-    if not numpy.isin(array, (0.0, 1.0)).all():
-        raise errors.InputError(f"{name} must hold only 0 and 1")
-    return array
+        Args:
+            t: Threshold, strictly between 0 and 1.
 
+        Returns:
+            The odds of the threshold.
 
-def pair(
-    y: ArrayLike, a: ArrayLike
-) -> tuple[NDArray[numpy.float64], NDArray[numpy.float64]]:
-    """Checks and aligns outcomes and actions.
+        Raises:
+            ValueError: If `t` is not a finite number strictly between 0
+                and 1.
+        """
+        threshold = qualification.Field(name="t").finite(t)
+        if not 0.0 < threshold < 1.0:
+            logger.debug("refused a threshold outside (0, 1)")
+            raise errors.InputError("t must be strictly between 0 and 1")
+        return threshold / (1.0 - threshold)
 
-    Args:
-        y: Outcomes, 0 or 1.
-        a: Actions, 0 or 1.
+    @staticmethod
+    def dichotomous(values: ArrayLike, name: str) -> NDArray[numpy.float64]:
+        """Checks that `values` is a non-empty 1-d array of zeros and ones.
 
-    Returns:
-        The outcomes and the actions as float arrays of equal length.
+        Args:
+            values: The values to check.
+            name: Name of the argument, used in error messages.
 
-    Raises:
-        ValueError: If either is not a non-empty 1-d array of zeros and ones,
-            or the lengths differ.
-    """
-    outcomes = dichotomous(y, "y")
-    actions = dichotomous(a, "a")
-    if outcomes.shape != actions.shape:
-        raise errors.InputError("y and a must have the same length")
-    return outcomes, actions
+        Returns:
+            The values as a float array.
 
+        Raises:
+            ValueError: If the array is not 1-d, is empty, or holds anything
+                other than 0 and 1.
+        """
+        array = numpy.asarray(values, dtype=float)
+        if array.ndim != 1 or array.size == 0:
+            logger.debug("refused %s: not a non-empty 1-d array", name)
+            raise errors.InputError(f"{name} must be a non-empty 1-d array")
+        if not numpy.isin(array, (0.0, 1.0)).all():
+            logger.debug("refused %s: values other than 0 and 1", name)
+            raise errors.InputError(f"{name} must hold only 0 and 1")
+        return array
 
-def net_benefit(y: ArrayLike, a: ArrayLike, t: float) -> float:
-    """Returns `NB(t) = TP - [t / (1 - t)] FP` for a fixed action rule.
+    @staticmethod
+    def nobody() -> float:
+        """Returns the net benefit of acting on no row.
 
-    Input that `pair` or `odds` rejects raises `ValueError`.
+        Returns:
+            Always 0.0.
+        """
+        return 0.0
 
-    Args:
-        y: Outcomes, 0 or 1.
-        a: Actions, 0 or 1.
-        t: Threshold, strictly between 0 and 1.
+    def pair(
+        self, a: ArrayLike
+    ) -> tuple[NDArray[numpy.float64], NDArray[numpy.float64]]:
+        """Checks and aligns the actions with the outcomes.
 
-    Returns:
-        Net benefit per row.
-    """
-    outcomes, actions = pair(y, a)
-    tp = float(numpy.mean(actions * outcomes))
-    fp = float(numpy.mean(actions * (1.0 - outcomes)))
-    return tp - odds(t) * fp
+        Args:
+            a: Actions, 0 or 1.
 
+        Returns:
+            The outcomes and the actions as float arrays of equal length.
 
-def net_benefit_all(y: ArrayLike, t: float) -> float:
-    """Returns the net benefit of acting on every row.
+        Raises:
+            ValueError: If `a` is not a non-empty 1-d array of zeros and
+                ones, or its length differs from the outcomes'.
+        """
+        actions = Outcomes.dichotomous(a, "a")
+        if self.values.shape != actions.shape:
+            logger.debug("refused actions of another length than y")
+            raise errors.InputError("y and a must have the same length")
+        return self.values, actions
 
-    The value is `P - (1 - P) t / (1 - t)`, with `P` the prevalence. Input
-    that `dichotomous` or `odds` rejects raises `ValueError`.
+    def benefit(self, a: ArrayLike, t: float) -> float:
+        """Returns `NB(t) = TP - [t / (1 - t)] FP` for a fixed action rule.
 
-    Args:
-        y: Outcomes, 0 or 1.
-        t: Threshold, strictly between 0 and 1.
+        Input that `pair` or `odds` rejects raises `ValueError`.
 
-    Returns:
-        Net benefit per row.
-    """
-    outcomes = dichotomous(y, "y")
-    prevalence = float(numpy.mean(outcomes))
-    return prevalence - (1.0 - prevalence) * odds(t)
+        Args:
+            a: Actions, 0 or 1.
+            t: Threshold, strictly between 0 and 1.
 
+        Returns:
+            Net benefit per row.
+        """
+        outcomes, actions = self.pair(a)
+        tp = float(numpy.mean(actions * outcomes))
+        fp = float(numpy.mean(actions * (1.0 - outcomes)))
+        return tp - Outcomes.odds(t) * fp
 
-def net_benefit_none() -> float:
-    """Returns the net benefit of acting on no row.
+    def everyone(self, t: float) -> float:
+        """Returns the net benefit of acting on every row.
 
-    Returns:
-        Always 0.0.
-    """
-    return 0.0
+        The value is `P - (1 - P) t / (1 - t)`, with `P` the prevalence.
+        Input that `odds` rejects raises `ValueError`.
 
+        Args:
+            t: Threshold, strictly between 0 and 1.
 
-def price(y: ArrayLike, a: ArrayLike, model: Tariff) -> float:
-    """Returns the mean cost per row, read straight from the four cells.
+        Returns:
+            Net benefit per row.
+        """
+        prevalence = float(numpy.mean(self.values))
+        return prevalence - (1.0 - prevalence) * Outcomes.odds(t)
 
-    Input that `pair` rejects raises `ValueError`.
+    def advantage(
+        self, a: ArrayLike, b: ArrayLike, t: float
+    ) -> NDArray[numpy.float64]:
+        """Computes the per-row gain `d_i(t)` of a model rule over a baseline.
 
-    Args:
-        y: Outcomes, 0 or 1.
-        a: Actions, 0 or 1.
-        model: The cost model whose cells price each (action, outcome) pair.
+        Args:
+            a: Actions of the model rule, 0 or 1.
+            b: Decisions of the baseline, 0 or 1.
+            t: Threshold, strictly between 0 and 1.
 
-    Returns:
-        The mean of the cost of each row.
-    """
-    outcomes, actions = pair(y, a)
-    cost = numpy.where(
-        actions == 1.0,
-        numpy.where(outcomes == 1.0, model.c_11, model.c_10),
-        numpy.where(outcomes == 1.0, model.c_01, model.c_00),
-    )
-    return float(numpy.mean(cost))
+        Returns:
+            The gain of each row, `(a - b) * (y - (1 - y) * t / (1 - t))`.
 
+        Raises:
+            ValueError: If `y`, `a` and `b` differ in length. Values that
+                `dichotomous` or `odds` reject also raise it.
+        """
+        model = Outcomes.dichotomous(a, "a")
+        base = Outcomes.dichotomous(b, "b")
+        if not self.values.shape == model.shape == base.shape:
+            logger.debug("refused y, a and b of different lengths")
+            raise errors.InputError("y, a and b must have the same length")
+        w = Outcomes.odds(t)
+        return (model - base) * (self.values - (1.0 - self.values) * w)
 
-def benefits(
-    y: ArrayLike, a: ArrayLike, thresholds: ArrayLike
-) -> dict[str, list[float]]:
-    """Computes model, treat-all and treat-none net benefit on a grid.
+    def price(self, a: ArrayLike, model: Tariff) -> float:
+        """Returns the mean cost per row, read straight from the four cells.
 
-    Input that `net_benefit` rejects raises `ValueError`.
+        Input that `pair` rejects raises `ValueError`.
 
-    Args:
-        y: Outcomes, 0 or 1.
-        a: Actions of the frozen rule, 0 or 1.
-        thresholds: Thresholds to evaluate, each strictly between 0 and 1.
+        Args:
+            a: Actions, 0 or 1.
+            model: The cost model whose cells price each (action, outcome)
+                pair.
 
-    Returns:
-        A mapping with `threshold` (the grid, flattened) and, for each
-        threshold in the same order, `model`, `all` and `none` net benefit.
-    """
-    grid = [float(t) for t in numpy.asarray(thresholds, dtype=float).ravel()]
-    return {
-        "threshold": grid,
-        "model": [net_benefit(y, a, t) for t in grid],
-        "all": [net_benefit_all(y, t) for t in grid],
-        "none": [0.0] * len(grid),
-    }
+        Returns:
+            The mean of the cost of each row.
+        """
+        outcomes, actions = self.pair(a)
+        cost = numpy.where(
+            actions == 1.0,
+            numpy.where(outcomes == 1.0, model.c_11, model.c_10),
+            numpy.where(outcomes == 1.0, model.c_01, model.c_00),
+        )
+        return float(numpy.mean(cost))
 
+    def benefits(
+        self, a: ArrayLike, thresholds: ArrayLike
+    ) -> dict[str, list[float]]:
+        """Computes model, treat-all and treat-none net benefit on a grid.
 
-def trace(
-    y: ArrayLike, scores: ArrayLike, thresholds: ArrayLike
-) -> dict[str, list[float]]:
-    """Net benefit when the rule is re-thresholded at every `t`.
+        Input that `benefit` rejects raises `ValueError`.
 
-    This is the usual decision-curve display (act when `score >= t`). It is
-    the form the reference-implementation comparison uses. The baseline
-    claim does not use it: there the rule is frozen on `X` first. Input that
-    `net_benefit` rejects raises `ValueError`.
+        Args:
+            a: Actions of the frozen rule, 0 or 1.
+            thresholds: Thresholds to evaluate, each strictly between 0
+                and 1.
 
-    Args:
-        y: Outcomes, 0 or 1.
-        scores: Risk score of each row; the rule acts when `score >= t`.
-        thresholds: Thresholds to evaluate, each strictly between 0 and 1.
+        Returns:
+            A mapping with `threshold` (the grid, flattened) and, for each
+            threshold in the same order, `model`, `all` and `none` net
+            benefit.
+        """
+        grid = [
+            float(t) for t in numpy.asarray(thresholds, dtype=float).ravel()
+        ]
+        return {
+            "threshold": grid,
+            "model": [self.benefit(a, t) for t in grid],
+            "all": [self.everyone(t) for t in grid],
+            "none": [0.0] * len(grid),
+        }
 
-    Returns:
-        A mapping with `threshold` (the grid, flattened) and, for each
-        threshold in the same order, `model`, `all` and `none` net benefit.
-    """
-    risk = numpy.asarray(scores, dtype=float)
-    grid = [float(t) for t in numpy.asarray(thresholds, dtype=float).ravel()]
-    return {
-        "threshold": grid,
-        "model": [net_benefit(y, (risk >= t).astype(float), t) for t in grid],
-        "all": [net_benefit_all(y, t) for t in grid],
-        "none": [0.0] * len(grid),
-    }
+    def trace(
+        self, scores: ArrayLike, thresholds: ArrayLike
+    ) -> dict[str, list[float]]:
+        """Net benefit when the rule is re-thresholded at every `t`.
+
+        This is the usual decision-curve display (act when `score >= t`).
+        It is the form the reference-implementation comparison uses. The
+        baseline claim does not use it: there the rule is frozen on `X`
+        first. Input that `benefit` rejects raises `ValueError`.
+
+        Args:
+            scores: Risk score of each row; the rule acts when
+                `score >= t`.
+            thresholds: Thresholds to evaluate, each strictly between 0
+                and 1.
+
+        Returns:
+            A mapping with `threshold` (the grid, flattened) and, for each
+            threshold in the same order, `model`, `all` and `none` net
+            benefit.
+        """
+        risk = numpy.asarray(scores, dtype=float)
+        grid = [
+            float(t) for t in numpy.asarray(thresholds, dtype=float).ravel()
+        ]
+        return {
+            "threshold": grid,
+            "model": [self.benefit((risk >= t).astype(float), t) for t in grid],
+            "all": [self.everyone(t) for t in grid],
+            "none": [0.0] * len(grid),
+        }

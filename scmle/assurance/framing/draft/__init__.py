@@ -1,7 +1,7 @@
 """Draft charter, data-side checks and the framing result.
 
-`frame` turns a plain-language request and a source description into a draft
-`Charter` (unsigned), reads only `X` rows, and records where every
+`Framer.frame` turns a plain-language request and a source description into
+a draft `Charter` (unsigned), reads only `X` rows, and records where every
 field came from. The deterministic drafter fills slots by rules; an optional
 LLM slot-filler may fill the rest, behind the refusal rule in `refusal`. Every
 LLM output must round-trip `Charter.decode` and pass the data-side
@@ -9,18 +9,10 @@ checks, or it is discarded and the deterministic result is used. Nothing here
 claims a drafted charter is correct.
 """
 
-from scmle.assurance.framing.draft.filling import assemble
-from scmle.assurance.framing.draft.filling import linkage
-from scmle.assurance.framing.draft.filling import mentioned
-from scmle.assurance.framing.draft.filling import normalise
-from scmle.assurance.framing.draft.filling import prefill
-from scmle.assurance.framing.draft.filling import vet
-from scmle.assurance.framing.draft.framer import consult
-from scmle.assurance.framing.draft.framer import emit
-from scmle.assurance.framing.draft.framer import frame
-from scmle.assurance.framing.draft.framer import interview
-from scmle.assurance.framing.draft.framer import mismatch
-from scmle.assurance.framing.draft.framer import refused
+import logging
+
+from scmle.assurance.framing.draft.filling import Sample
+from scmle.assurance.framing.draft.framer import Framer
 from scmle.assurance.framing.draft.records import BACKTICKED
 from scmle.assurance.framing.draft.records import CAUSAL_WORDS
 from scmle.assurance.framing.draft.records import COST_RANGE
@@ -41,6 +33,8 @@ from scmle.assurance.framing.draft.records import UNIT_DUPLICATE_TOLERANCE
 from scmle.assurance.framing.draft.records import UNSPECIFIED
 from scmle.assurance.framing.draft.records import WITH_QUESTIONS
 
+logger = logging.getLogger(__name__)
+
 __all__ = [
     "BACKTICKED",
     "CAUSAL_WORDS",
@@ -58,19 +52,9 @@ __all__ = [
     "UNSPECIFIED",
     "WITH_QUESTIONS",
     "Draft",
+    "Framer",
     "Offer",
     "Probe",
     "Request",
-    "assemble",
-    "consult",
-    "emit",
-    "frame",
-    "interview",
-    "linkage",
-    "mentioned",
-    "mismatch",
-    "normalise",
-    "prefill",
-    "refused",
-    "vet",
+    "Sample",
 ]

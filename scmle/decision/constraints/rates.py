@@ -46,9 +46,9 @@ def prepared(
     Raises:
         ValueError: If `groups` does not have the length of `y`. Invalid
             outcomes or actions are rejected with a `ValueError` by
-            `costs.pair`.
+            `costs.Outcomes.pair`.
     """
-    outcomes, actions = costs.pair(y, acts)
+    outcomes, actions = costs.Outcomes(y).pair(acts)
     labels = numpy.asarray(groups)
     if labels.shape != outcomes.shape:
         raise errors.InputError("groups must have the length of y")
@@ -179,7 +179,7 @@ def count(y: ArrayLike, groups: ArrayLike) -> dict[str, tuple[float, float]]:
     Raises:
         ValueError: If `groups` and `y` differ in length.
     """
-    outcomes = costs.dichotomous(y, "y")
+    outcomes = costs.Outcomes.dichotomous(y, "y")
     labels = numpy.asarray(groups)
     if labels.shape != outcomes.shape:
         raise errors.InputError("groups and y must have the same length")

@@ -7,6 +7,7 @@ import json
 import pandas
 import pytest
 
+from scmle.assurance.framing import draft
 from scmle.assurance.framing import refusal
 from scmle.contracts import errors
 
@@ -56,7 +57,9 @@ def test_the_constants_are_the_documented_ones():
 
 
 def test_the_prompt_lists_slots_columns_and_request_in_order():
-    assert refusal.instruct("Who leaves?", ["a", "b"]) == (
+    assert refusal.Poll.instruct(
+        refusal.Replayer("m", []), "Who leaves?", ["a", "b"]
+    ).prompt == (
         "Fill these charter slots as JSON: question, target, "
         "prediction_moment, unit, population, deployment_population, "
         "summary_measure. Columns: a, b. Request: Who leaves?"
@@ -79,10 +82,10 @@ def test_the_replay_sampler_copies_and_serves_by_index():
 
 def test_draw_asks_k_times_with_the_index_and_keeps_known_slots():
     sampler = Recorder()
-    out = refusal.draw(sampler, "prompt", 3)
+    out = refusal.Poll(sampler=sampler, prompt="prompt").draw(3)
     assert out == [{"target": "t", "unit": ["a"]}] * 3
     assert sampler.calls == [("prompt", 0), ("prompt", 1), ("prompt", 2)]
-    assert len(refusal.draw(Recorder(), "p")) == 10
+    assert len(refusal.Poll(sampler=Recorder(), prompt="p").draw()) == 10
 
 
 def test_the_samples_hash_covers_model_prompt_and_samples():
@@ -90,10 +93,30 @@ def test_the_samples_hash_covers_model_prompt_and_samples():
     expected = hashlib.sha256(
         json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
-    assert refusal.digest("m", "p", [{"a": 1}]) == expected
-    assert refusal.digest("m2", "p", [{"a": 1}]) != expected
-    assert refusal.digest("m", "p2", [{"a": 1}]) != expected
-    assert refusal.digest("m", "p", [{"a": 2}]) != expected
+    assert (
+        refusal.Poll(sampler=refusal.Replayer("m", []), prompt="p").digest(
+            [{"a": 1}]
+        )
+        == expected
+    )
+    assert (
+        refusal.Poll(sampler=refusal.Replayer("m2", []), prompt="p").digest(
+            [{"a": 1}]
+        )
+        != expected
+    )
+    assert (
+        refusal.Poll(sampler=refusal.Replayer("m", []), prompt="p2").digest(
+            [{"a": 1}]
+        )
+        != expected
+    )
+    assert (
+        refusal.Poll(sampler=refusal.Replayer("m", []), prompt="p").digest(
+            [{"a": 2}]
+        )
+        != expected
+    )
 
 
 def test_population_predicates_select_row_positions_for_each_operator():
@@ -113,19 +136,23 @@ def test_population_predicates_select_row_positions_for_each_operator():
         "  age>=30  ": {2, 3, 4},
     }
     for text, expected in cases.items():
-        assert refusal.members(data, text) == frozenset(expected), text
-    assert isinstance(refusal.members(data, "age == 30"), frozenset)
+        assert refusal.Population(data).members(text) == frozenset(expected), (
+            text
+        )
+    assert isinstance(refusal.Population(data).members("age == 30"), frozenset)
 
 
 def test_population_predicates_join_with_and_and_reject_everything_else():
     data = frame()
-    assert refusal.members(data, "age > 10 and region == 's'") == (
+    assert refusal.Population(data).members("age > 10 and region == 's'") == (
         frozenset({1, 4})
     )
-    assert refusal.members(data, "age > 10  AND region == 's'") is None
-    assert refusal.members(data, "age > 10 and age < 40 and age != 20") == (
-        frozenset({2})
+    assert (
+        refusal.Population(data).members("age > 10  AND region == 's'") is None
     )
+    assert refusal.Population(data).members(
+        "age > 10 and age < 40 and age != 20"
+    ) == (frozenset({2}))
     for bad in (
         "age > 10 and",
         "nope == 1",
@@ -135,47 +162,47 @@ def test_population_predicates_join_with_and_and_reject_everything_else():
         "region > 5",
         "age == 'x' and region == 'n'",
     ):
-        assert refusal.members(data, bad) is None, bad
+        assert refusal.Population(data).members(bad) is None, bad
 
 
 def test_empty_and_all_like_predicates_select_every_row():
     data = frame()
     everything = frozenset(range(5))
     for text in ("", None, "true", "TRUE", " All ", "all", False):
-        assert refusal.members(data, text) == everything, text
-    assert refusal.members(data.iloc[0:0], "") == frozenset()
+        assert refusal.Population(data).members(text) == everything, text
+    assert refusal.Population(data.iloc[0:0]).members("") == frozenset()
 
 
 def test_a_type_mismatch_in_an_ordering_is_invalid_not_an_error():
-    assert refusal.members(frame(), "region < 5") is None
-    assert refusal.members(frame(), "region <= 5") is None
-    assert refusal.members(frame(), "region >= 5") is None
-    assert refusal.members(frame(), "region > 5") is None
+    assert refusal.Population(frame()).members("region < 5") is None
+    assert refusal.Population(frame()).members("region <= 5") is None
+    assert refusal.Population(frame()).members("region >= 5") is None
+    assert refusal.Population(frame()).members("region > 5") is None
 
 
 def test_canonical_forms_by_slot():
     data = frame()
-    assert refusal.canonical(data, "unit", "b") == ("b",)
-    assert refusal.canonical(data, "unit", "ab") == ("ab",)
-    assert refusal.canonical(data, "unit", ["b", "a"]) == ("a", "b")
-    assert refusal.canonical(data, "unit", None) == ()
-    assert refusal.canonical(data, "unit", [3, 1]) == ("1", "3")
-    assert refusal.canonical(data, "population", "age > 30") == frozenset(
-        {3, 4}
-    )
-    assert refusal.canonical(data, "population", "zzz") is None
-    assert refusal.canonical(data, "target", None) is None
-    assert refusal.canonical(data, "target", 5) == "5"
-    assert refusal.canonical(data, "target", "") == ""
+    assert refusal.Slot.named("unit", data).canonical("b") == ("b",)
+    assert refusal.Slot.named("unit", data).canonical("ab") == ("ab",)
+    assert refusal.Slot.named("unit", data).canonical(["b", "a"]) == ("a", "b")
+    assert refusal.Slot.named("unit", data).canonical(None) == ()
+    assert refusal.Slot.named("unit", data).canonical([3, 1]) == ("1", "3")
+    assert refusal.Slot.named("population", data).canonical(
+        "age > 30"
+    ) == frozenset({3, 4})
+    assert refusal.Slot.named("population", data).canonical("zzz") is None
+    assert refusal.Slot.named("target", data).canonical(None) is None
+    assert refusal.Slot.named("target", data).canonical(5) == "5"
+    assert refusal.Slot.named("target", data).canonical("") == ""
 
 
 def test_jaccard_is_intersection_over_union():
-    assert refusal.jaccard(frozenset({1, 2}), frozenset({2, 3})) == (
+    assert refusal.Population.jaccard(frozenset({1, 2}), frozenset({2, 3})) == (
         pytest.approx(1 / 3)
     )
-    assert refusal.jaccard(frozenset(), frozenset()) == 1.0
-    assert refusal.jaccard(frozenset({1}), frozenset()) == 0.0
-    assert refusal.jaccard(frozenset({1}), frozenset({1})) == 1.0
+    assert refusal.Population.jaccard(frozenset(), frozenset()) == 1.0
+    assert refusal.Population.jaccard(frozenset({1}), frozenset()) == 0.0
+    assert refusal.Population.jaccard(frozenset({1}), frozenset({1})) == 1.0
 
 
 def sample(**changes):
@@ -194,12 +221,12 @@ def sample(**changes):
 
 def test_consensus_needs_a_sample():
     with pytest.raises(ValueError) as caught:
-        refusal.consensus(frame(), [])
+        refusal.Consensus.reach(frame(), [])
     assert str(caught.value) == "at least one sample is needed"
 
 
 def test_full_agreement_has_no_ambiguity_and_no_conflict():
-    result = refusal.consensus(frame(), [sample()] * 4)
+    result = refusal.Consensus.reach(frame(), [sample()] * 4)
     assert result.agreement == {
         "target": 1.0,
         "prediction_moment": 1.0,
@@ -218,7 +245,7 @@ def test_modal_values_agreement_and_conflicts_follow_the_counts():
         sample(target="b", question="y"),
         sample(target="b", question="z", unit=["v"]),
     ]
-    result = refusal.consensus(frame(), samples)
+    result = refusal.Consensus.reach(frame(), samples)
     assert modal(result)["target"] == "b"
     assert modal(result)["question"] == "y"
     assert modal(result)["unit"] == ["u"]
@@ -231,16 +258,16 @@ def test_modal_values_agreement_and_conflicts_follow_the_counts():
 
 def test_ties_take_the_first_seen_value_and_its_raw_form():
     samples = [sample(unit="a"), sample(unit=["a"]), sample(unit=["b"])]
-    result = refusal.consensus(frame(), samples)
+    result = refusal.Consensus.reach(frame(), samples)
     assert modal(result)["unit"] == "a"
     assert result.agreement["unit"] == pytest.approx(2 / 3)
     ordered = [sample(target="z"), sample(target="y")]
-    assert modal(refusal.consensus(frame(), ordered))["target"] == "z"
+    assert modal(refusal.Consensus.reach(frame(), ordered))["target"] == "z"
 
 
 def test_a_missing_slot_counts_as_one_shared_value():
     samples = [{"target": "t"}, {"target": "t"}]
-    result = refusal.consensus(frame(), samples)
+    result = refusal.Consensus.reach(frame(), samples)
     assert modal(result)["question"] is None
     assert result.agreement["target"] == 1.0
     assert result.agreement["prediction_moment"] == 1.0
@@ -249,18 +276,20 @@ def test_a_missing_slot_counts_as_one_shared_value():
 def test_population_agreement_is_mean_jaccard_scaled_by_valid_share():
     data = frame()
     same = [sample(population="age > 10")] * 2
-    assert refusal.consensus(data, same).agreement["population"] == 1.0
+    assert refusal.Consensus.reach(data, same).agreement["population"] == 1.0
     disjoint = [
         sample(population="age < 30"),
         sample(population="age > 30"),
     ]
-    assert refusal.consensus(data, disjoint).agreement["population"] == 0.0
+    assert (
+        refusal.Consensus.reach(data, disjoint).agreement["population"] == 0.0
+    )
     overlap = [
         sample(population="age < 40"),
         sample(population="age > 10"),
     ]
     # {0,1,2} vs {1,2,3,4}: 2 / 5
-    assert refusal.consensus(data, overlap).agreement["population"] == (
+    assert refusal.Consensus.reach(data, overlap).agreement["population"] == (
         pytest.approx(0.4)
     )
     three = [
@@ -269,7 +298,7 @@ def test_population_agreement_is_mean_jaccard_scaled_by_valid_share():
         sample(population="age > 30"),
     ]
     # pairs: 1, 0.5, 0.5 -> mean 2/3
-    assert refusal.consensus(data, three).agreement["population"] == (
+    assert refusal.Consensus.reach(data, three).agreement["population"] == (
         pytest.approx(2 / 3)
     )
 
@@ -282,17 +311,17 @@ def test_invalid_population_proposals_lower_the_agreement():
         sample(population="zzz"),
         sample(population="age > 10"),
     ]
-    result = refusal.consensus(data, one_bad)
+    result = refusal.Consensus.reach(data, one_bad)
     assert result.agreement["population"] == pytest.approx(0.75)
     assert modal(result)["population"] == "age > 10"
     lone = [sample(population="age > 10"), sample(population="zzz")]
-    assert refusal.consensus(data, lone).agreement["population"] == 0.5
+    assert refusal.Consensus.reach(data, lone).agreement["population"] == 0.5
     leading_bad = [sample(population="zzz"), sample(population="age > 10")]
-    assert modal(refusal.consensus(data, leading_bad))["population"] == (
+    assert modal(refusal.Consensus.reach(data, leading_bad))["population"] == (
         "age > 10"
     )
     all_bad = [sample(population="zzz")] * 3
-    result = refusal.consensus(data, all_bad)
+    result = refusal.Consensus.reach(data, all_bad)
     assert result.agreement["population"] == 0.0
     assert modal(result)["population"] is None
     assert "population" in result.conflicts
@@ -300,19 +329,25 @@ def test_invalid_population_proposals_lower_the_agreement():
 
 
 def test_clopper_pearson_upper_edges_and_level():
-    assert refusal.ceiling(0, 0) == 1.0
-    assert refusal.ceiling(3, 3) == 1.0
-    assert refusal.ceiling(4, 3) == 1.0
-    assert refusal.ceiling(2, 3) < 1.0
-    assert refusal.ceiling(0, 1) == pytest.approx(0.95)
-    assert refusal.ceiling(1, 10) == pytest.approx(0.3941, abs=1e-4)
-    assert refusal.ceiling(1, 10, 0.9) == pytest.approx(0.3368, abs=1e-4)
-    assert refusal.ceiling(0, 59) == pytest.approx(1 - 0.05 ** (1 / 59))
-    assert isinstance(refusal.ceiling(1, 10), float)
+    assert refusal.Calibration.ceiling(0, 0) == 1.0
+    assert refusal.Calibration.ceiling(3, 3) == 1.0
+    assert refusal.Calibration.ceiling(4, 3) == 1.0
+    assert refusal.Calibration.ceiling(2, 3) < 1.0
+    assert refusal.Calibration.ceiling(0, 1) == pytest.approx(0.95)
+    assert refusal.Calibration.ceiling(1, 10) == pytest.approx(0.3941, abs=1e-4)
+    assert refusal.Calibration.ceiling(1, 10, 0.9) == pytest.approx(
+        0.3368, abs=1e-4
+    )
+    assert refusal.Calibration.ceiling(0, 59) == pytest.approx(
+        1 - 0.05 ** (1 / 59)
+    )
+    assert isinstance(refusal.Calibration.ceiling(1, 10), float)
 
 
 def test_the_calibration_record_lists_its_curve_as_lists():
-    calibration = refusal.Calibration(0.2, 0.05, 40, ((0.1, 0.5, 0.0, 0.1),))
+    calibration = refusal.Calibration(
+        tau=0.2, epsilon=0.05, calibration=40, curve=((0.1, 0.5, 0.0, 0.1),)
+    )
     assert calibration.encode() == {
         "tau": 0.2,
         "epsilon": 0.05,
@@ -325,12 +360,32 @@ def test_refusal_is_strictly_above_tau_and_always_without_one():
     # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:274.
     # Enforces website/src/learn/what-scmle-cannot-do.html:70-71.
     # Enforces website/src/pages/docs/artifacts.astro:119.
-    assert refusal.refuse(0.3, 0.2) is True
-    assert refusal.refuse(0.2, 0.2) is False
-    assert refusal.refuse(0.1, 0.2) is False
-    assert refusal.refuse(0.0, None) is True
+    assert (
+        refusal.Consensus(
+            values={}, agreement={}, ambiguity=0.3, conflicts=()
+        ).refuse(0.2)
+        is True
+    )
+    assert (
+        refusal.Consensus(
+            values={}, agreement={}, ambiguity=0.2, conflicts=()
+        ).refuse(0.2)
+        is False
+    )
+    assert (
+        refusal.Consensus(
+            values={}, agreement={}, ambiguity=0.1, conflicts=()
+        ).refuse(0.2)
+        is False
+    )
+    assert (
+        refusal.Consensus(
+            values={}, agreement={}, ambiguity=0.0, conflicts=()
+        ).refuse(None)
+        is True
+    )
 
 
 def test_dump_is_indented_sorted_json_with_sets_as_lists():
-    assert refusal.dump({"b": 1, "a": 2}) == '{\n  "a": 2,\n  "b": 1\n}'
-    assert json.loads(refusal.dump({"s": frozenset({1})})) == {"s": [1]}
+    assert draft.Draft.dump({"b": 1, "a": 2}) == '{\n  "a": 2,\n  "b": 1\n}'
+    assert json.loads(draft.Draft.dump({"s": frozenset({1})})) == {"s": [1]}

@@ -12,8 +12,6 @@ from scmle.assurance.framing import feasibility
 from scmle.assurance.framing import provenance
 from scmle.assurance.framing import questions
 from scmle.assurance.framing import refusal
-from scmle.assurance.framing.draft import filling
-from scmle.assurance.framing.draft import framer
 from scmle.contracts import qualification
 from tests.golden.assurance.worlds import Worlds
 
@@ -62,12 +60,12 @@ class World:
     @staticmethod
     def request(frame, text="Predict churn for each customer."):
         source = draft.Offer(
-            "warehouse://crm/accounts",
-            tuple(frame.columns),
+            uri="warehouse://crm/accounts",
+            columns=tuple(frame.columns),
             key=("customer_id",),
             time="resolved_at",
         )
-        return draft.Request(text, source)
+        return draft.Request(text=text, source=source)
 
 
 class TestCosts:
@@ -85,18 +83,21 @@ class TestCosts:
                 "unreviewed": MODEL.unreviewed,
                 "digest": MODEL.digest,
                 "dominated": golden.outcome(Worlds.tariff, c01=0.0, c10=0.0),
-                "odds": [costs.odds(0.2), golden.outcome(costs.odds, 1.0)],
-                "dichotomous": [
-                    costs.dichotomous([0, 1, 1], "y"),
-                    golden.outcome(costs.dichotomous, [0, 2], "y"),
+                "odds": [
+                    costs.Outcomes.odds(0.2),
+                    golden.outcome(costs.Outcomes.odds, 1.0),
                 ],
-                "pair": costs.pair([0, 1], [1, 1]),
-                "net_benefit": costs.net_benefit(y, a, 0.2),
-                "net_benefit_all": costs.net_benefit_all(y, 0.2),
-                "net_benefit_none": costs.net_benefit_none(),
-                "price": costs.price(y, a, MODEL),
-                "benefits": costs.benefits(y, a, [0.1, 0.2, 0.3]),
-                "trace": costs.trace(y, scores, [0.1, 0.5]),
+                "dichotomous": [
+                    costs.Outcomes.dichotomous([0, 1, 1], "y"),
+                    golden.outcome(costs.Outcomes.dichotomous, [0, 2], "y"),
+                ],
+                "pair": costs.Outcomes([0, 1]).pair([1, 1]),
+                "net_benefit": costs.Outcomes(y).benefit(a, 0.2),
+                "net_benefit_all": costs.Outcomes(y).everyone(0.2),
+                "net_benefit_none": costs.Outcomes.nobody(),
+                "price": costs.Outcomes(y).price(a, MODEL),
+                "benefits": costs.Outcomes(y).benefits(a, [0.1, 0.2, 0.3]),
+                "trace": costs.Outcomes(y).trace(scores, [0.1, 0.5]),
             },
         )
 
@@ -109,19 +110,29 @@ class TestFeasibility:
         golden.check(
             "framing_feasibility",
             {
-                "intraclass": feasibility.intraclass(d, clusters),
+                "intraclass": feasibility.Verdict.intraclass(d, clusters),
                 "judge": [
-                    feasibility.judge(
-                        1.0, delta_min=0.1, n_confirmation=2000, **common
+                    feasibility.Verdict.judge(
+                        1.0,
+                        smallest=0.1,
+                        rows=2000,
+                        alpha=0.05,
+                        claims=10,
+                        power=0.8,
                     ),
-                    feasibility.judge(
-                        1.0, delta_min=0.1, n_confirmation=50, **common
+                    feasibility.Verdict.judge(
+                        1.0,
+                        smallest=0.1,
+                        rows=50,
+                        alpha=0.05,
+                        claims=10,
+                        power=0.8,
                     ),
                 ],
-                "assess": feasibility.assess(
+                "assess": feasibility.Verdict.assess(
                     d, clusters, delta_min=0.1, n_confirmation=500, **common
                 ),
-                "verdict": feasibility.assess(
+                "verdict": feasibility.Verdict.assess(
                     d, clusters, delta_min=0.1, n_confirmation=500, **common
                 ).encode(),
             },
@@ -131,29 +142,41 @@ class TestFeasibility:
 class TestQuestions:
     def test_ask(self, golden):
         y, a, b = World.pilot()[:3]
-        verdict = questions.judge(y, a, b)
+        verdict = questions.Contest(y, a, b).verdict
         unknowns = [
-            questions.Unknown("threshold", 0.05, 0.5, "probability", verdict),
             questions.Unknown(
-                "flat", 0.1, 0.2, "probability", lambda t: "issue"
+                name="threshold",
+                low=0.05,
+                high=0.5,
+                form="probability",
+                verdict=verdict,
+            ),
+            questions.Unknown(
+                name="flat",
+                low=0.1,
+                high=0.2,
+                form="probability",
+                verdict=lambda t: "issue",
             ),
         ]
         golden.check(
             "framing_questions",
             {
                 "judge": [verdict(t) for t in (0.05, 0.2, 0.5)],
-                "tipover": [questions.tipover(u) for u in unknowns],
-                "ask": questions.ask(unknowns),
-                "ask_derivable": questions.ask(unknowns, ["threshold"]),
+                "tipover": [u.tipover() for u in unknowns],
+                "ask": questions.Unknown.ask(unknowns),
+                "ask_derivable": questions.Unknown.ask(unknowns, ["threshold"]),
                 "grade": {
-                    f"{c.value}_{s}": provenance.grade(c, sources, signed=s)
+                    f"{c.value}_{s}": provenance.Filling.grade(
+                        c, sources, signed=s
+                    )
                     for c in qualification.Tier
                     for s in (True, False)
                     for sources in (
                         [provenance.Filling.HUMAN, provenance.Filling.LLM],
                     )
                 },
-                "grade_data": provenance.grade(
+                "grade_data": provenance.Filling.grade(
                     qualification.Tier.CONFIRMED,
                     [provenance.Filling.DATA],
                     signed=True,
@@ -169,39 +192,56 @@ class TestRefusal:
         other = dict(SAMPLE, population="region == 's'", target="region")
         samples = [SAMPLE] * 7 + [other] * 3
         replay = refusal.Replayer("recorded-model", samples)
-        prompt = refusal.instruct("Who leaves?", list(frame.columns))
-        drawn = refusal.draw(replay, prompt, k=10)
+        prompt = refusal.Poll.instruct(
+            refusal.Replayer("m", []), "Who leaves?", list(frame.columns)
+        ).prompt
+        drawn = refusal.Poll(sampler=replay, prompt=prompt).draw(k=10)
         golden.check(
             "framing_refusal",
             {
                 "instruct": prompt,
                 "draw": drawn,
-                "digest": refusal.digest("recorded-model", prompt, drawn),
+                "digest": refusal.Poll(
+                    sampler=refusal.Replayer("recorded-model", []),
+                    prompt=prompt,
+                ).digest(drawn),
                 "members": [
-                    refusal.members(frame, "region == 'n'"),
-                    refusal.members(frame, "all"),
-                    refusal.members(frame, "nonsense ~~ 3"),
+                    refusal.Population(frame).members("region == 'n'"),
+                    refusal.Population(frame).members("all"),
+                    refusal.Population(frame).members("nonsense ~~ 3"),
                 ],
                 "canonical": [
-                    refusal.canonical(frame, "unit", ["customer_id"]),
-                    refusal.canonical(frame, "target", "churn"),
-                    refusal.canonical(frame, "population", "region == 'n'"),
+                    refusal.Slot.named("unit", frame).canonical(
+                        ["customer_id"]
+                    ),
+                    refusal.Slot.named("target", frame).canonical("churn"),
+                    refusal.Slot.named("population", frame).canonical(
+                        "region == 'n'"
+                    ),
                 ],
                 "jaccard": [
-                    refusal.jaccard(frozenset({1, 2}), frozenset({2, 3})),
-                    refusal.jaccard(frozenset(), frozenset()),
+                    refusal.Population.jaccard(
+                        frozenset({1, 2}), frozenset({2, 3})
+                    ),
+                    refusal.Population.jaccard(frozenset(), frozenset()),
                 ],
-                "consensus": refusal.consensus(frame, drawn),
+                "consensus": refusal.Consensus.reach(frame, drawn),
                 "ceiling": [
-                    refusal.ceiling(0, 50),
-                    refusal.ceiling(5, 50, 0.9),
+                    refusal.Calibration.ceiling(0, 50),
+                    refusal.Calibration.ceiling(5, 50, 0.9),
                 ],
                 "refuse": [
-                    refusal.refuse(0.3, 0.1),
-                    refusal.refuse(0.05, 0.1),
-                    refusal.refuse(0.3, None),
+                    refusal.Consensus(
+                        values={}, agreement={}, ambiguity=0.3, conflicts=()
+                    ).refuse(0.1),
+                    refusal.Consensus(
+                        values={}, agreement={}, ambiguity=0.05, conflicts=()
+                    ).refuse(0.1),
+                    refusal.Consensus(
+                        values={}, agreement={}, ambiguity=0.3, conflicts=()
+                    ).refuse(None),
                 ],
-                "dump": refusal.dump({"b": 1, "a": [1.5, None]}),
+                "dump": draft.Draft.dump({"b": 1, "a": [1.5, None]}),
                 "replayer_bad": golden.outcome(replay.sample, prompt, 99),
             },
         )
@@ -211,28 +251,28 @@ class TestDraft:
     def test_frame(self, golden, tmp_path):
         frame = World.table()
         request = World.request(frame)
-        result = draft.frame(request, frame, cost_model=MODEL)
-        refused = draft.frame(
-            World.request(frame, "Predict `nope` please."), frame
-        )
+        result = draft.Framer(request=request, sample=frame, cost=MODEL).frame()
+        refused = draft.Framer(
+            request=World.request(frame, "Predict `nope` please."), sample=frame
+        ).frame()
         replay = refusal.Replayer("recorded-model", [SAMPLE] * 10)
-        llm = draft.frame(
-            World.request(frame, "Who leaves?"),
-            frame,
+        llm = draft.Framer(
+            request=World.request(frame, "Who leaves?"),
+            sample=frame,
             sampler=replay,
             tau=0.1,
             human={"question": "Who leaves?"},
-        )
-        piloted = draft.frame(
-            request,
-            frame,
-            cost_model=MODEL,
-            baseline_column="current_rule",
-            pilot_actions=list(frame["current_rule"].to_numpy()),
-        )
-        written = draft.emit(result, tmp_path / "draft")
-        slots = filling.prefill(request, frame)
-        checks = filling.vet(frame, slots, request.source)
+        ).frame()
+        piloted = draft.Framer(
+            request=request,
+            sample=frame,
+            cost=MODEL,
+            column="current_rule",
+            pilot=list(frame["current_rule"].to_numpy()),
+        ).frame()
+        written = result.emit(tmp_path / "draft")
+        slots = request.prefill(frame)
+        checks = draft.Sample(frame=frame, source=request.source).vet(slots)
         golden.check(
             "framing_draft",
             {
@@ -242,52 +282,64 @@ class TestDraft:
                 "llm": llm.encode(),
                 "piloted": piloted.encode(),
                 "emit": sorted(written),
-                "emit_refused": sorted(draft.emit(refused, tmp_path / "r")),
+                "emit_refused": sorted(refused.emit(tmp_path / "r")),
                 "linkage": [
-                    draft.linkage(result.charter, list(frame.columns)),
-                    draft.linkage(result.charter, ["x"]),
+                    draft.Request.linkage(result.charter, list(frame.columns)),
+                    draft.Request.linkage(result.charter, ["x"]),
                 ],
                 "normalise": [
-                    draft.normalise(n)
+                    draft.Request.normalise(n)
                     for n in ("Customer ID", "as-of", "Churn_Flag")
                 ],
-                "mentioned": draft.mentioned(
-                    "Predict `churn` by region.", list(frame.columns)
-                ),
+                "mentioned": draft.Request(
+                    text="Predict `churn` by region.",
+                    source=draft.Offer(uri="u", columns=tuple(frame.columns)),
+                ).mentioned(),
                 "prefill": slots,
                 "vet": checks,
                 "audit": [
-                    filling.audit(frame, "churn"),
-                    filling.audit(frame, "missing"),
+                    draft.Sample(
+                        frame=frame, source=draft.Offer(uri="u", columns=())
+                    ).audit("churn"),
+                    draft.Sample(
+                        frame=frame, source=draft.Offer(uri="u", columns=())
+                    ).audit("missing"),
                 ],
                 "order": [
-                    filling.order(frame, "as_of", request.source),
-                    filling.order(frame, None, request.source),
+                    draft.Sample(frame=frame, source=request.source).order(
+                        "as_of"
+                    ),
+                    draft.Sample(frame=frame, source=request.source).order(
+                        None
+                    ),
                 ],
-                "assemble": golden.outcome(
-                    filling.assemble, slots, request, MODEL
-                ),
+                "assemble": golden.outcome(request.assemble, slots, MODEL),
                 "mismatch": [
-                    framer.mismatch(request, frame),
-                    framer.mismatch(World.request(frame, "Use `zz`."), frame),
+                    draft.Framer(request=request, sample=frame).mismatch(),
+                    draft.Framer(
+                        request=World.request(frame, "Use `zz`."), sample=frame
+                    ).mismatch(),
                 ],
-                "screen": framer.screen(slots, checks),
-                "attribute": framer.attribute(
+                "screen": draft.Framer.screen(slots, checks),
+                "attribute": provenance.Filling.attribute(
                     {
                         "target": provenance.Filling.DATA,
                         "unit": provenance.Filling.LLM,
                     },
                     ["unit"],
                 ),
-                "framer_refused": framer.refused("reason", {"x": 1}).encode(),
-                "interview": framer.interview(
-                    frame,
-                    "churn",
-                    "current_rule",
-                    MODEL,
-                    list(frame["current_rule"].to_numpy()),
-                    [],
-                ),
+                "framer_refused": draft.Draft.refused(
+                    "reason", {"x": 1}
+                ).encode(),
+                "interview": draft.Framer(
+                    request=draft.Request(
+                        text="", source=draft.Offer(uri="u", columns=())
+                    ),
+                    sample=frame,
+                    cost=MODEL,
+                    column="current_rule",
+                    pilot=list(frame["current_rule"].to_numpy()),
+                ).interview("churn", []),
             },
         )
 
@@ -298,25 +350,29 @@ class TestBaseline:
         y, a, b, clusters = World.pilot()
         observed = numpy.ones(len(y), dtype=bool)
         observed[::7] = False
-        registration = baseline.register(GUARDED, RULE, 0.05)
+        registration = baseline.Registration.freeze(GUARDED, RULE, 0.05)
         guard = baseline.Evaluator(registration)
         golden.check(
             "framing_baseline",
             {
                 "vector": [
-                    baseline.vector([1, 2], "x"),
-                    golden.outcome(baseline.vector, [[1]], "x"),
+                    baseline.Clustered.vector([1, 2], "x"),
+                    golden.outcome(baseline.Clustered.vector, [[1]], "x"),
                 ],
-                "advantage": baseline.advantage(y[:10], a[:10], b[:10], 0.2),
-                "ttest": baseline.ttest(a - b, clusters),
-                "ttest_bad": golden.outcome(baseline.ttest, [1.0, 2.0], [0, 0]),
-                "factorize": baseline.factorize(["b", "a", "b", "c"]),
-                "screen": baseline.screen(observed, b),
-                "authority_missing": baseline.authority(tmp_path),
-                "gauge": baseline.gauge(y, b, GUARDED, observed),
+                "advantage": costs.Outcomes(y[:10]).advantage(
+                    a[:10], b[:10], 0.2
+                ),
+                "ttest": baseline.Clustered.ttest(a - b, clusters),
+                "ttest_bad": golden.outcome(
+                    baseline.Clustered.ttest, [1.0, 2.0], [0, 0]
+                ),
+                "factorize": baseline.Clustered.factorize(["b", "a", "b", "c"]),
+                "screen": baseline.Selectivity.screen(observed, b),
+                "authority_missing": baseline.Selectivity.authority(tmp_path),
+                "gauge": baseline.Selectivity.gauge(y, b, GUARDED, observed),
                 "registration": registration,
                 "registration_digest": registration.digest,
-                "fingerprint": baseline.fingerprint(RULE),
+                "fingerprint": baseline.Registration.fingerprint(RULE),
                 "evaluate": guard.evaluate(
                     y, a, b, clusters, rule=RULE, model=GUARDED
                 ),
@@ -362,41 +418,45 @@ class TestClaim:
         signal = features["x1"] + rng.normal(size=n)
         target = pandas.Series((signal > 0.5).astype(int))
         observed = numpy.ones(n, dtype=bool)
-        selection = baseline.screen(observed, features["base"]).encode()
-        biased = baseline.screen(
+        selection = baseline.Selectivity.screen(
+            observed, features["base"]
+        ).encode()
+        biased = baseline.Selectivity.screen(
             features["base"].to_numpy() > 0, features["base"]
         ).encode()
-        rule = claim.solidify(
+        rule = claim.Regression.solidify(
             features,
             list(target.astype(float)),
             ["x1", "x2"],
             MODEL.threshold,
             3,
         )
-        docket = claim.rig(
+        docket = claim.Claim.rig(
             rule=rule,
             model=GUARDED,
             alpha=0.05,
-            baseline_column="base",
-            group_column="group",
+            column="base",
+            group="group",
             classes=[0, 1],
             selection=selection,
             ceiling=qualification.Tier.CONFIRMED,
             seed=3,
         )
         output = docket.run(features, target)
-        stopped = claim.rig(
+        stopped = claim.Claim.rig(
             rule=rule,
             model=GUARDED,
             alpha=0.05,
-            baseline_column="base",
-            group_column=None,
+            column="base",
+            group=None,
             classes=[0, 1],
             selection=biased,
             ceiling=qualification.Tier.ATTESTED,
             seed=3,
         ).run(features, target)
-        registration = baseline.register(GUARDED, rule.describe(), 0.05)
+        registration = baseline.Registration.freeze(
+            GUARDED, rule.describe(), 0.05
+        )
         golden.check(
             "framing_claim",
             {
@@ -405,23 +465,23 @@ class TestClaim:
                 "matrix": rule.matrix(features.iloc[:5]),
                 "actions": rule.actions(features.iloc[:10]),
                 "cap": [
-                    claim.cap(None, "h" * 64, MODEL, signed=True),
-                    claim.cap(None, "h" * 64, MODEL, signed=False),
+                    provenance.Filling.cap(None, "h" * 64, MODEL, signed=True),
+                    provenance.Filling.cap(None, "h" * 64, MODEL, signed=False),
                     golden.outcome(
-                        claim.cap,
+                        provenance.Filling.cap,
                         str(tmp_path / "absent.json"),
                         "h" * 64,
                         MODEL,
                         signed=True,
                     ),
                 ],
-                "jsonable": claim.jsonable(
+                "jsonable": claim.Selection.jsonable(
                     {"a": numpy.float64(1.5), "b": (1, 2), "c": numpy.int64(3)}
                 ),
                 "registered": docket.registered,
                 "output": output,
                 "stopped": stopped,
                 "selection": [selection, biased],
-                "refused": claim.refused(registration, biased),
+                "refused": registration.refused(biased),
             },
         )

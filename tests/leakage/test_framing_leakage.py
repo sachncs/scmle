@@ -7,7 +7,16 @@ from scmle.assurance.framing import costs
 from scmle.assurance.framing import draft
 
 HUMAN = (costs.Basis.HUMAN,) * 4
-MODEL = costs.Tariff(0.0, 5.0, 1.0, 0.0, 0.1, 0.4, HUMAN, costs.Basis.HUMAN)
+MODEL = costs.Tariff(
+    c_00=0.0,
+    c_01=5.0,
+    c_10=1.0,
+    c_11=0.0,
+    low=0.1,
+    high=0.4,
+    sources=HUMAN,
+    basis=costs.Basis.HUMAN,
+)
 
 
 def test_framing_reads_only_the_rows_it_is_given():
@@ -20,18 +29,18 @@ def test_framing_reads_only_the_rows_it_is_given():
             "y": (rng.random(200) < 0.3).astype(int),
         }
     )
-    source = draft.Offer("u://x", tuple(x.columns), ("id",))
-    request = draft.Request("predict target y", source)
-    first = draft.frame(request, x, cost_model=MODEL)
+    source = draft.Offer(uri="u://x", columns=tuple(x.columns), key=("id",))
+    request = draft.Request(text="predict target y", source=source)
+    first = draft.Framer(request=request, sample=x, cost=MODEL).frame()
     sealed = pandas.concat([x, x.assign(y=1 - x["y"])], ignore_index=True)
     assert sealed.shape[0] == 400  # the sealed rows exist but are not passed
-    second = draft.frame(request, x, cost_model=MODEL)
+    second = draft.Framer(request=request, sample=x, cost=MODEL).frame()
     assert first.sha == second.sha
 
 
 def test_baseline_claim_cannot_be_evaluated_twice_or_unregistered():
     rule = {"r": 1}
-    guard = baseline.Evaluator(baseline.register(MODEL, rule, 0.05))
+    guard = baseline.Evaluator(baseline.Registration.freeze(MODEL, rule, 0.05))
     y = numpy.array([1.0, 0.0] * 40)
     a = numpy.array([1.0, 0.0] * 40)
     b = numpy.zeros(80)
@@ -39,7 +48,7 @@ def test_baseline_claim_cannot_be_evaluated_twice_or_unregistered():
     guard.evaluate(y, a, b, clusters, rule=rule, model=MODEL)
     with pytest.raises(baseline.BaselineError):
         guard.evaluate(y, a, b, clusters, rule=rule, model=MODEL)
-    fresh = baseline.Evaluator(baseline.register(MODEL, rule, 0.05))
+    fresh = baseline.Evaluator(baseline.Registration.freeze(MODEL, rule, 0.05))
     with pytest.raises(baseline.BaselineError):
         fresh.evaluate(y, a, b, clusters, rule={"r": 2}, model=MODEL)
     assert not fresh.used

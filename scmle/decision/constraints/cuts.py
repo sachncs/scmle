@@ -149,7 +149,7 @@ def sweep(
         achieved = contrast(outcomes, acts, labels, criterion)
         if achieved > bound:
             continue
-        value = costs.net_benefit(outcomes, acts, t)
+        value = costs.Outcomes(outcomes).benefit(acts, t)
         if best is None or value > best.benefit:
             best = Thresholds(
                 cuts, float(rate), value, achieved, constrained=True
@@ -211,7 +211,7 @@ def equalize(
         return Thresholds(
             dict.fromkeys(names, t),
             None,
-            costs.net_benefit(outcomes, common, t),
+            costs.Outcomes(outcomes).benefit(common, t),
             gap,
             constrained=False,
         )
@@ -296,12 +296,12 @@ def toll(
         The `price` (net benefit given up, per row) and the `lower` and
         `upper` ends of its 95% percentile bootstrap interval (resampling
         clusters when `clusters` is given, otherwise rows). Invalid inputs
-        are refused with a `ValueError` by `costs.pair`, `costs.odds` and
-        `netbenefit.factorize`.
+        are refused with a `ValueError` by `costs.Outcomes.pair`,
+        `costs.Outcomes.odds` and `netbenefit.factorize`.
     """
-    outcomes, free = costs.pair(y, unconstrained)
-    bound = costs.pair(y, constrained)[1]
-    w = costs.odds(t)
+    outcomes, free = costs.Outcomes(y).pair(unconstrained)
+    bound = costs.Outcomes(y).pair(constrained)[1]
+    w = costs.Outcomes.odds(t)
     stats_matrix = numpy.column_stack(
         [
             free * outcomes,
