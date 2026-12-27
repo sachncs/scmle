@@ -348,7 +348,7 @@ def test_the_stored_reading_is_for_the_current_code():
     stored = json.loads(reading.PATH.read_text(encoding="utf-8"))
     assert stored["code"] == reading.digest()
     assert reading.problems() == []
-    assert reading.summary()[1] in {"fail", "not measured"}
+    assert reading.summary()[1] == "pass"
 
 
 def test_every_group_has_a_file_for_each_deciding_split():
