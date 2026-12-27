@@ -7,6 +7,7 @@ records the adapter as rejected for a missing dependency.
 
 from collections.abc import Mapping
 import importlib
+import logging
 from typing import Any
 from typing import cast
 
@@ -16,6 +17,8 @@ from scmle.contracts import search
 from scmle.contracts import tasks
 from scmle.models.boosting import early_stopping
 from scmle.preparation import wrappers
+
+logger = logging.getLogger(__name__)
 
 NO_PARAMS: dict[str, Any] = {}
 
@@ -130,13 +133,16 @@ class Booster(models.Model):
             ConfigError: If the library is not installed.
         """
         if not self.available():
+            logger.debug(
+                "%s refused: %s is not installed", self.name, self.library
+            )
             raise errors.ConfigError(
                 f"{self.name}: install the 'boosting' extra ({self.library})"
             )
         module = importlib.import_module(self.library)
-        class_name = self.classifier if task.classification else self.regressor
+        symbol = self.classifier if task.classification else self.regressor
         given = dict(params or {})
-        fit_params = {
+        routed = {
             name: given.pop(name) for name in self.fitting if name in given
         }
         kwargs: dict[str, Any] = {
@@ -144,14 +150,16 @@ class Booster(models.Model):
             "random_state": seed,
             **given,
         }
-        estimator: Any = getattr(module, class_name)(**kwargs)
+        estimator: Any = getattr(module, symbol)(**kwargs)
         if self.rounds:
-            estimator = early_stopping.wrap(estimator, self.rounds, seed)
-        if fit_params:
+            estimator = early_stopping.Holdout.wrap(
+                estimator, self.rounds, seed
+            )
+        if routed:
             wrapper = (
                 wrappers.Forwarder if task.classification else wrappers.Curried
             )
-            estimator = wrapper(estimator, fit_params)
+            estimator = wrapper(estimator, routed)
         if task.classification and self.relabel:
             return wrappers.Encoded(estimator)
         if task.classification and self.predictions:

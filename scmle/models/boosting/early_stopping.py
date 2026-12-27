@@ -8,8 +8,10 @@ the right stopping arguments for each library.
 """
 
 import inspect
+import logging
 from typing import Any
 from typing import cast
+from typing import ClassVar
 from typing import Self
 
 import numpy
@@ -18,6 +20,8 @@ from sklearn import model_selection
 from sklearn import preprocessing
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_ROUNDS = 25
 DEFAULT_FRACTION = 0.15
@@ -30,6 +34,122 @@ MIN_ROWS = 60
 # scorer expects whatever the fraction (a one-row class gives none, and
 # sklearn's stratified split, which needs at least as many held rows as
 # classes, cannot fail on a table of many small classes).
+
+
+class Stopper:
+    """Wires one library's early-stopping arguments into its `fit`.
+
+    The base class serves CatBoost and any library that takes
+    `early_stopping_rounds` as a parameter and a bare `(features, target)`
+    evaluation set; each subclass names its package and overrides `arm`.
+
+    Attributes:
+        kinds: Subclass per top-level package, filled at class creation.
+        package: Top-level package the subclass serves.
+        rounds: Rounds without improvement before stopping.
+    """
+
+    kinds: ClassVar[dict[str, type["Stopper"]]] = {}
+    package: ClassVar[str] = ""
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Registers the subclass under its package.
+
+        Args:
+            **kwargs: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**kwargs)
+        Stopper.kinds[cls.package] = cls
+
+    def __init__(self, rounds: int) -> None:
+        """Stores the stopping patience.
+
+        Args:
+            rounds: Rounds without improvement before stopping.
+        """
+        self.rounds = rounds
+
+    @classmethod
+    def of(cls, package: str, rounds: int) -> "Stopper":
+        """Picks the stopper of a library.
+
+        Args:
+            package: Top-level package of the estimator.
+            rounds: Rounds without improvement before stopping.
+
+        Returns:
+            The stopper registered for `package`, or the base stopper when
+            none is registered.
+        """
+        return cls.kinds.get(package, Stopper)(rounds)
+
+    def arm(
+        self, estimator: Any, validation: tuple[Any, Any]
+    ) -> dict[str, Any]:
+        """Sets the patience on the estimator and builds its `fit` arguments.
+
+        Args:
+            estimator: Cloned estimator about to be fitted.
+            validation: Held-out features and target.
+
+        Returns:
+            Keyword arguments for the library's `fit`.
+        """
+        estimator.set_params(early_stopping_rounds=self.rounds)
+        return {"eval_set": validation}
+
+
+class Lightgbm(Stopper):
+    """LightGBM, which stops through a callback."""
+
+    package = "lightgbm"
+
+    def arm(
+        self, estimator: Any, validation: tuple[Any, Any]
+    ) -> dict[str, Any]:
+        """Builds the evaluation set and the stopping callback.
+
+        Args:
+            estimator: Cloned estimator about to be fitted.
+            validation: Held-out features and target.
+
+        Returns:
+            Keyword arguments for `fit`: the evaluation set, as `eval_X` and
+            `eval_y` where the installed version takes them and as
+            `eval_set` otherwise, plus the stopping callback.
+        """
+        import lightgbm  # noqa: PLC0415 -- optional dependency  # pyright: ignore[reportMissingImports]  # optional extra, imported lazily and guarded; not installed in the type-check environment
+
+        stopper = [lightgbm.early_stopping(self.rounds, verbose=False)]
+        if "eval_X" in inspect.signature(estimator.fit).parameters:
+            return {
+                "eval_X": validation[0],
+                "eval_y": validation[1],
+                "callbacks": stopper,
+            }
+        return {"eval_set": [validation], "callbacks": stopper}
+
+
+class Xgboost(Stopper):
+    """XGBoost, which takes the patience as a parameter."""
+
+    package = "xgboost"
+
+    def arm(
+        self, estimator: Any, validation: tuple[Any, Any]
+    ) -> dict[str, Any]:
+        """Sets the patience and builds a quiet evaluation set.
+
+        Args:
+            estimator: Cloned estimator about to be fitted.
+            validation: Held-out features and target.
+
+        Returns:
+            Keyword arguments for `fit`: the evaluation set and
+            `verbose=False`.
+        """
+        estimator.set_params(early_stopping_rounds=self.rounds)
+        return {"eval_set": [validation], "verbose": False}
 
 
 class Holdout(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships no type information
@@ -70,6 +190,27 @@ class Holdout(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
         """Top-level package of the wrapped estimator."""
         return type(self.estimator).__module__.split(".")[0]
 
+    @classmethod
+    def wrap(
+        cls,
+        estimator: base.BaseEstimator,
+        rounds: int = DEFAULT_ROUNDS,
+        seed: int = 0,
+    ) -> "Holdout":
+        """Wraps an estimator in the early-stopping wrapper of its kind.
+
+        Args:
+            estimator: Unfitted boosting classifier or regressor.
+            rounds: Rounds without improvement before stopping.
+            seed: Seed of the holdout split.
+
+        Returns:
+            A classifier or regressor wrapper, so scikit-learn scorers treat
+            it as the right kind of estimator.
+        """
+        kind = Classifier if base.is_classifier(estimator) else Regressor
+        return kind(estimator, rounds, random_state=seed)
+
     def fit(self, features: Any, target: Any, **fit_params: Any) -> Self:
         """Fits with early stopping on an internal holdout.
 
@@ -83,21 +224,26 @@ class Holdout(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
         """
         self.estimator_ = cast("Any", base.clone(self.estimator))
         self.best_iteration_: int | None = None
-        if base.is_classifier(self.estimator):
-            self.encoder_ = preprocessing.LabelEncoder().fit(target)
-            target = self.encoder_.transform(target)
+        target = self.encode(target)
         if len(target) < MIN_ROWS:
+            logger.debug(
+                "early stopping skipped: %d rows, below %d",
+                len(target),
+                MIN_ROWS,
+            )
             self.estimator_.fit(features, target, **fit_params)
             return self
         train, held = self.carve(numpy.asarray(target))
         if not len(held):
+            logger.debug("early stopping skipped: no class can spare a row")
             self.estimator_.fit(features, target, **fit_params)
             return self
-        arguments = self.arm(features, target, held)
+        validation = (self.take(features, held), numpy.asarray(target)[held])
+        arguments = Stopper.of(self.library, self.rounds).arm(
+            self.estimator_, validation
+        )
         self.estimator_.fit(
-            features[train]
-            if hasattr(features, "tocsr")
-            else self.take(features, train),
+            self.take(features, train),
             numpy.asarray(target)[train],
             **arguments,
             **fit_params,
@@ -105,39 +251,146 @@ class Holdout(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
         self.best_iteration_ = self.recall()
         return self
 
+    def encode(self, target: Any) -> Any:
+        """Returns the target the wrapped estimator is fitted on.
+
+        Args:
+            target: Training labels or values.
+
+        Returns:
+            The target unchanged; a classifier overrides this to encode its
+            labels.
+        """
+        return target
+
     def carve(
         self, target: numpy.ndarray
     ) -> tuple[numpy.ndarray, numpy.ndarray]:
         """Splits the rows into training and the stopping holdout.
 
-        A classifier's holdout is stratified on its classes and never takes
-        a class's last row, so no class is lost to the holdout.
-
         Args:
             target: Encoded training labels or values.
 
         Returns:
-            Integer positions of the training rows and of the held-out rows;
-            no held-out rows when every class is too small to give one.
+            Integer positions of the training rows and of the held-out rows.
 
         Raises:
             InputError: If `fraction` is not strictly between 0 and 1.
         """
         if not 0 < self.fraction < 1:
+            logger.debug("refused holdout fraction %s", self.fraction)
             raise errors.InputError(
                 "the early-stopping holdout fraction must lie in (0, 1)",
                 {"fraction": self.fraction},
             )
+        return self.draw(target)
+
+    def draw(
+        self, target: numpy.ndarray
+    ) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """Draws a random holdout of `fraction` of the rows.
+
+        Args:
+            target: Training values.
+
+        Returns:
+            Integer positions of the training rows and of the held-out rows.
+        """
+        return cast(
+            "tuple[numpy.ndarray, numpy.ndarray]",
+            model_selection.train_test_split(
+                numpy.arange(len(target)),
+                test_size=self.fraction,
+                random_state=self.random_state,
+            ),
+        )
+
+    @staticmethod
+    def take(features: Any, rows: numpy.ndarray) -> Any:
+        """Selects rows of a sparse or dense matrix or a frame.
+
+        Args:
+            features: Sparse matrix, dense matrix or pandas frame.
+            rows: Integer positions of the rows to keep.
+
+        Returns:
+            The selected rows, as a sparse matrix or frame when `features` is
+            one and as a numpy array otherwise.
+        """
+        if hasattr(features, "tocsr"):
+            return features[rows]
+        if hasattr(features, "iloc"):
+            return features.iloc[rows]
+        return numpy.asarray(features)[rows]
+
+    def recall(self) -> int | None:
+        """Rounds the library kept, if it reports them.
+
+        Returns:
+            The best iteration read from `best_iteration_`, `best_iteration`
+            or `get_best_iteration()` of the fitted estimator, or None when
+            none of them is available.
+        """
+        for name in ("best_iteration_", "best_iteration"):
+            value = getattr(self.estimator_, name, None)
+            if isinstance(value, int | numpy.integer):
+                return int(value)
+        getter = getattr(self.estimator_, "get_best_iteration", None)
+        return int(cast("int", getter())) if callable(getter) else None
+
+    def predict(self, features: Any) -> numpy.ndarray:
+        """Predicts with the stopped model.
+
+        Args:
+            features: Matrix to predict for.
+
+        Returns:
+            One prediction per row.
+        """
+        return numpy.asarray(self.estimator_.predict(features))
+
+
+class Classifier(base.ClassifierMixin, Holdout):  # type: ignore[misc]  # scikit-learn ships no type information
+    """Early-stopped boosting classifier.
+
+    Attributes:
+        encoder_: Label encoder fitted by `fit`, mapping the original labels
+            to 0..K-1 for the library.
+    """
+
+    @property
+    def classes_(self) -> numpy.ndarray:
+        """Class labels of the fitted model."""
+        return numpy.asarray(self.encoder_.classes_)
+
+    def encode(self, target: Any) -> Any:
+        """Fits the label encoder and encodes the labels.
+
+        Args:
+            target: Training labels.
+
+        Returns:
+            The labels as integers 0..K-1.
+        """
+        self.encoder_ = preprocessing.LabelEncoder().fit(target)
+        return self.encoder_.transform(target)
+
+    def draw(
+        self, target: numpy.ndarray
+    ) -> tuple[numpy.ndarray, numpy.ndarray]:
+        """Draws a holdout stratified on the classes.
+
+        Each class gives `fraction` of its rows, rounded to the nearest row,
+        and never its last row, so no class is lost to the holdout.
+
+        Args:
+            target: Encoded training labels.
+
+        Returns:
+            Integer positions of the training rows and of the held-out rows;
+            no held-out rows when every class is too small to give one.
+        """
         rows = numpy.arange(len(target))
-        if not base.is_classifier(self.estimator):
-            return cast(
-                "tuple[numpy.ndarray, numpy.ndarray]",
-                model_selection.train_test_split(
-                    rows,
-                    test_size=self.fraction,
-                    random_state=self.random_state,
-                ),
-            )
         generator = numpy.random.default_rng(self.random_state)
         members, counts = numpy.unique(
             target, return_inverse=True, return_counts=True
@@ -152,78 +405,6 @@ class Holdout(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
         chosen = rank < quotas[members]
         return rows[~chosen], rows[chosen]
 
-    @staticmethod
-    def take(features: Any, rows: numpy.ndarray) -> Any:
-        """Selects rows of a dense matrix or a frame.
-
-        Args:
-            features: Dense matrix or pandas frame.
-            rows: Integer positions of the rows to keep.
-
-        Returns:
-            The selected rows, as a frame when `features` is one and as a numpy
-            array otherwise.
-        """
-        if hasattr(features, "iloc"):
-            return features.iloc[rows]
-        return numpy.asarray(features)[rows]
-
-    def arm(
-        self, features: Any, target: Any, held: numpy.ndarray
-    ) -> dict[str, Any]:
-        """Builds the per-library `fit` arguments that enable stopping.
-
-        For XGBoost and CatBoost this also sets `early_stopping_rounds` on the
-        cloned estimator before returning.
-
-        Args:
-            features: Full training matrix.
-            target: Encoded training labels or values.
-            held: Integer positions of the rows held out as the validation set.
-
-        Returns:
-            Keyword arguments for the library's `fit`: an evaluation set built
-            from the held-out rows, plus the stopping callback (LightGBM) or
-            `verbose=False` (XGBoost).
-        """
-        validation = (
-            features[held]
-            if hasattr(features, "tocsr")
-            else self.take(features, held),
-            numpy.asarray(target)[held],
-        )
-        if self.library == "lightgbm":
-            import lightgbm  # noqa: PLC0415 -- optional dependency  # pyright: ignore[reportMissingImports]  # optional extra, imported lazily and guarded; not installed in the type-check environment
-
-            stopper = [lightgbm.early_stopping(self.rounds, verbose=False)]
-            if "eval_X" in inspect.signature(self.estimator_.fit).parameters:
-                return {
-                    "eval_X": validation[0],
-                    "eval_y": validation[1],
-                    "callbacks": stopper,
-                }
-            return {"eval_set": [validation], "callbacks": stopper}
-        if self.library == "xgboost":
-            self.estimator_.set_params(early_stopping_rounds=self.rounds)
-            return {"eval_set": [validation], "verbose": False}
-        self.estimator_.set_params(early_stopping_rounds=self.rounds)
-        return {"eval_set": validation}
-
-    def recall(self) -> int | None:
-        """Rounds the library kept, if it reports them.
-
-        Returns:
-            The best iteration read from `best_iteration_`, `best_iteration` or
-            `get_best_iteration()` of the fitted estimator, or None when none of
-            them is available.
-        """
-        for name in ("best_iteration_", "best_iteration"):
-            value = getattr(self.estimator_, name, None)
-            if isinstance(value, int | numpy.integer):
-                return int(value)
-        getter = getattr(self.estimator_, "get_best_iteration", None)
-        return int(cast("int", getter())) if callable(getter) else None
-
     def predict(self, features: Any) -> numpy.ndarray:
         """Predicts with the stopped model, in the original labels.
 
@@ -231,16 +412,12 @@ class Holdout(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
             features: Matrix to predict for.
 
         Returns:
-            One prediction per row; class labels are mapped back to the original
-            labels for classifiers.
+            One class label per row, in the original labels.
         """
-        predicted = numpy.asarray(self.estimator_.predict(features))
-        if hasattr(self, "encoder_"):
-            decoded: numpy.ndarray = self.encoder_.inverse_transform(
-                predicted.astype(int)
-            )
-            return decoded
-        return predicted
+        decoded: numpy.ndarray = self.encoder_.inverse_transform(
+            super().predict(features).astype(int)
+        )
+        return decoded
 
     def predict_proba(self, features: Any) -> numpy.ndarray:
         """Class probabilities of the stopped model.
@@ -254,32 +431,5 @@ class Holdout(base.BaseEstimator):  # type: ignore[misc]  # scikit-learn ships n
         return numpy.asarray(self.estimator_.predict_proba(features))
 
 
-class Classifier(base.ClassifierMixin, Holdout):  # type: ignore[misc]  # scikit-learn ships no type information
-    """Early-stopped boosting classifier."""
-
-    @property
-    def classes_(self) -> numpy.ndarray:
-        """Class labels of the fitted model."""
-        return numpy.asarray(self.encoder_.classes_)
-
-
 class Regressor(base.RegressorMixin, Holdout):  # type: ignore[misc]  # scikit-learn ships no type information
     """Early-stopped boosting regressor."""
-
-
-def wrap(
-    estimator: base.BaseEstimator, rounds: int = DEFAULT_ROUNDS, seed: int = 0
-) -> Holdout:
-    """Wraps an estimator in the early-stopping wrapper of its kind.
-
-    Args:
-        estimator: Unfitted boosting classifier or regressor.
-        rounds: Rounds without improvement before stopping.
-        seed: Seed of the holdout split.
-
-    Returns:
-        A classifier or regressor wrapper, so scikit-learn scorers treat it
-        as the right kind of estimator.
-    """
-    kind = Classifier if base.is_classifier(estimator) else Regressor
-    return kind(estimator, rounds, random_state=seed)

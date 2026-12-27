@@ -9,6 +9,22 @@
    "classes_": {
     "kind": "property"
    },
+   "draw": {
+    "kind": "method",
+    "signature": "(self, target: numpy.ndarray) -> tuple[numpy.ndarray, numpy.ndarray]"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self, target: Any) -> Any"
+   },
+   "predict": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
+   "predict_proba": {
+    "kind": "method",
+    "signature": "(self, features: Any) -> numpy.ndarray"
+   },
    "set_fit_request": {
     "kind": "RequestMethod"
    },
@@ -38,13 +54,17 @@
   ],
   "kind": "class",
   "members": {
-   "arm": {
-    "kind": "method",
-    "signature": "(self, features: Any, target: Any, held: numpy.ndarray) -> dict[str, typing.Any]"
-   },
    "carve": {
     "kind": "method",
     "signature": "(self, target: numpy.ndarray) -> tuple[numpy.ndarray, numpy.ndarray]"
+   },
+   "draw": {
+    "kind": "method",
+    "signature": "(self, target: numpy.ndarray) -> tuple[numpy.ndarray, numpy.ndarray]"
+   },
+   "encode": {
+    "kind": "method",
+    "signature": "(self, target: Any) -> Any"
    },
    "fit": {
     "kind": "method",
@@ -57,18 +77,11 @@
     "kind": "method",
     "signature": "(self, features: Any) -> numpy.ndarray"
    },
-   "predict_proba": {
-    "kind": "method",
-    "signature": "(self, features: Any) -> numpy.ndarray"
-   },
    "recall": {
     "kind": "method",
     "signature": "(self) -> int | None"
    },
    "set_fit_request": {
-    "kind": "RequestMethod"
-   },
-   "set_predict_proba_request": {
     "kind": "RequestMethod"
    },
    "set_predict_request": {
@@ -77,9 +90,30 @@
    "take": {
     "kind": "staticmethod",
     "signature": "(features: Any, rows: numpy.ndarray) -> Any"
+   },
+   "wrap": {
+    "kind": "classmethod",
+    "signature": "(cls, estimator: sklearn.base.BaseEstimator, rounds: int = 25, seed: int = 0) -> 'Holdout'"
    }
   },
   "signature": "(estimator: sklearn.base.BaseEstimator, rounds: int = 25, fraction: float = 0.15, random_state: int = 0) -> None"
+ },
+ "Lightgbm": {
+  "bases": [
+   "scmle.models.boosting.early_stopping.Stopper"
+  ],
+  "kind": "class",
+  "members": {
+   "arm": {
+    "kind": "method",
+    "signature": "(self, estimator: Any, validation: tuple[typing.Any, typing.Any]) -> dict[str, typing.Any]"
+   },
+   "package": {
+    "kind": "constant",
+    "value": "lightgbm"
+   }
+  },
+  "signature": "(rounds: int) -> None"
  },
  "MIN_ROWS": {
   "kind": "constant",
@@ -95,9 +129,6 @@
    "set_fit_request": {
     "kind": "RequestMethod"
    },
-   "set_predict_proba_request": {
-    "kind": "RequestMethod"
-   },
    "set_predict_request": {
     "kind": "RequestMethod"
    },
@@ -107,8 +138,45 @@
   },
   "signature": "(estimator: sklearn.base.BaseEstimator, rounds: int = 25, fraction: float = 0.15, random_state: int = 0) -> None"
  },
- "wrap": {
-  "kind": "function",
-  "signature": "(estimator: sklearn.base.BaseEstimator, rounds: int = 25, seed: int = 0) -> scmle.models.boosting.early_stopping.Holdout"
+ "Stopper": {
+  "bases": [
+   "builtins.object"
+  ],
+  "kind": "class",
+  "members": {
+   "arm": {
+    "kind": "method",
+    "signature": "(self, estimator: Any, validation: tuple[typing.Any, typing.Any]) -> dict[str, typing.Any]"
+   },
+   "kinds": {
+    "kind": "dict"
+   },
+   "of": {
+    "kind": "classmethod",
+    "signature": "(cls, package: str, rounds: int) -> 'Stopper'"
+   },
+   "package": {
+    "kind": "constant",
+    "value": ""
+   }
+  },
+  "signature": "(rounds: int) -> None"
+ },
+ "Xgboost": {
+  "bases": [
+   "scmle.models.boosting.early_stopping.Stopper"
+  ],
+  "kind": "class",
+  "members": {
+   "arm": {
+    "kind": "method",
+    "signature": "(self, estimator: Any, validation: tuple[typing.Any, typing.Any]) -> dict[str, typing.Any]"
+   },
+   "package": {
+    "kind": "constant",
+    "value": "xgboost"
+   }
+  },
+  "signature": "(rounds: int) -> None"
  }
 }
