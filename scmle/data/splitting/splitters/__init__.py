@@ -7,9 +7,6 @@ strategy in `splits` (`splits.Random`, `splits.Group` ...), `temporal`
 `Splitter` selects and applies it. The test partition lives behind a
 `lockbox.Lockbox`, which opens exactly once, with the token the
 orchestrator issues after selection.
-
-The multi-word names the strategies had before they moved into `splits` and
-`lockbox` stay importable from here for one release; see `docs/RENAMES.md`.
 """
 
 from scmle.data.splitting.splitters import lockbox
@@ -33,9 +30,6 @@ from scmle.data.splitting.splitters.splitter import Splitter
 from scmle.data.splitting.splitters.splitter import STRATEGIES
 from scmle.data.splitting.splitters.splitter import TASK_STRATEGIES
 from scmle.data.splitting.splitters.temporal import Chronology
-
-# Names before the family moved into `splits` and `lockbox`; kept for one
-# release so existing imports keep working (docs/RENAMES.md).
 
 __all__ = [
     "DUPLICATE_AWARE",
