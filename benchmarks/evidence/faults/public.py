@@ -463,8 +463,9 @@ REAL: dict[str, common.Injection] = {
     ),
     "train.first_trial": common.Injection(
         "run",
-        f"training starts after preparation used up the trial window "
-        f"({CREDIT}; the training stage moves the run's start back)",
+        f"the trial window closes after admission at measured preparation, "
+        f"before the first trial starts ({CREDIT}; the governor moves the "
+        f"run's start back as the first trial asks to start)",
         common.bind(policies.overrun, spent=True, part="real"),
         common.bind(policies.overrun, spent=False, part="real"),
     ),
@@ -533,8 +534,8 @@ REAL: dict[str, common.Injection] = {
     "split.resident.lines": common.Injection(
         "run",
         f"a rejected {CREDIT} run resumed after the last line of its "
-        "custody journal was cut in half",
-        common.bind(sealing.revisit, "cut"),
+        "custody journal was cut in half and ended with a newline",
+        common.bind(sealing.revisit, "garbled"),
         common.bind(sealing.revisit, "none"),
     ),
 }

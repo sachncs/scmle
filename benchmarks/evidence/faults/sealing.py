@@ -480,8 +480,9 @@ def tamper(path: Path, fault: str) -> None:
     Args:
         path: The journal (`.jsonl`); its sealed head is left alone.
         fault: `truncated` (its last entry removed, so the chain stops
-            below its head) or `cut` (its last line cut in half, with no
-            newline ending it).
+            below its head) or `garbled` (its last line cut in half and
+            ended with a newline, so a flushed line is not JSON; a cut line
+            with no newline is read as an unflushed append and ignored).
 
     Raises:
         InputError: For another fault.
@@ -490,8 +491,8 @@ def tamper(path: Path, fault: str) -> None:
     lines = text.splitlines()
     if fault == "truncated":
         body = "\n".join(lines[:-1]) + "\n"
-    elif fault == "cut":
-        body = "\n".join([*lines[:-1], lines[-1][: len(lines[-1]) // 2]])
+    elif fault == "garbled":
+        body = "\n".join([*lines[:-1], lines[-1][: len(lines[-1]) // 2]]) + "\n"
     else:
         raise errors.InputError(f"unknown journal damage {fault!r}")
     path.write_text(body, encoding="utf-8")
@@ -503,7 +504,7 @@ def custody(fault: str) -> None:
     Args:
         fault: `opened` (the test set was opened, then resumed), `edited`
             (a verdict's reviewer was rewritten, then read), `truncated` or
-            `cut` (`tamper`, then read) or `none`.
+            `garbled` (`tamper`, then read) or `none`.
     """
     from scmle.assurance.custody import journal
 
@@ -517,9 +518,9 @@ def custody(fault: str) -> None:
         lines = record.path.read_text(encoding="utf-8").splitlines()
         lines[1] = lines[1].replace("alice", "bob")
         record.path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    if fault in ("truncated", "cut"):
+    if fault in ("truncated", "garbled"):
         tamper(record.path, fault)
-    if fault in ("edited", "truncated", "cut"):
+    if fault in ("edited", "truncated", "garbled"):
         record.read()
         return
     record.admit()
@@ -557,7 +558,7 @@ def revisit(fault: str) -> Any:
         fault: `opened` (the test set was opened before the resume),
             `journal` (the plan's verdict in the custody journal was
             rewritten), `records` (a stage record's seconds were rewritten),
-            `truncated` or `cut` (the custody journal damaged, `tamper`) or
+            `truncated` or `garbled` (the custody journal damaged, `tamper`) or
             `none`.
 
     Returns:
@@ -574,7 +575,7 @@ def revisit(fault: str) -> Any:
         "journal",
         "records",
         "truncated",
-        "cut",
+        "garbled",
         "none",
     ):
         raise errors.InputError(f"unknown resume fault {fault!r}")
@@ -604,7 +605,7 @@ def revisit(fault: str) -> Any:
         index = max(i for i, t in enumerate(lines) if "PLANNING" in t)
         lines[index] = lines[index].replace('"fault"', '"edited"')
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    if fault in ("truncated", "cut"):
+    if fault in ("truncated", "garbled"):
         tamper(folder / "custody" / f"{run.name}.jsonl", fault)
     if fault == "records":
         path = min((run / "stages").glob("*.json"))

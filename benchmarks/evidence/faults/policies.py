@@ -114,7 +114,10 @@ def admissibility(attest: bool) -> str | None:
             path = Path(folder) / "attestations.json"
             path.write_text(
                 json.dumps(
-                    {"format_version": 1, "attestations": [item.encode()]}
+                    {
+                        "schema_version": attestations.VERSION,
+                        "attestations": [item.encode()],
+                    }
                 ),
                 encoding="utf-8",
             )
@@ -249,12 +252,18 @@ def starved(seconds: float, part: str = "simulated") -> Any:
 
 
 def overrun(spent: bool, part: str = "simulated") -> Any:
-    """Runs a binary task whose preparation may have closed the trial window.
+    """Runs a binary task whose trial window may close before its first trial.
+
+    Training checks the minimum run at the measured preparation seconds
+    (`budget.minimum_run`) before its first chunk, so a preparation that
+    overran the budget is refused there. The first-trial gate is the second
+    stop, for a window that closes after that admission and before the
+    first trial starts (a stall, or a first trial slower than its estimate).
 
     Args:
-        spent: Whether training starts with the run's start moved back by
-            the whole budget, as after a preparation far longer than its
-            estimate (the fault).
+        spent: Whether the run's start is moved back by the whole budget
+            when the first trial asks to start, after the admission at
+            measured preparation (the fault).
         part: Where the table comes from (see `clean`).
 
     Returns:
@@ -262,12 +271,29 @@ def overrun(spent: bool, part: str = "simulated") -> Any:
     """
     import scmle.api.project
     from scmle.pipeline import stages
+    from scmle.runtime import limits
+
+    class Stalled(limits.Governor):
+        """A governor whose trial window closes as the first trial asks."""
+
+        def skip(self, first: bool) -> str | None:
+            """Moves the run's start back before the first trial, then checks.
+
+            Args:
+                first: True for the first trial.
+
+            Returns:
+                What `limits.Governor.skip` returns.
+            """
+            if first:
+                self.started -= common.BUDGET
+            return super().skip(first)
 
     class Late(stages.Training):
-        """Training that first spends the whole budget when `spent`."""
+        """Training whose trial window closes before its first trial."""
 
         def execute(self, board: Any) -> Any:
-            """Moves the run's start back, then trains.
+            """Stalls the governor when `spent`, then trains.
 
             Args:
                 board: The run's board.
@@ -276,7 +302,7 @@ def overrun(spent: bool, part: str = "simulated") -> Any:
                 What the training stage returns.
             """
             if spent:
-                board.regulator.started -= common.BUDGET
+                board.regulator.__class__ = Stalled
             return super().execute(board)
 
     frame, target, options = common.clean("binary", part)
@@ -572,7 +598,12 @@ def quarantined(attest: bool) -> str | None:
         )
         filed = lab.folder / "attestations.json"
         filed.write_text(
-            json.dumps({"format_version": 1, "attestations": [item.encode()]}),
+            json.dumps(
+                {
+                    "schema_version": attestations.VERSION,
+                    "attestations": [item.encode()],
+                }
+            ),
             encoding="utf-8",
         )
         options = {**options, "attestations": filed}

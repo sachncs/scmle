@@ -362,7 +362,8 @@ INJECTIONS: dict[str, common.Injection] = {
     ),
     "train.first_trial": common.Injection(
         "run",
-        "training starts after preparation used up the trial window",
+        "the trial window closes after admission at measured preparation, "
+        "before the first trial starts",
         common.bind(policies.overrun, spent=True),
         common.bind(policies.overrun, spent=False),
     ),
@@ -423,8 +424,9 @@ INJECTIONS: dict[str, common.Injection] = {
     ),
     "split.resident.lines": common.Injection(
         "site",
-        "custody journal whose last line is cut in half",
-        common.bind(sealing.custody, "cut"),
+        "custody journal whose last line is cut in half and ended with a "
+        "newline, so it is not JSON",
+        common.bind(sealing.custody, "garbled"),
         common.bind(sealing.custody, "none"),
     ),
 }
