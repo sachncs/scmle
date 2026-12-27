@@ -4,12 +4,15 @@ from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
+import logging
 import math
 import time
 from typing import Any
 from typing import TypeVar
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
@@ -48,8 +51,8 @@ class ConnectorError(errors.DataError):
         }
         super().__init__(message, self.details)
 
-    def serialize(self) -> dict[str, Any]:
-        """Serializes the failure.
+    def encode(self) -> dict[str, Any]:
+        """Encodes the failure.
 
         Returns:
             A JSON-compatible mapping with the error ``category``,
@@ -138,25 +141,8 @@ class RetryError(ConnectorError):
 class CheckpointError(ConnectorError):
     """A checkpoint cannot safely be used with a connector."""
 
-    def __init__(
-        self,
-        source_uri: str,
-        code: str,
-        message: str,
-        details: Mapping[str, Any],
-    ) -> None:
-        """Initializes a checkpoint failure.
 
-        Args:
-            source_uri: Canonical source URI of the connector.
-            code: Stable machine-readable failure code.
-            message: Human-readable failure description.
-            details: Structured context for callers and logs.
-        """
-        super().__init__(code, message, source_uri, details)
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Retries:
     """Retry limits applied independently to each connector operation.
 
@@ -187,45 +173,55 @@ class Retries:
         """The total number of attempts: the initial attempt plus retries."""
         return self.limit + 1
 
+    def persevere(
+        self,
+        operation: Callable[[], T],
+        name: str,
+        source_uri: str,
+    ) -> T:
+        """Executes an operation until it succeeds or the budget is spent.
 
-def persevere(
-    operation: Callable[[], T],
-    operation_name: str,
-    source_uri: str,
-    retry_budget: Retries,
-) -> T:
-    """Executes an operation until it succeeds or its retry budget is spent.
+        Any exception other than a `ConnectorError` triggers a retry, after a
+        pause of `delay` when that is nonzero. A `ConnectorError` raised by
+        the operation is re-raised immediately without retrying.
 
-    Any exception other than a `ConnectorError` triggers a retry, after a
-    pause of `delay_seconds` when that is nonzero. A `ConnectorError` raised
-    by the operation is re-raised immediately without retrying.
+        Args:
+            operation: Zero-argument operation to execute.
+            name: Stable operation name for failure evidence.
+            source_uri: Canonical source URI for failure evidence.
 
-    Args:
-        operation: Zero-argument operation to execute.
-        operation_name: Stable operation name for failure evidence.
-        source_uri: Canonical source URI for failure evidence.
-        retry_budget: Retry policy for this operation.
+        Returns:
+            The operation result.
 
-    Returns:
-        The operation result.
-
-    Raises:
-        RetryError: If every attempt fails.
-        ConnectorError: If the operation raises one; it is not retried.
-        AssertionError: If the retry loop ends without returning or
-            raising, which cannot happen because the budget allows at least
-            one attempt.
-    """
-    for attempt in range(1, retry_budget.attempts + 1):
-        try:
-            return operation()
-        except ConnectorError:
-            raise
-        except Exception as error:
-            if attempt == retry_budget.attempts:
-                raise RetryError(
-                    source_uri, operation_name, attempt, error
-                ) from error
-            if retry_budget.delay:
-                time.sleep(retry_budget.delay)
-    raise AssertionError("retry loop must return or raise")
+        Raises:
+            RetryError: If every attempt fails.
+            ConnectorError: If the operation raises one; it is not retried.
+            AssertionError: If the retry loop ends without returning or
+                raising, which cannot happen because the budget allows at
+                least one attempt.
+        """
+        for attempt in range(1, self.attempts + 1):
+            try:
+                return operation()
+            except ConnectorError:
+                raise
+            except Exception as error:
+                if attempt == self.attempts:
+                    logger.exception(
+                        "connector operation %s failed after %d attempt(s)",
+                        name,
+                        attempt,
+                    )
+                    raise RetryError(
+                        source_uri, name, attempt, error
+                    ) from error
+                logger.warning(
+                    "connector operation %s attempt %d of %d failed with %s",
+                    name,
+                    attempt,
+                    self.attempts,
+                    type(error).__name__,
+                )
+                if self.delay:
+                    time.sleep(self.delay)
+        raise AssertionError("retry loop must return or raise")

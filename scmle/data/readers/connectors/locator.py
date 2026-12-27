@@ -3,117 +3,82 @@
 import base64
 import dataclasses
 import hashlib
+import logging
 import pathlib
 from urllib.parse import urlsplit
 from urllib.parse import urlunsplit
 
 from scmle.contracts import errors
 
+logger = logging.getLogger(__name__)
+
 SHA256_HEX_LENGTH = 64
 
 
-def canonicalize(source_uri: str | pathlib.Path) -> str:
-    """Returns a deterministic URI without changing source semantics.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Locator:
+    """A canonical source URI and the identity derived from it.
 
-    Bare paths are treated as local files. URI schemes are normalized to
-    lower-case, while query strings and fragments remain part of identity.
-
-    Args:
-        source_uri: A URI or a local path (a single-letter drive prefix such
-            as ``C:`` is treated as a path, not a scheme).
-
-    Returns:
-        The URI with a lower-cased scheme, or, for a path, the absolute
-        ``file://`` URI after expanding ``~`` and resolving the path.
-
-    Raises:
-        ValueError: If `source_uri` is blank.
+    Attributes:
+        uri: The canonical URI.
     """
-    value = str(source_uri).strip()
-    if not value:
-        raise errors.InputError("source_uri must not be empty")
-    parsed = urlsplit(value)
-    if parsed.scheme and not (len(parsed.scheme) == 1 and value[1:2] == ":"):
-        return urlunsplit(
-            (
-                parsed.scheme.lower(),
-                parsed.netloc,
-                parsed.path,
-                parsed.query,
-                parsed.fragment,
+
+    uri: str
+
+    @classmethod
+    def canonicalize(cls, source_uri: str | pathlib.Path) -> "Locator":
+        """Builds a deterministic URI without changing source semantics.
+
+        Bare paths are treated as local files. URI schemes are normalized to
+        lower-case, while query strings and fragments remain part of
+        identity.
+
+        Args:
+            source_uri: A URI or a local path (a single-letter drive prefix
+                such as ``C:`` is treated as a path, not a scheme).
+
+        Returns:
+            A locator holding the URI with a lower-cased scheme, or, for a
+            path, the absolute ``file://`` URI after expanding ``~`` and
+            resolving the path.
+
+        Raises:
+            ValueError: If `source_uri` is blank.
+        """
+        value = str(source_uri).strip()
+        if not value:
+            logger.debug("refused a blank source uri")
+            raise errors.InputError("source_uri must not be empty")
+        parsed = urlsplit(value)
+        if parsed.scheme and not (
+            len(parsed.scheme) == 1 and value[1:2] == ":"
+        ):
+            return cls(
+                uri=urlunsplit(
+                    (
+                        parsed.scheme.lower(),
+                        parsed.netloc,
+                        parsed.path,
+                        parsed.query,
+                        parsed.fragment,
+                    )
+                )
             )
+        return cls(
+            uri=pathlib.Path(value).expanduser().resolve(strict=False).as_uri()
         )
-    return pathlib.Path(value).expanduser().resolve(strict=False).as_uri()
+
+    def identify(self) -> str:
+        """Returns the stable identity of the logical source.
+
+        Returns:
+            ``src_`` followed by the SHA-256 hex digest of the canonical URI.
+        """
+        digest = hashlib.sha256(self.uri.encode("utf-8")).hexdigest()
+        return f"src_{digest}"
 
 
-def identify(source_uri: str | pathlib.Path) -> str:
-    """Returns a stable identity for a logical source URI.
-
-    Args:
-        source_uri: A URI or local path; an empty value is rejected by
-            `canonicalize`.
-
-    Returns:
-        ``src_`` followed by the SHA-256 hex digest of the canonical URI.
-    """
-    canonical = canonicalize(source_uri)
-    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-    return f"src_{digest}"
-
-
-def bookmark(source_identity_value: str, offset: int) -> str:
-    """Creates a deterministic opaque cursor for a source offset.
-
-    Args:
-        source_identity_value: Identity of the source the offset belongs to.
-        offset: Position in the source, in the connector's unit (rows or
-            bytes).
-
-    Returns:
-        A URL-safe, unpadded base64 string encoding the identity and
-        offset.
-
-    Raises:
-        ValueError: If the identity is empty or the offset is negative.
-    """
-    if not source_identity_value:
-        raise errors.InputError("source_identity_value must not be empty")
-    if offset < 0:
-        raise errors.InputError("offset must be non-negative")
-    payload = f"{source_identity_value}:{offset}".encode()
-    return base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
-
-
-def unwrap(cursor: str) -> tuple[str, int]:
-    """Decodes a cursor into its source identity and offset.
-
-    Args:
-        cursor: A string produced by `bookmark`.
-
-    Returns:
-        The source identity and the non-negative offset.
-
-    Raises:
-        ValueError: If the cursor is empty, cannot be decoded, or encodes
-            an empty identity or a negative offset.
-    """
-    if not cursor:
-        raise errors.InputError("cursor must not be empty")
-    padding = "=" * (-len(cursor) % 4)
-    try:
-        payload = base64.urlsafe_b64decode(cursor + padding).decode("utf-8")
-        identity, offset_value = payload.rsplit(":", maxsplit=1)
-        offset = int(offset_value)
-    except (ValueError, UnicodeDecodeError) as error:
-        raise errors.InputError(
-            "cursor is not a valid connector cursor"
-        ) from error
-    if not identity or offset < 0:
-        raise errors.InputError("cursor contains an invalid source or offset")
-    return identity, offset
-
-
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Bookmark:
     """A portable source-position checkpoint bound to a source identity.
 
@@ -165,7 +130,8 @@ class Bookmark:
             )
         if self.cursor is None:
             return
-        cursor_identity, cursor_offset = unwrap(self.cursor)
+        parsed = type(self).decode(self.cursor)
+        cursor_identity, cursor_offset = parsed.identity, parsed.offset
         if self.identity and self.identity != cursor_identity:
             raise errors.InputError(
                 "cursor source identity does not match checkpoint"
@@ -178,6 +144,53 @@ class Bookmark:
             object.__setattr__(self, "identity", cursor_identity)
         if not self.offset:
             object.__setattr__(self, "offset", cursor_offset)
+
+    def encode(self) -> str:
+        """Encodes the source identity and offset as an opaque cursor.
+
+        Returns:
+            A URL-safe, unpadded base64 string encoding the identity and
+            offset.
+
+        Raises:
+            ValueError: If the bookmark is not bound to a source.
+        """
+        if not self.identity:
+            raise errors.InputError("source_identity_value must not be empty")
+        payload = f"{self.identity}:{self.offset}".encode()
+        return base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+
+    @classmethod
+    def decode(cls, cursor: str) -> "Bookmark":
+        """Decodes a cursor into an unsealed bookmark.
+
+        Args:
+            cursor: A string produced by `encode`.
+
+        Returns:
+            A bookmark holding the cursor's source identity and offset; its
+            own `cursor` is left unset.
+
+        Raises:
+            ValueError: If the cursor is empty, cannot be decoded, or encodes
+                an empty identity or a negative offset.
+        """
+        if not cursor:
+            raise errors.InputError("cursor must not be empty")
+        padding = "=" * (-len(cursor) % 4)
+        try:
+            payload = base64.urlsafe_b64decode(cursor + padding).decode("utf-8")
+            identity, text = payload.rsplit(":", maxsplit=1)
+            offset = int(text)
+        except (ValueError, UnicodeDecodeError) as error:
+            raise errors.InputError(
+                "cursor is not a valid connector cursor"
+            ) from error
+        if not identity or offset < 0:
+            raise errors.InputError(
+                "cursor contains an invalid source or offset"
+            )
+        return cls(offset=offset, identity=identity)
 
     def bind(self, identity: str) -> "Bookmark":
         """Binds an unbound checkpoint to ``identity`` safely.
@@ -197,7 +210,8 @@ class Bookmark:
             raise errors.InputError("checkpoint belongs to a different source")
         return Bookmark(
             offset=self.offset,
-            cursor=self.cursor or bookmark(identity, self.offset),
+            cursor=self.cursor
+            or Bookmark(offset=self.offset, identity=identity).encode(),
             identity=identity,
             digest=self.digest,
         )
@@ -245,10 +259,10 @@ class Bookmark:
         identity = self.identity
         if not identity:
             raise errors.InputError("checkpoint must be bound before advancing")
-        next_offset = self.offset + rows
+        after = self.offset + rows
         return Bookmark(
-            offset=next_offset,
-            cursor=bookmark(identity, next_offset),
+            offset=after,
+            cursor=Bookmark(offset=after, identity=identity).encode(),
             identity=identity,
             digest=self.digest,
         )

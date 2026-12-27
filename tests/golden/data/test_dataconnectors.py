@@ -25,7 +25,7 @@ class Pages:
     def summary(page):
         """The schema, rows, flags and offset of one page."""
         return {
-            "schema": page.schema.serialize(),
+            "schema": page.schema.encode(),
             "rows": page.rows,
             "more": page.more,
             "offset": page.checkpoint.offset,
@@ -51,15 +51,21 @@ class TestLocator:
 
     def testlocator(self, golden):
         uris = ["s3://Bucket/Key.csv", "HTTPS://example.test/a/../b.csv", "gs://b/k?x=1", "warehouse://db/t"]
-        identity = locator.identify("s3://bucket/key.csv")
-        cursor = locator.bookmark(identity, 7)
+        identity = locator.Locator.canonicalize("s3://bucket/key.csv").identify()
+        cursor = locator.Bookmark(offset=7, identity=identity).encode()
         mark = connectors.Bookmark(offset=2)
         observed = {
-            "canonicalize": {uri: golden.capture(locator.canonicalize, uri) for uri in uris + [""]},
-            "identify": {uri: golden.capture(locator.identify, uri) for uri in uris},
+            "canonicalize": {uri: golden.capture(lambda uri=uri: locator.Locator.canonicalize(uri).uri) for uri in uris + [""]},
+            "identify": {uri: golden.capture(lambda uri=uri: locator.Locator.canonicalize(uri).identify()) for uri in uris},
             "bookmark": cursor,
-            "unwrap": [golden.capture(locator.unwrap, value) for value in (cursor, "garbage", "")],
-            "badbookmark": [golden.capture(locator.bookmark, identity, -1), golden.capture(locator.bookmark, "x", 1)],
+            "unwrap": [
+                golden.capture(lambda value=value: ((parsed := locator.Bookmark.decode(value)).identity, parsed.offset))
+                for value in (cursor, "garbage", "")
+            ],
+            "badbookmark": [
+                golden.capture(lambda: locator.Bookmark(offset=-1, identity=identity).encode()),
+                golden.capture(lambda: locator.Bookmark(offset=1, identity="x").encode()),
+            ],
             "mark": mark,
             "bind": golden.capture(mark.bind, identity),
             "seal": golden.capture(mark.bind(identity).seal, "ab" * 32),
@@ -90,18 +96,18 @@ class TestFailure:
 
         error = connectors.ConnectorError("code", "message", "s3://b/k", {"n": 1})
         observed = {
-            "retries": [failure.Retries(), golden.capture(failure.Retries, -1), golden.capture(failure.Retries, 1, -1.0)],
-            "attempts": failure.Retries(3).attempts,
-            "flaky": [golden.capture(failure.persevere, flaky, "op", "s3://b/k", failure.Retries(2)), len(calls)],
-            "broken": golden.capture(failure.persevere, broken, "op", "s3://b/k", failure.Retries(1)),
+            "retries": [failure.Retries(), golden.capture(failure.Retries, limit=-1), golden.capture(failure.Retries, limit=1, delay=-1.0)],
+            "attempts": failure.Retries(limit=3).attempts,
+            "flaky": [golden.capture(failure.Retries(limit=2).persevere, flaky, "op", "s3://b/k"), len(calls)],
+            "broken": golden.capture(failure.Retries(limit=1).persevere, broken, "op", "s3://b/k"),
             "brokenserialized": golden.capture(
-                lambda: failure.persevere(broken, "op", "s3://b/k", failure.Retries(0))
+                lambda: failure.Retries(limit=0).persevere(broken, "op", "s3://b/k")
             ),
-            "refused": golden.capture(failure.persevere, refused, "op", "s3://b/k", failure.Retries(3)),
-            "serialize": error.serialize(),
-            "retryerror": connectors.RetryError("s3://b/k", "op", 2, OSError("x")).serialize(),
-            "scheme": connectors.SchemeError("ftp://x", "ftp", ("s3", "gs")).serialize(),
-            "checkpoint": connectors.CheckpointError("s3://b/k", "bad", "bad cursor", {"offset": 1}).serialize(),
+            "refused": golden.capture(failure.Retries(limit=3).persevere, refused, "op", "s3://b/k"),
+            "serialize": error.encode(),
+            "retryerror": connectors.RetryError("s3://b/k", "op", 2, OSError("x")).encode(),
+            "scheme": connectors.SchemeError("ftp://x", "ftp", ("s3", "gs")).encode(),
+            "checkpoint": connectors.CheckpointError("bad", "bad cursor", "s3://b/k", {"offset": 1}).encode(),
         }
         golden.check("failure", observed)
 
@@ -116,9 +122,9 @@ class TestFilesystem:
         FRAME.to_parquet(parquet, index=False)
         connector = connectors.Filesystem(csv)
         observed = {
-            "checksum": filesystem.checksum(csv),
-            "checksumsmall": filesystem.checksum(csv, chunk_bytes=3),
-            "schema": connector.schema().serialize(),
+            "checksum": filesystem.Filesystem(csv).digest(),
+            "checksumsmall": filesystem.Filesystem(csv).digest(chunk=3),
+            "schema": connector.schema().encode(),
             "digest": connector.digest(),
             "pages": [Pages.summary(page) for page in Pages.walk(connector)],
             "parquet": [Pages.summary(page) for page in Pages.walk(connectors.Filesystem(parquet), 3)],
@@ -146,7 +152,7 @@ class TestBucket:
         connector = connectors.Bucket("s3://bucket/source.csv", lambda uri: payload)
         observed = {
             "unpack": {
-                name: golden.capture(bucket.unpack, uri, data)
+                name: golden.capture(bucket.Bucket.unpack, uri, data)
                 for name, (uri, data) in {
                     "csv": ("s3://b/x.csv", payload),
                     "gzip": ("s3://b/x.csv.gz", gzip.compress(payload)),
@@ -159,7 +165,7 @@ class TestBucket:
                 }.items()
             },
             "identity": connector.identity,
-            "schema": connector.schema().serialize(),
+            "schema": connector.schema().encode(),
             "load": connector.load(),
             "fetch": connector.fetch(),
             "pages": [Pages.summary(page) for page in Pages.walk(connector)],
@@ -183,16 +189,16 @@ class TestDatabase:
             "sqlite://source", "SELECT id, label FROM records ORDER BY id", lambda: sqlite3.connect(path)
         )
         hasher = hashlib.sha256()
-        database.feed(hasher, [(1, "a"), (None, 2.5)])
+        database.Database.feed(hasher, [(1, "a"), (None, 2.5)])
         queries = ["SELECT 1", "with t as (select 1) select * from t", "DELETE FROM x", "SELECT 1; SELECT 2",
                    "select 'drop table' from x", "-- comment\nselect 1", "INSERT INTO x VALUES (1)", ""]
         observed = {
-            "readonly": {query: golden.capture(database.readonly, query, "sqlite://s") for query in queries},
+            "readonly": {query: golden.capture(database.Database.readonly, query, "sqlite://s") for query in queries},
             "feed": hasher.hexdigest(),
-            "release": golden.capture(database.release, None, None),
+            "release": golden.capture(database.Database.release, None, None),
             "identity": connector.identity,
-            "schema": connector.schema().serialize(),
-            "introspect": connector.introspect().serialize(),
+            "schema": connector.schema().encode(),
+            "introspect": connector.introspect().encode(),
             "snapshot": connector.snapshot(),
             "fingerprint": connector.fingerprint(),
             "pages": [Pages.summary(page) for page in Pages.walk(connector)],
@@ -211,9 +217,9 @@ class TestRanged:
             "s3://bucket/events.jsonl", lambda uri, start, end: payload[start:end], lambda uri: len(payload), chunk=10
         )
         observed = {
-            "classify": [stream.classify(value) for value in (1, 1.5, "x", True, None, [1], {"a": 1})],
+            "classify": [stream.Stream.classify(value) for value in (1, 1.5, "x", True, None, [1], {"a": 1})],
             "interpret": [
-                golden.capture(stream.interpret, records, "s3://b/k")
+                golden.capture(stream.Stream.interpret, records, "s3://b/k")
                 for records in (
                     [(b'{"a":1}', 0), (b'{"a":2}', 8)],
                     [(b'{"a":1}', 0), (b'{"b":2}', 8)],
@@ -224,7 +230,7 @@ class TestRanged:
             "identity": connector.identity,
             "measure": connector.measure(),
             "fetch": connector.fetch(0, 10),
-            "schema": connector.schema().serialize(),
+            "schema": connector.schema().encode(),
             "pages": [Pages.summary(page) for page in Pages.walk(connector)],
         }
         for name, data in (("corrupt", b'{"id":1}\nnot-json\n'), ("changed", b'{"id":1}\n{"label":"a"}\n')):
@@ -256,7 +262,7 @@ class TestLakehouse:
                                          lambda query: schema, batch)
         observed = {
             "identity": connector.identity,
-            "schema": connector.schema().serialize(),
+            "schema": connector.schema().encode(),
             "pages": [Pages.summary(page) for page in Pages.walk(connector)],
             "vet": golden.capture(connector.vet, schema),
             "badrows": golden.capture(
@@ -264,9 +270,9 @@ class TestLakehouse:
                                      lambda query, offset, limit: (schema, ((1,),), False)).read,
                 limit=2,
             ),
-            "columns": [golden.capture(connectors.Columns, ()),
-                        golden.capture(connectors.Columns, (connectors.Field("a", "int"),) * 2),
-                        golden.capture(connectors.Field, "", "int")],
+            "columns": [golden.capture(connectors.Columns, columns=()),
+                        golden.capture(connectors.Columns, columns=(connectors.Field(name="a", kind="int"),) * 2),
+                        golden.capture(connectors.Field, name="", kind="int")],
             "abstract": golden.capture(connectors.Adapter, "file:///x.csv"),
         }
         golden.check("lakehouse", observed)

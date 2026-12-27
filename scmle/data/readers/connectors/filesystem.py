@@ -1,6 +1,7 @@
 """Connector for tabular local files."""
 
 import hashlib
+import logging
 import pathlib
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
@@ -12,27 +13,7 @@ from scmle.data.readers.connectors import failure
 from scmle.data.readers.connectors import layout
 from scmle.data.readers.connectors import locator
 
-
-def checksum(path: pathlib.Path, chunk_bytes: int = 1024 * 1024) -> str:
-    """Hashes a local source file without loading all of it into memory.
-
-    Args:
-        path: File to hash.
-        chunk_bytes: Number of bytes read at a time.
-
-    Returns:
-        The SHA-256 hex digest of the file's bytes.
-
-    Raises:
-        ValueError: If `chunk_bytes` is less than 1.
-    """
-    if chunk_bytes < 1:
-        raise errors.InputError("chunk_bytes must be positive")
-    digest = hashlib.sha256()
-    with path.open("rb") as opened:
-        while chunk := opened.read(chunk_bytes):
-            digest.update(chunk)
-    return digest.hexdigest()
+logger = logging.getLogger(__name__)
 
 
 class Filesystem(adapter.Adapter):
@@ -88,21 +69,30 @@ class Filesystem(adapter.Adapter):
         Returns:
             The schema of the parsed file.
         """
-        frame = failure.persevere(
-            lambda: tabular.read(self.path),
-            "schema",
-            self.uri,
-            self.budget,
+        frame = self.budget.persevere(
+            lambda: tabular.Loader().load(self.path), "schema", self.uri
         )
         return layout.Columns.infer(frame)
 
-    def digest(self) -> str:
-        """Hashes the local source file as it is now.
+    def digest(self, chunk: int = 1024 * 1024) -> str:
+        """Hashes the local source file without loading all of it at once.
+
+        Args:
+            chunk: Number of bytes read at a time.
 
         Returns:
             The SHA-256 hex digest of the file's bytes.
+
+        Raises:
+            ValueError: If `chunk` is less than 1.
         """
-        return checksum(self.path)
+        if chunk < 1:
+            raise errors.InputError("chunk_bytes must be positive")
+        digest = hashlib.sha256()
+        with self.path.open("rb") as opened:
+            while block := opened.read(chunk):
+                digest.update(block)
+        return digest.hexdigest()
 
     def read(
         self, checkpoint: locator.Bookmark | None = None, limit: int = 1_000
@@ -129,50 +119,63 @@ class Filesystem(adapter.Adapter):
         """
         self.validate(limit)
         value = self.rebind(checkpoint)
+        return self.budget.persevere(
+            lambda: self.fetch(value, limit), "read_rows", self.uri
+        )
 
-        def read() -> layout.Page:
-            initial_content_sha256 = self.digest()
-            frame = tabular.read(self.path)
-            observed_content_sha256 = self.digest()
-            if initial_content_sha256 != observed_content_sha256:
-                raise failure.ConnectorError(
-                    "source_snapshot_changed",
-                    "local file content changed while it was being read",
-                    self.uri,
-                    {
-                        "initial_content_sha256": initial_content_sha256,
-                        "observed_content_sha256": observed_content_sha256,
-                    },
-                )
-            try:
-                bound_value = value.seal(observed_content_sha256)
-            except ValueError as error:
-                raise failure.ConnectorError(
-                    "source_snapshot_changed",
-                    "local file content changed since the checkpoint was "
-                    "created",
-                    self.uri,
-                    {
-                        "checkpoint_content_sha256": value.digest,
-                        "observed_content_sha256": observed_content_sha256,
-                    },
-                ) from error
-            schema = layout.Columns.infer(frame)
-            start = bound_value.offset
-            selected = frame.iloc[start : start + limit]
-            rows = tuple(selected.itertuples(index=False, name=None))
-            next_checkpoint = bound_value.advance(len(rows))
-            return layout.Page(
-                schema=schema,
-                rows=rows,
-                checkpoint=next_checkpoint,
-                more=start + len(rows) < len(frame),
-                digest=observed_content_sha256,
+    def fetch(self, checkpoint: locator.Bookmark, limit: int) -> layout.Page:
+        """Performs one non-retried local-file read.
+
+        Args:
+            checkpoint: Bound checkpoint to resume from.
+            limit: Maximum number of rows to return.
+
+        Returns:
+            The batch from the checkpoint offset with the file's digest.
+
+        Raises:
+            ConnectorError: ``source_snapshot_changed`` if the file changed
+                while it was read or since the checkpoint was created.
+        """
+        initial = self.digest()
+        frame = tabular.Loader().load(self.path)
+        observed = self.digest()
+        if initial != observed:
+            logger.debug("local file changed while it was being read")
+            raise failure.ConnectorError(
+                "source_snapshot_changed",
+                "local file content changed while it was being read",
+                self.uri,
+                {
+                    "initial_content_sha256": initial,
+                    "observed_content_sha256": observed,
+                },
             )
-
-        return failure.persevere(
-            read,
-            "read_rows",
-            self.uri,
-            self.budget,
+        try:
+            sealed = checkpoint.seal(observed)
+        except ValueError as error:
+            logger.debug(
+                "local file changed since the checkpoint", exc_info=True
+            )
+            raise failure.ConnectorError(
+                "source_snapshot_changed",
+                "local file content changed since the checkpoint was created",
+                self.uri,
+                {
+                    "checkpoint_content_sha256": checkpoint.digest,
+                    "observed_content_sha256": observed,
+                },
+            ) from error
+        schema = layout.Columns.infer(frame)
+        start = sealed.offset
+        logger.debug("reading local file rows from offset %d", start)
+        selected = frame.iloc[start : start + limit]
+        rows = tuple(selected.itertuples(index=False, name=None))
+        next_checkpoint = sealed.advance(len(rows))
+        return layout.Page(
+            schema=schema,
+            rows=rows,
+            checkpoint=next_checkpoint,
+            more=start + len(rows) < len(frame),
+            digest=observed,
         )

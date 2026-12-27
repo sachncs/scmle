@@ -4,6 +4,7 @@ from collections.abc import Callable
 import dataclasses
 import hashlib
 import io
+import logging
 import pathlib
 from typing import cast
 from typing import Literal
@@ -17,6 +18,8 @@ from scmle.data.readers.connectors import failure
 from scmle.data.readers.connectors import layout
 from scmle.data.readers.connectors import locator
 
+logger = logging.getLogger(__name__)
+
 CSV_COMPRESSION: dict[str, Literal["gzip", "bz2", "xz"]] = {
     ".gz": "gzip",
     ".bz2": "bz2",
@@ -27,7 +30,7 @@ CSV_COMPRESSION: dict[str, Literal["gzip", "bz2", "xz"]] = {
 ObjectDecoder = Callable[[str, bytes], pandas.DataFrame]
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Payload:
     """Bounded raw object bytes with a stable content identity.
 
@@ -61,56 +64,6 @@ class Payload:
             hashlib.sha256(self.payload).hexdigest(),
         )
         object.__setattr__(self, "size", len(self.payload))
-
-
-def unpack(source_uri: str, payload: bytes) -> pandas.DataFrame:
-    """Decodes one supported tabular object from bytes.
-
-    The object-store connector accepts a byte-reader instead of importing a
-    cloud SDK. Credentials and transport-level retries remain caller-owned.
-    The format is chosen from the lower-cased file name in the URI path:
-    ``.csv`` (also ``.gz``, ``.bz2``, ``.xz``), ``.jsonl`` or ``.ndjson``
-    (also ``.gz``), and ``.parquet`` or ``.pq``.
-
-    Args:
-        source_uri: Object URI whose path name selects the format.
-        payload: The object's bytes.
-
-    Returns:
-        The decoded table.
-
-    Raises:
-        ConnectorError: ``unsupported_object_format`` if the name has none
-            of the supported suffixes.
-    """
-    name = pathlib.PurePosixPath(urlsplit(source_uri).path).name.lower()
-    if name.endswith((".csv", ".csv.gz", ".csv.bz2", ".csv.xz")):
-        # typeshed solves the default's type of next() as str, not the literal.
-        compression = cast(
-            'Literal["infer", "gzip", "bz2", "xz"]',
-            next(
-                (
-                    method
-                    for suffix, method in CSV_COMPRESSION.items()
-                    if name.endswith(suffix)
-                ),
-                "infer",
-            ),
-        )
-        return pandas.read_csv(io.BytesIO(payload), compression=compression)
-    if name.endswith((".jsonl", ".ndjson", ".jsonl.gz", ".ndjson.gz")):
-        compression = "gzip" if name.endswith(".gz") else "infer"
-        return pandas.read_json(
-            io.BytesIO(payload), lines=True, compression=compression
-        )
-    if name.endswith((".parquet", ".pq")):
-        return pandas.read_parquet(io.BytesIO(payload))
-    raise failure.ConnectorError(
-        "unsupported_object_format",
-        f"unsupported tabular object format: {name or '<unknown>'}",
-        source_uri,
-        {"supported_formats": ["csv", "jsonl", "parquet"]},
-    )
 
 
 class Bucket(adapter.Adapter):
@@ -173,7 +126,7 @@ class Bucket(adapter.Adapter):
         if decoder is None:
             if codec is not None:
                 raise errors.InputError("codec requires a caller-owned decoder")
-            decoder = unpack
+            decoder = self.unpack
             codec = "tabular-auto-v1"
         elif not codec or not codec.strip():
             raise errors.InputError(
@@ -184,7 +137,60 @@ class Bucket(adapter.Adapter):
         self.decoder = decoder
         self.codec = codec.strip()
         super().__init__(value, retry_budget)
-        self.identity = locator.identify(f"{self.uri}|decoder={self.codec}")
+        self.identity = locator.Locator.canonicalize(
+            f"{self.uri}|decoder={self.codec}"
+        ).identify()
+
+    @staticmethod
+    def unpack(source_uri: str, payload: bytes) -> pandas.DataFrame:
+        """Decodes one supported tabular object from bytes.
+
+        The object-store connector accepts a byte-reader instead of importing a
+        cloud SDK. Credentials and transport-level retries remain caller-owned.
+        The format is chosen from the lower-cased file name in the URI path:
+        ``.csv`` (also ``.gz``, ``.bz2``, ``.xz``), ``.jsonl`` or ``.ndjson``
+        (also ``.gz``), and ``.parquet`` or ``.pq``.
+
+        Args:
+            source_uri: Object URI whose path name selects the format.
+            payload: The object's bytes.
+
+        Returns:
+            The decoded table.
+
+        Raises:
+            ConnectorError: ``unsupported_object_format`` if the name has none
+                of the supported suffixes.
+        """
+        name = pathlib.PurePosixPath(urlsplit(source_uri).path).name.lower()
+        if name.endswith((".csv", ".csv.gz", ".csv.bz2", ".csv.xz")):
+            # typeshed solves the default's type of next() as str, not the
+            # literal.
+            compression = cast(
+                'Literal["infer", "gzip", "bz2", "xz"]',
+                next(
+                    (
+                        method
+                        for suffix, method in CSV_COMPRESSION.items()
+                        if name.endswith(suffix)
+                    ),
+                    "infer",
+                ),
+            )
+            return pandas.read_csv(io.BytesIO(payload), compression=compression)
+        if name.endswith((".jsonl", ".ndjson", ".jsonl.gz", ".ndjson.gz")):
+            compression = "gzip" if name.endswith(".gz") else "infer"
+            return pandas.read_json(
+                io.BytesIO(payload), lines=True, compression=compression
+            )
+        if name.endswith((".parquet", ".pq")):
+            return pandas.read_parquet(io.BytesIO(payload))
+        raise failure.ConnectorError(
+            "unsupported_object_format",
+            f"unsupported tabular object format: {name or '<unknown>'}",
+            source_uri,
+            {"supported_formats": ["csv", "jsonl", "parquet"]},
+        )
 
     def load(self) -> pandas.DataFrame:
         """Downloads and decodes the bounded object once.
@@ -205,11 +211,8 @@ class Bucket(adapter.Adapter):
                 does not return ``bytes``; ``object_too_large`` if the
                 payload exceeds `limit` (checked after the read).
         """
-        payload = failure.persevere(
-            lambda: self.transport(self.uri),
-            "read_object",
-            self.uri,
-            self.budget,
+        payload = self.budget.persevere(
+            lambda: self.transport(self.uri), "read_object", self.uri
         )
         if not isinstance(payload, bytes):
             raise failure.ConnectorError(
@@ -225,7 +228,8 @@ class Bucket(adapter.Adapter):
                 self.uri,
                 {"bytes": len(payload), "max_bytes": self.limit},
             )
-        return Payload(self.uri, payload)
+        logger.debug("fetched an object of %d bytes", len(payload))
+        return Payload(uri=self.uri, payload=payload)
 
     def deserialize(self, object_payload: Payload) -> pandas.DataFrame:
         """Decodes one observed object while preserving its raw identity.
@@ -306,6 +310,7 @@ class Bucket(adapter.Adapter):
         try:
             value = value.seal(object_payload.digest)
         except ValueError as error:
+            logger.debug("object changed since the checkpoint", exc_info=True)
             raise failure.ConnectorError(
                 "source_snapshot_changed",
                 "object content changed since the checkpoint was created",

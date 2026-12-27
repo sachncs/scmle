@@ -88,7 +88,7 @@ def test_local_connector_rejects_object_store_uri_without_fake_support():
 
     assert raised.value.code == "unsupported_uri_scheme"
     assert raised.value.details["scheme"] == "s3"
-    assert raised.value.serialize()["category"] == "data"
+    assert raised.value.encode()["category"] == "data"
 
 
 def test_object_store_connector_reads_bounded_tabular_objects_and_resumes(
@@ -158,8 +158,11 @@ def test_object_store_connector_accepts_a_caller_owned_versioned_decoder():
 
     assert batch.rows == ((13,),)
     assert batch.schema.columns[0].name == "payload_length"
-    assert connector.identity == connectors.identify(
-        "s3://bucket/sample.custom|decoder=custom-v2"
+    assert (
+        connector.identity
+        == connectors.Locator.canonicalize(
+            "s3://bucket/sample.custom|decoder=custom-v2"
+        ).identify()
     )
     assert calls == [(connector.uri, b"custom-format")]
 
@@ -471,11 +474,14 @@ def test_dbapi_connector_reports_structured_retry_exhaustion():
 
 def test_cursor_is_deterministic_and_round_trips():
     """Cursor tokens are stable and preserve source identity and offset."""
-    identity = connectors.identify("dbapi://warehouse/source")
-    cursor = connectors.bookmark(identity, 17)
+    identity = connectors.Locator.canonicalize(
+        "dbapi://warehouse/source"
+    ).identify()
+    cursor = connectors.Bookmark(offset=17, identity=identity).encode()
 
-    assert connectors.bookmark(identity, 17) == cursor
-    assert connectors.unwrap(cursor) == (identity, 17)
+    assert connectors.Bookmark(offset=17, identity=identity).encode() == cursor
+    decoded = connectors.Bookmark.decode(cursor)
+    assert (decoded.identity, decoded.offset) == (identity, 17)
     assert connectors.Bookmark(cursor=cursor).offset == 17
 
 

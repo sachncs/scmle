@@ -4,6 +4,7 @@ from collections.abc import Callable
 from collections.abc import Sequence
 import dataclasses
 import hashlib
+import logging
 from urllib.parse import urlsplit
 
 from scmle.contracts import errors
@@ -11,6 +12,8 @@ from scmle.data.readers.connectors import adapter
 from scmle.data.readers.connectors import failure
 from scmle.data.readers.connectors import layout
 from scmle.data.readers.connectors import locator
+
+logger = logging.getLogger(__name__)
 
 
 class Lakehouse(adapter.Adapter):
@@ -24,10 +27,10 @@ class Lakehouse(adapter.Adapter):
 
     Attributes:
         query: Versioned query or table expression used by the engine.
-        schema_reader: Callback returning the schema for `query`.
+        describer: Callback returning the schema for `query`.
         reader: Callback returning one batch for a query, offset and
             limit.
-        snapshot_reader: Callback returning a source-state token, or None.
+        versioner: Callback returning a source-state token, or None.
     """
 
     schemes = ("warehouse", "lakehouse")
@@ -80,11 +83,13 @@ class Lakehouse(adapter.Adapter):
                 "schema_reader and batch_reader must be callable"
             )
         self.query = query
-        self.schema_reader = schema_reader
+        self.describer = schema_reader
         self.reader = batch_reader
-        self.snapshot_reader = snapshot_reader
+        self.versioner = snapshot_reader
         super().__init__(value, retry_budget)
-        self.identity = locator.identify(f"{self.uri}|query={self.query}")
+        self.identity = locator.Locator.canonicalize(
+            f"{self.uri}|query={self.query}"
+        ).identify()
 
     def schema(self) -> layout.Columns:
         """Reads and validates the schema without consuming a checkpoint.
@@ -94,11 +99,8 @@ class Lakehouse(adapter.Adapter):
         Returns:
             The schema returned by the schema callback, once validated.
         """
-        return failure.persevere(
-            lambda: self.vet(self.schema_reader(self.query)),
-            "schema",
-            self.uri,
-            self.budget,
+        return self.budget.persevere(
+            lambda: self.vet(self.describer(self.query)), "schema", self.uri
         )
 
     def read(
@@ -121,11 +123,8 @@ class Lakehouse(adapter.Adapter):
         """
         self.validate(limit)
         value = self.rebind(checkpoint)
-        return failure.persevere(
-            lambda: self.accept(value, limit),
-            "read_rows",
-            self.uri,
-            self.budget,
+        return self.budget.persevere(
+            lambda: self.accept(value, limit), "read_rows", self.uri
         )
 
     def accept(self, checkpoint: locator.Bookmark, limit: int) -> layout.Page:
@@ -150,10 +149,8 @@ class Lakehouse(adapter.Adapter):
                 from the schema's.
         """
         token = (
-            hashlib.sha256(
-                self.snapshot_reader(self.query).encode()
-            ).hexdigest()
-            if self.snapshot_reader
+            hashlib.sha256(self.versioner(self.query).encode()).hexdigest()
+            if self.versioner
             else None
         )
         if (
@@ -161,10 +158,11 @@ class Lakehouse(adapter.Adapter):
             and checkpoint.digest is not None
             and checkpoint.digest != token
         ):
+            logger.debug("warehouse snapshot token changed")
             raise failure.CheckpointError(
-                self.uri,
                 "source_changed",
                 "warehouse snapshot token changed since the last batch",
+                self.uri,
                 {"offset": checkpoint.offset},
             )
         schema, raw_rows, has_more = self.reader(

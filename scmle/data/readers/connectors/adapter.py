@@ -1,12 +1,15 @@
 """The polymorphic contract every source connector implements."""
 
 import abc
+import logging
 import pathlib
 
 from scmle.contracts import errors
 from scmle.data.readers.connectors import failure
 from scmle.data.readers.connectors import layout
 from scmle.data.readers.connectors import locator
+
+logger = logging.getLogger(__name__)
 
 
 class Adapter(abc.ABC):
@@ -29,8 +32,9 @@ class Adapter(abc.ABC):
             source_uri: URI or local path of the source; it is canonicalized.
             retry_budget: Retry policy; defaults to `Retries()`.
         """
-        self.uri = locator.canonicalize(source_uri)
-        self.identity = locator.identify(self.uri)
+        place = locator.Locator.canonicalize(source_uri)
+        self.uri = place.uri
+        self.identity = place.identify()
         self.budget = retry_budget or failure.Retries()
 
     @abc.abstractmethod
@@ -65,10 +69,8 @@ class Adapter(abc.ABC):
         Returns:
             A checkpoint bound to this connector's source at `offset`.
         """
-        return locator.Bookmark(
-            offset=offset,
-            cursor=locator.bookmark(self.identity, offset),
-            identity=self.identity,
+        return locator.Bookmark(offset=offset, identity=self.identity).bind(
+            self.identity
         )
 
     def rebind(self, checkpoint: locator.Bookmark | None) -> locator.Bookmark:
@@ -88,10 +90,13 @@ class Adapter(abc.ABC):
         try:
             return value.bind(self.identity)
         except ValueError as error:
+            logger.debug(
+                "refused a checkpoint bound to another source", exc_info=True
+            )
             raise failure.CheckpointError(
-                self.uri,
                 "checkpoint_mismatch",
                 str(error),
+                self.uri,
                 {
                     "checkpoint_source_identity": value.identity,
                     "connector_source_identity": self.identity,

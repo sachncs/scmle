@@ -4,6 +4,7 @@ from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 import json
+import logging
 import pathlib
 from typing import Any
 from urllib.parse import urlsplit
@@ -14,6 +15,8 @@ from scmle.data.readers.connectors import bucket
 from scmle.data.readers.connectors import failure
 from scmle.data.readers.connectors import layout
 from scmle.data.readers.connectors import locator
+
+logger = logging.getLogger(__name__)
 
 JSON_TYPE_NAMES = (
     (bool, "bool"),
@@ -27,81 +30,6 @@ JSON_TYPE_NAMES = (
 
 RangeReader = Callable[[str, int, int], bytes]
 SizeReader = Callable[[str], int]
-
-
-def interpret(
-    records: Sequence[tuple[bytes, int]], source_uri: str
-) -> tuple[layout.Columns, tuple[layout.Row, ...]]:
-    """Decodes JSON objects and rejects silent schema drift.
-
-    Args:
-        records: Non-empty sequence of pairs of a record's UTF-8 JSON
-            bytes and its end offset.
-        source_uri: Canonical source URI recorded in a failure.
-
-    Returns:
-        The schema taken from the first record's fields and value
-        types, and the rows as tuples in that field order.
-
-    Raises:
-        ConnectorError: ``invalid_json_record`` if a record is not
-            valid UTF-8 JSON; ``record_not_object`` if it is not a JSON
-            object; ``schema_changed`` if a record's field names or
-            order differ from the first record's.
-    """
-    decoded: list[Mapping[str, Any]] = []
-    lines = [record[0] for record in records]
-    for line in lines:
-        try:
-            record = json.loads(line.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as error:
-            raise failure.ConnectorError(
-                "invalid_json_record",
-                "streaming object contains invalid UTF-8 JSON",
-                source_uri,
-                {"error_type": type(error).__name__},
-            ) from error
-        if not isinstance(record, Mapping):
-            raise failure.ConnectorError(
-                "record_not_object",
-                "streaming JSON records must be objects",
-                source_uri,
-                {"record_type": type(record).__name__},
-            )
-        decoded.append(record)
-    names = tuple(decoded[0])
-    schema = layout.Columns(
-        tuple(layout.Field(name, classify(decoded[0][name])) for name in names)
-    )
-    rows: list[layout.Row] = []
-    for record in decoded:
-        if tuple(record) != names:
-            raise failure.ConnectorError(
-                "schema_changed",
-                "streaming JSON record fields changed within the object",
-                source_uri,
-                {"expected": list(names), "observed": list(record)},
-            )
-        rows.append(tuple(record[name] for name in names))
-    return schema, tuple(rows)
-
-
-def classify(value: Any) -> str:
-    """Names the source type of one JSON value.
-
-    Args:
-        value: A decoded JSON value.
-
-    Returns:
-        ``null``, ``bool``, ``int``, ``float``, ``str``, ``array`` or
-        ``object``; for any other value its Python class name.
-    """
-    if value is None:
-        return "null"
-    for kind, name in JSON_TYPE_NAMES:
-        if isinstance(value, kind):
-            return name
-    return type(value).__name__
 
 
 class Stream(adapter.Adapter):
@@ -175,6 +103,84 @@ class Stream(adapter.Adapter):
         self.limit = limit
         super().__init__(value, retry_budget)
 
+    @classmethod
+    def interpret(
+        cls, records: Sequence[tuple[bytes, int]], source_uri: str
+    ) -> tuple[layout.Columns, tuple[layout.Row, ...]]:
+        """Decodes JSON objects and rejects silent schema drift.
+
+        Args:
+            records: Non-empty sequence of pairs of a record's UTF-8 JSON
+                bytes and its end offset.
+            source_uri: Canonical source URI recorded in a failure.
+
+        Returns:
+            The schema taken from the first record's fields and value
+            types, and the rows as tuples in that field order.
+
+        Raises:
+            ConnectorError: ``invalid_json_record`` if a record is not
+                valid UTF-8 JSON; ``record_not_object`` if it is not a JSON
+                object; ``schema_changed`` if a record's field names or
+                order differ from the first record's.
+        """
+        decoded: list[Mapping[str, Any]] = []
+        lines = [record[0] for record in records]
+        for line in lines:
+            try:
+                record = json.loads(line.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as error:
+                raise failure.ConnectorError(
+                    "invalid_json_record",
+                    "streaming object contains invalid UTF-8 JSON",
+                    source_uri,
+                    {"error_type": type(error).__name__},
+                ) from error
+            if not isinstance(record, Mapping):
+                raise failure.ConnectorError(
+                    "record_not_object",
+                    "streaming JSON records must be objects",
+                    source_uri,
+                    {"record_type": type(record).__name__},
+                )
+            decoded.append(record)
+        names = tuple(decoded[0])
+        schema = layout.Columns(
+            columns=tuple(
+                layout.Field(name=name, kind=cls.classify(decoded[0][name]))
+                for name in names
+            )
+        )
+        rows: list[layout.Row] = []
+        for record in decoded:
+            if tuple(record) != names:
+                raise failure.ConnectorError(
+                    "schema_changed",
+                    "streaming JSON record fields changed within the object",
+                    source_uri,
+                    {"expected": list(names), "observed": list(record)},
+                )
+            rows.append(tuple(record[name] for name in names))
+        return schema, tuple(rows)
+
+    @staticmethod
+    def classify(value: Any) -> str:
+        """Names the source type of one JSON value.
+
+        Args:
+            value: A decoded JSON value.
+
+        Returns:
+            ``null``, ``bool``, ``int``, ``float``, ``str``, ``array`` or
+            ``object``; for any other value its Python class name.
+        """
+        if value is None:
+            return "null"
+        for kind, name in JSON_TYPE_NAMES:
+            if isinstance(value, kind):
+                return name
+        return type(value).__name__
+
     def measure(self) -> int:
         """Looks up the object size through the retry policy.
 
@@ -185,11 +191,8 @@ class Stream(adapter.Adapter):
             ConnectorError: ``invalid_object_size`` if the lookup does not
                 return a non-negative integer.
         """
-        size: object = failure.persevere(
-            lambda: self.size(self.uri),
-            "head_object",
-            self.uri,
-            self.budget,
+        size: object = self.budget.persevere(
+            lambda: self.size(self.uri), "head_object", self.uri
         )
         if isinstance(size, bool) or not isinstance(size, int) or size < 0:
             raise failure.ConnectorError(
@@ -216,11 +219,8 @@ class Stream(adapter.Adapter):
                 not return ``bytes``; ``range_overread`` if it returns more
                 than requested.
         """
-        payload = failure.persevere(
-            lambda: self.transport(self.uri, start, end),
-            "read_range",
-            self.uri,
-            self.budget,
+        payload = self.budget.persevere(
+            lambda: self.transport(self.uri, start, end), "read_range", self.uri
         )
         if not isinstance(payload, bytes):
             raise failure.ConnectorError(
@@ -286,22 +286,25 @@ class Stream(adapter.Adapter):
         value = self.rebind(checkpoint)
         total = self.measure()
         if value.offset > total:
+            logger.debug("checkpoint offset is beyond the object size")
             raise failure.CheckpointError(
-                self.uri,
                 "checkpoint_beyond_object",
                 "checkpoint offset is beyond the current object size",
+                self.uri,
                 {"offset": value.offset, "size": total},
             )
         records = self.scan(value.offset, total, limit + 1)
         if not records:
             return layout.Page(
-                schema=layout.Columns((layout.Field("record", "object"),)),
+                schema=layout.Columns(
+                    columns=(layout.Field(name="record", kind="object"),)
+                ),
                 rows=(),
                 checkpoint=value,
                 more=False,
             )
         selected = records[:limit]
-        schema, rows = interpret(selected, self.uri)
+        schema, rows = self.interpret(selected, self.uri)
         next_offset = selected[-1][1]
         next_checkpoint = value.bind(self.identity).advance(
             next_offset - value.offset

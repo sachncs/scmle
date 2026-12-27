@@ -6,6 +6,7 @@ from collections.abc import Sequence
 import contextlib
 import dataclasses
 import hashlib
+import logging
 import re
 import sqlite3
 from typing import Any
@@ -16,6 +17,8 @@ from scmle.data.readers.connectors import adapter
 from scmle.data.readers.connectors import failure
 from scmle.data.readers.connectors import layout
 from scmle.data.readers.connectors import locator
+
+logger = logging.getLogger(__name__)
 
 WRITE_KEYWORDS = frozenset(
     {
@@ -46,72 +49,6 @@ LITERALS_AND_COMMENTS = re.compile(
     r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|--[^\n]*|/\*.*?\*/", re.DOTALL
 )
 WORD = re.compile(r"[A-Za-z]+")
-
-
-def readonly(query: str, source_uri: str) -> None:
-    """Rejects a statement that is not a single read-only query.
-
-    The allow-list is textual and deliberately strict: after comments and
-    quoted text are removed the statement must be one ``SELECT``, ``WITH``
-    or ``VALUES`` statement that contains no data-definition, data-change,
-    ``INTO`` or session-control keyword. It refuses some harmless text (a
-    column named ``update`` must be quoted) and is a guard against mistakes,
-    not a sandbox: a database role without write privilege is the real
-    control and cannot be verified from here.
-
-    Args:
-        query: SQL text to check.
-        source_uri: Source URI recorded in the failure.
-
-    Raises:
-        ConnectorError: ``write_statement_refused`` with the reason.
-    """
-    cleaned = LITERALS_AND_COMMENTS.sub(" ", query).strip().rstrip(";").strip()
-    words = [word.lower() for word in WORD.findall(cleaned)]
-    reason = ""
-    if ";" in cleaned:
-        reason = "more than one statement"
-    elif not words or words[0] not in READ_STARTS:
-        reason = "statement does not start with SELECT, WITH or VALUES"
-    else:
-        found = sorted(WRITE_KEYWORDS.intersection(words))
-        if found:
-            reason = f"contains write keyword(s) {found}"
-    if reason:
-        raise failure.ConnectorError(
-            "write_statement_refused",
-            f"query refused by the read-only allow-list: {reason}",
-            source_uri,
-            {"reason": reason},
-        )
-
-
-def feed(hasher: Any, rows: Sequence[Sequence[Any]]) -> None:
-    """Feeds rows into a hash in a canonical text form.
-
-    Args:
-        hasher: A hash object with an ``update(bytes)`` method, updated in
-            place.
-        rows: Rows to digest; each is hashed as the UTF-8 ``repr`` of its
-            tuple followed by a newline.
-    """
-    for row in rows:
-        hasher.update(repr(tuple(row)).encode("utf-8"))
-        hasher.update(b"\n")
-
-
-def release(cursor: Any, connection: Any) -> None:
-    """Closes resources without masking the primary operation error.
-
-    Args:
-        cursor: Cursor to close, or None if none was opened.
-        connection: Connection to close.
-    """
-    if cursor is not None:
-        with contextlib.suppress(Exception):
-            cursor.close()
-    with contextlib.suppress(Exception):
-        connection.close()
 
 
 class Database(adapter.Adapter):
@@ -188,16 +125,87 @@ class Database(adapter.Adapter):
         if not callable(factory):
             raise errors.KindError("factory must be callable")
         if guarded:
-            readonly(query, value)
+            self.readonly(query, value)
             if probe is not None:
-                readonly(probe, value)
+                self.readonly(probe, value)
         self.query = query
         self.factory = factory
         self.guarded = guarded
         self.preamble = preamble
         self.probe = probe
         super().__init__(value, retry_budget)
-        self.identity = locator.identify(f"{self.uri}|query={self.query}")
+        self.identity = locator.Locator.canonicalize(
+            f"{self.uri}|query={self.query}"
+        ).identify()
+
+    @staticmethod
+    def readonly(query: str, source_uri: str) -> None:
+        """Rejects a statement that is not a single read-only query.
+
+        The allow-list is textual and deliberately strict: after comments and
+        quoted text are removed the statement must be one ``SELECT``, ``WITH``
+        or ``VALUES`` statement that contains no data-definition, data-change,
+        ``INTO`` or session-control keyword. It refuses some harmless text (a
+        column named ``update`` must be quoted) and is a guard against mistakes,
+        not a sandbox: a database role without write privilege is the real
+        control and cannot be verified from here.
+
+        Args:
+            query: SQL text to check.
+            source_uri: Source URI recorded in the failure.
+
+        Raises:
+            ConnectorError: ``write_statement_refused`` with the reason.
+        """
+        cleaned = (
+            LITERALS_AND_COMMENTS.sub(" ", query).strip().rstrip(";").strip()
+        )
+        words = [word.lower() for word in WORD.findall(cleaned)]
+        reason = ""
+        if ";" in cleaned:
+            reason = "more than one statement"
+        elif not words or words[0] not in READ_STARTS:
+            reason = "statement does not start with SELECT, WITH or VALUES"
+        else:
+            found = sorted(WRITE_KEYWORDS.intersection(words))
+            if found:
+                reason = f"contains write keyword(s) {found}"
+        if reason:
+            logger.debug("refused a query: %s", reason)
+            raise failure.ConnectorError(
+                "write_statement_refused",
+                f"query refused by the read-only allow-list: {reason}",
+                source_uri,
+                {"reason": reason},
+            )
+
+    @staticmethod
+    def feed(hasher: Any, rows: Sequence[Sequence[Any]]) -> None:
+        """Feeds rows into a hash in a canonical text form.
+
+        Args:
+            hasher: A hash object with an ``update(bytes)`` method, updated in
+                place.
+            rows: Rows to digest; each is hashed as the UTF-8 ``repr`` of its
+                tuple followed by a newline.
+        """
+        for row in rows:
+            hasher.update(repr(tuple(row)).encode("utf-8"))
+            hasher.update(b"\n")
+
+    @staticmethod
+    def release(cursor: Any, connection: Any) -> None:
+        """Closes resources without masking the primary operation error.
+
+        Args:
+            cursor: Cursor to close, or None if none was opened.
+            connection: Connection to close.
+        """
+        if cursor is not None:
+            with contextlib.suppress(Exception):
+                cursor.close()
+        with contextlib.suppress(Exception):
+            connection.close()
 
     @contextlib.contextmanager
     def session(self, sql: str) -> Generator[Any, None, None]:
@@ -223,7 +231,7 @@ class Database(adapter.Adapter):
             cursor.execute(sql)
             yield cursor
         finally:
-            release(cursor, connection)
+            self.release(cursor, connection)
 
     def schema(self) -> layout.Columns:
         """Executes the query and describes the result columns.
@@ -232,12 +240,7 @@ class Database(adapter.Adapter):
             The schema built from the cursor description; a missing type
             code becomes ``unknown``.
         """
-        return failure.persevere(
-            self.introspect,
-            "schema",
-            self.uri,
-            self.budget,
-        )
+        return self.budget.persevere(self.introspect, "schema", self.uri)
 
     def introspect(self) -> layout.Columns:
         """Performs one non-retried DB-API schema operation.
@@ -258,11 +261,8 @@ class Database(adapter.Adapter):
             The SHA-256 hex digest over the rows of the snapshot query, or
             of the main query when none was given.
         """
-        return failure.persevere(
-            self.fingerprint,
-            "snapshot_token",
-            self.uri,
-            self.budget,
+        return self.budget.persevere(
+            self.fingerprint, "snapshot_token", self.uri
         )
 
     def fingerprint(self) -> str:
@@ -274,7 +274,7 @@ class Database(adapter.Adapter):
         hasher = hashlib.sha256()
         with self.session(self.probe or self.query) as cursor:
             while rows := cursor.fetchmany(10_000):
-                feed(hasher, rows)
+                self.feed(hasher, rows)
         return hasher.hexdigest()
 
     def read(
@@ -298,11 +298,8 @@ class Database(adapter.Adapter):
         """
         self.validate(limit)
         value = self.rebind(checkpoint)
-        return failure.persevere(
-            lambda: self.fetch(value, limit),
-            "read_rows",
-            self.uri,
-            self.budget,
+        return self.budget.persevere(
+            lambda: self.fetch(value, limit), "read_rows", self.uri
         )
 
     def fetch(self, checkpoint: locator.Bookmark, limit: int) -> layout.Page:
@@ -326,15 +323,16 @@ class Database(adapter.Adapter):
             self.skip(cursor, checkpoint.offset, limit, hasher)
             expected = checkpoint.digest
             if expected is not None and hasher.hexdigest() != expected:
+                logger.debug("rows before the checkpoint changed")
                 raise failure.CheckpointError(
-                    self.uri,
                     "source_changed",
                     "rows before the checkpoint changed since the last batch",
+                    self.uri,
                     {"offset": checkpoint.offset},
                 )
             fetched = cursor.fetchmany(limit + 1)
             rows = tuple(tuple(row) for row in fetched[:limit])
-            feed(hasher, rows)
+            self.feed(hasher, rows)
             next_checkpoint = dataclasses.replace(
                 checkpoint.advance(len(rows)),
                 digest=hasher.hexdigest(),
@@ -365,10 +363,10 @@ class Database(adapter.Adapter):
         if not description:
             raise errors.InputError("query did not provide a result schema")
         return layout.Columns(
-            tuple(
+            columns=tuple(
                 layout.Field(
-                    str(column[0]),
-                    str(column[1])
+                    name=str(column[0]),
+                    kind=str(column[1])
                     if len(column) > 1 and column[1]
                     else "unknown",
                 )
@@ -395,11 +393,12 @@ class Database(adapter.Adapter):
         while remaining:
             skipped = cursor.fetchmany(min(remaining, batch_size))
             if not skipped:
+                logger.debug("source has fewer rows than the checkpoint")
                 raise failure.CheckpointError(
-                    self.uri,
                     "source_changed",
                     "source has fewer rows than the checkpoint offset",
+                    self.uri,
                     {"offset": offset, "missing": remaining},
                 )
-            feed(hasher, skipped)
+            self.feed(hasher, skipped)
             remaining -= len(skipped)

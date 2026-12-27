@@ -1,6 +1,7 @@
 """Source schemas and the bounded row pages connectors return."""
 
 import dataclasses
+import logging
 from typing import Any
 
 import pandas
@@ -8,10 +9,12 @@ import pandas
 from scmle.contracts import errors
 from scmle.data.readers.connectors import locator
 
+logger = logging.getLogger(__name__)
+
 Row = tuple[Any, ...]
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Field:
     """One source column and its source-reported type name.
 
@@ -35,7 +38,7 @@ class Field:
             raise errors.InputError("column type_name must not be empty")
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Columns:
     """Ordered schema metadata returned by a source connector.
 
@@ -62,8 +65,8 @@ class Columns:
                 "source schema contains duplicate column names"
             )
 
-    def serialize(self) -> dict[str, Any]:
-        """Serializes the schema.
+    def encode(self) -> dict[str, Any]:
+        """Encodes the schema.
 
         Returns:
             A JSON-compatible mapping with a ``columns`` list of
@@ -88,14 +91,14 @@ class Columns:
             string as the type name.
         """
         return cls(
-            tuple(
-                Field(str(name), str(dtype))
+            columns=tuple(
+                Field(name=str(name), kind=str(dtype))
                 for name, dtype in zip(frame.columns, frame.dtypes, strict=True)
             )
         )
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Page:
     """A bounded row result and its resume checkpoint.
 
