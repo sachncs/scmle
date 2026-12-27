@@ -2,6 +2,7 @@
 
 import json
 import pathlib
+import re
 
 import numpy
 import pandas
@@ -104,20 +105,33 @@ def test_holm_counts_the_c14_rows_as_not_rejected():
     assert [step[0] for step in steps] == [alpha / 4, alpha / 3]
 
 
-def test_the_last_recorded_result_fails_both_rows(stored):
-    """Enforces docs/preregistration/c2.md:150-152."""
-    recall, blocks = stored["recall"], stored["false_blocks"]
-    assert (recall["hits"], recall["trials"]) == (67, 70)
-    assert round(recall["bound"], 3) == 0.867
-    assert recall["threshold"] == 0.9
-    assert (blocks["hits"], blocks["trials"]) == (5, 159)
-    assert (blocks["outcomes"]["blocked"], blocks["outcomes"]["refused"]) == (
-        1,
-        4,
+def test_the_last_recorded_result_is_the_store_and_fails_the_false_blocks(
+    stored,
+):
+    """Enforces docs/preregistration/c2.md:156-164."""
+    text = (ROOT / "docs" / "preregistration" / "c2.md").read_text(
+        encoding="utf-8"
     )
-    assert round(blocks["bound"], 3) == 0.076
-    assert blocks["threshold"] == 0.05
-    assert not recall["passed"] and not blocks["passed"]
+    entries = re.findall(
+        r"^- Recorded results, (\d{4}-\d{2}-\d{2}):(.*?)(?=^- |\Z)",
+        text,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    assert entries
+    latest = " ".join(max(entries)[1].split())
+    recall, blocks = stored["recall"], stored["false_blocks"]
+    assert f"recall {recall['hits']}/{recall['trials']}" in latest
+    assert f"lower bound {recall['bound']:.3f} against" in latest
+    assert f"false blocks {blocks['hits']}/{blocks['trials']}" in latest
+    assert f"{blocks['outcomes'].get('blocked', 0)} blocked by the screen" in (
+        latest
+    )
+    assert blocks["outcomes"].get("refused", 0) == 0
+    assert "none refused by the split gate" in latest
+    assert f"upper bound {blocks['bound']:.4f} against" in latest
+    assert (recall["threshold"], blocks["threshold"]) == (0.9, 0.05)
+    assert recall["passed"] and not blocks["passed"]
+    assert "on the false-block row only" in latest
 
 
 def test_a_crash_is_a_claim_a_refusal_is_not_and_a_bad_direction_refused(
