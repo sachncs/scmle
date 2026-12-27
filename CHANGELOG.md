@@ -37,6 +37,23 @@ marked `Breaking:` and listed first in their group.
   refuses an entry-point adapter that takes a built-in model's name and lists
   it in `plugin_failures`; before, it silently replaced the built-in.
 
+* **Deprecated names and backward-compatibility paths removed.** Every name
+  kept for one release now fails: an old `Project` keyword or attribute
+  (`time_budget`, `output_dir`, `time_column`, ...; `scmle.api.keywords` is
+  gone) raises `TypeError` or `AttributeError`; an old configuration field
+  name (`time_column`, `feature_graph`, `leakage_policy`, ...) is refused as
+  a section keyword, mapping key, `--config` overlay or old `config.json`,
+  and `Config.config_hash()`, `Config.primary_metric` and the other old
+  attributes are gone (`digest()`, `primary`); the old CLI spellings
+  (`--time-budget`, `--group-column`, ...) are usage errors; a `gates.toml`
+  variable under its version-1 name is refused. `plugins.REGISTRY` takes
+  only a `plugins.Kind`, `scmle.models.registry.adopt`, `extensions` and
+  `deregister` are removed (use `plugins.REGISTRY.enrol`, `entries` and
+  `withdraw`), `Bundle.load(allow_legacy_format=...)` is removed (a format 1
+  bundle is refused), a sealed charter must declare its `format`, and a
+  shift report whose per-period status is the old `not_run` is refused.
+  Configuration hashes still anchor at the version-1 layout and do not
+  change.
 * **Splitter classes renamed, old names removed.** The splitters are single
   nouns in `scmle.data.splitting.splitters.splits` (`Random`, `Stratified`,
   `Events`, `Treatment`, `Group`, `Rolling`, `Chronology`, ...) and the sealed
