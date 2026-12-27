@@ -135,7 +135,9 @@ class Qualification(screening.Screening):
         candidates = [*plan.numeric, *plan.categorical]
         codes = explore.vectorize(view.target, task.classification)
         kind = explore.classify(view.target, task.classification)
-        reference = tabular.read(data.reference) if data.reference else None
+        reference = (
+            tabular.Loader().load(data.reference) if data.reference else None
+        )
         rules = charter.rules
         found = scmle.assurance.robustness.qualify.run(
             view.features,

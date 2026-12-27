@@ -25,14 +25,14 @@ def test_advance_compares_timestamps_with_different_offsets_in_utc():
         {"at": ["2024-01-01T10:00:00+01:00", "2024-01-01T10:30:00+02:00"]}
     )
 
-    latest = progress.advance(frame, "at", "", "src")
+    latest = checkpoint().advance(frame, "at")
 
     assert latest == "2024-01-01T09:00:00+00:00"
 
 
 def test_advance_reports_a_missing_column_with_its_source():
     with pytest.raises(failure.StreamingError) as caught:
-        progress.advance(pandas.DataFrame({"x": [1]}), "at", "", "src")
+        checkpoint().advance(pandas.DataFrame({"x": [1]}), "at")
 
     assert caught.value.identity == "src"
     assert caught.value.details == {
@@ -46,7 +46,7 @@ def test_advance_reports_invalid_timestamps_exactly():
     frame = pandas.DataFrame({"at": ["not a time"]})
 
     with pytest.raises(failure.StreamingError) as caught:
-        progress.advance(frame, "at", "", "src")
+        checkpoint().advance(frame, "at")
 
     assert caught.value.args[0] == (
         "watermark column 'at' contains invalid timestamps"
@@ -57,15 +57,6 @@ def test_advance_reports_invalid_timestamps_exactly():
         "source_identity": "src",
         "column": "at",
     }
-
-
-def test_advance_names_a_malformed_current_watermark():
-    frame = pandas.DataFrame({"at": ["2024-01-01T00:00:00+00:00"]})
-
-    with pytest.raises(errors.InputError) as caught:
-        progress.advance(frame, "at", "yesterday", "src")
-
-    assert str(caught.value) == "watermark must be ISO-8601"
 
 
 def test_checkpoint_names_a_malformed_watermark():

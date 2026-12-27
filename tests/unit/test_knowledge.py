@@ -15,7 +15,7 @@ from scmle.pipeline import profiler
 
 def profile_of(frame):
     spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     return profiler.Profiler(spec).profile(frame, manifest, tasks.Task.BINARY)
 
 

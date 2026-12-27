@@ -445,15 +445,15 @@ def test_a_crash_other_than_a_data_error_is_not_a_refusal(
     # Enforces docs/preregistration/c5.md:61.
     case = reading.text("ok", "g", "a\n1\n", ("a",), ((1,),))
 
-    def crash(path):
+    def crash(self, path):
         raise ValueError("reader crashed")
 
-    monkeypatch.setattr(tabular, "read", crash)
+    monkeypatch.setattr(tabular.Loader, "load", crash)
     with pytest.raises(ValueError, match="reader crashed"):
         reading.read(case, tmp_path, 1e-8)
 
-    def refuse(path):
+    def refuse(self, path):
         raise errors.DataError("unreadable")
 
-    monkeypatch.setattr(tabular, "read", refuse)
+    monkeypatch.setattr(tabular.Loader, "load", refuse)
     assert reading.read(case, tmp_path, 1e-8)["outcome"] == "refused"

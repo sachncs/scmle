@@ -20,7 +20,7 @@ and 2 to 7 rows; each column holds integers in [-999, 999] or words of
 The expected table is the cells as drawn, an empty cell as missing.
 
 Every file is read with the product's reader,
-`scmle.data.readers.tabular.read`, and the outcome is one of:
+`scmle.data.readers.tabular.Loader.load`, and the outcome is one of:
 
 * `correct`: the table equals the expected one;
 * `refused`: the reader raised `DataError` (acceptable for every file; a
@@ -643,7 +643,7 @@ def read(case: Case, directory: Path, tolerance: float) -> dict[str, Any]:
         "expects_table": case.columns is not None,
     }
     try:
-        frame = tabular.read(path)
+        frame = tabular.Loader().load(path)
     except errors.DataError as error:
         return outcome | {"outcome": "refused", "reason": str(error)[:200]}
     reason = judge(case, frame, tolerance)

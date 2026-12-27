@@ -17,15 +17,15 @@ def frame():
 def test_csv_and_parquet_roundtrip(tmp_path, frame):
     frame.to_csv(tmp_path / "d.csv", index=False)
     frame.to_parquet(tmp_path / "d.parquet")
-    assert tabular.read(tmp_path / "d.csv").shape == (3, 3)
-    assert tabular.read(tmp_path / "d.parquet").shape == (3, 3)
+    assert tabular.Loader().load(tmp_path / "d.csv").shape == (3, 3)
+    assert tabular.Loader().load(tmp_path / "d.parquet").shape == (3, 3)
 
 
 @pytest.mark.parametrize("suffix", [".tsv", ".tab"])
 def test_delimited_text_roundtrip(tmp_path, frame, suffix):
     frame.to_csv(tmp_path / f"d{suffix}", sep="\t", index=False)
     pandas.testing.assert_frame_equal(
-        tabular.read(tmp_path / f"d{suffix}"), frame
+        tabular.Loader().load(tmp_path / f"d{suffix}"), frame
     )
 
 
@@ -33,10 +33,10 @@ def test_json_and_json_lines_roundtrip(tmp_path, frame):
     frame.to_json(tmp_path / "records.json", orient="records")
     frame.to_json(tmp_path / "records.jsonl", orient="records", lines=True)
     pandas.testing.assert_frame_equal(
-        tabular.read(tmp_path / "records.json"), frame
+        tabular.Loader().load(tmp_path / "records.json"), frame
     )
     pandas.testing.assert_frame_equal(
-        tabular.read(tmp_path / "records.jsonl"), frame
+        tabular.Loader().load(tmp_path / "records.jsonl"), frame
     )
 
 
@@ -45,19 +45,19 @@ def test_compressed_text_and_json_lines_roundtrip(tmp_path, frame):
     jsonl_path = tmp_path / "records.jsonl.gz"
     frame.to_csv(csv_path, index=False, compression="gzip")
     frame.to_json(jsonl_path, orient="records", lines=True, compression="gzip")
-    pandas.testing.assert_frame_equal(tabular.read(csv_path), frame)
-    pandas.testing.assert_frame_equal(tabular.read(jsonl_path), frame)
+    pandas.testing.assert_frame_equal(tabular.Loader().load(csv_path), frame)
+    pandas.testing.assert_frame_equal(tabular.Loader().load(jsonl_path), frame)
 
 
 def test_missing_file(tmp_path):
     with pytest.raises(errors.DataError, match="not found"):
-        tabular.read(tmp_path / "nope.csv")
+        tabular.Loader().load(tmp_path / "nope.csv")
 
 
 def test_unsupported_suffix(tmp_path):
     (tmp_path / "d.xml").write_text("x")
     with pytest.raises(errors.DataError, match="unsupported"):
-        tabular.read(tmp_path / "d.xml")
+        tabular.Loader().load(tmp_path / "d.xml")
 
 
 def test_excel_is_registered_as_an_optional_format():
@@ -73,13 +73,13 @@ def test_excel_roundtrip_when_optional_dependency_is_installed(tmp_path, frame):
         sheet.append(list(row))
     path = tmp_path / "records.xlsx"
     workbook.save(path)
-    pandas.testing.assert_frame_equal(tabular.read(path), frame)
+    pandas.testing.assert_frame_equal(tabular.Loader().load(path), frame)
 
 
 def test_empty_file(tmp_path):
     (tmp_path / "e.csv").write_text("a,b\n")
     with pytest.raises(errors.DataError, match="no rows"):
-        tabular.read(tmp_path / "e.csv")
+        tabular.Loader().load(tmp_path / "e.csv")
 
 
 def test_duplicate_columns(tmp_path):
@@ -110,12 +110,12 @@ def test_custom_reader_is_dispatched_by_suffix(tmp_path):
 
 def test_manifest_deterministic_and_input_immutable(frame):
     before = frame.copy()
-    first = tabular.manifested(frame, "y")
-    second = tabular.manifested(frame.copy(), "y")
+    first = tabular.Snapshot(frame=frame).manifest("y")
+    second = tabular.Snapshot(frame=frame.copy()).manifest("y")
     assert first == second
     pandas.testing.assert_frame_equal(frame, before)
     changed = frame.assign(a=[9, 2, 3])
-    changed_manifest = tabular.manifested(changed, "y")
+    changed_manifest = tabular.Snapshot(frame=changed).manifest("y")
     assert changed_manifest.digests["data"] != first.digests["data"]
     assert changed_manifest.digests["schema"] == first.digests["schema"]
 
@@ -123,8 +123,8 @@ def test_manifest_deterministic_and_input_immutable(frame):
 def test_manifest_populates_deterministic_snapshot_and_lineage(frame, tmp_path):
     path = tmp_path / "records.csv"
     frame.to_csv(path, index=False)
-    first = tabular.manifested(frame, "y", path)
-    second = tabular.manifested(frame.copy(), "y", path)
+    first = tabular.Snapshot(frame=frame, uri=path).manifest("y")
+    second = tabular.Snapshot(frame=frame.copy(), uri=path).manifest("y")
 
     assert first.snapshot == second.snapshot
     assert first.snapshot.startswith("snap_")
@@ -135,17 +135,17 @@ def test_manifest_populates_deterministic_snapshot_and_lineage(frame, tmp_path):
     assert first.lineage.snapshot == first.snapshot
     assert first.lineage.digests["tabular-frame"] == first.digests["data"]
     assert first.lineage.digests["raw-source"] == (
-        tabular.raw_source_hash(path)
+        tabular.Location.parse(path).digest()
     )
 
 
 def test_raw_source_hash_changes_snapshot_when_bytes_change(frame, tmp_path):
     path = tmp_path / "records.csv"
     frame.to_csv(path, index=False)
-    first = tabular.manifested(frame, "y", path)
+    first = tabular.Snapshot(frame=frame, uri=path).manifest("y")
 
     path.write_bytes(path.read_bytes() + b"\n")
-    second = tabular.manifested(frame, "y", path)
+    second = tabular.Snapshot(frame=frame, uri=path).manifest("y")
 
     assert first.digests["data"] == second.digests["data"]
     assert (
@@ -156,14 +156,18 @@ def test_raw_source_hash_changes_snapshot_when_bytes_change(frame, tmp_path):
 
 
 def test_snapshot_identity_changes_for_content_schema_and_uri(frame):
-    baseline = tabular.manifested(frame, "y", "s3://bucket/records")
-    changed_content = tabular.manifested(
-        frame.assign(a=[9, 2, 3]), "y", "s3://bucket/records"
-    )
-    changed_schema = tabular.manifested(
-        frame.astype({"a": "float64"}), "y", "s3://bucket/records"
-    )
-    changed_uri = tabular.manifested(frame, "y", "s3://bucket/other-records")
+    baseline = tabular.Snapshot(
+        frame=frame, uri="s3://bucket/records"
+    ).manifest("y")
+    changed_content = tabular.Snapshot(
+        frame=frame.assign(a=[9, 2, 3]), uri="s3://bucket/records"
+    ).manifest("y")
+    changed_schema = tabular.Snapshot(
+        frame=frame.astype({"a": "float64"}), uri="s3://bucket/records"
+    ).manifest("y")
+    changed_uri = tabular.Snapshot(
+        frame=frame, uri="s3://bucket/other-records"
+    ).manifest("y")
 
     assert changed_content.snapshot != baseline.snapshot
     assert changed_schema.snapshot != baseline.snapshot
@@ -171,18 +175,20 @@ def test_snapshot_identity_changes_for_content_schema_and_uri(frame):
 
 
 def test_uri_semantics_are_explicit_without_ownership_or_license_claims(frame):
-    manifest = tabular.manifested(frame, "y", "s3://bucket/records")
+    manifest = tabular.Snapshot(
+        frame=frame, uri="s3://bucket/records"
+    ).manifest("y")
 
     assert manifest.source.acquisition == "s3-uri"
     assert manifest.source.owner == ""
     assert manifest.source.license == ""
-    assert tabular.semantic("<in-memory>") == "memory"
-    assert tabular.canonicalize("<memory>") == "memory://"
+    assert tabular.Location.parse("<in-memory>").semantic() == "memory"
+    assert tabular.Location.parse("<memory>").uri == "memory://"
 
 
 def test_manifest_requires_target(frame):
     with pytest.raises(errors.DataError, match="target"):
-        tabular.manifested(frame, "nope")
+        tabular.Snapshot(frame=frame).manifest("nope")
 
 
 def test_replace_infinities_reports_counts_and_leaves_input_untouched():
@@ -194,7 +200,7 @@ def test_replace_infinities_reports_counts_and_leaves_input_untouched():
         }
     )
     before = frame.copy()
-    cleaned, counts = tabular.sanitize(frame)
+    cleaned, counts = tabular.Snapshot(frame=frame).sanitize()
     assert counts == {"a": 1, "b": 2}
     assert cleaned["a"].isna().sum() == 1 and cleaned["b"].isna().sum() == 2
     pandas.testing.assert_frame_equal(frame, before)
@@ -202,5 +208,5 @@ def test_replace_infinities_reports_counts_and_leaves_input_untouched():
 
 def test_replace_infinities_returns_same_frame_when_clean():
     frame = pandas.DataFrame({"a": [1.0, 2.0], "s": ["x", "y"]})
-    cleaned, counts = tabular.sanitize(frame)
+    cleaned, counts = tabular.Snapshot(frame=frame).sanitize()
     assert counts == {} and cleaned is frame

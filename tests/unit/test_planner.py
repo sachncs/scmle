@@ -32,7 +32,7 @@ def make_plan(
         resources=resources,
         **extra,
     )
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     profile = profiler.Profiler(spec).profile(frame, manifest, task)
     return planner.plan(
         scmle.pipeline.planner.Situation(spec, profile, task, approved)
@@ -104,7 +104,7 @@ def test_strategy_search_can_be_disabled_in_the_plan(planner, frame):
         data=tasks.Dataset(uri="m", target="y"),
         strategies=tasks.Strategies(leaders=0),
     )
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     profile = profiler.Profiler(spec).profile(
         frame, manifest, tasks.Task.BINARY
     )
@@ -123,7 +123,7 @@ def test_unknown_strategy_name_is_a_config_error(planner, frame):
         data=tasks.Dataset(uri="m", target="y"),
         strategies=tasks.Strategies(names=["bogus"]),
     )
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     profile = profiler.Profiler(spec).profile(
         frame, manifest, tasks.Task.BINARY
     )
@@ -175,7 +175,7 @@ def test_memory_characteristics_drive_rejection_under_a_tight_limit(planner):
         data=tasks.Dataset(uri="m", target="y"),
         resources=tasks.Resources(memory=limit),
     )
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     profile = profiler.Profiler(spec).profile(
         frame, manifest, tasks.Task.BINARY
     )

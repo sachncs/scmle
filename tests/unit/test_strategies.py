@@ -19,7 +19,7 @@ REGISTRY = registry.Catalog.stock()
 
 def profile_of(frame, task=tasks.Task.BINARY):
     spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     return profiler.Profiler(spec).profile(frame, manifest, task)
 
 
@@ -318,7 +318,7 @@ def test_constructed_ratios_let_a_linear_model_learn_a_ratio_target():
     spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
     profile = profiler.Profiler(spec).profile(
         frame,
-        tabular.manifested(frame, "y"),
+        tabular.Snapshot(frame=frame).manifest("y"),
         tasks.Task.REGRESSION,
     )
 
@@ -483,7 +483,7 @@ def test_target_transform_helps_a_linear_model_on_a_long_tailed_target():
     spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
     profile = profiler.Profiler(spec).profile(
         frame,
-        tabular.manifested(frame, "y"),
+        tabular.Snapshot(frame=frame).manifest("y"),
         tasks.Task.REGRESSION,
     )
 

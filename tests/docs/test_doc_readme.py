@@ -72,7 +72,7 @@ def test_the_plan_gives_a_reason_for_every_technique():
         resources=tasks.Resources(budget=60),
     )
     profile = profiler.Profiler(spec).profile(
-        frame, tabular.manifested(frame, "y"), tasks.Task.BINARY
+        frame, tabular.Snapshot(frame=frame).manifest("y"), tasks.Task.BINARY
     )
     plan = scmle.pipeline.planner.Planner(registry.Catalog.stock()).plan(
         scmle.pipeline.planner.Situation(spec, profile, tasks.Task.BINARY)

@@ -11,7 +11,9 @@ BATCH = "batch_1"
 
 
 def checkpoint(source: str = SOURCE, offset: int = 1) -> progress.Checkpoint:
-    return progress.Checkpoint(source, {"snapshot": "a" * 64}, offset)
+    return progress.Checkpoint(
+        source=source, digests={"snapshot": "a" * 64}, offset=offset
+    )
 
 
 def voucher(**changes) -> transaction.Voucher:
@@ -37,7 +39,12 @@ def acknowledgement(**changes) -> transaction.Acknowledgement:
 
 
 def commitment() -> transaction.Commitment:
-    return transaction.Commitment(SOURCE, BATCH, voucher(), acknowledgement())
+    return transaction.Commitment(
+        source=SOURCE,
+        batch=BATCH,
+        receipt=voucher(),
+        acknowledgement=acknowledgement(),
+    )
 
 
 def receipt(**changes) -> transaction.Receipt:
@@ -68,27 +75,29 @@ def test_a_blank_voucher_receipt_is_refused() -> None:
 
 
 def test_a_newer_commitment_names_its_record_kind() -> None:
-    record = commitment().to_dict()
+    record = commitment().encode()
     record["schema_version"] = 99
     with pytest.raises(
         errors.InputError, match=r"^Commitment record has schema version 99"
     ):
-        transaction.Commitment.from_dict(record)
+        transaction.Commitment.decode(record)
 
 
 def test_a_newer_settlement_names_its_record_kind() -> None:
-    record = transaction.Settlement(checkpoint()).to_dict()
+    record = transaction.Settlement(checkpoint=checkpoint()).encode()
     record["schema_version"] = 99
     with pytest.raises(
         errors.InputError, match=r"^Settlement record has schema version 99"
     ):
-        transaction.Settlement.from_dict(record)
+        transaction.Settlement.decode(record)
 
 
 def test_a_settlement_without_commitments_loads_with_none() -> None:
-    record = transaction.Settlement(checkpoint(), (BATCH,)).to_dict()
+    record = transaction.Settlement(
+        checkpoint=checkpoint(), committed=(BATCH,)
+    ).encode()
     del record["commitments"]
-    loaded = transaction.Settlement.from_dict(record)
+    loaded = transaction.Settlement.decode(record)
     assert loaded.committed == (BATCH,)
     assert loaded.commitments == ()
 

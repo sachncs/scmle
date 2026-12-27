@@ -581,7 +581,9 @@ def streaming_case(root: pathlib.Path) -> Row:
     from scmle.data.readers import streaming
 
     frame = pandas.read_parquet(path)
-    side = streaming.allot(numpy.arange(len(frame)), 0.2, 42)
+    side = streaming.Sampler(fraction=0.2, seed=42).allot(
+        numpy.arange(len(frame))
+    )
     features = frame.drop(columns=["Cover_Type"])
     model = ensemble.HistGradientBoostingClassifier(random_state=0).fit(
         features[side == 0], frame["Cover_Type"][side == 0]

@@ -1,8 +1,8 @@
 """Tables read batch by batch, one reader per file format."""
 
 import abc
-from collections.abc import Iterable
 from collections.abc import Iterator
+import logging
 import pathlib
 from typing import ClassVar
 
@@ -14,122 +14,66 @@ from scmle.data.readers import connectors
 from scmle.data.readers.streaming import failure
 from scmle.data.readers.streaming import progress
 
+logger = logging.getLogger(__name__)
+
 BATCH_ROWS = 50_000
 CSV_EXPANSION = 4
 BYTES_PER_CELL = 8
 
 
-def align(
-    checkpoint: progress.Checkpoint | None,
-    current: progress.Checkpoint,
-    watermark_column: str | None,
-    identity: str,
-) -> str | None:
-    """Chooses the watermark column a read tracks.
-
-    Args:
-        checkpoint: The checkpoint the caller passed, or None.
-        current: That checkpoint bound to the source, or a new one.
-        watermark_column: The column the caller asked to track.
-        identity: Identity of the source, used in error evidence.
-
-    Returns:
-        The checkpoint's own column when resuming past row zero, otherwise
-        `watermark_column`.
-
-    Raises:
-        StreamingError: If a resumed read asks for a different column than
-            the checkpoint's.
-    """
-    if (
-        checkpoint is not None
-        and current.offset > 0
-        and current.column != watermark_column
-    ):
-        raise failure.StreamingError(
-            "watermark_mismatch",
-            "watermark column does not match the checkpoint",
-            identity,
-            {
-                "checkpoint_watermark_column": current.column,
-                "requested_watermark_column": watermark_column,
-            },
-        )
-    return (
-        current.column
-        if checkpoint is not None and current.offset > 0
-        else watermark_column
-    )
-
-
-def pick(
-    frames: Iterable[pandas.DataFrame],
-    position: int,
-    rows: int,
-    identity: str,
-) -> tuple[pandas.DataFrame, bool]:
-    """Takes the rows after a position from consecutive frames.
-
-    Args:
-        frames: The table's frames in file order.
-        position: Number of rows already consumed.
-        rows: Maximum number of rows to take; positive.
-        identity: Identity of the source, used in error evidence.
-
-    Returns:
-        At most `rows` rows starting at `position`, taken from as many
-        consecutive frames as needed, and whether rows remain after them.
-
-    Raises:
-        StreamingError: If a frame is not a DataFrame, or no rows remain
-            after `position`.
-    """
-    parts: list[pandas.DataFrame] = []
-    taken = 0
-    offset = 0
-    has_more = False
-    for batch in frames:
-        if not isinstance(batch, pandas.DataFrame):
-            raise failure.StreamingError(
-                "invalid_batch",
-                "chunk source yielded a non-DataFrame batch",
-                identity,
-                {"type": type(batch).__name__},
-            )
-        batch_start = offset
-        offset += len(batch)
-        if offset <= position or batch.empty:
-            continue
-        if taken == rows:
-            has_more = True
-            break
-        candidate = batch.iloc[max(0, position - batch_start) :]
-        take = min(rows - taken, len(candidate))
-        parts.append(candidate.iloc[:take])
-        taken += take
-        if len(candidate) > take:
-            has_more = True
-            break
-    selected = pandas.concat(parts).copy() if parts else None
-    if selected is None or selected.empty:
-        raise failure.StreamingError(
-            "end_of_source",
-            "streaming source has no rows after the checkpoint",
-            identity,
-            {"offset": position},
-        )
-    return selected, has_more
-
-
 class Feed(abc.ABC):
     """A table that can be read batch by batch.
 
+    A subclass that declares its own `suffixes` registers itself in
+    `kinds`, in definition order, so `locate` finds it.
+
     Attributes:
         suffixes: File suffixes the source handles.
+        kinds: The registered readers, consulted in order by `locate`.
         path: The file.
     """
 
     suffixes: ClassVar[tuple[str, ...]]
+    kinds: ClassVar[list[type["Feed"]]] = []
+
+    def __init_subclass__(cls, **keywords: object) -> None:
+        """Registers a reader that declares its own suffixes.
+
+        Args:
+            **keywords: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**keywords)
+        if "suffixes" in cls.__dict__:
+            Feed.kinds.append(cls)
+
+    @classmethod
+    def locate(cls, uri: str | pathlib.Path) -> "Feed":
+        """Returns the chunked reader for a file.
+
+        Args:
+            uri: Path of the file to stream.
+
+        Returns:
+            A reader of the kind whose suffixes match the end of the file
+            name (case-insensitive), bound to the file.
+
+        Raises:
+            DataError: For a missing file or a format that cannot be
+                streamed.
+        """
+        path = pathlib.Path(uri)
+        if not path.exists():
+            logger.debug("refused a missing stream source")
+            raise errors.DataError(f"dataset not found: {path}")
+        name = path.name.lower()
+        for kind in cls.kinds:
+            if any(name.endswith(suffix) for suffix in kind.suffixes):
+                logger.debug("streaming %s with %s", path.name, kind.__name__)
+                return kind(path)
+        logger.debug("refused a stream source of an unsupported format")
+        raise errors.DataError(
+            f"cannot stream '{path.suffix}' files; use Parquet, CSV or JSONL"
+        )
 
     def __init__(self, path: pathlib.Path) -> None:
         """Binds the source to a file.
@@ -180,7 +124,7 @@ class Feed(abc.ABC):
             The string "src_" followed by the SHA-256 hex digest of the
             canonical URI of the file.
         """
-        return connectors.identify(self.path)
+        return connectors.Locator.canonicalize(self.path).identify()
 
     def digest(self) -> str:
         """Returns the digest of the raw source snapshot.
@@ -198,8 +142,9 @@ class Feed(abc.ABC):
                 read.
         """
         try:
-            return connectors.checksum(self.path)
+            return connectors.Filesystem(self.path).digest()
         except OSError as error:
+            logger.debug("cannot fingerprint the stream source", exc_info=True)
             raise failure.StreamingError(
                 "source_unreadable",
                 f"cannot fingerprint streaming source: {self.path}",
@@ -211,7 +156,7 @@ class Feed(abc.ABC):
         self,
         checkpoint: progress.Checkpoint | None = None,
         rows: int = BATCH_ROWS,
-        watermark_column: str | None = None,
+        column: str | None = None,
     ) -> progress.Batch:
         """Reads one bounded batch bound to an immutable source snapshot.
 
@@ -223,10 +168,10 @@ class Feed(abc.ABC):
         Args:
             checkpoint: Position to resume from. None starts at row zero.
             rows: Maximum number of rows in the batch; must be positive.
-            watermark_column: Column whose greatest timestamp is tracked as
-                the watermark. When resuming from a checkpoint that is past
-                row zero it must equal the checkpoint's own watermark column;
-                a differing value is rejected.
+            column: Column whose greatest timestamp is tracked as the
+                watermark. When resuming from a checkpoint that is past row
+                zero it must equal the checkpoint's own watermark column; a
+                differing value is rejected.
 
         Returns:
             The next batch of at most `rows` rows after the checkpoint's
@@ -234,7 +179,7 @@ class Feed(abc.ABC):
             remain.
 
         Raises:
-            ValueError: If `rows` is not positive.
+            InputError: If `rows` is not positive.
             StreamingError: If the checkpoint belongs to another source or
                 snapshot, the watermark column differs from the checkpoint's,
                 the source yields something other than a DataFrame, no rows
@@ -243,48 +188,100 @@ class Feed(abc.ABC):
                 timestamps.
         """
         if rows <= 0:
+            logger.debug("refused a read of %d rows", rows)
             raise errors.InputError("rows must be positive")
-        identity = self.identify()
-        observed_snapshot = self.digest()
-        current = self.rebind(checkpoint, observed_snapshot)
-        effective_watermark_column = align(
-            checkpoint, current, watermark_column, identity
-        )
-        selected, has_more = pick(
-            self.batches(rows), current.offset, rows, identity
-        )
-        final_snapshot = self.digest()
-        if final_snapshot != observed_snapshot:
+        snapshot = self.digest()
+        current = self.rebind(checkpoint, snapshot)
+        tracked = current.align(column)
+        selected, more = self.pick(current, rows)
+        final = self.digest()
+        if final != snapshot:
+            logger.debug("the stream source changed while it was read")
             raise failure.StreamingError(
                 "source_snapshot_changed",
                 "streaming source changed while it was being read",
-                identity,
+                current.source,
                 {
-                    "initial_snapshot_sha256": observed_snapshot,
-                    "final_snapshot_sha256": final_snapshot,
+                    "initial_snapshot_sha256": snapshot,
+                    "final_snapshot_sha256": final,
                 },
             )
-        next_watermark = progress.advance(
-            selected,
-            effective_watermark_column,
-            current.watermark,
-            identity,
+        following = progress.Checkpoint(
+            source=current.source,
+            digests={"snapshot": snapshot},
+            offset=current.offset + len(selected),
+            watermark=current.advance(selected, tracked),
+            column=tracked,
         )
-        next_checkpoint = progress.Checkpoint(
-            identity,
-            {"snapshot": observed_snapshot},
-            current.offset + len(selected),
-            next_watermark,
-            effective_watermark_column,
+        logger.debug(
+            "read %d rows from offset %d", len(selected), current.offset
         )
         return progress.Batch(
-            identity,
-            observed_snapshot,
-            current.offset,
-            selected,
-            next_checkpoint,
-            has_more,
+            identity=current.source,
+            snapshot=snapshot,
+            offset=current.offset,
+            frame=selected,
+            checkpoint=following,
+            more=more,
         )
+
+    def pick(
+        self, checkpoint: progress.Checkpoint, rows: int
+    ) -> tuple[pandas.DataFrame, bool]:
+        """Takes the rows after a checkpoint from consecutive frames.
+
+        Args:
+            checkpoint: The position to read from; its source names the
+                failure.
+            rows: Maximum number of rows to take; positive.
+
+        Returns:
+            At most `rows` rows starting at the checkpoint's offset, taken
+            from as many consecutive frames as needed, and whether rows
+            remain after them.
+
+        Raises:
+            StreamingError: If a frame is not a DataFrame, or no rows remain
+                after the checkpoint.
+        """
+        position = checkpoint.offset
+        parts: list[pandas.DataFrame] = []
+        taken = 0
+        offset = 0
+        more = False
+        for batch in self.batches(rows):
+            if not isinstance(batch, pandas.DataFrame):
+                logger.debug("the stream source yielded a non-frame batch")
+                raise failure.StreamingError(
+                    "invalid_batch",
+                    "chunk source yielded a non-DataFrame batch",
+                    checkpoint.source,
+                    {"type": type(batch).__name__},
+                )
+            start = offset
+            offset += len(batch)
+            if offset <= position or batch.empty:
+                continue
+            if taken == rows:
+                more = True
+                break
+            candidate = batch.iloc[max(0, position - start) :]
+            take = min(rows - taken, len(candidate))
+            parts.append(candidate.iloc[:take])
+            taken += take
+            if len(candidate) > take:
+                more = True
+                break
+        selected = pandas.concat(parts).copy() if parts else None
+        if selected is None or selected.empty:
+            logger.debug("no rows remain after offset %d", position)
+            raise failure.StreamingError(
+                "end_of_source",
+                "streaming source has no rows after the checkpoint",
+                checkpoint.source,
+                {"offset": position},
+            )
+        return selected, more
 
     def rebind(
         self, checkpoint: progress.Checkpoint | None, snapshot: str
@@ -305,8 +302,11 @@ class Feed(abc.ABC):
         """
         identity = self.identify()
         if checkpoint is None:
-            return progress.Checkpoint(identity, {"snapshot": snapshot})
+            return progress.Checkpoint(
+                source=identity, digests={"snapshot": snapshot}
+            )
         if checkpoint.source != identity:
+            logger.debug("refused a checkpoint of another source")
             raise failure.StreamingError(
                 "checkpoint_source_mismatch",
                 "checkpoint belongs to another streaming source",
@@ -314,6 +314,7 @@ class Feed(abc.ABC):
                 {"checkpoint_source_identity": checkpoint.source},
             )
         if checkpoint.digests["snapshot"] != snapshot:
+            logger.debug("refused a checkpoint of another snapshot")
             raise failure.StreamingError(
                 "source_snapshot_changed",
                 "source snapshot does not match the checkpoint",
@@ -411,35 +412,3 @@ class Ndjson(Feed):
         """
         first = next(iter(self.batches(rows=1)), None)
         return None, 0 if first is None else len(first.columns)
-
-
-SOURCES: tuple[type[Feed], ...] = (
-    Chunked,
-    Csv,
-    Ndjson,
-)
-
-
-def locate(uri: str | pathlib.Path) -> Feed:
-    """Returns the chunked reader for a file.
-
-    Args:
-        uri: Path of the file to stream.
-
-    Returns:
-        A reader of the kind whose suffixes match the end of the file
-        name (case-insensitive), bound to the file.
-
-    Raises:
-        DataError: For a missing file or a format that cannot be streamed.
-    """
-    path = pathlib.Path(uri)
-    if not path.exists():
-        raise errors.DataError(f"dataset not found: {path}")
-    name = path.name.lower()
-    for kind in SOURCES:
-        if any(name.endswith(suffix) for suffix in kind.suffixes):
-            return kind(path)
-    raise errors.DataError(
-        f"cannot stream '{path.suffix}' files; use Parquet, CSV or JSONL"
-    )

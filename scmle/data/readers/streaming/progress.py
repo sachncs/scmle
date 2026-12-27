@@ -1,10 +1,10 @@
 """Durable row positions, watermarks and the batches that advance them."""
 
-from collections.abc import Callable
 from collections.abc import Mapping
 import dataclasses
 import datetime
 import hashlib
+import logging
 from typing import Any
 from typing import ClassVar
 from typing import Self
@@ -15,100 +15,12 @@ from scmle.contracts import errors
 from scmle.contracts import records
 from scmle.data.readers.streaming import failure
 
+logger = logging.getLogger(__name__)
+
 SHA256_HEX_LENGTH = 64
 
 
-def assay(value: str, field_name: str) -> None:
-    """Validates a SHA-256 digest used as durable source evidence.
-
-    Args:
-        value: The candidate digest.
-        field_name: Name used in the error message.
-
-    Raises:
-        ValueError: If `value` is not 64 lower-case hexadecimal characters.
-    """
-    if len(value) != SHA256_HEX_LENGTH or any(
-        character not in "0123456789abcdef" for character in value
-    ):
-        raise errors.InputError(f"{field_name} must be a SHA-256 hex digest")
-
-
-def validate(value: str, field_name: str) -> datetime.datetime:
-    """Parses a timezone-aware watermark timestamp.
-
-    Args:
-        value: ISO-8601 timestamp; a trailing "Z" means UTC.
-        field_name: Name used in the error message.
-
-    Returns:
-        The timestamp converted to UTC.
-
-    Raises:
-        ValueError: If `value` is not ISO-8601 or carries no timezone.
-    """
-    try:
-        parsed = datetime.datetime.fromisoformat(value)
-    except ValueError as error:
-        raise errors.InputError(f"{field_name} must be ISO-8601") from error
-    if parsed.tzinfo is None:
-        raise errors.InputError(f"{field_name} must include a timezone")
-    return parsed.astimezone(datetime.UTC)
-
-
-def nest(layout: records.Layout) -> records.Layout:
-    """Moves a renamed version-1 checkpoint's snapshot digest under digests.
-
-    Args:
-        layout: The checkpoint after its other keys were renamed.
-
-    Returns:
-        The checkpoint with ``snapshot_sha256`` as ``digests.snapshot``.
-    """
-    if "snapshot_sha256" not in layout:
-        return layout
-    rest = {k: v for k, v in layout.items() if k != "snapshot_sha256"}
-    return {**rest, "digests": {"snapshot": layout["snapshot_sha256"]}}
-
-
-def flatten(layout: records.Layout) -> records.Layout:
-    """Undoes `nest`.
-
-    Args:
-        layout: A version-2 checkpoint.
-
-    Returns:
-        The checkpoint with its snapshot digest as ``snapshot_sha256``.
-    """
-    if "digests" not in layout:
-        return layout
-    rest = {k: v for k, v in layout.items() if k != "digests"}
-    return {**rest, "snapshot_sha256": layout["digests"]["snapshot"]}
-
-
-def shift(
-    layout: records.Layout,
-    key: str,
-    step: Callable[[records.Layout], records.Layout],
-) -> records.Layout:
-    """Applies a step to one nested part of a stored record.
-
-    Args:
-        layout: The stored record.
-        key: The key of the nested part.
-        step: Moves the stored part.
-
-    Returns:
-        The record with the part moved, or unchanged when the part is not a
-        mapping (loading then rejects it).
-    """
-    part = layout.get(key)
-    if not isinstance(part, Mapping):
-        return layout
-    return {**layout, key: step(dict(part))}
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Checkpoint:
     """A durable row position bound to a source and exact raw snapshot.
 
@@ -128,10 +40,9 @@ class Checkpoint:
     """
 
     migrations: ClassVar[tuple[records.Migration, ...]] = (
-        records.Migration(
+        records.Nested(
             renames={"source_identity": "source", "watermark_column": "column"},
-            change=nest,
-            revert=flatten,
+            groups={"digests": {"snapshot_sha256": "snapshot"}},
         ),
     )
 
@@ -145,28 +56,154 @@ class Checkpoint:
         """Validates source, snapshot, offset, and optional watermark.
 
         Raises:
-            ValueError: If the source identity is blank, the digests are not
+            InputError: If the source identity is blank, the digests are not
                 exactly a SHA-256 hex ``snapshot`` digest, the offset is
                 negative, the watermark column is an empty string, or the
                 watermark is not a timezone-aware ISO-8601 timestamp.
-            TypeError: If the offset is not an integer.
+            KindError: If the offset is not an integer.
         """
         if not self.source.strip():
+            logger.debug("source must not be empty")
             raise errors.InputError("source must not be empty")
         if set(self.digests) != {"snapshot"}:
+            logger.debug("digests must hold the snapshot digest")
             raise errors.InputError("digests must hold the snapshot digest")
-        assay(self.digests["snapshot"], "snapshot digest")
+        self.assay(self.digests["snapshot"], "snapshot digest")
         object.__setattr__(self, "digests", dict(self.digests))
         if isinstance(self.offset, bool) or not isinstance(self.offset, int):
+            logger.debug("offset must be an integer")
             raise errors.KindError("offset must be an integer")
         if self.offset < 0:
+            logger.debug("offset must be non-negative")
             raise errors.InputError("offset must be non-negative")
         if self.column is not None and not self.column:
+            logger.debug("column must not be empty")
             raise errors.InputError("column must not be empty")
         if self.watermark:
-            validate(self.watermark, "watermark")
+            self.parse(self.watermark, "watermark")
 
-    def to_dict(self) -> dict[str, Any]:
+    @staticmethod
+    def assay(value: str, name: str) -> None:
+        """Validates a SHA-256 digest used as durable source evidence.
+
+        Args:
+            value: The candidate digest.
+            name: Name used in the error message.
+
+        Raises:
+            InputError: If `value` is not 64 lower-case hexadecimal
+                characters.
+        """
+        if len(value) != SHA256_HEX_LENGTH or any(
+            character not in "0123456789abcdef" for character in value
+        ):
+            logger.debug("refused a malformed %s", name)
+            raise errors.InputError(f"{name} must be a SHA-256 hex digest")
+
+    @staticmethod
+    def parse(value: str, name: str) -> datetime.datetime:
+        """Parses a timezone-aware watermark timestamp.
+
+        Args:
+            value: ISO-8601 timestamp; a trailing "Z" means UTC.
+            name: Name used in the error message.
+
+        Returns:
+            The timestamp converted to UTC.
+
+        Raises:
+            InputError: If `value` is not ISO-8601 or carries no timezone.
+        """
+        try:
+            parsed = datetime.datetime.fromisoformat(value)
+        except ValueError as error:
+            logger.debug(
+                "refused a %s that is not ISO-8601", name, exc_info=True
+            )
+            raise errors.InputError(f"{name} must be ISO-8601") from error
+        if parsed.tzinfo is None:
+            logger.debug("refused a %s without a timezone", name)
+            raise errors.InputError(f"{name} must include a timezone")
+        return parsed.astimezone(datetime.UTC)
+
+    def align(self, column: str | None) -> str | None:
+        """Chooses the watermark column a read from this checkpoint tracks.
+
+        Args:
+            column: The column the caller asked to track.
+
+        Returns:
+            The checkpoint's own column when it is past row zero, otherwise
+            `column`.
+
+        Raises:
+            StreamingError: If a resumed read asks for a different column
+                than the checkpoint's.
+        """
+        if self.offset == 0:
+            return column
+        if self.column != column:
+            logger.debug("refused a resumed read on another watermark column")
+            raise failure.StreamingError(
+                "watermark_mismatch",
+                "watermark column does not match the checkpoint",
+                self.source,
+                {
+                    "checkpoint_watermark_column": self.column,
+                    "requested_watermark_column": column,
+                },
+            )
+        return self.column
+
+    def advance(self, frame: pandas.DataFrame, column: str | None) -> str:
+        """Returns the greatest timezone-aware timestamp seen after a batch.
+
+        Args:
+            frame: The batch of rows.
+            column: Column holding timestamps, or None to disable tracking.
+
+        Returns:
+            The later of the checkpoint's watermark and the greatest
+            timestamp in `column`, as an ISO-8601 UTC string. The watermark
+            is returned unchanged when `column` is None or every value in
+            the column is null.
+
+        Raises:
+            StreamingError: If `column` is not in the frame or its values
+                cannot be parsed as timestamps.
+        """
+        if column is None:
+            return self.watermark
+        if column not in frame.columns:
+            logger.debug("the watermark column is missing from the batch")
+            raise failure.StreamingError(
+                "watermark_column_missing",
+                f"watermark column '{column}' is not present in the batch",
+                self.source,
+                {"column": column},
+            )
+        try:
+            values = pandas.to_datetime(frame[column], utc=True, errors="raise")
+        except (TypeError, ValueError) as error:
+            logger.debug(
+                "the watermark column holds invalid timestamps", exc_info=True
+            )
+            raise failure.StreamingError(
+                "invalid_watermark",
+                f"watermark column '{column}' contains invalid timestamps",
+                self.source,
+                {"column": column},
+            ) from error
+        observed = values.dropna()
+        if observed.empty:
+            return self.watermark
+        candidate = observed.max().to_pydatetime().astimezone(datetime.UTC)
+        if not self.watermark:
+            return candidate.isoformat()
+        latest = self.parse(self.watermark, "watermark")
+        return max(latest, candidate).isoformat()
+
+    def encode(self) -> dict[str, Any]:
         """Returns JSON-compatible checkpoint evidence.
 
         Returns:
@@ -181,11 +218,11 @@ class Checkpoint:
         }
 
     @classmethod
-    def from_dict(cls, record: Mapping[str, Any]) -> Self:
+    def decode(cls, record: Mapping[str, Any]) -> Self:
         """Rebuilds a checkpoint from durable JSON.
 
         Args:
-            record: Mapping in the form produced by `to_dict`.
+            record: Mapping in the form produced by `encode`.
 
         Returns:
             The checkpoint described by `record`.
@@ -203,60 +240,7 @@ class Checkpoint:
         )
 
 
-def advance(
-    frame: pandas.DataFrame,
-    column: str | None,
-    current: str,
-    source_identity: str,
-) -> str:
-    """Returns the greatest timezone-aware timestamp in a batch.
-
-    A malformed `current` value is rejected with ValueError.
-
-    Args:
-        frame: The batch of rows.
-        column: Column holding timestamps, or None to disable tracking.
-        current: The watermark so far (ISO-8601 UTC string, possibly
-            empty).
-        source_identity: Identity of the source, used in error evidence.
-
-    Returns:
-        The later of `current` and the greatest timestamp in `column`, as
-        an ISO-8601 UTC string. `current` is returned unchanged when
-        `column` is None or every value in the column is null.
-
-    Raises:
-        StreamingError: If `column` is not in the frame or its values
-            cannot be parsed as timestamps.
-    """
-    if column is None:
-        return current
-    if column not in frame.columns:
-        raise failure.StreamingError(
-            "watermark_column_missing",
-            f"watermark column '{column}' is not present in the batch",
-            source_identity,
-            {"column": column},
-        )
-    try:
-        values = pandas.to_datetime(frame[column], utc=True, errors="raise")
-    except (TypeError, ValueError) as error:
-        raise failure.StreamingError(
-            "invalid_watermark",
-            f"watermark column '{column}' contains invalid timestamps",
-            source_identity,
-            {"column": column},
-        ) from error
-    observed = values.dropna()
-    if observed.empty:
-        return current
-    candidate = observed.max().to_pydatetime().astimezone(datetime.UTC)
-    if not current:
-        return candidate.isoformat()
-    return max(validate(current, "watermark"), candidate).isoformat()
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Batch:
     """A bounded frame plus the checkpoint it may advance.
 
@@ -285,21 +269,26 @@ class Batch:
         """Validates the batch and derives its deterministic idempotency key.
 
         Raises:
-            ValueError: If the checkpoint's source or snapshot differs from the
+            InputError: If the checkpoint's source or snapshot differs from the
                 batch's, the start offset is negative, the frame is empty or
                 not a DataFrame, or the checkpoint does not advance past the
                 start offset.
         """
         if self.checkpoint.source != self.identity:
+            logger.debug("batch and checkpoint sources differ")
             raise errors.InputError("batch and checkpoint sources differ")
         if self.checkpoint.digests["snapshot"] != self.snapshot:
+            logger.debug("batch and checkpoint snapshots differ")
             raise errors.InputError("batch and checkpoint snapshots differ")
         if self.offset < 0:
+            logger.debug("start_offset must be non-negative")
             raise errors.InputError("start_offset must be non-negative")
         frame: object = self.frame
         if not isinstance(frame, pandas.DataFrame) or frame.empty:
+            logger.debug("frame must contain at least one row")
             raise errors.InputError("frame must contain at least one row")
         if self.checkpoint.offset <= self.offset:
+            logger.debug("checkpoint must advance past the batch start")
             raise errors.InputError(
                 "checkpoint must advance past the batch start"
             )

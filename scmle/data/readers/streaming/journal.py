@@ -2,124 +2,17 @@
 
 from collections.abc import Callable
 import dataclasses
+import logging
 
 import pandas
 
 from scmle.contracts import errors
 from scmle.data.readers.streaming import archive
 from scmle.data.readers.streaming import failure
-from scmle.data.readers.streaming import feed
 from scmle.data.readers.streaming import progress
 from scmle.data.readers.streaming import transaction
 
-
-def adjoin(
-    current: transaction.Settlement, batch: progress.Batch, source: feed.Feed
-) -> None:
-    """Rejects a new batch that does not start at the durable checkpoint.
-
-    Args:
-        current: The durable state.
-        batch: The batch about to be committed.
-        source: The source the ledger consumes, named in the failure.
-
-    Raises:
-        StreamingError: With code "checkpoint_mismatch" if the batch starts
-            elsewhere.
-    """
-    if batch.offset != current.checkpoint.offset:
-        raise failure.StreamingError(
-            "checkpoint_mismatch",
-            "batch does not start at the durable checkpoint",
-            source.identify(),
-            {
-                "batch_start_offset": batch.offset,
-                "checkpoint_offset": current.checkpoint.offset,
-            },
-        )
-
-
-def replay(
-    current: transaction.Settlement,
-    batch: progress.Batch,
-    acknowledgement: transaction.Acknowledgement,
-    source: feed.Feed,
-) -> transaction.Receipt | None:
-    """Answers a retried transactional commit from the stored evidence.
-
-    Args:
-        current: The durable state.
-        batch: The batch being committed.
-        acknowledgement: The acknowledgement the caller binds to it.
-        source: The source the ledger consumes, named in a failure.
-
-    Returns:
-        A receipt with `duplicate` set and the stored evidence when the batch
-        was committed with an equal acknowledgement, or None when the batch
-        has not been committed.
-
-    Raises:
-        StreamingError: If the batch is bound to another acknowledgement, or
-            it is recorded as committed without transaction evidence.
-    """
-    evidence = next(
-        (item for item in current.commitments if item.batch == batch.key),
-        None,
-    )
-    if evidence is not None:
-        if evidence.acknowledgement != acknowledgement:
-            raise failure.StreamingError(
-                "acknowledgement_mismatch",
-                "batch is already bound to another acknowledgement",
-                source.identify(),
-                {},
-            )
-        return transaction.Receipt(
-            batch.identity,
-            batch.key,
-            accepted=False,
-            duplicate=True,
-            checkpoint=evidence.acknowledgement.checkpoint,
-            receipt=evidence.receipt,
-            acknowledgement=evidence.acknowledgement,
-        )
-    if batch.key in current.committed:
-        raise failure.StreamingError(
-            "transaction_evidence_missing",
-            "batch was committed without transactional evidence",
-            source.identify(),
-            {},
-        )
-    return None
-
-
-def settle(
-    current: transaction.Settlement,
-    batch: progress.Batch,
-    evidence: transaction.Commitment | None = None,
-) -> transaction.Settlement:
-    """Returns the durable state once a batch is committed.
-
-    Args:
-        current: The durable state before the commit.
-        batch: The committed batch.
-        evidence: Transaction evidence for the batch, or None to keep the
-            current evidence unchanged.
-
-    Returns:
-        The state at the batch's next checkpoint with the batch identity
-        added, and the evidence added in batch identity order.
-    """
-    recorded = current.commitments
-    if evidence is not None:
-        recorded = tuple(
-            sorted((*recorded, evidence), key=lambda item: item.batch)
-        )
-    return transaction.Settlement(
-        batch.checkpoint,
-        tuple(sorted((*current.committed, batch.key))),
-        recorded,
-    )
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -166,7 +59,7 @@ class Journal(archive.Archive):
             committed with an equal acknowledgement.
 
         Raises:
-            TypeError: If `sink` is not a Sink or
+            KindError: If `sink` is not a Sink or
                 `acknowledgement` is not a Acknowledgement.
             StreamingError: If the batch, acknowledgement or sink receipt does
                 not match the source and snapshot, the batch is bound to a
@@ -176,17 +69,20 @@ class Journal(archive.Archive):
                 Voucher.
         """
         if not isinstance(sink, transaction.Sink):
+            logger.debug("refused a sink that does not implement Sink")
             raise errors.KindError("sink must implement Sink")
         if not isinstance(acknowledgement, transaction.Acknowledgement):
+            logger.debug("refused an acknowledgement of another kind")
             raise errors.KindError("acknowledgement must be Acknowledgement")
         self.validate(batch)
         self.vouch(batch, acknowledgement)
         with self.lock():
             current = self.load()
-            duplicate = replay(current, batch, acknowledgement, self.source)
+            identity = self.source.identify()
+            duplicate = current.replay(batch, acknowledgement, identity)
             if duplicate is not None:
                 return duplicate
-            adjoin(current, batch, self.source)
+            current.adjoin(batch, identity)
             return self.deliver(current, batch, sink, acknowledgement)
 
     def deliver(
@@ -216,29 +112,31 @@ class Journal(archive.Archive):
                 Voucher, or a receipt for another source, batch or
                 checkpoint.
         """
-        sink_receipt = sink.commit(batch)
-        if not isinstance(sink_receipt, transaction.Voucher):
+        voucher = sink.commit(batch)
+        if not isinstance(voucher, transaction.Voucher):
+            logger.debug("the sink returned an invalid receipt")
             raise failure.StreamingError(
                 "invalid_sink_receipt",
                 "transactional sink returned an invalid receipt",
                 self.source.identify(),
-                {"type": type(sink_receipt).__name__},
+                {"type": type(voucher).__name__},
             )
-        self.attest(batch, sink_receipt)
+        self.attest(batch, voucher)
         evidence = transaction.Commitment(
-            batch.identity,
-            batch.key,
-            sink_receipt,
-            acknowledgement,
+            source=batch.identity,
+            batch=batch.key,
+            receipt=voucher,
+            acknowledgement=acknowledgement,
         )
-        self.write(settle(current, batch, evidence))
+        self.write(current.settle(batch, evidence))
+        logger.info("committed batch at offset %d to the sink", batch.offset)
         return transaction.Receipt(
-            batch.identity,
-            batch.key,
+            identity=batch.identity,
+            batch=batch.key,
             accepted=True,
             duplicate=False,
             checkpoint=batch.checkpoint,
-            receipt=sink_receipt,
+            receipt=voucher,
             acknowledgement=acknowledgement,
         )
 
@@ -272,18 +170,20 @@ class Journal(archive.Archive):
             current checkpoint; the writer is not called again.
 
         Raises:
-            TypeError: If `writer` is not callable.
+            KindError: If `writer` is not callable.
             StreamingError: If the batch or acknowledgement does not match the
                 source, snapshot or batch, or a new batch does not start at
                 the durable checkpoint.
         """
         if not callable(writer):
+            logger.debug("refused a writer that is not callable")
             raise errors.KindError("writer must be callable")
         self.validate(batch)
         if acknowledgement is not None and (
             acknowledgement.source != batch.identity
             or acknowledgement.batch != batch.key
         ):
+            logger.debug("refused an acknowledgement of another batch")
             raise failure.StreamingError(
                 "acknowledgement_batch_mismatch",
                 "acknowledgement does not match the batch",
@@ -295,25 +195,29 @@ class Journal(archive.Archive):
             if batch.key in current.committed:
                 if acknowledgement is not None:
                     self.earmark(acknowledgement)
+                logger.info(
+                    "batch at offset %d is already committed", batch.offset
+                )
                 return transaction.Receipt(
-                    batch.identity,
-                    batch.key,
+                    identity=batch.identity,
+                    batch=batch.key,
                     accepted=False,
                     duplicate=True,
                     checkpoint=current.checkpoint,
                 )
-            adjoin(current, batch, self.source)
+            current.adjoin(batch, self.source.identify())
             writer(batch.frame, batch.key)
-            self.write(settle(current, batch))
+            self.write(current.settle(batch))
             if acknowledgement is not None:
                 self.earmark(
                     dataclasses.replace(
                         acknowledgement, checkpoint=batch.checkpoint
                     )
                 )
+            logger.info("committed batch at offset %d", batch.offset)
             return transaction.Receipt(
-                batch.identity,
-                batch.key,
+                identity=batch.identity,
+                batch=batch.key,
                 accepted=True,
                 duplicate=False,
                 checkpoint=batch.checkpoint,

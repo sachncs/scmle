@@ -263,7 +263,9 @@ class Data(Link):
             problems.append(f"{path} does not hash to the recorded raw source")
         if self.parsable(records, dataset):
             try:
-                parsed = tabular.data_hash(tabular.read(path))
+                parsed = tabular.Snapshot(
+                    frame=tabular.Loader().load(path)
+                ).content()
             except errors.DataError as error:
                 # handled: returned as a data-hash problem in the report
                 return [*problems, f"{path} cannot be read: {error}"]

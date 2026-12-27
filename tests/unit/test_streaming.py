@@ -38,9 +38,9 @@ def write_parquet(path, rows, columns=6, chunk=100_000, seed=0):
 def test_the_split_side_depends_only_on_the_position_and_the_seed():
     positions = numpy.arange(10_000)
 
-    first = streaming.allot(positions, 0.2, 3)
-    again = streaming.allot(positions, 0.2, 3)
-    other = streaming.allot(positions, 0.2, 4)
+    first = streaming.Sampler(fraction=0.2, seed=3).allot(positions)
+    again = streaming.Sampler(fraction=0.2, seed=3).allot(positions)
+    other = streaming.Sampler(fraction=0.2, seed=4).allot(positions)
 
     assert (first == again).all() and (first != other).any()
     assert first.mean() == pytest.approx(0.2, abs=0.02)
@@ -56,8 +56,11 @@ def test_the_sample_does_not_depend_on_the_batch_size(tmp_path):
         def batches(self, rows=streaming.BATCH_ROWS):
             return super().batches(self.rows_per_batch)
 
-    plain = streaming.sweep(streaming.Chunked(path), 3_000, 800, 0.2, 5)[0]
-    small = streaming.sweep(Sized(path), 3_000, 800, 0.2, 5)[0]
+    sampler = streaming.Sampler(
+        fraction=0.2, seed=5, development=3_000, locked=800
+    )
+    plain = sampler.sweep(streaming.Chunked(path))[0]
+    small = sampler.sweep(Sized(path))[0]
 
     pandas.testing.assert_frame_equal(
         plain.sort_values("x0").reset_index(drop=True),
@@ -69,7 +72,10 @@ def test_locked_rows_never_enter_the_development_sample(tmp_path):
     path = tmp_path / "t.parquet"
     write_parquet(path, 20_000)
 
-    kept, totals = streaming.sweep(streaming.Chunked(path), 2_000, 500, 0.2, 1)
+    sampler = streaming.Sampler(
+        fraction=0.2, seed=1, development=2_000, locked=500
+    )
+    kept, totals = sampler.sweep(streaming.Chunked(path))
 
     assert totals.rows == 20_000
     assert totals.locked == pytest.approx(4_000, rel=0.1)
@@ -99,7 +105,10 @@ def test_a_file_far_larger_than_the_budget_is_read_in_bounded_memory(tmp_path):
         for batch in source.batches(1000):
             break
         before = peak()
-        kept, totals = streaming.sweep(source, 20000, 5000, 0.2, 0)
+        sampler = streaming.Sampler(
+            fraction=0.2, seed=0, development=20000, locked=5000
+        )
+        kept, totals = sampler.sweep(source)
         print(json.dumps({{"before": before, "after": peak(),
                            "rows": totals.rows, "kept": len(kept)}}))
         """
@@ -123,16 +132,16 @@ def test_unsupported_formats_and_missing_files_are_refused(tmp_path):
     (tmp_path / "t.xlsx").write_text("x")
 
     with pytest.raises(errors.DataError, match="cannot stream"):
-        streaming.locate(tmp_path / "t.xlsx")
+        streaming.Feed.locate(tmp_path / "t.xlsx")
     with pytest.raises(errors.DataError, match="not found"):
-        streaming.locate(tmp_path / "missing.parquet")
+        streaming.Feed.locate(tmp_path / "missing.parquet")
 
 
 def test_json_lines_is_streamed_in_batches(tmp_path):
     frame = pandas.DataFrame({"a": range(12), "y": [0, 1] * 6})
     path = tmp_path / "data.jsonl"
     frame.to_json(path, orient="records", lines=True)
-    source = streaming.locate(path)
+    source = streaming.Feed.locate(path)
     batches = list(source.batches(rows=5))
     assert [len(batch) for batch in batches] == [5, 5, 2]
     pandas.testing.assert_frame_equal(
@@ -141,10 +150,10 @@ def test_json_lines_is_streamed_in_batches(tmp_path):
 
 
 def test_sample_sizes_follow_the_memory_budget():
-    small = streaming.budgets(10, 0.01, 0.2)
-    large = streaming.budgets(10, 1.0, 0.2)
+    small = streaming.Sampler.budget(10, 0.01, 0.2, 0).development
+    large = streaming.Sampler.budget(10, 1.0, 0.2, 0).development
 
-    assert large[0] > small[0] * 50 and small[0] >= streaming.MIN_SAMPLE_ROWS
+    assert large > small * 50 and small >= streaming.MIN_SAMPLE_ROWS
 
 
 def write_stream_csv(path):
@@ -187,10 +196,8 @@ def test_stream_checkpoint_binds_snapshot_offset_and_watermark(tmp_path):
     write_stream_csv(path)
     source = streaming.Csv(path)
 
-    first = source.read(rows=2, watermark_column="event_time")
-    second = source.read(
-        first.checkpoint, rows=2, watermark_column="event_time"
-    )
+    first = source.read(rows=2, column="event_time")
+    second = source.read(first.checkpoint, rows=2, column="event_time")
 
     assert first.offset == 0
     assert first.checkpoint.offset == 2
@@ -208,10 +215,10 @@ def test_stream_checkpoint_binds_snapshot_offset_and_watermark(tmp_path):
     with pytest.raises(
         streaming.StreamingError, match="does not match the checkpoint"
     ):
-        source.read(changed, rows=2, watermark_column="event_time")
+        source.read(changed, rows=2, column="event_time")
 
     with pytest.raises(streaming.StreamingError, match="watermark column"):
-        source.read(first.checkpoint, rows=2, watermark_column="value")
+        source.read(first.checkpoint, rows=2, column="value")
 
 
 def test_transactional_sink_binds_receipt_ack_and_checkpoint_durably(
@@ -222,18 +229,18 @@ def test_transactional_sink_binds_receipt_ack_and_checkpoint_durably(
     write_stream_csv(path)
     source = streaming.Csv(path)
     ledger = streaming.Journal(tmp_path / "state.json", source)
-    batch = ledger.read(rows=2, watermark_column="event_time")
+    batch = ledger.read(rows=2, column="event_time")
     acknowledgement = streaming.Acknowledgement(
-        batch.identity,
-        "events-consumer",
-        batch.key,
-        batch.checkpoint,
+        source=batch.identity,
+        consumer="events-consumer",
+        batch=batch.key,
+        checkpoint=batch.checkpoint,
     )
     sink_receipt = streaming.Voucher(
-        batch.identity,
-        batch.key,
-        batch.checkpoint,
-        "sink-receipt-1",
+        source=batch.identity,
+        batch=batch.key,
+        checkpoint=batch.checkpoint,
+        receipt="sink-receipt-1",
     )
     sink = RecordingSink(sink_receipt)
 
@@ -253,7 +260,7 @@ def test_transactional_sink_binds_receipt_ack_and_checkpoint_durably(
     assert evidence["batch"] == batch.key
     assert evidence["receipt"]["receipt"] == "sink-receipt-1"
     assert evidence["acknowledgement"]["checkpoint"] == (
-        batch.checkpoint.to_dict()
+        batch.checkpoint.encode()
     )
 
 
@@ -274,37 +281,37 @@ def test_transactional_sink_rejects_receipts_not_bound_to_the_batch(
     ledger = streaming.Journal(tmp_path / "state.json", source)
     batch = ledger.read(rows=2)
     acknowledgement = streaming.Acknowledgement(
-        batch.identity,
-        "events-consumer",
-        batch.key,
-        batch.checkpoint,
+        source=batch.identity,
+        consumer="events-consumer",
+        batch=batch.key,
+        checkpoint=batch.checkpoint,
     )
     if receipt_kind == "batch":
         receipt = streaming.Voucher(
-            batch.identity,
-            "batch_" + "0" * 64,
-            batch.checkpoint,
-            "bad-batch",
+            source=batch.identity,
+            batch="batch_" + "0" * 64,
+            checkpoint=batch.checkpoint,
+            receipt="bad-batch",
         )
     elif receipt_kind == "source":
         other_checkpoint = dataclasses.replace(
             batch.checkpoint, source="other-events.csv"
         )
         receipt = streaming.Voucher(
-            "other-events.csv",
-            batch.key,
-            other_checkpoint,
-            "bad-source",
+            source="other-events.csv",
+            batch=batch.key,
+            checkpoint=other_checkpoint,
+            receipt="bad-source",
         )
     else:
         other_checkpoint = dataclasses.replace(
             batch.checkpoint, offset=batch.checkpoint.offset + 1
         )
         receipt = streaming.Voucher(
-            batch.identity,
-            batch.key,
-            other_checkpoint,
-            "bad-checkpoint",
+            source=batch.identity,
+            batch=batch.key,
+            checkpoint=other_checkpoint,
+            receipt="bad-checkpoint",
         )
     sink = RecordingSink(receipt)
 
@@ -323,16 +330,16 @@ def test_writer_commit_preserves_previous_transaction_evidence(tmp_path):
     ledger = streaming.Journal(tmp_path / "state.json", source)
     first_batch = ledger.read(rows=2)
     acknowledgement = streaming.Acknowledgement(
-        first_batch.identity,
-        "events-consumer",
-        first_batch.key,
-        first_batch.checkpoint,
+        source=first_batch.identity,
+        consumer="events-consumer",
+        batch=first_batch.key,
+        checkpoint=first_batch.checkpoint,
     )
     sink_receipt = streaming.Voucher(
-        first_batch.identity,
-        first_batch.key,
-        first_batch.checkpoint,
-        "sink-receipt-1",
+        source=first_batch.identity,
+        batch=first_batch.key,
+        checkpoint=first_batch.checkpoint,
+        receipt="sink-receipt-1",
     )
     ledger.commit(
         first_batch,
@@ -360,7 +367,7 @@ def test_stream_ledger_commits_idempotently_and_persists_checkpoint(tmp_path):
     write_stream_csv(path)
     source = streaming.Csv(path)
     ledger = streaming.Journal(tmp_path / "state.json", source)
-    batch = ledger.read(rows=2, watermark_column="event_time")
+    batch = ledger.read(rows=2, column="event_time")
     written = []
 
     first = ledger.finalize(
@@ -406,7 +413,7 @@ def test_stream_consumer_retries_ack_after_restart_without_replaying_writer(
         flaky_ack,
     )
     with pytest.raises(streaming.StreamingError, match="retry is required"):
-        first_consumer.consume(rows=2, watermark_column="event_time")
+        first_consumer.consume(rows=2, column="event_time")
 
     assert len(written) == 1
     assert first_consumer.ledger.pending.exists()
@@ -417,7 +424,7 @@ def test_stream_consumer_retries_ack_after_restart_without_replaying_writer(
         writer,
         flaky_ack,
     )
-    second = restarted.consume(rows=2, watermark_column="event_time")
+    second = restarted.consume(rows=2, column="event_time")
 
     assert second.accepted
     assert len(written) == 2

@@ -9,7 +9,9 @@ whole and then split.
 
 import abc
 from collections.abc import Iterator
+import dataclasses
 import hashlib
+import logging
 import pathlib
 from typing import ClassVar
 from urllib.parse import urlsplit
@@ -23,6 +25,12 @@ from scmle.contracts import data
 from scmle.contracts import errors
 from scmle.data.readers import delimited
 from scmle.data.readers import stream
+
+logger = logging.getLogger(__name__)
+
+MEMORY = "memory://"
+MARKERS = frozenset({"<memory>", "<in-memory>"})
+CHUNK = 1 << 20
 
 
 class Reader(abc.ABC):
@@ -112,11 +120,19 @@ class Csv(Reader):
                 a column has no exact reading.
         """
         try:
-            text = delimited.decode(delimited.inflate(path), self.encoding)
-            delimiter = self.delimiter or delimited.sniff(text)
-            delimited.check(text, delimiter)
-            return delimited.parse(text, delimiter)
+            text = delimited.Payload.inflate(path).decode(self.encoding)
+            table = (
+                delimited.Delimited(text=text, delimiter=self.delimiter)
+                if self.delimiter
+                else delimited.Delimited.sniff(text)
+            )
+            table.check()
+            return table.parse()
         except errors.InputError as error:
+            logger.debug(
+                "refused a delimited file that has no exact reading",
+                exc_info=True,
+            )
             raise errors.InputError(f"{path.name}: {error}") from error
 
     def chunks(
@@ -135,8 +151,14 @@ class Csv(Reader):
             InputError: As `load`, naming the file.
         """
         try:
-            yield from stream.frames(path, rows, self.delimiter, self.encoding)
+            yield from stream.Chunks(
+                path, rows, self.delimiter, self.encoding
+            ).frames()
         except errors.InputError as error:
+            logger.debug(
+                "refused a delimited chunk that has no exact reading",
+                exc_info=True,
+            )
             raise errors.InputError(f"{path.name}: {error}") from error
 
 
@@ -224,6 +246,10 @@ class Excel(Reader):
         try:
             return pandas.read_excel(path)
         except ImportError as error:
+            logger.debug(
+                "Excel input needs the optional spreadsheet extra",
+                exc_info=True,
+            )
             raise errors.DataError(
                 "Excel input needs the optional 'spreadsheets' dependency; "
                 "install scmle[spreadsheets]"
@@ -330,7 +356,9 @@ class Loader:
         name = path.name.lower()
         for reader in self.readers:
             if any(name.endswith(suffix) for suffix in reader.suffixes):
+                logger.debug("reading %s with %s", name, type(reader).__name__)
                 return reader
+        logger.debug("refused a file of an unsupported type")
         raise errors.DataError(
             f"unsupported file type '{path.name}'; "
             f"use one of {self.extensions()}"
@@ -351,6 +379,7 @@ class Loader:
         """
         path = pathlib.Path(uri)
         if not path.exists():
+            logger.debug("refused a missing dataset")
             raise errors.DataError(f"dataset not found: {path}")
         reader = self.pick(path)
         try:
@@ -358,15 +387,19 @@ class Loader:
         except errors.DataError:
             raise
         except Exception as error:  # Parser errors vary by engine.
+            logger.debug("the parser failed on a dataset", exc_info=True)
             raise errors.DataError(
                 f"failed to read {path.name}: {error}"
             ) from error
         if frame.empty:
+            logger.debug("refused a dataset with no rows")
             raise errors.DataError(f"{path.name} contains no rows")
         duplicated = frame.columns[frame.columns.duplicated()]
         if len(duplicated):
             names = sorted(set(duplicated.astype(str)))
+            logger.debug("refused %d duplicate column names", len(names))
             raise errors.DataError(f"duplicate column names: {names}")
+        logger.debug("read %d rows and %d columns", *frame.shape)
         return frame
 
     def stream(
@@ -388,9 +421,11 @@ class Loader:
                 duplicate column names.
         """
         if rows < 1:
+            logger.debug("refused %d rows per chunk", rows)
             raise errors.DataError("rows per chunk must be positive")
         path = pathlib.Path(uri)
         if not path.exists():
+            logger.debug("refused a missing dataset")
             raise errors.DataError(f"dataset not found: {path}")
         reader = self.pick(path)
         found = 0
@@ -401,6 +436,9 @@ class Loader:
             except errors.DataError:
                 raise
             except Exception as error:  # Parser errors vary by engine.
+                logger.debug(
+                    "the parser failed on a dataset chunk", exc_info=True
+                )
                 raise errors.DataError(
                     f"failed to read {path.name}: {error}"
                 ) from error
@@ -411,251 +449,310 @@ class Loader:
             duplicated = frame.columns[frame.columns.duplicated()]
             if len(duplicated):
                 names = sorted(set(duplicated.astype(str)))
+                logger.debug("refused %d duplicate column names", len(names))
                 raise errors.DataError(f"duplicate column names: {names}")
             found += len(frame)
             yield frame
         if not found:
+            logger.debug("refused a dataset with no rows")
             raise errors.DataError(f"{path.name} contains no rows")
 
 
-def read(uri: str | pathlib.Path) -> pandas.DataFrame:
-    """Reads a supported file dataset with the default loader.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Location:
+    """The canonical URI of a source and what acquiring it means.
 
-    Args:
-        uri: Path to a supported file.
+    `parse` picks the subclass registered for the URI's scheme (through
+    `__init_subclass__`), falling back to `Remote`.
 
-    Returns:
-        The table, as validated by `Loader.load`.
+    Attributes:
+        uri: The canonical URI used for snapshot identity and lineage.
+        scheme: The URI scheme a subclass is registered for.
+        kinds: The registered subclasses keyed by scheme.
     """
-    return Loader().load(uri)
+
+    scheme: ClassVar[str] = ""
+    kinds: ClassVar[dict[str, type["Location"]]] = {}
+
+    uri: str
+
+    def __init_subclass__(cls, **keywords: object) -> None:
+        """Registers a subclass under the scheme it declares.
+
+        Args:
+            **keywords: Passed on to `object.__init_subclass__`.
+        """
+        super().__init_subclass__(**keywords)
+        if "scheme" in cls.__dict__:
+            Location.kinds[cls.scheme] = cls
+
+    @classmethod
+    def parse(cls, uri: str | pathlib.Path) -> "Location":
+        """Builds the canonical location of a source.
+
+        Empty strings and the two supported in-memory markers are
+        represented as ``memory://``. Local paths become absolute
+        ``file://`` URIs. Other URI schemes retain their resource semantics
+        while normalizing the scheme name. The caller-provided URI remains
+        available on the manifest.
+
+        Args:
+            uri: A local path, remote URI, or in-memory marker.
+
+        Returns:
+            The location of the kind registered for the canonical scheme,
+            or a `Remote` one.
+        """
+        value = str(uri).strip()
+        if not value or value in MARKERS:
+            canonical = MEMORY
+        else:
+            parsed = urlsplit(value)
+            if parsed.scheme and not (
+                len(parsed.scheme) == 1 and value[1:2] == ":"
+            ):
+                canonical = urlunsplit(
+                    (
+                        parsed.scheme.lower(),
+                        parsed.netloc,
+                        parsed.path,
+                        parsed.query,
+                        parsed.fragment,
+                    )
+                )
+            else:
+                canonical = (
+                    pathlib.Path(value)
+                    .expanduser()
+                    .resolve(strict=False)
+                    .as_uri()
+                )
+        kind = cls.kinds.get(urlsplit(canonical).scheme, Remote)
+        return kind(uri=canonical)
+
+    def semantic(self) -> str:
+        """Returns the acquisition semantics the URI implies.
+
+        Returns:
+            ``<scheme>-uri``; a memory or local-file location overrides it.
+        """
+        return f"{urlsplit(self.uri).scheme}-uri"
+
+    def digest(self) -> str:  # handled: no byte snapshot authority here
+        """Hashes the raw bytes of the source.
+
+        Remote and in-memory sources intentionally return an empty value
+        because this reader has no transport or immutable-byte snapshot
+        authority for them. The parsed-frame hash remains available in
+        `Snapshot.content`.
+
+        Returns:
+            An empty string; a local file overrides it.
+        """
+        return ""
 
 
-def schema_hash(frame: pandas.DataFrame) -> str:
-    """Hashes the column names and dtypes of a frame.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Remote(Location):
+    """A source behind a URI scheme this reader does not fetch."""
 
-    Args:
-        frame: The table whose schema is hashed.
 
-    Returns:
-        The first 16 hexadecimal characters of a SHA-256 digest over the
-        ordered ``name:dtype`` pairs.
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Memory(Location):
+    """A frame held in memory."""
+
+    scheme: ClassVar[str] = "memory"
+
+    def semantic(self) -> str:
+        """Returns the acquisition semantics of an in-memory frame.
+
+        Returns:
+            ``memory``.
+        """
+        return "memory"
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class File(Location):
+    """A local file."""
+
+    scheme: ClassVar[str] = "file"
+
+    def semantic(self) -> str:
+        """Returns the acquisition semantics of a local file.
+
+        Returns:
+            ``local-file``.
+        """
+        return "local-file"
+
+    def digest(self) -> str:
+        """Hashes the raw bytes of the file when it exists.
+
+        Returns:
+            The SHA-256 hex digest of the file's bytes, or an empty string
+            if the path is not an existing regular file.
+
+        Raises:
+            DataError: If the file exists but cannot be read; an empty digest
+                would be indistinguishable from "not a file" (ERR-14).
+        """
+        path = pathlib.Path(url2pathname(urlsplit(self.uri).path))
+        if not path.is_file():
+            return ""
+        digest = hashlib.sha256()
+        try:
+            with path.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(CHUNK), b""):
+                    digest.update(chunk)
+        except OSError as error:
+            logger.debug("cannot read a source file to hash it", exc_info=True)
+            raise errors.DataError(
+                f"cannot read {path} to hash it: {error}"
+            ) from error
+        return digest.hexdigest()
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True, eq=False)
+class Snapshot:
+    """An ingested table and where it came from.
+
+    Attributes:
+        frame: The ingested table (never modified).
+        uri: The source path, URI, or in-memory marker.
     """
-    pairs = zip(frame.columns, frame.dtypes.astype(str), strict=True)
-    payload = "|".join(f"{name}:{dtype}" for name, dtype in pairs)
-    return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
+    frame: pandas.DataFrame
+    uri: str | pathlib.Path = ""
 
-def data_hash(frame: pandas.DataFrame) -> str:
-    """Hashes the row contents of a frame, ignoring the index.
+    def schema(self) -> str:
+        """Hashes the column names and dtypes of the frame.
 
-    Args:
-        frame: The table whose rows are hashed.
+        Returns:
+            The first 16 hexadecimal characters of a SHA-256 digest over the
+            ordered ``name:dtype`` pairs.
+        """
+        pairs = zip(
+            self.frame.columns, self.frame.dtypes.astype(str), strict=True
+        )
+        payload = "|".join(f"{name}:{dtype}" for name, dtype in pairs)
+        return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
-    Returns:
-        The first 16 hexadecimal characters of a SHA-256 digest over the
-        per-row pandas hashes, in row order.
-    """
-    rows = pandas.util.hash_pandas_object(frame, index=False).to_numpy()
-    return hashlib.sha256(rows.tobytes()).hexdigest()[:16]
+    def content(self) -> str:
+        """Hashes the row contents of the frame, ignoring the index.
 
+        Returns:
+            The first 16 hexadecimal characters of a SHA-256 digest over the
+            per-row pandas hashes, in row order.
+        """
+        rows = pandas.util.hash_pandas_object(self.frame, index=False)
+        return hashlib.sha256(rows.to_numpy().tobytes()).hexdigest()[:16]
 
-def canonicalize(uri: str | pathlib.Path) -> str:
-    """Returns the canonical URI used for snapshot identity and lineage.
+    def identify(self) -> str:
+        """Returns a full deterministic identity for the snapshot.
 
-    Empty strings and the two supported in-memory markers are represented as
-    ``memory://``. Local paths become absolute ``file://`` URIs. Other URI
-    schemes retain their resource semantics while normalizing the scheme
-    name. The caller-provided URI remains available on ``DatasetManifest``.
+        The identity includes the ordered schema, ordered row content, shape,
+        canonical URI semantics, and raw source bytes when an available local
+        file is the source. The DataFrame index is intentionally excluded.
 
-    Args:
-        uri: A local path, remote URI, or in-memory marker.
-
-    Returns:
-        A stable URI representation for identity and lineage records.
-    """
-    value = str(uri).strip()
-    if not value or value in {"<memory>", "<in-memory>"}:
-        return "memory://"
-    parsed = urlsplit(value)
-    if parsed.scheme and not (len(parsed.scheme) == 1 and value[1:2] == ":"):
-        return urlunsplit(
-            (
-                parsed.scheme.lower(),
-                parsed.netloc,
-                parsed.path,
-                parsed.query,
-                parsed.fragment,
+        Returns:
+            A ``snap_``-prefixed SHA-256 identity.
+        """
+        frame = self.frame
+        schema = "|".join(
+            f"{name}:{dtype}"
+            for name, dtype in zip(
+                frame.columns, frame.dtypes.astype(str), strict=True
             )
         )
-    return pathlib.Path(value).expanduser().resolve(strict=False).as_uri()
-
-
-def semantic(uri: str | pathlib.Path) -> str:
-    """Returns the acquisition semantics directly implied by ``uri``.
-
-    Args:
-        uri: A local path, remote URI, or in-memory marker.
-
-    Returns:
-        ``memory``, ``local-file``, or ``<scheme>-uri``.
-    """
-    scheme = urlsplit(canonicalize(uri)).scheme
-    if scheme == "memory":
-        return "memory"
-    if scheme == "file":
-        return "local-file"
-    return f"{scheme}-uri"
-
-
-def raw_source_hash(uri: str | pathlib.Path) -> str:
-    """Hashes the raw bytes of an available local source file.
-
-    Remote and in-memory sources intentionally return an empty value because
-    this reader has no transport or immutable-byte snapshot authority for
-    them. The parsed-frame hash remains available in ``data_hash``.
-
-    Args:
-        uri: A local path, remote URI, or in-memory marker.
-
-    Returns:
-        The SHA-256 hex digest of the file's bytes, or an empty string if
-        the source is not a local file or not an existing regular file.
-
-    Raises:
-        DataError: If the file exists but cannot be read; an empty digest
-            would be indistinguishable from "not a file" (ERR-14).
-    """
-    parsed = urlsplit(canonicalize(uri))
-    if parsed.scheme != "file":
-        return ""
-    path = pathlib.Path(url2pathname(parsed.path))
-    if not path.is_file():
-        return ""
-    digest = hashlib.sha256()
-    try:
-        with path.open("rb") as handle:
-            for chunk in iter(lambda: handle.read(1 << 20), b""):
-                digest.update(chunk)
-    except OSError as error:
-        raise errors.DataError(
-            f"cannot read {path} to hash it: {error}"
-        ) from error
-    return digest.hexdigest()
-
-
-def identify(frame: pandas.DataFrame, uri: str | pathlib.Path) -> str:
-    """Returns a full deterministic identity for a tabular snapshot.
-
-    The identity includes the ordered schema, ordered row content, shape,
-    canonical URI semantics, and raw source bytes when an available local
-    file is the source. The DataFrame index is intentionally excluded.
-
-    Args:
-        frame: The ingested table.
-        uri: The source path, URI, or in-memory marker.
-
-    Returns:
-        A ``snap_``-prefixed SHA-256 identity.
-    """
-    schema = "|".join(
-        f"{name}:{dtype}"
-        for name, dtype in zip(
-            frame.columns, frame.dtypes.astype(str), strict=True
+        rows = pandas.util.hash_pandas_object(frame, index=False).to_numpy(
+            dtype="uint64"
         )
-    )
-    schema_digest = hashlib.sha256(schema.encode("utf-8")).hexdigest()
-    rows = pandas.util.hash_pandas_object(frame, index=False).to_numpy(
-        dtype="uint64"
-    )
-    content_digest = hashlib.sha256(
-        rows.astype("<u8", copy=False).tobytes()
-    ).hexdigest()
-    payload = "|".join(
-        (
-            schema_digest,
-            content_digest,
-            str(frame.shape[0]),
-            str(frame.shape[1]),
-            canonicalize(uri),
-            raw_source_hash(uri),
+        location = Location.parse(self.uri)
+        payload = "|".join(
+            (
+                hashlib.sha256(schema.encode("utf-8")).hexdigest(),
+                hashlib.sha256(
+                    rows.astype("<u8", copy=False).tobytes()
+                ).hexdigest(),
+                str(frame.shape[0]),
+                str(frame.shape[1]),
+                location.uri,
+                location.digest(),
+            )
         )
-    )
-    return f"snap_{hashlib.sha256(payload.encode('utf-8')).hexdigest()}"
+        return f"snap_{hashlib.sha256(payload.encode('utf-8')).hexdigest()}"
 
+    def manifest(self, target: str, modality: str = "tabular") -> data.Manifest:
+        """Builds the immutable identity of the dataset.
 
-def manifested(
-    frame: pandas.DataFrame,
-    target: str,
-    uri: str | pathlib.Path = "",
-    modality: str = "tabular",
-) -> data.Manifest:
-    """Builds the immutable identity of a dataset.
+        Args:
+            target: Name of the target column.
+            modality: Dataset family declared by the caller.
 
-    Args:
-        frame: The ingested data (not modified).
-        target: Name of the target column.
-        uri: Where the data came from.
-        modality: Dataset family declared by the caller.
+        Returns:
+            The manifest holding the content and schema hashes, row and
+            column counts, snapshot identity and lineage of the frame.
 
-    Returns:
-        The manifest holding the content and schema hashes, row and column
-        counts, snapshot identity and lineage of `frame`.
-
-    Raises:
-        DataError: If `target` is not a column.
-    """
-    if target not in frame.columns:
-        raise errors.DataError(
-            f"target column '{target}' not found; "
-            f"columns: {list(frame.columns)[:20]}"
+        Raises:
+            DataError: If `target` is not a column.
+        """
+        frame = self.frame
+        if target not in frame.columns:
+            logger.debug("the target column is not in the frame")
+            raise errors.DataError(
+                f"target column '{target}' not found; "
+                f"columns: {list(frame.columns)[:20]}"
+            )
+        content = self.content()
+        identity = self.identify()
+        location = Location.parse(self.uri)
+        raw = location.digest()
+        hashes = {"tabular-frame": content}
+        if raw:
+            hashes["raw-source"] = raw
+        logger.debug(
+            "manifested %d rows and %d columns", len(frame), frame.shape[1]
         )
-    content_hash = data_hash(frame)
-    identity = identify(frame, uri)
-    raw_hash = raw_source_hash(uri)
-    object_hashes = {"tabular-frame": content_hash}
-    if raw_hash:
-        object_hashes["raw-source"] = raw_hash
-    return data.Manifest(
-        identifier=f"ds_{content_hash[:8]}",
-        digests={"schema": schema_hash(frame), "data": content_hash},
-        rows=len(frame),
-        columns=frame.shape[1],
-        target=target,
-        uri=str(uri),
-        snapshot=identity,
-        modality=modality,
-        source=data.Origin(
-            acquisition=semantic(uri),
-        ),
-        lineage=data.Ancestry(
+        return data.Manifest(
+            identifier=f"ds_{content[:8]}",
+            digests={"schema": self.schema(), "data": content},
+            rows=len(frame),
+            columns=frame.shape[1],
+            target=target,
+            uri=str(self.uri),
             snapshot=identity,
-            digests=object_hashes,
-        ),
-    )
-
-
-def sanitize(
-    frame: pandas.DataFrame,
-) -> tuple[pandas.DataFrame, dict[str, int]]:
-    """Maps +/-inf in numeric columns to NaN (they carry no usable value).
-
-    Args:
-        frame: The ingested data (not modified).
-
-    Returns:
-        A cleaned copy (or the same frame when clean) and a mapping from
-        column name to the number of replaced values, containing only the
-        affected columns (empty when the frame is clean).
-    """
-    numeric = frame.select_dtypes("number")
-    infinite = numpy.isinf(numeric.to_numpy(dtype=float, na_value=numpy.nan))
-    counts = {
-        str(column): int(count)
-        for column, count in zip(
-            numeric.columns, infinite.sum(axis=0), strict=True
+            modality=modality,
+            source=data.Origin(
+                acquisition=location.semantic(),
+            ),
+            lineage=data.Ancestry(
+                snapshot=identity,
+                digests=hashes,
+            ),
         )
-        if count
-    }
-    if not counts:
-        return frame, {}
-    return frame.replace([numpy.inf, -numpy.inf], numpy.nan), counts
+
+    def sanitize(self) -> tuple[pandas.DataFrame, dict[str, int]]:
+        """Maps +/-inf in numeric columns to NaN (they carry no usable value).
+
+        Returns:
+            A cleaned copy (or the same frame when clean) and a mapping from
+            column name to the number of replaced values, containing only the
+            affected columns (empty when the frame is clean).
+        """
+        frame = self.frame
+        numeric = frame.select_dtypes("number")
+        infinite = numpy.isinf(
+            numeric.to_numpy(dtype=float, na_value=numpy.nan)
+        )
+        counts = {
+            str(column): int(count)
+            for column, count in zip(
+                numeric.columns, infinite.sum(axis=0), strict=True
+            )
+            if count
+        }
+        if not counts:
+            return frame, {}
+        logger.debug("replaced infinities in %d columns", len(counts))
+        return frame.replace([numpy.inf, -numpy.inf], numpy.nan), counts

@@ -32,15 +32,20 @@ def first(tmp_path):
 
 def acknowledge(batch, batch_id=None) -> streaming.Acknowledgement:
     return streaming.Acknowledgement(
-        batch.identity,
-        "consumer",
-        batch_id or batch.key,
-        batch.checkpoint,
+        source=batch.identity,
+        consumer="consumer",
+        batch=batch_id or batch.key,
+        checkpoint=batch.checkpoint,
     )
 
 
 def voucher(batch) -> streaming.Voucher:
-    return streaming.Voucher(batch.identity, batch.key, batch.checkpoint, "r1")
+    return streaming.Voucher(
+        source=batch.identity,
+        batch=batch.key,
+        checkpoint=batch.checkpoint,
+        receipt="r1",
+    )
 
 
 def test_a_voucher_from_another_source_is_refused(tmp_path) -> None:
@@ -49,7 +54,12 @@ def test_a_voucher_from_another_source_is_refused(tmp_path) -> None:
     with pytest.raises(
         errors.InputError, match=r"^receipt and checkpoint sources differ$"
     ):
-        streaming.Voucher(batch.identity, batch.key, other, "r1")
+        streaming.Voucher(
+            source=batch.identity,
+            batch=batch.key,
+            checkpoint=other,
+            receipt="r1",
+        )
 
 
 def test_a_commitment_for_another_batch_is_refused(tmp_path) -> None:
@@ -59,10 +69,10 @@ def test_a_commitment_for_another_batch_is_refused(tmp_path) -> None:
         match=r"^evidence and acknowledgement batches differ$",
     ):
         streaming.Commitment(
-            batch.identity,
-            batch.key,
-            voucher(batch),
-            acknowledge(batch, OTHER_BATCH),
+            source=batch.identity,
+            batch=batch.key,
+            receipt=voucher(batch),
+            acknowledgement=acknowledge(batch, OTHER_BATCH),
         )
 
 
@@ -73,8 +83,8 @@ def test_a_receipt_for_another_batch_is_refused(tmp_path) -> None:
         match=r"^acknowledgement does not match the commit$",
     ):
         streaming.Receipt(
-            batch.identity,
-            batch.key,
+            identity=batch.identity,
+            batch=batch.key,
             accepted=True,
             duplicate=False,
             checkpoint=batch.checkpoint,

@@ -1,9 +1,12 @@
 """The structured error a streaming operation raises."""
 
 from collections.abc import Mapping
+import logging
 from typing import Any
 
 from scmle.contracts import errors
+
+logger = logging.getLogger(__name__)
 
 
 class StreamingError(errors.DataError):
@@ -20,7 +23,7 @@ class StreamingError(errors.DataError):
         self,
         code: str,
         message: str,
-        source_identity: str,
+        identity: str,
         details: Mapping[str, Any] | None = None,
     ) -> None:
         """Initializes a structured, transport-neutral streaming failure.
@@ -28,15 +31,15 @@ class StreamingError(errors.DataError):
         Args:
             code: Short machine-readable failure code.
             message: Human-readable description of the failure.
-            source_identity: Identity of the source involved.
+            identity: Identity of the source involved.
             details: Extra evidence merged into `details` after the code and
                 source identity.
         """
         self.code = code
-        self.identity = source_identity
+        self.identity = identity
         self.details = {
             "code": code,
-            "source_identity": source_identity,
+            "source_identity": identity,
             **dict(details or {}),
         }
         super().__init__(message, self.details)

@@ -118,7 +118,7 @@ class TestCounted:
         spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
         resolver = scmle.data.validation.target.Resolver(spec)
         task = resolver.resolve(development["y"])
-        manifest = tabular.manifested(development, "y")
+        manifest = tabular.Snapshot(frame=development).manifest("y")
         profiler.Profiler(spec).profile(
             development, manifest, task, 0.0, len(whole), whole
         )

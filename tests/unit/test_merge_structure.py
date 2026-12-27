@@ -47,7 +47,7 @@ def test_a_profile_withholds_rare_levels_of_a_listed_column():
     )
     spec = tasks.Config(data=tasks.Dataset(uri="m", target="y"))
     resolved = target.Resolver(spec).resolve(frame["y"])
-    manifest = tabular.manifested(frame, "y")
+    manifest = tabular.Snapshot(frame=frame).manifest("y")
     result = profiler.Profiler(spec).profile(frame, manifest, resolved)
     described = result.statistics["cat"]
     assert set(described["top"]) == {"a"}

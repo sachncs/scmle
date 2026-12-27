@@ -1,6 +1,7 @@
 """A durable writer coordinated with an external acknowledgement."""
 
 from collections.abc import Callable
+import logging
 
 import pandas
 
@@ -9,6 +10,8 @@ from scmle.data.readers.streaming import failure
 from scmle.data.readers.streaming import feed
 from scmle.data.readers.streaming import journal
 from scmle.data.readers.streaming import transaction
+
+logger = logging.getLogger(__name__)
 
 
 class Consumer:
@@ -25,7 +28,7 @@ class Consumer:
     def __init__(
         self,
         ledger: journal.Journal,
-        consumer_group: str,
+        group: str,
         writer: Callable[[pandas.DataFrame, str], None],
         acknowledge: Callable[[transaction.Acknowledgement], None],
     ) -> None:
@@ -33,25 +36,24 @@ class Consumer:
 
         Args:
             ledger: The ledger holding the durable state.
-            consumer_group: Non-empty name of the consumer group.
+            group: Non-empty name of the consumer group.
             writer: Callable receiving a batch's frame and batch identity.
             acknowledge: Callable that delivers an acknowledgement to the
                 transport.
 
         Raises:
-            ValueError: If `group` is blank.
-            TypeError: If `writer` or `acknowledge` is not callable.
+            InputError: If `group` is blank.
+            KindError: If `writer` or `acknowledge` is not callable.
         """
-        if not consumer_group.strip():
+        if not group.strip():
+            logger.debug("refused a blank consumer group")
             raise errors.InputError("consumer_group must not be empty")
-        writer_candidate: object = writer
-        acknowledge_candidate: object = acknowledge
-        if not callable(writer_candidate) or not callable(
-            acknowledge_candidate
-        ):
+        callbacks: tuple[object, object] = (writer, acknowledge)
+        if not all(callable(callback) for callback in callbacks):
+            logger.debug("refused a consumer whose callbacks are not callable")
             raise errors.KindError("writer and acknowledge must be callable")
         self.ledger = ledger
-        self.group = consumer_group
+        self.group = group
         self.writer = writer
         self.acknowledge = acknowledge
 
@@ -71,6 +73,7 @@ class Consumer:
         if pending is None:
             return None
         if pending.consumer != self.group:
+            logger.debug("the staged acknowledgement is for another group")
             raise failure.StreamingError(
                 "consumer_group_mismatch",
                 "pending acknowledgement belongs to another consumer group",
@@ -80,6 +83,10 @@ class Consumer:
         try:
             self.acknowledge(pending)
         except Exception as error:
+            logger.debug(
+                "the acknowledge callback failed; the record is kept",
+                exc_info=True,
+            )
             raise failure.StreamingError(
                 "acknowledgement_failed",
                 "external acknowledgement failed; retry is required",
@@ -87,12 +94,13 @@ class Consumer:
                 {"batch_id": pending.batch},
             ) from error
         self.ledger.retract()
+        logger.info("delivered a staged acknowledgement")
         return pending.batch
 
     def consume(
         self,
         rows: int = feed.BATCH_ROWS,
-        watermark_column: str | None = None,
+        column: str | None = None,
     ) -> transaction.Receipt:
         """Commits one batch and acknowledges it only after durable state.
 
@@ -101,19 +109,19 @@ class Consumer:
 
         Args:
             rows: Maximum number of rows in the batch.
-            watermark_column: Column whose greatest timestamp is tracked as the
+            column: Column whose greatest timestamp is tracked as the
                 watermark.
 
         Returns:
             The receipt of the ledger commit.
         """
         self.handoff()
-        batch = self.ledger.read(rows, watermark_column)
+        batch = self.ledger.read(rows, column)
         acknowledgement = transaction.Acknowledgement(
-            batch.identity,
-            self.group,
-            batch.key,
-            batch.checkpoint,
+            source=batch.identity,
+            consumer=self.group,
+            batch=batch.key,
+            checkpoint=batch.checkpoint,
         )
         receipt = self.ledger.finalize(batch, self.writer, acknowledgement)
         self.handoff()

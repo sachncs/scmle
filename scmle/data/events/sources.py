@@ -139,7 +139,7 @@ class File(Source):
         Yields:
             Each row's number and its record.
         """
-        frame = tabular.read(self.path)
+        frame = tabular.Loader().load(self.path)
         column = self.columns.time
         if column in frame.columns and not pandas.api.types.is_numeric_dtype(
             frame[column]
