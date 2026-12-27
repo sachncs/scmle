@@ -2,6 +2,7 @@
 
 import importlib
 import inspect
+import logging
 from pathlib import Path
 import re
 
@@ -61,10 +62,14 @@ def test_exports_list_is_the_pinned_surface() -> None:
 
 
 def test_exports_list_states_the_root_exports_nothing() -> None:
+    # Every module keeps a `logger` (plan section 3a, B5); it is not an
+    # export.
     public = [
         name
         for name, value in vars(scmle).items()
-        if not name.startswith("__") and not inspect.ismodule(value)
+        if not name.startswith("__")
+        and not inspect.ismodule(value)
+        and not isinstance(value, logging.Logger)
     ]
     assert public == []
     assert "<code>__version__</code>" in section()
