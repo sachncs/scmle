@@ -36,7 +36,7 @@ the budget, windows, lag and tolerances, so they are hashed and signed:
                 "cardinality": "one_to_many",
                 "rule": {"mode": "transaction", "known_column": "recorded",
                          "delta_rec_days": 0.0,
-                         "attestation": {"name_or_id": ..., ...}}}],
+                         "attestation": {"attestor": ..., ...}}}],
      "nests": [{"mid": 0, "table": "events", "order_by": "order_id, created",
                 "key": "order_id", "mid_id": "order_id", ...same view keys}]}
 
