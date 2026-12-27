@@ -25,8 +25,6 @@ from typing import Any
 import numpy
 from scipy import stats
 
-from scmle.evaluation import conformal
-
 logger = logging.getLogger(__name__)
 
 ALPHA = 0.05
@@ -104,30 +102,17 @@ class Exchangeability:
     def conformity(self) -> numpy.ndarray:
         """Nonconformity scores of the released rows under the bundle's model.
 
-        Absolute error for regression and one minus the probability of the
-        true class for classification, the scores the calibrator stores.
+        The calibrator's own kind of score (`conformal.Calibrator.conformity`):
+        absolute error for regression and one minus the probability of the
+        true class for classification.
 
         Returns:
             One score per released row.
         """
-        calibrator = self.bundle.conformal
-        if calibrator.kind == "regression":
-            band = self.bundle.predict_interval(
-                self.features,
-                coverage=conformal.DEFAULT_COVERAGE,
-                method="residual",
-            )
-            residuals: numpy.ndarray = numpy.abs(
-                numpy.asarray(self.target, dtype=float)
-                - band["prediction"].to_numpy(dtype=float)
-            )
-            return residuals
-        probabilities = numpy.asarray(
-            self.bundle.predict_proba(self.features), dtype=float
+        scores: numpy.ndarray = self.bundle.conformal.conformity(
+            self.bundle, self.features, self.target
         )
-        position = {label: i for i, label in enumerate(calibrator.classes)}
-        columns = [position[label] for label in list(self.target)]
-        return 1.0 - probabilities[numpy.arange(len(columns)), columns]
+        return scores
 
     def describe(self) -> dict[str, Any]:
         """The comparison for the bundle's calibration and the released rows.

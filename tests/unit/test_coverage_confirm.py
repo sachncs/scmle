@@ -6,6 +6,7 @@ from scipy import stats
 
 from scmle.assurance import coverage_confirm
 from scmle.assurance.ledger import confirm
+from scmle.evaluation import conformal
 from scmle.evaluation import task_gate
 
 CHOICE = coverage_confirm.principal("regression")
@@ -59,13 +60,10 @@ def test_the_registration_hash_depends_on_the_claim_and_the_choice():
     assert first.sha256 != coverage_confirm.registration("a" * 64, other).sha256
 
 
-class Calibrator:
-    kind = "regression"
-    scores = tuple(numpy.linspace(0.0, 1.0, 100))
-
-
 class Band:
-    conformal = Calibrator()
+    conformal = conformal.Regression(
+        scores=tuple(numpy.linspace(0.0, 1.0, 100))
+    )
     quantile = None
 
     def predict_interval(self, features, coverage, method):

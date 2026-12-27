@@ -362,6 +362,22 @@ class Calibrator(abc.ABC):
         return self.cutoff(numpy.asarray(self.scores), coverage)
 
     @abc.abstractmethod
+    def conformity(
+        self, bundle: Any, features: Any, target: Any
+    ) -> numpy.ndarray:
+        """Nonconformity scores of new rows, the kind this calibrator stores.
+
+        Args:
+            bundle: A model bundle whose model scores `features`.
+            features: The new rows.
+            target: True targets of the new rows.
+
+        Returns:
+            One score per row.
+        """
+        raise NotImplementedError
+
+    @abc.abstractmethod
     def extras(self) -> dict[str, Any]:
         """The stored fields beyond the kind and the pooled scores.
 
@@ -509,6 +525,28 @@ class Regression(Calibrator):
             coverage=coverage,
         ).quantiles(ratios)
         return values - margins, values + margins
+
+    def conformity(
+        self, bundle: Any, features: Any, target: Any
+    ) -> numpy.ndarray:
+        """Absolute errors of the bundle's point predictions on new rows.
+
+        Args:
+            bundle: A model bundle whose model scores `features`.
+            features: The new rows.
+            target: True targets of the new rows.
+
+        Returns:
+            One absolute error per row.
+        """
+        band = bundle.predict_interval(
+            features, coverage=DEFAULT_COVERAGE, method="residual"
+        )
+        residuals: numpy.ndarray = numpy.abs(
+            numpy.asarray(target, dtype=float)
+            - band["prediction"].to_numpy(dtype=float)
+        )
+        return residuals
 
     def extras(self) -> dict[str, Any]:
         """The stored fields beyond the kind and the pooled scores.
@@ -669,6 +707,26 @@ class Classification(Calibrator):
             ]
             for row in keep
         ]
+
+    def conformity(
+        self, bundle: Any, features: Any, target: Any
+    ) -> numpy.ndarray:
+        """One minus the bundle's probability of each new row's true class.
+
+        Args:
+            bundle: A model bundle whose model scores `features`.
+            features: The new rows.
+            target: True labels of the new rows, all among `classes`.
+
+        Returns:
+            One score per row.
+        """
+        probabilities = numpy.asarray(
+            bundle.predict_proba(features), dtype=float
+        )
+        position = {label: i for i, label in enumerate(self.classes)}
+        columns = [position[label] for label in list(target)]
+        return 1.0 - probabilities[numpy.arange(len(columns)), columns]
 
     def extras(self) -> dict[str, Any]:
         """The stored fields beyond the kind and the pooled scores.

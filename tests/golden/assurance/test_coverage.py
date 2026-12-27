@@ -12,6 +12,7 @@ import pandas
 from scmle.assurance import coverage_confirm
 from scmle.assurance import coverage_run
 from scmle.assurance import coverage_slices
+from scmle.evaluation import conformal
 
 CLAIM = "c" * 64
 
@@ -23,9 +24,7 @@ class Bundle:
         self.conformal = (
             None
             if kind is None
-            else type(
-                "Calibration", (), {"kind": kind, "scores": (0.0,) * 40}
-            )()
+            else conformal.Calibrator.registry[kind](scores=(0.0,) * 40)
         )
         self.quantile = None
 

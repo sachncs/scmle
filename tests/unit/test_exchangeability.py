@@ -4,6 +4,7 @@ import numpy
 import pandas
 
 from scmle.assurance import coverage_confirm
+from scmle.evaluation import conformal
 from scmle.evaluation import exchangeability
 
 
@@ -61,18 +62,11 @@ class Model:
         return frame["x"].to_numpy(dtype=float)
 
 
-class Calibrator:
-    kind = "regression"
-
-    def __init__(self, scores):
-        self.scores = tuple(scores)
-
-
 class Band:
     quantile = None
 
     def __init__(self, scores):
-        self.conformal = Calibrator(scores)
+        self.conformal = conformal.Regression(scores=tuple(scores))
 
     def predict_interval(self, features, coverage, method):
         centre = features["x"].to_numpy(dtype=float)
@@ -96,3 +90,27 @@ def test_the_confirmation_document_describes_exchangeability_without_a_status():
     assert described["status"] == "described"
     assert described["flag"] is False
     assert document["status"] == "confirmed"
+
+
+class Classifier:
+    def predict_proba(self, features):
+        del features
+        return numpy.array([[0.9, 0.1], [0.3, 0.7], [0.6, 0.4]])
+
+
+def test_classification_conformity_is_one_minus_the_true_class_probability():
+    calibrator = conformal.Classification(scores=(0.5,), classes=("a", "b"))
+
+    found = calibrator.conformity(Classifier(), None, ["a", "a", "b"])
+
+    assert numpy.allclose(found, [0.1, 0.7, 0.6])
+
+
+def test_regression_conformity_is_the_absolute_error():
+    features = pandas.DataFrame({"x": [1.0, 2.0, -1.0]})
+
+    found = Band([0.5]).conformal.conformity(
+        Band([0.5]), features, [1.5, 0.0, -1.0]
+    )
+
+    assert numpy.allclose(found, [0.5, 2.0, 0.0])
