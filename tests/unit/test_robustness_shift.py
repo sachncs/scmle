@@ -166,7 +166,7 @@ def test_the_checks_are_exploration_checks_with_the_documented_fields():
 
 
 def test_a_descriptive_test_never_blocks_and_a_gating_one_does_what_asked():
-    # Enforces docs/GLOSSARY.md:425-426.
+    # Enforces docs/GLOSSARY.md:426-427.
     # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:154.
     # Enforces website/src/learn/glossary.html:207.
     # Enforces website/src/learn/what-scmle-cannot-do.html:33.

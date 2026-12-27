@@ -91,7 +91,7 @@ def test_a_complete_release_is_certified_and_the_record_verifies(
     release, capsys
 ):
     # Enforces docs/CLI.md:242.
-    # Enforces docs/GLOSSARY.md:698.
+    # Enforces docs/GLOSSARY.md:699.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:21.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:829.
     # Enforces website/src/learn/glossary.html:349.
@@ -138,7 +138,7 @@ def test_evidence_that_is_not_supplied_blocks_the_release(
     release, capsys, drop
 ):
     # Enforces docs/CLI.md:242.
-    # Enforces docs/GLOSSARY.md:698-700.
+    # Enforces docs/GLOSSARY.md:699-701.
     # Enforces website/src/learn/glossary.html:349.
     # Enforces website/src/pages/docs/cli.astro:141.
     root, manifest, ignored = release
@@ -151,7 +151,7 @@ def test_evidence_that_is_not_supplied_blocks_the_release(
 
 
 def test_an_unsigned_model_blocks_the_release(release):
-    # Enforces docs/GLOSSARY.md:700.
+    # Enforces docs/GLOSSARY.md:701.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:22.
     # Enforces website/src/learn/glossary.html:351.
     # Enforces website/src/learn/when-things-go-wrong.html:11.

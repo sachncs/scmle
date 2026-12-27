@@ -87,7 +87,7 @@ def reachable(root, limit=200_000):
 
 
 def test_the_view_reaches_no_sealed_object_or_token():
-    # Enforces docs/GLOSSARY.md:304.
+    # Enforces docs/GLOSSARY.md:305.
     # Enforces website/src/learn/glossary.html:155.
     # Enforces website/src/pages/docs/threat-model.astro:24.
     built = build()
@@ -144,7 +144,7 @@ def test_the_open_log_and_manifest_hold_ids_but_never_values():
 
 
 def test_the_orchestrator_process_keeps_only_the_ids():
-    # Enforces docs/GLOSSARY.md:304.
+    # Enforces docs/GLOSSARY.md:305.
     # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:138.
     # Enforces website/src/learn/glossary.html:155.
     # Enforces website/src/learn/what-scmle-cannot-do.html:28-29.

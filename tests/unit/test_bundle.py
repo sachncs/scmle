@@ -55,7 +55,7 @@ def test_roundtrip_prediction_equivalence(trained, tmp_path):
 
 
 def test_predict_from_file_with_extra_columns(trained, tmp_path):
-    # Enforces docs/GLOSSARY.md:588.
+    # Enforces docs/GLOSSARY.md:589.
     # Enforces website/src/learn/glossary.html:294.
     bundle, features = trained
     features.assign(junk=1).to_csv(tmp_path / "n.csv", index=False)
@@ -64,7 +64,7 @@ def test_predict_from_file_with_extra_columns(trained, tmp_path):
 
 
 def test_schema_errors_are_structured(trained):
-    # Enforces docs/GLOSSARY.md:588.
+    # Enforces docs/GLOSSARY.md:589.
     # Enforces website/src/learn/glossary.html:294.
     bundle, features = trained
     with pytest.raises(errors.SchemaError) as caught:
@@ -295,7 +295,7 @@ def test_bundle_without_reference_still_loads(trained, tmp_path):
 def test_unsigned_bundles_are_refused_unless_trusted(
     trained, tmp_path, monkeypatch
 ):
-    # Enforces docs/GLOSSARY.md:603.
+    # Enforces docs/GLOSSARY.md:604.
     # Enforces docs/ARTIFACTS.md:110.
     # Enforces README.md:154 and docs/START_HERE.md:436.
     # Enforces docs/BEGINNER_FINDINGS.md:37.
@@ -432,7 +432,7 @@ def test_resaving_unsigned_removes_a_stale_signature(
 
 
 def test_default_policy_requires_exact_column_names(trained):
-    # Enforces docs/GLOSSARY.md:588.
+    # Enforces docs/GLOSSARY.md:589.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:483.
     # Enforces docs/START_HERE.md:541.
     # Enforces website/src/learn/glossary.html:294.

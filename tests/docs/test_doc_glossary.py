@@ -37,7 +37,7 @@ def trained():
 def test_a_signed_bundle_without_the_key_is_refused_even_when_trusted(
     trained, tmp_path, monkeypatch
 ):
-    """Enforces docs/GLOSSARY.md:729.
+    """Enforces docs/GLOSSARY.md:730.
 
     Also enforces website/src/learn/glossary.html:367.
     """
@@ -57,7 +57,7 @@ def test_a_signed_bundle_without_the_key_is_refused_even_when_trusted(
 
 
 def test_a_blocked_release_exits_with_code_two():
-    """Enforces docs/GLOSSARY.md:700 (the code the gate's refusal uses).
+    """Enforces docs/GLOSSARY.md:701 (the code the gate's refusal uses).
 
     Also enforces website/src/learn/glossary.html:351.
     """

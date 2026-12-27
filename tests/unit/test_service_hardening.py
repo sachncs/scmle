@@ -237,7 +237,7 @@ def test_trusted_is_refused_in_production_everywhere(
     signed_service, reference, tmp_path, monkeypatch
 ):
     # Enforces docs/CLI.md:266.
-    # Enforces docs/GLOSSARY.md:612.
+    # Enforces docs/GLOSSARY.md:613.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:464.
     # Enforces website/src/learn/glossary.html:306.
     # Enforces website/src/learn/when-things-go-wrong.html:198.
@@ -304,7 +304,7 @@ def test_a_wrong_key_is_refused(signed_service):
 
 def test_production_needs_verifiable_provenance(signed_service, tmp_path):
     # Enforces docs/SECURITY.md:35.
-    # Enforces docs/GLOSSARY.md:629.
+    # Enforces docs/GLOSSARY.md:630.
     # Enforces website/src/learn/glossary.html:314.
     # Enforces website/src/pages/docs/threat-model.astro:15.
     missing = copy_of(signed_service, tmp_path)
@@ -327,7 +327,7 @@ def test_changed_build_materials_are_refused(signed_service, tmp_path):
 
 def test_provenance_for_another_bundle_is_refused(signed_service, tmp_path):
     # Enforces docs/SECURITY.md:35.
-    # Enforces docs/GLOSSARY.md:629.
+    # Enforces docs/GLOSSARY.md:630.
     # Enforces website/src/learn/glossary.html:314.
     swapped = copy_of(signed_service, tmp_path)
     attest.stamp(

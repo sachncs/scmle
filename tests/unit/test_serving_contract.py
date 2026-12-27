@@ -565,7 +565,7 @@ def test_a_failed_verification_keeps_the_service_alive_but_never_ready(
 ):
     # Enforces docs/SERVICE_SLO.md:15.
     # Enforces docs/SERVICE_SLO.md:14.
-    # Enforces docs/GLOSSARY.md:629.
+    # Enforces docs/GLOSSARY.md:630.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:506.
     # Enforces website/src/learn/glossary.html:314.
     # Enforces website/src/learn/when-things-go-wrong.html:211.

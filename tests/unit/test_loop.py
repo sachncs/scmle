@@ -363,7 +363,7 @@ def paired(advantages, seed=1):
 
 
 def test_a_better_challenger_yields_a_promotion_proposal_in_order(tmp_path):
-    # Enforces docs/GLOSSARY.md:542.
+    # Enforces docs/GLOSSARY.md:543.
     # Enforces website/src/learn/glossary.html:269.
     loop = open_loop(
         tmp_path,
@@ -404,7 +404,7 @@ def test_a_better_challenger_yields_a_promotion_proposal_in_order(tmp_path):
 
 
 def test_a_challenger_without_evidence_escalates_at_the_label_budget(tmp_path):
-    # Enforces docs/GLOSSARY.md:542.
+    # Enforces docs/GLOSSARY.md:543.
     # Enforces website/src/learn/glossary.html:269.
     loop = open_loop(
         tmp_path,
@@ -664,7 +664,7 @@ def test_never_list_action_without_attestation_raises_and_escalates(
     tmp_path, name
 ):
     # Enforces docs/AUTONOMY.md:47.
-    # Enforces docs/GLOSSARY.md:559.
+    # Enforces docs/GLOSSARY.md:560.
     # Enforces docs/WHEN_THINGS_GO_WRONG.md:767.
     # Enforces website/src/learn/glossary.html:277.
     # Enforces website/src/learn/when-things-go-wrong.html:345.
@@ -697,7 +697,7 @@ def test_high_impact_answer_is_blocked_in_routing_and_guarded_as_an_action(
 
 def test_the_system_cannot_attest_for_itself(tmp_path):
     # Enforces docs/AUTONOMY.md:47.
-    # Enforces docs/GLOSSARY.md:383.
+    # Enforces docs/GLOSSARY.md:384.
     # Enforces website/src/learn/glossary.html:191.
     # Enforces website/src/pages/docs/qualification.astro:118.
     loop, esc = pending_one(tmp_path)

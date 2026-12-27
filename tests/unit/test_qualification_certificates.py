@@ -230,7 +230,7 @@ def test_a_code_change_makes_the_certificate_stale_and_blocks_gating():
 
 
 def test_a_detector_without_a_certificate_cannot_be_marked_gating():
-    # Enforces docs/GLOSSARY.md:425.
+    # Enforces docs/GLOSSARY.md:426.
     # Enforces website/src/learn/glossary.html:207.
     # Enforces website/src/pages/docs/qualification.astro:42.
     # Enforces website/src/pages/index.astro:462.
@@ -264,7 +264,7 @@ def test_add_replaces_the_entry_with_the_same_key():
 
 
 def test_descriptive_status_demotes_blocking_decisions():
-    # Enforces docs/GLOSSARY.md:425-426.
+    # Enforces docs/GLOSSARY.md:426-427.
     # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:154.
     # Enforces website/src/learn/glossary.html:207.
     # Enforces website/src/learn/what-scmle-cannot-do.html:33.

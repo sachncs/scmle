@@ -143,7 +143,7 @@ def test_uncertified_gates_keep_the_claim_at_attested():
 
 def test_the_held_out_estimate_alone_is_not_confirmed():
     # unobserved confounding, significant on C, no negative control, no strata
-    # Enforces docs/GLOSSARY.md:409.
+    # Enforces docs/GLOSSARY.md:410.
     # Enforces docs/WHAT_SCMLE_CANNOT_DO.md:134.
     # Enforces website/src/learn/glossary.html:199.
     # Enforces website/src/learn/what-scmle-cannot-do.html:27-28.

@@ -55,7 +55,7 @@ def test_stratified_preserves_ratio_and_is_disjoint(frame):
 
 
 def test_group_split_has_no_group_overlap(frame):
-    # Enforces docs/GLOSSARY.md:238.
+    # Enforces docs/GLOSSARY.md:239.
     # Enforces website/src/learn/glossary.html:125.
     result = split(frame, make_spec(group_column="g"))
     manifest = result.manifest
@@ -69,7 +69,7 @@ def test_group_split_has_no_group_overlap(frame):
 
 
 def test_temporal_split_respects_order(frame):
-    # Enforces docs/GLOSSARY.md:252.
+    # Enforces docs/GLOSSARY.md:253.
     # Enforces website/src/learn/glossary.html:133.
     shuffled = frame.sample(frac=1, random_state=1).reset_index(drop=True)
     manifest = split(shuffled, make_spec(time_column="t")).manifest

@@ -198,7 +198,7 @@ def test_an_attestation_is_bound_to_its_question_hash():
 
 
 def test_an_attestation_signed_with_a_system_key_is_refused():
-    # Enforces docs/GLOSSARY.md:383.
+    # Enforces docs/GLOSSARY.md:384.
     # Enforces docs/ARTIFACTS.md:92.
     # Enforces website/src/learn/glossary.html:191.
     # Enforces website/src/pages/docs/artifacts.astro:54.
