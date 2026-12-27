@@ -14,8 +14,9 @@ so it crosses the capability registry with that kind's experimental
 records; a modality with no registered kind (a caller's own
 extension) is refused by name rather than run under another kind. Those
 records are experimental, so the run lists its candidate models in
-`models.experimental` (`admit`), which the caller's explicit opt-in on
-`project.Modality` stands behind. A preparer whose curation found a
+`models.experimental`, which the caller's explicit opt-in on
+`project.Modality` stands behind, and every family those records do not
+declare in `models.exclude.families` (`admit`). A preparer whose curation found a
 blocking defect is refused before any row is made (`screen`).
 """
 
@@ -462,25 +463,41 @@ def tabulate(source: Source) -> pandas.DataFrame:
 
 
 def admit(frame: pandas.DataFrame) -> tasks.Candidates:
-    """The candidates an opted-in run of the rows lists as experimental.
+    """The candidates an opted-in run of the rows considers.
+
+    The non-tabular kinds declare capability records only for the families
+    of `rows.FAMILIES`, so a candidate of any other family (the
+    deep-learning adapters an installed extra registers, for example)
+    would be refused by the capability gate before training. Such a
+    family is excluded when one of its candidates would otherwise serve
+    the rows, and only candidates of a declared family are listed as
+    experimental.
 
     Args:
         frame: The rows `tabulate` made.
 
     Returns:
-        Every standalone automatic candidate that serves the rows' task
-        (binary for two distinct labels, else multiclass) at their size,
-        by name.
+        As experimental, every standalone automatic candidate of a
+        declared family that serves the rows' task (binary for two
+        distinct labels, else multiclass) at their size, by name; as
+        excluded, the undeclared family of every other such candidate.
     """
     distinct = frame[TARGET].dropna().nunique()
     task = tasks.Task.BINARY if distinct <= BINARY else tasks.Task.MULTICLASS
-    adapters = registry.Catalog.stock().adapters
+    serving = [
+        adapter
+        for adapter in registry.Catalog.stock().adapters.values()
+        if adapter.candidate
+        and adapter.capabilities.standalone
+        and adapter.objection(task, len(frame)) is None
+    ]
     return tasks.Candidates(
+        families=sorted(
+            {adapter.family for adapter in serving} - set(rows.FAMILIES)
+        ),
         experimental=sorted(
-            name
-            for name, adapter in adapters.items()
-            if adapter.candidate
-            and adapter.capabilities.standalone
-            and adapter.objection(task, len(frame)) is None
-        )
+            adapter.name
+            for adapter in serving
+            if adapter.family in rows.FAMILIES
+        ),
     )

@@ -10,9 +10,12 @@ import json
 from pathlib import Path
 from typing import cast
 
+import numpy
+import pandas
 import pytest
 
 import scmle.api.project
+import scmle.models.registry
 from scmle.contracts import capabilities
 from scmle.contracts import errors
 from scmle.contracts import modalities
@@ -23,6 +26,8 @@ from scmle.pipeline.kinds import dossier
 from scmle.pipeline.kinds import package
 from scmle.pipeline.kinds import prepared
 import scmle.pipeline.kinds.preparers.document
+from scmle.pipeline.kinds import rows
+from tests.golden import extras
 
 KEY = "test-signing-key"
 BUDGET = 300
@@ -110,6 +115,43 @@ def test_built_in_modality_stays_experimental(ran):
         capabilities.Status.EXPERIMENTAL
     }
     assert prepared.admit(frame).experimental
+
+
+class TestAdmission:
+    """A non-tabular run lists only candidates of the families its kind
+    declares, with or without the deeplearning extra installed."""
+
+    @staticmethod
+    def frame():
+        """Forty two-class rows of one numeric feature."""
+        return pandas.DataFrame(
+            {"f0": numpy.linspace(0, 1, 40), prepared.TARGET: [0, 1] * 20}
+        )
+
+    def check(self, admitted):
+        """Every listed candidate is of a declared family, none excluded."""
+        catalog = scmle.models.registry.Catalog.stock().adapters
+        assert admitted.experimental
+        assert {
+            catalog[name].family for name in admitted.experimental
+        } <= set(rows.FAMILIES)
+        assert not set(admitted.families) & set(rows.FAMILIES)
+
+    def test_with_the_extra_deep_learning_is_excluded(self):
+        """The installed extra's deep-learning family is never planned."""
+        extras.Extras.need("deeplearning")
+        admitted = prepared.admit(self.frame())
+
+        self.check(admitted)
+        assert "deep_learning" in admitted.families
+
+    def test_without_the_extra_nothing_undeclared_is_listed(self, monkeypatch):
+        """With every extra hidden the listing holds declared families only."""
+        extras.Extras.hide(monkeypatch)
+        admitted = prepared.admit(self.frame())
+
+        self.check(admitted)
+        assert "deep_learning" not in admitted.families
 
 
 def test_modality_project_rejects_invalid_configuration(tmp_path):
