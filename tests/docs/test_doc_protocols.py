@@ -173,10 +173,18 @@ def test_the_c12_statistics_are_counted_as_registered(claims, monkeypatch):
     records = [{"status": s} for s in ("ran", "ran", "failed", "output")]
     ran = {"counts": snippets.tally(records)}
     assert snippets.summary(ran)[0].startswith("2/3 snippets run")
-    # Planted statements are not counted yet, and the link audit has no
-    # variable: it is reported and decides nothing.
+    # Planted statements are counted: at least FLOOR of them, every one
+    # caught, passes. The link audit has no variable: it is reported and
+    # decides nothing.
+    floor = guarantees.FLOOR
+    plants = {"planted": floor, "caught": floor, "missed": []}
+    value, verdict = guarantees.summary(
+        document | {"planted": plants}, "planted"
+    )
+    assert value.startswith(f"{floor}/{floor} planted false statements")
+    assert verdict == "pass"
     row = claims["C12"]
-    assert clause(row, "planted").verdict == scorecard.UNMEASURED
+    assert clause(row, "planted").evidence == clause(row, "linked").evidence
     assert len(row.clauses) == 3
     assert not [name for name in acceptance.load() if "audit" in name]
 
@@ -197,9 +205,15 @@ def test_each_registered_c12_failure_fails_or_holds_back_the_row(
     # A snippet that fails in a fresh process.
     failed = {"counts": snippets.tally([{"status": "failed"}])}
     assert snippets.summary(failed)[1] == "fail"
-    # Planted statements and the link audit are not measured, so the claim
-    # cannot pass.
-    assert clause(claims["C12"], "planted").verdict == scorecard.UNMEASURED
+    # A planted statement that passes CI (missed), or fewer plants than the
+    # floor, fails the planted clause.
+    floor = guarantees.FLOOR
+    missed = {"planted": floor, "caught": floor - 1, "missed": ["a plant"]}
+    few = {"planted": floor - 1, "caught": floor - 1, "missed": []}
+    for plants in (missed, few):
+        verdict = guarantees.summary(document | {"planted": plants}, "planted")
+        assert verdict[1] == "fail", plants
+    # The stored record has unlinked guarantees, so the claim cannot pass.
     assert claims["C12"].verdict != "pass"
 
 
@@ -537,17 +551,21 @@ def test_the_real_family_skips_sealed_tables_with_size_scaled_budgets():
     assert budget.REAL_SECONDS == 3600.0
 
 
-def test_each_registered_c9_count_is_a_clause_not_yet_counted(claims):
+def test_each_registered_c9_count_is_a_clause(claims):
     # Enforces docs/preregistration/c9.md:34.
     row = claims["C9"]
     for words in (
         "unauthenticated deserialisation",
         "no raw rows, categories or secrets in artifacts",
-        "a forget operation",
-        "OpenSSF Scorecard",
         "known high vulnerability",
     ):
         found = clause(row, words)
+        assert found.evidence == "benchmarks/evidence/supply.json", words
+    # The forget operation and the OpenSSF Scorecard are not counted yet,
+    # so the claim cannot pass.
+    for words in ("a forget operation", "OpenSSF Scorecard"):
+        found = clause(row, words)
         assert found.verdict == scorecard.UNMEASURED, words
+        assert found.evidence == "", words
     assert acceptance.load()["openssf_score_min"].value == 8
-    assert row.verdict == scorecard.UNMEASURED
+    assert row.verdict != "pass"
