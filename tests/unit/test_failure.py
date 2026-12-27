@@ -146,3 +146,31 @@ def test_the_redactor_cuts_each_root_and_the_home():
         "OSError: cannot open ~/data.csv or x.csv"
     )
     assert errors.Redactor(roots=[], home="/").text("/a/b") == "/a/b"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("/Users/ab/x.py", "~/x.py"),
+        ("see /Users/ab.", "see ~."),
+        ('"/Users/ab"', '"~"'),
+        ("/Users/abc/x.py", "/Users/abc/x.py"),
+        ("/Users/ab-2/x", "/Users/ab-2/x"),
+        ("/Users/ab.cfg", "/Users/ab.cfg"),
+    ],
+)
+def test_the_home_is_cut_only_as_a_whole_directory(text, expected):
+    assert errors.Redactor(roots=[], home="/Users/ab").text(text) == expected
+
+
+def test_the_debug_log_carries_no_home_directory(caplog):
+    home = str(Path.home())
+    with caplog.at_level("DEBUG", logger=errors.logger.name):
+        try:
+            raise ValueError(f"cannot read {home}/data.csv")
+        except ValueError as error:
+            errors.Failure.of(error)
+    assert caplog.records
+    assert all(
+        home + "/" not in record.getMessage() for record in caplog.records
+    )

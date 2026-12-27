@@ -228,7 +228,12 @@ class Redactor:
             for separator in {os.sep, "/"}:
                 text = text.replace(root + separator, "")
         if self.home:
-            text = text.replace(self.home, "~")
+            # Only the whole directory: /Users/ab must not rewrite /Users/abc.
+            text = re.sub(
+                re.escape(self.home) + r"(?=$|[\s/\\\"':,;)\]]|\.(?:\s|$))",
+                "~",
+                text,
+            )
         return text
 
 
@@ -247,8 +252,9 @@ class Failure:
         kind: The exception's qualified type name.
         message: Its message.
         trace: The formatted traceback, innermost frame last, with the
-            machine's paths removed (`Redactor`); the full traceback goes
-            to the debug log only.
+            machine's paths removed (`Redactor`) and cut to its last
+            `TRACE` characters; the whole redacted traceback goes to the
+            debug log only.
         causes: `"Type: message"` of each explicit cause or implicit
             context, nearest first.
     """
@@ -292,7 +298,7 @@ class Failure:
             "captured %s with %d causes:\n%s",
             type(error).__qualname__,
             len(causes),
-            full,
+            REDACTOR.text(full),
         )
         return cls(
             kind=type(error).__qualname__,
